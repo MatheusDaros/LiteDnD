@@ -156,9 +156,13 @@ export function normalizeMeasurementValue(kind: MeasurementKind, value: string, 
   return parsed === undefined ? value : formatMeasurement(kind, parsed, system);
 }
 
+export function canonicalNumericMeasurementKey(kind: MeasurementKind, canonicalValue: number): string {
+  const quantum = kind === "height" ? 0.5 : 0.1;
+  return (Math.round(canonicalValue / quantum) * quantum).toFixed(2);
+}
+
 export function canonicalMeasurementKey(kind: MeasurementKind, value: string, system: MeasurementSystem): string {
   const parsed = parseMeasurement(kind, value, system);
   if (parsed === undefined) return normalizeText(value);
-  const quantum = kind === "height" ? 0.5 : 0.1;
-  return (Math.round(parsed / quantum) * quantum).toFixed(2);
+  return canonicalNumericMeasurementKey(kind, parsed);
 }

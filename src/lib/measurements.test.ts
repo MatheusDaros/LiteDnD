@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalMeasurementKey, convertMeasurementValue, formatMeasurement, normalizeMeasurementValue, parseMeasurement } from "./measurements";
+import { canonicalMeasurementKey, canonicalNumericMeasurementKey, convertMeasurementValue, formatMeasurement, normalizeMeasurementValue, parseMeasurement } from "./measurements";
 
 describe("measurement units", () => {
   it("parses metric and imperial height formats including dual-unit AI output", () => {
@@ -51,5 +51,7 @@ describe("measurement units", () => {
     expect(canonicalMeasurementKey("height", "178 cm", "metric")).toBe(canonicalMeasurementKey("height", "5 ft 10 in", "imperial"));
     expect(canonicalMeasurementKey("height", "5 ft 11 in", "imperial")).toBe(canonicalMeasurementKey("height", "180.3 cm", "metric"));
     expect(canonicalMeasurementKey("weight", "73 kg", "metric")).toBe(canonicalMeasurementKey("weight", "160.9 lb", "imperial"));
+    expect(canonicalNumericMeasurementKey("height", 178.2)).toBe("178.00");
+    expect(canonicalNumericMeasurementKey("weight", 73.04)).toBe("73.00");
   });
 });

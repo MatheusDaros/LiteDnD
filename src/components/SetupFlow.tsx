@@ -15,7 +15,7 @@ import type {
   SetupAssistantResult,
   SetupPromptKind,
 } from "@/lib/geminiClient";
-import { canonicalMeasurementKey, formatMeasurement, normalizeMeasurementValue, parseMeasurement, type MeasurementKind, type MeasurementSystem } from "@/lib/measurements";
+import { canonicalMeasurementKey, canonicalNumericMeasurementKey, formatMeasurement, normalizeMeasurementValue, parseMeasurement, type MeasurementKind, type MeasurementSystem } from "@/lib/measurements";
 import { CHARACTER_GENDERS, type CharacterSetupProperties } from "@/lib/types";
 
 const characterFields = [
@@ -99,7 +99,11 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
   const fitProperties = { ...physicalProperties };
   for (const key of ["height", "weight"] as const) {
     const value = physicalProperties[key];
-    if (value) fitProperties[key] = canonicalMeasurementKey(key, value, measurementSystems[key]);
+    if (!value) continue;
+    const canonical = measurementCanonicals.current[key];
+    fitProperties[key] = canonical === undefined
+      ? canonicalMeasurementKey(key, value, measurementSystems[key])
+      : canonicalNumericMeasurementKey(key, canonical);
   }
   const fitKey = JSON.stringify({ world: worldPrompt, properties: fitProperties });
   const matchedFit = fitCheck?.key === fitKey ? fitCheck : undefined;

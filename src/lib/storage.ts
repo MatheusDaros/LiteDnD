@@ -157,6 +157,7 @@ function validBundleSession(value: unknown): value is GameSession {
     (value.playerProperties === undefined || (record(value.playerProperties) &&
       [value.playerProperties.name, value.playerProperties.gender, value.playerProperties.age,
         value.playerProperties.height, value.playerProperties.weight].every(optionalText))) &&
+    optionalText(value.worldFitNote) &&
     count(value.turnCount) && strings(value.recentSceneImageIds) &&
     (pendingCompression === null || (record(pendingCompression) && text(pendingCompression.reason) && text(pendingCompression.suggestedTitle))) &&
     records(chapters, (chapter) => [chapter.id, chapter.title, chapter.summary, chapter.compressedAt].every(text) &&

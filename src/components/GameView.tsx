@@ -10,7 +10,7 @@ import {
 } from "@/lib/storage";
 import { DEFAULT_MODEL_CONFIG, type CharacterSetupProperties, type ChatMessage, type GameSession } from "@/lib/types";
 import { ownedImageIds } from "@/lib/sessionImages";
-import { askGmChat, generateCharacterSuggestions, generateReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
+import { askGmChat, assessCharacterWorldFit, generateCharacterSuggestions, generateReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
 import { readPortraitUpload } from "./CharacterPortrait";
 import { EditTurnDialog, type TurnDraft } from "./EditTurnDialog";
 import { GmChatPanel } from "./GmChatPanel";
@@ -148,6 +148,7 @@ export default function GameView() {
   const [painting, setPainting] = useState<Record<string, "pending" | "failed">>({});
   const campaignsRef = useRef(campaigns);
   const busy = useRef(false);
+  const setupOpen = useRef(false);
   const paintClaims = useRef(new Set<string>());
   const portraitClaims = useRef(new Set<string>());
   const gmChatClaims = useRef(new Set<string>());
@@ -193,6 +194,7 @@ export default function GameView() {
     campaignsRef.current = next;
     atBottom.current = true;
     setCampaigns(next);
+    setupOpen.current = false;
     setShowSetup(false);
     setActionsOpen(true);
     setInput("");
@@ -255,6 +257,7 @@ export default function GameView() {
       campaignsRef.current = next;
       atBottom.current = true;
       setCampaigns(next);
+      setupOpen.current = false;
       setShowSetup(false);
       setActionsOpen(true);
       setInput("");
@@ -346,6 +349,7 @@ export default function GameView() {
     if (busy.current || campaignsRef.current.unavailable) return;
     try {
       selectSession(null);
+      setupOpen.current = true;
       setShowSetup(true);
     } catch {
       showError("The new story could not be opened in this browser.");
@@ -464,8 +468,8 @@ export default function GameView() {
     }
   }
 
-  async function begin(worldPrompt: string, characterPrompt: string, playerProperties: CharacterSetupProperties, portrait?: string) {
-    if (busy.current || campaignsRef.current.unavailable) return;
+  async function begin(worldPrompt: string, characterPrompt: string, playerProperties: CharacterSetupProperties, portrait: string | undefined, worldFitNote?: string) {
+    if (!setupOpen.current || busy.current || campaignsRef.current.unavailable) return;
     busy.current = true;
     setOperation("setup");
     setNotice("");
@@ -475,6 +479,7 @@ export default function GameView() {
     const next: GameSession = {
       id: crypto.randomUUID(), title: worldPrompt.split("\n")[0].slice(0, 70), worldPrompt, characterPrompt,
       playerProperties: Object.keys(playerProperties).length ? playerProperties : undefined,
+      ...(worldFitNote ? { worldFitNote } : {}),
       createdAt: now, updatedAt: now, chapters: [], activeMessages: [],
       characterFacts: [{
         id: crypto.randomUUID(), name: playerName, isPlayer: true, role: "Player character",
@@ -605,6 +610,9 @@ export default function GameView() {
           })}
           onCharacterSuggestions={(worldPrompt, previousLabels) => generateCharacterSuggestions({
             apiKey: settings.apiKey, model: settings.models.mechanicsModel, worldPrompt, previousLabels,
+          })}
+          onAssessWorldFit={(worldPrompt, characterProperties) => assessCharacterWorldFit({
+            apiKey: settings.apiKey, model: settings.models.mechanicsModel, worldPrompt, characterProperties,
           })} />
           : <MainMenu sessions={campaigns.sessions} locked={Boolean(operation)} onNew={newStory}
               onResume={changeSession} onDelete={removeSession} onImport={restoreSave} />}

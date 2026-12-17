@@ -29,6 +29,8 @@ describe("measurement units", () => {
 
   it("normalizes AI-provided dual units into the selected system", () => {
     expect(normalizeMeasurementValue("height", "5 ft 6 in / 168 cm", "metric")).toBe("168 cm");
+    expect(normalizeMeasurementValue("height", "5'10\" (178 cm)", "metric")).toBe("178 cm");
+    expect(normalizeMeasurementValue("height", "5'10\" (178 cm)", "imperial")).toBe("5 ft 10 in");
     expect(normalizeMeasurementValue("height", "5 ft 6 in / 168 cm", "imperial")).toBe("5 ft 6 in");
     expect(normalizeMeasurementValue("weight", "145 lb / 66 kg", "metric")).toBe("66 kg");
     expect(normalizeMeasurementValue("weight", "145 lb / 66 kg", "imperial")).toBe("145 lb");

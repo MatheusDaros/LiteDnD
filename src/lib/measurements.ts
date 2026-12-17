@@ -124,10 +124,11 @@ function parseMeasurementSegments(kind: MeasurementKind, segments: string[], fal
 }
 
 export function parseMeasurement(kind: MeasurementKind, value: string, fallbackSystem: MeasurementSystem): number | undefined {
-  const segments = splitMeasurementSegments(value);
-  const parsed = parseMeasurementSegments(kind, segments.length ? segments : [value], fallbackSystem);
-  if (parsed !== undefined || !value.includes("/")) return parsed;
-  const allSegments = value.split("/").map((segment) => segment.trim()).filter(Boolean);
+  const measurementText = value.replace(/\(([^()]*\d[^()]*)\)/g, " / $1");
+  const segments = splitMeasurementSegments(measurementText);
+  const parsed = parseMeasurementSegments(kind, segments.length ? segments : [measurementText], fallbackSystem);
+  if (parsed !== undefined || !measurementText.includes("/")) return parsed;
+  const allSegments = measurementText.split("/").map((segment) => segment.trim()).filter(Boolean);
   if (allSegments.length === segments.length) return undefined;
   return parseMeasurementSegments(kind, allSegments, fallbackSystem);
 }

@@ -661,6 +661,7 @@ export default function GameView() {
     busy.current = true;
     setOperation("chapter");
     setNotice("");
+    narrationSpeech.stop();
     try {
       await confirmChapter({ read: () => read(id), update: update(id), apiKey: settings.apiKey, models: settings.models });
       if (read(id)?.activeMessages.length === 0) clearArchivedPaintStatuses(session.activeMessages);

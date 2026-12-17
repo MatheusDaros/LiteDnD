@@ -8,25 +8,26 @@ import { SetupPromptTools } from "./SetupPromptTools";
 import { SetupPortrait } from "./SetupPortrait";
 import type {
   CharacterSuggestion,
+  CharacterWorldFitAssessment,
   SetupAssistantChatMessage,
   SetupAssistantResult,
   SetupPromptKind,
 } from "@/lib/geminiClient";
-import type { CharacterSetupProperties } from "@/lib/types";
+import { CHARACTER_GENDERS, type CharacterSetupProperties } from "@/lib/types";
 
 const characterFields = [
   ["name", "Name", "Ari Vance"],
-  ["gender", "Gender", "Non-binary, Female, Male"],
+  ["gender", "Gender", ""],
   ["age", "Age", "28"],
   ["height", "Height", "5'10\" / 178 cm"],
   ["weight", "Weight", "160 lb / 73 kg"],
 ] as const;
 
-export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAssistant, onGeneratePortrait, onCharacterSuggestions }: {
+export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAssistant, onGeneratePortrait, onCharacterSuggestions, onAssessWorldFit }: {
   hasKey: boolean;
   locked: boolean;
   onSettings: () => void;
-  onBegin: (worldPrompt: string, characterPrompt: string, properties: CharacterSetupProperties, portrait?: string) => Promise<void>;
+  onBegin: (worldPrompt: string, characterPrompt: string, properties: CharacterSetupProperties, portrait: string | undefined, worldFitNote?: string) => Promise<void>;
   onGeneratePortrait: (worldPrompt: string, characterPrompt: string) => Promise<string>;
   onImport: (file: File) => Promise<void>;
   onAssistant: (kind: SetupPromptKind, input: {
@@ -37,6 +38,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
     characterProperties?: CharacterSetupProperties;
   }) => Promise<SetupAssistantResult>;
   onCharacterSuggestions: (world: string, previousLabels?: string[]) => Promise<CharacterSuggestion[]>;
+  onAssessWorldFit: (world: string, properties: CharacterSetupProperties) => Promise<CharacterWorldFitAssessment>;
 }) {
   const [step, setStep] = useState<1 | 2>(1);
   const [world, setWorld] = useState("");
@@ -44,6 +46,8 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
   const [properties, setProperties] = useState<CharacterSetupProperties>({});
   const [portrait, setPortrait] = useState<string>();
   const [assistantBusy, setAssistantBusy] = useState(false);
+  const [checkingFit, setCheckingFit] = useState(false);
+  const [fitCheck, setFitCheck] = useState<{ key: string; assessment: CharacterWorldFitAssessment | null }>();
   const [suggestions, setSuggestions] = useState<{
     world: string;
     status: "loading" | "ready" | "failed";
@@ -62,8 +66,19 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
   }).join("\n");
   const characterPrompt = [details, character.trim()].filter(Boolean).join("\n\n");
   const worldPrompt = world.trim();
+  const physicalProperties: CharacterSetupProperties = {};
+  for (const key of ["gender", "height", "weight"] as const) {
+    const value = properties[key]?.trim();
+    if (value) physicalProperties[key] = value;
+  }
+  const fitKey = JSON.stringify({ world: worldPrompt, properties: physicalProperties });
+  const matchedFit = fitCheck?.key === fitKey ? fitCheck : undefined;
+  const fitWarning = matchedFit?.assessment?.hasConcerns ? matchedFit.assessment : undefined;
+  const fitCheckFailed = Boolean(matchedFit && !matchedFit.assessment);
   const currentSuggestions = suggestions?.world === worldPrompt && hasKey ? suggestions : undefined;
-  const busy = locked || assistantBusy;
+  const busy = locked || assistantBusy || checkingFit;
+  const missingRequiredGender = !isWorld && !properties.gender;
+  const canAdvance = Boolean(isWorld ? worldPrompt : characterPrompt) && !missingRequiredGender;
 
   async function loadSuggestions(refresh = false) {
     if (!hasKey || !worldPrompt || currentSuggestions?.status === "loading" || (!refresh && currentSuggestions?.status === "ready")) return;
@@ -78,14 +93,38 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
     }
   }
 
-  function advance() {
+  async function beginCharacter(assessment?: CharacterWorldFitAssessment | null) {
+    const worldFitNote = assessment?.hasConcerns
+      ? `${assessment.warning} Possible consequences: ${assessment.consequences}`
+      : undefined;
+    await onBegin(worldPrompt, characterPrompt, profile, portrait, worldFitNote);
+  }
+
+  async function advance() {
     if (busy) return;
     if (isWorld && worldPrompt) {
       setStep(2);
       void loadSuggestions();
     } else if (!isWorld && characterPrompt) {
-      if (!hasKey) onSettings();
-      else void onBegin(world.trim(), characterPrompt, profile, portrait);
+      if (!properties.gender) return;
+      if (!hasKey) {
+        onSettings();
+        return;
+      }
+      if (!matchedFit) {
+        setCheckingFit(true);
+        try {
+          const assessment = await onAssessWorldFit(worldPrompt, physicalProperties);
+          setFitCheck({ key: fitKey, assessment });
+          if (!assessment.hasConcerns) await beginCharacter(assessment);
+        } catch {
+          setFitCheck({ key: fitKey, assessment: null });
+        } finally {
+          setCheckingFit(false);
+        }
+        return;
+      }
+      await beginCharacter(matchedFit.assessment);
     }
   }
 
@@ -120,10 +159,22 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
               {characterFields.map(([key, label, placeholder]) => <label key={key}
                 className={`space-y-1 text-sm font-medium text-stone-300 ${key === "name" ? "col-span-2 sm:col-span-3" : key === "gender" ? "sm:col-span-3" : "sm:col-span-2"}`}>
                 <span>{label}</span>
-                <input className="field block w-full min-w-0 text-sm" value={properties[key] ?? ""} placeholder={placeholder} disabled={busy}
-                  onChange={(event) => setProperties({ ...properties, [key]: event.target.value })} />
+                {key === "gender" ? <select required className="field block w-full min-w-0 text-sm" value={properties.gender ?? ""} disabled={busy}
+                  onChange={(event) => setProperties({ ...properties, gender: event.target.value })}>
+                  <option value="" disabled>Select</option>
+                  {CHARACTER_GENDERS.map((gender) => <option key={gender} value={gender}>{gender}</option>)}
+                </select> : <input className="field block w-full min-w-0 text-sm" value={properties[key] ?? ""} placeholder={placeholder} disabled={busy}
+                  onChange={(event) => setProperties({ ...properties, [key]: event.target.value })} />}
               </label>)}
             </div>}
+            {!isWorld && !properties.gender && <p className="text-xs text-stone-500">Choose Male, Female, or None to continue. None is for beings without a biological gender.</p>}
+            {!isWorld && fitWarning && <div role="alert" className="rounded-lg border border-amber-400/35 bg-amber-950/25 px-3 py-2 text-sm text-amber-100">
+              <p className="font-medium">World-fit warning</p>
+              <p className="mt-1 leading-relaxed">{fitWarning.warning}</p>
+              <p className="mt-1 leading-relaxed text-amber-200/90">Possible consequences: {fitWarning.consequences}</p>
+              <p className="mt-1 text-xs text-amber-100/70">You can still proceed; the world may treat this as unnatural.</p>
+            </div>}
+            {!isWorld && fitCheckFailed && <p role="alert" className="rounded-lg border border-stone-700 px-3 py-2 text-sm text-stone-300">The world-fit check could not complete. You can still proceed without it.</p>}
             <div className="flex flex-wrap items-end justify-between gap-2">
               <label htmlFor="setup-draft" className="block text-sm font-medium text-stone-300">{isWorld ? "World description" : "Character description"}</label>
               <span className="text-xs text-stone-500">Editable manually — AI changes appear here</span>
@@ -156,8 +207,8 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
 
         <div className="mt-5 flex items-center justify-between gap-3">
           {!isWorld && <button className="button" type="button" disabled={busy} onClick={() => setStep(1)}><ArrowLeft size={16} /> Back</button>}
-          <button type="button" className="button button-primary ml-auto" disabled={busy || !(isWorld ? worldPrompt : characterPrompt)} onClick={advance}>
-            {isWorld ? "Next" : locked ? "Please wait…" : "Begin Story"} <ArrowRight size={16} />
+          <button type="button" className="button button-primary ml-auto" disabled={busy || !canAdvance} onClick={() => void advance()}>
+            {isWorld ? "Next" : checkingFit ? "Checking world fit…" : fitWarning ? "Proceed Anyway" : locked ? "Please wait…" : "Begin Story"} <ArrowRight size={16} />
           </button>
         </div>
         {!hasKey && <p className="mt-6 text-sm text-stone-400">To play, <button type="button" className="accent underline underline-offset-4" onClick={onSettings}>add a Google AI Studio key</button>.</p>}

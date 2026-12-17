@@ -74,6 +74,7 @@ describe("browser storage", () => {
     await saveSceneImage("shared", "data:image/png;base64,AA==");
     const campaign: GameSession = {
       ...session, recentSceneImageIds: ["shared"], narrationTweaks: ["Keep paragraphs short."],
+      worldFitNote: "The body is unnatural here. Possible consequences: crowds react with fear.",
       activeMessages: [{ id: "turn", role: "gm", turnNumber: 1, rawText: "Rain.", prose: "Rain.", sceneImageId: "shared", createdAt: session.createdAt }],
       characterFacts: [{ id: "pc", name: "Merchant", isPlayer: true, knownFacts: [], ignorantOf: [], referenceImageId: "shared" }],
       gmChat: [
@@ -94,6 +95,7 @@ describe("browser storage", () => {
     expect(restored.recentSceneImageIds).toEqual([image]);
     expect(await loadSceneImage(image)).toBe("data:image/png;base64,AA==");
     expect(restored.narrationTweaks).toEqual(campaign.narrationTweaks);
+    expect(restored.worldFitNote).toBe(campaign.worldFitNote);
     expect(restored.gmChat[0].appliedTweak).toBe("Keep paragraphs short.");
     expect(restored.gmChat[1].appliedTweaks).toEqual(["Slow the pacing.", "Raise the difficulty."]);
     const badTweaks = JSON.parse(json);

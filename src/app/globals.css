@@ -146,7 +146,7 @@ body {
   opacity: 0.6;
 }
 
-:is(button, textarea, input, a, summary):focus-visible {
+:is(button, textarea, input, select, a, summary):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }

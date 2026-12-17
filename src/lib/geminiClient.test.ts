@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   askGmChat,
+  assessCharacterWorldFit,
   compressChapter,
   directSceneImagePrompt,
   evaluateTurnDecisions,
@@ -79,6 +80,28 @@ it("answers GM questions separately and accepts only well-formed permanent tweak
   expect(buildNarrationContext(session, "I wait.", false)).not.toContain("PERMANENT NARRATION TWEAKS");
 });
 
+it("assesses gender height and weight against the world without blocking unusual choices", async () => {
+  const request = {
+    apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, worldPrompt: "A low-magic medieval kingdom.",
+    characterProperties: { name: "Ari", gender: "None", height: "9 ft", weight: "40 lb" },
+  };
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"hasConcerns":true,"warning":"A genderless nine-foot, forty-pound body is outside the kingdom’s known peoples.","consequences":"Crowds may fear or hunt the character, while fragile construction and scarce clothing become recurring problems."}' })
+    .mockResolvedValueOnce({ text: '{"hasConcerns":false,"warning":"ignored","consequences":"ignored"}' });
+  await expect(assessCharacterWorldFit(request)).resolves.toEqual({
+    hasConcerns: true,
+    warning: "A genderless nine-foot, forty-pound body is outside the kingdom’s known peoples.",
+    consequences: "Crowds may fear or hunt the character, while fragile construction and scarce clothing become recurring problems.",
+  });
+  expect(sdk.generateContent.mock.calls[0][0].contents).toContain('"height":"9 ft"');
+  expect(sdk.generateContent.mock.calls[0][0].contents).not.toContain("Ari");
+  await expect(assessCharacterWorldFit(request)).resolves.toEqual({ hasConcerns: false, warning: "", consequences: "" });
+});
+
+it("includes an acknowledged world-fit caution in the game context", () => {
+  expect(buildNarrationContext({ ...session, worldFitNote: "The body is unnatural here. Possible consequences: crowds react with fear." }, "I wait.", false))
+    .toContain("## Character World-fit Caution\nThe body is unnatural here. Possible consequences: crowds react with fear.");
+});
+
 it("uses Google Search only when the setup assistant chooses an outside reference", async () => {
   const request = {
     apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "world" as const,
@@ -138,15 +161,16 @@ it("edits simple setup changes directly and synchronizes explicit character prop
     history: [],
   };
   sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":""}' })
-    .mockResolvedValueOnce({ text: '{"reply":"Updated his height and presence.","draft":"A cautious courier who towers over crowds at seven feet tall.","draftChanged":true,"characterProperties":{"height":"7 ft / 213 cm"}}' });
+    .mockResolvedValueOnce({ text: '{"reply":"Updated his height and presence.","draft":"A cautious courier who towers over crowds at seven feet tall.","draftChanged":true,"characterProperties":{"height":"7 ft / 213 cm","gender":"woman"}}' });
   await expect(reviseSetupWithAssistant(request)).resolves.toMatchObject({
     draftChanged: true,
     usedWebSearch: false,
-    characterProperties: { height: "7 ft / 213 cm" },
+    characterProperties: { height: "7 ft / 213 cm", gender: "Female" },
     sources: [],
   });
   expect(sdk.generateContent.mock.calls[1][0].config.tools).toBeUndefined();
   expect(sdk.generateContent.mock.calls[1][0].config.responseMimeType).toBe("application/json");
+  expect(JSON.stringify(sdk.generateContent.mock.calls[1][0].config.responseJsonSchema)).toContain('"enum":["Male","Female","None"]');
   const sent = JSON.parse(sdk.generateContent.mock.calls[1][0].contents);
   expect(sent).toMatchObject({
     kind: "character",
@@ -168,6 +192,15 @@ it("does not overwrite the draft when an advice reply reports no draft change", 
     draft: "A port city with one thieves’ guild.",
     draftChanged: false,
   });
+});
+
+it("drops assistant gender values outside the allowed dropdown options", async () => {
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":""}' })
+    .mockResolvedValueOnce({ text: '{"reply":"Adjusted the concept.","draft":"A cautious courier.","draftChanged":false,"characterProperties":{"gender":"non-binary"}}' });
+  await expect(reviseSetupWithAssistant({
+    apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "character",
+    draft: "A cautious courier.", instruction: "Make them non-binary", characterProperties: {},
+  })).resolves.toMatchObject({ characterProperties: {} });
 });
 
 it("preserves explicit empty character properties so requested fields can be cleared", async () => {

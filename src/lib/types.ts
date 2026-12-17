@@ -74,6 +74,9 @@ export const MODEL_CATALOG: Readonly<Record<keyof ModelConfig, readonly ModelOpt
   ],
 };
 
+export const CHARACTER_GENDERS = ["Male", "Female", "None"] as const;
+export type CharacterGender = (typeof CHARACTER_GENDERS)[number];
+
 export type CharacterSetupProperties = Partial<Record<"name" | "gender" | "age" | "height" | "weight", string>>;
 
 export interface CharacterFacts {
@@ -131,6 +134,7 @@ export interface GameSession {
   worldPrompt: string;
   characterPrompt: string;
   playerProperties?: CharacterSetupProperties;
+  worldFitNote?: string;
   chapters: ChapterSummary[];
   activeMessages: ChatMessage[];
   characterFacts: CharacterFacts[];

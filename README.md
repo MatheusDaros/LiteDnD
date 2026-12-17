@@ -1,2 +1,22 @@
 # LiteDnD
-Lite, text-first AI world simulation and RPG powered by Google AI Studio
+
+LiteDnD is a text-first RPG powered by Google AI Studio. Describe your world and character in two prompts, then play by writing what you do. Campaign history and confirmed chapter summaries stay in this browser; there’s no character sheet or world database.
+
+## Run locally
+
+Use Node.js 24:
+
+```sh
+npm install && npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000), go to **Settings**, and paste your [Google AI Studio API key](https://aistudio.google.com/apikey). LiteDnD stores the key in browser localStorage and sends it directly to Google for gameplay. Scene painting with Nano Banana 3 requires a paid-tier key; text play does not depend on painting.
+
+| Role | Default model |
+| --- | --- |
+| Narration | `gemini-4-neon` |
+| Mechanics and chapter compression | `gemini-4-hydrogen` |
+| Turn decisions | `gemini-decision-2` |
+| Scene images | `gemini-nano-banana-3` |
+
+The model IDs are editable in **Settings**. To verify a change, run `npm test && npm run typecheck && npm run lint && npm run build`.

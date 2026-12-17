@@ -1,0 +1,203 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  compressChapter,
+  directSceneImagePrompt,
+  evaluateTurnDecisions,
+  extractCharacterFacts,
+  generateSceneImage,
+  streamNarration,
+} from "./geminiClient";
+import { IMAGE_DIRECTION_SYSTEM_PROMPT } from "./prompts";
+import { DEFAULT_MODEL_CONFIG, type GameSession } from "./types";
+
+const sdk = vi.hoisted(() => ({
+  generateContent: vi.fn(),
+  generateContentStream: vi.fn(),
+  decide: vi.fn(),
+  interact: vi.fn(),
+}));
+
+vi.mock("@google/genai", () => ({
+  GoogleGenAI: class {
+    models = { generateContent: sdk.generateContent, generateContentStream: sdk.generateContentStream };
+    decisions = { create: sdk.decide };
+    interactions = { create: sdk.interact };
+  },
+}));
+
+const apiKey = "fixture-not-a-real-key";
+const session: GameSession = {
+  id: "s",
+  title: "A night at the harbor",
+  createdAt: "2026-12-01T00:00:00Z",
+  updatedAt: "2026-12-01T00:00:00Z",
+  worldPrompt: "A coastal city",
+  characterPrompt: "A courier",
+  chapters: [{
+    id: "c1", chapterNumber: 1, title: "The debt", summary: "Ari owes three coins.",
+    compressedAt: "2026-12-01T00:00:00Z", turnRange: [1, 2],
+  }],
+  activeMessages: [{
+    id: "m", role: "gm", turnNumber: 3, rawText: "The tide rises.", prose: "The tide rises.",
+    createdAt: "2026-12-01T00:00:00Z",
+  }],
+  characterFacts: [{
+    id: "ari", name: "Ari", knownFacts: ["The lock is broken"],
+    ignorantOf: ["The map is missing"], visualAnchor: "Ochre coat",
+  }],
+  visualContinuityLedger: "Amber light",
+  currentSceneLabel: "The pier",
+  pendingCompression: null,
+  turnCount: 3,
+  recentSceneImageIds: [],
+};
+
+beforeEach(() => vi.resetAllMocks());
+
+describe("streamNarration", () => {
+  const params = {
+    apiKey, model: DEFAULT_MODEL_CONFIG.narrationModel,
+    systemInstruction: "System", prompt: "Open the scene",
+  };
+
+  it("delivers deltas in order and returns the assembled text", async () => {
+    sdk.generateContentStream.mockResolvedValue((async function* () {
+      yield { text: "A" };
+      yield {};
+      yield { text: " door" };
+    })());
+    const onChunk = vi.fn();
+    await expect(streamNarration({ ...params, onChunk })).resolves.toBe("A door");
+    expect(onChunk.mock.calls).toEqual([["A"], [" door"]]);
+    expect(sdk.generateContentStream).toHaveBeenCalledWith({
+      model: params.model, contents: params.prompt, config: { systemInstruction: params.systemInstruction },
+    });
+  });
+
+  it("rejects an empty response and does not call the SDK without a key", async () => {
+    sdk.generateContentStream.mockResolvedValue((async function* () { yield {}; })());
+    const onChunk = vi.fn();
+    await expect(streamNarration({ ...params, onChunk })).rejects.toThrow("no narration");
+    await expect(streamNarration({ ...params, apiKey: "", onChunk })).rejects.toThrow("API key");
+    expect(sdk.generateContentStream).toHaveBeenCalledTimes(1);
+    expect(onChunk).not.toHaveBeenCalled();
+  });
+});
+
+describe("evaluateTurnDecisions", () => {
+  const params = {
+    apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel,
+    playerInput: "I read the note", previousScene: "The pier", latestProse: "A bell rings.",
+    isFirstTurn: false,
+  };
+
+  it("asks three independent questions in one request and uses the calibrated boolean scores", async () => {
+    sdk.decide.mockResolvedValue({ answers: {
+      is_ooc_compress: { type: "noul", noul: 0.1 },
+      scene_changed: { type: "noul", noul: 0.5 },
+      chapter_boundary: { type: "noul", noul: 0.9 },
+    } });
+    await expect(evaluateTurnDecisions(params)).resolves.toEqual({
+      isOocCompress: false, sceneChanged: false, chapterBoundary: true,
+    });
+    expect(sdk.decide).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      api_version: "v1beta", model: "gemini-decision-2",
+      questions: {
+        is_ooc_compress: expect.objectContaining({ type: "noul" }),
+        scene_changed: expect.objectContaining({ type: "noul" }),
+        chapter_boundary: expect.objectContaining({ type: "noul" }),
+      },
+    }));
+  });
+
+  it("keeps an opening scene on failure and does not infer a boundary from missing answers", async () => {
+    sdk.decide.mockRejectedValueOnce(new Error("Unavailable")).mockResolvedValueOnce({});
+    await expect(evaluateTurnDecisions({ ...params, isFirstTurn: true })).resolves.toEqual({
+      isOocCompress: false, sceneChanged: true, chapterBoundary: false,
+    });
+    await expect(evaluateTurnDecisions(params)).resolves.toEqual({
+      isOocCompress: false, sceneChanged: false, chapterBoundary: false,
+    });
+  });
+});
+
+describe("mechanics and scene direction", () => {
+  const params = { apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session };
+
+  it("extracts a validated knowledge snapshot and accepts an empty ledger", async () => {
+    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({ characterFacts: session.characterFacts }) })
+      .mockResolvedValueOnce({ text: '{"characterFacts":[]}' });
+    const input = { ...params, latestGmRaw: "Ari refuses to talk." };
+    await expect(extractCharacterFacts(input)).resolves.toEqual(session.characterFacts);
+    await expect(extractCharacterFacts({ ...input, session: { ...session, characterFacts: [] } })).resolves.toEqual([]);
+    expect(sdk.generateContent).toHaveBeenCalledWith(expect.objectContaining({
+      contents: expect.stringContaining("Ari refuses to talk."),
+      config: expect.objectContaining({ responseMimeType: "application/json" }),
+    }));
+  });
+
+  it("rejects an invalid fact record rather than replacing the knowledge ledger with it", async () => {
+    sdk.generateContent.mockResolvedValueOnce({ text: '{"characterFacts":[{"id":"ari","name":"Ari"}]}' })
+      .mockResolvedValueOnce({ text: '{"characterFacts":[]}' });
+    await expect(extractCharacterFacts({ ...params, latestGmRaw: "Ari refuses to talk." }))
+      .rejects.toThrow("invalid character facts");
+    await expect(extractCharacterFacts({ ...params, latestGmRaw: "Ari refuses to talk." }))
+      .rejects.toThrow("omitted an existing character");
+  });
+
+  it("requests permanent chapter memory and rejects a missing summary", async () => {
+    sdk.generateContent.mockResolvedValueOnce({ text: '{"title":"A bell","summary":"The tide rises."}' })
+      .mockResolvedValueOnce({ text: '{"title":"A bell","summary":""}' });
+    await expect(compressChapter(params)).resolves.toEqual({ title: "A bell", summary: "The tide rises." });
+    expect(sdk.generateContent).toHaveBeenCalledWith(expect.objectContaining({
+      contents: expect.stringContaining("Ari owes three coins."),
+      config: expect.objectContaining({ responseMimeType: "application/json" }),
+    }));
+    await expect(compressChapter(params)).rejects.toThrow("invalid chapter summary");
+  });
+
+  it("does not call the API for an empty chapter", async () => {
+    await expect(compressChapter({ ...params, session: { ...session, activeMessages: [] } }))
+      .rejects.toThrow("empty chapter");
+    expect(sdk.generateContent).not.toHaveBeenCalled();
+  });
+
+  it("directs a scene with visible anchors, not private facts, and rejects a missing primary prompt", async () => {
+    sdk.generateContent.mockResolvedValueOnce({ text: "VISUAL CONTINUITY LEDGER: Ochre coat\nPRIMARY IMAGE PROMPT: A wide shot." })
+      .mockResolvedValueOnce({ text: "VISUAL CONTINUITY LEDGER: Ochre coat" });
+    const request = { ...params, latestProse: "The tide rises." };
+    await expect(directSceneImagePrompt(request)).resolves.toEqual({
+      ledger: "Ochre coat", primaryPrompt: "A wide shot.", negativeTags: "",
+    });
+    const sent = sdk.generateContent.mock.calls[0][0];
+    expect(sent.config.systemInstruction).toBe(IMAGE_DIRECTION_SYSTEM_PROMPT);
+    expect(sent.contents).toContain("Ochre coat");
+    expect(sent.contents).not.toContain("The map is missing");
+    await expect(directSceneImagePrompt(request)).rejects.toThrow("no primary image prompt");
+  });
+});
+
+describe("generateSceneImage", () => {
+  const request = { apiKey, model: DEFAULT_MODEL_CONFIG.imageModel, primaryPrompt: "A wide shot." };
+
+  it("sends up to three inline references and returns the generated data URL", async () => {
+    sdk.interact.mockResolvedValue({ output_image: { mime_type: "image/webp", data: "AQ==" } });
+    const reference = "data:image/png;base64,AA==";
+    await expect(generateSceneImage({ ...request, referenceImages: Array(4).fill(reference) }))
+      .resolves.toBe("data:image/webp;base64,AQ==");
+    expect(sdk.interact).toHaveBeenCalledExactlyOnceWith({
+      api_version: "v1beta", model: request.model, store: false,
+      input: [
+        { type: "text", text: request.primaryPrompt },
+        ...Array(3).fill({ type: "image", mime_type: "image/png", data: "AA==" }),
+      ],
+    });
+  });
+
+  it("rejects an invalid reference before any call and rejects an empty image response", async () => {
+    sdk.interact.mockResolvedValue({});
+    await expect(generateSceneImage({ ...request, referenceImages: ["not a data URL"] })).rejects.toThrow("Invalid reference image");
+    expect(sdk.interact).not.toHaveBeenCalled();
+    await expect(generateSceneImage({ ...request, referenceImages: [] })).rejects.toThrow("no inline scene image");
+  });
+});

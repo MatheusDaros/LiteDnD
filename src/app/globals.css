@@ -1,0 +1,242 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --background: #141312;
+  --foreground: #eee8df;
+  --accent: #e7bd78;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-serif: Georgia, Cambria, "Times New Roman", serif;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: system-ui, sans-serif;
+}
+
+.game-shell {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  background: radial-gradient(ellipse at 50% 0, #211c16 0, transparent 50rem);
+}
+
+.game-shell:has(.story-thread) {
+  height: 100dvh;
+}
+
+.top-bar, .composer {
+  flex-shrink: 0;
+  background: #191715;
+  border-color: #35302b;
+}
+
+.top-bar {
+  border-bottom-width: 1px;
+}
+
+.composer {
+  border-top-width: 1px;
+}
+
+.story-thread {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-color: #4b4035 transparent;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border: 1px solid #6b5233;
+  border-radius: 0.45rem;
+  background: #2e2418;
+  color: var(--accent);
+}
+
+.accent {
+  color: var(--accent);
+}
+
+.eyebrow, .chapter-badge {
+  color: var(--accent);
+  font-family: ui-monospace, monospace;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.chapter-badge {
+  white-space: nowrap;
+  border: 1px solid #4f402d;
+  border-radius: 999px;
+  padding: 0.3rem 0.55rem;
+  background: #262019;
+}
+
+.button, .icon-button, .vector, .subtle-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+
+.button, .icon-button, .vector {
+  border: 1px solid #453e36;
+  border-radius: 0.45rem;
+  padding: 0.48rem 0.72rem;
+  font-size: 0.83rem;
+  font-weight: 550;
+}
+
+.icon-button {
+  padding: 0.45rem;
+}
+
+.button:hover:not(:disabled), .icon-button:hover:not(:disabled), .vector:hover:not(:disabled) {
+  background: #342b21;
+  border-color: #796043;
+}
+
+.button-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #21180f;
+}
+
+.button-primary:hover:not(:disabled) {
+  background: #f7d89f;
+  border-color: #f7d89f;
+}
+
+.button:disabled, .icon-button:disabled, .vector:disabled, .subtle-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.field {
+  border: 1px solid #4d453d;
+  border-radius: 0.55rem;
+  background: #1f1c18;
+  color: var(--foreground);
+  padding: 0.65rem 0.85rem;
+}
+
+.field:disabled {
+  opacity: 0.6;
+}
+
+:is(button, textarea, input, a, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.narrative {
+  font: 1.2rem/1.8 var(--font-serif);
+  color: #ece3d5;
+  overflow-wrap: anywhere;
+}
+
+.narrative p {
+  white-space: pre-wrap;
+}
+
+.narrative p + p {
+  margin-top: 1.15em;
+}
+
+.player-line {
+  margin-left: 0.15rem;
+  border-left: 2px solid #765833;
+  padding: 0.2rem 0 0.2rem 1rem;
+  color: #d7c9b6;
+}
+
+.subtle-button, .disclosure {
+  color: #bcb0a1;
+  font-size: 0.78rem;
+}
+
+.subtle-button:hover:not(:disabled), .disclosure summary:hover {
+  color: var(--accent);
+}
+
+.disclosure summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+
+.disclosure[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.disclosure p {
+  overflow-wrap: anywhere;
+  border-left: 1px solid #54483b;
+  padding-left: 0.85rem;
+  line-height: 1.6;
+}
+
+.vector {
+  text-align: left;
+  background: #262017;
+  color: #e5c99f;
+}
+
+.compression-banner {
+  border: 1px solid #624b2c;
+  border-radius: 0.6rem;
+  padding: 0.8rem 0.9rem;
+  background: #292117;
+  color: #f3dfbd;
+}
+
+.modal {
+  margin: auto;
+  width: min(32rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  border: 1px solid #51463b;
+  border-radius: 0.75rem;
+  background: #1c1916;
+  color: var(--foreground);
+  box-shadow: 0 1.5rem 5rem #0009;
+}
+
+.modal::backdrop {
+  background: #090807bf;
+}
+
+.drawer {
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(30rem, 100%);
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+}
+
+.journal-card {
+  overflow-wrap: anywhere;
+  border: 1px solid #3e362e;
+  border-radius: 0.55rem;
+  padding: 0.9rem;
+  background: #211d18;
+}

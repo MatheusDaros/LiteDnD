@@ -1,0 +1,148 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
+import { runTurn, confirmChapter, paintScene, type SessionUpdate } from "./turnPipeline";
+
+const io = vi.hoisted(() => ({
+  streamNarration: vi.fn(),
+  evaluateTurnDecisions: vi.fn(),
+  extractCharacterFacts: vi.fn(),
+  directSceneImagePrompt: vi.fn(),
+  generateSceneImage: vi.fn(),
+  compressChapter: vi.fn(),
+  saveSceneImage: vi.fn(),
+  loadSceneImage: vi.fn(),
+  deleteSceneImages: vi.fn(),
+}));
+
+vi.mock("../lib/geminiClient", () => io);
+vi.mock("../lib/storage", () => io);
+
+function fixture() {
+  let current: GameSession = {
+    id: "s", title: "Fog", createdAt: "", updatedAt: "", worldPrompt: "Harbor",
+    characterPrompt: "Courier", chapters: [], activeMessages: [], characterFacts: [],
+    visualContinuityLedger: "", currentSceneLabel: "", pendingCompression: null, turnCount: 0, recentSceneImageIds: [],
+  };
+  const update: SessionUpdate = (transform) => {
+    const next = transform(current);
+    if (next) current = next;
+    return next;
+  };
+  return { read: () => current, update };
+}
+
+const settings = { apiKey: "fixture-not-a-real-key", models: DEFAULT_MODEL_CONFIG };
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  io.streamNarration.mockImplementation(async ({ onChunk }) => {
+    onChunk("<gm_tick>private");
+    onChunk("</gm_tick>Fog rolls in.");
+    return "<gm_tick>private</gm_tick>Fog rolls in.";
+  });
+  io.evaluateTurnDecisions.mockResolvedValue({ sceneChanged: false, chapterBoundary: false, isOocCompress: false });
+  io.extractCharacterFacts.mockResolvedValue([]);
+  io.deleteSceneImages.mockResolvedValue(undefined);
+});
+
+describe("turn pipeline", () => {
+  it("streams only prose, records a turn, and signals opening scene art", async () => {
+    const { read, update } = fixture();
+    const onProse = vi.fn();
+    const scene = await runTurn({ ...settings, session: read(), update, input: "", opening: true, onProse, onFactsError: vi.fn() });
+    expect(onProse.mock.calls).toEqual([[""], ["Fog rolls in."]]);
+    expect(read().turnCount).toBe(1);
+    expect(read().activeMessages).toMatchObject([{ prose: "Fog rolls in.", gmTick: "private" }]);
+    expect(scene?.message.id).toBe(read().activeMessages[0].id);
+  });
+
+  it("opens confirmation without a narration or Decisions call for a local OOC command", async () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, turnCount: 1, activeMessages: [{
+      id: "gm", role: "gm", turnNumber: 1, rawText: "A door", prose: "A door", createdAt: "",
+    }] }));
+    const options = { ...settings, session: read(), update, input: " /compress", opening: false, onProse: vi.fn(), onFactsError: vi.fn() };
+    expect(await runTurn(options)).toBeNull();
+    expect(read().pendingCompression?.reason).toMatch(/requested/i);
+    expect(read().turnCount).toBe(1);
+    expect(io.streamNarration).not.toHaveBeenCalled();
+    expect(io.evaluateTurnDecisions).not.toHaveBeenCalled();
+    expect(io.compressChapter).not.toHaveBeenCalled();
+  });
+
+  it("persists the narrative and decision-driven proposal even if fact extraction fails", async () => {
+    const { read, update } = fixture();
+    const onFactsError = vi.fn();
+    io.evaluateTurnDecisions.mockResolvedValueOnce({ sceneChanged: false, chapterBoundary: true, isOocCompress: false });
+    io.extractCharacterFacts.mockRejectedValueOnce(new Error("mechanics failed"));
+    await runTurn({ ...settings, session: read(), update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError });
+    expect(read().activeMessages.map(({ role }) => role)).toEqual(["player", "gm"]);
+    expect(read().pendingCompression?.reason).toMatch(/boundary/i);
+    expect(onFactsError).toHaveBeenCalledTimes(1);
+    expect(io.compressChapter).not.toHaveBeenCalled();
+  });
+
+  it("does not record an incomplete narration", async () => {
+    const { read, update } = fixture();
+    io.streamNarration.mockRejectedValueOnce(new Error("stream interrupted"));
+    await expect(runTurn({ ...settings, session: read(), update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError: vi.fn() }))
+      .rejects.toThrow("stream interrupted");
+    expect(read().activeMessages).toEqual([]);
+    expect(io.evaluateTurnDecisions).not.toHaveBeenCalled();
+  });
+});
+
+describe("chapter confirmation", () => {
+  it("requires a proposal, preserves it on failure, and swaps transcript for permanent text on success", async () => {
+    const { read, update } = fixture();
+    await confirmChapter({ ...settings, read, update });
+    expect(io.compressChapter).not.toHaveBeenCalled();
+    await runTurn({ ...settings, session: read(), update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError: vi.fn() });
+    update((session) => ({ ...session, pendingCompression: { reason: "Manual", suggestedTitle: "Chapter 1" } }));
+    io.compressChapter.mockRejectedValueOnce(new Error("Try again")).mockResolvedValueOnce({ title: "The fog", summary: "The courier waited." });
+    await expect(confirmChapter({ ...settings, read, update })).rejects.toThrow("Try again");
+    expect(read().pendingCompression).not.toBeNull();
+    expect(read().activeMessages).toHaveLength(2);
+    await confirmChapter({ ...settings, read, update });
+    expect(read().chapters).toMatchObject([{ title: "The fog", summary: "The courier waited.", turnRange: [1, 1] }]);
+    expect(read().pendingCompression).toBeNull();
+    expect(read().activeMessages).toEqual([]);
+    expect(read().turnCount).toBe(1);
+  });
+});
+
+describe("scene paintings", () => {
+  it("loads references, saves the image before attaching it, and cleans up a stale image", async () => {
+    const { read, update } = fixture();
+    const opening = await runTurn({ ...settings, session: read(), update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
+    if (!opening) throw new Error("Expected opening scene");
+    update((session) => ({ ...session, recentSceneImageIds: ["a", "b", "c"] }));
+    io.loadSceneImage.mockResolvedValueOnce(null).mockResolvedValue("data:image/png;base64,AA==");
+    io.directSceneImagePrompt.mockResolvedValue({ ledger: "Ochre coat", primaryPrompt: "Fog at the pier", negativeTags: "" });
+    io.generateSceneImage.mockResolvedValue("data:image/png;base64,Ag==");
+    await paintScene({ ...settings, ...opening, session: read(), read, update });
+    const { sceneImageId, scenePrompt } = read().activeMessages[0];
+    expect(sceneImageId).toEqual(expect.any(String));
+    expect(scenePrompt).toBe("Fog at the pier");
+    expect(io.generateSceneImage.mock.calls[0][0].referenceImages).toHaveLength(2);
+    expect(io.saveSceneImage).toHaveBeenCalledWith(sceneImageId, "data:image/png;base64,Ag==");
+    expect(read().recentSceneImageIds).toHaveLength(3);
+    io.saveSceneImage.mockImplementationOnce(async () => {
+      update((session) => ({ ...session, activeMessages: [] }));
+    });
+    await paintScene({ ...settings, ...opening, session: read(), read, update });
+    expect(io.deleteSceneImages).toHaveBeenLastCalledWith([io.saveSceneImage.mock.calls[1][0]]);
+  });
+
+  it("leaves an existing painting alone if image generation fails", async () => {
+    const { read, update } = fixture();
+    const opening = await runTurn({ ...settings, session: read(), update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
+    if (!opening) throw new Error("Expected opening scene");
+    update((session) => ({ ...session, activeMessages: [{ ...opening.message, sceneImageId: "previous" }] }));
+    io.directSceneImagePrompt.mockResolvedValue({ ledger: "", primaryPrompt: "Fog", negativeTags: "" });
+    io.generateSceneImage.mockRejectedValue(new Error("Paid tier required"));
+    await expect(paintScene({ ...settings, ...opening, read, update })).rejects.toThrow("Paid tier required");
+    expect(read().activeMessages[0].sceneImageId).toBe("previous");
+    expect(io.saveSceneImage).not.toHaveBeenCalled();
+  });
+});

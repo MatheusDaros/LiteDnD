@@ -132,7 +132,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
               className="field block min-h-48 w-full resize-y leading-relaxed placeholder:text-stone-500 disabled:opacity-70"
               placeholder={isWorld ? "A harbor city where the bells ring only at low tide…" : "A courier returning home with a letter they never opened…"}
               value={draft} disabled={busy} onChange={(event) => setDraft(event.target.value)} />
-            <SetupPromptTools key={kind} kind={kind} draft={draft} setDraft={setDraft}
+            <SetupPromptTools key={kind} kind={kind} draft={draft} setDraft={setDraft} disabled={busy}
               customSuggestions={isWorld ? undefined : currentSuggestions?.pills}
               suggestionStatus={isWorld ? undefined : currentSuggestions?.status}
               onRefreshSuggestions={!isWorld && hasKey ? () => void loadSuggestions(true) : undefined} />

@@ -18,10 +18,11 @@ const suggestions = {
   ],
 } as const;
 
-export function SetupPromptTools({ kind, draft, setDraft, customSuggestions, suggestionStatus, onRefreshSuggestions }: {
+export function SetupPromptTools({ kind, draft, setDraft, disabled = false, customSuggestions, suggestionStatus, onRefreshSuggestions }: {
   kind: SetupPromptKind;
   draft: string;
   setDraft: (text: string) => void;
+  disabled?: boolean;
   customSuggestions?: CharacterSuggestion[];
   suggestionStatus?: "loading" | "ready" | "failed";
   onRefreshSuggestions?: () => void;
@@ -37,9 +38,9 @@ export function SetupPromptTools({ kind, draft, setDraft, customSuggestions, sug
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-xs text-stone-400">{customSuggestions ? "World suggestions" : "Suggestions"}</span>
         {pills.map(({ label, snippet }) => <button key={label} className="vector rounded-full! px-2.5! py-1! text-xs!" type="button"
-          disabled={draft.includes(snippet)} onClick={() => append(snippet)}><Plus size={12} aria-hidden="true" /> {label}</button>)}
+          disabled={disabled || draft.includes(snippet)} onClick={() => append(snippet)}><Plus size={12} aria-hidden="true" /> {label}</button>)}
         {onRefreshSuggestions && <button type="button" className="subtle-button inline-flex items-center gap-1 px-1 text-xs"
-          disabled={suggestionStatus === "loading"} onClick={onRefreshSuggestions}>
+          disabled={disabled || suggestionStatus === "loading"} onClick={onRefreshSuggestions}>
           <RotateCw size={12} aria-hidden="true" /> Refresh
         </button>}
       </div>

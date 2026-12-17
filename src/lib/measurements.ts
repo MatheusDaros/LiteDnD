@@ -80,12 +80,12 @@ function segmentUsesSystem(kind: MeasurementKind, segment: string, system: Measu
   const text = normalizeText(segment);
   if (kind === "height") {
     return system === "metric"
-      ? /\b(?:cm|centimeter|centimeters|m|meter|meters)\b/.test(text)
-      : /\b(?:ft|feet|foot|in|inch|inches)\b|['"]/.test(text);
+      ? /(?:cm|centimeter|centimeters|m|meter|meters)$/.test(text)
+      : /(?:ft|feet|foot|in|inch|inches|''|['"])$/.test(text);
   }
   return system === "metric"
-    ? /\b(?:kg|kgs|kilogram|kilograms|g|gram|grams)\b/.test(text)
-    : /\b(?:lb|lbs|pound|pounds)\b/.test(text);
+    ? /(?:kg|kgs|kilogram|kilograms|g|gram|grams)$/.test(text)
+    : /(?:lb|lbs|pound|pounds)$/.test(text);
 }
 
 export function parseMeasurement(kind: MeasurementKind, value: string, fallbackSystem: MeasurementSystem): number | undefined {

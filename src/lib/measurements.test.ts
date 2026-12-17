@@ -15,6 +15,7 @@ describe("measurement units", () => {
     expect(parseMeasurement("weight", "73 kg", "metric")).toBeCloseTo(73);
     expect(parseMeasurement("weight", "160 lb", "imperial")).toBeCloseTo(72.5748);
     expect(parseMeasurement("weight", "160 lbs / 73 kg", "metric")).toBeCloseTo(73);
+    expect(parseMeasurement("weight", "73kg / 160lb", "imperial")).toBeCloseTo(72.5748);
   });
 
   it("converts measurements between metric and imperial display units", () => {

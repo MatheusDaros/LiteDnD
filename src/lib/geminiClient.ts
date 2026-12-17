@@ -219,6 +219,16 @@ function cleanSetupProperties(value: unknown): CharacterSetupProperties {
   return properties;
 }
 
+function changedSetupProperties(value: unknown, current: CharacterSetupProperties = {}): CharacterSetupProperties {
+  const cleaned = cleanSetupProperties(value);
+  const changed: CharacterSetupProperties = {};
+  for (const key of setupPropertyKeys) {
+    const property = cleaned[key];
+    if (property !== undefined && property !== (current[key]?.trim() ?? "")) changed[key] = property;
+  }
+  return changed;
+}
+
 function parseJsonObjectText(text: string): Record<string, unknown> {
   const trimmed = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   const start = trimmed.indexOf("{");
@@ -315,7 +325,7 @@ export async function reviseSetupWithAssistant({ apiKey, model, kind, draft, wor
     usedWebSearch: plan.needsWebSearch,
     ...(plan.searchQuery ? { searchQuery: plan.searchQuery } : {}),
     sources: plan.needsWebSearch ? groundingSources(response) : [],
-    ...(kind === "character" ? { characterProperties: cleanSetupProperties(result.characterProperties) } : {}),
+    ...(kind === "character" ? { characterProperties: changedSetupProperties(result.characterProperties, characterProperties) } : {}),
   };
 }
 

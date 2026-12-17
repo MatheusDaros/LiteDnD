@@ -156,6 +156,15 @@ it("preserves explicit empty character properties so requested fields can be cle
   })).resolves.toMatchObject({ characterProperties: { age: "" } });
 });
 
+it("omits character property updates that do not change the current fields", async () => {
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":""}' })
+    .mockResolvedValueOnce({ text: '{"reply":"Age is already unstated.","draft":"A cautious courier.","draftChanged":false,"characterProperties":{"age":"  "}}' });
+  await expect(reviseSetupWithAssistant({
+    apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "character",
+    draft: "A cautious courier.", instruction: "Remove his age", characterProperties: {},
+  })).resolves.toMatchObject({ characterProperties: {}, draftChanged: false });
+});
+
 it("rejects blank setup assistant requests and malformed structured revisions", async () => {
   const request = { apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "world" as const, draft: "A port city", instruction: " " };
   await expect(reviseSetupWithAssistant(request)).rejects.toThrow("Tell the assistant");

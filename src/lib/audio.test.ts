@@ -39,6 +39,16 @@ describe("speech scripts", () => {
     expect(scriptCoversProse("Rain hits the windows.\"We should leave,\"Piers says.", script)).toBe(true);
     expect(scriptCoversProse(prose, [segments[0]])).toBe(false);
   });
+
+  it("rejects scripts that join or split words", () => {
+    expect(scriptCoversProse("The ice cream melts.", [
+      { speaker: "Narrator", text: "The icecream melts.", style: "calm" },
+    ])).toBe(false);
+    expect(scriptCoversProse("The icecream melts.", [
+      { speaker: "Narrator", text: "The ice", style: "calm" },
+      { speaker: "Narrator", text: "cream melts.", style: "calm" },
+    ])).toBe(false);
+  });
 });
 
 describe("music mood", () => {

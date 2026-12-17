@@ -60,11 +60,28 @@ export function chunkSpeechSegments(segments: readonly SpeechSegment[]): SpeechS
 }
 
 function performanceText(text: string): string {
-  return text.normalize("NFC").replace(/\s+/g, "");
+  return text.normalize("NFC").replace(/\s+/g, " ");
+}
+
+function letterOrNumber(character: string | undefined): boolean {
+  return Boolean(character && /[\p{L}\p{N}]/u.test(character));
 }
 
 export function scriptCoversProse(prose: string, segments: readonly SpeechSegment[]): boolean {
-  return performanceText(segments.map(({ text }) => text).join("")) === performanceText(prose);
+  const target = performanceText(prose).trim();
+  let position = 0;
+  for (const [index, segment] of segments.entries()) {
+    const text = performanceText(segment.text).trim();
+    if (!text) return false;
+    while (target[position] === " ") position += 1;
+    if (!target.startsWith(text, position)) return false;
+    position += text.length;
+    if (index < segments.length - 1 && target[position] !== " " && letterOrNumber(target[position - 1]) && letterOrNumber(target[position])) {
+      return false;
+    }
+  }
+  while (target[position] === " ") position += 1;
+  return position === target.length;
 }
 
 export function musicMoodForGmTick(gmTick: string | undefined): MusicMood {

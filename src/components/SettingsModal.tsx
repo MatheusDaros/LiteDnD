@@ -1,7 +1,8 @@
 "use client";
 
-import { Cpu, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, Radio, RotateCcw, SlidersHorizontal, Sparkles, Volume2, X, type LucideIcon } from "lucide-react";
+import { Cpu, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, Radio, RefreshCw, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { validateApiKey } from "@/lib/geminiClient";
 import { DEFAULT_MODEL_CONFIG, MODEL_CATALOG, type ModelConfig } from "@/lib/types";
 import { ModelPicker } from "./ModelPicker";
 
@@ -41,9 +42,13 @@ export function SettingsModal({ apiKey, models, onSave, onClose }: {
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const keyInput = useRef<HTMLInputElement>(null);
+  const keyTestRun = useRef(0);
   const [key, setKey] = useState(apiKey);
   const [draft, setDraft] = useState(models);
   const [error, setError] = useState("");
+  const [keyVisible, setKeyVisible] = useState(false);
+  const [keyCheck, setKeyCheck] = useState<"idle" | "checking" | "valid" | "failed">("idle");
 
   useEffect(() => {
     const element = dialog.current;
@@ -51,7 +56,27 @@ export function SettingsModal({ apiKey, models, onSave, onClose }: {
     return () => element?.close();
   }, []);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function resetKeyCheck() {
+    keyTestRun.current += 1;
+    setKeyCheck("idle");
+  }
+
+  async function testKey(value = key.trim()): Promise<boolean> {
+    if (!value || keyCheck === "checking") return false;
+    const run = ++keyTestRun.current;
+    setKeyCheck("checking");
+    setError("");
+    try {
+      await validateApiKey({ apiKey: value, model: draft.mechanicsModel.trim() });
+      if (keyTestRun.current === run) setKeyCheck("valid");
+      return keyTestRun.current === run;
+    } catch {
+      if (keyTestRun.current === run) setKeyCheck("failed");
+      return false;
+    }
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const next = { ...draft };
     for (const field of Object.keys(MODEL_CATALOG) as ModelKey[]) {
@@ -61,6 +86,7 @@ export function SettingsModal({ apiKey, models, onSave, onClose }: {
         return;
       }
     }
+    if (key.trim() && keyCheck !== "valid" && !await testKey()) return;
     try {
       onSave(key.trim(), next);
     } catch {
@@ -71,7 +97,7 @@ export function SettingsModal({ apiKey, models, onSave, onClose }: {
   return (
     <dialog ref={dialog} onCancel={onClose} aria-labelledby="settings-title"
       className="modal w-[calc(100%-1.5rem)]! max-w-2xl overflow-visible!">
-      <form onSubmit={submit} className="flex max-h-[calc(100dvh-1.75rem)] flex-col overflow-hidden rounded-xl">
+      <form onSubmit={(event) => void submit(event)} className="flex max-h-[calc(100dvh-1.75rem)] flex-col overflow-hidden rounded-xl">
         <header className="flex shrink-0 items-start gap-3 border-b border-stone-800 px-4 py-4 sm:gap-4 sm:px-6 sm:py-5">
           <div className="brand-mark shrink-0">
             <SlidersHorizontal size={19} strokeWidth={1.75} aria-hidden="true" />
@@ -92,8 +118,27 @@ export function SettingsModal({ apiKey, models, onSave, onClose }: {
               </label>
               <span className="rounded-full border border-stone-700 px-2 py-0.5 text-xs text-stone-400">Stored in this browser</span>
             </div>
-            <input id="settings-api-key" className="field w-full min-w-0 text-sm" type="password"
-              value={key} onChange={(event) => setKey(event.target.value)} placeholder="Paste your Google AI Studio API key" autoComplete="off" spellCheck={false} />
+            <div className="relative">
+              <input ref={keyInput} id="settings-api-key" className="field w-full min-w-0 pr-11 text-sm" type={keyVisible ? "text" : "password"}
+                value={key} onChange={(event) => { setKey(event.target.value); resetKeyCheck(); }} placeholder="Paste your Google AI Studio API key" autoComplete="off" spellCheck={false}
+                onPaste={() => window.setTimeout(() => void testKey(keyInput.current?.value.trim() ?? key.trim()), 0)} />
+              <button type="button" className="icon-button absolute right-1.5 top-1/2 size-8 -translate-y-1/2" aria-label={keyVisible ? "Hide API key" : "Reveal API key"}
+                onClick={() => setKeyVisible((visible) => !visible)}>
+                {keyVisible ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
+              </button>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs" aria-live="polite">
+              <button type="button" className="subtle-button inline-flex items-center gap-1 px-1.5 py-0.5" disabled={!key.trim() || keyCheck === "checking"} onClick={() => void testKey()}>
+                <ShieldCheck size={12} aria-hidden="true" /> {keyCheck === "checking" ? "Testing key…" : "Test key"}
+              </button>
+              {keyCheck === "valid" && <span className="text-emerald-300">Key verified</span>}
+              {keyCheck === "failed" && <>
+                <span role="alert" className="text-rose-300">Google AI could not verify this key.</span>
+                <button type="button" className="subtle-button inline-flex items-center gap-1 px-1.5 py-0.5 text-amber-200" onClick={() => void testKey()}>
+                  <RefreshCw size={12} aria-hidden="true" /> Retry
+                </button>
+              </>}
+            </div>
             <p className="mt-2 text-xs leading-relaxed text-stone-400">
               Get a key in <a className="accent underline underline-offset-4" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a>.
               {" "}Your browser sends it directly to Google. Nano Banana 3 requires a paid-tier key.
@@ -110,6 +155,7 @@ export function SettingsModal({ apiKey, models, onSave, onClose }: {
                     value={draft[field]} options={MODEL_CATALOG[field]}
                     onChange={(value) => {
                       setDraft((current) => ({ ...current, [field]: value }));
+                      if (field === "mechanicsModel") resetKeyCheck();
                       setError("");
                     }} />
                 ))}
@@ -125,7 +171,7 @@ export function SettingsModal({ apiKey, models, onSave, onClose }: {
               setDraft({ ...DEFAULT_MODEL_CONFIG });
               setError("");
             }}><RotateCcw size={14} aria-hidden="true" /> Reset defaults</button>
-            <button type="submit" className="button button-primary px-4!">Save settings</button>
+            <button type="submit" className="button button-primary px-4!" disabled={keyCheck === "checking"}>{keyCheck === "checking" ? "Testing key…" : "Save settings"}</button>
           </div>
         </footer>
       </form>

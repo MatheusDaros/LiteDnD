@@ -11,6 +11,7 @@ import {
   reviseReferencePortrait,
   reviseSetupWithAssistant,
   streamNarration,
+  validateApiKey,
 } from "./geminiClient";
 import { buildNarrationContext, IMAGE_DIRECTION_SYSTEM_PROMPT } from "./prompts";
 import { DEFAULT_MODEL_CONFIG, type GameSession } from "./types";
@@ -61,6 +62,17 @@ const session: GameSession = {
 
 beforeEach(() => vi.resetAllMocks());
 
+it("validates an API key with a minimal generation request", async () => {
+  sdk.generateContent.mockResolvedValueOnce({ text: "OK" }).mockResolvedValueOnce({ text: "" });
+  await expect(validateApiKey({ apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel })).resolves.toBeUndefined();
+  expect(sdk.generateContent).toHaveBeenCalledExactlyOnceWith({
+    model: DEFAULT_MODEL_CONFIG.mechanicsModel,
+    contents: "Reply with the word OK.",
+    config: { maxOutputTokens: 32 },
+  });
+  await expect(validateApiKey({ apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel })).rejects.toThrow("key validation");
+});
+
 it("answers GM questions separately and accepts only well-formed permanent tweaks", async () => {
   const request = { apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session, question: "Where is Ari?" };
   sdk.generateContent.mockResolvedValueOnce({ text: '{"reply":"At the harbor.","permanentTweaks":[]}' })
@@ -81,10 +93,10 @@ it("answers GM questions separately and accepts only well-formed permanent tweak
   expect(buildNarrationContext(session, "I wait.", false)).not.toContain("PERMANENT NARRATION TWEAKS");
 });
 
-it("assesses gender height and weight against the world without blocking unusual choices", async () => {
+it("assesses age gender height and weight against the world without blocking unusual choices", async () => {
   const request = {
     apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, worldPrompt: "A low-magic medieval kingdom.",
-    characterProperties: { name: "Ari", gender: "None", height: "9 ft", weight: "40 lb" },
+    characterProperties: { name: "Ari", age: "1", gender: "None", height: "9 ft", weight: "40 lb" },
   };
   sdk.generateContent.mockResolvedValueOnce({ text: '{"hasConcerns":true,"warning":"A genderless nine-foot, forty-pound body is outside the kingdom’s known peoples.","consequences":"Crowds may fear or hunt the character, while fragile construction and scarce clothing become recurring problems."}' })
     .mockResolvedValueOnce({ text: '{"hasConcerns":false,"warning":"ignored","consequences":"ignored"}' });
@@ -93,6 +105,7 @@ it("assesses gender height and weight against the world without blocking unusual
     warning: "A genderless nine-foot, forty-pound body is outside the kingdom’s known peoples.",
     consequences: "Crowds may fear or hunt the character, while fragile construction and scarce clothing become recurring problems.",
   });
+  expect(sdk.generateContent.mock.calls[0][0].contents).toContain('"age":"1"');
   expect(sdk.generateContent.mock.calls[0][0].contents).toContain('"height":"9 ft"');
   expect(sdk.generateContent.mock.calls[0][0].contents).not.toContain("Ari");
   await expect(assessCharacterWorldFit(request)).resolves.toEqual({ hasConcerns: false, warning: "", consequences: "" });
@@ -181,6 +194,23 @@ it("edits simple setup changes directly and synchronizes explicit character prop
     characterProperties: request.characterProperties,
     webSearch: { use: false },
   });
+});
+
+it("requires complete explicit properties for an initial character concept", async () => {
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":""}' })
+    .mockResolvedValueOnce({ text: '{"reply":"Created a complete mercenary concept.","draft":"Mira Voss is a compact, sharp-eyed mercenary shaped by corporate security work and slum debts.","draftChanged":true,"characterProperties":{"name":"Mira Voss","gender":"Female","age":"34","height":"5 ft 6 in / 168 cm","weight":"145 lb / 66 kg"}}' });
+  await expect(reviseSetupWithAssistant({
+    apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "character",
+    draft: "", instruction: "Human mercenary", characterProperties: {},
+  })).resolves.toMatchObject({
+    characterProperties: {
+      name: "Mira Voss", gender: "Female", age: "34", height: "5 ft 6 in / 168 cm", weight: "145 lb / 66 kg",
+    },
+  });
+  const sent = JSON.parse(sdk.generateContent.mock.calls[1][0].contents);
+  expect(sent.completeInitialCharacter).toBe(true);
+  expect(sdk.generateContent.mock.calls[1][0].config.responseJsonSchema.properties.characterProperties.required)
+    .toEqual(["name", "gender", "age", "height", "weight"]);
 });
 
 it("does not overwrite the draft when an advice reply reports no draft change", async () => {

@@ -109,29 +109,39 @@ function splitAtPositions(value: string, positions: number[]): string[] {
   return segments.map((segment) => segment.trim()).filter(Boolean);
 }
 
+function measurementsEquivalent(kind: MeasurementKind, left: number, right: number): boolean {
+  const largest = Math.max(Math.abs(left), Math.abs(right));
+  const tolerance = kind === "height" ? Math.max(0.5, largest * 0.02) : Math.max(0.1, largest * 0.02);
+  return Math.abs(left - right) <= tolerance;
+}
+
 function analyzeMeasurementSegments(kind: MeasurementKind, segments: string[], fallbackSystem: MeasurementSystem): {
   result: number | undefined;
   parsedCount: number;
   targetCount: number;
 } {
-  let firstParsed: number | undefined;
+  const entries: { parsed: number; bare: boolean }[] = [];
   let targetParsed: number | undefined;
-  let parsedCount = 0;
   let targetCount = 0;
   for (const segment of segments) {
     const parsed = kind === "height"
       ? parseHeightSegment(segment, fallbackSystem)
       : parseWeightSegment(segment, fallbackSystem);
     if (parsed === undefined) continue;
-    parsedCount += 1;
+    entries.push({ parsed, bare: plainNumber.test(normalizeText(segment)) });
     if (segmentUsesSystem(kind, segment, fallbackSystem)) {
       targetCount += 1;
       if (targetParsed === undefined) targetParsed = parsed;
-    } else if (firstParsed === undefined) {
-      firstParsed = parsed;
     }
   }
-  return { result: targetParsed ?? firstParsed, parsedCount, targetCount };
+  const firstParsed = entries[0]?.parsed;
+  let result = targetParsed ?? firstParsed;
+  const firstEntry = entries[0];
+  const firstExplicit = entries.find((entry) => !entry.bare);
+  if (targetParsed === undefined && firstEntry?.bare && firstExplicit && !measurementsEquivalent(kind, firstEntry.parsed, firstExplicit.parsed)) {
+    result = firstExplicit.parsed;
+  }
+  return { result, parsedCount: entries.length, targetCount };
 }
 
 export function parseMeasurement(kind: MeasurementKind, value: string, fallbackSystem: MeasurementSystem): number | undefined {

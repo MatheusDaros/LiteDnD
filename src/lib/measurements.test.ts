@@ -34,9 +34,12 @@ describe("measurement units", () => {
     expect(normalizeMeasurementValue("height", "5'10\" (178 cm)", "metric")).toBe("178 cm");
     expect(normalizeMeasurementValue("height", "5'10\" (178 cm)", "imperial")).toBe("5 ft 10 in");
     expect(normalizeMeasurementValue("height", "185 (6 ft)", "metric")).toBe("185 cm");
+    expect(normalizeMeasurementValue("height", "185 (6 ft)", "imperial")).toBe("6 ft");
+    expect(normalizeMeasurementValue("height", "185 (185 cm)", "imperial")).toBe("6 ft 0.8 in");
     expect(normalizeMeasurementValue("height", "5 ft 6 in / 168 cm", "imperial")).toBe("5 ft 6 in");
     expect(normalizeMeasurementValue("weight", "145 lb / 66 kg", "metric")).toBe("66 kg");
     expect(normalizeMeasurementValue("weight", "145 lb / 66 kg", "imperial")).toBe("145 lb");
+    expect(normalizeMeasurementValue("weight", "80 (80 kg)", "imperial")).toBe("176.4 lb");
   });
 
   it("uses the current system for bare numbers and preserves unrecognized text", () => {

@@ -127,7 +127,7 @@ export function WorldMusicPanel({ session, open, generating, error, musicModel, 
       setPlaying(false);
       setPlaybackError("This theme could not be played in the browser.");
     }} />
-    {open && <aside className="fixed bottom-44 right-3 z-40 w-[min(22rem,calc(100vw-1.5rem))] sm:bottom-24 rounded-xl border border-stone-700 bg-[#211d18]/97 p-3.5 shadow-2xl shadow-black/50 backdrop-blur sm:right-6" aria-label="World music">
+    {open && <aside className="world-music-panel fixed bottom-44 right-3 z-40 w-[min(22rem,calc(100vw-1.5rem))] sm:bottom-24 rounded-xl border border-stone-700 bg-[#211d18]/97 p-3.5 shadow-2xl shadow-black/50 backdrop-blur sm:right-6" aria-label="World music">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="eyebrow flex items-center gap-1.5"><Music size={13} aria-hidden="true" /> World score</p>

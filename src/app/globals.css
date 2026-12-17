@@ -253,3 +253,11 @@ body {
     font-size: 0.78rem;
   }
 }
+
+@media (max-height: 480px) {
+  .world-music-panel {
+    bottom: 0.75rem;
+    max-height: calc(100dvh - 1.5rem);
+    overflow-y: auto;
+  }
+}

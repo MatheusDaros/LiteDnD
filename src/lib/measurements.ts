@@ -27,10 +27,11 @@ function normalizeText(value: string): string {
     .replace(/\s+/g, " ");
 }
 
-function parseHeightSegment(segment: string, fallbackSystem: MeasurementSystem): number | undefined {
+function parseHeightSegment(segment: string, fallbackSystem: MeasurementSystem, allowBare = true): number | undefined {
   const text = normalizeText(segment);
   const bare = text.match(plainNumber)?.[1];
   if (bare) {
+    if (!allowBare) return undefined;
     const amount = numeric(bare);
     return amount === undefined ? undefined : fallbackSystem === "metric" ? amount : amount * 2.54;
   }
@@ -60,10 +61,11 @@ function parseHeightSegment(segment: string, fallbackSystem: MeasurementSystem):
   return undefined;
 }
 
-function parseWeightSegment(segment: string, fallbackSystem: MeasurementSystem): number | undefined {
+function parseWeightSegment(segment: string, fallbackSystem: MeasurementSystem, allowBare = true): number | undefined {
   const text = normalizeText(segment);
   const bare = text.match(plainNumber)?.[1];
   if (bare) {
+    if (!allowBare) return undefined;
     const amount = numeric(bare);
     return amount === undefined ? undefined : fallbackSystem === "metric" ? amount : amount * 0.45359237;
   }
@@ -91,46 +93,80 @@ function segmentUsesSystem(kind: MeasurementKind, segment: string, system: Measu
   if (kind === "height") {
     return system === "metric"
       ? /(?:cm|centimeter|centimeters|m|meter|meters)$/.test(text)
-      : /(?:ft|feet|foot|in|inch|inches|''|['"])$/.test(text);
+      : /(?:ft|feet|foot|in|inch|inches|''|['"])$/.test(text) || text.includes("'") || text.includes("\"");
   }
   return system === "metric"
     ? /(?:kg|kgs|kilogram|kilograms|g|gram|grams)$/.test(text)
     : /(?:lb|lbs|pound|pounds)$/.test(text);
 }
 
-function splitMeasurementSegments(value: string): string[] {
+function splitAtPositions(value: string, positions: number[]): string[] {
   const segments: string[] = [];
   let start = 0;
-  for (let index = 0; index < value.length; index += 1) {
-    if (value[index] !== "/") continue;
-    const fractional = /\d/.test(value[index - 1] ?? "") && /\d/.test(value[index + 1] ?? "");
-    if (fractional) continue;
-    segments.push(value.slice(start, index));
-    start = index + 1;
+  for (const position of positions) {
+    segments.push(value.slice(start, position));
+    start = position + 1;
   }
   segments.push(value.slice(start));
   return segments.map((segment) => segment.trim()).filter(Boolean);
 }
 
-function parseMeasurementSegments(kind: MeasurementKind, segments: string[], fallbackSystem: MeasurementSystem): number | undefined {
+function analyzeMeasurementSegments(kind: MeasurementKind, segments: string[], fallbackSystem: MeasurementSystem): {
+  result: number | undefined;
+  parsedCount: number;
+  targetCount: number;
+} {
+  const allowBare = segments.length === 1;
   let firstParsed: number | undefined;
+  let targetParsed: number | undefined;
+  let parsedCount = 0;
+  let targetCount = 0;
   for (const segment of segments) {
-    const parsed = kind === "height" ? parseHeightSegment(segment, fallbackSystem) : parseWeightSegment(segment, fallbackSystem);
+    const parsed = kind === "height"
+      ? parseHeightSegment(segment, fallbackSystem, allowBare)
+      : parseWeightSegment(segment, fallbackSystem, allowBare);
     if (parsed === undefined) continue;
-    if (segmentUsesSystem(kind, segment, fallbackSystem)) return parsed;
-    if (firstParsed === undefined) firstParsed = parsed;
+    parsedCount += 1;
+    if (segmentUsesSystem(kind, segment, fallbackSystem)) {
+      targetCount += 1;
+      if (targetParsed === undefined) targetParsed = parsed;
+    } else if (firstParsed === undefined) {
+      firstParsed = parsed;
+    }
   }
-  return firstParsed;
+  return { result: targetParsed ?? firstParsed, parsedCount, targetCount };
 }
 
 export function parseMeasurement(kind: MeasurementKind, value: string, fallbackSystem: MeasurementSystem): number | undefined {
   const measurementText = value.replace(/\(([^()]*\d[^()]*)\)/g, " / $1");
-  const segments = splitMeasurementSegments(measurementText);
-  const parsed = parseMeasurementSegments(kind, segments.length ? segments : [measurementText], fallbackSystem);
-  if (parsed !== undefined || !measurementText.includes("/")) return parsed;
-  const allSegments = measurementText.split("/").map((segment) => segment.trim()).filter(Boolean);
-  if (allSegments.length === segments.length) return undefined;
-  return parseMeasurementSegments(kind, allSegments, fallbackSystem);
+  const baseSplits: number[] = [];
+  const ambiguousSplits: number[] = [];
+  for (let index = 0; index < measurementText.length; index += 1) {
+    if (measurementText[index] !== "/") continue;
+    const fractional = /\d/.test(measurementText[index - 1] ?? "") && /\d/.test(measurementText[index + 1] ?? "");
+    (fractional ? ambiguousSplits : baseSplits).push(index);
+  }
+
+  let best: { result: number; parsedCount: number; targetCount: number; splitCount: number } | undefined;
+  const combinations = ambiguousSplits.length <= 8 ? 1 << ambiguousSplits.length : 1;
+  for (let mask = 0; mask < combinations; mask += 1) {
+    const positions = [...baseSplits];
+    for (let index = 0; index < ambiguousSplits.length; index += 1) {
+      if (mask & (1 << index)) positions.push(ambiguousSplits[index]);
+    }
+    positions.sort((left, right) => left - right);
+    const segments = splitAtPositions(measurementText, positions);
+    const analysis = analyzeMeasurementSegments(kind, segments.length ? segments : [measurementText], fallbackSystem);
+    if (analysis.result === undefined) continue;
+    const candidate = { ...analysis, result: analysis.result, splitCount: positions.length };
+    if (!best
+      || candidate.targetCount > best.targetCount
+      || (candidate.targetCount === best.targetCount && candidate.splitCount < best.splitCount)
+      || (candidate.targetCount === best.targetCount && candidate.splitCount === best.splitCount && candidate.parsedCount > best.parsedCount)) {
+      best = candidate;
+    }
+  }
+  return best?.result;
 }
 
 function formatAmount(value: number): string {

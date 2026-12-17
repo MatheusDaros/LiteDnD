@@ -104,7 +104,7 @@ export function SettingsModal({ apiKey, models, onSave, onClose }: {
             <section key={title} aria-label={title} className="border-t border-zinc-800 pt-4">
               <h3 className="font-serif text-xl leading-tight text-stone-50">{title}</h3>
               <p className="mb-3 mt-1 text-xs leading-relaxed text-zinc-400">{description}</p>
-              <div className="grid gap-2.5 sm:grid-cols-2">
+              <div className="grid gap-2">
                 {fields.map(({ key: field, label, subtitle, icon }) => (
                   <ModelPicker key={field} label={label} subtitle={subtitle} icon={icon}
                     value={draft[field]} options={MODEL_CATALOG[field]}

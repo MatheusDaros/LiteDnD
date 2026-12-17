@@ -4,14 +4,18 @@ import { ArrowUp, BookOpen, ChevronDown, Feather, ImagePlus, LoaderCircle, Setti
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
-  deleteSceneImages, loadActiveSessionId, loadApiKey, loadModelConfig, loadSceneImage, loadSessions,
+  deleteSceneImages, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
   saveActiveSessionId, saveApiKey, saveModelConfig, saveSessions,
 } from "@/lib/storage";
 import { DEFAULT_MODEL_CONFIG, type ChatMessage, type GameSession } from "@/lib/types";
+import { generateSceneImage } from "@/lib/geminiClient";
+import { readPortraitUpload } from "./CharacterPortrait";
 import { SettingsModal } from "./SettingsModal";
 import { SetupFlow } from "./SetupFlow";
 import { SideDrawer } from "./SideDrawer";
-import { compressionProposal, confirmChapter, oocCompression, ownedImageIds, paintScene, runTurn, type SessionUpdate } from "./turnPipeline";
+import { TurnDetails } from "./TurnDetails";
+import { compressionProposal, confirmChapter, oocCompression, ownedImageIds, paintScene, runTurn, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
+import { useStoredImage } from "./useStoredImage";
 
 function readCampaigns() {
   try {
@@ -44,39 +48,28 @@ function GmMessage({ message, painting, imageError, onPaint, locked }: {
   onPaint: () => void;
   locked: boolean;
 }) {
-  const id = message.sceneImageId;
-  const [image, setImage] = useState<{ id: string; url: string } | null>(null);
-
-  useEffect(() => {
-    if (!id) return;
-    let live = true;
-    void loadSceneImage(id).then((url) => {
-      if (live && url) setImage({ id, url });
-    }).catch(() => {});
-    return () => { live = false; };
-  }, [id]);
+  const image = useStoredImage(message.sceneImageId);
 
   return (
-    <article className="min-w-0">
-      {image && image.id === id && <Image src={image.url} width={1280} height={720} unoptimized
-        className="mb-3 h-auto max-h-[28rem] w-full rounded-lg border border-stone-800 object-cover"
-        alt="Illustration of the current scene" />}
-      <div className="mb-4 flex flex-wrap items-baseline gap-x-4 gap-y-2 text-xs text-stone-400">
-        <button className="subtle-button" type="button" onClick={onPaint} disabled={painting || locked}>
-          {painting ? <LoaderCircle className="motion-safe:animate-spin" size={14} /> : <ImagePlus size={14} />}
-          {painting ? "Painting scene…" : id ? "Repaint" : "Paint"}
-        </button>
-        {imageError && <span role="status" className="text-stone-300">{imageError}</span>}
+    <article className={image ? "grid min-w-0 gap-y-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-8" : "min-w-0"}>
+      <div className="max-w-2xl"><Prose text={message.prose} /></div>
+      <div className={image ? "min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1" : "mt-3"}>
+        {image && <Image src={image} width={1280} height={720} unoptimized
+          className="h-auto max-h-[32rem] w-full rounded-xl border border-stone-800 bg-stone-950/50 object-contain"
+          alt="Illustration of the current scene" />}
+        <div className={`flex flex-wrap items-start gap-x-4 gap-y-2 text-xs text-stone-400 ${image ? "mt-2" : ""}`}>
+          <button className="subtle-button" type="button" onClick={onPaint} disabled={painting || locked}>
+            {painting ? <LoaderCircle className="motion-safe:animate-spin" size={14} /> : <ImagePlus size={14} aria-hidden="true" />}
+            {painting ? "Painting scene…" : image ? "Repaint" : "Paint"}
+          </button>
+          {message.scenePrompt && <details className="disclosure min-w-0">
+            <summary>Visual prompt <ChevronDown size={13} aria-hidden="true" /></summary>
+            <p className="mt-2 whitespace-pre-wrap">{message.scenePrompt}</p>
+          </details>}
+          {imageError && <span role="status" className="text-stone-300">{imageError}</span>}
+        </div>
       </div>
-      {message.scenePrompt && <details className="disclosure mb-4">
-        <summary>Visual prompt <ChevronDown size={13} /></summary>
-        <p className="mt-2 whitespace-pre-wrap">{message.scenePrompt}</p>
-      </details>}
-      <Prose text={message.prose} />
-      {message.gmTick && <details className="disclosure mt-4">
-        <summary>View details <ChevronDown size={13} /></summary>
-        <p className="mt-2 whitespace-pre-wrap">{message.gmTick}</p>
-      </details>}
+      {message.gmTick && <div className={image ? "min-w-0 lg:col-start-1 lg:row-start-2" : "mt-4"}><TurnDetails tick={message.gmTick} /></div>}
     </article>
   );
 }
@@ -94,11 +87,13 @@ export default function GameView() {
   const campaignsRef = useRef(campaigns);
   const busy = useRef(false);
   const paintClaims = useRef(new Set<string>());
+  const portraitClaims = useRef(new Set<string>());
   const thread = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
 
   const session = campaigns.sessions.find(({ id }) => id === campaigns.activeId) ?? null;
   const latestGm = session?.activeMessages.findLast(({ role }) => role === "gm");
+  const illustrated = session?.activeMessages.some(({ sceneImageId }) => Boolean(sceneImageId));
   const activeStream = stream?.id === session?.id && stream?.previousTurn === session?.turnCount ? stream : null;
 
   useEffect(() => {
@@ -201,6 +196,30 @@ export default function GameView() {
         else delete next[message.id];
         return next;
       });
+    }
+  }
+
+  async function savePortrait(characterId: string, file?: File) {
+    const campaignId = campaignsRef.current.activeId;
+    const character = campaignId ? read(campaignId)?.characterFacts.find(({ id }) => id === characterId) : undefined;
+    if (!campaignId || !character || busy.current) throw new Error("This character is not available right now.");
+    const anchor = character.visualAnchor?.trim();
+    if (!file && !anchor) throw new Error("Add a visual anchor or upload a portrait instead.");
+    if (!file && !settings.apiKey) throw new Error("Add a Google AI Studio key in Settings to generate a portrait.");
+    const claim = JSON.stringify([campaignId, characterId]);
+    if (portraitClaims.current.has(claim)) throw new Error("A portrait for this character is already being saved.");
+    portraitClaims.current.add(claim);
+    try {
+      const saved = await setCharacterPortrait({
+        read: () => read(campaignId), update: update(campaignId), characterId,
+        load: () => file ? readPortraitUpload(file) : generateSceneImage({
+          apiKey: settings.apiKey, model: settings.models.imageModel, referenceImages: [],
+          primaryPrompt: "Make a single reference portrait, head and shoulders, in neutral light against a simple background. Show the visible features described below; do not add other subjects or text. Character details: " + JSON.stringify({ name: character.name, visualAnchor: anchor }),
+        }).catch(() => { throw new Error("Portrait generation failed. Check your image model and API access, or upload a portrait."); }),
+      });
+      if (!saved) throw new Error("The character changed before the portrait could be saved.");
+    } finally {
+      portraitClaims.current.delete(claim);
     }
   }
 
@@ -324,7 +343,7 @@ export default function GameView() {
           <div className="flex items-center gap-3">
             <span className="brand-mark"><Feather size={18} aria-hidden="true" /></span>
             <span className="font-serif text-xl font-semibold tracking-tight sm:text-2xl">LiteDnD</span>
-            {session && <span className="chapter-badge">Chapter {chapter}</span>}
+            {session && <span className="chapter-badge max-[420px]:hidden">Chapter {chapter}</span>}
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2">
             {session && <button type="button" className="button" onClick={() => setCompression(true)}
@@ -349,8 +368,8 @@ export default function GameView() {
           const el = event.currentTarget;
           atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}>
-          <div className="mx-auto w-full max-w-3xl space-y-9 px-5 pb-10 pt-8 sm:px-9 sm:pt-12">
-            <div className="border-b border-stone-800 pb-4">
+          <div className={`mx-auto w-full max-w-3xl space-y-7 px-5 pb-10 pt-8 sm:px-9 ${illustrated ? "lg:max-w-[96rem]" : "sm:pt-12"}`}>
+            <div className="max-w-2xl border-b border-stone-800 pb-4">
               <p className="eyebrow">Chapter {chapter}</p>
               <h1 className="mt-2 break-words font-serif text-3xl sm:text-4xl">{session.title}</h1>
             </div>
@@ -358,13 +377,13 @@ export default function GameView() {
               ? <GmMessage key={message.id} message={message} painting={painting[message.id] === "pending"} locked={Boolean(operation)}
                   imageError={painting[message.id] === "failed" ? "Scene art unavailable. You can try painting again." : undefined}
                   onPaint={() => settings.apiKey ? void paint(session, message) : setShowSettings(true)} />
-              : <div key={message.id} className="player-line">
+              : <div key={message.id} className="player-line max-w-2xl">
                   <p className="eyebrow">{message.role === "player" ? "You" : "Story note"}</p>
                   <p className="mt-2 whitespace-pre-wrap break-words">{message.prose}</p>
                 </div>)}
             {activeStream && <>
-              {activeStream.input && <div className="player-line"><p className="eyebrow">You</p><p className="mt-2 whitespace-pre-wrap break-words">{activeStream.input}</p></div>}
-              {activeStream.prose && <Prose text={activeStream.prose} />}
+              {activeStream.input && <div className="player-line max-w-2xl"><p className="eyebrow">You</p><p className="mt-2 whitespace-pre-wrap break-words">{activeStream.input}</p></div>}
+              {activeStream.prose && <div className="max-w-2xl"><Prose text={activeStream.prose} /></div>}
               <p className="subtle-button" role="status"><LoaderCircle className="motion-safe:animate-spin" size={14} /> Writing…</p>
             </>}
             {!activeStream && session.turnCount === 0 && <button type="button" className="button button-primary" disabled={blocked} onClick={() => void send("", true)}>Begin Story</button>}
@@ -384,24 +403,32 @@ export default function GameView() {
                 <button type="button" className="button" disabled={Boolean(operation)} onClick={() => setCompression(false)}>Keep Playing</button>
               </div>
             </section>}
-            {!activeStream && !session.pendingCompression && Boolean(latestGm?.vectors?.length) && <div className="mb-3 flex flex-wrap gap-2" aria-label="Possible vectors">
-              {latestGm?.vectors?.map((vector, index) => <button key={index} type="button" className="vector" disabled={blocked} onClick={() => void send(vector)}>{vector}</button>)}
-            </div>}
-            <form onSubmit={submit} className="flex items-end gap-2">
-              <textarea className="field min-w-0 flex-1 resize-none leading-relaxed" rows={2} aria-label="Your action" placeholder="What do you do?"
+            {!activeStream && !session.pendingCompression && Boolean(latestGm?.vectors?.length) && <section className="mb-3" aria-label="Possible vectors">
+              <p className="mb-1.5 text-xs font-medium text-stone-400">Suggested actions</p>
+              <div className="flex max-h-[6.75rem] flex-wrap gap-1.5 overflow-y-auto">
+                {latestGm?.vectors?.map((vector, index) => <button key={index} type="button" className="vector max-w-full rounded-full! px-3! py-1.5! text-xs! [overflow-wrap:anywhere] focus-visible:outline-offset-[-2px]!" disabled={blocked} onClick={() => void send(vector)}>{vector}</button>)}
+              </div>
+            </section>}
+            <form onSubmit={submit} className="rounded-2xl border border-zinc-800 bg-zinc-900/90 transition focus-within:border-amber-500/50 focus-within:ring-2 focus-within:ring-amber-500/15">
+              <textarea className="block w-full resize-none bg-transparent px-4 pb-1 pt-3.5 leading-relaxed placeholder:text-stone-400 focus-visible:outline-none! disabled:opacity-60" rows={2} aria-label="Your action" aria-describedby="composer-shortcuts" placeholder="What do you do?"
                 value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={inputKeyDown}
                 disabled={blocked || session.turnCount === 0} />
-              <button type="submit" className="button button-primary" disabled={blocked || session.turnCount === 0 || !input.trim()}>
-                <ArrowUp size={16} /> Send
-              </button>
+              <div className="flex items-center justify-between gap-3 pb-2 pl-4 pr-2">
+                <p id="composer-shortcuts" className="text-xs leading-snug text-stone-400">
+                  Enter to send <span className="hidden min-[420px]:inline" aria-hidden="true">· </span>
+                  <span className="block min-[420px]:inline">Shift+Enter for a new line</span>
+                </p>
+                <button type="submit" className="button button-primary shrink-0 rounded-xl!" disabled={blocked || session.turnCount === 0 || !input.trim()}>
+                  <ArrowUp size={16} aria-hidden="true" /> Send
+                </button>
+              </div>
             </form>
-            <p className="mt-2 text-xs text-stone-500">Enter to send · Shift+Enter for a new line</p>
           </div>
         </footer>
       </>}
 
       {showJournal && <SideDrawer session={session} sessions={campaigns.sessions} locked={Boolean(operation) || campaigns.unavailable}
-        onClose={() => setShowJournal(false)} onSelect={changeSession} onNew={() => changeSession(null)} onDelete={removeSession} />}
+        onClose={() => setShowJournal(false)} onSelect={changeSession} onNew={() => changeSession(null)} onDelete={removeSession} savePortrait={savePortrait} />}
       {showSettings && <SettingsModal apiKey={settings.apiKey} models={settings.models} onClose={() => setShowSettings(false)}
         onSave={(apiKey, models) => {
           saveModelConfig(models);

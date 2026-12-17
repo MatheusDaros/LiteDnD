@@ -188,20 +188,22 @@ export function ModelPicker({ label, subtitle, icon: Icon, options, value, onCha
             if (!open) openPicker();
           }
         }}
-        className={`flex min-h-[5.25rem] min-w-0 items-center gap-1.5 rounded-xl border bg-zinc-900/90 px-2.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 ${open ? "border-amber-500/45" : "border-zinc-800 hover:border-zinc-700"}`}>
-        <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-amber-400/10 bg-amber-400/[0.07] text-amber-200/85">
+        className={`grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-xl border bg-zinc-900/90 px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 sm:grid-cols-[auto_minmax(max-content,1fr)_minmax(0,2fr)_auto] ${open ? "border-amber-500/45" : "border-zinc-800 hover:border-zinc-700"}`}>
+        <span className="grid size-8 place-items-center rounded-lg border border-amber-400/10 bg-amber-400/[0.07] text-amber-200/85">
           <Icon size={17} strokeWidth={1.7} aria-hidden="true" />
         </span>
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0">
           <span id={id + "-role"} className="block text-sm font-semibold leading-tight text-zinc-100">{label}</span>
-          <span title={subtitle} className="mt-1 block truncate text-[11px] leading-tight text-zinc-400">{subtitle}</span>
+          <span className="mt-0.5 block text-xs leading-tight text-zinc-400">{subtitle}</span>
         </span>
-        <span className="grid min-w-0 max-w-[47%] justify-items-end gap-1 text-right">
-          <span id={id + "-selection"} className="text-xs font-semibold leading-tight text-zinc-100">{selected?.label ?? "Custom model"}</span>
-          {selected?.recommended && <Recommended />}
-          <span title={value} className="max-w-full truncate font-mono text-[10px] leading-tight text-zinc-400">{value}</span>
+        <span className="col-start-2 row-start-2 grid min-w-0 gap-1 sm:col-start-3 sm:row-start-1 sm:justify-items-end sm:text-right">
+          <span id={id + "-selection"} className="text-sm font-semibold leading-tight text-zinc-100">{selected?.label ?? "Custom model"}</span>
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:justify-end">
+            <span title={value} className="min-w-0 max-w-full truncate font-mono text-[11px] leading-tight text-zinc-400">{value}</span>
+            {selected?.recommended && <Recommended />}
+          </span>
         </span>
-        <span className={`shrink-0 text-zinc-400 transition-transform motion-reduce:transition-none ${open ? "rotate-180 text-amber-300" : ""}`}>
+        <span className={`col-start-3 row-start-1 text-zinc-400 transition-transform motion-reduce:transition-none sm:col-start-4 ${open ? "rotate-180 text-amber-300" : ""}`}>
           <ChevronDown size={14} aria-hidden="true" />
         </span>
       </button>

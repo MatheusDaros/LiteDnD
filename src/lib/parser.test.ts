@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseGmResponse, parseImageDirectionResponse } from "./parser";
+import { parseGmResponse, parseGmTick, parseImageDirectionResponse } from "./parser";
 
 describe("parseGmResponse", () => {
   it("separates the tick, prose, and numbered vectors without exposing protocol markers", () => {
@@ -48,6 +48,33 @@ describe("parseGmResponse", () => {
     const raw = "A note reads 'possible vectors: none'.\n---\nA door opens.";
     expect(parseGmResponse(raw)).toEqual({ gmTick: null, prose: raw, vectors: [] });
     expect(parseGmResponse("")).toEqual({ gmTick: null, prose: "", vectors: [] });
+  });
+});
+
+describe("parseGmTick", () => {
+  it("separates outcomes, NPC knowledge, clocks, the cut-off and extra notes", () => {
+    expect(parseGmTick([
+      "A short preface.",
+      "- **Outcome & Pacing:** Success | Mode: Simmer",
+      "- **NPC Knowledge Gate**: Mara (Cautious) -> KNOWS/BELIEVES: (the gate is closed) | IGNORANT OF: (the ferryman)",
+      "- The watch has not reported back.",
+      "- **World Facts & Clocks:** Search (2/4)",
+      "  - The tide is turning.",
+      "- **Scene Cut-Off Point:** Mara sets down the lantern.",
+    ].join("\n"))).toEqual({
+      outcomes: ["Success", "Mode: Simmer"],
+      knowledge: [{ name: "Mara (Cautious)", knows: "the gate is closed", ignorant: "the ferryman" }],
+      knowledgeNotes: ["The watch has not reported back."],
+      clocks: ["Search (2/4)", "The tide is turning."],
+      cutOff: ["Mara sets down the lantern."],
+      notes: ["A short preface."],
+    });
+  });
+
+  it("preserves unstructured tick text and accepts empty sections", () => {
+    expect(parseGmTick("**Outcome & Pacing:**\nSomething happened.").outcomes).toEqual(["Something happened."]);
+    expect(parseGmTick("Unstructured turn note").notes).toEqual(["Unstructured turn note"]);
+    expect(Object.values(parseGmTick("  "))).toEqual([[], [], [], [], [], []]);
   });
 });
 

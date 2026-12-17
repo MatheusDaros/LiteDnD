@@ -81,6 +81,7 @@ export interface CharacterFacts {
   knownFacts: string[];
   ignorantOf: string[];
   visualAnchor?: string;
+  referenceImageId?: string;
 }
 
 export interface ChapterSummary {

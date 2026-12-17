@@ -88,7 +88,10 @@ export async function runTurn({
     : decisions.chapterBoundary ? "Chapter/Day boundary detected" : null;
   const next = update((current) => ({
     ...current,
-    characterFacts: facts ?? current.characterFacts,
+    characterFacts: facts ? facts.map(({ id, name, role, knownFacts, ignorantOf, visualAnchor }) => ({
+      id, name, role, knownFacts, ignorantOf, visualAnchor,
+      referenceImageId: current.characterFacts.find((character) => character.id === id)?.referenceImageId,
+    })) : current.characterFacts,
     currentSceneLabel: sceneChanged ? message.prose : current.currentSceneLabel,
     pendingCompression: reason ? compressionProposal(current, reason) : current.pendingCompression,
   }));
@@ -99,6 +102,7 @@ export function ownedImageIds(session: GameSession): string[] {
   return [...new Set([
     ...session.recentSceneImageIds,
     ...session.activeMessages.flatMap(({ sceneImageId }) => sceneImageId ? [sceneImageId] : []),
+    ...session.characterFacts.flatMap(({ referenceImageId }) => referenceImageId ? [referenceImageId] : []),
   ])];
 }
 
@@ -106,6 +110,36 @@ async function pruneImages(previous: GameSession, next: GameSession): Promise<vo
   const keep = new Set(ownedImageIds(next));
   const obsolete = ownedImageIds(previous).filter((id) => !keep.has(id));
   if (obsolete.length) await deleteSceneImages(obsolete).catch(() => {});
+}
+
+export async function setCharacterPortrait({ read, update, characterId, load }: SessionAccess & {
+  characterId: string;
+  load: () => Promise<string>;
+}): Promise<boolean> {
+  const target = read()?.characterFacts.find(({ id }) => id === characterId);
+  if (!target) return false;
+  const stillCurrent = (session: GameSession) => session.characterFacts.some(
+    ({ id, referenceImageId }) => id === characterId && referenceImageId === target.referenceImageId,
+  );
+  const dataUrl = await load();
+  const before = read();
+  if (!before || !stillCurrent(before)) return false;
+
+  const referenceImageId = crypto.randomUUID();
+  await saveSceneImage(referenceImageId, dataUrl);
+  let next: GameSession | null = null;
+  try {
+    next = update((current) => stillCurrent(current) ? {
+      ...current,
+      characterFacts: current.characterFacts.map((character) => (
+        character.id === characterId ? { ...character, referenceImageId } : character
+      )),
+    } : null);
+  } finally {
+    if (!next) await deleteSceneImages([referenceImageId]).catch(() => {});
+  }
+  if (next) await pruneImages(before, next);
+  return Boolean(next);
 }
 
 export async function confirmChapter({ read, update, apiKey, models }: Settings & SessionAccess): Promise<void> {
@@ -146,13 +180,30 @@ export async function paintScene({
   const direction = await directSceneImagePrompt({
     apiKey, model: models.mechanicsModel, session, latestProse: message.prose,
   });
-  const references = await Promise.all(
-    session.recentSceneImageIds.slice(-3).map((id) => loadSceneImage(id).catch(() => null)),
+  const latest = read();
+  if (!latest || !hasTarget()) return;
+  const sceneText = (message.prose + " " + direction.primaryPrompt).toLowerCase();
+  const matching = latest.characterFacts.filter(({ name, referenceImageId }) => (
+    referenceImageId && sceneText.includes(name.toLowerCase())
+  ));
+  const portraits: { name: string; image: string }[] = [];
+  for (const { name, referenceImageId } of matching) {
+    if (!referenceImageId) continue;
+    const image = await loadSceneImage(referenceImageId).catch(() => null);
+    if (image) portraits.push({ name, image });
+    if (portraits.length === 2) break;
+  }
+  const recentLimit = 3 - portraits.length;
+  const recent = await Promise.all(
+    latest.recentSceneImageIds.slice(-3).map((id) => loadSceneImage(id).catch(() => null)),
   );
+  const referenceImages = [...portraits.map(({ image }) => image), ...recent.filter((image) => image !== null).slice(-recentLimit)];
+  const labels = portraits.map(({ name }, index) => `Reference image ${index + 1}: appearance of ${name}. Use this for facial identity, not staging.`);
+  const primaryPrompt = [direction.primaryPrompt, ...labels].join("\n");
   if (!hasTarget()) return;
   const dataUrl = await generateSceneImage({
-    apiKey, model: models.imageModel, primaryPrompt: direction.primaryPrompt,
-    referenceImages: references.filter((url): url is string => url !== null),
+    apiKey, model: models.imageModel, primaryPrompt,
+    referenceImages,
   });
   if (!hasTarget()) return;
 
@@ -165,7 +216,7 @@ export async function paintScene({
     next = update((current) => {
       if (!current.activeMessages.some(({ id }) => id === message.id)) return null;
       const activeMessages = current.activeMessages.map((entry) => entry.id === message.id
-        ? { ...entry, sceneImageId: imageId, scenePrompt: direction.primaryPrompt }
+        ? { ...entry, sceneImageId: imageId, scenePrompt: primaryPrompt }
         : entry);
       return {
         ...current, activeMessages,

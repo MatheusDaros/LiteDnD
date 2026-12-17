@@ -25,13 +25,13 @@ export function SetupFlow({ hasKey, onSettings, onBegin }: {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 items-center px-5 py-12 sm:px-8 sm:py-20">
       <form onSubmit={submit} className="w-full">
-        <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="text-stone-500">/ {step} of 2</span></p>
+        <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 2</span></p>
         <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">{isWorld ? "World Settings" : "Character Setup"}</h1>
-        <p className="mt-4 max-w-lg text-stone-400">
+        <p id="setup-prompt" className="mt-4 max-w-lg text-stone-300 sm:min-h-12">
           {isWorld ? "Where does the story take place? Describe the setting, the tone, and what makes this world yours." : "Who will you play? Describe your character in your own words."}
         </p>
-        <textarea key={step} aria-label={isWorld ? "World Settings" : "Character Setup"} rows={6}
-          className="field mt-8 w-full resize-y leading-relaxed"
+        <textarea key={step} aria-label={isWorld ? "World Settings" : "Character Setup"} aria-describedby="setup-prompt" rows={6}
+          className="field mt-6 block w-full resize-y leading-relaxed placeholder:text-stone-400"
           placeholder={isWorld ? "A harbor city where the bells ring only at low tide…" : "A courier returning home with a letter they never opened…"}
           value={isWorld ? world : character} onChange={(event) => (isWorld ? setWorld : setCharacter)(event.target.value)} />
         <div className="mt-4 flex items-center justify-between gap-3">

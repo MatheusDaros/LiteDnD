@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
-import { runTurn, confirmChapter, paintScene, type SessionUpdate } from "./turnPipeline";
+import { runTurn, confirmChapter, ownedImageIds, paintScene, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
 
 const io = vi.hoisted(() => ({
   streamNarration: vi.fn(),
@@ -144,5 +144,43 @@ describe("scene paintings", () => {
     await expect(paintScene({ ...settings, ...opening, read, update })).rejects.toThrow("Paid tier required");
     expect(read().activeMessages[0].sceneImageId).toBe("previous");
     expect(io.saveSceneImage).not.toHaveBeenCalled();
+  });
+});
+
+describe("character portraits", () => {
+  const mara = { id: "mara", name: "Mara Vale", visualAnchor: "A brass ring", knownFacts: [], ignorantOf: [] };
+  const portrait = "data:image/png;base64,Ag==";
+
+  it("retains locally saved portraits through fact refresh and uses available portraits alongside recent scene art", async () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, characterFacts: [{ ...mara, referenceImageId: "mara-ref" }], recentSceneImageIds: ["recent"] }));
+    io.extractCharacterFacts.mockResolvedValue([{ ...mara, referenceImageId: "untrusted-model-id" }]);
+    const opening = await runTurn({ ...settings, session: read(), update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
+    if (!opening) throw new Error("Expected opening scene");
+    expect(read().characterFacts[0].referenceImageId).toBe("mara-ref");
+    io.directSceneImagePrompt.mockResolvedValue({ ledger: "", primaryPrompt: "Mara Vale at the pier", negativeTags: "" });
+    io.loadSceneImage.mockImplementation(async (id: string) => id === "mara-ref" ? portrait : "data:image/png;base64,Aw==");
+    io.generateSceneImage.mockResolvedValue(portrait);
+    await paintScene({ ...settings, ...opening, read, update });
+    expect(io.generateSceneImage).toHaveBeenCalledWith(expect.objectContaining({
+      referenceImages: [portrait, "data:image/png;base64,Aw=="],
+      primaryPrompt: expect.stringContaining("Reference image 1: appearance of Mara Vale"),
+    }));
+    expect(ownedImageIds(read())).toContain("mara-ref");
+  });
+
+  it("replaces one portrait, deletes the old ID, and discards an image if the character disappears during save", async () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, characterFacts: [{ ...mara, referenceImageId: "previous" }] }));
+    await setCharacterPortrait({ read, update, characterId: "mara", load: async () => portrait });
+    const newId = read().characterFacts[0].referenceImageId;
+    expect(io.saveSceneImage).toHaveBeenCalledWith(newId, portrait);
+    expect(io.deleteSceneImages).toHaveBeenLastCalledWith(["previous"]);
+    await expect(setCharacterPortrait({ read, update, characterId: "missing", load: async () => portrait })).resolves.toBe(false);
+    io.saveSceneImage.mockImplementationOnce(async () => {
+      update((session) => ({ ...session, characterFacts: [] }));
+    });
+    await expect(setCharacterPortrait({ read, update, characterId: "mara", load: async () => portrait })).resolves.toBe(false);
+    expect(io.deleteSceneImages).toHaveBeenLastCalledWith([io.saveSceneImage.mock.calls[1][0]]);
   });
 });

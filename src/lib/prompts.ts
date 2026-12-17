@@ -93,7 +93,9 @@ function gameContext(session: GameSession): string {
     "## Permanent Compressed Chapters\n" + (session.chapters.map((chapter) => (
       `### Chapter ${chapter.chapterNumber}: ${chapter.title} (turns ${chapter.turnRange.join("–")})\n${chapter.summary}`
     )).join("\n\n") || "(None yet.)"),
-    "## Character Known Facts (Knowledge Gate)\n" + JSON.stringify(session.characterFacts),
+    "## Character Known Facts (Knowledge Gate)\n" + JSON.stringify(session.characterFacts.map(
+      ({ id, name, role, knownFacts, ignorantOf, visualAnchor }) => ({ id, name, role, knownFacts, ignorantOf, visualAnchor }),
+    )),
     "## Active Chapter Transcript\n" + chapterTranscript(session),
   ].join("\n\n");
 }

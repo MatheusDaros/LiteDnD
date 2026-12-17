@@ -2,14 +2,15 @@
 
 import { ImagePlus, Upload, UserRound } from "lucide-react";
 import Image from "next/image";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { readPortraitUpload } from "./CharacterPortrait";
 
-export function SetupPortrait({ portrait, onChange, onGenerate, onTweak, canGenerate, locked }: {
+export function SetupPortrait({ portrait, onChange, onGenerate, onTweak, onPendingChange, canGenerate, locked }: {
   portrait?: string;
   onChange: (portrait?: string) => void;
   onGenerate: () => Promise<string | undefined>;
   onTweak: (instruction: string) => Promise<string | undefined>;
+  onPendingChange: (pending: boolean) => void;
   canGenerate: boolean;
   locked: boolean;
 }) {
@@ -17,6 +18,10 @@ export function SetupPortrait({ portrait, onChange, onGenerate, onTweak, canGene
   const [pending, setPending] = useState<"upload" | "generate" | "tweak" | null>(null);
   const [tweak, setTweak] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    onPendingChange(Boolean(pending));
+  }, [pending, onPendingChange]);
 
   async function prepare(file?: File) {
     if (pending || locked) return;

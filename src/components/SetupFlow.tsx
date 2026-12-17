@@ -47,6 +47,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
   const [properties, setProperties] = useState<CharacterSetupProperties>({});
   const [portrait, setPortrait] = useState<string>();
   const [assistantBusy, setAssistantBusy] = useState(false);
+  const [portraitBusy, setPortraitBusy] = useState(false);
   const [checkingFit, setCheckingFit] = useState(false);
   const [fitCheck, setFitCheck] = useState<{ key: string; assessment: CharacterWorldFitAssessment | null }>();
   const [suggestions, setSuggestions] = useState<{
@@ -77,7 +78,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
   const fitWarning = matchedFit?.assessment?.hasConcerns ? matchedFit.assessment : undefined;
   const fitCheckFailed = Boolean(matchedFit && !matchedFit.assessment);
   const currentSuggestions = suggestions?.world === worldPrompt && hasKey ? suggestions : undefined;
-  const busy = locked || assistantBusy || checkingFit;
+  const busy = locked || assistantBusy || checkingFit || portraitBusy;
   const missingRequiredGender = !isWorld && !properties.gender;
   const canAdvance = Boolean(isWorld ? worldPrompt : characterPrompt) && !missingRequiredGender;
 
@@ -189,7 +190,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
               customSuggestions={isWorld ? undefined : currentSuggestions?.pills}
               suggestionStatus={isWorld ? undefined : currentSuggestions?.status}
               onRefreshSuggestions={!isWorld && hasKey ? () => void loadSuggestions(true) : undefined} />
-            {!isWorld && <SetupPortrait portrait={portrait} onChange={setPortrait} locked={busy} canGenerate={Boolean(characterPrompt)}
+            {!isWorld && <SetupPortrait portrait={portrait} onChange={setPortrait} locked={busy} canGenerate={Boolean(characterPrompt)} onPendingChange={setPortraitBusy}
               onGenerate={async () => {
                 if (!hasKey) { onSettings(); return; }
                 return onGeneratePortrait(world.trim(), characterPrompt);

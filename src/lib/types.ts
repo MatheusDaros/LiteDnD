@@ -116,6 +116,7 @@ export interface GmChatMessage {
   role: "user" | "gm";
   text: string;
   appliedTweak?: string;
+  appliedTweaks?: string[];
   createdAt: number;
 }
 

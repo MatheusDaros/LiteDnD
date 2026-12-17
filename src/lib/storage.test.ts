@@ -76,6 +76,10 @@ describe("browser storage", () => {
       ...session, recentSceneImageIds: ["shared"], narrationTweaks: ["Keep paragraphs short."],
       activeMessages: [{ id: "turn", role: "gm", turnNumber: 1, rawText: "Rain.", prose: "Rain.", sceneImageId: "shared", createdAt: session.createdAt }],
       characterFacts: [{ id: "npc", name: "Merchant", knownFacts: [], ignorantOf: [], referenceImageId: "shared" }],
+      gmChat: [
+        { id: "old", role: "gm", text: "Okay.", appliedTweak: "Keep paragraphs short.", createdAt: 1 },
+        { id: "new", role: "gm", text: "Done.", appliedTweaks: ["Slow the pacing.", "Raise the difficulty."], createdAt: 2 },
+      ],
     };
     saveSessions([campaign]);
     const json = await exportSessionBundle(campaign);
@@ -89,6 +93,11 @@ describe("browser storage", () => {
     expect(restored.recentSceneImageIds).toEqual([image]);
     expect(await loadSceneImage(image)).toBe("data:image/png;base64,AA==");
     expect(restored.narrationTweaks).toEqual(campaign.narrationTweaks);
+    expect(restored.gmChat[0].appliedTweak).toBe("Keep paragraphs short.");
+    expect(restored.gmChat[1].appliedTweaks).toEqual(["Slow the pacing.", "Raise the difficulty."]);
+    const badTweaks = JSON.parse(json);
+    badTweaks.session.gmChat[1].appliedTweaks = ["Slow the pacing.", 2];
+    await expect(importSessionBundle(JSON.stringify(badTweaks))).rejects.toThrow("Invalid LiteDnD save");
     expect(loadActiveSessionId()).toBe(restored.id);
     expect(loadSessions().map(({ id }) => id)).toEqual([restored.id, campaign.id]);
   });

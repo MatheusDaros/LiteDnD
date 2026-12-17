@@ -50,9 +50,13 @@ beforeEach(() => {
 describe("turn pipeline", () => {
   it("streams only prose, records a turn, and signals opening scene art", async () => {
     const { read, update } = fixture();
+    update((session) => ({ ...session, narrationTweaks: ["Slow the pacing.", "Increase the difficulty."] }));
     const onProse = vi.fn();
     const scene = await runTurn({ ...settings, session: read(), update, input: "", opening: true, onProse, onFactsError: vi.fn() });
     expect(onProse.mock.calls).toEqual([[""], ["Fog rolls in."]]);
+    expect(io.streamNarration.mock.lastCall?.[0].prompt).toMatch(
+      /^## PERMANENT NARRATION TWEAKS \(PLAYER DIRECTIVES\)\n\["Slow the pacing\.","Increase the difficulty\."\]/,
+    );
     expect(read().turnCount).toBe(1);
     expect(read().activeMessages).toMatchObject([{ prose: "Fog rolls in.", gmTick: "private" }]);
     expect(scene?.message.id).toBe(read().activeMessages[0].id);

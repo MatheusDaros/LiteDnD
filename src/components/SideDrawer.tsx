@@ -19,7 +19,7 @@ function FactsList({ title, facts }: { title: string; facts: string[] }) {
   );
 }
 
-export function SideDrawer({ session, sessions, onSelect, onNew, onDelete, onClose, onImport, savePortrait, locked }: {
+export function SideDrawer({ session, sessions, onSelect, onNew, onDelete, onClose, onImport, savePortrait, locked, focusCharacterId }: {
   session: GameSession | null;
   sessions: GameSession[];
   onSelect: (id: string) => void;
@@ -29,15 +29,24 @@ export function SideDrawer({ session, sessions, onSelect, onNew, onDelete, onClo
   onImport: (file: File) => Promise<void>;
   savePortrait: SavePortrait;
   locked: boolean;
+  focusCharacterId?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [tab, setTab] = useState<Tab>(session ? "Characters" : "Campaigns");
+  const targetCard = useRef<HTMLElement>(null);
+  const [tab, setTab] = useState<Tab>(session || focusCharacterId ? "Characters" : "Campaigns");
+  const [highlightId, setHighlightId] = useState(focusCharacterId);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
-    return () => element?.close();
+    targetCard.current?.focus({ preventScroll: true });
+    targetCard.current?.scrollIntoView({ block: "start" });
+    const timeout = targetCard.current ? window.setTimeout(() => setHighlightId(undefined), 2200) : undefined;
+    return () => {
+      if (timeout !== undefined) window.clearTimeout(timeout);
+      element?.close();
+    };
   }, []);
 
   return (
@@ -55,7 +64,10 @@ export function SideDrawer({ session, sessions, onSelect, onNew, onDelete, onClo
       </div>
       <div className="space-y-4 px-5 py-5">
         {tab === "Characters" && (session?.characterFacts.length ? session.characterFacts.map((character) => (
-          <section key={character.id} className="journal-card space-y-4">
+          <section key={character.id} ref={character.id === focusCharacterId ? targetCard : undefined}
+            tabIndex={character.id === focusCharacterId ? -1 : undefined}
+            aria-label={character.name}
+            className={`journal-card scroll-mt-32 space-y-4 transition-shadow motion-reduce:transition-none ${character.id === highlightId ? "ring-2 ring-amber-400/55" : ""}`}>
             <div><h3 className="font-serif text-xl">{character.name}</h3>{character.role && <p className="text-sm text-stone-400">{character.role}</p>}</div>
             <CharacterPortrait character={character} savePortrait={savePortrait} locked={locked} />
             <FactsList title="Knows / Believes" facts={character.knownFacts} />

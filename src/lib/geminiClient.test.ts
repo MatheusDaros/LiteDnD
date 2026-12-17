@@ -61,16 +61,21 @@ beforeEach(() => vi.resetAllMocks());
 
 it("answers GM questions separately and accepts only well-formed permanent tweaks", async () => {
   const request = { apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session, question: "Where is Ari?" };
-  sdk.generateContent.mockResolvedValueOnce({ text: '{"reply":"At the harbor.","permanentTweak":null}' })
-    .mockResolvedValueOnce({ text: '{"reply":"Understood.","permanentTweak":"Use shorter paragraphs."}' })
-    .mockResolvedValueOnce({ text: '{"reply":"Bad shape","permanentTweak":42}' });
-  await expect(askGmChat(request)).resolves.toEqual({ reply: "At the harbor.", permanentTweak: null });
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"reply":"At the harbor.","permanentTweaks":[]}' })
+    .mockResolvedValueOnce({ text: '{"reply":"Understood.","permanentTweaks":["Use shorter paragraphs."]}' })
+    .mockResolvedValueOnce({ text: '{"reply":"Understood.","permanentTweaks":[" Slow the pacing. ","Increase the difficulty.","Slow the pacing."]}' })
+    .mockResolvedValueOnce({ text: '{"reply":"Bad shape","permanentTweaks":[42]}' });
+  await expect(askGmChat(request)).resolves.toEqual({ reply: "At the harbor.", permanentTweaks: [] });
   await expect(askGmChat({ ...request, question: "Always use shorter paragraphs." }))
-    .resolves.toMatchObject({ permanentTweak: "Use shorter paragraphs." });
+    .resolves.toMatchObject({ permanentTweaks: ["Use shorter paragraphs."] });
+  await expect(askGmChat({ ...request, question: "Make the game slower and increase the difficulty" }))
+    .resolves.toMatchObject({ permanentTweaks: ["Slow the pacing.", "Increase the difficulty."] });
+  expect(sdk.generateContent.mock.lastCall?.[0].contents).toContain("Do not include NSFW content anymore");
+  await expect(askGmChat({ ...request, question: " " })).rejects.toThrow("Ask a question first");
   await expect(askGmChat(request)).rejects.toThrow("invalid GM chat response");
   expect(sdk.generateContentStream).not.toHaveBeenCalled();
   expect(buildNarrationContext({ ...session, narrationTweaks: ["Use shorter paragraphs."] }, "I wait.", false))
-    .toContain('PERMANENT NARRATION TWEAKS (PLAYER DIRECTIVES)\n["Use shorter paragraphs."]');
+    .toMatch(/^## PERMANENT NARRATION TWEAKS \(PLAYER DIRECTIVES\)\n\["Use shorter paragraphs\."\]/);
   expect(buildNarrationContext(session, "I wait.", false)).not.toContain("PERMANENT NARRATION TWEAKS");
 });
 

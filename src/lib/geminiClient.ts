@@ -129,18 +129,18 @@ async function generateJson(
   }
 }
 
-export async function askGmChat(request: SessionRequest & { question: string }): Promise<{ reply: string; permanentTweak: string | null }> {
+export async function askGmChat(request: SessionRequest & { question: string }): Promise<{ reply: string; permanentTweaks: string[] }> {
   const question = request.question.trim();
   if (!question) throw new Error("Ask a question first.");
   const result = await generateJson(request, buildGmChatPrompt(request.session, question), {
     type: "object",
-    required: ["reply", "permanentTweak"],
-    properties: { reply: stringSchema, permanentTweak: { type: ["string", "null"] } },
+    required: ["reply", "permanentTweaks"],
+    properties: { reply: stringSchema, permanentTweaks: stringArraySchema },
   });
-  if (!object(result) || !nonblank(result.reply) || !(result.permanentTweak === null || nonblank(result.permanentTweak))) {
+  if (!object(result) || !nonblank(result.reply) || !strings(result.permanentTweaks) || !result.permanentTweaks.every(nonblank)) {
     throw new Error("Google AI returned an invalid GM chat response.");
   }
-  return { reply: result.reply.trim(), permanentTweak: result.permanentTweak?.trim() ?? null };
+  return { reply: result.reply.trim(), permanentTweaks: [...new Set(result.permanentTweaks.map((tweak) => tweak.trim()))] };
 }
 
 export type SetupPromptKind = "world" | "character";

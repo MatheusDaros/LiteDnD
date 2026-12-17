@@ -3,6 +3,7 @@
 import { ArrowUp, BookOpen, ChevronDown, Download, Feather, ImagePlus, LoaderCircle, MessageSquare, MoreHorizontal, Pencil, Settings } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { createCharacterMatcher } from "@/lib/characterLinks";
 import {
   deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
   saveActiveSessionId, saveApiKey, saveModelConfig, saveSessions,
@@ -41,18 +42,28 @@ function readSettings() {
   }
 }
 
-function Prose({ text }: { text: string }) {
-  return <div className="narrative">{text.split(/\n[ \t]*\n/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div>;
+type CharacterLinks = {
+  match: ReturnType<typeof createCharacterMatcher>;
+  onCharacter: (id: string) => void;
+};
+
+function Prose({ text, match, onCharacter }: { text: string } & CharacterLinks) {
+  return <div className="narrative">{text.split(/\n[ \t]*\n/).map((paragraph, index) => <p key={index}>
+    {match(paragraph).map(({ text, characterId }, part) => characterId
+      ? <button key={part} type="button" className="inline cursor-pointer text-amber-300/95 underline decoration-amber-400/40 underline-offset-4 transition-colors hover:text-amber-200 hover:decoration-amber-300"
+          onClick={() => onCharacter(characterId)}>{text}</button>
+      : text)}
+  </p>)}</div>;
 }
 
-function GmMessage({ message, painting, imageError, onPaint, onEdit, locked }: {
+function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, match, onCharacter }: {
   message: ChatMessage;
   painting: boolean;
   imageError?: string;
   onPaint: () => void;
   onEdit?: () => void;
   locked: boolean;
-}) {
+} & CharacterLinks) {
   const image = useStoredImage(message.sceneImageId);
   const [showPrompt, setShowPrompt] = useState(false);
   const imageMenu = useRef<HTMLDetailsElement>(null);
@@ -95,7 +106,7 @@ function GmMessage({ message, painting, imageError, onPaint, onEdit, locked }: {
             </details>
           </div>
         </figure>}
-        <Prose text={message.prose} />
+        <Prose text={message.prose} match={match} onCharacter={onCharacter} />
       </div>
       {painting || !image || imageError || onEdit ? <div className="mt-3 flex flex-wrap items-start gap-x-4 gap-y-2 text-xs text-stone-400">
         {painting ? <span role="status" className="subtle-button"><LoaderCircle className="motion-safe:animate-spin" size={14} /> Painting scene…</span>
@@ -125,7 +136,7 @@ export default function GameView() {
   const [showSettings, setShowSettings] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(true);
-  const [showJournal, setShowJournal] = useState(false);
+  const [journal, setJournal] = useState<{ characterId?: string } | null>(null);
   const [showGmChat, setShowGmChat] = useState(false);
   const [gmModeId, setGmModeId] = useState<string | null>(null);
   const [editTurnId, setEditTurnId] = useState<string | null>(null);
@@ -144,6 +155,7 @@ export default function GameView() {
   const atBottom = useRef(true);
 
   const session = campaigns.sessions.find(({ id }) => id === campaigns.activeId) ?? null;
+  const matchCharacters = createCharacterMatcher(session?.characterFacts ?? []);
   const latestGm = session?.activeMessages.findLast(({ role }) => role === "gm");
   const gmMode = Boolean(session && gmModeId === session.id);
   const illustrated = session?.activeMessages.some(({ sceneImageId }) => Boolean(sceneImageId));
@@ -185,7 +197,7 @@ export default function GameView() {
     setActionsOpen(true);
     setInput("");
     setNotice("");
-    setShowJournal(false);
+    setJournal(null);
     setShowGmChat(false);
     setGmModeId(null);
     setEditTurnId(null);
@@ -246,7 +258,7 @@ export default function GameView() {
       setShowSetup(false);
       setActionsOpen(true);
       setInput("");
-      setShowJournal(false);
+      setJournal(null);
       setGmModeId(null);
       showError("");
     } finally {
@@ -278,16 +290,18 @@ export default function GameView() {
     setEditTurnId(null);
   }
 
-  function changeNarrationTweak(value: string, remove: boolean) {
-    const directive = value.trim();
-    if (!session || !directive) return;
+  function removeGameTweaks(directives: string[]) {
+    if (!session || !directives.length) return;
     update(session.id)((current) => {
-      const hasTweak = current.narrationTweaks.includes(directive);
-      if (remove ? !hasTweak : hasTweak) return null;
+      const narrationTweaks = current.narrationTweaks.filter((tweak) => !directives.includes(tweak));
+      if (narrationTweaks.length === current.narrationTweaks.length) return null;
       return {
-        ...current, narrationTweaks: remove
-          ? current.narrationTweaks.filter((tweak) => tweak !== directive)
-          : [...current.narrationTweaks, directive],
+        ...current, narrationTweaks,
+        gmChat: current.gmChat.map((message) => ({
+          ...message,
+          appliedTweak: message.appliedTweak && !directives.includes(message.appliedTweak) ? message.appliedTweak : undefined,
+          appliedTweaks: message.appliedTweaks?.filter((tweak) => !directives.includes(tweak)),
+        })),
       };
     });
   }
@@ -298,17 +312,18 @@ export default function GameView() {
     gmChatClaims.current.add(target.id);
     const userMessage = { id: crypto.randomUUID(), role: "user" as const, text: question, createdAt };
     try {
-      const { reply, permanentTweak } = await askGmChat({
+      const { reply, permanentTweaks } = await askGmChat({
         session: target, question, apiKey: settings.apiKey, model: settings.models.mechanicsModel,
       });
       const saved = update(target.id)((current) => {
-        const appliedTweak = permanentTweak && !current.narrationTweaks.includes(permanentTweak) ? permanentTweak : undefined;
+        const appliedTweaks = permanentTweaks.filter((tweak) => !current.narrationTweaks.includes(tweak));
         return {
           ...current,
           gmChat: [...current.gmChat, userMessage, {
-            id: crypto.randomUUID(), role: "gm", text: reply, createdAt: Date.now(), appliedTweak,
+            id: crypto.randomUUID(), role: "gm", text: reply, createdAt: Date.now(),
+            appliedTweaks: appliedTweaks.length ? appliedTweaks : undefined,
           }],
-          narrationTweaks: appliedTweak ? [...current.narrationTweaks, appliedTweak] : current.narrationTweaks,
+          narrationTweaks: [...current.narrationTweaks, ...appliedTweaks],
         };
       });
       if (!saved) throw new Error("Campaign no longer exists.");
@@ -322,7 +337,7 @@ export default function GameView() {
     try {
       selectSession(id);
     } catch {
-      setShowJournal(false);
+      setJournal(null);
       showError("The current campaign could not be changed in this browser.");
     }
   }
@@ -341,7 +356,7 @@ export default function GameView() {
     if (busy.current) return;
     const target = read(id);
     if (!target) return;
-    setShowJournal(false);
+    setJournal(null);
     try {
       replaceSessions(campaignsRef.current.sessions.filter((saved) => saved.id !== id));
     } catch {
@@ -517,6 +532,7 @@ export default function GameView() {
 
   const blocked = Boolean(operation || session?.pendingCompression);
   const chapter = (session?.chapters.length ?? 0) + 1;
+  const characterLinks = { match: matchCharacters, onCharacter: (characterId: string) => setJournal({ characterId }) };
 
   return (
     <div className="game-shell">
@@ -543,7 +559,7 @@ export default function GameView() {
             {session && <button type="button" className="button" onClick={() => setCompression(true)}
               disabled={blocked || !session.activeMessages.length}>End Chapter</button>}
             {(session || showSetup) && <button type="button" className="button" disabled={Boolean(operation)} onClick={() => changeSession(null)}>Main Menu</button>}
-            {session && <button type="button" className="button" onClick={() => setShowJournal(true)} aria-label="Open story journal">
+            {session && <button type="button" className="button" onClick={() => setJournal({})} aria-label="Open story journal">
               <BookOpen size={16} /><span className="hidden sm:inline">Journal</span>
             </button>}
             <button type="button" className="button" onClick={() => setShowSettings(true)} aria-label="Settings">
@@ -574,7 +590,7 @@ export default function GameView() {
               {gmMode && <p className="mt-2 inline-flex rounded-full border border-amber-400/25 bg-amber-400/10 px-2 py-1 text-xs text-amber-200">GM Mode active</p>}
             </div>
             {session.activeMessages.map((message) => message.role === "gm"
-              ? <GmMessage key={message.id} message={message} painting={painting[message.id] === "pending"} locked={Boolean(operation)}
+              ? <GmMessage key={message.id} message={message} painting={painting[message.id] === "pending"} locked={Boolean(operation)} {...characterLinks}
                   imageError={painting[message.id] === "failed" ? "Scene art unavailable. You can try painting again." : undefined}
                   onEdit={gmMode && latestGm?.id === message.id ? () => setEditTurnId(message.id) : undefined}
                   onPaint={() => settings.apiKey ? void paint(session, message) : setShowSettings(true)} />
@@ -584,7 +600,7 @@ export default function GameView() {
                 </div>)}
             {activeStream && <>
               {activeStream.input && <div className="player-line max-w-2xl"><p className="eyebrow">You</p><p className="mt-2 whitespace-pre-wrap break-words">{activeStream.input}</p></div>}
-              {activeStream.prose && <div className="max-w-2xl"><Prose text={activeStream.prose} /></div>}
+              {activeStream.prose && <div className="max-w-2xl"><Prose text={activeStream.prose} {...characterLinks} /></div>}
               <p className="subtle-button" role="status"><LoaderCircle className="motion-safe:animate-spin" size={14} /> Writing…</p>
             </>}
             {!activeStream && session.turnCount === 0 && <button type="button" className="button button-primary" disabled={blocked} onClick={() => void send("", true)}>Begin Story</button>}
@@ -638,10 +654,10 @@ export default function GameView() {
         </footer>
       </>}
 
-      {showJournal && <SideDrawer session={session} sessions={campaigns.sessions} locked={Boolean(operation) || campaigns.unavailable}
-        onClose={() => setShowJournal(false)} onSelect={changeSession} onNew={newStory} onDelete={removeSession} onImport={restoreSave} savePortrait={savePortrait} />}
+      {journal && <SideDrawer session={session} sessions={campaigns.sessions} focusCharacterId={journal.characterId} locked={Boolean(operation) || campaigns.unavailable}
+        onClose={() => setJournal(null)} onSelect={changeSession} onNew={newStory} onDelete={removeSession} onImport={restoreSave} savePortrait={savePortrait} />}
       {session && showGmChat && <GmChatPanel key={session.id} session={session} hasKey={Boolean(settings.apiKey)}
-        onClose={() => setShowGmChat(false)} onAsk={sendGmQuestion} onTweak={changeNarrationTweak} />}
+        onClose={() => setShowGmChat(false)} onAsk={sendGmQuestion} onRemoveTweaks={removeGameTweaks} />}
       {gmMode && latestGm && editTurnId === latestGm.id && <EditTurnDialog key={latestGm.id} message={latestGm}
         onClose={() => setEditTurnId(null)} onSave={(draft) => saveTurnEdit(latestGm, draft)} />}
       {showSettings && <SettingsModal apiKey={settings.apiKey} models={settings.models} onClose={() => setShowSettings(false)}

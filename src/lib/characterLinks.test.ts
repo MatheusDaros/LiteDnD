@@ -1,0 +1,25 @@
+import { expect, it } from "vitest";
+import { createCharacterMatcher } from "./characterLinks";
+
+it("links longest names first and preserves spelling, punctuation, and non-matches", () => {
+  const match = createCharacterMatcher([{ id: "sal", name: "Sal" }, { id: "ava", name: "Ava St. James" }]);
+  const text = "The shop’s proprietor, SAL, sees Ava St. James. Ava greets Sal's guest, not Sally or salón.";
+  const parts = match(text);
+  expect(parts.filter((part) => part.characterId)).toEqual([
+    { text: "SAL", characterId: "sal" },
+    { text: "Ava St. James", characterId: "ava" },
+    { text: "Ava", characterId: "ava" },
+    { text: "Sal", characterId: "sal" },
+  ]);
+  expect(parts.map((part) => part.text).join("")).toBe(text);
+});
+
+it("skips ambiguous first names, duplicate names, blanks and names inside words", () => {
+  const match = createCharacterMatcher([
+    { id: "a", name: "Éva Long" }, { id: "b", name: "Éva Short" },
+    { id: "c", name: "Sal" }, { id: "d", name: "SAL" }, { id: "e", name: " " },
+  ]);
+  expect(match("Éva greets Sal; éÉva Long")).toEqual([{ text: "Éva greets Sal; éÉva Long" }]);
+  expect(match("Éva Short")).toEqual([{ text: "Éva Short", characterId: "b" }]);
+  expect(createCharacterMatcher([])("Sal")).toEqual([{ text: "Sal" }]);
+});

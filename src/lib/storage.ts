@@ -166,7 +166,8 @@ function validBundleSession(value: unknown): value is GameSession {
       [character.role, character.visualAnchor, character.referenceImageId].every(optionalText) &&
       strings(character.knownFacts) && strings(character.ignorantOf)) &&
     (gmChat === undefined || records(gmChat, (message) => text(message.id) && text(message.text) &&
-      count(message.createdAt) && (message.role === "user" || message.role === "gm") && optionalText(message.appliedTweak))) &&
+      count(message.createdAt) && (message.role === "user" || message.role === "gm") && optionalText(message.appliedTweak) &&
+      (message.appliedTweaks === undefined || strings(message.appliedTweaks)))) &&
     (narrationTweaks === undefined || strings(narrationTweaks));
 }
 

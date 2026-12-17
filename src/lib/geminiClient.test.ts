@@ -7,8 +7,7 @@ import {
   extractCharacterFacts,
   generateCharacterSuggestions,
   generateSceneImage,
-  improveSetupPrompt,
-  searchSetupReferences,
+  reviseSetupWithAssistant,
   streamNarration,
 } from "./geminiClient";
 import { buildNarrationContext, IMAGE_DIRECTION_SYSTEM_PROMPT } from "./prompts";
@@ -80,45 +79,126 @@ it("answers GM questions separately and accepts only well-formed permanent tweak
   expect(buildNarrationContext(session, "I wait.", false)).not.toContain("PERMANENT NARRATION TWEAKS");
 });
 
-it("improves a setup draft and returns only real, safe grounding links for explicit searches", async () => {
-  const request = { apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel };
-  sdk.generateContent.mockResolvedValueOnce({ text: "A port city built on tidal caves." });
-  await expect(improveSetupPrompt({ ...request, kind: "world", draft: "A port city", instruction: " " }))
-    .resolves.toEqual({ text: "A port city built on tidal caves.", sources: [] });
-  expect(sdk.generateContent.mock.lastCall?.[0].config.tools).toBeUndefined();
-  expect(JSON.parse(sdk.generateContent.mock.lastCall![0].contents)).not.toHaveProperty("instruction");
-  await expect(improveSetupPrompt({ ...request, kind: "character", draft: " " })).rejects.toThrow("Write a draft");
-  sdk.generateContent.mockResolvedValueOnce({ text: "Tidal mills employ a reservoir.", candidates: [{ groundingMetadata: {
-    groundingChunks: [{ web: { uri: "https://example.org/tidal-mills", title: "Tidal mills" } }, { web: { uri: "javascript:bad" } }],
-  } }] }).mockResolvedValueOnce({ text: "An unsupported guess.", candidates: [] });
-  await expect(searchSetupReferences({ ...request, query: "tidal mills" })).resolves.toEqual({
-    summary: "Tidal mills employ a reservoir.", sources: [{ title: "Tidal mills", url: "https://example.org/tidal-mills" }],
+it("uses Google Search only when the setup assistant chooses an outside reference", async () => {
+  const request = {
+    apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "world" as const,
+    draft: "A cyberpunk city.", instruction: "Make it more like Zelda",
+    history: [{ role: "user" as const, text: "I want a world like FFVII but with the lore of The Witcher" }],
+  };
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":true,"searchQuery":"Zelda world structure and lore"}' })
+    .mockResolvedValueOnce({
+      text: '{"reply":"I wove in Zelda-like regions and mystery.","draft":"A cyberpunk city of neon districts, ancient dungeons, and forgotten magic.","draftChanged":true,"characterProperties":{}}',
+      candidates: [{ groundingMetadata: { groundingChunks: [
+        { web: { uri: "https://example.org/zelda", title: "Zelda lore" } },
+        { web: { uri: "javascript:bad" } },
+      ] } }],
+    });
+  await expect(reviseSetupWithAssistant(request)).resolves.toEqual({
+    reply: "I wove in Zelda-like regions and mystery.",
+    draft: "A cyberpunk city of neon districts, ancient dungeons, and forgotten magic.",
+    draftChanged: true,
+    usedWebSearch: true,
+    searchQuery: "Zelda world structure and lore",
+    sources: [{ title: "Zelda lore", url: "https://example.org/zelda" }],
   });
-  expect(sdk.generateContent.mock.lastCall?.[0].config.tools).toEqual([{ googleSearch: {} }]);
-  await expect(searchSetupReferences({ ...request, query: "unknown" })).resolves.toBeNull();
-  await expect(searchSetupReferences({ ...request, query: " " })).rejects.toThrow("Enter a search topic");
+  expect(sdk.generateContent).toHaveBeenCalledTimes(2);
+  expect(sdk.generateContent.mock.calls[0][0].contents).toContain("Make it more like Zelda");
+  expect(sdk.generateContent.mock.calls[0][0].config.tools).toBeUndefined();
+  expect(sdk.generateContent.mock.calls[1][0].config.tools).toEqual([{ googleSearch: {} }]);
 });
 
-it("applies a custom setup instruction with optional grounding and rejects an empty revision", async () => {
+it("retries a searched setup revision once when Google returns no grounding metadata", async () => {
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":true,"searchQuery":"FFVII world Witcher lore"}' })
+    .mockResolvedValueOnce({ text: '{"reply":"Initial ungrounded answer.","draft":"A cyberpunk city.","draftChanged":false,"characterProperties":{}}' })
+    .mockResolvedValueOnce({
+      text: '{"reply":"Researched the crossover.","draft":"A tiered megacity haunted by contracted monsters.","draftChanged":true,"characterProperties":{}}',
+      candidates: [{ groundingMetadata: {
+        webSearchQueries: ["Final Fantasy VII world setting"],
+        groundingChunks: [{ web: { uri: "https://example.org/ffvii", title: "FFVII world" } }],
+      } }],
+    });
+  await expect(reviseSetupWithAssistant({
+    apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "world",
+    draft: "A cyberpunk city.", instruction: "I want a world like FFVII but with the lore of The Witcher",
+  })).resolves.toMatchObject({
+    draftChanged: true,
+    usedWebSearch: true,
+    searchQuery: "Final Fantasy VII world setting",
+    sources: [{ title: "FFVII world", url: "https://example.org/ffvii" }],
+  });
+  expect(sdk.generateContent).toHaveBeenCalledTimes(3);
+  expect(sdk.generateContent.mock.calls[2][0].config.systemInstruction).toContain("MANDATORY SEARCH");
+});
+
+it("edits simple setup changes directly and synchronizes explicit character properties", async () => {
   const request = {
     apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "character" as const,
-    draft: "A courier", world: "A port city", instruction: " Make them a medieval guild courier. ",
-    characterProperties: { name: "Ari", gender: "Non-binary", age: "28", height: "178 cm", weight: "73 kg" },
+    draft: "A cautious courier.", world: "A port city", instruction: "Make him 7ft tall",
+    characterProperties: { name: "Ari", height: "178 cm" },
+    history: [],
   };
-  sdk.generateContent.mockResolvedValueOnce({ text: "A guild courier.", candidates: [{ groundingMetadata: {
-    groundingChunks: [{ web: { uri: "https://example.org/guilds", title: "Guilds" } }, { web: { uri: "javascript:bad" } }],
-  } }] }).mockResolvedValueOnce({ text: "A medieval courier." }).mockResolvedValueOnce({ text: " " });
-  await expect(improveSetupPrompt(request)).resolves.toEqual({
-    text: "A guild courier.", sources: [{ title: "Guilds", url: "https://example.org/guilds" }],
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":""}' })
+    .mockResolvedValueOnce({ text: '{"reply":"Updated his height and presence.","draft":"A cautious courier who towers over crowds at seven feet tall.","draftChanged":true,"characterProperties":{"height":"7 ft / 213 cm"}}' });
+  await expect(reviseSetupWithAssistant(request)).resolves.toMatchObject({
+    draftChanged: true,
+    usedWebSearch: false,
+    characterProperties: { height: "7 ft / 213 cm" },
+    sources: [],
   });
-  const sent = sdk.generateContent.mock.lastCall![0];
-  expect(sent.config.tools).toEqual([{ googleSearch: {} }]);
-  expect(JSON.parse(sent.contents)).toEqual({
-    kind: "character", draft: "A courier", world: "A port city", instruction: "Make them a medieval guild courier.",
+  expect(sdk.generateContent.mock.calls[1][0].config.tools).toBeUndefined();
+  expect(sdk.generateContent.mock.calls[1][0].config.responseMimeType).toBe("application/json");
+  const sent = JSON.parse(sdk.generateContent.mock.calls[1][0].contents);
+  expect(sent).toMatchObject({
+    kind: "character",
+    currentDraft: "A cautious courier.",
+    world: "A port city",
+    playerRequest: "Make him 7ft tall",
     characterProperties: request.characterProperties,
+    webSearch: { use: false },
   });
-  await expect(improveSetupPrompt(request)).resolves.toEqual({ text: "A medieval courier.", sources: [] });
-  await expect(improveSetupPrompt(request)).rejects.toThrow("no revision");
+});
+
+it("does not overwrite the draft when an advice reply reports no draft change", async () => {
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":""}' })
+    .mockResolvedValueOnce({ text: '{"reply":"Add a competing faction and a deadline.","draft":"A rewritten draft the player did not request.","draftChanged":false,"characterProperties":{}}' });
+  await expect(reviseSetupWithAssistant({
+    apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "world",
+    draft: "A port city with one thieves’ guild.", instruction: "What would make this tenser?",
+  })).resolves.toMatchObject({
+    draft: "A port city with one thieves’ guild.",
+    draftChanged: false,
+  });
+});
+
+it("preserves explicit empty character properties so requested fields can be cleared", async () => {
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":""}' })
+    .mockResolvedValueOnce({ text: '{"reply":"Removed his age.","draft":"A cautious courier of unstated age.","draftChanged":true,"characterProperties":{"age":"  "}}' });
+  await expect(reviseSetupWithAssistant({
+    apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "character",
+    draft: "A cautious courier.", instruction: "Remove his age", characterProperties: { age: "28" },
+  })).resolves.toMatchObject({ characterProperties: { age: "" } });
+});
+
+it("omits character property updates that do not change the current fields", async () => {
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":""}' })
+    .mockResolvedValueOnce({ text: '{"reply":"Age is already unstated.","draft":"A cautious courier.","draftChanged":false,"characterProperties":{"age":"  "}}' });
+  await expect(reviseSetupWithAssistant({
+    apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "character",
+    draft: "A cautious courier.", instruction: "Remove his age", characterProperties: {},
+  })).resolves.toMatchObject({ characterProperties: {}, draftChanged: false });
+});
+
+it("rejects blank setup assistant requests and malformed structured revisions", async () => {
+  const request = { apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "world" as const, draft: "A port city", instruction: " " };
+  await expect(reviseSetupWithAssistant(request)).rejects.toThrow("Tell the assistant");
+  expect(sdk.generateContent).not.toHaveBeenCalled();
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":""}' })
+    .mockResolvedValueOnce({ text: "{\"reply\":\"x\",}" })
+    .mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":""}' })
+    .mockResolvedValueOnce({ text: '{"reply":"","draft":"A port city"}' });
+  const validRequest = { ...request, instruction: "Make it futuristic" };
+  await expect(reviseSetupWithAssistant(validRequest)).rejects.toThrow("malformed setup revision JSON");
+  await expect(reviseSetupWithAssistant(validRequest)).rejects.toThrow("invalid setup revision");
 });
 
 it("generates world-specific suggestion pills and rejects an empty or unusable set", async () => {

@@ -1,0 +1,196 @@
+"use client";
+
+import { Bot, LoaderCircle, RotateCcw, Search, Send, Sparkles, User } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { SetupAssistantChatMessage, SetupAssistantResult, SetupPromptKind } from "@/lib/geminiClient";
+import type { CharacterSetupProperties } from "@/lib/types";
+
+type AssistantMessage = SetupAssistantChatMessage & {
+  id: string;
+  usedWebSearch?: boolean;
+  draftChanged?: boolean;
+  searchQuery?: string;
+  sources?: { title: string; url: string }[];
+};
+
+export type SetupSnapshot = {
+  draft: string;
+  properties: CharacterSetupProperties;
+};
+
+type UndoRecord = {
+  before: SetupSnapshot;
+  after: SetupSnapshot;
+};
+
+function sameProperties(left: CharacterSetupProperties, right: CharacterSetupProperties): boolean {
+  return ["name", "gender", "age", "height", "weight"].every((key) => {
+    const property = key as keyof CharacterSetupProperties;
+    return (left[property] ?? "") === (right[property] ?? "");
+  });
+}
+
+const examples: Record<SetupPromptKind, string[]> = {
+  world: [
+    "I want a world like FFVII but with the lore of The Witcher",
+    "Make it more like Zelda",
+    "Make it futuristic",
+  ],
+  character: [
+    "Make it like Bowser from Mario",
+    "Make it a human",
+    "Change the personality to a lawyer",
+    "Make him 7ft tall",
+  ],
+};
+
+export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, onSettings, onSubmit, onApply, onRestore, onBusyChange }: {
+  kind: SetupPromptKind;
+  draft: string;
+  properties: CharacterSetupProperties;
+  hasKey: boolean;
+  disabled: boolean;
+  onSettings: () => void;
+  onSubmit: (instruction: string, history: SetupAssistantChatMessage[]) => Promise<SetupAssistantResult>;
+  onApply: (result: SetupAssistantResult) => void;
+  onRestore: (snapshot: SetupSnapshot) => void;
+  onBusyChange: (busy: boolean) => void;
+}) {
+  const [chats, setChats] = useState<Record<SetupPromptKind, AssistantMessage[]>>({ world: [], character: [] });
+  const [undoSnapshots, setUndoSnapshots] = useState<Partial<Record<SetupPromptKind, UndoRecord>>>({});
+  const [inputs, setInputs] = useState<Record<SetupPromptKind, string>>({ world: "", character: "" });
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const endRef = useRef<HTMLDivElement>(null);
+  const messages = chats[kind];
+  const input = inputs[kind];
+  const undoRecord = undoSnapshots[kind] ?? null;
+  const canUndo = Boolean(undoRecord && draft === undoRecord.after.draft && (kind === "world" || sameProperties(properties, undoRecord.after.properties)));
+  const busy = pending || disabled;
+
+  function setInput(value: string) {
+    setInputs((current) => ({ ...current, [kind]: value }));
+  }
+
+  function setMessages(update: (current: AssistantMessage[]) => AssistantMessage[]) {
+    setChats((current) => ({ ...current, [kind]: update(current[kind]) }));
+  }
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [messages, pending]);
+
+  function setBusy(value: boolean) {
+    setPending(value);
+    onBusyChange(value);
+  }
+
+  async function send(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    const instruction = input.trim();
+    if (!instruction || busy) return;
+    if (!hasKey) {
+      onSettings();
+      return;
+    }
+    const snapshot = { draft, properties: { ...properties } };
+    const history = messages.map(({ role, text }) => ({ role, text }));
+    setMessages((current) => [...current, { id: crypto.randomUUID(), role: "user", text: instruction }]);
+    setInput("");
+    setError("");
+    setBusy(true);
+    try {
+      const result = await onSubmit(instruction, history);
+      setMessages((current) => [...current, {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        text: result.reply,
+        usedWebSearch: result.usedWebSearch,
+        draftChanged: result.draftChanged,
+        searchQuery: result.searchQuery,
+        sources: result.sources,
+      }]);
+      if (result.draftChanged || Object.keys(result.characterProperties ?? {}).length) {
+        setUndoSnapshots((current) => ({ ...current, [kind]: {
+          before: snapshot,
+          after: {
+            draft: result.draftChanged ? result.draft : draft,
+            properties: { ...properties, ...result.characterProperties },
+          },
+        } }));
+        onApply(result);
+      }
+    } catch {
+      setError("The setup assistant could not answer. Check your AI settings or try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function undo() {
+    if (!undoRecord || !canUndo || busy) return;
+    onRestore(undoRecord.before);
+    setUndoSnapshots((current) => ({ ...current, [kind]: undefined }));
+  }
+
+  return (
+    <section className="journal-card flex h-[32rem] flex-col overflow-hidden p-0 lg:h-[36rem]" aria-label={kind === "world" ? "World setup assistant" : "Character setup assistant"}>
+      <div className="border-b border-stone-700 px-4 py-3">
+        <p className="eyebrow"><Sparkles size={13} aria-hidden="true" /> Setup assistant</p>
+        <p className="mt-1 text-xs leading-relaxed text-stone-400">
+          Chat with the AI to build or revise this {kind}. It searches the web only when a reference needs checking.
+        </p>
+      </div>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
+        {!messages.length && <div className="space-y-3 text-sm text-stone-300">
+          <div className="flex gap-3">
+            <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border border-stone-700 bg-[#2b241c] text-amber-200"><Bot size={14} /></span>
+            <p className="rounded-lg border border-stone-700 bg-[#29231d] px-3 py-2 leading-relaxed">
+              Describe what you want, or ask for a change. You can also edit the draft directly at any time.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-1.5 pl-10">
+            {examples[kind].map((example) => <button key={example} type="button" className="vector rounded-full! px-2.5! py-1! text-xs!" onClick={() => setInput(example)}>{example}</button>)}
+          </div>
+        </div>}
+        {messages.map((message) => <div key={message.id} className={`flex gap-3 ${message.role === "user" ? "justify-end" : ""}`}>
+          {message.role === "assistant" && <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border border-stone-700 bg-[#2b241c] text-amber-200"><Bot size={14} /></span>}
+          <div className={`max-w-[85%] rounded-lg border px-3 py-2 text-sm leading-relaxed ${message.role === "user" ? "border-[#5d4931] bg-[#342818] text-amber-100" : "border-stone-700 bg-[#29231d] text-stone-200"}`}>
+            <p className="whitespace-pre-wrap">{message.text}</p>
+            {message.role === "assistant" && <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-stone-400">
+              {message.usedWebSearch ? <span className="inline-flex items-center gap-1 rounded-full border border-amber-200/20 px-2 py-0.5 text-amber-200"><Search size={11} /> Web search{message.searchQuery ? `: ${message.searchQuery}` : ""}</span>
+                : <span className="inline-flex items-center gap-1 rounded-full border border-stone-700 px-2 py-0.5"><Sparkles size={11} /> {message.draftChanged ? "Edited directly" : "No draft change"}</span>}
+            </div>}
+            {message.sources?.length ? <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+              {message.sources.map(({ title, url }) => <li key={url}><a className="text-amber-200 underline underline-offset-2" href={url} target="_blank" rel="noreferrer">{title}</a></li>)}
+            </ul> : null}
+          </div>
+          {message.role === "user" && <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border border-[#5d4931] bg-[#342818] text-amber-100"><User size={14} /></span>}
+        </div>)}
+        {pending && <div className="flex items-center gap-2 text-sm text-stone-400"><LoaderCircle className="motion-safe:animate-spin" size={15} /> Thinking through the revision…</div>}
+        <div ref={endRef} />
+      </div>
+      {(canUndo || error) && <div className="flex flex-wrap items-center gap-2 border-t border-stone-700 px-4 py-2 text-xs">
+        {canUndo && <button type="button" className="subtle-button inline-flex items-center gap-1" disabled={busy} onClick={undo}><RotateCcw size={12} /> Undo last AI edit</button>}
+        {error && <p role="alert" className="text-rose-300">{error}</p>}
+      </div>}
+      <form onSubmit={(event) => void send(event)} className="border-t border-stone-700 p-3">
+        <div className="flex items-end gap-2">
+          <textarea aria-label={`Ask the ${kind} assistant`} rows={2} value={input} disabled={busy} onChange={(event) => setInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                void send();
+              }
+            }}
+            placeholder={kind === "world" ? "Ask for a world, a reference, or a change…" : "Ask for a character concept or a change…"}
+            className="field min-h-11 flex-1 resize-none py-2.5 text-sm leading-relaxed" />
+          <button type="submit" className="button button-primary min-h-11 px-3" disabled={!input.trim() || busy} aria-label="Send setup message">
+            {pending ? <LoaderCircle className="motion-safe:animate-spin" size={16} /> : <Send size={16} />}
+          </button>
+        </div>
+        <p className="mt-2 text-xs text-stone-500">Enter sends, Shift+Enter adds a line. Web lookup is chosen per request.</p>
+      </form>
+    </section>
+  );
+}

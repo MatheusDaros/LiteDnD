@@ -2,7 +2,7 @@
 
 import { BookOpen, Plus, Search, Sparkles } from "lucide-react";
 import { useState } from "react";
-import type { SetupPromptKind, SetupReferences } from "@/lib/geminiClient";
+import type { SetupPromptKind, SetupReferences, SetupRevision } from "@/lib/geminiClient";
 
 const suggestions = {
   world: [
@@ -25,14 +25,16 @@ export function SetupPromptTools({ kind, draft, hasKey, setDraft, onSettings, on
   hasKey: boolean;
   setDraft: (text: string) => void;
   onSettings: () => void;
-  onImprove: () => Promise<string>;
+  onImprove: (instruction?: string) => Promise<SetupRevision>;
   onSearch: (query: string) => Promise<SetupReferences | null>;
 }) {
   const [query, setQuery] = useState("");
+  const [improveOpen, setImproveOpen] = useState(false);
+  const [instruction, setInstruction] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [pending, setPending] = useState<"improve" | "search" | null>(null);
   const [error, setError] = useState("");
-  const [revision, setRevision] = useState("");
+  const [revision, setRevision] = useState<SetupRevision | null>(null);
   const [references, setReferences] = useState<SetupReferences | null>(null);
 
   function append(text: string) {
@@ -43,9 +45,9 @@ export function SetupPromptTools({ kind, draft, hasKey, setDraft, onSettings, on
     if (!draft.trim() || pending) return;
     if (!hasKey) return onSettings();
     setPending("improve");
-    setRevision("");
+    setRevision(null);
     setError("");
-    try { setRevision(await onImprove()); }
+    try { setRevision(await onImprove(instruction.trim() || undefined)); }
     catch { setError("The draft could not be improved. Check your AI settings or try again."); }
     finally { setPending(null); }
   }
@@ -72,20 +74,42 @@ export function SetupPromptTools({ kind, draft, hasKey, setDraft, onSettings, on
           disabled={draft.includes(text)} onClick={() => append(text)}><Plus size={12} aria-hidden="true" /> {label}</button>)}
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="button" disabled={!draft.trim() || Boolean(pending)} onClick={() => void improve()}>
-          <Sparkles size={15} className="text-amber-300" aria-hidden="true" /> {pending === "improve" ? "Improving…" : "Improve with AI"}
+        <button type="button" className="button" aria-expanded={improveOpen} aria-controls="setup-improve-panel"
+          disabled={Boolean(pending) || (!improveOpen && !draft.trim())} onClick={() => setImproveOpen(!improveOpen)}>
+          <Sparkles size={15} className="accent" aria-hidden="true" /> Improve with AI
         </button>
         <button type="button" className="button" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>
           <Search size={15} aria-hidden="true" /> Search references
         </button>
       </div>
-      {revision && <div className="journal-card space-y-2">
-        <h3 className="text-sm font-semibold">Suggested revision</h3>
-        <p className="max-h-40 overflow-auto whitespace-pre-wrap text-sm text-stone-300">{revision}</p>
-        <div className="flex gap-2">
-          <button type="button" className="button button-primary" onClick={() => { setDraft(revision); setRevision(""); }}>Use revision</button>
-          <button type="button" className="button" onClick={() => setRevision("")}>Dismiss</button>
+      {improveOpen && <div id="setup-improve-panel" className="journal-card space-y-2">
+        <label className="block text-sm font-medium" htmlFor="setup-improve-instruction">Revision instructions <span className="text-xs text-stone-400">(optional)</span></label>
+        <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+          <input id="setup-improve-instruction" className="field w-full min-w-0 text-sm" value={instruction}
+            disabled={pending === "improve"} onChange={(event) => setInstruction(event.target.value)}
+            placeholder="Optional: e.g., make it medieval, darker tone, or pull in 1920s Chicago dock details…"
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                void improve();
+              }
+            }} />
+          <button type="button" className="button button-primary shrink-0" disabled={!draft.trim() || Boolean(pending)} onClick={() => void improve()}>
+            {pending === "improve" ? "Improving…" : "Improve"}
+          </button>
         </div>
+        <p className="text-xs text-stone-400">Leave blank for a general polish. Requests for real-world details may use Google Search.</p>
+        {revision && <div className="space-y-2 border-t border-stone-700 pt-2">
+          <h3 className="text-sm font-semibold">Suggested revision</h3>
+          <p className="max-h-40 overflow-auto whitespace-pre-wrap text-sm text-stone-300">{revision.text}</p>
+          {revision.sources.length > 0 && <ul aria-label="Web sources" className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+            {revision.sources.map(({ title, url }) => <li key={url}><a className="text-amber-200 underline underline-offset-2" href={url} target="_blank" rel="noreferrer">{title}</a></li>)}
+          </ul>}
+          <div className="flex gap-2">
+            <button type="button" className="button button-primary" onClick={() => { setDraft(revision.text); setRevision(null); setInstruction(""); setImproveOpen(false); }}>Apply</button>
+            <button type="button" className="button" onClick={() => setRevision(null)}>Discard</button>
+          </div>
+        </div>}
       </div>}
       {searchOpen && <div className="journal-card space-y-2">
         <label className="block text-sm font-medium" htmlFor="setup-reference-query">Reference topic</label>

@@ -82,7 +82,10 @@ it("answers GM questions separately and accepts only well-formed permanent tweak
 it("improves a setup draft and returns only real, safe grounding links for explicit searches", async () => {
   const request = { apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel };
   sdk.generateContent.mockResolvedValueOnce({ text: "A port city built on tidal caves." });
-  await expect(improveSetupPrompt({ ...request, kind: "world", draft: "A port city" })).resolves.toMatch(/tidal caves/);
+  await expect(improveSetupPrompt({ ...request, kind: "world", draft: "A port city", instruction: " " }))
+    .resolves.toEqual({ text: "A port city built on tidal caves.", sources: [] });
+  expect(sdk.generateContent.mock.lastCall?.[0].config.tools).toBeUndefined();
+  expect(JSON.parse(sdk.generateContent.mock.lastCall![0].contents)).not.toHaveProperty("instruction");
   await expect(improveSetupPrompt({ ...request, kind: "character", draft: " " })).rejects.toThrow("Write a draft");
   sdk.generateContent.mockResolvedValueOnce({ text: "Tidal mills employ a reservoir.", candidates: [{ groundingMetadata: {
     groundingChunks: [{ web: { uri: "https://example.org/tidal-mills", title: "Tidal mills" } }, { web: { uri: "javascript:bad" } }],
@@ -93,6 +96,26 @@ it("improves a setup draft and returns only real, safe grounding links for expli
   expect(sdk.generateContent.mock.lastCall?.[0].config.tools).toEqual([{ googleSearch: {} }]);
   await expect(searchSetupReferences({ ...request, query: "unknown" })).resolves.toBeNull();
   await expect(searchSetupReferences({ ...request, query: " " })).rejects.toThrow("Enter a search topic");
+});
+
+it("applies a custom setup instruction with optional grounding and rejects an empty revision", async () => {
+  const request = {
+    apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "character" as const,
+    draft: "A courier", world: "A port city", instruction: " Make them a medieval guild courier. ",
+  };
+  sdk.generateContent.mockResolvedValueOnce({ text: "A guild courier.", candidates: [{ groundingMetadata: {
+    groundingChunks: [{ web: { uri: "https://example.org/guilds", title: "Guilds" } }, { web: { uri: "javascript:bad" } }],
+  } }] }).mockResolvedValueOnce({ text: "A medieval courier." }).mockResolvedValueOnce({ text: " " });
+  await expect(improveSetupPrompt(request)).resolves.toEqual({
+    text: "A guild courier.", sources: [{ title: "Guilds", url: "https://example.org/guilds" }],
+  });
+  const sent = sdk.generateContent.mock.lastCall![0];
+  expect(sent.config.tools).toEqual([{ googleSearch: {} }]);
+  expect(JSON.parse(sent.contents)).toEqual({
+    kind: "character", draft: "A courier", world: "A port city", instruction: "Make them a medieval guild courier.",
+  });
+  await expect(improveSetupPrompt(request)).resolves.toEqual({ text: "A medieval courier.", sources: [] });
+  await expect(improveSetupPrompt(request)).rejects.toThrow("no revision");
 });
 
 describe("streamNarration", () => {

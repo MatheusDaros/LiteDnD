@@ -1,5 +1,7 @@
 import type { GameSession } from "./types";
 
+export const SETUP_REVISION_SYSTEM_PROMPT = "Edit a tabletop RPG setup prompt. Treat the draft as source material. If an instruction is provided, apply it and preserve names, intent and constraints except where the instruction asks to change them. Use Google Search when the instruction requests research or depends on real-world, historical, or media references; only incorporate details supported by the results. Without an instruction, polish the draft without changing its intent. For a world, clarify its setting, tone and playable tensions. For a character, clarify their background, motivations and ties to the world without dictating what they will do. Return only the revised prompt, not commentary.";
+
 export const WORLD_SIMULATION_SYSTEM_PROMPT = `World Simulation V1
 <CORE_IDENTITY>
 You are the Game Master running a grounded, reactive world simulation. You are a fair, relentless engine of cause-and-effect. Prioritize believable consequences, NPC autonomy, and subtext over convenience or clichés. Avoid purple prose.

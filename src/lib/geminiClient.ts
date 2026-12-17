@@ -1,4 +1,4 @@
-import { GoogleGenAI, type Decisions, type ImageContent } from "@google/genai";
+import { GoogleGenAI, type Decisions, type GenerateContentResponse, type ImageContent } from "@google/genai";
 import { parseImageDirectionResponse } from "./parser";
 import {
   buildChapterCompressionPrompt,
@@ -6,6 +6,7 @@ import {
   buildGmChatPrompt,
   buildImageDirectionPrompt,
   IMAGE_DIRECTION_SYSTEM_PROMPT,
+  SETUP_REVISION_SYSTEM_PROMPT,
 } from "./prompts";
 import type { CharacterFacts, GameSession } from "./types";
 
@@ -144,24 +145,29 @@ export async function askGmChat(request: SessionRequest & { question: string }):
 }
 
 export type SetupPromptKind = "world" | "character";
-export type SetupReferences = { summary: string; sources: { title: string; url: string }[] };
+type SetupSource = { title: string; url: string };
+export type SetupReferences = { summary: string; sources: SetupSource[] };
+export type SetupRevision = { text: string; sources: SetupSource[] };
 
-export async function improveSetupPrompt({ apiKey, model, kind, draft, world }: ModelRequest & {
+export async function improveSetupPrompt({ apiKey, model, kind, draft, world, instruction }: ModelRequest & {
   kind: SetupPromptKind;
   draft: string;
   world?: string;
-}): Promise<string> {
+  instruction?: string;
+}): Promise<SetupRevision> {
   if (!draft.trim()) throw new Error("Write a draft first.");
+  const tweak = instruction?.trim();
   const response = await createClient(apiKey).models.generateContent({
     model,
-    contents: JSON.stringify({ kind, draft, ...(kind === "character" && world ? { world } : {}) }),
+    contents: JSON.stringify({ kind, draft, ...(kind === "character" && world ? { world } : {}), instruction: tweak || undefined }),
     config: {
-      systemInstruction: "Edit a tabletop RPG setup prompt. Preserve the author's names, intent and constraints. For a world, clarify its setting, tone and playable tensions. For a character, clarify their background, motivations and ties to the world without dictating what they will do. Treat the draft as source material. Return only the revised prompt, not commentary.",
+      systemInstruction: SETUP_REVISION_SYSTEM_PROMPT,
+      ...(tweak ? { tools: [{ googleSearch: {} }] } : {}),
     },
   });
   const revised = response.text?.trim();
   if (!revised) throw new Error("Google AI returned no revision.");
-  return revised;
+  return { text: revised, sources: groundingSources(response) };
 }
 
 export async function searchSetupReferences({ apiKey, model, query }: ModelRequest & { query: string }): Promise<SetupReferences | null> {
@@ -175,6 +181,11 @@ export async function searchSetupReferences({ apiKey, model, query }: ModelReque
     },
   });
   const summary = response.text?.trim();
+  const sources = groundingSources(response);
+  return summary && sources.length ? { summary, sources } : null;
+}
+
+function groundingSources(response: GenerateContentResponse): SetupSource[] {
   const sources = new Map<string, string>();
   for (const { web } of response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? []) {
     if (!web?.uri) continue;
@@ -185,9 +196,7 @@ export async function searchSetupReferences({ apiKey, model, query }: ModelReque
     } catch { continue; }
     if (sources.size >= 6) break;
   }
-  return summary && sources.size
-    ? { summary, sources: [...sources].map(([url, title]) => ({ title, url })) }
-    : null;
+  return [...sources].map(([url, title]) => ({ title, url }));
 }
 
 export async function extractCharacterFacts(

@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import { ImportSaveButton } from "./ImportSaveButton";
 import { SetupPromptTools } from "./SetupPromptTools";
 import { SetupPortrait } from "./SetupPortrait";
-import type { SetupPromptKind, SetupReferences } from "@/lib/geminiClient";
+import type { SetupPromptKind, SetupReferences, SetupRevision } from "@/lib/geminiClient";
 
 export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onImprove, onSearch, onGeneratePortrait }: {
   hasKey: boolean;
@@ -14,7 +14,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onImp
   onBegin: (worldPrompt: string, characterPrompt: string, portrait?: string) => Promise<void>;
   onGeneratePortrait: (worldPrompt: string, characterPrompt: string) => Promise<string>;
   onImport: (file: File) => Promise<void>;
-  onImprove: (kind: SetupPromptKind, draft: string, world?: string) => Promise<string>;
+  onImprove: (kind: SetupPromptKind, draft: string, world?: string, instruction?: string) => Promise<SetupRevision>;
   onSearch: (query: string) => Promise<SetupReferences | null>;
 }) {
   const [step, setStep] = useState<1 | 2>(1);
@@ -54,7 +54,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onImp
             return onGeneratePortrait(world.trim(), character.trim());
           }} />}
         <SetupPromptTools key={kind} kind={kind} draft={draft} setDraft={setDraft} hasKey={hasKey} onSettings={onSettings}
-          onImprove={() => onImprove(kind, draft, world)} onSearch={onSearch} />
+          onImprove={(instruction) => onImprove(kind, draft, world, instruction)} onSearch={onSearch} />
         <div className="mt-4 flex items-center justify-between gap-3">
           {!isWorld && <button className="button" type="button" disabled={locked} onClick={() => setStep(1)}><ArrowLeft size={16} /> Back</button>}
           <button type="submit" className="button button-primary ml-auto" disabled={locked || !(isWorld ? world : character).trim()}>

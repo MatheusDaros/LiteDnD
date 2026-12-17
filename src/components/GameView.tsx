@@ -599,7 +599,7 @@ export default function GameView() {
           onGeneratePortrait={(world, visualAnchor) => generateReferencePortrait({
             apiKey: settings.apiKey, model: settings.models.imageModel, subject: { world, visualAnchor, role: "Player character" },
           })}
-          onImprove={(kind, draft, world) => improveSetupPrompt({ apiKey: settings.apiKey, model: settings.models.mechanicsModel, kind, draft, world })}
+          onImprove={(kind, draft, world, instruction) => improveSetupPrompt({ apiKey: settings.apiKey, model: settings.models.mechanicsModel, kind, draft, world, instruction })}
           onSearch={(query) => searchSetupReferences({ apiKey: settings.apiKey, model: settings.models.mechanicsModel, query })} />
           : <MainMenu sessions={campaigns.sessions} locked={Boolean(operation)} onNew={newStory}
               onResume={changeSession} onDelete={removeSession} onImport={restoreSave} />}

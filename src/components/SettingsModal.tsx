@@ -172,6 +172,7 @@ export function SettingsModal({ apiKey, models, onSave, onClose }: {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <button type="button" className="button" onClick={() => {
               setDraft({ ...DEFAULT_MODEL_CONFIG });
+              if (draft.mechanicsModel !== DEFAULT_MODEL_CONFIG.mechanicsModel) resetKeyCheck();
               setError("");
             }}><RotateCcw size={14} aria-hidden="true" /> Reset defaults</button>
             <button type="submit" className="button button-primary px-4!" disabled={keyCheck === "checking"}>{keyCheck === "checking" ? "Testing key…" : "Save settings"}</button>

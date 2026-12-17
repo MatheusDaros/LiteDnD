@@ -1,8 +1,9 @@
 "use client";
 
-import { Bot, LoaderCircle, RotateCcw, Search, Send, Sparkles, User } from "lucide-react";
+import { Bot, LoaderCircle, RotateCcw, RotateCw, Search, Send, Sparkles, User } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { SetupAssistantChatMessage, SetupAssistantResult, SetupPromptKind } from "@/lib/geminiClient";
+import type { SetupAssistantChatMessage, SetupAssistantProgress, SetupAssistantResult, SetupPromptKind } from "@/lib/geminiClient";
+import { sampleSetupExamples } from "@/lib/setupExamples";
 import type { CharacterSetupProperties } from "@/lib/types";
 
 type AssistantMessage = SetupAssistantChatMessage & {
@@ -30,20 +31,6 @@ function sameProperties(left: CharacterSetupProperties, right: CharacterSetupPro
   });
 }
 
-const examples: Record<SetupPromptKind, string[]> = {
-  world: [
-    "I want a world like FFVII but with the lore of The Witcher",
-    "Make it more like Zelda",
-    "Make it futuristic",
-  ],
-  character: [
-    "Make it like Bowser from Mario",
-    "Make it a human",
-    "Change the personality to a lawyer",
-    "Make him 7ft tall",
-  ],
-};
-
 export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, onSettings, onSubmit, onApply, onRestore, onBusyChange }: {
   kind: SetupPromptKind;
   draft: string;
@@ -51,7 +38,7 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
   hasKey: boolean;
   disabled: boolean;
   onSettings: () => void;
-  onSubmit: (instruction: string, history: SetupAssistantChatMessage[]) => Promise<SetupAssistantResult>;
+  onSubmit: (instruction: string, history: SetupAssistantChatMessage[], onProgress: (progress: SetupAssistantProgress) => void) => Promise<SetupAssistantResult>;
   onApply: (result: SetupAssistantResult) => void;
   onRestore: (snapshot: SetupSnapshot) => void;
   onBusyChange: (busy: boolean) => void;
@@ -59,7 +46,22 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
   const [chats, setChats] = useState<Record<SetupPromptKind, AssistantMessage[]>>({ world: [], character: [] });
   const [undoSnapshots, setUndoSnapshots] = useState<Partial<Record<SetupPromptKind, UndoRecord>>>({});
   const [inputs, setInputs] = useState<Record<SetupPromptKind, string>>({ world: "", character: "" });
+  const [exampleState, setExampleState] = useState(() => ({
+    kind,
+    choices: {
+      world: sampleSetupExamples("world"),
+      character: sampleSetupExamples("character"),
+    } as Record<SetupPromptKind, string[]>,
+  }));
+  if (exampleState.kind !== kind) {
+    setExampleState((current) => ({
+      kind,
+      choices: { ...current.choices, [kind]: sampleSetupExamples(kind) },
+    }));
+  }
   const [pending, setPending] = useState(false);
+  const [progress, setProgress] = useState<SetupAssistantProgress>();
+  const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
   const messages = chats[kind];
@@ -80,6 +82,20 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
     endRef.current?.scrollIntoView({ block: "end" });
   }, [messages, pending]);
 
+  useEffect(() => {
+    if (!pending) return;
+    const started = Date.now();
+    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, [pending]);
+
+  function recycleExamples() {
+    setExampleState((current) => ({
+      ...current,
+      choices: { ...current.choices, [kind]: sampleSetupExamples(kind) },
+    }));
+  }
+
   function setBusy(value: boolean) {
     setPending(value);
     onBusyChange(value);
@@ -98,9 +114,11 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
     setMessages((current) => [...current, { id: crypto.randomUUID(), role: "user", text: instruction }]);
     setInput("");
     setError("");
+    setProgress({ stage: "planning", message: "Understanding the request…" });
+    setElapsed(0);
     setBusy(true);
     try {
-      const result = await onSubmit(instruction, history);
+      const result = await onSubmit(instruction, history, setProgress);
       setMessages((current) => [...current, {
         id: crypto.randomUUID(),
         role: "assistant",
@@ -123,6 +141,7 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
     } catch {
       setError("The setup assistant could not answer. Check your AI settings or try again.");
     } finally {
+      setProgress(undefined);
       setBusy(false);
     }
   }
@@ -150,7 +169,10 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5 pl-10">
-            {examples[kind].map((example) => <button key={example} type="button" className="vector rounded-full! px-2.5! py-1! text-xs!" onClick={() => setInput(example)}>{example}</button>)}
+            {exampleState.choices[kind].map((example) => <button key={example} type="button" className="vector rounded-full! px-2.5! py-1! text-xs!" onClick={() => setInput(example)}>{example}</button>)}
+            <button type="button" className="subtle-button inline-flex items-center gap-1 px-1.5 py-1 text-xs" onClick={recycleExamples}>
+              <RotateCw size={12} aria-hidden="true" /> More examples
+            </button>
           </div>
         </div>}
         {messages.map((message) => <div key={message.id} className={`flex gap-3 ${message.role === "user" ? "justify-end" : ""}`}>
@@ -167,7 +189,13 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
           </div>
           {message.role === "user" && <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border border-[#5d4931] bg-[#342818] text-amber-100"><User size={14} /></span>}
         </div>)}
-        {pending && <div className="flex items-center gap-2 text-sm text-stone-400"><LoaderCircle className="motion-safe:animate-spin" size={15} /> Thinking through the revision…</div>}
+        {pending && <div className="flex items-start gap-2 text-sm text-stone-400" role="status" aria-live="polite">
+          <LoaderCircle className="mt-0.5 motion-safe:animate-spin" size={15} />
+          <div className="min-w-0">
+            <p>{progress?.message ?? "Thinking through the revision…"} <span className="text-xs text-stone-500">{elapsed}s</span></p>
+            {progress?.detail && <p className="mt-1 text-xs leading-relaxed text-stone-500">{progress.detail}</p>}
+          </div>
+        </div>}
         <div ref={endRef} />
       </div>
       {(canUndo || error) && <div className="flex flex-wrap items-center gap-2 border-t border-stone-700 px-4 py-2 text-xs">

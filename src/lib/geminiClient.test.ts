@@ -8,8 +8,10 @@ import {
   extractCharacterFacts,
   generateCharacterSuggestions,
   generateSceneImage,
+  reviseReferencePortrait,
   reviseSetupWithAssistant,
   streamNarration,
+  validateApiKey,
 } from "./geminiClient";
 import { buildNarrationContext, IMAGE_DIRECTION_SYSTEM_PROMPT } from "./prompts";
 import { DEFAULT_MODEL_CONFIG, type GameSession } from "./types";
@@ -60,6 +62,17 @@ const session: GameSession = {
 
 beforeEach(() => vi.resetAllMocks());
 
+it("validates an API key with a minimal generation request", async () => {
+  sdk.generateContent.mockResolvedValueOnce({ text: "OK" }).mockResolvedValueOnce({ text: "" });
+  await expect(validateApiKey({ apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel })).resolves.toBeUndefined();
+  expect(sdk.generateContent).toHaveBeenCalledExactlyOnceWith({
+    model: DEFAULT_MODEL_CONFIG.mechanicsModel,
+    contents: "Reply with the word OK.",
+    config: { maxOutputTokens: 32 },
+  });
+  await expect(validateApiKey({ apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel })).rejects.toThrow("key validation");
+});
+
 it("answers GM questions separately and accepts only well-formed permanent tweaks", async () => {
   const request = { apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session, question: "Where is Ari?" };
   sdk.generateContent.mockResolvedValueOnce({ text: '{"reply":"At the harbor.","permanentTweaks":[]}' })
@@ -80,10 +93,10 @@ it("answers GM questions separately and accepts only well-formed permanent tweak
   expect(buildNarrationContext(session, "I wait.", false)).not.toContain("PERMANENT NARRATION TWEAKS");
 });
 
-it("assesses gender height and weight against the world without blocking unusual choices", async () => {
+it("assesses age gender height and weight against the world without blocking unusual choices", async () => {
   const request = {
     apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, worldPrompt: "A low-magic medieval kingdom.",
-    characterProperties: { name: "Ari", gender: "None", height: "9 ft", weight: "40 lb" },
+    characterProperties: { name: "Ari", age: "1", gender: "None", height: "9 ft", weight: "40 lb" },
   };
   sdk.generateContent.mockResolvedValueOnce({ text: '{"hasConcerns":true,"warning":"A genderless nine-foot, forty-pound body is outside the kingdom’s known peoples.","consequences":"Crowds may fear or hunt the character, while fragile construction and scarce clothing become recurring problems."}' })
     .mockResolvedValueOnce({ text: '{"hasConcerns":false,"warning":"ignored","consequences":"ignored"}' });
@@ -92,6 +105,7 @@ it("assesses gender height and weight against the world without blocking unusual
     warning: "A genderless nine-foot, forty-pound body is outside the kingdom’s known peoples.",
     consequences: "Crowds may fear or hunt the character, while fragile construction and scarce clothing become recurring problems.",
   });
+  expect(sdk.generateContent.mock.calls[0][0].contents).toContain('"age":"1"');
   expect(sdk.generateContent.mock.calls[0][0].contents).toContain('"height":"9 ft"');
   expect(sdk.generateContent.mock.calls[0][0].contents).not.toContain("Ari");
   await expect(assessCharacterWorldFit(request)).resolves.toEqual({ hasConcerns: false, warning: "", consequences: "" });
@@ -108,7 +122,7 @@ it("uses Google Search only when the setup assistant chooses an outside referenc
     draft: "A cyberpunk city.", instruction: "Make it more like Zelda",
     history: [{ role: "user" as const, text: "I want a world like FFVII but with the lore of The Witcher" }],
   };
-  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":true,"searchQuery":"Zelda world structure and lore"}' })
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":true,"searchQuery":"Zelda world structure and lore","updatesDraft":true}' })
     .mockResolvedValueOnce({
       text: '{"reply":"I wove in Zelda-like regions and mystery.","draft":"A cyberpunk city of neon districts, ancient dungeons, and forgotten magic.","draftChanged":true,"characterProperties":{}}',
       candidates: [{ groundingMetadata: { groundingChunks: [
@@ -131,7 +145,7 @@ it("uses Google Search only when the setup assistant chooses an outside referenc
 });
 
 it("retries a searched setup revision once when Google returns no grounding metadata", async () => {
-  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":true,"searchQuery":"FFVII world Witcher lore"}' })
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":true,"searchQuery":"FFVII world Witcher lore","updatesDraft":true}' })
     .mockResolvedValueOnce({ text: '{"reply":"Initial ungrounded answer.","draft":"A cyberpunk city.","draftChanged":false,"characterProperties":{}}' })
     .mockResolvedValueOnce({
       text: '{"reply":"Researched the crossover.","draft":"A tiered megacity haunted by contracted monsters.","draftChanged":true,"characterProperties":{}}',
@@ -160,7 +174,7 @@ it("edits simple setup changes directly and synchronizes explicit character prop
     characterProperties: { name: "Ari", height: "178 cm" },
     history: [],
   };
-  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":""}' })
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":"","updatesDraft":true}' })
     .mockResolvedValueOnce({ text: '{"reply":"Updated his height and presence.","draft":"A cautious courier who towers over crowds at seven feet tall.","draftChanged":true,"characterProperties":{"height":"7 ft / 213 cm","gender":"woman"}}' });
   await expect(reviseSetupWithAssistant(request)).resolves.toMatchObject({
     draftChanged: true,
@@ -182,8 +196,37 @@ it("edits simple setup changes directly and synchronizes explicit character prop
   });
 });
 
+it("ignores drafts and invented properties returned for blank-character advice", async () => {
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":"","updatesDraft":false}' })
+    .mockResolvedValueOnce({ text: '{"reply":"A mercenary works best with a debt or employer.","draft":"Mira Voss is an unsolicited mercenary draft.","draftChanged":true,"characterProperties":{"gender":"Female"}}' });
+  await expect(reviseSetupWithAssistant({
+    apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "character",
+    draft: "", instruction: "What would make a mercenary interesting?", characterProperties: {},
+  })).resolves.toMatchObject({ characterProperties: {}, draftChanged: false, draft: "" });
+  const sent = JSON.parse(sdk.generateContent.mock.calls[1][0].contents);
+  expect(sent).toMatchObject({ updatesDraft: false, completeInitialCharacter: false });
+  expect(sdk.generateContent.mock.calls[1][0].config.responseJsonSchema.properties.characterProperties.required).toBeUndefined();
+});
+
+it("requires complete explicit properties for an initial character concept", async () => {
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":"","updatesDraft":true}' })
+    .mockResolvedValueOnce({ text: '{"reply":"Created a complete mercenary concept.","draft":"Mira Voss is a compact, sharp-eyed mercenary shaped by corporate security work and slum debts.","draftChanged":true,"characterProperties":{"name":"Mira Voss","gender":"Female","age":"34","height":"5 ft 6 in / 168 cm","weight":"145 lb / 66 kg"}}' });
+  await expect(reviseSetupWithAssistant({
+    apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "character",
+    draft: "", instruction: "Human mercenary", characterProperties: {},
+  })).resolves.toMatchObject({
+    characterProperties: {
+      name: "Mira Voss", gender: "Female", age: "34", height: "5 ft 6 in / 168 cm", weight: "145 lb / 66 kg",
+    },
+  });
+  const sent = JSON.parse(sdk.generateContent.mock.calls[1][0].contents);
+  expect(sent.completeInitialCharacter).toBe(true);
+  expect(sdk.generateContent.mock.calls[1][0].config.responseJsonSchema.properties.characterProperties.required)
+    .toEqual(["name", "gender", "age", "height", "weight"]);
+});
+
 it("does not overwrite the draft when an advice reply reports no draft change", async () => {
-  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":""}' })
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":"","updatesDraft":true}' })
     .mockResolvedValueOnce({ text: '{"reply":"Add a competing faction and a deadline.","draft":"A rewritten draft the player did not request.","draftChanged":false,"characterProperties":{}}' });
   await expect(reviseSetupWithAssistant({
     apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "world",
@@ -195,7 +238,7 @@ it("does not overwrite the draft when an advice reply reports no draft change", 
 });
 
 it("drops assistant gender values outside the allowed dropdown options", async () => {
-  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":""}' })
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":"","updatesDraft":true}' })
     .mockResolvedValueOnce({ text: '{"reply":"Adjusted the concept.","draft":"A cautious courier.","draftChanged":false,"characterProperties":{"gender":"non-binary"}}' });
   await expect(reviseSetupWithAssistant({
     apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "character",
@@ -204,7 +247,7 @@ it("drops assistant gender values outside the allowed dropdown options", async (
 });
 
 it("preserves explicit empty character properties so requested fields can be cleared", async () => {
-  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":""}' })
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":"","updatesDraft":true}' })
     .mockResolvedValueOnce({ text: '{"reply":"Removed his age.","draft":"A cautious courier of unstated age.","draftChanged":true,"characterProperties":{"age":"  "}}' });
   await expect(reviseSetupWithAssistant({
     apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "character",
@@ -213,7 +256,7 @@ it("preserves explicit empty character properties so requested fields can be cle
 });
 
 it("omits character property updates that do not change the current fields", async () => {
-  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":""}' })
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":"","updatesDraft":true}' })
     .mockResolvedValueOnce({ text: '{"reply":"Age is already unstated.","draft":"A cautious courier.","draftChanged":false,"characterProperties":{"age":"  "}}' });
   await expect(reviseSetupWithAssistant({
     apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "character",
@@ -225,9 +268,9 @@ it("rejects blank setup assistant requests and malformed structured revisions", 
   const request = { apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "world" as const, draft: "A port city", instruction: " " };
   await expect(reviseSetupWithAssistant(request)).rejects.toThrow("Tell the assistant");
   expect(sdk.generateContent).not.toHaveBeenCalled();
-  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":""}' })
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":"","updatesDraft":true}' })
     .mockResolvedValueOnce({ text: "{\"reply\":\"x\",}" })
-    .mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":""}' })
+    .mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":"","updatesDraft":true}' })
     .mockResolvedValueOnce({ text: '{"reply":"","draft":"A port city"}' });
   const validRequest = { ...request, instruction: "Make it futuristic" };
   await expect(reviseSetupWithAssistant(validRequest)).rejects.toThrow("malformed setup revision JSON");
@@ -373,6 +416,32 @@ describe("mechanics and scene direction", () => {
     expect(sent.contents).toContain("Ochre coat");
     expect(sent.contents).not.toContain("The map is missing");
     await expect(directSceneImagePrompt(request)).rejects.toThrow("no primary image prompt");
+  });
+});
+
+describe("reviseReferencePortrait", () => {
+  const portrait = "data:image/png;base64,AA==";
+  const request = {
+    apiKey,
+    model: DEFAULT_MODEL_CONFIG.imageModel,
+    portrait,
+    instruction: " make her cloak dark red ",
+    subject: { world: "A coastal city", visualAnchor: "Ochre coat", role: "Player character" },
+  };
+
+  it("uses the current portrait as a visual reference for the requested change", async () => {
+    sdk.interact.mockResolvedValue({ output_image: { mime_type: "image/webp", data: "AQ==" } });
+    await expect(reviseReferencePortrait(request)).resolves.toBe("data:image/webp;base64,AQ==");
+    const sent = sdk.interact.mock.calls[0][0];
+    expect(sent.input[0].text).toContain("Edit the provided character reference portrait");
+    expect(sent.input[0].text).toContain('"make her cloak dark red"');
+    expect(sent.input[0].text).toContain("Ochre coat");
+    expect(sent.input[1]).toEqual({ type: "image", mime_type: "image/png", data: "AA==" });
+  });
+
+  it("rejects a blank change before any image call", async () => {
+    await expect(reviseReferencePortrait({ ...request, instruction: " " })).rejects.toThrow("Describe the portrait change");
+    expect(sdk.interact).not.toHaveBeenCalled();
   });
 });
 

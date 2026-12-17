@@ -10,7 +10,7 @@ import {
 } from "@/lib/storage";
 import { DEFAULT_MODEL_CONFIG, type CharacterSetupProperties, type ChatMessage, type GameSession } from "@/lib/types";
 import { ownedImageIds } from "@/lib/sessionImages";
-import { askGmChat, assessCharacterWorldFit, generateCharacterSuggestions, generateReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
+import { askGmChat, assessCharacterWorldFit, generateCharacterSuggestions, generateReferencePortrait, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
 import { readPortraitUpload } from "./CharacterPortrait";
 import { EditTurnDialog, type TurnDraft } from "./EditTurnDialog";
 import { GmChatPanel } from "./GmChatPanel";
@@ -602,8 +602,13 @@ export default function GameView() {
       </main> : !session ? <>
         {notice && <p role="alert" className="mx-auto mt-5 px-5 text-sm text-rose-300">{notice}</p>}
         {showSetup ? <SetupFlow hasKey={Boolean(settings.apiKey)} locked={Boolean(operation)} onSettings={() => setShowSettings(true)} onBegin={begin} onImport={restoreSave}
-          onGeneratePortrait={(world, visualAnchor) => generateReferencePortrait({
-            apiKey: settings.apiKey, model: settings.models.imageModel, subject: { world, visualAnchor, role: "Player character" },
+          onGeneratePortrait={(world, visualAnchor, physicalProperties) => generateReferencePortrait({
+            apiKey: settings.apiKey, model: settings.models.imageModel,
+            subject: { world, visualAnchor, physicalProperties, role: "Player character" },
+          })}
+          onTweakPortrait={(world, visualAnchor, physicalProperties, portrait, instruction) => reviseReferencePortrait({
+            apiKey: settings.apiKey, model: settings.models.imageModel, portrait, instruction,
+            subject: { world, visualAnchor, physicalProperties, role: "Player character" },
           })}
           onAssistant={(kind, input) => reviseSetupWithAssistant({
             apiKey: settings.apiKey, model: settings.models.mechanicsModel, kind, ...input,

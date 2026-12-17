@@ -321,7 +321,7 @@ async function planSetupRevision({ apiKey, model, kind, draft, world, instructio
   instruction: string;
   characterProperties?: CharacterSetupProperties;
   history: SetupAssistantChatMessage[];
-}): Promise<{ needsWebSearch: boolean; searchQuery?: string }> {
+}): Promise<{ needsWebSearch: boolean; searchQuery?: string; updatesDraft: boolean }> {
   const result = await generateJson({ apiKey, model }, [
     SETUP_ASSISTANT_PLAN_PROMPT,
     JSON.stringify({
@@ -333,18 +333,20 @@ async function planSetupRevision({ apiKey, model, kind, draft, world, instructio
     }),
   ].join("\n\n"), {
     type: "object",
-    required: ["needsWebSearch", "searchQuery"],
+    required: ["needsWebSearch", "searchQuery", "updatesDraft"],
     properties: {
       needsWebSearch: { type: "boolean" },
       searchQuery: stringSchema,
+      updatesDraft: { type: "boolean" },
     },
   });
-  if (!object(result) || typeof result.needsWebSearch !== "boolean" || typeof result.searchQuery !== "string") {
+  if (!object(result) || typeof result.needsWebSearch !== "boolean" || typeof result.searchQuery !== "string" || typeof result.updatesDraft !== "boolean") {
     throw new Error("Google AI returned an invalid setup search decision.");
   }
   const searchQuery = result.searchQuery.trim();
   return {
     needsWebSearch: result.needsWebSearch,
+    updatesDraft: result.updatesDraft,
     ...(result.needsWebSearch && searchQuery ? { searchQuery } : {}),
   };
 }
@@ -368,9 +370,10 @@ export async function reviseSetupWithAssistant({ apiKey, model, kind, draft, wor
     apiKey, model, kind, draft, world, instruction: playerRequest, characterProperties, history,
   });
   if (plan.needsWebSearch) report("searching", "Checking outside references with Google Search, then weaving them into the draft…", plan.searchQuery);
-  const completeInitialCharacter = kind === "character" && !draft.trim();
+  const completeInitialCharacter = kind === "character" && !draft.trim() && plan.updatesDraft;
   const contents = JSON.stringify({
     kind,
+    updatesDraft: plan.updatesDraft,
     currentDraft: draft,
     ...(kind === "character" ? { world: world || undefined, characterProperties, completeInitialCharacter } : {}),
     recentConversation: history.slice(-8),
@@ -409,6 +412,8 @@ export async function reviseSetupWithAssistant({ apiKey, model, kind, draft, wor
   const currentDraft = draft.trim();
   const revisedDraft = result.draft.trim();
   const draftChanged = result.draftChanged && revisedDraft !== currentDraft;
+  const propertyUpdates = changedSetupProperties(result.characterProperties, characterProperties);
+  const allowPropertyUpdates = plan.updatesDraft || draftChanged;
   return {
     reply: result.reply.trim(),
     draft: draftChanged ? revisedDraft : currentDraft,
@@ -416,7 +421,7 @@ export async function reviseSetupWithAssistant({ apiKey, model, kind, draft, wor
     usedWebSearch: usedSearch,
     ...(searchQuery ? { searchQuery } : {}),
     sources: usedSearch ? groundingSources(response) : [],
-    ...(kind === "character" ? { characterProperties: changedSetupProperties(result.characterProperties, characterProperties) } : {}),
+    ...(kind === "character" ? { characterProperties: allowPropertyUpdates ? propertyUpdates : {} } : {}),
   };
 }
 

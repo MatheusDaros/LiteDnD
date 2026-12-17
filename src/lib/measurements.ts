@@ -27,11 +27,10 @@ function normalizeText(value: string): string {
     .replace(/\s+/g, " ");
 }
 
-function parseHeightSegment(segment: string, fallbackSystem: MeasurementSystem, allowBare = true): number | undefined {
+function parseHeightSegment(segment: string, fallbackSystem: MeasurementSystem): number | undefined {
   const text = normalizeText(segment);
   const bare = text.match(plainNumber)?.[1];
   if (bare) {
-    if (!allowBare) return undefined;
     const amount = numeric(bare);
     return amount === undefined ? undefined : fallbackSystem === "metric" ? amount : amount * 2.54;
   }
@@ -61,11 +60,10 @@ function parseHeightSegment(segment: string, fallbackSystem: MeasurementSystem, 
   return undefined;
 }
 
-function parseWeightSegment(segment: string, fallbackSystem: MeasurementSystem, allowBare = true): number | undefined {
+function parseWeightSegment(segment: string, fallbackSystem: MeasurementSystem): number | undefined {
   const text = normalizeText(segment);
   const bare = text.match(plainNumber)?.[1];
   if (bare) {
-    if (!allowBare) return undefined;
     const amount = numeric(bare);
     return amount === undefined ? undefined : fallbackSystem === "metric" ? amount : amount * 0.45359237;
   }
@@ -116,15 +114,14 @@ function analyzeMeasurementSegments(kind: MeasurementKind, segments: string[], f
   parsedCount: number;
   targetCount: number;
 } {
-  const allowBare = segments.length === 1;
   let firstParsed: number | undefined;
   let targetParsed: number | undefined;
   let parsedCount = 0;
   let targetCount = 0;
   for (const segment of segments) {
     const parsed = kind === "height"
-      ? parseHeightSegment(segment, fallbackSystem, allowBare)
-      : parseWeightSegment(segment, fallbackSystem, allowBare);
+      ? parseHeightSegment(segment, fallbackSystem)
+      : parseWeightSegment(segment, fallbackSystem);
     if (parsed === undefined) continue;
     parsedCount += 1;
     if (segmentUsesSystem(kind, segment, fallbackSystem)) {
@@ -160,9 +157,9 @@ export function parseMeasurement(kind: MeasurementKind, value: string, fallbackS
     if (analysis.result === undefined) continue;
     const candidate = { ...analysis, result: analysis.result, splitCount: positions.length };
     if (!best
-      || candidate.targetCount > best.targetCount
-      || (candidate.targetCount === best.targetCount && candidate.splitCount < best.splitCount)
-      || (candidate.targetCount === best.targetCount && candidate.splitCount === best.splitCount && candidate.parsedCount > best.parsedCount)) {
+      || candidate.splitCount < best.splitCount
+      || (candidate.splitCount === best.splitCount && candidate.targetCount > best.targetCount)
+      || (candidate.splitCount === best.splitCount && candidate.targetCount === best.targetCount && candidate.parsedCount > best.parsedCount)) {
       best = candidate;
     }
   }

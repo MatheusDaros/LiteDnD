@@ -33,6 +33,7 @@ describe("measurement units", () => {
     expect(normalizeMeasurementValue("height", "5 ft 6 in / 168 cm", "metric")).toBe("168 cm");
     expect(normalizeMeasurementValue("height", "5'10\" (178 cm)", "metric")).toBe("178 cm");
     expect(normalizeMeasurementValue("height", "5'10\" (178 cm)", "imperial")).toBe("5 ft 10 in");
+    expect(normalizeMeasurementValue("height", "185 (6 ft)", "metric")).toBe("185 cm");
     expect(normalizeMeasurementValue("height", "5 ft 6 in / 168 cm", "imperial")).toBe("5 ft 6 in");
     expect(normalizeMeasurementValue("weight", "145 lb / 66 kg", "metric")).toBe("66 kg");
     expect(normalizeMeasurementValue("weight", "145 lb / 66 kg", "imperial")).toBe("145 lb");
@@ -48,6 +49,7 @@ describe("measurement units", () => {
   it("parses fractional inches without treating the fraction as a unit separator", () => {
     expect(parseMeasurement("height", "3/4 in", "imperial")).toBeCloseTo(1.905);
     expect(parseMeasurement("height", "5 ft 3/4 in", "imperial")).toBeCloseTo(154.305);
+    expect(normalizeMeasurementValue("height", "5' 7/8\"", "imperial")).toBe("5 ft 0.9 in");
     expect(convertMeasurementValue("height", "3/4 in", "imperial", "metric")).toBe("1.9 cm");
     expect(convertMeasurementValue("height", "1 cm", "metric", "imperial")).toBe("0.4 in");
     expect(parseMeasurement("height", "5 ft 3/4 in / 178 cm", "imperial")).toBeCloseTo(154.305);

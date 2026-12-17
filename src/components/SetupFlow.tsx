@@ -281,12 +281,12 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
             {!isWorld && <div className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
                 <label className="space-y-1 text-sm font-medium text-stone-300">
-                  <span>Name</span>
+                  <span className="block">Name</span>
                   <input className="field block w-full min-w-0 px-2.5! py-2! text-sm" value={properties.name ?? ""} placeholder="Ari Vance" disabled={busy}
                     onChange={(event) => setProperties({ ...properties, name: event.target.value })} />
                 </label>
                 <label className="space-y-1 text-sm font-medium text-stone-300">
-                  <span>Gender</span>
+                  <span className="block">Gender</span>
                   <select required className="field block w-full min-w-0 px-2.5! py-2! text-sm" value={properties.gender ?? ""} disabled={busy}
                     onChange={(event) => setProperties({ ...properties, gender: event.target.value })}>
                     <option value="" disabled>Select</option>
@@ -296,7 +296,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
               </div>
               <div className="grid grid-cols-3 gap-3 sm:grid-cols-[5.5rem_minmax(0,17rem)_minmax(0,13rem)]">
                 <label className="order-2 space-y-1 text-sm font-medium text-stone-300 sm:order-1">
-                  <span>Age</span>
+                  <span className="block">Age</span>
                   <input className="field block w-full min-w-0 px-2.5! py-2! text-sm" inputMode="numeric" value={properties.age ?? ""} placeholder="28" disabled={busy}
                     onChange={(event) => setProperties({ ...properties, age: event.target.value })} />
                 </label>

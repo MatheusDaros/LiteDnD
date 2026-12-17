@@ -1,33 +1,35 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Cpu, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, Radio, RotateCcw, SlidersHorizontal, Sparkles, Volume2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { DEFAULT_MODEL_CONFIG, MODEL_CATALOG, type ModelConfig } from "@/lib/types";
+import { ModelPicker } from "./ModelPicker";
 
 type ModelKey = keyof ModelConfig;
 
 const modelGroups: {
   title: string;
-  description?: string;
-  fields: readonly (readonly [ModelKey, string])[];
+  description: string;
+  fields: readonly { key: ModelKey; label: string; subtitle: string; icon: LucideIcon }[];
 }[] = [
   {
     title: "Core Gameplay",
+    description: "Choose what drives the story, its memory, and its illustrations.",
     fields: [
-      ["narrationModel", "Narration"],
-      ["mechanicsModel", "Mechanics & Memory"],
-      ["decisionModel", "Decisions"],
-      ["imageModel", "Scene Images"],
+      { key: "narrationModel", label: "Narration", subtitle: "Story & dialogue", icon: Sparkles },
+      { key: "mechanicsModel", label: "Mechanics & Memory", subtitle: "Facts & recaps", icon: Cpu },
+      { key: "decisionModel", label: "Decisions", subtitle: "Turn & scene cues", icon: GitBranch },
+      { key: "imageModel", label: "Scene Images", subtitle: "Visual continuity", icon: ImageIcon },
     ],
   },
   {
     title: "Audio & Music",
-    description: "These preferences are saved for future audio features. Gameplay is currently text-first.",
+    description: "Save preferences for future audio features. These aren’t active in gameplay yet.",
     fields: [
-      ["voiceModel", "Voice / Live"],
-      ["ttsModel", "Text-to-Speech"],
-      ["sttModel", "Speech-to-Text"],
-      ["musicModel", "Music"],
+      { key: "voiceModel", label: "Voice / Live", subtitle: "Live conversation", icon: Radio },
+      { key: "ttsModel", label: "Text-to-Speech", subtitle: "Read-aloud voice", icon: Volume2 },
+      { key: "sttModel", label: "Speech-to-Text", subtitle: "Microphone input", icon: Mic },
+      { key: "musicModel", label: "Music", subtitle: "Score & ambience", icon: Music },
     ],
   },
 ];
@@ -41,10 +43,6 @@ export function SettingsModal({ apiKey, models, onSave, onClose }: {
   const dialog = useRef<HTMLDialogElement>(null);
   const [key, setKey] = useState(apiKey);
   const [draft, setDraft] = useState(models);
-  const [customFields, setCustomFields] = useState(() => new Set(
-    (Object.keys(MODEL_CATALOG) as ModelKey[]).filter((field) =>
-      !MODEL_CATALOG[field].some(({ id }) => id === models[field])),
-  ));
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -70,78 +68,66 @@ export function SettingsModal({ apiKey, models, onSave, onClose }: {
     }
   }
 
-  function selectModel(field: ModelKey, value: string) {
-    setDraft((current) => ({ ...current, [field]: value }));
-    setCustomFields((current) => {
-      const next = new Set(current);
-      if (value) next.delete(field);
-      else next.add(field);
-      return next;
-    });
-    setError("");
-  }
-
   return (
-    <dialog ref={dialog} onCancel={onClose} aria-labelledby="settings-title" className="modal">
-      <form onSubmit={submit} className="flex max-h-[calc(100dvh-1.75rem)] flex-col">
-        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-stone-800 px-6 py-4">
-          <h2 id="settings-title" className="font-serif text-3xl">Settings</h2>
-          <button type="button" onClick={onClose} className="icon-button" aria-label="Close settings"><X size={18} /></button>
-        </div>
-        <div className="min-h-0 space-y-5 overflow-y-auto px-6 py-5">
-          <label className="grid gap-2 text-sm font-medium">
-            Google AI Studio API key
-            <input className="field min-w-0" type="password" value={key} onChange={(event) => setKey(event.target.value)}
-              placeholder="Paste your API key" autoComplete="off" spellCheck={false} />
-          </label>
-          <p className="text-sm text-stone-400">
-            Get a key in <a className="accent underline underline-offset-4" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a>.
-            {" "}This browser stores it locally and sends it directly to Google for play. Nano Banana 3 requires a paid-tier key.
-          </p>
+    <dialog ref={dialog} onCancel={onClose} aria-labelledby="settings-title"
+      className="modal w-[calc(100%-1.5rem)]! max-w-2xl overflow-visible! rounded-2xl! border-zinc-700/80! bg-zinc-950!">
+      <form onSubmit={submit} className="flex max-h-[calc(100dvh-1.75rem)] flex-col overflow-hidden rounded-2xl">
+        <header className="flex shrink-0 items-start gap-3 border-b border-amber-200/10 bg-linear-to-br from-amber-400/10 via-zinc-900 to-zinc-950 px-4 py-4 sm:gap-4 sm:px-6 sm:py-5">
+          <div className="grid size-10 shrink-0 place-items-center rounded-xl border border-amber-400/25 bg-amber-400/10 text-amber-200 shadow-lg shadow-amber-950/30">
+            <SlidersHorizontal size={19} strokeWidth={1.75} aria-hidden="true" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-300/90">LiteDnD · Preferences</p>
+            <h2 id="settings-title" className="mt-1 font-serif text-3xl leading-none text-stone-50">Settings</h2>
+            <p className="mt-2 text-sm text-zinc-400">Choose how the world sounds, looks, and tells its story.</p>
+          </div>
+          <button type="button" onClick={onClose} className="icon-button text-zinc-400" aria-label="Close settings"><X size={17} aria-hidden="true" /></button>
+        </header>
+
+        <div data-settings-scroll className="min-h-0 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
+          <section className="rounded-xl border border-zinc-800 bg-zinc-900/65 px-3.5 py-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <label htmlFor="settings-api-key" className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+                <KeyRound size={15} strokeWidth={1.8} className="text-amber-300" aria-hidden="true" /> API Key
+              </label>
+              <span className="rounded-full border border-zinc-700 px-2 py-0.5 text-[10px] font-medium text-zinc-400">Stored in this browser</span>
+            </div>
+            <input id="settings-api-key" className="field w-full min-w-0 border-zinc-800! bg-zinc-950/80! text-sm" type="password"
+              value={key} onChange={(event) => setKey(event.target.value)} placeholder="Paste your Google AI Studio API key" autoComplete="off" spellCheck={false} />
+            <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+              Get a key in <a className="text-amber-300 underline underline-offset-4" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a>.
+              {" "}Your browser sends it directly to Google. Nano Banana 3 requires a paid-tier key.
+            </p>
+          </section>
+
           {modelGroups.map(({ title, description, fields }) => (
-            <fieldset key={title} className="min-w-0 space-y-4">
-              <legend className="font-serif text-xl">{title}</legend>
-              {description && <p className="text-sm text-stone-400">{description}</p>}
-              {fields.map(([field, label]) => {
-                const options = MODEL_CATALOG[field];
-                const custom = customFields.has(field);
-                const selected = custom ? undefined : options.find(({ id }) => id === draft[field]);
-                return (
-                  <div key={field} className="space-y-2 text-sm">
-                    <label className="grid gap-2 font-medium">
-                      <span className="flex flex-wrap items-center gap-2">
-                        {label}
-                        {selected?.recommended && <span className="accent rounded-full border border-amber-900/60 px-2 py-0.5 text-xs" aria-hidden="true">Recommended</span>}
-                      </span>
-                      <select className="field w-full min-w-0" value={custom ? "" : draft[field]}
-                        onChange={(event) => selectModel(field, event.target.value)}>
-                        {options.map(({ id, label: name, recommended }) => (
-                          <option key={id} value={id}>{name} — {id}{recommended ? " ★ (Recommended)" : ""}</option>
-                        ))}
-                        <option value="">Custom...</option>
-                      </select>
-                    </label>
-                    {custom && <input aria-label={`Custom model ID for ${label}`} className="field w-full min-w-0"
-                      value={draft[field]} placeholder="Enter a model ID" spellCheck={false}
-                      onChange={(event) => setDraft({ ...draft, [field]: event.target.value })} />}
-                    {selected?.note && <p className="text-stone-400">{selected.note}</p>}
-                  </div>
-                );
-              })}
-            </fieldset>
+            <section key={title} aria-label={title} className="border-t border-zinc-800 pt-4">
+              <h3 className="font-serif text-xl leading-tight text-stone-50">{title}</h3>
+              <p className="mb-3 mt-1 text-xs leading-relaxed text-zinc-400">{description}</p>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {fields.map(({ key: field, label, subtitle, icon }) => (
+                  <ModelPicker key={field} label={label} subtitle={subtitle} icon={icon}
+                    value={draft[field]} options={MODEL_CATALOG[field]}
+                    onChange={(value) => {
+                      setDraft((current) => ({ ...current, [field]: value }));
+                      setError("");
+                    }} />
+                ))}
+              </div>
+            </section>
           ))}
         </div>
-        <div className="shrink-0 space-y-3 border-t border-stone-800 px-6 py-4">
+
+        <footer className="shrink-0 space-y-3 border-t border-zinc-800 bg-zinc-900/85 px-4 py-3 sm:px-6">
           {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-          <div className="flex flex-wrap justify-between gap-3">
-            <button type="button" className="button" onClick={() => {
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button type="button" className="button border-transparent! text-zinc-300" onClick={() => {
               setDraft({ ...DEFAULT_MODEL_CONFIG });
-              setCustomFields(new Set());
               setError("");
-            }}>Reset defaults</button>
-            <button type="submit" className="button button-primary">Save settings</button>
+            }}><RotateCcw size={14} aria-hidden="true" /> Reset defaults</button>
+            <button type="submit" className="button button-primary px-4!">Save settings</button>
           </div>
-        </div>
+        </footer>
       </form>
     </dialog>
   );

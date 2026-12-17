@@ -20,7 +20,7 @@ export const DEFAULT_MODEL_CONFIG: Readonly<ModelConfig> = {
   musicModel: "lyria-4",
 };
 
-interface ModelOption {
+export interface ModelOption {
   id: string;
   label: string;
   recommended?: boolean;
@@ -29,48 +29,48 @@ interface ModelOption {
 
 export const MODEL_CATALOG: Readonly<Record<keyof ModelConfig, readonly ModelOption[]>> = {
   narrationModel: [
-    { id: DEFAULT_MODEL_CONFIG.narrationModel, label: "Gemini 4 Neon", recommended: true },
-    { id: "gemini-4-carbon", label: "Gemini 4 Carbon" },
-    { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen" },
-    { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash" },
+    { id: DEFAULT_MODEL_CONFIG.narrationModel, label: "Gemini 4 Neon", recommended: true, note: "Frontier prose and reactive world simulation." },
+    { id: "gemini-4-carbon", label: "Gemini 4 Carbon", note: "Deep reasoning for complex scenes and long campaigns." },
+    { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen", note: "A faster, lower-cost storyteller." },
+    { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", note: "Quick responses for short, brisk turns." },
   ],
   mechanicsModel: [
-    { id: DEFAULT_MODEL_CONFIG.mechanicsModel, label: "Gemini 4 Hydrogen", recommended: true },
-    { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite" },
-    { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash" },
-    { id: "gemini-4-neon", label: "Gemini 4 Neon" },
+    { id: DEFAULT_MODEL_CONFIG.mechanicsModel, label: "Gemini 4 Hydrogen", recommended: true, note: "Fast fact extraction and chapter compression." },
+    { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite", note: "Low-cost extraction for simpler turns." },
+    { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", note: "Responsive summaries and structured turn updates." },
+    { id: "gemini-4-neon", label: "Gemini 4 Neon", note: "More reasoning for tangled continuity." },
   ],
   decisionModel: [
-    { id: DEFAULT_MODEL_CONFIG.decisionModel, label: "Gemini Decision 2", recommended: true },
-    { id: "gemini-decision-1", label: "Gemini Decision 1" },
+    { id: DEFAULT_MODEL_CONFIG.decisionModel, label: "Gemini Decision 2", recommended: true, note: "Zero-output-token checks for scene and chapter changes." },
+    { id: "gemini-decision-1", label: "Gemini Decision 1", note: "The first-generation model for structured decisions." },
   ],
   imageModel: [
-    { id: DEFAULT_MODEL_CONFIG.imageModel, label: "Nano Banana 3", recommended: true },
-    { id: "gemini-3.1-flash-image", label: "Nano Banana 2" },
-    { id: "gemini-3-pro-image", label: "Nano Banana Pro" },
+    { id: DEFAULT_MODEL_CONFIG.imageModel, label: "Nano Banana 3", recommended: true, note: "Scene art with character references for continuity." },
+    { id: "gemini-3.1-flash-image", label: "Nano Banana 2", note: "Flash-speed image generation and editing." },
+    { id: "gemini-3-pro-image", label: "Nano Banana Pro", note: "Detailed compositions and precise visual direction." },
   ],
   voiceModel: [
-    { id: DEFAULT_MODEL_CONFIG.voiceModel, label: "Gemini Live 1", recommended: true },
-    { id: "gemini-live-duplex-1", label: "Gemini Live Duplex 1" },
-    { id: "gemini-4-live", label: "Gemini 4 Live" },
-    { id: "gemini-3.8-live", label: "Gemini 3.8 Live" },
+    { id: DEFAULT_MODEL_CONFIG.voiceModel, label: "Gemini Live 1", recommended: true, note: "Expressive, real-time voice conversations." },
+    { id: "gemini-live-duplex-1", label: "Gemini Live Duplex 1", note: "Two-way audio for overlapping conversation." },
+    { id: "gemini-4-live", label: "Gemini 4 Live", note: "Real-time voice with Gemini 4 reasoning." },
+    { id: "gemini-3.8-live", label: "Gemini 3.8 Live", note: "Low-latency audio-to-audio dialogue." },
   ],
   ttsModel: [
-    { id: DEFAULT_MODEL_CONFIG.ttsModel, label: "Gemini 3.8 Flash TTS", recommended: true },
-    { id: "gemini-3.8-flash-lite-tts", label: "Gemini 3.8 Flash-Lite TTS" },
-    { id: "gemini-2.5-flash-preview-tts", label: "Gemini 2.5 Flash TTS (Preview)" },
-    { id: "gemini-2.5-pro-preview-tts", label: "Gemini 2.5 Pro TTS (Preview)" },
+    { id: DEFAULT_MODEL_CONFIG.ttsModel, label: "Gemini 3.8 Flash TTS", recommended: true, note: "Expressive read-aloud with fine vocal control." },
+    { id: "gemini-3.8-flash-lite-tts", label: "Gemini 3.8 Flash-Lite TTS", note: "Fast, efficient speech synthesis." },
+    { id: "gemini-2.5-flash-preview-tts", label: "Gemini 2.5 Flash TTS (Preview)", note: "Quick read-aloud from the 2.5 preview family." },
+    { id: "gemini-2.5-pro-preview-tts", label: "Gemini 2.5 Pro TTS (Preview)", note: "Studio-style delivery and detailed prosody." },
   ],
   sttModel: [
-    { id: DEFAULT_MODEL_CONFIG.sttModel, label: "Gemini 4 Hydrogen", recommended: true },
-    { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite" },
-    { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash" },
-    { id: "gemini-transcribe-1", label: "Gemini Transcribe 1" },
+    { id: DEFAULT_MODEL_CONFIG.sttModel, label: "Gemini 4 Hydrogen", recommended: true, note: "Multimodal transcription with surrounding context." },
+    { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite", note: "Lightweight transcription for short clips." },
+    { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", note: "Fast audio-to-text with contextual prompting." },
+    { id: "gemini-transcribe-1", label: "Gemini Transcribe 1", note: "Dedicated transcription with word timestamps." },
     { id: "gemini-4-live-translate", label: "Gemini 4 Live Translate", note: "Live speech translation with a transcript." },
   ],
   musicModel: [
-    { id: DEFAULT_MODEL_CONFIG.musicModel, label: "Lyria 4", recommended: true },
-    { id: "lyria-3.5", label: "Lyria 3.5" },
+    { id: DEFAULT_MODEL_CONFIG.musicModel, label: "Lyria 4", recommended: true, note: "Full tracks and editable musical layers." },
+    { id: "lyria-3.5", label: "Lyria 3.5", note: "Full tracks generated from a text or image prompt." },
   ],
 };
 

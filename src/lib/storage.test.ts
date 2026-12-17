@@ -97,6 +97,21 @@ describe("browser storage", () => {
     expect(() => saveSessions([session])).toThrow("Storage denied");
   });
 
+  it("fills new defaults into legacy and partial model settings without discarding custom IDs", () => {
+    const legacy = {
+      narrationModel: "custom-narrator",
+      mechanicsModel: "gemini-3.5-flash-lite",
+      decisionModel: "gemini-decision-1",
+      imageModel: "gemini-3-pro-image",
+    };
+    items.set("litednd:models", JSON.stringify(legacy));
+    expect(loadModelConfig()).toEqual({ ...DEFAULT_MODEL_CONFIG, ...legacy });
+    items.set("litednd:models", '{"musicModel":"custom-music"}');
+    expect(loadModelConfig()).toEqual({ ...DEFAULT_MODEL_CONFIG, musicModel: "custom-music" });
+    items.set("litednd:models", '{"musicModel":""}');
+    expect(() => loadModelConfig()).toThrow("Invalid saved model configuration");
+  });
+
   it("upserts and deletes images from the fallback store by ID", async () => {
     expect(await loadSceneImage("scene")).toBeNull();
     await Promise.all([

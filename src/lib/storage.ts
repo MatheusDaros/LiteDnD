@@ -25,20 +25,23 @@ export function saveApiKey(apiKey: string | null): void {
   write(keys.apiKey, apiKey);
 }
 
-function isModelConfig(value: unknown): value is ModelConfig {
-  return value !== null && typeof value === "object" &&
-    Object.keys(DEFAULT_MODEL_CONFIG).every((key) => {
-      const model = (value as Record<string, unknown>)[key];
-      return typeof model === "string" && model.trim().length > 0;
-    });
-}
-
 export function loadModelConfig(): ModelConfig {
   const raw = read(keys.models);
-  if (raw === null) return { ...DEFAULT_MODEL_CONFIG };
+  const models = { ...DEFAULT_MODEL_CONFIG };
+  if (raw === null) return models;
   const value: unknown = JSON.parse(raw);
-  if (!isModelConfig(value)) throw new Error("Invalid saved model configuration");
-  return value;
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Invalid saved model configuration");
+  }
+  for (const key of Object.keys(models) as (keyof ModelConfig)[]) {
+    if (!Object.hasOwn(value, key)) continue;
+    const model: unknown = (value as Record<string, unknown>)[key];
+    if (typeof model !== "string" || !model.trim()) {
+      throw new Error("Invalid saved model configuration");
+    }
+    models[key] = model;
+  }
+  return models;
 }
 
 export function saveModelConfig(config: ModelConfig | null): void {

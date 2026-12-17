@@ -135,6 +135,18 @@ it("edits simple setup changes directly and synchronizes explicit character prop
   });
 });
 
+it("does not overwrite the draft when an advice reply reports no draft change", async () => {
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":""}' })
+    .mockResolvedValueOnce({ text: '{"reply":"Add a competing faction and a deadline.","draft":"A rewritten draft the player did not request.","draftChanged":false,"characterProperties":{}}' });
+  await expect(reviseSetupWithAssistant({
+    apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "world",
+    draft: "A port city with one thieves’ guild.", instruction: "What would make this tenser?",
+  })).resolves.toMatchObject({
+    draft: "A port city with one thieves’ guild.",
+    draftChanged: false,
+  });
+});
+
 it("preserves explicit empty character properties so requested fields can be cleared", async () => {
   sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":""}' })
     .mockResolvedValueOnce({ text: '{"reply":"Removed his age.","draft":"A cautious courier of unstated age.","draftChanged":true,"characterProperties":{"age":"  "}}' });

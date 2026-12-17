@@ -302,14 +302,16 @@ export async function reviseSetupWithAssistant({ apiKey, model, kind, draft, wor
     },
   });
   const result = parseJsonObjectText(response.text ?? "");
-  if (!nonblank(result.reply) || typeof result.draft !== "string") {
+  if (!nonblank(result.reply) || typeof result.draft !== "string" || typeof result.draftChanged !== "boolean") {
     throw new Error("Google AI returned an invalid setup revision.");
   }
+  const currentDraft = draft.trim();
   const revisedDraft = result.draft.trim();
+  const draftChanged = result.draftChanged && revisedDraft !== currentDraft;
   return {
     reply: result.reply.trim(),
-    draft: revisedDraft,
-    draftChanged: revisedDraft !== draft.trim(),
+    draft: draftChanged ? revisedDraft : currentDraft,
+    draftChanged,
     usedWebSearch: plan.needsWebSearch,
     ...(plan.searchQuery ? { searchQuery: plan.searchQuery } : {}),
     sources: plan.needsWebSearch ? groundingSources(response) : [],

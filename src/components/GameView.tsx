@@ -452,31 +452,33 @@ export default function GameView() {
     }));
     try {
       const results = await Promise.all(missing.map(async (mood) => {
-      try {
-        const generated = await generateMusicTheme({
-          apiKey: settings.apiKey, model: settings.models.musicModel, worldPrompt: target.worldPrompt, mood,
-        });
-        const assetId = crypto.randomUUID();
-        const theme = { id: crypto.randomUUID(), mood, assetId, prompt: generated.prompt, createdAt: new Date().toISOString() };
-        await saveAudioAsset(assetId, generated.dataUrl);
-        let duplicate = false;
-        const saved = update(target.id)((current) => {
-          if ((current.musicThemes ?? []).some((existing) => existing.mood === mood)) {
-            duplicate = true;
-            return null;
-          }
-          return { ...current, musicThemes: [...(current.musicThemes ?? []), theme] };
-        });
-        if (!saved) await deleteAudioAssets([assetId]).catch(() => {});
-        return duplicate || Boolean(saved);
-      } catch {
-        return false;
-      } finally {
-        updateMusicStatus(target.id, (current) => ({
-          ...current,
-          generating: { ...current.generating, [mood]: false },
-        }));
-      }
+        let assetId: string | null = null;
+        try {
+          const generated = await generateMusicTheme({
+            apiKey: settings.apiKey, model: settings.models.musicModel, worldPrompt: target.worldPrompt, mood,
+          });
+          assetId = crypto.randomUUID();
+          const theme = { id: crypto.randomUUID(), mood, assetId, prompt: generated.prompt, createdAt: new Date().toISOString() };
+          await saveAudioAsset(assetId, generated.dataUrl);
+          let duplicate = false;
+          const saved = update(target.id)((current) => {
+            if ((current.musicThemes ?? []).some((existing) => existing.mood === mood)) {
+              duplicate = true;
+              return null;
+            }
+            return { ...current, musicThemes: [...(current.musicThemes ?? []), theme] };
+          });
+          if (!saved) await deleteAudioAssets([assetId]).catch(() => {});
+          return duplicate || Boolean(saved);
+        } catch {
+          if (assetId) await deleteAudioAssets([assetId]).catch(() => {});
+          return false;
+        } finally {
+          updateMusicStatus(target.id, (current) => ({
+            ...current,
+            generating: { ...current.generating, [mood]: false },
+          }));
+        }
       }));
       if (results.some((result) => !result)) {
         updateMusicStatus(target.id, (current) => ({

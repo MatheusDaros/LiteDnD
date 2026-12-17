@@ -148,6 +148,7 @@ export default function GameView() {
   const [painting, setPainting] = useState<Record<string, "pending" | "failed">>({});
   const campaignsRef = useRef(campaigns);
   const busy = useRef(false);
+  const setupOpen = useRef(false);
   const paintClaims = useRef(new Set<string>());
   const portraitClaims = useRef(new Set<string>());
   const gmChatClaims = useRef(new Set<string>());
@@ -193,6 +194,7 @@ export default function GameView() {
     campaignsRef.current = next;
     atBottom.current = true;
     setCampaigns(next);
+    setupOpen.current = false;
     setShowSetup(false);
     setActionsOpen(true);
     setInput("");
@@ -255,6 +257,7 @@ export default function GameView() {
       campaignsRef.current = next;
       atBottom.current = true;
       setCampaigns(next);
+      setupOpen.current = false;
       setShowSetup(false);
       setActionsOpen(true);
       setInput("");
@@ -346,6 +349,7 @@ export default function GameView() {
     if (busy.current || campaignsRef.current.unavailable) return;
     try {
       selectSession(null);
+      setupOpen.current = true;
       setShowSetup(true);
     } catch {
       showError("The new story could not be opened in this browser.");
@@ -465,7 +469,7 @@ export default function GameView() {
   }
 
   async function begin(worldPrompt: string, characterPrompt: string, playerProperties: CharacterSetupProperties, portrait: string | undefined, worldFitNote?: string) {
-    if (busy.current || campaignsRef.current.unavailable) return;
+    if (!setupOpen.current || busy.current || campaignsRef.current.unavailable) return;
     busy.current = true;
     setOperation("setup");
     setNotice("");

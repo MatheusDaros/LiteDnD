@@ -113,6 +113,15 @@ function measurementAmount(segment: string): number | undefined {
   return numeric(normalizeText(segment).match(new RegExp(numberPattern))?.[1]);
 }
 
+function measurementInSystem(kind: MeasurementKind, canonicalValue: number, system: MeasurementSystem): number {
+  if (kind === "height") return system === "metric" ? canonicalValue : canonicalValue / 2.54;
+  return system === "metric" ? canonicalValue : canonicalValue / 0.45359237;
+}
+
+function sameMeasurementAmount(left: number, right: number): boolean {
+  return Math.abs(left - right) <= 0.01;
+}
+
 function analyzeMeasurementSegments(kind: MeasurementKind, segments: string[], fallbackSystem: MeasurementSystem): {
   result: number | undefined;
   parsedCount: number;
@@ -135,8 +144,12 @@ function analyzeMeasurementSegments(kind: MeasurementKind, segments: string[], f
   const firstParsed = entries[0]?.parsed;
   let result = targetParsed ?? firstParsed;
   const firstEntry = entries[0];
-  const repeatedExplicit = firstEntry?.bare
-    ? entries.find((entry) => !entry.bare && entry.amount !== undefined && entry.amount === firstEntry.amount)
+  const repeatedExplicit = firstEntry?.bare && firstEntry.amount !== undefined
+    ? entries.find((entry) => !entry.bare && (
+      entry.amount === firstEntry.amount
+      || sameMeasurementAmount(firstEntry.amount!, measurementInSystem(kind, entry.parsed, "metric"))
+      || sameMeasurementAmount(firstEntry.amount!, measurementInSystem(kind, entry.parsed, "imperial"))
+    ))
     : undefined;
   if (targetParsed === undefined && repeatedExplicit) result = repeatedExplicit.parsed;
   return { result, parsedCount: entries.length, targetCount };

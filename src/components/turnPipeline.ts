@@ -3,14 +3,16 @@ import {
   directSceneImagePrompt,
   evaluateTurnDecisions,
   extractCharacterFacts,
+  generateReferencePortrait,
   generateSceneImage,
   streamNarration,
 } from "../lib/geminiClient";
+import { createCharacterMatcher } from "../lib/characterLinks";
 import { parseGmResponse } from "../lib/parser";
 import { buildNarrationContext, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
 import { ownedImageIds } from "../lib/sessionImages";
 import { deleteSceneImages, loadSceneImage, saveSceneImage } from "../lib/storage";
-import type { ChatMessage, GameSession, ModelConfig, PendingCompression } from "../lib/types";
+import type { CharacterFacts, ChatMessage, GameSession, ModelConfig, PendingCompression } from "../lib/types";
 
 type Settings = { apiKey: string; models: ModelConfig };
 export type SessionUpdate = (transform: (current: GameSession) => GameSession | null) => GameSession | null;
@@ -89,10 +91,15 @@ export async function runTurn({
     : decisions.chapterBoundary ? "Chapter/Day boundary detected" : null;
   const next = update((current) => ({
     ...current,
-    characterFacts: facts ? facts.map(({ id, name, role, knownFacts, ignorantOf, visualAnchor }) => ({
-      id, name, role, knownFacts, ignorantOf, visualAnchor,
-      referenceImageId: current.characterFacts.find((character) => character.id === id)?.referenceImageId,
-    })) : current.characterFacts,
+    characterFacts: facts ? facts.map(({ id, name, role, knownFacts, ignorantOf, visualAnchor }) => {
+      const saved = current.characterFacts.find((character) => character.id === id);
+      return {
+        id, name, role, knownFacts, ignorantOf,
+        visualAnchor: visualAnchor?.trim() ? visualAnchor : saved?.visualAnchor,
+        isPlayer: saved?.isPlayer,
+        referenceImageId: saved?.referenceImageId,
+      };
+    }) : current.characterFacts,
     currentSceneLabel: sceneChanged ? message.prose : current.currentSceneLabel,
     pendingCompression: reason ? compressionProposal(current, reason) : current.pendingCompression,
   }));
@@ -164,6 +171,26 @@ function recentImages(current: GameSession, messages: ChatMessage[]): string[] {
   return [...new Set([...archived, ...active])].slice(-3);
 }
 
+const npcPortraitJobs = new Map<string, Promise<boolean>>();
+
+function ensureNpcPortrait(sessionId: string, character: CharacterFacts, scene: string, { read, update, apiKey, models }: SessionAccess & Settings) {
+  const key = JSON.stringify([sessionId, character.id]);
+  const pending = npcPortraitJobs.get(key);
+  if (pending) return pending;
+  const job = setCharacterPortrait({
+    read, update, characterId: character.id,
+    load: () => generateReferencePortrait({
+      apiKey, model: models.imageModel,
+      subject: {
+        name: character.name, role: character.role,
+        ...(character.visualAnchor?.trim() ? { visualAnchor: character.visualAnchor } : { scene }),
+      },
+    }),
+  }).finally(() => npcPortraitJobs.delete(key));
+  npcPortraitJobs.set(key, job);
+  return job;
+}
+
 export async function paintScene({
   session, message, read, update, apiKey, models,
 }: Settings & Scene & SessionAccess): Promise<void> {
@@ -176,23 +203,32 @@ export async function paintScene({
   });
   const latest = read();
   if (!latest || !hasTarget()) return;
-  const sceneText = (message.prose + " " + direction.primaryPrompt).toLowerCase();
-  const matching = latest.characterFacts.filter(({ name, referenceImageId }) => (
-    referenceImageId && sceneText.includes(name.toLowerCase())
+  const match = createCharacterMatcher(latest.characterFacts);
+  const mentioned = new Set(match(message.prose + "\n" + direction.primaryPrompt).flatMap(({ characterId }) => characterId ? [characterId] : []));
+  const npcs = latest.characterFacts.filter(({ isPlayer, id }) => !isPlayer && mentioned.has(id));
+  await Promise.allSettled(npcs.filter(({ referenceImageId }) => !referenceImageId).map((character) =>
+    ensureNpcPortrait(latest.id, character, message.prose, { read, update, apiKey, models }),
   ));
-  const portraits: { name: string; image: string }[] = [];
+  const ready = read();
+  if (!ready || !hasTarget()) return;
+  const matching = [
+    ...ready.characterFacts.filter(({ isPlayer }) => isPlayer),
+    ...ready.characterFacts.filter(({ isPlayer, id }) => !isPlayer && mentioned.has(id)),
+  ];
+  const portraits: { name: string; image: string; id: string }[] = [];
   for (const { name, referenceImageId } of matching) {
     if (!referenceImageId) continue;
     const image = await loadSceneImage(referenceImageId).catch(() => null);
-    if (image) portraits.push({ name, image });
-    if (portraits.length === 2) break;
+    if (image) portraits.push({ name, image, id: referenceImageId });
+    if (portraits.length === 3) break;
   }
   const recentLimit = 3 - portraits.length;
-  const recent = await Promise.all(
-    latest.recentSceneImageIds.slice(-3).map((id) => loadSceneImage(id).catch(() => null)),
-  );
+  const recent = recentLimit ? await Promise.all(
+    ready.recentSceneImageIds.filter((id) => !portraits.some((portrait) => portrait.id === id))
+      .slice(-3).map((id) => loadSceneImage(id).catch(() => null)),
+  ) : [];
   const referenceImages = [...portraits.map(({ image }) => image), ...recent.filter((image) => image !== null).slice(-recentLimit)];
-  const labels = portraits.map(({ name }, index) => `Reference image ${index + 1}: appearance of ${name}. Use this for facial identity, not staging.`);
+  const labels = portraits.map(({ name }, index) => `Reference image ${index + 1}: appearance of ${name}. Match their identity when depicted; do not add them if they are not in the scene or copy the portrait's staging.`);
   const primaryPrompt = [direction.primaryPrompt, ...labels].join("\n");
   if (!hasTarget()) return;
   const dataUrl = await generateSceneImage({

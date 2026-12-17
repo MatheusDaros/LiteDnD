@@ -6,11 +6,11 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { createCharacterMatcher } from "@/lib/characterLinks";
 import {
   deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
-  saveActiveSessionId, saveApiKey, saveModelConfig, saveSessions,
+  saveActiveSessionId, saveApiKey, saveModelConfig, saveSceneImage, saveSessions,
 } from "@/lib/storage";
 import { DEFAULT_MODEL_CONFIG, type ChatMessage, type GameSession } from "@/lib/types";
 import { ownedImageIds } from "@/lib/sessionImages";
-import { askGmChat, generateSceneImage, improveSetupPrompt, searchSetupReferences } from "@/lib/geminiClient";
+import { askGmChat, generateReferencePortrait, improveSetupPrompt, searchSetupReferences } from "@/lib/geminiClient";
 import { readPortraitUpload } from "./CharacterPortrait";
 import { EditTurnDialog, type TurnDraft } from "./EditTurnDialog";
 import { GmChatPanel } from "./GmChatPanel";
@@ -142,7 +142,7 @@ export default function GameView() {
   const [editTurnId, setEditTurnId] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [notice, setNotice] = useState("");
-  const [operation, setOperation] = useState<"turn" | "chapter" | "import" | null>(null);
+  const [operation, setOperation] = useState<"turn" | "chapter" | "import" | "setup" | null>(null);
   const [download, setDownload] = useState<"saving" | "saved" | null>(null);
   const [stream, setStream] = useState<{ id: string; previousTurn: number; input: string; prose: string } | null>(null);
   const [painting, setPainting] = useState<Record<string, "pending" | "failed">>({});
@@ -407,9 +407,9 @@ export default function GameView() {
     try {
       const saved = await setCharacterPortrait({
         read: () => read(campaignId), update: update(campaignId), characterId,
-        load: () => file ? readPortraitUpload(file) : generateSceneImage({
-          apiKey: settings.apiKey, model: settings.models.imageModel, referenceImages: [],
-          primaryPrompt: "Make a single reference portrait, head and shoulders, in neutral light against a simple background. Show the visible features described below; do not add other subjects or text. Character details: " + JSON.stringify({ name: character.name, visualAnchor: anchor }),
+        load: () => file ? readPortraitUpload(file) : generateReferencePortrait({
+          apiKey: settings.apiKey, model: settings.models.imageModel,
+          subject: { name: character.name, visualAnchor: anchor },
         }).catch(() => { throw new Error("Portrait generation failed. Check your image model and API access, or upload a portrait."); }),
       });
       if (!saved) throw new Error("The character changed before the portrait could be saved.");
@@ -464,22 +464,44 @@ export default function GameView() {
     }
   }
 
-  function begin(worldPrompt: string, characterPrompt: string) {
+  async function begin(worldPrompt: string, characterPrompt: string, portrait?: string) {
     if (busy.current || campaignsRef.current.unavailable) return;
+    busy.current = true;
+    setOperation("setup");
+    setNotice("");
     const now = new Date().toISOString();
+    const referenceImageId = portrait ? crypto.randomUUID() : undefined;
+    const playerName = characterPrompt.match(/^\s*(?:name|character name):\s*([^\r\n]+)/im)?.[1].trim().slice(0, 80) || "Player Character";
     const next: GameSession = {
       id: crypto.randomUUID(), title: worldPrompt.split("\n")[0].slice(0, 70), worldPrompt, characterPrompt,
-      createdAt: now, updatedAt: now, chapters: [], activeMessages: [], characterFacts: [],
+      createdAt: now, updatedAt: now, chapters: [], activeMessages: [],
+      characterFacts: [{
+        id: crypto.randomUUID(), name: playerName, isPlayer: true, role: "Player character",
+        knownFacts: [], ignorantOf: [], visualAnchor: characterPrompt, referenceImageId,
+      }],
       visualContinuityLedger: "", currentSceneLabel: "", pendingCompression: null,
       turnCount: 0, recentSceneImageIds: [],
       gmChat: [], narrationTweaks: [],
     };
+    let imageSaved = false;
+    let campaignSaved = false;
     try {
+      if (portrait && referenceImageId) {
+        await saveSceneImage(referenceImageId, portrait);
+        imageSaved = true;
+      }
       replaceSessions([next, ...campaignsRef.current.sessions]);
+      campaignSaved = true;
       selectSession(next.id);
     } catch {
-      showError("The campaign could not be saved or opened. Check your browser storage.");
+      if (imageSaved && !campaignSaved && referenceImageId) await deleteSceneImages([referenceImageId]).catch(() => {});
+      showError(portrait && !imageSaved
+        ? "The portrait could not be saved. Try another image or remove it to begin without a portrait."
+        : "The campaign could not be saved or opened. Check your browser storage.");
       return;
+    } finally {
+      busy.current = false;
+      setOperation(null);
     }
     void send("", true, next.id);
   }
@@ -573,7 +595,10 @@ export default function GameView() {
         Saved campaigns could not be read. Check this browser’s storage before starting another story.
       </main> : !session ? <>
         {notice && <p role="alert" className="mx-auto mt-5 px-5 text-sm text-rose-300">{notice}</p>}
-        {showSetup ? <SetupFlow hasKey={Boolean(settings.apiKey)} onSettings={() => setShowSettings(true)} onBegin={begin} onImport={restoreSave}
+        {showSetup ? <SetupFlow hasKey={Boolean(settings.apiKey)} locked={Boolean(operation)} onSettings={() => setShowSettings(true)} onBegin={begin} onImport={restoreSave}
+          onGeneratePortrait={(world, visualAnchor) => generateReferencePortrait({
+            apiKey: settings.apiKey, model: settings.models.imageModel, subject: { world, visualAnchor, role: "Player character" },
+          })}
           onImprove={(kind, draft, world) => improveSetupPrompt({ apiKey: settings.apiKey, model: settings.models.mechanicsModel, kind, draft, world })}
           onSearch={(query) => searchSetupReferences({ apiKey: settings.apiKey, model: settings.models.mechanicsModel, query })} />
           : <MainMenu sessions={campaigns.sessions} locked={Boolean(operation)} onNew={newStory}

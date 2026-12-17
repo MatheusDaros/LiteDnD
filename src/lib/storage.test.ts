@@ -75,7 +75,7 @@ describe("browser storage", () => {
     const campaign: GameSession = {
       ...session, recentSceneImageIds: ["shared"], narrationTweaks: ["Keep paragraphs short."],
       activeMessages: [{ id: "turn", role: "gm", turnNumber: 1, rawText: "Rain.", prose: "Rain.", sceneImageId: "shared", createdAt: session.createdAt }],
-      characterFacts: [{ id: "npc", name: "Merchant", knownFacts: [], ignorantOf: [], referenceImageId: "shared" }],
+      characterFacts: [{ id: "pc", name: "Merchant", isPlayer: true, knownFacts: [], ignorantOf: [], referenceImageId: "shared" }],
       gmChat: [
         { id: "old", role: "gm", text: "Okay.", appliedTweak: "Keep paragraphs short.", createdAt: 1 },
         { id: "new", role: "gm", text: "Done.", appliedTweaks: ["Slow the pacing.", "Raise the difficulty."], createdAt: 2 },
@@ -90,6 +90,7 @@ describe("browser storage", () => {
     expect(restored.activeMessages[0].id).not.toBe("turn");
     expect(image).not.toBe("shared");
     expect(restored.characterFacts[0].referenceImageId).toBe(image);
+    expect(restored.characterFacts[0].isPlayer).toBe(true);
     expect(restored.recentSceneImageIds).toEqual([image]);
     expect(await loadSceneImage(image)).toBe("data:image/png;base64,AA==");
     expect(restored.narrationTweaks).toEqual(campaign.narrationTweaks);

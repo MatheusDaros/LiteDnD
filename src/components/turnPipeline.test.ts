@@ -9,6 +9,7 @@ const io = vi.hoisted(() => ({
   extractCharacterFacts: vi.fn(),
   directSceneImagePrompt: vi.fn(),
   generateSceneImage: vi.fn(),
+  generateReferencePortrait: vi.fn(),
   compressChapter: vi.fn(),
   saveSceneImage: vi.fn(),
   loadSceneImage: vi.fn(),
@@ -156,6 +157,51 @@ describe("scene paintings", () => {
 describe("character portraits", () => {
   const mara = { id: "mara", name: "Mara Vale", visualAnchor: "A brass ring", knownFacts: [], ignorantOf: [] };
   const portrait = "data:image/png;base64,Ag==";
+
+  it("keeps the player reference and creates appearing NPC portraits before generating the scene", async () => {
+    const { read, update } = fixture();
+    const pc = { id: "pc", name: "Courier", isPlayer: true, knownFacts: [], ignorantOf: [], visualAnchor: "Green scarf", referenceImageId: "pc-ref" };
+    const sal = { id: "sal", name: "Sal", role: "Shopkeeper", knownFacts: [], ignorantOf: [] };
+    const absent = { ...sal, id: "al", name: "Al" };
+    update((session) => ({ ...session, characterFacts: [pc, mara, sal, absent], recentSceneImageIds: ["past"] }));
+    io.streamNarration.mockResolvedValue("Mara follows Sal through the doorway.");
+    io.extractCharacterFacts.mockResolvedValue([{ ...pc, isPlayer: false, visualAnchor: undefined }, mara, sal, absent]);
+    const opening = await runTurn({ ...settings, session: read(), update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
+    if (!opening) throw new Error("Expected opening scene");
+    expect(read().characterFacts[0]).toMatchObject({ isPlayer: true, referenceImageId: "pc-ref", visualAnchor: "Green scarf" });
+    const pcImage = "data:image/png;base64,AQ==";
+    const salImage = "data:image/png;base64,Aw==";
+    io.directSceneImagePrompt.mockResolvedValue({ ledger: "", primaryPrompt: "Inside the doorway", negativeTags: "" });
+    io.generateReferencePortrait.mockImplementation(async ({ subject }) => subject.name === "Sal" ? salImage : portrait);
+    io.loadSceneImage.mockImplementation(async (id: string) => id === "pc-ref" ? pcImage
+      : io.saveSceneImage.mock.calls.find(([saved]) => saved === id)?.[1] ?? null);
+    io.generateSceneImage.mockImplementation(async () => {
+      expect(read().characterFacts.filter(({ referenceImageId }) => referenceImageId)).toHaveLength(3);
+      return portrait;
+    });
+    await paintScene({ ...settings, ...opening, read, update });
+    expect(io.generateReferencePortrait).toHaveBeenCalledTimes(2);
+    expect(io.generateReferencePortrait).toHaveBeenCalledWith(expect.objectContaining({
+      subject: { name: "Sal", role: "Shopkeeper", scene: opening.message.prose },
+    }));
+    expect(io.generateSceneImage).toHaveBeenCalledWith(expect.objectContaining({ referenceImages: [pcImage, portrait, salImage] }));
+    expect(io.loadSceneImage).not.toHaveBeenCalledWith("past");
+  });
+
+  it("continues scene art when generating an NPC portrait fails and falls back to scene art", async () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, characterFacts: [mara], recentSceneImageIds: ["past"] }));
+    io.extractCharacterFacts.mockResolvedValue([mara]);
+    const opening = await runTurn({ ...settings, session: read(), update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
+    if (!opening) throw new Error("Expected opening scene");
+    io.directSceneImagePrompt.mockResolvedValue({ ledger: "", primaryPrompt: "Mara Vale on the pier", negativeTags: "" });
+    io.generateReferencePortrait.mockRejectedValue(new Error("Portrait unavailable"));
+    io.loadSceneImage.mockResolvedValue(portrait);
+    io.generateSceneImage.mockResolvedValue(portrait);
+    await paintScene({ ...settings, ...opening, read, update });
+    expect(read().characterFacts[0].referenceImageId).toBeUndefined();
+    expect(io.generateSceneImage).toHaveBeenCalledWith(expect.objectContaining({ referenceImages: [portrait] }));
+  });
 
   it("retains locally saved portraits through fact refresh and uses available portraits alongside recent scene art", async () => {
     const { read, update } = fixture();

@@ -271,6 +271,15 @@ export async function generateSceneImage({
   return "data:" + image.mime_type + ";base64," + image.data;
 }
 
+export function generateReferencePortrait({ apiKey, model, subject }: ModelRequest & {
+  subject: { name?: string; role?: string; visualAnchor?: string; world?: string; scene?: string };
+}): Promise<string> {
+  return generateSceneImage({
+    apiKey, model, referenceImages: [],
+    primaryPrompt: "Create a single character reference portrait for a tabletop story. Show only the described subject, head and shoulders, in neutral light on a simple background. Use the world and scene only to ground the character's visible appearance, not as staging. Do not add labels, other subjects, or text. Character and context: " + JSON.stringify(subject),
+  });
+}
+
 export async function compressChapter(request: SessionRequest): Promise<{ title: string; summary: string }> {
   if (request.session.activeMessages.length === 0) throw new Error("Cannot compress an empty chapter.");
   const result = await generateJson(request, buildChapterCompressionPrompt(request.session), {

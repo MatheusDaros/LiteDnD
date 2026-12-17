@@ -162,7 +162,8 @@ function validBundleSession(value: unknown): value is GameSession {
       count(message.turnNumber) && (message.role === "player" || message.role === "gm" || message.role === "system") &&
       [message.gmTick, message.sceneImageId, message.scenePrompt].every(optionalText) &&
       (message.vectors === undefined || strings(message.vectors))) &&
-    records(characterFacts, (character) => text(character.id) && text(character.name) &&
+        records(characterFacts, (character) => text(character.id) && text(character.name) &&
+          (character.isPlayer === undefined || typeof character.isPlayer === "boolean") &&
       [character.role, character.visualAnchor, character.referenceImageId].every(optionalText) &&
       strings(character.knownFacts) && strings(character.ignorantOf)) &&
     (gmChat === undefined || records(gmChat, (message) => text(message.id) && text(message.text) &&

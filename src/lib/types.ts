@@ -77,6 +77,7 @@ export const MODEL_CATALOG: Readonly<Record<keyof ModelConfig, readonly ModelOpt
 export interface CharacterFacts {
   id: string;
   name: string;
+  isPlayer?: boolean;
   role?: string;
   knownFacts: string[];
   ignorantOf: string[];

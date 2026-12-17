@@ -6,6 +6,7 @@ import { ImportSaveButton } from "./ImportSaveButton";
 import { SetupAssistantChat, type SetupSnapshot } from "./SetupAssistantChat";
 import { SetupPromptTools } from "./SetupPromptTools";
 import { SetupPortrait } from "./SetupPortrait";
+import { MeasurementInput } from "./MeasurementInput";
 import type {
   CharacterSuggestion,
   CharacterWorldFitAssessment,
@@ -14,6 +15,7 @@ import type {
   SetupAssistantResult,
   SetupPromptKind,
 } from "@/lib/geminiClient";
+import { canonicalMeasurementKey, convertMeasurementValue, normalizeMeasurementValue, type MeasurementKind, type MeasurementSystem } from "@/lib/measurements";
 import { CHARACTER_GENDERS, type CharacterSetupProperties } from "@/lib/types";
 
 const characterFields = [
@@ -23,6 +25,15 @@ const characterFields = [
   ["height", "Height", "5'10\" / 178 cm"],
   ["weight", "Weight", "160 lb / 73 kg"],
 ] as const;
+
+function normalizeAssistantProperties(properties: CharacterSetupProperties, systems: Record<MeasurementKind, MeasurementSystem>): CharacterSetupProperties {
+  const normalized = { ...properties };
+  for (const kind of ["height", "weight"] as const) {
+    const value = normalized[kind];
+    if (value?.trim()) normalized[kind] = normalizeMeasurementValue(kind, value, systems[kind]);
+  }
+  return normalized;
+}
 
 export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAssistant, onGeneratePortrait, onTweakPortrait, onCharacterSuggestions, onAssessWorldFit }: {
   hasKey: boolean;
@@ -47,6 +58,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
   const [world, setWorld] = useState("");
   const [character, setCharacter] = useState("");
   const [properties, setProperties] = useState<CharacterSetupProperties>({});
+  const [measurementSystems, setMeasurementSystems] = useState<Record<MeasurementKind, MeasurementSystem>>({ height: "metric", weight: "metric" });
   const [portrait, setPortrait] = useState<string>();
   const [assistantBusy, setAssistantBusy] = useState(false);
   const [portraitBusy, setPortraitBusy] = useState(false);
@@ -81,7 +93,12 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
     const value = properties[key]?.trim();
     if (value) physicalProperties[key] = value;
   }
-  const fitKey = JSON.stringify({ world: worldPrompt, properties: physicalProperties });
+  const fitProperties = { ...physicalProperties };
+  for (const key of ["height", "weight"] as const) {
+    const value = physicalProperties[key];
+    if (value) fitProperties[key] = canonicalMeasurementKey(key, value, measurementSystems[key]);
+  }
+  const fitKey = JSON.stringify({ world: worldPrompt, properties: fitProperties });
   const matchedFit = fitCheck?.key === fitKey ? fitCheck : undefined;
   const fitWarning = matchedFit?.assessment?.hasConcerns ? matchedFit.assessment : undefined;
   const fitCheckFailed = Boolean(matchedFit && !matchedFit.assessment);
@@ -130,7 +147,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
       const value = properties[key]?.trim();
       if (value) physicalForCheck[key] = value;
     }
-    if (!Object.keys(physicalForCheck).length || autoFitKeys.current.has(fitKey) || fitCheck?.key === fitKey) return;
+    if (!Object.keys(physicalForCheck).length || !properties.gender || autoFitKeys.current.has(fitKey) || fitCheck?.key === fitKey) return;
     const key = fitKey;
     const worldForCheck = worldPrompt;
     const timeout = window.setTimeout(() => {
@@ -185,10 +202,21 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
     }
   }
 
+  function updateMeasurementSystem(kind: MeasurementKind, system: MeasurementSystem) {
+    const currentSystem = measurementSystems[kind];
+    if (currentSystem === system) return;
+    setMeasurementSystems((current) => ({ ...current, [kind]: system }));
+    const value = properties[kind];
+    if (value?.trim()) {
+      setProperties((current) => ({ ...current, [kind]: convertMeasurementValue(kind, value, currentSystem, system) }));
+    }
+  }
+
   function applyAssistantResult(result: SetupAssistantResult) {
     if (result.draftChanged) setDraft(result.draft);
     if (!isWorld && result.characterProperties) {
-      setProperties((current) => ({ ...current, ...result.characterProperties }));
+      const updates = normalizeAssistantProperties(result.characterProperties, measurementSystems);
+      setProperties((current) => ({ ...current, ...updates }));
     }
   }
 
@@ -213,16 +241,29 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
         <div className="mt-8 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)]">
           <section className="journal-card space-y-4" aria-label={isWorld ? "World draft" : "Character draft"}>
             {!isWorld && <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
-              {characterFields.map(([key, label, placeholder]) => <label key={key}
-                className={`space-y-1 text-sm font-medium text-stone-300 ${key === "name" ? "col-span-2 sm:col-span-3" : key === "gender" ? "sm:col-span-3" : "sm:col-span-2"}`}>
-                <span>{label}</span>
-                {key === "gender" ? <select required className="field block w-full min-w-0 text-sm" value={properties.gender ?? ""} disabled={busy}
-                  onChange={(event) => setProperties({ ...properties, gender: event.target.value })}>
-                  <option value="" disabled>Select</option>
-                  {CHARACTER_GENDERS.map((gender) => <option key={gender} value={gender}>{gender}</option>)}
-                </select> : <input className="field block w-full min-w-0 text-sm" value={properties[key] ?? ""} placeholder={placeholder} disabled={busy}
-                  onChange={(event) => setProperties({ ...properties, [key]: event.target.value })} />}
-              </label>)}
+              {characterFields.map(([key, label, placeholder]) => {
+                const fieldClass = key === "name" ? "col-span-2 sm:col-span-3"
+                  : key === "gender" ? "sm:col-span-3"
+                    : key === "height" ? "col-span-2 sm:col-span-4"
+                      : key === "weight" ? "col-span-2 sm:col-span-3" : "sm:col-span-2";
+                if (key === "height" || key === "weight") {
+                  return <div key={key} className={`space-y-1 text-sm font-medium text-stone-300 ${fieldClass}`}>
+                    <span className="block">{label}</span>
+                    <MeasurementInput kind={key} label={label} value={properties[key] ?? ""} system={measurementSystems[key]} disabled={busy}
+                      onValueChange={(value) => setProperties({ ...properties, [key]: value })}
+                      onSystemChange={(system) => updateMeasurementSystem(key, system)} />
+                  </div>;
+                }
+                return <label key={key} className={`space-y-1 text-sm font-medium text-stone-300 ${fieldClass}`}>
+                  <span>{label}</span>
+                  {key === "gender" ? <select required className="field block w-full min-w-0 text-sm" value={properties.gender ?? ""} disabled={busy}
+                    onChange={(event) => setProperties({ ...properties, gender: event.target.value })}>
+                    <option value="" disabled>Select</option>
+                    {CHARACTER_GENDERS.map((gender) => <option key={gender} value={gender}>{gender}</option>)}
+                  </select> : <input className="field block w-full min-w-0 text-sm" value={properties[key] ?? ""} placeholder={placeholder} disabled={busy}
+                    onChange={(event) => setProperties({ ...properties, [key]: event.target.value })} />}
+                </label>;
+              })}
             </div>}
             {!isWorld && !properties.gender && <p className="text-xs text-stone-500">None is for beings without a biological gender.</p>}
             {!isWorld && checkingFit && <p role="status" className="text-xs text-stone-400">Checking whether age, gender, height, and weight fit this world…</p>}
@@ -260,14 +301,18 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
 
           <SetupAssistantChat kind={kind} draft={draft} properties={isWorld ? {} : profile} hasKey={hasKey} disabled={busy} onSettings={onSettings}
             onBusyChange={setAssistantBusy} onApply={applyAssistantResult} onRestore={restoreSnapshot}
-            onSubmit={(instruction, history, onProgress) => onAssistant(kind, {
-              instruction,
-              history,
-              draft,
-              world: worldPrompt,
-              characterProperties: isWorld ? undefined : profile,
-              onProgress,
-            })} />
+            onSubmit={async (instruction, history, onProgress) => {
+              const result = await onAssistant(kind, {
+                instruction,
+                history,
+                draft,
+                world: worldPrompt,
+                characterProperties: isWorld ? undefined : profile,
+                onProgress,
+              });
+              if (isWorld || !result.characterProperties) return result;
+              return { ...result, characterProperties: normalizeAssistantProperties(result.characterProperties, measurementSystems) };
+            }} />
         </div>
 
         <div className="mt-5 flex items-center justify-between gap-3">

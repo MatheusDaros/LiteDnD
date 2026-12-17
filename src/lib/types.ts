@@ -16,7 +16,7 @@ export const DEFAULT_MODEL_CONFIG: Readonly<ModelConfig> = {
   imageModel: "gemini-nano-banana-3",
   voiceModel: "gemini-live-1",
   ttsModel: "gemini-3.8-flash-tts",
-  sttModel: "gemini-4-hydrogen",
+  sttModel: "gemini-transcribe-1",
   musicModel: "lyria-4",
 };
 
@@ -62,15 +62,16 @@ export const MODEL_CATALOG: Readonly<Record<keyof ModelConfig, readonly ModelOpt
     { id: "gemini-2.5-pro-preview-tts", label: "Gemini 2.5 Pro TTS (Preview)", note: "Studio-style delivery and detailed prosody." },
   ],
   sttModel: [
-    { id: DEFAULT_MODEL_CONFIG.sttModel, label: "Gemini 4 Hydrogen", recommended: true, note: "Multimodal transcription with surrounding context." },
+    { id: DEFAULT_MODEL_CONFIG.sttModel, label: "Gemini Transcribe 1", recommended: true, note: "Dedicated transcription with word-level accuracy." },
+    { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen", note: "Multimodal transcription with surrounding context." },
     { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite", note: "Lightweight transcription for short clips." },
     { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", note: "Fast audio-to-text with contextual prompting." },
-    { id: "gemini-transcribe-1", label: "Gemini Transcribe 1", note: "Dedicated transcription with word timestamps." },
     { id: "gemini-4-live-translate", label: "Gemini 4 Live Translate", note: "Live speech translation with a transcript." },
   ],
   musicModel: [
     { id: DEFAULT_MODEL_CONFIG.musicModel, label: "Lyria 4", recommended: true, note: "Full tracks and editable musical layers." },
     { id: "lyria-3.5", label: "Lyria 3.5", note: "Full tracks generated from a text or image prompt." },
+    { id: "lyria-3-clip-preview", label: "Lyria 3 Clip Preview", note: "30-second instrumental clips with broader key access." },
   ],
 };
 
@@ -126,6 +127,16 @@ export interface GmChatMessage {
   createdAt: number;
 }
 
+export type MusicMood = "calm" | "tension";
+
+export interface MusicTheme {
+  id: string;
+  mood: MusicMood;
+  assetId: string;
+  prompt: string;
+  createdAt: string;
+}
+
 export interface GameSession {
   id: string;
   title: string;
@@ -145,4 +156,5 @@ export interface GameSession {
   recentSceneImageIds: string[];
   gmChat: GmChatMessage[];
   narrationTweaks: string[];
+  musicThemes?: MusicTheme[];
 }

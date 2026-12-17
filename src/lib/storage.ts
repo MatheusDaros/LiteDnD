@@ -1,5 +1,6 @@
-import { DEFAULT_MODEL_CONFIG, type GameSession, type ModelConfig } from "./types";
+import { DEFAULT_MODEL_CONFIG, type GameSession, type ModelConfig, type MusicTheme } from "./types";
 import { ownedImageIds } from "./sessionImages";
+import { ownedAudioIds } from "./sessionAudio";
 
 const keys = {
   apiKey: "litednd:apiKey",
@@ -137,6 +138,73 @@ export async function deleteSceneImages(ids: readonly string[]): Promise<void> {
   });
 }
 
+const audioStore = "audio";
+const memoryAudio = new Map<string, string>();
+
+function openAudioDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open("litednd-audio", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore(audioStore);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => resolve(request.result);
+  });
+}
+
+async function audioTransaction<T>(
+  mode: IDBTransactionMode,
+  operate: (store: IDBObjectStore) => () => T,
+): Promise<T> {
+  const db = await openAudioDb();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const transaction = db.transaction(audioStore, mode);
+      transaction.onabort = () => reject(transaction.error ?? new Error("Audio transaction aborted"));
+      try {
+        const result = operate(transaction.objectStore(audioStore));
+        transaction.oncomplete = () => resolve(result());
+      } catch (error) {
+        transaction.abort();
+        reject(error);
+      }
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function saveAudioAsset(id: string, dataUrl: string): Promise<void> {
+  if (typeof window === "undefined") return;
+  if (typeof indexedDB === "undefined") {
+    memoryAudio.set(id, dataUrl);
+    return;
+  }
+  await audioTransaction("readwrite", (store) => {
+    store.put(dataUrl, id);
+    return () => undefined;
+  });
+}
+
+export async function loadAudioAsset(id: string): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  if (typeof indexedDB === "undefined") return memoryAudio.get(id) ?? null;
+  return audioTransaction("readonly", (store) => {
+    const request = store.get(id);
+    return () => (typeof request.result === "string" ? request.result : null);
+  });
+}
+
+export async function deleteAudioAssets(ids: readonly string[]): Promise<void> {
+  if (typeof window === "undefined" || ids.length === 0) return;
+  if (typeof indexedDB === "undefined") {
+    for (const id of ids) memoryAudio.delete(id);
+    return;
+  }
+  await audioTransaction("readwrite", (store) => {
+    for (const id of ids) store.delete(id);
+    return () => undefined;
+  });
+}
+
 function withGmTools(session: GameSession): GameSession {
   return { ...session, gmChat: session.gmChat ?? [], narrationTweaks: session.narrationTweaks ?? [] };
 }
@@ -149,9 +217,15 @@ const optionalText = (value: unknown) => value === undefined || text(value);
 const records = (value: unknown, valid: (entry: Record<string, unknown>) => boolean) =>
   Array.isArray(value) && value.every((entry) => record(entry) && valid(entry));
 
+const validMusicThemes = (value: unknown): value is MusicTheme[] =>
+  Array.isArray(value) && records(value, (theme) =>
+    [theme.id, theme.assetId, theme.prompt, theme.createdAt].every(text) &&
+    (theme.mood === "calm" || theme.mood === "tension")) &&
+  new Set(value.map((theme) => theme.mood)).size === value.length;
+
 function validBundleSession(value: unknown): value is GameSession {
   if (!record(value)) return false;
-  const { chapters, activeMessages, characterFacts, pendingCompression, gmChat, narrationTweaks } = value;
+  const { chapters, activeMessages, characterFacts, pendingCompression, gmChat, narrationTweaks, musicThemes } = value;
   return [value.id, value.title, value.createdAt, value.updatedAt, value.worldPrompt, value.characterPrompt,
     value.visualContinuityLedger, value.currentSceneLabel].every(text) &&
     (value.playerProperties === undefined || (record(value.playerProperties) &&
@@ -173,7 +247,8 @@ function validBundleSession(value: unknown): value is GameSession {
     (gmChat === undefined || records(gmChat, (message) => text(message.id) && text(message.text) &&
       count(message.createdAt) && (message.role === "user" || message.role === "gm") && optionalText(message.appliedTweak) &&
       (message.appliedTweaks === undefined || strings(message.appliedTweaks)))) &&
-    (narrationTweaks === undefined || strings(narrationTweaks));
+    (narrationTweaks === undefined || strings(narrationTweaks)) &&
+    (musicThemes === undefined || validMusicThemes(musicThemes));
 }
 
 export async function exportSessionBundle(session: GameSession): Promise<string> {
@@ -182,18 +257,26 @@ export async function exportSessionBundle(session: GameSession): Promise<string>
     const image = await loadSceneImage(id);
     if (image) images[id] = image;
   }
-  return JSON.stringify({ format: "litednd", version: 1, session: withGmTools(session), images });
+  const audio: Record<string, string> = Object.create(null);
+  for (const id of ownedAudioIds(session)) {
+    const asset = await loadAudioAsset(id);
+    if (asset) audio[id] = asset;
+  }
+  return JSON.stringify({ format: "litednd", version: 1, session: withGmTools(session), images, audio });
 }
 
 const bundleImage = /^data:image\/[\w.+-]+;base64,[a-z0-9+/]+={0,2}$/i;
+const bundleAudio = /^data:audio\/[\w.+-]+;base64,[a-z0-9+/]+={0,2}$/i;
 
 export async function importSessionBundle(jsonText: string): Promise<GameSession> {
   if (typeof window === "undefined") throw new Error("Importing a save requires a browser.");
   let bundle: unknown;
   try { bundle = JSON.parse(jsonText); } catch { throw new Error("Invalid LiteDnD save: not valid JSON."); }
   if (!record(bundle) || bundle.format !== "litednd" || bundle.version !== 1 ||
-      !validBundleSession(bundle.session) || !record(bundle.images)) throw new Error("Invalid LiteDnD save or unsupported version.");
+      !validBundleSession(bundle.session) || !record(bundle.images) ||
+      (bundle.audio !== undefined && !record(bundle.audio))) throw new Error("Invalid LiteDnD save or unsupported version.");
   const session = withGmTools(bundle.session);
+  const bundledAudio = record(bundle.audio) ? bundle.audio : {};
   const images = new Map<string, { id: string; data: string }>();
   for (const key of ownedImageIds(session)) {
     if (!Object.hasOwn(bundle.images, key)) continue;
@@ -201,7 +284,15 @@ export async function importSessionBundle(jsonText: string): Promise<GameSession
     if (!text(data) || !bundleImage.test(data)) throw new Error("Invalid LiteDnD save: damaged image data.");
     images.set(key, { id: crypto.randomUUID(), data });
   }
+  const audioAssets = new Map<string, { id: string; data: string }>();
+  for (const key of ownedAudioIds(session)) {
+    if (!Object.hasOwn(bundledAudio, key)) continue;
+    const data = bundledAudio[key];
+    if (!text(data) || !bundleAudio.test(data)) throw new Error("Invalid LiteDnD save: damaged audio data.");
+    audioAssets.set(key, { id: crypto.randomUUID(), data });
+  }
   const remap = (id: string | undefined) => id ? images.get(id)?.id : undefined;
+  const remapAudio = (id: string) => audioAssets.get(id)?.id;
   const restored: GameSession = {
     ...session,
     id: crypto.randomUUID(),
@@ -210,13 +301,22 @@ export async function importSessionBundle(jsonText: string): Promise<GameSession
     characterFacts: session.characterFacts.map((character) => ({ ...character, referenceImageId: remap(character.referenceImageId) })),
     gmChat: session.gmChat.map((message) => ({ ...message, id: crypto.randomUUID() })),
     recentSceneImageIds: session.recentSceneImageIds.flatMap((id) => remap(id) ?? []),
+    musicThemes: session.musicThemes?.flatMap((theme) => {
+      const assetId = remapAudio(theme.assetId);
+      return assetId ? [{ ...theme, id: crypto.randomUUID(), assetId }] : [];
+    }),
   };
   let persisted = false;
   const written: string[] = [];
+  const writtenAudio: string[] = [];
   try {
     for (const { id, data } of images.values()) {
       await saveSceneImage(id, data);
       written.push(id);
+    }
+    for (const { id, data } of audioAssets.values()) {
+      await saveAudioAsset(id, data);
+      writtenAudio.push(id);
     }
     const current = loadSessions();
     const previous = read(keys.sessions);
@@ -231,6 +331,9 @@ export async function importSessionBundle(jsonText: string): Promise<GameSession
     }
     return restored;
   } finally {
-    if (!persisted) await deleteSceneImages(written).catch(() => {});
+    if (!persisted) {
+      await deleteSceneImages(written).catch(() => {});
+      await deleteAudioAssets(writtenAudio).catch(() => {});
+    }
   }
 }

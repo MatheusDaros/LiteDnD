@@ -2,6 +2,8 @@ import type { CharacterFacts } from "./types";
 
 type CharacterPart = { text: string; characterId?: string };
 
+const genericFirstNames = new Set(["a", "an", "the"]);
+
 export function createCharacterMatcher(characters: readonly Pick<CharacterFacts, "id" | "name">[]) {
   const fullNames = new Map<string, Set<string>>();
   const firstNames = new Map<string, Set<string>>();
@@ -14,7 +16,8 @@ export function createCharacterMatcher(characters: readonly Pick<CharacterFacts,
     const fullName = name.trim().toLowerCase();
     if (!fullName) continue;
     add(fullNames, fullName, id);
-    add(firstNames, fullName.split(/\s+/)[0], id);
+    const firstName = fullName.split(/\s+/)[0];
+    if (!genericFirstNames.has(firstName)) add(firstNames, firstName, id);
   }
 
   const links = new Map<string, string>();

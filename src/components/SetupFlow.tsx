@@ -35,11 +35,7 @@ function normalizeAssistantProperties(properties: CharacterSetupProperties, syst
   return normalized;
 }
 
-type MeasurementConversionCache = Partial<Record<MeasurementKind, {
-  system: MeasurementSystem;
-  value: string;
-  canonical: number;
-}>>;
+type MeasurementCanonicals = Record<MeasurementKind, number | undefined>;
 
 export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAssistant, onGeneratePortrait, onTweakPortrait, onCharacterSuggestions, onAssessWorldFit }: {
   hasKey: boolean;
@@ -81,7 +77,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
   const fitKeyRef = useRef("");
   const fitInflight = useRef<{ key: string; promise: Promise<CharacterWorldFitAssessment | undefined> } | undefined>(undefined);
   const autoFitKeys = useRef(new Set<string>());
-  const measurementConversions = useRef<MeasurementConversionCache>({});
+  const measurementCanonicals = useRef<MeasurementCanonicals>({ height: undefined, weight: undefined });
   const isWorld = step === 1;
   const kind = isWorld ? "world" : "character";
   const draft = isWorld ? world : character;
@@ -212,21 +208,15 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
   function convertStoredMeasurement(kind: MeasurementKind, value: string, fromSystem: MeasurementSystem, toSystem: MeasurementSystem): string {
     const trimmed = value.trim();
     if (!trimmed || fromSystem === toSystem) return value;
-    const cached = measurementConversions.current[kind];
-    const canonical = cached?.system === fromSystem && cached.value === trimmed
-      ? cached.canonical
-      : parseMeasurement(kind, trimmed, fromSystem);
-    if (canonical === undefined) {
-      delete measurementConversions.current[kind];
-      return value;
-    }
-    const converted = formatMeasurement(kind, canonical, toSystem);
-    measurementConversions.current[kind] = { system: toSystem, value: converted, canonical };
-    return converted;
+    let canonical = measurementCanonicals.current[kind];
+    if (canonical === undefined) canonical = parseMeasurement(kind, trimmed, fromSystem);
+    if (canonical === undefined) return value;
+    measurementCanonicals.current[kind] = canonical;
+    return formatMeasurement(kind, canonical, toSystem);
   }
 
   function updateMeasurementValue(kind: MeasurementKind, value: string) {
-    delete measurementConversions.current[kind];
+    measurementCanonicals.current[kind] = parseMeasurement(kind, value, measurementSystems[kind]);
     setProperties({ ...properties, [kind]: value });
   }
 
@@ -238,7 +228,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
     if (value?.trim()) {
       setProperties((current) => ({ ...current, [kind]: convertStoredMeasurement(kind, value, currentSystem, system) }));
     } else {
-      delete measurementConversions.current[kind];
+      measurementCanonicals.current[kind] = undefined;
     }
   }
 
@@ -247,7 +237,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
     if (!isWorld && result.characterProperties) {
       const updates = normalizeAssistantProperties(result.characterProperties, measurementSystems);
       for (const kind of ["height", "weight"] as const) {
-        if (updates[kind] !== undefined) delete measurementConversions.current[kind];
+        if (updates[kind] !== undefined) measurementCanonicals.current[kind] = parseMeasurement(kind, updates[kind], measurementSystems[kind]);
       }
       setProperties((current) => ({ ...current, ...updates }));
     }
@@ -256,8 +246,9 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
   function restoreSnapshot(snapshot: SetupSnapshot) {
     setDraft(snapshot.draft);
     if (!isWorld) {
-      delete measurementConversions.current.height;
-      delete measurementConversions.current.weight;
+      for (const key of ["height", "weight"] as const) {
+        measurementCanonicals.current[key] = parseMeasurement(key, snapshot.properties[key] ?? "", measurementSystems[key]);
+      }
       setProperties(snapshot.properties);
     }
   }

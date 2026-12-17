@@ -53,7 +53,10 @@ export function SettingsModal({ apiKey, models, onSave, onClose }: {
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
-    return () => element?.close();
+    return () => {
+      keyTestRun.current += 1;
+      element?.close();
+    };
   }, []);
 
   function resetKeyCheck() {

@@ -1,0 +1,19 @@
+---
+name: litednd-ui-quality-review
+description: "Use whenever changing LiteDnD UI layout, spacing, controls, forms, or visual styling. Requires rendered screenshot inspection and proportionality checks before shipping."
+---
+
+# LiteDnD UI quality review
+
+Do not consider a LiteDnD UI change complete from code inspection alone. Before opening or updating the PR, inspect the actual rendered UI at desktop width and a narrow mobile width, and fix obvious visual flaws yourself before asking the user to review.
+
+Check at minimum:
+
+- **Proportionality:** size inputs and controls for their expected content. Short numeric fields such as age must be compact; measurement inputs should reserve only the space their unit variants need; do not stretch minor fields across large fractions of a card.
+- **Visual hierarchy:** primary writing areas and actions may be large; secondary metadata, physical properties, selectors, and utility controls must stay visually subordinate.
+- **Alignment and spacing:** labels align with their controls, related fields share consistent heights and gaps, controls do not crowd or drift outside their card, and empty space looks intentional rather than accidental.
+- **Responsive behavior:** verify no horizontal overflow, clipped controls, unreadably narrow inputs, or awkward one-field rows at narrow widths. Measurement controls must remain usable in both metric and imperial modes.
+- **States:** inspect empty, filled, disabled/busy, and warning/error states when they are affected. Verify both compact and expanded variants of any control you changed.
+- **Console cleanliness:** check the browser console for new errors after interacting with the changed UI.
+
+When measurements or screenshots disagree with expectations, use browser layout measurements (`getBoundingClientRect`, `scrollWidth`, `clientWidth`) instead of guessing. Capture the inspected screenshots and include the strongest relevant evidence in the PR or final report.

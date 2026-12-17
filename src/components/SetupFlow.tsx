@@ -278,30 +278,41 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
 
         <div className="mt-8 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)]">
           <section className="journal-card space-y-4" aria-label={isWorld ? "World draft" : "Character draft"}>
-            {!isWorld && <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
-              {characterFields.map(([key, label, placeholder]) => {
-                const fieldClass = key === "name" ? "col-span-2 sm:col-span-3"
-                  : key === "gender" ? "sm:col-span-3"
-                    : key === "height" ? "col-span-2 sm:col-span-4"
-                      : key === "weight" ? "col-span-2 sm:col-span-3" : "sm:col-span-2";
-                if (key === "height" || key === "weight") {
-                  return <div key={key} className={`space-y-1 text-sm font-medium text-stone-300 ${fieldClass}`}>
-                    <span className="block">{label}</span>
-                    <MeasurementInput kind={key} label={label} value={properties[key] ?? ""} system={measurementSystems[key]} disabled={busy}
-                      onValueChange={(value) => updateMeasurementValue(key, value)}
-                      onSystemChange={(system) => updateMeasurementSystem(key, system)} />
-                  </div>;
-                }
-                return <label key={key} className={`space-y-1 text-sm font-medium text-stone-300 ${fieldClass}`}>
-                  <span>{label}</span>
-                  {key === "gender" ? <select required className="field block w-full min-w-0 text-sm" value={properties.gender ?? ""} disabled={busy}
+            {!isWorld && <div className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
+                <label className="space-y-1 text-sm font-medium text-stone-300">
+                  <span className="block">Name</span>
+                  <input className="field block w-full min-w-0 px-2.5! py-2! text-sm" value={properties.name ?? ""} placeholder="Ari Vance" disabled={busy}
+                    onChange={(event) => setProperties({ ...properties, name: event.target.value })} />
+                </label>
+                <label className="space-y-1 text-sm font-medium text-stone-300">
+                  <span className="block">Gender</span>
+                  <select required className="field block w-full min-w-0 px-2.5! py-2! text-sm" value={properties.gender ?? ""} disabled={busy}
                     onChange={(event) => setProperties({ ...properties, gender: event.target.value })}>
                     <option value="" disabled>Select</option>
                     {CHARACTER_GENDERS.map((gender) => <option key={gender} value={gender}>{gender}</option>)}
-                  </select> : <input className="field block w-full min-w-0 text-sm" value={properties[key] ?? ""} placeholder={placeholder} disabled={busy}
-                    onChange={(event) => setProperties({ ...properties, [key]: event.target.value })} />}
-                </label>;
-              })}
+                  </select>
+                </label>
+              </div>
+              <div className="grid grid-cols-3 gap-3 sm:grid-cols-[5.5rem_minmax(0,17rem)_minmax(0,13rem)]">
+                <label className="order-2 space-y-1 text-sm font-medium text-stone-300 sm:order-1">
+                  <span className="block">Age</span>
+                  <input className="field block w-full min-w-0 px-2.5! py-2! text-sm" inputMode="numeric" value={properties.age ?? ""} placeholder="28" disabled={busy}
+                    onChange={(event) => setProperties({ ...properties, age: event.target.value })} />
+                </label>
+                <div className="order-1 col-span-3 space-y-1 text-sm font-medium text-stone-300 sm:order-2 sm:col-span-1">
+                  <span className="block">Height</span>
+                  <MeasurementInput kind="height" label="Height" value={properties.height ?? ""} system={measurementSystems.height} disabled={busy}
+                    onValueChange={(value) => updateMeasurementValue("height", value)}
+                    onSystemChange={(system) => updateMeasurementSystem("height", system)} />
+                </div>
+                <div className="order-3 col-span-2 space-y-1 text-sm font-medium text-stone-300 sm:col-span-1">
+                  <span className="block">Weight</span>
+                  <MeasurementInput kind="weight" label="Weight" value={properties.weight ?? ""} system={measurementSystems.weight} disabled={busy}
+                    onValueChange={(value) => updateMeasurementValue("weight", value)}
+                    onSystemChange={(system) => updateMeasurementSystem("weight", system)} />
+                </div>
+              </div>
             </div>}
             {!isWorld && !properties.gender && <p className="text-xs text-stone-500">None is for beings without a biological gender.</p>}
             {!isWorld && checkingFit && <p role="status" className="text-xs text-stone-400">Checking whether age, gender, height, and weight fit this world…</p>}

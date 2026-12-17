@@ -109,10 +109,8 @@ function splitAtPositions(value: string, positions: number[]): string[] {
   return segments.map((segment) => segment.trim()).filter(Boolean);
 }
 
-function measurementsEquivalent(kind: MeasurementKind, left: number, right: number): boolean {
-  const largest = Math.max(Math.abs(left), Math.abs(right));
-  const tolerance = kind === "height" ? Math.max(0.5, largest * 0.02) : Math.max(0.1, largest * 0.02);
-  return Math.abs(left - right) <= tolerance;
+function measurementAmount(segment: string): number | undefined {
+  return numeric(normalizeText(segment).match(new RegExp(numberPattern))?.[1]);
 }
 
 function analyzeMeasurementSegments(kind: MeasurementKind, segments: string[], fallbackSystem: MeasurementSystem): {
@@ -120,7 +118,7 @@ function analyzeMeasurementSegments(kind: MeasurementKind, segments: string[], f
   parsedCount: number;
   targetCount: number;
 } {
-  const entries: { parsed: number; bare: boolean }[] = [];
+  const entries: { parsed: number; amount: number | undefined; bare: boolean }[] = [];
   let targetParsed: number | undefined;
   let targetCount = 0;
   for (const segment of segments) {
@@ -128,7 +126,7 @@ function analyzeMeasurementSegments(kind: MeasurementKind, segments: string[], f
       ? parseHeightSegment(segment, fallbackSystem)
       : parseWeightSegment(segment, fallbackSystem);
     if (parsed === undefined) continue;
-    entries.push({ parsed, bare: plainNumber.test(normalizeText(segment)) });
+    entries.push({ parsed, amount: measurementAmount(segment), bare: plainNumber.test(normalizeText(segment)) });
     if (segmentUsesSystem(kind, segment, fallbackSystem)) {
       targetCount += 1;
       if (targetParsed === undefined) targetParsed = parsed;
@@ -137,10 +135,10 @@ function analyzeMeasurementSegments(kind: MeasurementKind, segments: string[], f
   const firstParsed = entries[0]?.parsed;
   let result = targetParsed ?? firstParsed;
   const firstEntry = entries[0];
-  const firstExplicit = entries.find((entry) => !entry.bare);
-  if (targetParsed === undefined && firstEntry?.bare && firstExplicit && !measurementsEquivalent(kind, firstEntry.parsed, firstExplicit.parsed)) {
-    result = firstExplicit.parsed;
-  }
+  const repeatedExplicit = firstEntry?.bare
+    ? entries.find((entry) => !entry.bare && entry.amount !== undefined && entry.amount === firstEntry.amount)
+    : undefined;
+  if (targetParsed === undefined && repeatedExplicit) result = repeatedExplicit.parsed;
   return { result, parsedCount: entries.length, targetCount };
 }
 

@@ -34,6 +34,7 @@ describe("measurement units", () => {
     expect(normalizeMeasurementValue("height", "5'10\" (178 cm)", "metric")).toBe("178 cm");
     expect(normalizeMeasurementValue("height", "5'10\" (178 cm)", "imperial")).toBe("5 ft 10 in");
     expect(normalizeMeasurementValue("height", "185 (6 ft)", "metric")).toBe("185 cm");
+    expect(normalizeMeasurementValue("height", "190 (6 ft)", "metric")).toBe("190 cm");
     expect(normalizeMeasurementValue("height", "185 (6 ft)", "imperial")).toBe("6 ft");
     expect(normalizeMeasurementValue("height", "185 (185 cm)", "imperial")).toBe("6 ft 0.8 in");
     expect(normalizeMeasurementValue("height", "5 ft 6 in / 168 cm", "imperial")).toBe("5 ft 6 in");

@@ -63,12 +63,18 @@ function performanceText(text: string): string {
   return text.normalize("NFC").replace(/\s+/g, " ");
 }
 
-function letterOrNumber(character: string | undefined): boolean {
-  return Boolean(character && /[\p{L}\p{N}]/u.test(character));
+function wordBoundaries(text: string): Set<number> {
+  const boundaries = new Set([0, text.length]);
+  for (const part of new Intl.Segmenter(undefined, { granularity: "word" }).segment(text)) {
+    boundaries.add(part.index);
+    boundaries.add(part.index + part.segment.length);
+  }
+  return boundaries;
 }
 
 export function scriptCoversProse(prose: string, segments: readonly SpeechSegment[]): boolean {
   const target = performanceText(prose).trim();
+  const boundaries = wordBoundaries(target);
   let position = 0;
   for (const [index, segment] of segments.entries()) {
     const text = performanceText(segment.text).trim();
@@ -76,7 +82,7 @@ export function scriptCoversProse(prose: string, segments: readonly SpeechSegmen
     while (target[position] === " ") position += 1;
     if (!target.startsWith(text, position)) return false;
     position += text.length;
-    if (index < segments.length - 1 && target[position] !== " " && letterOrNumber(target[position - 1]) && letterOrNumber(target[position])) {
+    if (index < segments.length - 1 && target[position] !== " " && !boundaries.has(position)) {
       return false;
     }
   }

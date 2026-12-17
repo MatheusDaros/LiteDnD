@@ -49,6 +49,17 @@ describe("speech scripts", () => {
       { speaker: "Narrator", text: "cream melts.", style: "calm" },
     ])).toBe(false);
   });
+
+  it("allows valid unspaced Thai word boundaries but rejects mid-word splits", () => {
+    expect(scriptCoversProse("ฉันรักเธอมาก", [
+      { speaker: "Narrator", text: "ฉันรัก", style: "calm" },
+      { speaker: "Narrator", text: "เธอมาก", style: "calm" },
+    ])).toBe(true);
+    expect(scriptCoversProse("ฉันรักเธอมาก", [
+      { speaker: "Narrator", text: "ฉ", style: "calm" },
+      { speaker: "Narrator", text: "ันรักเธอมาก", style: "calm" },
+    ])).toBe(false);
+  });
 });
 
 describe("music mood", () => {

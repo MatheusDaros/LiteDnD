@@ -6,7 +6,8 @@ import {
   buildGmChatPrompt,
   buildImageDirectionPrompt,
   IMAGE_DIRECTION_SYSTEM_PROMPT,
-  SETUP_REVISION_SYSTEM_PROMPT,
+  SETUP_ASSISTANT_PLAN_PROMPT,
+  SETUP_ASSISTANT_SYSTEM_PROMPT,
 } from "./prompts";
 import type { CharacterFacts, CharacterSetupProperties, GameSession } from "./types";
 
@@ -146,8 +147,6 @@ export async function askGmChat(request: SessionRequest & { question: string }):
 
 export type SetupPromptKind = "world" | "character";
 type SetupSource = { title: string; url: string };
-export type SetupReferences = { summary: string; sources: SetupSource[] };
-export type SetupRevision = { text: string; sources: SetupSource[] };
 export type CharacterSuggestion = { label: string; snippet: string };
 
 export async function generateCharacterSuggestions(request: ModelRequest & { worldPrompt: string; previousLabels?: string[] }): Promise<CharacterSuggestion[]> {
@@ -184,44 +183,138 @@ export async function generateCharacterSuggestions(request: ModelRequest & { wor
   return suggestions;
 }
 
-export async function improveSetupPrompt({ apiKey, model, kind, draft, world, instruction, characterProperties }: ModelRequest & {
+export type SetupAssistantChatMessage = { role: "user" | "assistant"; text: string };
+export type SetupAssistantResult = {
+  reply: string;
+  draft: string;
+  draftChanged: boolean;
+  usedWebSearch: boolean;
+  searchQuery?: string;
+  sources: SetupSource[];
+  characterProperties?: CharacterSetupProperties;
+};
+
+const setupPropertyKeys = ["name", "gender", "age", "height", "weight"] as const;
+const setupAssistantJsonSchema = {
+  type: "object",
+  required: ["reply", "draft", "draftChanged", "characterProperties"],
+  properties: {
+    reply: stringSchema,
+    draft: stringSchema,
+    draftChanged: { type: "boolean" },
+    characterProperties: {
+      type: "object",
+      properties: Object.fromEntries(setupPropertyKeys.map((key) => [key, stringSchema])),
+    },
+  },
+};
+
+function cleanSetupProperties(value: unknown): CharacterSetupProperties {
+  const properties: CharacterSetupProperties = {};
+  if (!object(value)) return properties;
+  for (const key of setupPropertyKeys) {
+    const property = value[key];
+    if (nonblank(property)) properties[key] = property.trim();
+  }
+  return properties;
+}
+
+function parseJsonObjectText(text: string): Record<string, unknown> {
+  const trimmed = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const start = trimmed.indexOf("{");
+  const end = trimmed.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new Error("Google AI returned no structured setup revision.");
+  try {
+    const parsed: unknown = JSON.parse(trimmed.slice(start, end + 1));
+    if (!object(parsed)) throw new Error("not an object");
+    return parsed;
+  } catch {
+    throw new Error("Google AI returned malformed setup revision JSON.");
+  }
+}
+
+async function planSetupRevision({ apiKey, model, kind, draft, world, instruction, characterProperties, history }: ModelRequest & {
   kind: SetupPromptKind;
   draft: string;
   world?: string;
-  instruction?: string;
+  instruction: string;
   characterProperties?: CharacterSetupProperties;
-}): Promise<SetupRevision> {
-  const tweak = instruction?.trim();
-  if (!draft.trim() && !(tweak && kind === "character")) throw new Error("Write a draft first.");
+  history: SetupAssistantChatMessage[];
+}): Promise<{ needsWebSearch: boolean; searchQuery?: string }> {
+  const result = await generateJson({ apiKey, model }, [
+    SETUP_ASSISTANT_PLAN_PROMPT,
+    JSON.stringify({
+      kind,
+      currentDraft: draft,
+      ...(kind === "character" ? { world: world || undefined, characterProperties } : {}),
+      recentConversation: history.slice(-8),
+      playerRequest: instruction,
+    }),
+  ].join("\n\n"), {
+    type: "object",
+    required: ["needsWebSearch", "searchQuery"],
+    properties: {
+      needsWebSearch: { type: "boolean" },
+      searchQuery: stringSchema,
+    },
+  });
+  if (!object(result) || typeof result.needsWebSearch !== "boolean" || typeof result.searchQuery !== "string") {
+    throw new Error("Google AI returned an invalid setup search decision.");
+  }
+  const searchQuery = result.searchQuery.trim();
+  return {
+    needsWebSearch: result.needsWebSearch,
+    ...(result.needsWebSearch && searchQuery ? { searchQuery } : {}),
+  };
+}
+
+export async function reviseSetupWithAssistant({ apiKey, model, kind, draft, world, instruction, characterProperties, history = [] }: ModelRequest & {
+  kind: SetupPromptKind;
+  draft: string;
+  world?: string;
+  instruction: string;
+  characterProperties?: CharacterSetupProperties;
+  history?: SetupAssistantChatMessage[];
+}): Promise<SetupAssistantResult> {
+  const playerRequest = instruction.trim();
+  if (!playerRequest) throw new Error("Tell the assistant what to change first.");
+  const plan = await planSetupRevision({
+    apiKey, model, kind, draft, world, instruction: playerRequest, characterProperties, history,
+  });
   const response = await createClient(apiKey).models.generateContent({
     model,
     contents: JSON.stringify({
-      kind, draft, ...(kind === "character" ? { world: world || undefined, characterProperties } : {}),
-      instruction: tweak || undefined,
+      kind,
+      currentDraft: draft,
+      ...(kind === "character" ? { world: world || undefined, characterProperties } : {}),
+      recentConversation: history.slice(-8),
+      playerRequest,
+      webSearch: {
+        use: plan.needsWebSearch,
+        query: plan.searchQuery || undefined,
+      },
     }),
     config: {
-      systemInstruction: SETUP_REVISION_SYSTEM_PROMPT,
-      ...(tweak ? { tools: [{ googleSearch: {} }] } : {}),
+      systemInstruction: SETUP_ASSISTANT_SYSTEM_PROMPT,
+      ...(plan.needsWebSearch
+        ? { tools: [{ googleSearch: {} }] }
+        : { responseMimeType: "application/json", responseJsonSchema: setupAssistantJsonSchema }),
     },
   });
-  const revised = response.text?.trim();
-  if (!revised) throw new Error("Google AI returned no revision.");
-  return { text: revised, sources: groundingSources(response) };
-}
-
-export async function searchSetupReferences({ apiKey, model, query }: ModelRequest & { query: string }): Promise<SetupReferences | null> {
-  if (!query.trim()) throw new Error("Enter a search topic first.");
-  const response = await createClient(apiKey).models.generateContent({
-    model,
-    contents: query.trim(),
-    config: {
-      systemInstruction: "Use Google Search for the requested tabletop RPG research topic. Summarize a few specific, grounded details that could inspire a setting or character. Distinguish facts from creative suggestions. Keep it concise.",
-      tools: [{ googleSearch: {} }],
-    },
-  });
-  const summary = response.text?.trim();
-  const sources = groundingSources(response);
-  return summary && sources.length ? { summary, sources } : null;
+  const result = parseJsonObjectText(response.text ?? "");
+  if (!nonblank(result.reply) || typeof result.draft !== "string") {
+    throw new Error("Google AI returned an invalid setup revision.");
+  }
+  const revisedDraft = result.draft.trim();
+  return {
+    reply: result.reply.trim(),
+    draft: revisedDraft,
+    draftChanged: revisedDraft !== draft.trim(),
+    usedWebSearch: plan.needsWebSearch,
+    ...(plan.searchQuery ? { searchQuery: plan.searchQuery } : {}),
+    sources: plan.needsWebSearch ? groundingSources(response) : [],
+    ...(kind === "character" ? { characterProperties: cleanSetupProperties(result.characterProperties) } : {}),
+  };
 }
 
 function groundingSources(response: GenerateContentResponse): SetupSource[] {

@@ -1,11 +1,17 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, Feather } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { ImportSaveButton } from "./ImportSaveButton";
+import { SetupAssistantChat, type SetupSnapshot } from "./SetupAssistantChat";
 import { SetupPromptTools } from "./SetupPromptTools";
 import { SetupPortrait } from "./SetupPortrait";
-import type { CharacterSuggestion, SetupPromptKind, SetupReferences, SetupRevision } from "@/lib/geminiClient";
+import type {
+  CharacterSuggestion,
+  SetupAssistantChatMessage,
+  SetupAssistantResult,
+  SetupPromptKind,
+} from "@/lib/geminiClient";
 import type { CharacterSetupProperties } from "@/lib/types";
 
 const characterFields = [
@@ -16,15 +22,20 @@ const characterFields = [
   ["weight", "Weight", "160 lb / 73 kg"],
 ] as const;
 
-export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onImprove, onSearch, onGeneratePortrait, onCharacterSuggestions }: {
+export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAssistant, onGeneratePortrait, onCharacterSuggestions }: {
   hasKey: boolean;
   locked: boolean;
   onSettings: () => void;
   onBegin: (worldPrompt: string, characterPrompt: string, properties: CharacterSetupProperties, portrait?: string) => Promise<void>;
   onGeneratePortrait: (worldPrompt: string, characterPrompt: string) => Promise<string>;
   onImport: (file: File) => Promise<void>;
-  onImprove: (kind: SetupPromptKind, draft: string, world?: string, instruction?: string, characterProperties?: CharacterSetupProperties) => Promise<SetupRevision>;
-  onSearch: (query: string) => Promise<SetupReferences | null>;
+  onAssistant: (kind: SetupPromptKind, input: {
+    instruction: string;
+    history: SetupAssistantChatMessage[];
+    draft: string;
+    world?: string;
+    characterProperties?: CharacterSetupProperties;
+  }) => Promise<SetupAssistantResult>;
   onCharacterSuggestions: (world: string, previousLabels?: string[]) => Promise<CharacterSuggestion[]>;
 }) {
   const [step, setStep] = useState<1 | 2>(1);
@@ -32,6 +43,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onImp
   const [character, setCharacter] = useState("");
   const [properties, setProperties] = useState<CharacterSetupProperties>({});
   const [portrait, setPortrait] = useState<string>();
+  const [assistantBusy, setAssistantBusy] = useState(false);
   const [suggestions, setSuggestions] = useState<{
     world: string;
     status: "loading" | "ready" | "failed";
@@ -51,6 +63,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onImp
   const characterPrompt = [details, character.trim()].filter(Boolean).join("\n\n");
   const worldPrompt = world.trim();
   const currentSuggestions = suggestions?.world === worldPrompt && hasKey ? suggestions : undefined;
+  const busy = locked || assistantBusy;
 
   async function loadSuggestions(refresh = false) {
     if (!hasKey || !worldPrompt || currentSuggestions?.status === "loading" || (!refresh && currentSuggestions?.status === "ready")) return;
@@ -65,53 +78,85 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onImp
     }
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (locked) return;
+  function advance() {
+    if (busy) return;
     if (isWorld && worldPrompt) {
       setStep(2);
       void loadSuggestions();
-    }
-    else if (!isWorld && characterPrompt) {
+    } else if (!isWorld && characterPrompt) {
       if (!hasKey) onSettings();
       else void onBegin(world.trim(), characterPrompt, profile, portrait);
     }
   }
 
+  function applyAssistantResult(result: SetupAssistantResult) {
+    if (result.draftChanged) setDraft(result.draft);
+    if (!isWorld && result.characterProperties) {
+      setProperties((current) => ({ ...current, ...result.characterProperties }));
+    }
+  }
+
+  function restoreSnapshot(snapshot: SetupSnapshot) {
+    setDraft(snapshot.draft);
+    if (!isWorld) setProperties(snapshot.properties);
+  }
+
   return (
-    <main className={`mx-auto flex w-full max-w-2xl flex-1 items-center px-5 py-10 sm:px-8 ${isWorld ? "sm:py-20" : "sm:py-10"}`}>
-      <form onSubmit={submit} className="w-full">
-        <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 2</span></p>
-        <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">{isWorld ? "World Settings" : "Character Setup"}</h1>
-        <p id="setup-prompt" className="mt-4 max-w-lg text-stone-300 sm:min-h-12">
-          {isWorld ? "Where does the story take place? Describe the setting, the tone, and what makes this world yours." : "Who will you play? Describe your character in your own words."}
-        </p>
-        {!isWorld && <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-6">
-          {characterFields.map(([key, label, placeholder]) => <label key={key}
-            className={`space-y-1 text-sm font-medium text-stone-300 ${key === "name" ? "col-span-2 sm:col-span-3" : key === "gender" ? "sm:col-span-3" : "sm:col-span-2"}`}>
-            <span>{label}</span>
-            <input className="field block w-full min-w-0 text-sm" value={properties[key] ?? ""} placeholder={placeholder}
-              onChange={(event) => setProperties({ ...properties, [key]: event.target.value })} />
-          </label>)}
-        </div>}
-        {!isWorld && <label htmlFor="setup-draft" className="mt-4 block text-sm font-medium text-stone-300">Character description</label>}
-        <textarea key={step} id="setup-draft" aria-label={isWorld ? "World Settings" : "Character description"} aria-describedby="setup-prompt" rows={isWorld ? 6 : 4}
-          className={`field block w-full resize-y leading-relaxed placeholder:text-stone-400 ${isWorld ? "mt-6" : "mt-1"}`}
-          placeholder={isWorld ? "A harbor city where the bells ring only at low tide…" : "A courier returning home with a letter they never opened…"}
-          value={draft} onChange={(event) => setDraft(event.target.value)} />
-        {!isWorld && <SetupPortrait portrait={portrait} onChange={setPortrait} locked={locked} canGenerate={Boolean(characterPrompt)}
-          onGenerate={async () => {
-            if (!hasKey) { onSettings(); return; }
-            return onGeneratePortrait(world.trim(), characterPrompt);
-          }} />}
-        <SetupPromptTools key={kind} kind={kind} draft={draft} setDraft={setDraft} hasKey={hasKey} onSettings={onSettings}
-          customSuggestions={isWorld ? undefined : currentSuggestions?.pills}
-          suggestionStatus={isWorld ? undefined : currentSuggestions?.status}
-          onRefreshSuggestions={!isWorld && hasKey ? () => void loadSuggestions(true) : undefined}
-          onImprove={(instruction) => onImprove(kind, draft, world, instruction, isWorld ? undefined : profile)} onSearch={onSearch} />
-        <div className="mt-4 flex items-center justify-between gap-3">
-          {!isWorld && <button className="button" type="button" disabled={locked} onClick={() => setStep(1)}><ArrowLeft size={16} /> Back</button>}
-          <button type="submit" className="button button-primary ml-auto" disabled={locked || !(isWorld ? world.trim() : characterPrompt)}>
+    <main className="mx-auto flex w-full max-w-6xl flex-1 items-center px-5 py-8 sm:px-8 lg:py-12">
+      <div className="w-full">
+        <div className="max-w-3xl">
+          <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 2</span></p>
+          <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">{isWorld ? "World Settings" : "Character Setup"}</h1>
+          <p id="setup-prompt" className="mt-4 max-w-2xl leading-relaxed text-stone-300">
+            {isWorld
+              ? "Write the setting yourself, or chat with the assistant to shape it through references, tone, genre, and lore."
+              : "Write the character yourself, or chat with the assistant to revise their concept, nature, personality, body, and ties to the world."}
+          </p>
+        </div>
+
+        <div className="mt-8 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)]">
+          <section className="journal-card space-y-4" aria-label={isWorld ? "World draft" : "Character draft"}>
+            {!isWorld && <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+              {characterFields.map(([key, label, placeholder]) => <label key={key}
+                className={`space-y-1 text-sm font-medium text-stone-300 ${key === "name" ? "col-span-2 sm:col-span-3" : key === "gender" ? "sm:col-span-3" : "sm:col-span-2"}`}>
+                <span>{label}</span>
+                <input className="field block w-full min-w-0 text-sm" value={properties[key] ?? ""} placeholder={placeholder} disabled={busy}
+                  onChange={(event) => setProperties({ ...properties, [key]: event.target.value })} />
+              </label>)}
+            </div>}
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <label htmlFor="setup-draft" className="block text-sm font-medium text-stone-300">{isWorld ? "World description" : "Character description"}</label>
+              <span className="text-xs text-stone-500">Editable manually — AI changes appear here</span>
+            </div>
+            <textarea key={step} id="setup-draft" aria-describedby="setup-prompt" rows={isWorld ? 10 : 8}
+              className="field block min-h-48 w-full resize-y leading-relaxed placeholder:text-stone-500 disabled:opacity-70"
+              placeholder={isWorld ? "A harbor city where the bells ring only at low tide…" : "A courier returning home with a letter they never opened…"}
+              value={draft} disabled={busy} onChange={(event) => setDraft(event.target.value)} />
+            <SetupPromptTools key={kind} kind={kind} draft={draft} setDraft={setDraft}
+              customSuggestions={isWorld ? undefined : currentSuggestions?.pills}
+              suggestionStatus={isWorld ? undefined : currentSuggestions?.status}
+              onRefreshSuggestions={!isWorld && hasKey ? () => void loadSuggestions(true) : undefined} />
+            {!isWorld && <SetupPortrait portrait={portrait} onChange={setPortrait} locked={busy} canGenerate={Boolean(characterPrompt)}
+              onGenerate={async () => {
+                if (!hasKey) { onSettings(); return; }
+                return onGeneratePortrait(world.trim(), characterPrompt);
+              }} />}
+          </section>
+
+          <SetupAssistantChat kind={kind} draft={draft} properties={profile} hasKey={hasKey} disabled={busy} onSettings={onSettings}
+            onBusyChange={setAssistantBusy} onApply={applyAssistantResult} onRestore={restoreSnapshot}
+            onSubmit={(instruction, history) => onAssistant(kind, {
+              instruction,
+              history,
+              draft,
+              world: worldPrompt,
+              characterProperties: isWorld ? undefined : profile,
+            })} />
+        </div>
+
+        <div className="mt-5 flex items-center justify-between gap-3">
+          {!isWorld && <button className="button" type="button" disabled={busy} onClick={() => setStep(1)}><ArrowLeft size={16} /> Back</button>}
+          <button type="button" className="button button-primary ml-auto" disabled={busy || !(isWorld ? worldPrompt : characterPrompt)} onClick={advance}>
             {isWorld ? "Next" : locked ? "Please wait…" : "Begin Story"} <ArrowRight size={16} />
           </button>
         </div>
@@ -120,7 +165,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onImp
           <span>Already have a campaign file?</span>
           <ImportSaveButton onImport={onImport} disabled={locked} />
         </div>
-      </form>
+      </div>
     </main>
   );
 }

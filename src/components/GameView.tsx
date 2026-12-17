@@ -10,7 +10,7 @@ import {
 } from "@/lib/storage";
 import { DEFAULT_MODEL_CONFIG, type CharacterSetupProperties, type ChatMessage, type GameSession } from "@/lib/types";
 import { ownedImageIds } from "@/lib/sessionImages";
-import { askGmChat, generateCharacterSuggestions, generateReferencePortrait, improveSetupPrompt, searchSetupReferences } from "@/lib/geminiClient";
+import { askGmChat, generateCharacterSuggestions, generateReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
 import { readPortraitUpload } from "./CharacterPortrait";
 import { EditTurnDialog, type TurnDraft } from "./EditTurnDialog";
 import { GmChatPanel } from "./GmChatPanel";
@@ -600,13 +600,12 @@ export default function GameView() {
           onGeneratePortrait={(world, visualAnchor) => generateReferencePortrait({
             apiKey: settings.apiKey, model: settings.models.imageModel, subject: { world, visualAnchor, role: "Player character" },
           })}
-          onImprove={(kind, draft, world, instruction, characterProperties) => improveSetupPrompt({
-            apiKey: settings.apiKey, model: settings.models.mechanicsModel, kind, draft, world, instruction, characterProperties,
+          onAssistant={(kind, input) => reviseSetupWithAssistant({
+            apiKey: settings.apiKey, model: settings.models.mechanicsModel, kind, ...input,
           })}
           onCharacterSuggestions={(worldPrompt, previousLabels) => generateCharacterSuggestions({
             apiKey: settings.apiKey, model: settings.models.mechanicsModel, worldPrompt, previousLabels,
-          })}
-          onSearch={(query) => searchSetupReferences({ apiKey: settings.apiKey, model: settings.models.mechanicsModel, query })} />
+          })} />
           : <MainMenu sessions={campaigns.sessions} locked={Boolean(operation)} onNew={newStory}
               onResume={changeSession} onDelete={removeSession} onImport={restoreSave} />}
       </> : <>

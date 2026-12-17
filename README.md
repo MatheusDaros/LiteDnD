@@ -1,6 +1,6 @@
 # LiteDnD
 
-LiteDnD is a text-first RPG powered by Google AI Studio. Describe your world and character in two prompts, then play by writing what you do. Campaign history and confirmed chapter summaries stay in this browser; there’s no character sheet or world database.
+LiteDnD is a text-first RPG powered by Google AI Studio. Describe your world and character yourself or iterate on them in a setup chat; the assistant edits the draft directly and uses Google Search only for outside references. Campaign history and confirmed chapter summaries stay in this browser; there’s no character sheet or world database.
 
 ## Run locally
 

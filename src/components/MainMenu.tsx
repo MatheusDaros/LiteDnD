@@ -1,0 +1,64 @@
+"use client";
+
+import { BookOpen, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import type { GameSession } from "@/lib/types";
+import { ImportSaveButton } from "./ImportSaveButton";
+
+export function MainMenu({ sessions, locked, onNew, onResume, onDelete, onImport }: {
+  sessions: GameSession[];
+  locked: boolean;
+  onNew: () => void;
+  onResume: (id: string) => void;
+  onDelete: (id: string) => void;
+  onImport: (file: File) => Promise<void>;
+}) {
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const campaigns = sessions.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+  return (
+    <main className="mx-auto w-full max-w-5xl px-5 pb-14 pt-10 sm:px-9 sm:pt-16">
+      <section className="rounded-2xl border border-amber-200/15 bg-gradient-to-br from-[#302317] to-[#1c1814] px-5 py-8 sm:px-10 sm:py-12">
+        <p className="eyebrow"><BookOpen size={15} aria-hidden="true" /> Main Menu</p>
+        <h1 className="mt-3 max-w-xl font-serif text-4xl leading-tight sm:text-6xl">A story of your own</h1>
+        <p className="mt-3 max-w-lg text-sm leading-relaxed text-stone-300 sm:text-base">Begin in a world of your making, or return to one you’ve already set in motion.</p>
+        <div className="mt-6 flex flex-wrap items-start gap-2">
+          <button type="button" className="button button-primary" disabled={locked} onClick={onNew}><Plus size={16} aria-hidden="true" /> New Story</button>
+          <ImportSaveButton disabled={locked} onImport={onImport} />
+        </div>
+      </section>
+      <section className="mt-8" aria-labelledby="saved-campaigns-title">
+        <h2 id="saved-campaigns-title" className="font-serif text-2xl">Saved Campaigns</h2>
+        <p className="mb-4 mt-1 text-sm text-stone-400">Stored in this browser. Export a save to keep a portable backup.</p>
+        {campaigns.length === 0 ? <p className="journal-card text-sm text-stone-400">No saved campaigns yet. Start a story or import a save.</p>
+          : <ul className="grid gap-3">
+            {campaigns.map((campaign) => {
+              const updated = new Date(campaign.updatedAt);
+              return <li key={campaign.id} className="journal-card">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1 basis-56">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <h3 className="font-serif text-xl [overflow-wrap:anywhere]">{campaign.title}</h3>
+                      <span className="chapter-badge">Chapter {campaign.chapters.length + 1}</span>
+                    </div>
+                    <p className="mt-1 text-sm text-stone-400">{campaign.turnCount} {campaign.turnCount === 1 ? "turn" : "turns"}
+                      {!Number.isNaN(updated.valueOf()) && <> · Updated <time dateTime={updated.toISOString()}>{updated.toLocaleDateString(undefined, { dateStyle: "medium" })}</time></>}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    <button type="button" className="button" disabled={locked} onClick={() => onResume(campaign.id)} aria-label={`Resume ${campaign.title}`}>Resume</button>
+                    <button type="button" className="icon-button text-stone-400" disabled={locked} onClick={() => setDeleteId(campaign.id)} aria-label={`Delete ${campaign.title}`}><Trash2 size={15} /></button>
+                  </div>
+                </div>
+                {deleteId === campaign.id && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-stone-800 pt-3">
+                  <p className="mr-1 text-sm text-stone-300">Delete this campaign and its local history?</p>
+                  <button type="button" className="button text-rose-300" disabled={locked} onClick={() => { onDelete(campaign.id); setDeleteId(null); }}>Delete campaign</button>
+                  <button type="button" className="button" onClick={() => setDeleteId(null)}>Cancel</button>
+                </div>}
+              </li>;
+            })}
+          </ul>}
+      </section>
+    </main>
+  );
+}

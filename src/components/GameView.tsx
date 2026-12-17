@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, BookOpen, ChevronDown, Download, Feather, ImagePlus, LoaderCircle, MessageSquare, Pencil, Settings } from "lucide-react";
+import { ArrowUp, BookOpen, ChevronDown, Download, Feather, ImagePlus, LoaderCircle, MessageSquare, MoreHorizontal, Pencil, Settings } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
@@ -13,6 +13,7 @@ import { askGmChat, generateSceneImage, improveSetupPrompt, searchSetupReference
 import { readPortraitUpload } from "./CharacterPortrait";
 import { EditTurnDialog, type TurnDraft } from "./EditTurnDialog";
 import { GmChatPanel } from "./GmChatPanel";
+import { MainMenu } from "./MainMenu";
 import { SettingsModal } from "./SettingsModal";
 import { SetupFlow } from "./SetupFlow";
 import { SideDrawer } from "./SideDrawer";
@@ -53,30 +54,67 @@ function GmMessage({ message, painting, imageError, onPaint, onEdit, locked }: {
   locked: boolean;
 }) {
   const image = useStoredImage(message.sceneImageId);
+  const [showPrompt, setShowPrompt] = useState(false);
+  const imageMenu = useRef<HTMLDetailsElement>(null);
+  const imageMenuButton = useRef<HTMLElement>(null);
+
+  function closeImageMenu() {
+    imageMenuButton.current?.focus();
+    if (imageMenu.current) imageMenu.current.open = false;
+  }
 
   return (
-    <article className={image ? "grid min-w-0 gap-y-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-8" : "min-w-0"}>
-      <div className="max-w-2xl"><Prose text={message.prose} /></div>
-      <div className={image ? "min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1" : "mt-3"}>
-        {image && <Image src={image} width={1280} height={720} unoptimized
-          className="h-auto max-h-[32rem] w-full rounded-xl border border-stone-800 bg-stone-950/50 object-contain"
-          alt="Illustration of the current scene" />}
-        <div className={`flex flex-wrap items-start gap-x-4 gap-y-2 text-xs text-stone-400 ${image ? "mt-2" : ""}`}>
-          <button className="subtle-button" type="button" onClick={onPaint} disabled={painting || locked}>
-            {painting ? <LoaderCircle className="motion-safe:animate-spin" size={14} /> : <ImagePlus size={14} aria-hidden="true" />}
-            {painting ? "Painting scene…" : image ? "Repaint" : "Paint"}
-          </button>
-          {message.scenePrompt && <details className="disclosure min-w-0">
-            <summary>Visual prompt <ChevronDown size={13} aria-hidden="true" /></summary>
-            <p className="mt-2 whitespace-pre-wrap">{message.scenePrompt}</p>
-          </details>}
-          {imageError && <span role="status" className="text-stone-300">{imageError}</span>}
-          {onEdit && <button className="subtle-button text-amber-300!" type="button" onClick={onEdit} disabled={locked}>
-            <Pencil size={14} aria-hidden="true" /> Edit turn
-          </button>}
-        </div>
+    <article className={image ? "min-w-0 max-w-[76rem]" : "min-w-0 max-w-2xl"}>
+      <div className="flex flex-col md:flow-root">
+        {image && <figure className="order-last mt-4 w-fit max-w-full md:float-right md:mb-5 md:ml-8 md:mt-0 md:max-w-[44%]">
+          <div className="relative w-fit max-w-full">
+            <Image src={image} width={1280} height={720} unoptimized
+              className="block h-auto max-h-[540px] w-auto max-w-full rounded-xl"
+              alt="Illustration of the current scene" />
+            <details ref={imageMenu} className="absolute right-2 top-2 z-10"
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+              }} onKeyDown={(event) => {
+                if (event.key === "Escape" && event.currentTarget.open) {
+                  event.preventDefault();
+                  closeImageMenu();
+                }
+              }}>
+              <summary ref={imageMenuButton} aria-label="Scene image options"
+                className="flex cursor-pointer list-none items-center rounded-lg border border-white/15 bg-zinc-950/65 p-1.5 text-zinc-200 backdrop-blur-sm hover:bg-zinc-950/90 [&::-webkit-details-marker]:hidden">
+                <MoreHorizontal size={18} aria-hidden="true" />
+              </summary>
+              <div className="absolute right-0 top-full mt-1.5 grid min-w-44 rounded-lg border border-stone-700 bg-stone-950 p-1 text-sm shadow-xl">
+                <button type="button" className="rounded-md px-2.5 py-2 text-left hover:bg-stone-800 disabled:opacity-50" disabled={painting || locked}
+                  onClick={() => { closeImageMenu(); onPaint(); }}>Repaint scene</button>
+                {message.scenePrompt && <button type="button" className="rounded-md px-2.5 py-2 text-left hover:bg-stone-800"
+                  onClick={() => { closeImageMenu(); setShowPrompt(!showPrompt); }}>
+                  {showPrompt ? "Hide visual prompt" : "View visual prompt"}
+                </button>}
+              </div>
+            </details>
+          </div>
+        </figure>}
+        <Prose text={message.prose} />
       </div>
-      {message.gmTick && <div className={image ? "min-w-0 lg:col-start-1 lg:row-start-2" : "mt-4"}><TurnDetails tick={message.gmTick} /></div>}
+      {painting || !image || imageError || onEdit ? <div className="mt-3 flex flex-wrap items-start gap-x-4 gap-y-2 text-xs text-stone-400">
+        {painting ? <span role="status" className="subtle-button"><LoaderCircle className="motion-safe:animate-spin" size={14} /> Painting scene…</span>
+          : !image && <button className="subtle-button" type="button" onClick={onPaint} disabled={locked}>
+            <ImagePlus size={14} aria-hidden="true" /> Paint
+          </button>}
+        {imageError && <span role="status" className="text-stone-300">{imageError}</span>}
+        {onEdit && <button className="subtle-button text-amber-300!" type="button" onClick={onEdit} disabled={locked}>
+          <Pencil size={14} aria-hidden="true" /> Edit turn
+        </button>}
+      </div> : null}
+      {showPrompt && message.scenePrompt && <section className="journal-card mt-4 max-w-2xl" aria-label="Visual prompt">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="eyebrow">Visual prompt</h3>
+          <button type="button" className="subtle-button text-xs" onClick={() => { setShowPrompt(false); imageMenuButton.current?.focus(); }}>Close</button>
+        </div>
+        <p className="mt-2 whitespace-pre-wrap text-sm text-stone-300 [overflow-wrap:anywhere]">{message.scenePrompt}</p>
+      </section>}
+      {message.gmTick && <div className="mt-4 max-w-2xl"><TurnDetails tick={message.gmTick} /></div>}
     </article>
   );
 }
@@ -85,6 +123,8 @@ export default function GameView() {
   const [campaigns, setCampaigns] = useState(readCampaigns);
   const [settings, setSettings] = useState(readSettings);
   const [showSettings, setShowSettings] = useState(false);
+  const [showSetup, setShowSetup] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(true);
   const [showJournal, setShowJournal] = useState(false);
   const [showGmChat, setShowGmChat] = useState(false);
   const [gmModeId, setGmModeId] = useState<string | null>(null);
@@ -141,6 +181,8 @@ export default function GameView() {
     campaignsRef.current = next;
     atBottom.current = true;
     setCampaigns(next);
+    setShowSetup(false);
+    setActionsOpen(true);
     setInput("");
     setNotice("");
     setShowJournal(false);
@@ -201,6 +243,8 @@ export default function GameView() {
       campaignsRef.current = next;
       atBottom.current = true;
       setCampaigns(next);
+      setShowSetup(false);
+      setActionsOpen(true);
       setInput("");
       setShowJournal(false);
       setGmModeId(null);
@@ -280,6 +324,16 @@ export default function GameView() {
     } catch {
       setShowJournal(false);
       showError("The current campaign could not be changed in this browser.");
+    }
+  }
+
+  function newStory() {
+    if (busy.current || campaignsRef.current.unavailable) return;
+    try {
+      selectSession(null);
+      setShowSetup(true);
+    } catch {
+      showError("The new story could not be opened in this browser.");
     }
   }
 
@@ -421,6 +475,7 @@ export default function GameView() {
       update(session.id)((current) => ({
         ...current, pendingCompression: wanted ? compressionProposal(current, "End Chapter requested") : null,
       }));
+      if (wanted) setActionsOpen(true);
       setNotice("");
     } catch {
       showError("The chapter request could not be saved.");
@@ -468,8 +523,12 @@ export default function GameView() {
       <header className="top-bar">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
-            <span className="brand-mark"><Feather size={18} aria-hidden="true" /></span>
-            <span className="font-serif text-xl font-semibold tracking-tight sm:text-2xl">LiteDnD</span>
+            <button type="button" className="flex items-center gap-3 rounded-sm text-left disabled:cursor-default"
+              aria-label={session || showSetup ? "LiteDnD — Main Menu" : undefined} disabled={Boolean(operation) || (!session && !showSetup)}
+              onClick={() => changeSession(null)}>
+              <span className="brand-mark"><Feather size={18} aria-hidden="true" /></span>
+              <span className="font-serif text-xl font-semibold tracking-tight sm:text-2xl">LiteDnD</span>
+            </button>
             {session && <span className="chapter-badge max-[420px]:hidden">Chapter {chapter}</span>}
           </div>
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -483,9 +542,10 @@ export default function GameView() {
             </>}
             {session && <button type="button" className="button" onClick={() => setCompression(true)}
               disabled={blocked || !session.activeMessages.length}>End Chapter</button>}
-            <button type="button" className="button" onClick={() => setShowJournal(true)} aria-label="Open story journal">
+            {(session || showSetup) && <button type="button" className="button" disabled={Boolean(operation)} onClick={() => changeSession(null)}>Main Menu</button>}
+            {session && <button type="button" className="button" onClick={() => setShowJournal(true)} aria-label="Open story journal">
               <BookOpen size={16} /><span className="hidden sm:inline">Journal</span>
-            </button>
+            </button>}
             <button type="button" className="button" onClick={() => setShowSettings(true)} aria-label="Settings">
               <Settings size={16} /><span className="hidden sm:inline">Settings</span>
             </button>
@@ -497,15 +557,17 @@ export default function GameView() {
         Saved campaigns could not be read. Check this browser’s storage before starting another story.
       </main> : !session ? <>
         {notice && <p role="alert" className="mx-auto mt-5 px-5 text-sm text-rose-300">{notice}</p>}
-        <SetupFlow hasKey={Boolean(settings.apiKey)} onSettings={() => setShowSettings(true)} onBegin={begin} onImport={restoreSave}
+        {showSetup ? <SetupFlow hasKey={Boolean(settings.apiKey)} onSettings={() => setShowSettings(true)} onBegin={begin} onImport={restoreSave}
           onImprove={(kind, draft, world) => improveSetupPrompt({ apiKey: settings.apiKey, model: settings.models.mechanicsModel, kind, draft, world })}
           onSearch={(query) => searchSetupReferences({ apiKey: settings.apiKey, model: settings.models.mechanicsModel, query })} />
+          : <MainMenu sessions={campaigns.sessions} locked={Boolean(operation)} onNew={newStory}
+              onResume={changeSession} onDelete={removeSession} onImport={restoreSave} />}
       </> : <>
         <main ref={thread} className="story-thread" aria-label="Story" onScroll={(event) => {
           const el = event.currentTarget;
           atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}>
-          <div className={`mx-auto w-full max-w-3xl space-y-7 px-5 pb-10 pt-8 sm:px-9 ${illustrated ? "lg:max-w-[96rem]" : "sm:pt-12"}`}>
+          <div className={`mx-auto w-full max-w-3xl space-y-7 px-5 pb-10 pt-8 sm:px-9 ${illustrated ? "md:max-w-[82rem]" : "sm:pt-12"}`}>
             <div className="max-w-2xl border-b border-stone-800 pb-4">
               <p className="eyebrow">Chapter {chapter}</p>
               <h1 className="mt-2 break-words font-serif text-3xl sm:text-4xl">{session.title}</h1>
@@ -531,8 +593,17 @@ export default function GameView() {
         </main>
 
         <footer className="composer">
-          <div className="mx-auto max-w-3xl px-5 pb-4 pt-3 sm:px-9">
+          <div className="mx-auto max-w-3xl px-5 sm:px-9">
+            <div className="flex justify-center py-2">
+              <button type="button" className="button rounded-full!" aria-expanded={actionsOpen} aria-controls="action-drawer"
+                onClick={() => setActionsOpen(!actionsOpen)}>
+                <ChevronDown className={actionsOpen ? "" : "rotate-180"} size={15} aria-hidden="true" />
+                {actionsOpen ? "Hide actions" : "Take action"}
+                {!actionsOpen && session.pendingCompression && <span className="text-xs text-amber-200">· Chapter decision</span>}
+              </button>
+            </div>
             {notice && <p role="status" className="mb-3 text-sm text-rose-300">{notice}</p>}
+            <div id="action-drawer" className="max-h-[48dvh] overflow-y-auto pb-4" hidden={!actionsOpen}>
             {session.pendingCompression && <section className="compression-banner mb-3" aria-label="Chapter compression">
               <p className="text-sm"><strong>{session.pendingCompression.reason}</strong> — Compress Chapter {chapter} into permanent memory?</p>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -562,12 +633,13 @@ export default function GameView() {
                 </button>
               </div>
             </form>
+            </div>
           </div>
         </footer>
       </>}
 
       {showJournal && <SideDrawer session={session} sessions={campaigns.sessions} locked={Boolean(operation) || campaigns.unavailable}
-        onClose={() => setShowJournal(false)} onSelect={changeSession} onNew={() => changeSession(null)} onDelete={removeSession} onImport={restoreSave} savePortrait={savePortrait} />}
+        onClose={() => setShowJournal(false)} onSelect={changeSession} onNew={newStory} onDelete={removeSession} onImport={restoreSave} savePortrait={savePortrait} />}
       {session && showGmChat && <GmChatPanel key={session.id} session={session} hasKey={Boolean(settings.apiKey)}
         onClose={() => setShowGmChat(false)} onAsk={sendGmQuestion} onTweak={changeNarrationTweak} />}
       {gmMode && latestGm && editTurnId === latestGm.id && <EditTurnDialog key={latestGm.id} message={latestGm}

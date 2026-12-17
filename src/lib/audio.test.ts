@@ -30,11 +30,13 @@ describe("speech scripts", () => {
 
   it("accepts exact coverage despite whitespace differences and rejects omitted prose", () => {
     const prose = "Rain hits the windows.\n\n\"We should leave,\" Piers says.";
-    expect(scriptCoversProse(prose, [
+    const script = [
       { speaker: "Narrator", text: "Rain hits the windows.", style: "calm" },
       { speaker: "Piers", text: "\"We should leave,\"", style: "nervous" },
       { speaker: "Narrator", text: "Piers says.", style: "calm" },
-    ])).toBe(true);
+    ];
+    expect(scriptCoversProse(prose, script)).toBe(true);
+    expect(scriptCoversProse("Rain hits the windows.\"We should leave,\"Piers says.", script)).toBe(true);
     expect(scriptCoversProse(prose, [segments[0]])).toBe(false);
   });
 });

@@ -60,11 +60,11 @@ export function chunkSpeechSegments(segments: readonly SpeechSegment[]): SpeechS
 }
 
 function performanceText(text: string): string {
-  return text.normalize("NFC").replace(/\s+/g, " ").trim();
+  return text.normalize("NFC").replace(/\s+/g, "");
 }
 
 export function scriptCoversProse(prose: string, segments: readonly SpeechSegment[]): boolean {
-  return performanceText(segments.map(({ text }) => text).join(" ")) === performanceText(prose);
+  return performanceText(segments.map(({ text }) => text).join("")) === performanceText(prose);
 }
 
 export function musicMoodForGmTick(gmTick: string | undefined): MusicMood {

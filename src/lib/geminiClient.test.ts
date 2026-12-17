@@ -8,6 +8,7 @@ import {
   extractCharacterFacts,
   generateCharacterSuggestions,
   generateSceneImage,
+  reviseReferencePortrait,
   reviseSetupWithAssistant,
   streamNarration,
 } from "./geminiClient";
@@ -373,6 +374,32 @@ describe("mechanics and scene direction", () => {
     expect(sent.contents).toContain("Ochre coat");
     expect(sent.contents).not.toContain("The map is missing");
     await expect(directSceneImagePrompt(request)).rejects.toThrow("no primary image prompt");
+  });
+});
+
+describe("reviseReferencePortrait", () => {
+  const portrait = "data:image/png;base64,AA==";
+  const request = {
+    apiKey,
+    model: DEFAULT_MODEL_CONFIG.imageModel,
+    portrait,
+    instruction: " make her cloak dark red ",
+    subject: { world: "A coastal city", visualAnchor: "Ochre coat", role: "Player character" },
+  };
+
+  it("uses the current portrait as a visual reference for the requested change", async () => {
+    sdk.interact.mockResolvedValue({ output_image: { mime_type: "image/webp", data: "AQ==" } });
+    await expect(reviseReferencePortrait(request)).resolves.toBe("data:image/webp;base64,AQ==");
+    const sent = sdk.interact.mock.calls[0][0];
+    expect(sent.input[0].text).toContain("Edit the provided character reference portrait");
+    expect(sent.input[0].text).toContain('"make her cloak dark red"');
+    expect(sent.input[0].text).toContain("Ochre coat");
+    expect(sent.input[1]).toEqual({ type: "image", mime_type: "image/png", data: "AA==" });
+  });
+
+  it("rejects a blank change before any image call", async () => {
+    await expect(reviseReferencePortrait({ ...request, instruction: " " })).rejects.toThrow("Describe the portrait change");
+    expect(sdk.interact).not.toHaveBeenCalled();
   });
 });
 

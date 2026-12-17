@@ -23,12 +23,13 @@ const characterFields = [
   ["weight", "Weight", "160 lb / 73 kg"],
 ] as const;
 
-export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAssistant, onGeneratePortrait, onCharacterSuggestions, onAssessWorldFit }: {
+export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAssistant, onGeneratePortrait, onTweakPortrait, onCharacterSuggestions, onAssessWorldFit }: {
   hasKey: boolean;
   locked: boolean;
   onSettings: () => void;
   onBegin: (worldPrompt: string, characterPrompt: string, properties: CharacterSetupProperties, portrait: string | undefined, worldFitNote?: string) => Promise<void>;
   onGeneratePortrait: (worldPrompt: string, characterPrompt: string) => Promise<string>;
+  onTweakPortrait: (worldPrompt: string, characterPrompt: string, portrait: string, instruction: string) => Promise<string>;
   onImport: (file: File) => Promise<void>;
   onAssistant: (kind: SetupPromptKind, input: {
     instruction: string;
@@ -192,6 +193,11 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
               onGenerate={async () => {
                 if (!hasKey) { onSettings(); return; }
                 return onGeneratePortrait(world.trim(), characterPrompt);
+              }}
+              onTweak={async (instruction) => {
+                if (!hasKey) { onSettings(); return; }
+                if (!portrait) return;
+                return onTweakPortrait(world.trim(), characterPrompt, portrait, instruction);
               }} />}
           </section>
 

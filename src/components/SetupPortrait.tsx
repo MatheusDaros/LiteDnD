@@ -2,18 +2,20 @@
 
 import { ImagePlus, Upload, UserRound } from "lucide-react";
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { readPortraitUpload } from "./CharacterPortrait";
 
-export function SetupPortrait({ portrait, onChange, onGenerate, canGenerate, locked }: {
+export function SetupPortrait({ portrait, onChange, onGenerate, onTweak, canGenerate, locked }: {
   portrait?: string;
   onChange: (portrait?: string) => void;
   onGenerate: () => Promise<string | undefined>;
+  onTweak: (instruction: string) => Promise<string | undefined>;
   canGenerate: boolean;
   locked: boolean;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
-  const [pending, setPending] = useState<"upload" | "generate" | null>(null);
+  const [pending, setPending] = useState<"upload" | "generate" | "tweak" | null>(null);
+  const [tweak, setTweak] = useState("");
   const [error, setError] = useState("");
 
   async function prepare(file?: File) {
@@ -22,9 +24,31 @@ export function SetupPortrait({ portrait, onChange, onGenerate, canGenerate, loc
     setError("");
     try {
       const image = await (file ? readPortraitUpload(file) : onGenerate());
-      if (image && fileInput.current) onChange(image);
+      if (image && fileInput.current) {
+        onChange(image);
+        setTweak("");
+      }
     } catch (failure) {
       setError(file && failure instanceof Error ? failure.message : "Could not generate a portrait. Check your image model or upload one instead.");
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function revisePortrait(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const instruction = tweak.trim();
+    if (!instruction || !portrait || pending || locked) return;
+    setPending("tweak");
+    setError("");
+    try {
+      const image = await onTweak(instruction);
+      if (image) {
+        onChange(image);
+        setTweak("");
+      }
+    } catch {
+      setError("Could not tweak the portrait. Check your image model or try a simpler change.");
     } finally {
       setPending(null);
     }
@@ -49,13 +73,19 @@ export function SetupPortrait({ portrait, onChange, onGenerate, canGenerate, loc
           {portrait && <button type="button" className="subtle-button px-2 text-xs" disabled={locked || Boolean(pending)}
             onClick={() => { onChange(undefined); setError(""); }}>Remove</button>}
         </div>
+        {portrait && <form className="mt-2 flex items-center gap-1.5" onSubmit={(event) => void revisePortrait(event)}>
+          <label htmlFor="portrait-tweak" className="sr-only">Portrait tweak</label>
+          <input id="portrait-tweak" className="field min-w-0 flex-1 px-2! py-1.5! text-xs!" value={tweak} disabled={locked || Boolean(pending)}
+            placeholder="Make the cloak darker…" onChange={(event) => setTweak(event.target.value)} />
+          <button type="submit" className="button shrink-0 px-2! py-1.5! text-xs!" disabled={!tweak.trim() || locked || Boolean(pending)}>Tweak portrait</button>
+        </form>}
         <input ref={fileInput} className="hidden" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Upload character portrait"
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = "";
             if (file) void prepare(file);
           }} />
-        {pending && <p role="status" className="mt-2 text-xs text-stone-400">{pending === "upload" ? "Preparing image…" : "Generating portrait…"}</p>}
+        {pending && <p role="status" className="mt-2 text-xs text-stone-400">{pending === "upload" ? "Preparing image…" : pending === "tweak" ? "Tweaking portrait…" : "Generating portrait…"}</p>}
         {error && <p role="alert" className="mt-2 text-xs text-rose-300">{error}</p>}
       </div>
     </section>

@@ -506,6 +506,24 @@ export function generateReferencePortrait({ apiKey, model, subject }: ModelReque
   });
 }
 
+export async function reviseReferencePortrait({ apiKey, model, portrait, instruction, subject }: ModelRequest & {
+  portrait: string;
+  instruction: string;
+  subject: { name?: string; role?: string; visualAnchor?: string; world?: string; scene?: string };
+}): Promise<string> {
+  const change = instruction.trim();
+  if (!change) throw new Error("Describe the portrait change first.");
+  if (!portrait.trim()) throw new Error("Generate or upload a portrait first.");
+  return generateSceneImage({
+    apiKey, model, referenceImages: [portrait],
+    primaryPrompt: [
+      "Edit the provided character reference portrait. Preserve the same character identity, framing, art style, neutral light, simple background, and head-and-shoulders composition unless the requested change explicitly requires otherwise.",
+      "Apply this requested visual change only: " + JSON.stringify(change),
+      "Do not add labels, other subjects, or text. Character and context: " + JSON.stringify(subject),
+    ].join(" "),
+  });
+}
+
 export async function compressChapter(request: SessionRequest): Promise<{ title: string; summary: string }> {
   if (request.session.activeMessages.length === 0) throw new Error("Cannot compress an empty chapter.");
   const result = await generateJson(request, buildChapterCompressionPrompt(request.session), {

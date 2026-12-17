@@ -77,7 +77,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
   const fitKeyRef = useRef("");
   const fitInflight = useRef<{ key: string; promise: Promise<CharacterWorldFitAssessment | undefined> } | undefined>(undefined);
   const autoFitKeys = useRef(new Set<string>());
-  const measurementCanonicals = useRef<MeasurementCanonicals>({ height: undefined, weight: undefined });
+  const [measurementCanonicals, setMeasurementCanonicals] = useState<MeasurementCanonicals>({ height: undefined, weight: undefined });
   const isWorld = step === 1;
   const kind = isWorld ? "world" : "character";
   const draft = isWorld ? world : character;
@@ -100,7 +100,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
   for (const key of ["height", "weight"] as const) {
     const value = physicalProperties[key];
     if (!value) continue;
-    const canonical = measurementCanonicals.current[key];
+    const canonical = measurementCanonicals[key];
     fitProperties[key] = canonical === undefined
       ? canonicalMeasurementKey(key, value, measurementSystems[key])
       : canonicalNumericMeasurementKey(key, canonical);
@@ -212,15 +212,15 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
   function convertStoredMeasurement(kind: MeasurementKind, value: string, fromSystem: MeasurementSystem, toSystem: MeasurementSystem): string {
     const trimmed = value.trim();
     if (!trimmed || fromSystem === toSystem) return value;
-    let canonical = measurementCanonicals.current[kind];
+    let canonical = measurementCanonicals[kind];
     if (canonical === undefined) canonical = parseMeasurement(kind, trimmed, fromSystem);
     if (canonical === undefined) return value;
-    measurementCanonicals.current[kind] = canonical;
+    setMeasurementCanonicals((current) => ({ ...current, [kind]: canonical }));
     return formatMeasurement(kind, canonical, toSystem);
   }
 
   function updateMeasurementValue(kind: MeasurementKind, value: string) {
-    measurementCanonicals.current[kind] = parseMeasurement(kind, value, measurementSystems[kind]);
+    setMeasurementCanonicals((current) => ({ ...current, [kind]: parseMeasurement(kind, value, measurementSystems[kind]) }));
     setProperties({ ...properties, [kind]: value });
   }
 
@@ -230,9 +230,10 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
     setMeasurementSystems((current) => ({ ...current, [kind]: system }));
     const value = properties[kind];
     if (value?.trim()) {
-      setProperties((current) => ({ ...current, [kind]: convertStoredMeasurement(kind, value, currentSystem, system) }));
+      const converted = convertStoredMeasurement(kind, value, currentSystem, system);
+      setProperties((current) => ({ ...current, [kind]: converted }));
     } else {
-      measurementCanonicals.current[kind] = undefined;
+      setMeasurementCanonicals((current) => ({ ...current, [kind]: undefined }));
     }
   }
 
@@ -240,9 +241,13 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
     if (result.draftChanged) setDraft(result.draft);
     if (!isWorld && result.characterProperties) {
       const updates = normalizeAssistantProperties(result.characterProperties, measurementSystems);
-      for (const kind of ["height", "weight"] as const) {
-        if (updates[kind] !== undefined) measurementCanonicals.current[kind] = parseMeasurement(kind, updates[kind], measurementSystems[kind]);
-      }
+      setMeasurementCanonicals((current) => {
+        const next = { ...current };
+        for (const kind of ["height", "weight"] as const) {
+          if (updates[kind] !== undefined) next[kind] = parseMeasurement(kind, updates[kind], measurementSystems[kind]);
+        }
+        return next;
+      });
       setProperties((current) => ({ ...current, ...updates }));
     }
   }
@@ -250,9 +255,10 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
   function restoreSnapshot(snapshot: SetupSnapshot) {
     setDraft(snapshot.draft);
     if (!isWorld) {
-      for (const key of ["height", "weight"] as const) {
-        measurementCanonicals.current[key] = parseMeasurement(key, snapshot.properties[key] ?? "", measurementSystems[key]);
-      }
+      setMeasurementCanonicals({
+        height: parseMeasurement("height", snapshot.properties.height ?? "", measurementSystems.height),
+        weight: parseMeasurement("weight", snapshot.properties.weight ?? "", measurementSystems.weight),
+      });
       setProperties(snapshot.properties);
     }
   }

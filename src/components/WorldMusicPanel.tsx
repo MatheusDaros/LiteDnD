@@ -84,12 +84,21 @@ export function WorldMusicPanel({ session, open, generating, error, musicModel, 
     }
     setPlaybackError("");
     let source = sources.current.get(selectedTheme.assetId);
+    let storageFailed = false;
     if (!source) {
-      source = await loadAudioAsset(selectedTheme.assetId).catch(() => null) ?? undefined;
+      try {
+        source = await loadAudioAsset(selectedTheme.assetId) ?? undefined;
+      } catch {
+        storageFailed = true;
+      }
       if (source) {
         sources.current.set(selectedTheme.assetId, source);
         setReady((current) => ({ ...current, [selectedTheme.assetId]: true }));
       }
+    }
+    if (storageFailed) {
+      setPlaybackError("Saved music could not be loaded from browser storage. Try again.");
+      return;
     }
     if (!source) {
       setPlaybackError("This theme audio was missing in browser storage. You can generate it again.");

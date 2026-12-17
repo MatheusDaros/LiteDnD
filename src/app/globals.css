@@ -126,8 +126,9 @@ body {
 }
 
 .button:disabled, .icon-button:disabled, .vector:disabled, .subtle-button:disabled {
-  opacity: 0.5;
-  cursor: default;
+  opacity: 0.45;
+  filter: saturate(0.55);
+  cursor: not-allowed;
 }
 
 .field {

@@ -167,12 +167,13 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
                   onChange={(event) => setProperties({ ...properties, [key]: event.target.value })} />}
               </label>)}
             </div>}
-            {!isWorld && !properties.gender && <p className="text-xs text-stone-500">Choose Male, Female, or None to continue. None is for beings without a biological gender.</p>}
+            {!isWorld && !properties.gender && <p className="text-xs text-stone-500">None is for beings without a biological gender.</p>}
             {!isWorld && fitWarning && <div role="alert" className="rounded-lg border border-amber-400/35 bg-amber-950/25 px-3 py-2 text-sm text-amber-100">
               <p className="font-medium">World-fit warning</p>
               <p className="mt-1 leading-relaxed">{fitWarning.warning}</p>
               <p className="mt-1 leading-relaxed text-amber-200/90">Possible consequences: {fitWarning.consequences}</p>
               <p className="mt-1 text-xs text-amber-100/70">You can still proceed; the world may treat this as unnatural.</p>
+              <button type="button" className="button button-primary mt-3 px-3 py-1.5 text-sm" disabled={busy} onClick={() => void advance()}>Proceed Anyway <ArrowRight size={14} /></button>
             </div>}
             {!isWorld && fitCheckFailed && <p role="alert" className="rounded-lg border border-stone-700 px-3 py-2 text-sm text-stone-300">The world-fit check could not complete. You can still proceed without it.</p>}
             <div className="flex flex-wrap items-end justify-between gap-2">
@@ -207,6 +208,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
 
         <div className="mt-5 flex items-center justify-between gap-3">
           {!isWorld && <button className="button" type="button" disabled={busy} onClick={() => setStep(1)}><ArrowLeft size={16} /> Back</button>}
+          {missingRequiredGender && <span className="ml-auto text-sm text-stone-400">Choose a gender to continue.</span>}
           <button type="button" className="button button-primary ml-auto" disabled={busy || !canAdvance} onClick={() => void advance()}>
             {isWorld ? "Next" : checkingFit ? "Checking world fit…" : fitWarning ? "Proceed Anyway" : locked ? "Please wait…" : "Begin Story"} <ArrowRight size={16} />
           </button>

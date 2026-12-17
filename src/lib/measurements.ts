@@ -132,10 +132,11 @@ function formatAmount(value: number): string {
 export function formatMeasurement(kind: MeasurementKind, canonicalValue: number, system: MeasurementSystem): string {
   if (kind === "height") {
     if (system === "metric") return `${formatAmount(canonicalValue)} cm`;
-    const totalInches = Math.max(0, Math.round(canonicalValue / 2.54));
-    const feet = Math.floor(totalInches / 12);
-    const inches = totalInches % 12;
-    return inches ? `${feet} ft ${inches} in` : `${feet} ft`;
+    const totalTenthInches = Math.max(0, Math.round((canonicalValue / 2.54) * 10));
+    const feet = Math.floor(totalTenthInches / 120);
+    const inchTenths = totalTenthInches % 120;
+    if (!feet) return `${formatAmount(inchTenths / 10)} in`;
+    return inchTenths ? `${feet} ft ${formatAmount(inchTenths / 10)} in` : `${feet} ft`;
   }
   if (system === "metric") return `${formatAmount(canonicalValue)} kg`;
   return `${formatAmount(canonicalValue / 0.45359237)} lb`;

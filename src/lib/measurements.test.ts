@@ -19,7 +19,7 @@ describe("measurement units", () => {
   });
 
   it("converts measurements between metric and imperial display units", () => {
-    expect(convertMeasurementValue("height", "178 cm", "metric", "imperial")).toBe("5 ft 10 in");
+    expect(convertMeasurementValue("height", "178 cm", "metric", "imperial")).toBe("5 ft 10.1 in");
     expect(convertMeasurementValue("height", "5 ft 10 in", "imperial", "metric")).toBe("177.8 cm");
     expect(convertMeasurementValue("weight", "73 kg", "metric", "imperial")).toBe("160.9 lb");
     expect(convertMeasurementValue("weight", "160 lb", "imperial", "metric")).toBe("72.6 kg");
@@ -43,6 +43,7 @@ describe("measurement units", () => {
     expect(parseMeasurement("height", "3/4 in", "imperial")).toBeCloseTo(1.905);
     expect(parseMeasurement("height", "5 ft 3/4 in", "imperial")).toBeCloseTo(154.305);
     expect(convertMeasurementValue("height", "3/4 in", "imperial", "metric")).toBe("1.9 cm");
+    expect(convertMeasurementValue("height", "1 cm", "metric", "imperial")).toBe("0.4 in");
     expect(parseMeasurement("height", "5 ft 3/4 in / 178 cm", "imperial")).toBeCloseTo(154.305);
   });
 

@@ -15,7 +15,7 @@ import type {
   SetupAssistantResult,
   SetupPromptKind,
 } from "@/lib/geminiClient";
-import { canonicalMeasurementKey, convertMeasurementValue, normalizeMeasurementValue, type MeasurementKind, type MeasurementSystem } from "@/lib/measurements";
+import { canonicalMeasurementKey, formatMeasurement, normalizeMeasurementValue, parseMeasurement, type MeasurementKind, type MeasurementSystem } from "@/lib/measurements";
 import { CHARACTER_GENDERS, type CharacterSetupProperties } from "@/lib/types";
 
 const characterFields = [
@@ -34,6 +34,12 @@ function normalizeAssistantProperties(properties: CharacterSetupProperties, syst
   }
   return normalized;
 }
+
+type MeasurementConversionCache = Partial<Record<MeasurementKind, {
+  system: MeasurementSystem;
+  value: string;
+  canonical: number;
+}>>;
 
 export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAssistant, onGeneratePortrait, onTweakPortrait, onCharacterSuggestions, onAssessWorldFit }: {
   hasKey: boolean;
@@ -75,6 +81,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
   const fitKeyRef = useRef("");
   const fitInflight = useRef<{ key: string; promise: Promise<CharacterWorldFitAssessment | undefined> } | undefined>(undefined);
   const autoFitKeys = useRef(new Set<string>());
+  const measurementConversions = useRef<MeasurementConversionCache>({});
   const isWorld = step === 1;
   const kind = isWorld ? "world" : "character";
   const draft = isWorld ? world : character;
@@ -202,13 +209,36 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
     }
   }
 
+  function convertStoredMeasurement(kind: MeasurementKind, value: string, fromSystem: MeasurementSystem, toSystem: MeasurementSystem): string {
+    const trimmed = value.trim();
+    if (!trimmed || fromSystem === toSystem) return value;
+    const cached = measurementConversions.current[kind];
+    const canonical = cached?.system === fromSystem && cached.value === trimmed
+      ? cached.canonical
+      : parseMeasurement(kind, trimmed, fromSystem);
+    if (canonical === undefined) {
+      delete measurementConversions.current[kind];
+      return value;
+    }
+    const converted = formatMeasurement(kind, canonical, toSystem);
+    measurementConversions.current[kind] = { system: toSystem, value: converted, canonical };
+    return converted;
+  }
+
+  function updateMeasurementValue(kind: MeasurementKind, value: string) {
+    delete measurementConversions.current[kind];
+    setProperties({ ...properties, [kind]: value });
+  }
+
   function updateMeasurementSystem(kind: MeasurementKind, system: MeasurementSystem) {
     const currentSystem = measurementSystems[kind];
     if (currentSystem === system) return;
     setMeasurementSystems((current) => ({ ...current, [kind]: system }));
     const value = properties[kind];
     if (value?.trim()) {
-      setProperties((current) => ({ ...current, [kind]: convertMeasurementValue(kind, value, currentSystem, system) }));
+      setProperties((current) => ({ ...current, [kind]: convertStoredMeasurement(kind, value, currentSystem, system) }));
+    } else {
+      delete measurementConversions.current[kind];
     }
   }
 
@@ -216,13 +246,20 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
     if (result.draftChanged) setDraft(result.draft);
     if (!isWorld && result.characterProperties) {
       const updates = normalizeAssistantProperties(result.characterProperties, measurementSystems);
+      for (const kind of ["height", "weight"] as const) {
+        if (updates[kind] !== undefined) delete measurementConversions.current[kind];
+      }
       setProperties((current) => ({ ...current, ...updates }));
     }
   }
 
   function restoreSnapshot(snapshot: SetupSnapshot) {
     setDraft(snapshot.draft);
-    if (!isWorld) setProperties(snapshot.properties);
+    if (!isWorld) {
+      delete measurementConversions.current.height;
+      delete measurementConversions.current.weight;
+      setProperties(snapshot.properties);
+    }
   }
 
   return (
@@ -250,7 +287,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
                   return <div key={key} className={`space-y-1 text-sm font-medium text-stone-300 ${fieldClass}`}>
                     <span className="block">{label}</span>
                     <MeasurementInput kind={key} label={label} value={properties[key] ?? ""} system={measurementSystems[key]} disabled={busy}
-                      onValueChange={(value) => setProperties({ ...properties, [key]: value })}
+                      onValueChange={(value) => updateMeasurementValue(key, value)}
                       onSystemChange={(system) => updateMeasurementSystem(key, system)} />
                   </div>;
                 }

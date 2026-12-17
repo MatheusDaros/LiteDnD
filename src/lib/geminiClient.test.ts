@@ -135,6 +135,15 @@ it("edits simple setup changes directly and synchronizes explicit character prop
   });
 });
 
+it("preserves explicit empty character properties so requested fields can be cleared", async () => {
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":""}' })
+    .mockResolvedValueOnce({ text: '{"reply":"Removed his age.","draft":"A cautious courier of unstated age.","draftChanged":true,"characterProperties":{"age":"  "}}' });
+  await expect(reviseSetupWithAssistant({
+    apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "character",
+    draft: "A cautious courier.", instruction: "Remove his age", characterProperties: { age: "28" },
+  })).resolves.toMatchObject({ characterProperties: { age: "" } });
+});
+
 it("rejects blank setup assistant requests and malformed structured revisions", async () => {
   const request = { apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "world" as const, draft: "A port city", instruction: " " };
   await expect(reviseSetupWithAssistant(request)).rejects.toThrow("Tell the assistant");

@@ -214,7 +214,7 @@ function cleanSetupProperties(value: unknown): CharacterSetupProperties {
   if (!object(value)) return properties;
   for (const key of setupPropertyKeys) {
     const property = value[key];
-    if (nonblank(property)) properties[key] = property.trim();
+    if (typeof property === "string") properties[key] = property.trim();
   }
   return properties;
 }

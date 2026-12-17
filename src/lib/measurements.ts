@@ -112,16 +112,24 @@ function splitMeasurementSegments(value: string): string[] {
   return segments.map((segment) => segment.trim()).filter(Boolean);
 }
 
-export function parseMeasurement(kind: MeasurementKind, value: string, fallbackSystem: MeasurementSystem): number | undefined {
-  const segments = splitMeasurementSegments(value);
+function parseMeasurementSegments(kind: MeasurementKind, segments: string[], fallbackSystem: MeasurementSystem): number | undefined {
   let firstParsed: number | undefined;
-  for (const segment of segments.length ? segments : [value]) {
+  for (const segment of segments) {
     const parsed = kind === "height" ? parseHeightSegment(segment, fallbackSystem) : parseWeightSegment(segment, fallbackSystem);
     if (parsed === undefined) continue;
     if (segmentUsesSystem(kind, segment, fallbackSystem)) return parsed;
     if (firstParsed === undefined) firstParsed = parsed;
   }
   return firstParsed;
+}
+
+export function parseMeasurement(kind: MeasurementKind, value: string, fallbackSystem: MeasurementSystem): number | undefined {
+  const segments = splitMeasurementSegments(value);
+  const parsed = parseMeasurementSegments(kind, segments.length ? segments : [value], fallbackSystem);
+  if (parsed !== undefined || !value.includes("/")) return parsed;
+  const allSegments = value.split("/").map((segment) => segment.trim()).filter(Boolean);
+  if (allSegments.length === segments.length) return undefined;
+  return parseMeasurementSegments(kind, allSegments, fallbackSystem);
 }
 
 function formatAmount(value: number): string {

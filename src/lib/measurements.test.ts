@@ -9,6 +9,8 @@ describe("measurement units", () => {
     expect(parseMeasurement("height", "5'10\"", "imperial")).toBeCloseTo(177.8);
     expect(parseMeasurement("height", "70 in", "imperial")).toBeCloseTo(177.8);
     expect(parseMeasurement("height", "5 ft 10 in / 178 cm", "metric")).toBeCloseTo(178);
+    expect(parseMeasurement("height", "5'10/178cm", "metric")).toBeCloseTo(178);
+    expect(parseMeasurement("height", "5'10/178cm", "imperial")).toBeCloseTo(177.8);
   });
 
   it("parses metric and imperial weight formats including dual-unit AI output", () => {

@@ -51,6 +51,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
   const [assistantBusy, setAssistantBusy] = useState(false);
   const [portraitBusy, setPortraitBusy] = useState(false);
   const [checkingFit, setCheckingFit] = useState(false);
+  const [advanceChecking, setAdvanceChecking] = useState(false);
   const [fitCheck, setFitCheck] = useState<{ key: string; assessment: CharacterWorldFitAssessment | null }>();
   const [suggestions, setSuggestions] = useState<{
     world: string;
@@ -85,7 +86,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
   const fitWarning = matchedFit?.assessment?.hasConcerns ? matchedFit.assessment : undefined;
   const fitCheckFailed = Boolean(matchedFit && !matchedFit.assessment);
   const currentSuggestions = suggestions?.world === worldPrompt && hasKey ? suggestions : undefined;
-  const busy = locked || assistantBusy || portraitBusy;
+  const busy = locked || assistantBusy || portraitBusy || advanceChecking;
   const actionBusy = busy || checkingFit;
   const missingRequiredGender = !isWorld && !properties.gender;
   const canAdvance = Boolean(isWorld ? worldPrompt : characterPrompt) && !missingRequiredGender;
@@ -171,8 +172,13 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
         return;
       }
       if (!matchedFit) {
-        const assessment = await runFitCheck(fitKey, worldPrompt, physicalProperties);
-        if (assessment && !assessment.hasConcerns) await beginCharacter(assessment);
+        setAdvanceChecking(true);
+        try {
+          const assessment = await runFitCheck(fitKey, worldPrompt, physicalProperties);
+          if (assessment && !assessment.hasConcerns) await beginCharacter(assessment);
+        } finally {
+          setAdvanceChecking(false);
+        }
         return;
       }
       await beginCharacter(matchedFit.assessment);

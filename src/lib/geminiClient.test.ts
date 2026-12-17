@@ -107,6 +107,29 @@ it("uses Google Search only when the setup assistant chooses an outside referenc
   expect(sdk.generateContent.mock.calls[1][0].config.tools).toEqual([{ googleSearch: {} }]);
 });
 
+it("retries a searched setup revision once when Google returns no grounding metadata", async () => {
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":true,"searchQuery":"FFVII world Witcher lore"}' })
+    .mockResolvedValueOnce({ text: '{"reply":"Initial ungrounded answer.","draft":"A cyberpunk city.","draftChanged":false,"characterProperties":{}}' })
+    .mockResolvedValueOnce({
+      text: '{"reply":"Researched the crossover.","draft":"A tiered megacity haunted by contracted monsters.","draftChanged":true,"characterProperties":{}}',
+      candidates: [{ groundingMetadata: {
+        webSearchQueries: ["Final Fantasy VII world setting"],
+        groundingChunks: [{ web: { uri: "https://example.org/ffvii", title: "FFVII world" } }],
+      } }],
+    });
+  await expect(reviseSetupWithAssistant({
+    apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "world",
+    draft: "A cyberpunk city.", instruction: "I want a world like FFVII but with the lore of The Witcher",
+  })).resolves.toMatchObject({
+    draftChanged: true,
+    usedWebSearch: true,
+    searchQuery: "Final Fantasy VII world setting",
+    sources: [{ title: "FFVII world", url: "https://example.org/ffvii" }],
+  });
+  expect(sdk.generateContent).toHaveBeenCalledTimes(3);
+  expect(sdk.generateContent.mock.calls[2][0].config.systemInstruction).toContain("MANDATORY SEARCH");
+});
+
 it("edits simple setup changes directly and synchronizes explicit character properties", async () => {
   const request = {
     apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "character" as const,

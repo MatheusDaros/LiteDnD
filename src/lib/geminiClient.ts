@@ -291,26 +291,36 @@ export async function reviseSetupWithAssistant({ apiKey, model, kind, draft, wor
   const plan = await planSetupRevision({
     apiKey, model, kind, draft, world, instruction: playerRequest, characterProperties, history,
   });
-  const response = await createClient(apiKey).models.generateContent({
-    model,
-    contents: JSON.stringify({
-      kind,
-      currentDraft: draft,
-      ...(kind === "character" ? { world: world || undefined, characterProperties } : {}),
-      recentConversation: history.slice(-8),
-      playerRequest,
-      webSearch: {
-        use: plan.needsWebSearch,
-        query: plan.searchQuery || undefined,
-      },
-    }),
-    config: {
-      systemInstruction: SETUP_ASSISTANT_SYSTEM_PROMPT,
-      ...(plan.needsWebSearch
-        ? { tools: [{ googleSearch: {} }] }
-        : { responseMimeType: "application/json", responseJsonSchema: setupAssistantJsonSchema }),
+  const contents = JSON.stringify({
+    kind,
+    currentDraft: draft,
+    ...(kind === "character" ? { world: world || undefined, characterProperties } : {}),
+    recentConversation: history.slice(-8),
+    playerRequest,
+    webSearch: {
+      use: plan.needsWebSearch,
+      query: plan.searchQuery || undefined,
     },
   });
+  const client = createClient(apiKey);
+  async function generateRevision(systemInstruction: string) {
+    return client.models.generateContent({
+      model,
+      contents,
+      config: {
+        systemInstruction,
+        ...(plan.needsWebSearch
+          ? { tools: [{ googleSearch: {} }] }
+          : { responseMimeType: "application/json", responseJsonSchema: setupAssistantJsonSchema }),
+      },
+    });
+  }
+  let response = await generateRevision(SETUP_ASSISTANT_SYSTEM_PROMPT);
+  if (plan.needsWebSearch && !usedGoogleSearch(response)) {
+    response = await generateRevision(`${SETUP_ASSISTANT_SYSTEM_PROMPT}\n\nMANDATORY SEARCH: Call Google Search at least once using the planned query before writing the JSON response. Do not answer from memory.`);
+  }
+  const usedSearch = plan.needsWebSearch && usedGoogleSearch(response);
+  const searchQuery = googleSearchQueries(response)[0] || (usedSearch ? plan.searchQuery : undefined);
   const result = parseJsonObjectText(response.text ?? "");
   if (!nonblank(result.reply) || typeof result.draft !== "string" || typeof result.draftChanged !== "boolean") {
     throw new Error("Google AI returned an invalid setup revision.");
@@ -322,11 +332,20 @@ export async function reviseSetupWithAssistant({ apiKey, model, kind, draft, wor
     reply: result.reply.trim(),
     draft: draftChanged ? revisedDraft : currentDraft,
     draftChanged,
-    usedWebSearch: plan.needsWebSearch,
-    ...(plan.searchQuery ? { searchQuery: plan.searchQuery } : {}),
-    sources: plan.needsWebSearch ? groundingSources(response) : [],
+    usedWebSearch: usedSearch,
+    ...(searchQuery ? { searchQuery } : {}),
+    sources: usedSearch ? groundingSources(response) : [],
     ...(kind === "character" ? { characterProperties: changedSetupProperties(result.characterProperties, characterProperties) } : {}),
   };
+}
+
+function usedGoogleSearch(response: GenerateContentResponse): boolean {
+  const metadata = response.candidates?.[0]?.groundingMetadata;
+  return Boolean(metadata?.groundingChunks?.length || metadata?.webSearchQueries?.length);
+}
+
+function googleSearchQueries(response: GenerateContentResponse): string[] {
+  return (response.candidates?.[0]?.groundingMetadata?.webSearchQueries ?? []).filter(nonblank).slice(0, 3);
 }
 
 function groundingSources(response: GenerateContentResponse): SetupSource[] {

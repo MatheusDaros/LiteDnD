@@ -411,9 +411,9 @@ export async function reviseSetupWithAssistant({ apiKey, model, kind, draft, wor
   }
   const currentDraft = draft.trim();
   const revisedDraft = result.draft.trim();
-  const draftChanged = result.draftChanged && revisedDraft !== currentDraft;
+  const draftChanged = plan.updatesDraft && result.draftChanged && revisedDraft !== currentDraft;
   const propertyUpdates = changedSetupProperties(result.characterProperties, characterProperties);
-  const allowPropertyUpdates = plan.updatesDraft || draftChanged;
+  const allowPropertyUpdates = plan.updatesDraft;
   return {
     reply: result.reply.trim(),
     draft: draftChanged ? revisedDraft : currentDraft,

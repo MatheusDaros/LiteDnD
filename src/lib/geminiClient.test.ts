@@ -196,13 +196,13 @@ it("edits simple setup changes directly and synchronizes explicit character prop
   });
 });
 
-it("does not apply invented properties when blank-character advice leaves the draft unchanged", async () => {
+it("ignores drafts and invented properties returned for blank-character advice", async () => {
   sdk.generateContent.mockResolvedValueOnce({ text: '{"needsWebSearch":false,"searchQuery":"","updatesDraft":false}' })
-    .mockResolvedValueOnce({ text: '{"reply":"A mercenary works best with a debt or employer.","draft":"","draftChanged":false,"characterProperties":{"gender":"Female"}}' });
+    .mockResolvedValueOnce({ text: '{"reply":"A mercenary works best with a debt or employer.","draft":"Mira Voss is an unsolicited mercenary draft.","draftChanged":true,"characterProperties":{"gender":"Female"}}' });
   await expect(reviseSetupWithAssistant({
     apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "character",
     draft: "", instruction: "What would make a mercenary interesting?", characterProperties: {},
-  })).resolves.toMatchObject({ characterProperties: {}, draftChanged: false });
+  })).resolves.toMatchObject({ characterProperties: {}, draftChanged: false, draft: "" });
   const sent = JSON.parse(sdk.generateContent.mock.calls[1][0].contents);
   expect(sent).toMatchObject({ updatesDraft: false, completeInitialCharacter: false });
   expect(sdk.generateContent.mock.calls[1][0].config.responseJsonSchema.properties.characterProperties.required).toBeUndefined();

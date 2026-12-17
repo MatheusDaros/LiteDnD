@@ -74,6 +74,8 @@ export const MODEL_CATALOG: Readonly<Record<keyof ModelConfig, readonly ModelOpt
   ],
 };
 
+export type CharacterSetupProperties = Partial<Record<"name" | "gender" | "age" | "height" | "weight", string>>;
+
 export interface CharacterFacts {
   id: string;
   name: string;
@@ -128,6 +130,7 @@ export interface GameSession {
   updatedAt: string;
   worldPrompt: string;
   characterPrompt: string;
+  playerProperties?: CharacterSetupProperties;
   chapters: ChapterSummary[];
   activeMessages: ChatMessage[];
   characterFacts: CharacterFacts[];

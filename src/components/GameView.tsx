@@ -8,9 +8,9 @@ import {
   deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
   saveActiveSessionId, saveApiKey, saveModelConfig, saveSceneImage, saveSessions,
 } from "@/lib/storage";
-import { DEFAULT_MODEL_CONFIG, type ChatMessage, type GameSession } from "@/lib/types";
+import { DEFAULT_MODEL_CONFIG, type CharacterSetupProperties, type ChatMessage, type GameSession } from "@/lib/types";
 import { ownedImageIds } from "@/lib/sessionImages";
-import { askGmChat, generateReferencePortrait, improveSetupPrompt, searchSetupReferences } from "@/lib/geminiClient";
+import { askGmChat, generateCharacterSuggestions, generateReferencePortrait, improveSetupPrompt, searchSetupReferences } from "@/lib/geminiClient";
 import { readPortraitUpload } from "./CharacterPortrait";
 import { EditTurnDialog, type TurnDraft } from "./EditTurnDialog";
 import { GmChatPanel } from "./GmChatPanel";
@@ -464,16 +464,17 @@ export default function GameView() {
     }
   }
 
-  async function begin(worldPrompt: string, characterPrompt: string, portrait?: string) {
+  async function begin(worldPrompt: string, characterPrompt: string, playerProperties: CharacterSetupProperties, portrait?: string) {
     if (busy.current || campaignsRef.current.unavailable) return;
     busy.current = true;
     setOperation("setup");
     setNotice("");
     const now = new Date().toISOString();
     const referenceImageId = portrait ? crypto.randomUUID() : undefined;
-    const playerName = characterPrompt.match(/^\s*(?:name|character name):\s*([^\r\n]+)/im)?.[1].trim().slice(0, 80) || "Player Character";
+    const playerName = playerProperties.name || characterPrompt.match(/^\s*(?:name|character name):\s*([^\r\n]+)/im)?.[1].trim().slice(0, 80) || "Player Character";
     const next: GameSession = {
       id: crypto.randomUUID(), title: worldPrompt.split("\n")[0].slice(0, 70), worldPrompt, characterPrompt,
+      playerProperties: Object.keys(playerProperties).length ? playerProperties : undefined,
       createdAt: now, updatedAt: now, chapters: [], activeMessages: [],
       characterFacts: [{
         id: crypto.randomUUID(), name: playerName, isPlayer: true, role: "Player character",
@@ -599,7 +600,12 @@ export default function GameView() {
           onGeneratePortrait={(world, visualAnchor) => generateReferencePortrait({
             apiKey: settings.apiKey, model: settings.models.imageModel, subject: { world, visualAnchor, role: "Player character" },
           })}
-          onImprove={(kind, draft, world, instruction) => improveSetupPrompt({ apiKey: settings.apiKey, model: settings.models.mechanicsModel, kind, draft, world, instruction })}
+          onImprove={(kind, draft, world, instruction, characterProperties) => improveSetupPrompt({
+            apiKey: settings.apiKey, model: settings.models.mechanicsModel, kind, draft, world, instruction, characterProperties,
+          })}
+          onCharacterSuggestions={(worldPrompt, previousLabels) => generateCharacterSuggestions({
+            apiKey: settings.apiKey, model: settings.models.mechanicsModel, worldPrompt, previousLabels,
+          })}
           onSearch={(query) => searchSetupReferences({ apiKey: settings.apiKey, model: settings.models.mechanicsModel, query })} />
           : <MainMenu sessions={campaigns.sessions} locked={Boolean(operation)} onNew={newStory}
               onResume={changeSession} onDelete={removeSession} onImport={restoreSave} />}

@@ -94,7 +94,7 @@ export async function runTurn({
     characterFacts: facts ? facts.map(({ id, name, role, knownFacts, ignorantOf, visualAnchor }) => {
       const saved = current.characterFacts.find((character) => character.id === id);
       return {
-        id, name, role, knownFacts, ignorantOf,
+        id, name: saved?.isPlayer ? current.playerProperties?.name || name : name, role, knownFacts, ignorantOf,
         visualAnchor: visualAnchor?.trim() ? visualAnchor : saved?.visualAnchor,
         isPlayer: saved?.isPlayer,
         referenceImageId: saved?.referenceImageId,
@@ -229,7 +229,13 @@ export async function paintScene({
   ) : [];
   const referenceImages = [...portraits.map(({ image }) => image), ...recent.filter((image) => image !== null).slice(-recentLimit)];
   const labels = portraits.map(({ name }, index) => `Reference image ${index + 1}: appearance of ${name}. Match their identity when depicted; do not add them if they are not in the scene or copy the portrait's staging.`);
-  const primaryPrompt = [direction.primaryPrompt, ...labels].join("\n");
+  const primaryPrompt = [
+    direction.primaryPrompt,
+    ...(ready.playerProperties ? [
+      "If the player character is depicted, preserve these character properties and their proportions relative to the scene. Do not add the player if absent: " + JSON.stringify(ready.playerProperties),
+    ] : []),
+    ...labels,
+  ].join("\n");
   if (!hasTarget()) return;
   const dataUrl = await generateSceneImage({
     apiKey, model: models.imageModel, primaryPrompt,

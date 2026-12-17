@@ -1,8 +1,8 @@
 "use client";
 
-import { BookOpen, Plus, Search, Sparkles } from "lucide-react";
+import { BookOpen, Plus, RotateCw, Search, Sparkles } from "lucide-react";
 import { useState } from "react";
-import type { SetupPromptKind, SetupReferences, SetupRevision } from "@/lib/geminiClient";
+import type { CharacterSuggestion, SetupPromptKind, SetupReferences, SetupRevision } from "@/lib/geminiClient";
 
 const suggestions = {
   world: [
@@ -19,7 +19,7 @@ const suggestions = {
   ],
 } as const;
 
-export function SetupPromptTools({ kind, draft, hasKey, setDraft, onSettings, onImprove, onSearch }: {
+export function SetupPromptTools({ kind, draft, hasKey, setDraft, onSettings, onImprove, onSearch, customSuggestions, suggestionStatus, onRefreshSuggestions }: {
   kind: SetupPromptKind;
   draft: string;
   hasKey: boolean;
@@ -27,6 +27,9 @@ export function SetupPromptTools({ kind, draft, hasKey, setDraft, onSettings, on
   onSettings: () => void;
   onImprove: (instruction?: string) => Promise<SetupRevision>;
   onSearch: (query: string) => Promise<SetupReferences | null>;
+  customSuggestions?: CharacterSuggestion[];
+  suggestionStatus?: "loading" | "ready" | "failed";
+  onRefreshSuggestions?: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [improveOpen, setImproveOpen] = useState(false);
@@ -36,13 +39,16 @@ export function SetupPromptTools({ kind, draft, hasKey, setDraft, onSettings, on
   const [error, setError] = useState("");
   const [revision, setRevision] = useState<SetupRevision | null>(null);
   const [references, setReferences] = useState<SetupReferences | null>(null);
+  const isCharacter = kind === "character";
+  const canImprove = Boolean(draft.trim() || (isCharacter && instruction.trim()));
+  const pills = customSuggestions ?? suggestions[kind].map(([label, snippet]) => ({ label, snippet }));
 
   function append(text: string) {
     setDraft([draft.trimEnd(), text].filter(Boolean).join("\n\n"));
   }
 
   async function improve() {
-    if (!draft.trim() || pending) return;
+    if (!canImprove || pending) return;
     if (!hasKey) return onSettings();
     setPending("improve");
     setRevision(null);
@@ -50,6 +56,14 @@ export function SetupPromptTools({ kind, draft, hasKey, setDraft, onSettings, on
     try { setRevision(await onImprove(instruction.trim() || undefined)); }
     catch { setError("The draft could not be improved. Check your AI settings or try again."); }
     finally { setPending(null); }
+  }
+
+  function applyRevision(text: string, appendToDraft: boolean) {
+    if (appendToDraft) append(text);
+    else setDraft(text);
+    setRevision(null);
+    setInstruction("");
+    setImproveOpen(false);
   }
 
   async function search() {
@@ -69,13 +83,19 @@ export function SetupPromptTools({ kind, draft, hasKey, setDraft, onSettings, on
   return (
     <section className="mt-4 space-y-3" aria-label="Prompt workshop">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-xs text-stone-400">Suggestions</span>
-        {suggestions[kind].map(([label, text]) => <button key={label} className="vector rounded-full! px-2.5! py-1! text-xs!" type="button"
-          disabled={draft.includes(text)} onClick={() => append(text)}><Plus size={12} aria-hidden="true" /> {label}</button>)}
+        <span className="mr-1 text-xs text-stone-400">{customSuggestions ? "World suggestions" : "Suggestions"}</span>
+        {pills.map(({ label, snippet }) => <button key={label} className="vector rounded-full! px-2.5! py-1! text-xs!" type="button"
+          disabled={draft.includes(snippet)} onClick={() => append(snippet)}><Plus size={12} aria-hidden="true" /> {label}</button>)}
+        {onRefreshSuggestions && <button type="button" className="subtle-button inline-flex items-center gap-1 px-1 text-xs"
+          disabled={suggestionStatus === "loading"} onClick={onRefreshSuggestions}>
+          <RotateCw size={12} aria-hidden="true" /> Refresh
+        </button>}
       </div>
+      {suggestionStatus === "loading" && <p role="status" className="text-xs text-stone-400">Finding ideas for your world…</p>}
+      {suggestionStatus === "failed" && <p role="status" className="text-xs text-stone-400">World suggestions are unavailable. Showing starter ideas.</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="button" aria-expanded={improveOpen} aria-controls="setup-improve-panel"
-          disabled={Boolean(pending) || (!improveOpen && !draft.trim())} onClick={() => setImproveOpen(!improveOpen)}>
+          disabled={Boolean(pending) || (!isCharacter && !improveOpen && !draft.trim())} onClick={() => setImproveOpen(!improveOpen)}>
           <Sparkles size={15} className="accent" aria-hidden="true" /> Improve with AI
         </button>
         <button type="button" className="button" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>
@@ -94,19 +114,22 @@ export function SetupPromptTools({ kind, draft, hasKey, setDraft, onSettings, on
                 void improve();
               }
             }} />
-          <button type="button" className="button button-primary shrink-0" disabled={!draft.trim() || Boolean(pending)} onClick={() => void improve()}>
+          <button type="button" className="button button-primary shrink-0" disabled={!canImprove || Boolean(pending)} onClick={() => void improve()}>
             {pending === "improve" ? "Improving…" : "Improve"}
           </button>
         </div>
-        <p className="text-xs text-stone-400">Leave blank for a general polish. Requests for real-world details may use Google Search.</p>
+        <p className="text-xs text-stone-400">{isCharacter
+          ? "Leave blank to polish your draft, or ask for something to add, like a secret or a rival. Research requests may use Google Search."
+          : "Leave blank for a general polish. Requests for real-world details may use Google Search."}</p>
         {revision && <div className="space-y-2 border-t border-stone-700 pt-2">
           <h3 className="text-sm font-semibold">Suggested revision</h3>
           <p className="max-h-40 overflow-auto whitespace-pre-wrap text-sm text-stone-300">{revision.text}</p>
           {revision.sources.length > 0 && <ul aria-label="Web sources" className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
             {revision.sources.map(({ title, url }) => <li key={url}><a className="text-amber-200 underline underline-offset-2" href={url} target="_blank" rel="noreferrer">{title}</a></li>)}
           </ul>}
-          <div className="flex gap-2">
-            <button type="button" className="button button-primary" onClick={() => { setDraft(revision.text); setRevision(null); setInstruction(""); setImproveOpen(false); }}>Apply</button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="button button-primary" onClick={() => applyRevision(revision.text, false)}>{isCharacter ? "Replace draft" : "Apply"}</button>
+            {isCharacter && <button type="button" className="button" onClick={() => applyRevision(revision.text, true)}>Append to draft</button>}
             <button type="button" className="button" onClick={() => setRevision(null)}>Discard</button>
           </div>
         </div>}

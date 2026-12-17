@@ -5,6 +5,7 @@ import {
   directSceneImagePrompt,
   evaluateTurnDecisions,
   extractCharacterFacts,
+  generateCharacterSuggestions,
   generateSceneImage,
   improveSetupPrompt,
   searchSetupReferences,
@@ -102,6 +103,7 @@ it("applies a custom setup instruction with optional grounding and rejects an em
   const request = {
     apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, kind: "character" as const,
     draft: "A courier", world: "A port city", instruction: " Make them a medieval guild courier. ",
+    characterProperties: { name: "Ari", gender: "Non-binary", age: "28", height: "178 cm", weight: "73 kg" },
   };
   sdk.generateContent.mockResolvedValueOnce({ text: "A guild courier.", candidates: [{ groundingMetadata: {
     groundingChunks: [{ web: { uri: "https://example.org/guilds", title: "Guilds" } }, { web: { uri: "javascript:bad" } }],
@@ -113,9 +115,29 @@ it("applies a custom setup instruction with optional grounding and rejects an em
   expect(sent.config.tools).toEqual([{ googleSearch: {} }]);
   expect(JSON.parse(sent.contents)).toEqual({
     kind: "character", draft: "A courier", world: "A port city", instruction: "Make them a medieval guild courier.",
+    characterProperties: request.characterProperties,
   });
   await expect(improveSetupPrompt(request)).resolves.toEqual({ text: "A medieval courier.", sources: [] });
   await expect(improveSetupPrompt(request)).rejects.toThrow("no revision");
+});
+
+it("generates world-specific suggestion pills and rejects an empty or unusable set", async () => {
+  const request = { apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, worldPrompt: " A flooded city. " };
+  await expect(generateCharacterSuggestions({ ...request, worldPrompt: " " })).rejects.toThrow("world");
+  expect(sdk.generateContent).not.toHaveBeenCalled();
+  const suggestions = [
+    { label: "Tide runner", snippet: "I carry news across the flooded streets." },
+    { label: "Ferry debtor", snippet: "I owe my boat to the ferry guild." },
+    { label: "Bell diver", snippet: "I dive for bells lost to the tide." },
+    { label: "Map thief", snippet: "I stole a chart of the city before the flood." },
+  ];
+  sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({ suggestions }) })
+    .mockResolvedValueOnce({ text: JSON.stringify({ suggestions: [] }) })
+    .mockResolvedValueOnce({ text: JSON.stringify({ suggestions: [...suggestions.slice(0, 3), { label: "Bad", snippet: " " }] }) });
+  await expect(generateCharacterSuggestions(request)).resolves.toEqual(suggestions);
+  expect(sdk.generateContent.mock.lastCall?.[0].contents).toContain("A flooded city.");
+  await expect(generateCharacterSuggestions(request)).rejects.toThrow("suggestions");
+  await expect(generateCharacterSuggestions(request)).rejects.toThrow("suggestions");
 });
 
 describe("streamNarration", () => {

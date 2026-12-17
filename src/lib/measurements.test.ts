@@ -39,6 +39,13 @@ describe("measurement units", () => {
     expect(formatMeasurement("height", 182.88, "imperial")).toBe("6 ft");
   });
 
+  it("parses fractional inches without treating the fraction as a unit separator", () => {
+    expect(parseMeasurement("height", "3/4 in", "imperial")).toBeCloseTo(1.905);
+    expect(parseMeasurement("height", "5 ft 3/4 in", "imperial")).toBeCloseTo(154.305);
+    expect(convertMeasurementValue("height", "3/4 in", "imperial", "metric")).toBe("1.9 cm");
+    expect(parseMeasurement("height", "5 ft 3/4 in / 178 cm", "imperial")).toBeCloseTo(154.305);
+  });
+
   it("keeps equivalent measurements stable across display-unit round trips", () => {
     expect(canonicalMeasurementKey("height", "178 cm", "metric")).toBe(canonicalMeasurementKey("height", "5 ft 10 in", "imperial"));
     expect(canonicalMeasurementKey("height", "5 ft 11 in", "imperial")).toBe(canonicalMeasurementKey("height", "180.3 cm", "metric"));

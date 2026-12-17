@@ -1,11 +1,21 @@
 export type MeasurementKind = "height" | "weight";
 export type MeasurementSystem = "metric" | "imperial";
 
-const numberPattern = String.raw`(\d+(?:\.\d+)?)`;
+const numberPattern = String.raw`(\d+\/\d+|\d+(?:\.\d+)?(?:\s+\d+\/\d+)?)`;
 const plainNumber = new RegExp(`^${numberPattern}$`);
 
 function numeric(value: string | undefined): number | undefined {
   if (!value) return undefined;
+  const mixed = value.match(/^(\d+(?:\.\d+)?)\s+(\d+)\/(\d+)$/);
+  if (mixed) {
+    const denominator = Number(mixed[3]);
+    return denominator ? Number(mixed[1]) + Number(mixed[2]) / denominator : undefined;
+  }
+  const fraction = value.match(/^(\d+)\/(\d+)$/);
+  if (fraction) {
+    const denominator = Number(fraction[2]);
+    return denominator ? Number(fraction[1]) / denominator : undefined;
+  }
   const parsed = Number.parseFloat(value);
   return Number.isFinite(parsed) ? parsed : undefined;
 }
@@ -88,8 +98,22 @@ function segmentUsesSystem(kind: MeasurementKind, segment: string, system: Measu
     : /(?:lb|lbs|pound|pounds)$/.test(text);
 }
 
+function splitMeasurementSegments(value: string): string[] {
+  const segments: string[] = [];
+  let start = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    if (value[index] !== "/") continue;
+    const fractional = /\d/.test(value[index - 1] ?? "") && /\d/.test(value[index + 1] ?? "");
+    if (fractional) continue;
+    segments.push(value.slice(start, index));
+    start = index + 1;
+  }
+  segments.push(value.slice(start));
+  return segments.map((segment) => segment.trim()).filter(Boolean);
+}
+
 export function parseMeasurement(kind: MeasurementKind, value: string, fallbackSystem: MeasurementSystem): number | undefined {
-  const segments = value.split("/").map((segment) => segment.trim()).filter(Boolean);
+  const segments = splitMeasurementSegments(value);
   let firstParsed: number | undefined;
   for (const segment of segments.length ? segments : [value]) {
     const parsed = kind === "height" ? parseHeightSegment(segment, fallbackSystem) : parseWeightSegment(segment, fallbackSystem);

@@ -63,11 +63,21 @@ function performanceText(text: string): string {
   return text.normalize("NFC").replace(/\s+/g, " ");
 }
 
+function letterOrNumber(character: string | undefined): boolean {
+  return Boolean(character && /[\p{L}\p{N}]/u.test(character));
+}
+
 function wordBoundaries(text: string): Set<number> {
   const boundaries = new Set([0, text.length]);
-  for (const part of new Intl.Segmenter(undefined, { granularity: "word" }).segment(text)) {
-    boundaries.add(part.index);
-    boundaries.add(part.index + part.segment.length);
+  if (typeof Intl.Segmenter === "function") {
+    for (const part of new Intl.Segmenter(undefined, { granularity: "word" }).segment(text)) {
+      boundaries.add(part.index);
+      boundaries.add(part.index + part.segment.length);
+    }
+    return boundaries;
+  }
+  for (let index = 1; index < text.length; index += 1) {
+    if (!letterOrNumber(text[index - 1]) || !letterOrNumber(text[index])) boundaries.add(index);
   }
   return boundaries;
 }

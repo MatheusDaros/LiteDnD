@@ -60,6 +60,20 @@ describe("speech scripts", () => {
       { speaker: "Narrator", text: "ันรักเธอมาก", style: "calm" },
     ])).toBe(false);
   });
+
+  it("still validates punctuation-separated scripts without Intl.Segmenter", () => {
+    const segmenter = Intl.Segmenter;
+    Object.defineProperty(Intl, "Segmenter", { value: undefined, configurable: true });
+    try {
+      expect(scriptCoversProse("Rain hits the windows.\"We should leave,\"Piers says.", [
+        { speaker: "Narrator", text: "Rain hits the windows.", style: "calm" },
+        { speaker: "Piers", text: "\"We should leave,\"", style: "nervous" },
+        { speaker: "Narrator", text: "Piers says.", style: "calm" },
+      ])).toBe(true);
+    } finally {
+      Object.defineProperty(Intl, "Segmenter", { value: segmenter, configurable: true });
+    }
+  });
 });
 
 describe("music mood", () => {

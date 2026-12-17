@@ -65,7 +65,7 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
   const messages = chats[kind];
   const input = inputs[kind];
   const undoRecord = undoSnapshots[kind] ?? null;
-  const canUndo = Boolean(undoRecord && draft === undoRecord.after.draft && sameProperties(properties, undoRecord.after.properties));
+  const canUndo = Boolean(undoRecord && draft === undoRecord.after.draft && (kind === "world" || sameProperties(properties, undoRecord.after.properties)));
   const busy = pending || disabled;
 
   function setInput(value: string) {

@@ -143,7 +143,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
               }} />}
           </section>
 
-          <SetupAssistantChat kind={kind} draft={draft} properties={profile} hasKey={hasKey} disabled={busy} onSettings={onSettings}
+          <SetupAssistantChat kind={kind} draft={draft} properties={isWorld ? {} : profile} hasKey={hasKey} disabled={busy} onSettings={onSettings}
             onBusyChange={setAssistantBusy} onApply={applyAssistantResult} onRestore={restoreSnapshot}
             onSubmit={(instruction, history) => onAssistant(kind, {
               instruction,

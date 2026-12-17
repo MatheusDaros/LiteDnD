@@ -1,4 +1,5 @@
 import { DEFAULT_MODEL_CONFIG, type GameSession, type ModelConfig } from "./types";
+import { ownedImageIds } from "./sessionImages";
 
 const keys = {
   apiKey: "litednd:apiKey",
@@ -53,7 +54,7 @@ export function loadSessions(): GameSession[] {
   if (raw === null) return [];
   const value: unknown = JSON.parse(raw);
   if (!Array.isArray(value)) throw new Error("Invalid saved sessions");
-  return value;
+  return (value as GameSession[]).map(withGmTools);
 }
 
 export function saveSessions(sessions: GameSession[]): void {
@@ -134,4 +135,96 @@ export async function deleteSceneImages(ids: readonly string[]): Promise<void> {
     for (const id of ids) store.delete(id);
     return () => undefined;
   });
+}
+
+function withGmTools(session: GameSession): GameSession {
+  return { ...session, gmChat: session.gmChat ?? [], narrationTweaks: session.narrationTweaks ?? [] };
+}
+
+const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
+const text = (value: unknown): value is string => typeof value === "string";
+const count = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
+const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(text);
+const optionalText = (value: unknown) => value === undefined || text(value);
+const records = (value: unknown, valid: (entry: Record<string, unknown>) => boolean) =>
+  Array.isArray(value) && value.every((entry) => record(entry) && valid(entry));
+
+function validBundleSession(value: unknown): value is GameSession {
+  if (!record(value)) return false;
+  const { chapters, activeMessages, characterFacts, pendingCompression, gmChat, narrationTweaks } = value;
+  return [value.id, value.title, value.createdAt, value.updatedAt, value.worldPrompt, value.characterPrompt,
+    value.visualContinuityLedger, value.currentSceneLabel].every(text) &&
+    count(value.turnCount) && strings(value.recentSceneImageIds) &&
+    (pendingCompression === null || (record(pendingCompression) && text(pendingCompression.reason) && text(pendingCompression.suggestedTitle))) &&
+    records(chapters, (chapter) => [chapter.id, chapter.title, chapter.summary, chapter.compressedAt].every(text) &&
+      count(chapter.chapterNumber) && Array.isArray(chapter.turnRange) && chapter.turnRange.length === 2 && chapter.turnRange.every(count)) &&
+    records(activeMessages, (message) => [message.id, message.rawText, message.prose, message.createdAt].every(text) &&
+      count(message.turnNumber) && (message.role === "player" || message.role === "gm" || message.role === "system") &&
+      [message.gmTick, message.sceneImageId, message.scenePrompt].every(optionalText) &&
+      (message.vectors === undefined || strings(message.vectors))) &&
+    records(characterFacts, (character) => text(character.id) && text(character.name) &&
+      [character.role, character.visualAnchor, character.referenceImageId].every(optionalText) &&
+      strings(character.knownFacts) && strings(character.ignorantOf)) &&
+    (gmChat === undefined || records(gmChat, (message) => text(message.id) && text(message.text) &&
+      count(message.createdAt) && (message.role === "user" || message.role === "gm") && optionalText(message.appliedTweak))) &&
+    (narrationTweaks === undefined || strings(narrationTweaks));
+}
+
+export async function exportSessionBundle(session: GameSession): Promise<string> {
+  const images: Record<string, string> = Object.create(null);
+  for (const id of ownedImageIds(session)) {
+    const image = await loadSceneImage(id);
+    if (image) images[id] = image;
+  }
+  return JSON.stringify({ format: "litednd", version: 1, session: withGmTools(session), images });
+}
+
+const bundleImage = /^data:image\/[\w.+-]+;base64,[a-z0-9+/]+={0,2}$/i;
+
+export async function importSessionBundle(jsonText: string): Promise<GameSession> {
+  if (typeof window === "undefined") throw new Error("Importing a save requires a browser.");
+  let bundle: unknown;
+  try { bundle = JSON.parse(jsonText); } catch { throw new Error("Invalid LiteDnD save: not valid JSON."); }
+  if (!record(bundle) || bundle.format !== "litednd" || bundle.version !== 1 ||
+      !validBundleSession(bundle.session) || !record(bundle.images)) throw new Error("Invalid LiteDnD save or unsupported version.");
+  const session = withGmTools(bundle.session);
+  const images = new Map<string, { id: string; data: string }>();
+  for (const key of ownedImageIds(session)) {
+    if (!Object.hasOwn(bundle.images, key)) continue;
+    const data = bundle.images[key];
+    if (!text(data) || !bundleImage.test(data)) throw new Error("Invalid LiteDnD save: damaged image data.");
+    images.set(key, { id: crypto.randomUUID(), data });
+  }
+  const remap = (id: string | undefined) => id ? images.get(id)?.id : undefined;
+  const restored: GameSession = {
+    ...session,
+    id: crypto.randomUUID(),
+    chapters: session.chapters.map((chapter) => ({ ...chapter, id: crypto.randomUUID() })),
+    activeMessages: session.activeMessages.map((message) => ({ ...message, id: crypto.randomUUID(), sceneImageId: remap(message.sceneImageId) })),
+    characterFacts: session.characterFacts.map((character) => ({ ...character, referenceImageId: remap(character.referenceImageId) })),
+    gmChat: session.gmChat.map((message) => ({ ...message, id: crypto.randomUUID() })),
+    recentSceneImageIds: session.recentSceneImageIds.flatMap((id) => remap(id) ?? []),
+  };
+  let persisted = false;
+  const written: string[] = [];
+  try {
+    for (const { id, data } of images.values()) {
+      await saveSceneImage(id, data);
+      written.push(id);
+    }
+    const current = loadSessions();
+    const previous = read(keys.sessions);
+    write(keys.sessions, JSON.stringify([restored, ...current]));
+    persisted = true;
+    try {
+      saveActiveSessionId(restored.id);
+    } catch (error) {
+      write(keys.sessions, previous);
+      persisted = false;
+      throw error;
+    }
+    return restored;
+  } finally {
+    if (!persisted) await deleteSceneImages(written).catch(() => {});
+  }
 }

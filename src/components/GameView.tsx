@@ -1,20 +1,23 @@
 "use client";
 
-import { ArrowUp, BookOpen, ChevronDown, Feather, ImagePlus, LoaderCircle, Settings } from "lucide-react";
+import { ArrowUp, BookOpen, ChevronDown, Download, Feather, ImagePlus, LoaderCircle, MessageSquare, Pencil, Settings } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
-  deleteSceneImages, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
+  deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
   saveActiveSessionId, saveApiKey, saveModelConfig, saveSessions,
 } from "@/lib/storage";
 import { DEFAULT_MODEL_CONFIG, type ChatMessage, type GameSession } from "@/lib/types";
-import { generateSceneImage } from "@/lib/geminiClient";
+import { ownedImageIds } from "@/lib/sessionImages";
+import { askGmChat, generateSceneImage, improveSetupPrompt, searchSetupReferences } from "@/lib/geminiClient";
 import { readPortraitUpload } from "./CharacterPortrait";
+import { EditTurnDialog, type TurnDraft } from "./EditTurnDialog";
+import { GmChatPanel } from "./GmChatPanel";
 import { SettingsModal } from "./SettingsModal";
 import { SetupFlow } from "./SetupFlow";
 import { SideDrawer } from "./SideDrawer";
 import { TurnDetails } from "./TurnDetails";
-import { compressionProposal, confirmChapter, oocCompression, ownedImageIds, paintScene, runTurn, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
+import { compressionProposal, confirmChapter, oocCompression, paintScene, runTurn, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
 import { useStoredImage } from "./useStoredImage";
 
 function readCampaigns() {
@@ -41,11 +44,12 @@ function Prose({ text }: { text: string }) {
   return <div className="narrative">{text.split(/\n[ \t]*\n/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div>;
 }
 
-function GmMessage({ message, painting, imageError, onPaint, locked }: {
+function GmMessage({ message, painting, imageError, onPaint, onEdit, locked }: {
   message: ChatMessage;
   painting: boolean;
   imageError?: string;
   onPaint: () => void;
+  onEdit?: () => void;
   locked: boolean;
 }) {
   const image = useStoredImage(message.sceneImageId);
@@ -67,6 +71,9 @@ function GmMessage({ message, painting, imageError, onPaint, locked }: {
             <p className="mt-2 whitespace-pre-wrap">{message.scenePrompt}</p>
           </details>}
           {imageError && <span role="status" className="text-stone-300">{imageError}</span>}
+          {onEdit && <button className="subtle-button text-amber-300!" type="button" onClick={onEdit} disabled={locked}>
+            <Pencil size={14} aria-hidden="true" /> Edit turn
+          </button>}
         </div>
       </div>
       {message.gmTick && <div className={image ? "min-w-0 lg:col-start-1 lg:row-start-2" : "mt-4"}><TurnDetails tick={message.gmTick} /></div>}
@@ -79,20 +86,26 @@ export default function GameView() {
   const [settings, setSettings] = useState(readSettings);
   const [showSettings, setShowSettings] = useState(false);
   const [showJournal, setShowJournal] = useState(false);
+  const [showGmChat, setShowGmChat] = useState(false);
+  const [gmModeId, setGmModeId] = useState<string | null>(null);
+  const [editTurnId, setEditTurnId] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [notice, setNotice] = useState("");
-  const [operation, setOperation] = useState<"turn" | "chapter" | null>(null);
+  const [operation, setOperation] = useState<"turn" | "chapter" | "import" | null>(null);
+  const [download, setDownload] = useState<"saving" | "saved" | null>(null);
   const [stream, setStream] = useState<{ id: string; previousTurn: number; input: string; prose: string } | null>(null);
   const [painting, setPainting] = useState<Record<string, "pending" | "failed">>({});
   const campaignsRef = useRef(campaigns);
   const busy = useRef(false);
   const paintClaims = useRef(new Set<string>());
   const portraitClaims = useRef(new Set<string>());
+  const gmChatClaims = useRef(new Set<string>());
   const thread = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
 
   const session = campaigns.sessions.find(({ id }) => id === campaigns.activeId) ?? null;
   const latestGm = session?.activeMessages.findLast(({ role }) => role === "gm");
+  const gmMode = Boolean(session && gmModeId === session.id);
   const illustrated = session?.activeMessages.some(({ sceneImageId }) => Boolean(sceneImageId));
   const activeStream = stream?.id === session?.id && stream?.previousTurn === session?.turnCount ? stream : null;
 
@@ -100,6 +113,12 @@ export default function GameView() {
     const element = thread.current;
     if (element && atBottom.current) element.scrollTop = element.scrollHeight;
   }, [activeStream?.prose, activeStream?.input, session?.activeMessages, session?.id]);
+
+  useEffect(() => {
+    if (download !== "saved") return;
+    const timeout = window.setTimeout(() => setDownload(null), 2400);
+    return () => window.clearTimeout(timeout);
+  }, [download]);
 
   function replaceSessions(sessions: GameSession[]) {
     saveSessions(sessions);
@@ -125,6 +144,9 @@ export default function GameView() {
     setInput("");
     setNotice("");
     setShowJournal(false);
+    setShowGmChat(false);
+    setGmModeId(null);
+    setEditTurnId(null);
   }
 
   function read(id: string) {
@@ -145,6 +167,110 @@ export default function GameView() {
 
   function showError(message: string) {
     setNotice(message);
+  }
+
+  async function downloadSave() {
+    if (!session || download === "saving") return;
+    setDownload("saving");
+    try {
+      const bundle = await exportSessionBundle(session);
+      const url = URL.createObjectURL(new Blob([bundle], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = (session.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 72) || "campaign") + ".litednd.json";
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setDownload("saved");
+    } catch {
+      setDownload(null);
+      showError("Could not download this campaign save.");
+    }
+  }
+
+  async function restoreSave(file: File) {
+    if (busy.current) throw new Error("Finish the current operation before importing.");
+    busy.current = true;
+    setOperation("import");
+    try {
+      const restored = await importSessionBundle(await file.text());
+      const next = {
+        sessions: [restored, ...campaignsRef.current.sessions],
+        activeId: restored.id,
+        unavailable: false,
+      };
+      campaignsRef.current = next;
+      atBottom.current = true;
+      setCampaigns(next);
+      setInput("");
+      setShowJournal(false);
+      setGmModeId(null);
+      showError("");
+    } finally {
+      busy.current = false;
+      setOperation(null);
+    }
+  }
+
+  function saveTurnEdit(message: ChatMessage, draft: TurnDraft) {
+    const prose = draft.prose.trim();
+    if (!session || !gmMode || busy.current || !prose) throw new Error("This turn cannot be edited.");
+    const gmTick = draft.gmTick.trim();
+    const vectors = draft.vectors.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const rawText = [
+      gmTick && `<gm_tick>\n${gmTick}\n</gm_tick>`,
+      prose,
+      vectors.length && "---\nPOSSIBLE VECTORS:\n" + vectors.map((vector, index) => `${index + 1}. ${vector}`).join("\n"),
+    ].filter(Boolean).join("\n\n");
+    const saved = update(session.id)((current) => {
+      const latest = current.activeMessages.findLast(({ role }) => role === "gm");
+      if (latest?.id !== message.id) return null;
+      const edited = { ...latest, prose, gmTick: gmTick || undefined, vectors, rawText };
+      return {
+        ...current, activeMessages: current.activeMessages.map((entry) => entry.id === latest.id ? edited : entry),
+        currentSceneLabel: current.currentSceneLabel === latest.prose ? prose : current.currentSceneLabel,
+      };
+    });
+    if (!saved) throw new Error("This is no longer the latest GM turn.");
+    setEditTurnId(null);
+  }
+
+  function changeNarrationTweak(value: string, remove: boolean) {
+    const directive = value.trim();
+    if (!session || !directive) return;
+    update(session.id)((current) => {
+      const hasTweak = current.narrationTweaks.includes(directive);
+      if (remove ? !hasTweak : hasTweak) return null;
+      return {
+        ...current, narrationTweaks: remove
+          ? current.narrationTweaks.filter((tweak) => tweak !== directive)
+          : [...current.narrationTweaks, directive],
+      };
+    });
+  }
+
+  async function sendGmQuestion(question: string, createdAt: number) {
+    const target = session;
+    if (!target || !settings.apiKey || gmChatClaims.current.has(target.id)) throw new Error("GM Chat is unavailable.");
+    gmChatClaims.current.add(target.id);
+    const userMessage = { id: crypto.randomUUID(), role: "user" as const, text: question, createdAt };
+    try {
+      const { reply, permanentTweak } = await askGmChat({
+        session: target, question, apiKey: settings.apiKey, model: settings.models.mechanicsModel,
+      });
+      const saved = update(target.id)((current) => {
+        const appliedTweak = permanentTweak && !current.narrationTweaks.includes(permanentTweak) ? permanentTweak : undefined;
+        return {
+          ...current,
+          gmChat: [...current.gmChat, userMessage, {
+            id: crypto.randomUUID(), role: "gm", text: reply, createdAt: Date.now(), appliedTweak,
+          }],
+          narrationTweaks: appliedTweak ? [...current.narrationTweaks, appliedTweak] : current.narrationTweaks,
+        };
+      });
+      if (!saved) throw new Error("Campaign no longer exists.");
+    } finally {
+      gmChatClaims.current.delete(target.id);
+    }
   }
 
   function changeSession(id: string | null) {
@@ -277,6 +403,7 @@ export default function GameView() {
       createdAt: now, updatedAt: now, chapters: [], activeMessages: [], characterFacts: [],
       visualContinuityLedger: "", currentSceneLabel: "", pendingCompression: null,
       turnCount: 0, recentSceneImageIds: [],
+      gmChat: [], narrationTweaks: [],
     };
     try {
       replaceSessions([next, ...campaignsRef.current.sessions]);
@@ -345,7 +472,15 @@ export default function GameView() {
             <span className="font-serif text-xl font-semibold tracking-tight sm:text-2xl">LiteDnD</span>
             {session && <span className="chapter-badge max-[420px]:hidden">Chapter {chapter}</span>}
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            {session && <button type="button" className="button" onClick={() => void downloadSave()} disabled={download === "saving"}>
+              <Download size={15} aria-hidden="true" /> <span aria-live="polite">{download === "saved" ? "Saved" : download === "saving" ? "Saving…" : "Save"}</span>
+            </button>}
+            {session && <>
+              <button type="button" className="button aria-pressed:border-amber-400/50! aria-pressed:text-amber-200!" aria-pressed={gmMode}
+                onClick={() => setGmModeId(gmMode ? null : session.id)}><Pencil size={14} aria-hidden="true" /> GM Mode</button>
+              <button type="button" className="button" onClick={() => setShowGmChat(true)}><MessageSquare size={14} aria-hidden="true" /> GM Chat</button>
+            </>}
             {session && <button type="button" className="button" onClick={() => setCompression(true)}
               disabled={blocked || !session.activeMessages.length}>End Chapter</button>}
             <button type="button" className="button" onClick={() => setShowJournal(true)} aria-label="Open story journal">
@@ -362,7 +497,9 @@ export default function GameView() {
         Saved campaigns could not be read. Check this browser’s storage before starting another story.
       </main> : !session ? <>
         {notice && <p role="alert" className="mx-auto mt-5 px-5 text-sm text-rose-300">{notice}</p>}
-        <SetupFlow hasKey={Boolean(settings.apiKey)} onSettings={() => setShowSettings(true)} onBegin={begin} />
+        <SetupFlow hasKey={Boolean(settings.apiKey)} onSettings={() => setShowSettings(true)} onBegin={begin} onImport={restoreSave}
+          onImprove={(kind, draft, world) => improveSetupPrompt({ apiKey: settings.apiKey, model: settings.models.mechanicsModel, kind, draft, world })}
+          onSearch={(query) => searchSetupReferences({ apiKey: settings.apiKey, model: settings.models.mechanicsModel, query })} />
       </> : <>
         <main ref={thread} className="story-thread" aria-label="Story" onScroll={(event) => {
           const el = event.currentTarget;
@@ -372,10 +509,12 @@ export default function GameView() {
             <div className="max-w-2xl border-b border-stone-800 pb-4">
               <p className="eyebrow">Chapter {chapter}</p>
               <h1 className="mt-2 break-words font-serif text-3xl sm:text-4xl">{session.title}</h1>
+              {gmMode && <p className="mt-2 inline-flex rounded-full border border-amber-400/25 bg-amber-400/10 px-2 py-1 text-xs text-amber-200">GM Mode active</p>}
             </div>
             {session.activeMessages.map((message) => message.role === "gm"
               ? <GmMessage key={message.id} message={message} painting={painting[message.id] === "pending"} locked={Boolean(operation)}
                   imageError={painting[message.id] === "failed" ? "Scene art unavailable. You can try painting again." : undefined}
+                  onEdit={gmMode && latestGm?.id === message.id ? () => setEditTurnId(message.id) : undefined}
                   onPaint={() => settings.apiKey ? void paint(session, message) : setShowSettings(true)} />
               : <div key={message.id} className="player-line max-w-2xl">
                   <p className="eyebrow">{message.role === "player" ? "You" : "Story note"}</p>
@@ -428,7 +567,11 @@ export default function GameView() {
       </>}
 
       {showJournal && <SideDrawer session={session} sessions={campaigns.sessions} locked={Boolean(operation) || campaigns.unavailable}
-        onClose={() => setShowJournal(false)} onSelect={changeSession} onNew={() => changeSession(null)} onDelete={removeSession} savePortrait={savePortrait} />}
+        onClose={() => setShowJournal(false)} onSelect={changeSession} onNew={() => changeSession(null)} onDelete={removeSession} onImport={restoreSave} savePortrait={savePortrait} />}
+      {session && showGmChat && <GmChatPanel key={session.id} session={session} hasKey={Boolean(settings.apiKey)}
+        onClose={() => setShowGmChat(false)} onAsk={sendGmQuestion} onTweak={changeNarrationTweak} />}
+      {gmMode && latestGm && editTurnId === latestGm.id && <EditTurnDialog key={latestGm.id} message={latestGm}
+        onClose={() => setEditTurnId(null)} onSave={(draft) => saveTurnEdit(latestGm, draft)} />}
       {showSettings && <SettingsModal apiKey={settings.apiKey} models={settings.models} onClose={() => setShowSettings(false)}
         onSave={(apiKey, models) => {
           saveModelConfig(models);

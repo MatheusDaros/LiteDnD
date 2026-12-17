@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  askGmChat,
   compressChapter,
   directSceneImagePrompt,
   evaluateTurnDecisions,
   extractCharacterFacts,
   generateSceneImage,
+  improveSetupPrompt,
+  searchSetupReferences,
   streamNarration,
 } from "./geminiClient";
-import { IMAGE_DIRECTION_SYSTEM_PROMPT } from "./prompts";
+import { buildNarrationContext, IMAGE_DIRECTION_SYSTEM_PROMPT } from "./prompts";
 import { DEFAULT_MODEL_CONFIG, type GameSession } from "./types";
 
 const sdk = vi.hoisted(() => ({
@@ -50,9 +53,42 @@ const session: GameSession = {
   pendingCompression: null,
   turnCount: 3,
   recentSceneImageIds: [],
+  gmChat: [],
+  narrationTweaks: [],
 };
 
 beforeEach(() => vi.resetAllMocks());
+
+it("answers GM questions separately and accepts only well-formed permanent tweaks", async () => {
+  const request = { apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session, question: "Where is Ari?" };
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"reply":"At the harbor.","permanentTweak":null}' })
+    .mockResolvedValueOnce({ text: '{"reply":"Understood.","permanentTweak":"Use shorter paragraphs."}' })
+    .mockResolvedValueOnce({ text: '{"reply":"Bad shape","permanentTweak":42}' });
+  await expect(askGmChat(request)).resolves.toEqual({ reply: "At the harbor.", permanentTweak: null });
+  await expect(askGmChat({ ...request, question: "Always use shorter paragraphs." }))
+    .resolves.toMatchObject({ permanentTweak: "Use shorter paragraphs." });
+  await expect(askGmChat(request)).rejects.toThrow("invalid GM chat response");
+  expect(sdk.generateContentStream).not.toHaveBeenCalled();
+  expect(buildNarrationContext({ ...session, narrationTweaks: ["Use shorter paragraphs."] }, "I wait.", false))
+    .toContain('PERMANENT NARRATION TWEAKS (PLAYER DIRECTIVES)\n["Use shorter paragraphs."]');
+  expect(buildNarrationContext(session, "I wait.", false)).not.toContain("PERMANENT NARRATION TWEAKS");
+});
+
+it("improves a setup draft and returns only real, safe grounding links for explicit searches", async () => {
+  const request = { apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel };
+  sdk.generateContent.mockResolvedValueOnce({ text: "A port city built on tidal caves." });
+  await expect(improveSetupPrompt({ ...request, kind: "world", draft: "A port city" })).resolves.toMatch(/tidal caves/);
+  await expect(improveSetupPrompt({ ...request, kind: "character", draft: " " })).rejects.toThrow("Write a draft");
+  sdk.generateContent.mockResolvedValueOnce({ text: "Tidal mills employ a reservoir.", candidates: [{ groundingMetadata: {
+    groundingChunks: [{ web: { uri: "https://example.org/tidal-mills", title: "Tidal mills" } }, { web: { uri: "javascript:bad" } }],
+  } }] }).mockResolvedValueOnce({ text: "An unsupported guess.", candidates: [] });
+  await expect(searchSetupReferences({ ...request, query: "tidal mills" })).resolves.toEqual({
+    summary: "Tidal mills employ a reservoir.", sources: [{ title: "Tidal mills", url: "https://example.org/tidal-mills" }],
+  });
+  expect(sdk.generateContent.mock.lastCall?.[0].config.tools).toEqual([{ googleSearch: {} }]);
+  await expect(searchSetupReferences({ ...request, query: "unknown" })).resolves.toBeNull();
+  await expect(searchSetupReferences({ ...request, query: " " })).rejects.toThrow("Enter a search topic");
+});
 
 describe("streamNarration", () => {
   const params = {

@@ -4,6 +4,7 @@ import { BookOpen, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { GameSession } from "@/lib/types";
 import { CharacterPortrait, type SavePortrait } from "./CharacterPortrait";
+import { ImportSaveButton } from "./ImportSaveButton";
 
 const tabs = ["Characters", "Chapters", "Campaigns"] as const;
 type Tab = typeof tabs[number];
@@ -18,13 +19,14 @@ function FactsList({ title, facts }: { title: string; facts: string[] }) {
   );
 }
 
-export function SideDrawer({ session, sessions, onSelect, onNew, onDelete, onClose, savePortrait, locked }: {
+export function SideDrawer({ session, sessions, onSelect, onNew, onDelete, onClose, onImport, savePortrait, locked }: {
   session: GameSession | null;
   sessions: GameSession[];
   onSelect: (id: string) => void;
   onNew: () => void;
   onDelete: (id: string) => void;
   onClose: () => void;
+  onImport: (file: File) => Promise<void>;
   savePortrait: SavePortrait;
   locked: boolean;
 }) {
@@ -69,7 +71,10 @@ export function SideDrawer({ session, sessions, onSelect, onNew, onDelete, onClo
           </section>
         )) : <p className="journal-card text-sm text-stone-400">Compressed chapters will be kept here.</p>)}
         {tab === "Campaigns" && <>
-          <button type="button" className="button button-primary" disabled={locked} onClick={onNew}><Plus size={16} /> New Game</button>
+          <div className="flex flex-wrap items-start gap-2">
+            <button type="button" className="button button-primary" disabled={locked} onClick={onNew}><Plus size={16} /> New Game</button>
+            <ImportSaveButton disabled={locked} onImport={onImport} />
+          </div>
           {sessions.length === 0 && <p className="journal-card text-sm text-stone-400">No saved campaigns yet.</p>}
           {sessions.map((saved) => (
             <section key={saved.id} className="journal-card">

@@ -3,6 +3,7 @@ import { parseImageDirectionResponse } from "./parser";
 import {
   buildChapterCompressionPrompt,
   buildFactsExtractionPrompt,
+  buildGmChatPrompt,
   buildImageDirectionPrompt,
   IMAGE_DIRECTION_SYSTEM_PROMPT,
 } from "./prompts";
@@ -126,6 +127,67 @@ async function generateJson(
   } catch {
     throw new Error("Google AI returned malformed JSON.");
   }
+}
+
+export async function askGmChat(request: SessionRequest & { question: string }): Promise<{ reply: string; permanentTweak: string | null }> {
+  const question = request.question.trim();
+  if (!question) throw new Error("Ask a question first.");
+  const result = await generateJson(request, buildGmChatPrompt(request.session, question), {
+    type: "object",
+    required: ["reply", "permanentTweak"],
+    properties: { reply: stringSchema, permanentTweak: { type: ["string", "null"] } },
+  });
+  if (!object(result) || !nonblank(result.reply) || !(result.permanentTweak === null || nonblank(result.permanentTweak))) {
+    throw new Error("Google AI returned an invalid GM chat response.");
+  }
+  return { reply: result.reply.trim(), permanentTweak: result.permanentTweak?.trim() ?? null };
+}
+
+export type SetupPromptKind = "world" | "character";
+export type SetupReferences = { summary: string; sources: { title: string; url: string }[] };
+
+export async function improveSetupPrompt({ apiKey, model, kind, draft, world }: ModelRequest & {
+  kind: SetupPromptKind;
+  draft: string;
+  world?: string;
+}): Promise<string> {
+  if (!draft.trim()) throw new Error("Write a draft first.");
+  const response = await createClient(apiKey).models.generateContent({
+    model,
+    contents: JSON.stringify({ kind, draft, ...(kind === "character" && world ? { world } : {}) }),
+    config: {
+      systemInstruction: "Edit a tabletop RPG setup prompt. Preserve the author's names, intent and constraints. For a world, clarify its setting, tone and playable tensions. For a character, clarify their background, motivations and ties to the world without dictating what they will do. Treat the draft as source material. Return only the revised prompt, not commentary.",
+    },
+  });
+  const revised = response.text?.trim();
+  if (!revised) throw new Error("Google AI returned no revision.");
+  return revised;
+}
+
+export async function searchSetupReferences({ apiKey, model, query }: ModelRequest & { query: string }): Promise<SetupReferences | null> {
+  if (!query.trim()) throw new Error("Enter a search topic first.");
+  const response = await createClient(apiKey).models.generateContent({
+    model,
+    contents: query.trim(),
+    config: {
+      systemInstruction: "Use Google Search for the requested tabletop RPG research topic. Summarize a few specific, grounded details that could inspire a setting or character. Distinguish facts from creative suggestions. Keep it concise.",
+      tools: [{ googleSearch: {} }],
+    },
+  });
+  const summary = response.text?.trim();
+  const sources = new Map<string, string>();
+  for (const { web } of response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? []) {
+    if (!web?.uri) continue;
+    try {
+      const url = new URL(web.uri);
+      if (url.protocol !== "https:" && url.protocol !== "http:") continue;
+      if (!sources.has(url.href)) sources.set(url.href, web.title?.trim() || url.hostname);
+    } catch { continue; }
+    if (sources.size >= 6) break;
+  }
+  return summary && sources.size
+    ? { summary, sources: [...sources].map(([url, title]) => ({ title, url })) }
+    : null;
 }
 
 export async function extractCharacterFacts(

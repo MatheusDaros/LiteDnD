@@ -2,16 +2,25 @@
 
 import { ArrowLeft, ArrowRight, Feather } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { ImportSaveButton } from "./ImportSaveButton";
+import { SetupPromptTools } from "./SetupPromptTools";
+import type { SetupPromptKind, SetupReferences } from "@/lib/geminiClient";
 
-export function SetupFlow({ hasKey, onSettings, onBegin }: {
+export function SetupFlow({ hasKey, onSettings, onBegin, onImport, onImprove, onSearch }: {
   hasKey: boolean;
   onSettings: () => void;
   onBegin: (worldPrompt: string, characterPrompt: string) => void;
+  onImport: (file: File) => Promise<void>;
+  onImprove: (kind: SetupPromptKind, draft: string, world?: string) => Promise<string>;
+  onSearch: (query: string) => Promise<SetupReferences | null>;
 }) {
   const [step, setStep] = useState<1 | 2>(1);
   const [world, setWorld] = useState("");
   const [character, setCharacter] = useState("");
   const isWorld = step === 1;
+  const kind = isWorld ? "world" : "character";
+  const draft = isWorld ? world : character;
+  const setDraft = isWorld ? setWorld : setCharacter;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -33,7 +42,9 @@ export function SetupFlow({ hasKey, onSettings, onBegin }: {
         <textarea key={step} aria-label={isWorld ? "World Settings" : "Character Setup"} aria-describedby="setup-prompt" rows={6}
           className="field mt-6 block w-full resize-y leading-relaxed placeholder:text-stone-400"
           placeholder={isWorld ? "A harbor city where the bells ring only at low tide…" : "A courier returning home with a letter they never opened…"}
-          value={isWorld ? world : character} onChange={(event) => (isWorld ? setWorld : setCharacter)(event.target.value)} />
+          value={draft} onChange={(event) => setDraft(event.target.value)} />
+        <SetupPromptTools key={kind} kind={kind} draft={draft} setDraft={setDraft} hasKey={hasKey} onSettings={onSettings}
+          onImprove={() => onImprove(kind, draft, world)} onSearch={onSearch} />
         <div className="mt-4 flex items-center justify-between gap-3">
           {!isWorld && <button className="button" type="button" onClick={() => setStep(1)}><ArrowLeft size={16} /> Back</button>}
           <button type="submit" className="button button-primary ml-auto" disabled={!(isWorld ? world : character).trim()}>
@@ -41,6 +52,10 @@ export function SetupFlow({ hasKey, onSettings, onBegin }: {
           </button>
         </div>
         {!hasKey && <p className="mt-6 text-sm text-stone-400">To play, <button type="button" className="accent underline underline-offset-4" onClick={onSettings}>add a Google AI Studio key</button>.</p>}
+        <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-stone-800 pt-4 text-sm text-stone-400">
+          <span>Already have a campaign file?</span>
+          <ImportSaveButton onImport={onImport} />
+        </div>
       </form>
     </main>
   );

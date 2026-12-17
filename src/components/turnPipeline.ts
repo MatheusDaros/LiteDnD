@@ -8,6 +8,7 @@ import {
 } from "../lib/geminiClient";
 import { parseGmResponse } from "../lib/parser";
 import { buildNarrationContext, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
+import { ownedImageIds } from "../lib/sessionImages";
 import { deleteSceneImages, loadSceneImage, saveSceneImage } from "../lib/storage";
 import type { ChatMessage, GameSession, ModelConfig, PendingCompression } from "../lib/types";
 
@@ -98,14 +99,6 @@ export async function runTurn({
   return sceneChanged && next ? { session: next, message } : null;
 }
 
-export function ownedImageIds(session: GameSession): string[] {
-  return [...new Set([
-    ...session.recentSceneImageIds,
-    ...session.activeMessages.flatMap(({ sceneImageId }) => sceneImageId ? [sceneImageId] : []),
-    ...session.characterFacts.flatMap(({ referenceImageId }) => referenceImageId ? [referenceImageId] : []),
-  ])];
-}
-
 async function pruneImages(previous: GameSession, next: GameSession): Promise<void> {
   const keep = new Set(ownedImageIds(next));
   const obsolete = ownedImageIds(previous).filter((id) => !keep.has(id));
@@ -174,7 +167,8 @@ function recentImages(current: GameSession, messages: ChatMessage[]): string[] {
 export async function paintScene({
   session, message, read, update, apiKey, models,
 }: Settings & Scene & SessionAccess): Promise<void> {
-  const hasTarget = () => read()?.activeMessages.some(({ id }) => id === message.id);
+  const sameTurn = (entry: ChatMessage) => entry.id === message.id && entry.prose === message.prose;
+  const hasTarget = () => read()?.activeMessages.some(sameTurn);
   if (!hasTarget()) return;
 
   const direction = await directSceneImagePrompt({
@@ -214,7 +208,7 @@ export async function paintScene({
   let next: GameSession | null = null;
   try {
     next = update((current) => {
-      if (!current.activeMessages.some(({ id }) => id === message.id)) return null;
+      if (!current.activeMessages.some(sameTurn)) return null;
       const activeMessages = current.activeMessages.map((entry) => entry.id === message.id
         ? { ...entry, sceneImageId: imageId, scenePrompt: primaryPrompt }
         : entry);

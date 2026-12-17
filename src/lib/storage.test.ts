@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   deleteSceneImages,
+  exportSessionBundle,
+  importSessionBundle,
   loadActiveSessionId,
   loadApiKey,
   loadModelConfig,
@@ -29,6 +31,8 @@ const session: GameSession = {
   pendingCompression: null,
   turnCount: 0,
   recentSceneImageIds: [],
+  gmChat: [],
+  narrationTweaks: [],
 };
 
 afterEach(() => vi.unstubAllGlobals());
@@ -63,6 +67,39 @@ describe("browser storage", () => {
     saveActiveSessionId(null);
     expect(loadApiKey()).toBeNull();
     expect(loadActiveSessionId()).toBeNull();
+  });
+
+  it("restores a separate campaign and re-keys shared scene and character images without copying the key", async () => {
+    saveApiKey("fixture-not-a-real-key");
+    await saveSceneImage("shared", "data:image/png;base64,AA==");
+    const campaign: GameSession = {
+      ...session, recentSceneImageIds: ["shared"], narrationTweaks: ["Keep paragraphs short."],
+      activeMessages: [{ id: "turn", role: "gm", turnNumber: 1, rawText: "Rain.", prose: "Rain.", sceneImageId: "shared", createdAt: session.createdAt }],
+      characterFacts: [{ id: "npc", name: "Merchant", knownFacts: [], ignorantOf: [], referenceImageId: "shared" }],
+    };
+    saveSessions([campaign]);
+    const json = await exportSessionBundle(campaign);
+    expect(json).not.toContain("fixture-not-a-real-key");
+    const restored = await importSessionBundle(json);
+    const image = restored.activeMessages[0].sceneImageId!;
+    expect(restored.id).not.toBe(campaign.id);
+    expect(restored.activeMessages[0].id).not.toBe("turn");
+    expect(image).not.toBe("shared");
+    expect(restored.characterFacts[0].referenceImageId).toBe(image);
+    expect(restored.recentSceneImageIds).toEqual([image]);
+    expect(await loadSceneImage(image)).toBe("data:image/png;base64,AA==");
+    expect(restored.narrationTweaks).toEqual(campaign.narrationTweaks);
+    expect(loadActiveSessionId()).toBe(restored.id);
+    expect(loadSessions().map(({ id }) => id)).toEqual([restored.id, campaign.id]);
+  });
+
+  it("restores metadata-only saves and rejects a malformed bundle without changing the current campaign", async () => {
+    const restored = await importSessionBundle(await exportSessionBundle(session));
+    const bad = JSON.parse(await exportSessionBundle(session));
+    bad.session.activeMessages = [{ prose: "Missing fields." }];
+    await expect(importSessionBundle(JSON.stringify(bad))).rejects.toThrow("Invalid LiteDnD save");
+    expect(loadActiveSessionId()).toBe(restored.id);
+    expect(loadSessions()).toEqual([restored]);
   });
 
   it("round-trips and replaces models and session snapshots", () => {

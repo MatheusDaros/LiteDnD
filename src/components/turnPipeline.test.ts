@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
-import { runTurn, confirmChapter, ownedImageIds, paintScene, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
+import { ownedImageIds } from "../lib/sessionImages";
+import { runTurn, confirmChapter, paintScene, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
 
 const io = vi.hoisted(() => ({
   streamNarration: vi.fn(),
@@ -22,6 +23,7 @@ function fixture() {
     id: "s", title: "Fog", createdAt: "", updatedAt: "", worldPrompt: "Harbor",
     characterPrompt: "Courier", chapters: [], activeMessages: [], characterFacts: [],
     visualContinuityLedger: "", currentSceneLabel: "", pendingCompression: null, turnCount: 0, recentSceneImageIds: [],
+    gmChat: [], narrationTweaks: [],
   };
   const update: SessionUpdate = (transform) => {
     const next = transform(current);

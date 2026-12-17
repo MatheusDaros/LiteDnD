@@ -111,6 +111,14 @@ export interface PendingCompression {
   suggestedTitle: string;
 }
 
+export interface GmChatMessage {
+  id: string;
+  role: "user" | "gm";
+  text: string;
+  appliedTweak?: string;
+  createdAt: number;
+}
+
 export interface GameSession {
   id: string;
   title: string;
@@ -126,4 +134,6 @@ export interface GameSession {
   pendingCompression: PendingCompression | null;
   turnCount: number;
   recentSceneImageIds: string[];
+  gmChat: GmChatMessage[];
+  narrationTweaks: string[];
 }

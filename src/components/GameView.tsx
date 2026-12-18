@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, BookOpen, ChevronDown, Download, Feather, ImagePlus, LoaderCircle, MessageSquare, MoreHorizontal, Music, Pause, Pencil, Play, Settings, Volume2 } from "lucide-react";
+import { ArrowUp, BookOpen, ChevronDown, Download, ImagePlus, LoaderCircle, MessageSquare, MoreHorizontal, Music, Pause, Pencil, Play, Settings, Volume2 } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
@@ -27,6 +27,7 @@ import { SideDrawer } from "./SideDrawer";
 import { TurnDetails } from "./TurnDetails";
 import { compressionProposal, confirmChapter, oocCompression, paintScene, runTurn, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
 import { useStoredImage } from "./useStoredImage";
+import { BrandMark } from "./BrandMark";
 
 function nextTimestampAfter(previous: string): string {
   const previousMs = Date.parse(previous);
@@ -784,7 +785,7 @@ export default function GameView() {
             <button type="button" className="flex items-center gap-3 rounded-sm text-left disabled:cursor-default"
               aria-label={session || showSetup ? "LiteDnD — Main Menu" : undefined} disabled={Boolean(operation) || (!session && !showSetup)}
               onClick={() => changeSession(null)}>
-              <span className="brand-mark"><Feather size={18} aria-hidden="true" /></span>
+              <BrandMark />
               <span className="font-serif text-xl font-semibold tracking-tight sm:text-2xl">LiteDnD</span>
             </button>
             {session && <span className="chapter-badge max-[420px]:hidden">Chapter {chapter}</span>}

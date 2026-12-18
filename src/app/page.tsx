@@ -6,13 +6,13 @@ import {
   Cloud,
   Dices,
   Download,
-  Feather,
   KeyRound,
   MessageSquare,
   Music,
   Sparkles,
   Volume2,
 } from "lucide-react";
+import { BrandMark } from "@/components/BrandMark";
 
 export const metadata: Metadata = {
   title: "LiteDnD — AI tabletop RPG",
@@ -113,7 +113,7 @@ export default function Home() {
 
     <nav className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
       <Link href="/" className="flex items-center gap-3 rounded-sm">
-        <span className="brand-mark"><Feather size={18} aria-hidden="true" /></span>
+        <BrandMark />
         <span className="font-serif text-xl font-semibold tracking-tight">LiteDnD</span>
       </Link>
       <Link href="/play" className="button">
@@ -193,5 +193,15 @@ export default function Home() {
         </div>
       </div>
     </section>
+
+    <footer className="border-t border-stone-800/80">
+      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-stone-400 sm:px-8">
+        <p>LiteDnD — local-first AI roleplaying</p>
+        <nav className="flex flex-wrap gap-4" aria-label="Legal">
+          <Link href="/privacy" className="hover:text-amber-200">Privacy Policy</Link>
+          <Link href="/terms" className="hover:text-amber-200">Terms of Service</Link>
+        </nav>
+      </div>
+    </footer>
   </main>;
 }

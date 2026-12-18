@@ -1,0 +1,65 @@
+import type { Metadata } from "next";
+import { LegalPage, LegalSection } from "@/components/LegalPage";
+
+export const metadata: Metadata = {
+  title: "Privacy Policy — LiteDnD",
+  description: "How LiteDnD handles browser storage, Google AI Studio keys, campaign data, and optional Google Drive backups.",
+};
+
+export default function PrivacyPolicy() {
+  return <LegalPage eyebrow="Privacy" title="Privacy Policy" updated="December 18, 2026">
+    <LegalSection title="The short version">
+      <p>LiteDnD is local-first. Campaigns, settings, generated assets, and your Google AI Studio key are stored in your browser, not in a LiteDnD account database. Gameplay content is sent to Google so Google’s models can generate story, images, speech, transcription, and music. Google Drive backup is optional and stores backups in the hidden app-data area of your own Drive.</p>
+    </LegalSection>
+
+    <LegalSection title="Information stored in your browser">
+      <p>Depending on how you use LiteDnD, your browser may store:</p>
+      <ul className="list-disc space-y-2 pl-5">
+        <li>your Google AI Studio API key and model preferences;</li>
+        <li>world prompts, character descriptions, campaign messages, chapter summaries, character facts, narration preferences, and GM chat content;</li>
+        <li>generated portraits, scene images, audio assets, music themes, and references to those assets;</li>
+        <li>a random backup device identifier, deletion tombstones, last-sync time, optional Google account email, and encrypted API-key vault metadata.</li>
+      </ul>
+      <p>This information stays in localStorage or IndexedDB unless you export it or enable Google Drive backup.</p>
+    </LegalSection>
+
+    <LegalSection title="Information sent to Google for gameplay">
+      <p>When you use AI features, relevant prompts and campaign context are sent directly from your browser to Google’s generative AI APIs using the key you provide. Depending on the feature, that can include world and character text, story history, selected facts, visual descriptions, audio for transcription, or instructions for image, speech, and music generation.</p>
+      <p>Google’s handling of that information is governed by your agreements with Google and Google’s own privacy policy and API terms. LiteDnD does not control Google’s model behavior, retention, or billing.</p>
+    </LegalSection>
+
+    <LegalSection title="Optional Google Drive backup">
+      <p>If you connect Google Drive, LiteDnD uses Google sign-in through Vercel Connect. The requested access is limited to basic Google identity information and the hidden app-data folder used by this application. Backups may contain campaign content, settings metadata, deletion tombstones, and—if you choose encrypted key sync—an encrypted version of your Google AI Studio key.</p>
+      <p>Your backup password is used locally to encrypt that key before upload. The password is never stored by LiteDnD, never sent to Google, and cannot be recovered. If you lose it, the encrypted key cannot be decrypted.</p>
+      <p>Google access tokens are returned to your browser for the backup operation and are not written into campaign storage. A random subject identifier is stored in a first-party cookie so Vercel Connect can recognize the authorization session. Vercel Connect may retain the Google grant needed to refresh that authorization until you disconnect.</p>
+    </LegalSection>
+
+    <LegalSection title="What LiteDnD does not intentionally collect">
+      <p>LiteDnD does not require an account and is not designed to maintain a central database of your campaigns, prompts, API keys, generated media, or backup password. Vercel, as the hosting provider, may still process ordinary technical logs such as IP addresses, timestamps, browser information, and request metadata needed to operate and secure the service.</p>
+    </LegalSection>
+
+    <LegalSection title="Cookies and browser storage">
+      <p>LiteDnD uses browser storage for gameplay and settings. When Google Drive authorization is used, a first-party cookie stores a random opaque subject identifier. Google and Vercel may set or use their own cookies during sign-in, authorization, hosting, security, and abuse prevention.</p>
+    </LegalSection>
+
+    <LegalSection title="Your choices and deletion">
+      <p>You can remove local campaigns and settings through the app or by clearing this browser’s site data. You can export campaign save files before deleting them. You can disconnect Google Drive in the app, revoke access in your Google account, and delete LiteDnD backup files from Drive app data. Deleting browser data does not automatically delete backups already stored in Drive; delete or overwrite those backups separately.</p>
+    </LegalSection>
+
+    <LegalSection title="Third-party services">
+      <p>LiteDnD depends on Google AI Studio and Google generative AI APIs, optional Google Drive sign-in and storage, and Vercel hosting and Vercel Connect. Those providers process information under their own privacy policies and terms.</p>
+    </LegalSection>
+
+    <LegalSection title="Security">
+      <p>LiteDnD is designed to minimize server-side retention and to keep the optional synced API key encrypted with a password only you know. No method of storage or transmission is completely secure. Keep your browser, devices, API keys, and Google account protected.</p>
+    </LegalSection>
+
+    <LegalSection title="International processing">
+      <p>Google and Vercel may process information in countries other than yours. Their data-transfer commitments are described in their own privacy documentation.</p>
+    </LegalSection>
+
+    <LegalSection title="Changes and contact">
+      <p>This policy may change as LiteDnD changes. The current version is the one published at this route with its updated date. For privacy questions or requests, open an issue at <a className="text-amber-200 underline decoration-amber-400/40 underline-offset-4" href="https://github.com/MatheusDaros/LiteDnD/issues">github.com/MatheusDaros/LiteDnD/issues</a>.</p>
+    </LegalSection>
+  </LegalPage>;
+}

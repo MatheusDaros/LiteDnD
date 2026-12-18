@@ -345,8 +345,7 @@ export default function GameView() {
       } catch {
         showError("The save was imported, but its cloud deletion marker could not be cleared.");
       }
-      const sessions = [restored, ...campaignStore.read().sessions];
-      saveSessions(sessions);
+      const sessions = loadSessions();
       const next = {
         sessions,
         activeId: restored.id,

@@ -23,6 +23,6 @@ The model IDs are editable in **Settings**. To verify a change, run `npm test &&
 
 ## Google Drive backup
 
-Cloud backup is optional and local-first. Create a Google Cloud **Web OAuth client**, enable the Google Drive API, and add the app origin (for local development, `http://localhost:3000`) as an authorized JavaScript origin. Paste the client ID in the main menu's **Google Drive backup** card, or provide it at build time as `NEXT_PUBLIC_GOOGLE_CLIENT_ID`. OAuth client IDs are public application configuration, not secrets.
+Cloud backup is optional and local-first. The Vercel deployment uses a Vercel Connect Google connector, so players do not paste OAuth client IDs. The Google Cloud OAuth client must have the Drive API enabled and `https://connect.vercel.com/callback` registered as an authorized redirect URI. LiteDnD keeps only an anonymous HttpOnly browser subject cookie; Vercel Connect holds the Google grant and the app route returns short-lived Drive tokens when needed. For another Vercel project, create and attach a Google connector, then set `VERCEL_CONNECT_GOOGLE_CONNECTOR` to its UID.
 
 Sync uses hidden per-device files in the Drive application-data folder and is manual. Campaigns are stored in plaintext in the user's own Drive; the Google AI Studio key is encrypted locally with a backup password before upload. That password is never stored or sent, and there is no password recovery.

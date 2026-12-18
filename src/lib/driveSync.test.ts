@@ -46,7 +46,7 @@ function uploadResponses(fileName: string) {
   ];
 }
 
-const state = { clientId: "", deviceId: "device", tombstones: {} };
+const state = { deviceId: "device", tombstones: {} };
 
 afterEach(() => vi.unstubAllGlobals());
 

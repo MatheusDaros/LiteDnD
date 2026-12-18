@@ -106,6 +106,12 @@ function deleted(tombstones: Record<string, string>, session: GameSession): bool
   return Boolean(deletedAt && deletedAt >= session.updatedAt);
 }
 
+export function mergeRemoteDriveBackups(backups: readonly DriveBackup[]): DriveBackup | null {
+  let merged: DriveBackup | null = null;
+  for (const backup of backups) merged = merged ? mergeDriveBackups(merged, backup) : backup;
+  return merged;
+}
+
 export function mergeDriveBackups(local: DriveBackup, remote: DriveBackup | null): DriveBackup {
   const tombstones = newerTombstones(local.tombstones, remote?.tombstones ?? {});
   const merged = new Map<string, SessionBackup>();

@@ -23,12 +23,12 @@ function session(id: string, updatedAt = "2026-12-17T10:00:00.000Z"): GameSessio
   };
 }
 
-function backup(game: GameSession) {
+function backup(game: GameSession, deviceId = "other-device") {
   return {
     format: "litednd-drive-backup",
     version: 1,
     exportedAt: "2026-12-17T09:00:00.000Z",
-    deviceId: "other-device",
+    deviceId,
     revision: 2,
     sessions: [{ session: game, images: {}, audio: {} }],
     tombstones: {},
@@ -39,52 +39,74 @@ function jsonResponse(value: unknown, status = 200, headers: Record<string, stri
   return new Response(JSON.stringify(value), { status, headers });
 }
 
+function uploadResponses(fileName: string) {
+  return [
+    new Response("", { status: 200, headers: { Location: "https://upload.example/session" } }),
+    jsonResponse({ id: "file-own", name: fileName }),
+  ];
+}
+
+const state = { clientId: "", deviceId: "device", tombstones: {} };
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe("synchronizeDrive", () => {
-  it("creates the first hidden backup and returns merged sessions", async () => {
+  it("creates this device's hidden backup and returns merged sessions", async () => {
     const game = session("one");
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse({ files: [] }))
-      .mockResolvedValueOnce(new Response("", { status: 200, headers: { Location: "https://upload.example/session" } }))
-      .mockResolvedValueOnce(jsonResponse({ id: "file-1", name: "litednd-backup.json" }));
+      .mockResolvedValueOnce(uploadResponses("litednd-backup-device.json")[0])
+      .mockResolvedValueOnce(uploadResponses("litednd-backup-device.json")[1]);
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await synchronizeDrive("token", {
-      clientId: "",
-      deviceId: "device",
-      tombstones: {},
-    }, [game]);
+    const result = await synchronizeDrive("token", state, [game]);
 
     expect(result.sessions.map(({ id }) => id)).toEqual(["one"]);
-    expect(result.file.id).toBe("file-1");
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(result.file.name).toBe("litednd-backup-device.json");
     expect((fetchMock.mock.calls[1] as [string, RequestInit])[1].method).toBe("POST");
+    expect(JSON.parse((fetchMock.mock.calls[1] as [string, RequestInit])[1].body as string).name).toBe("litednd-backup-device.json");
   });
 
-  it("retries once when another device wins the backup revision race", async () => {
+  it("merges campaigns from every per-device backup instead of only the newest file", async () => {
     const localGame = session("local", "2026-12-17T10:00:00.000Z");
-    const remoteGame = session("remote", "2026-12-17T10:30:00.000Z");
-    const metadata = { files: [{ id: "file-1", name: "litednd-backup.json", headRevisionId: "revision-1" }] };
+    const firstRemote = session("first-remote", "2026-12-17T10:30:00.000Z");
+    const secondRemote = session("second-remote", "2026-12-17T10:20:00.000Z");
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce(jsonResponse(metadata))
-      .mockResolvedValueOnce(new Response(JSON.stringify(backup(remoteGame)), { status: 200 }))
-      .mockResolvedValueOnce(jsonResponse({ error: { message: "revision mismatch" } }, 412))
-      .mockResolvedValueOnce(jsonResponse(metadata))
-      .mockResolvedValueOnce(new Response(JSON.stringify(backup(remoteGame)), { status: 200 }))
-      .mockResolvedValueOnce(new Response("", { status: 200, headers: { Location: "https://upload.example/session" } }))
-      .mockResolvedValueOnce(jsonResponse({ id: "file-1", headRevisionId: "revision-2" }));
+      .mockResolvedValueOnce(jsonResponse({ files: [
+        { id: "file-a", name: "litednd-backup-device-a.json" },
+        { id: "file-b", name: "litednd-backup-device-b.json" },
+      ] }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(backup(firstRemote, "device-a")), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(backup(secondRemote, "device-b")), { status: 200 }))
+      .mockResolvedValueOnce(uploadResponses("litednd-backup-device.json")[0])
+      .mockResolvedValueOnce(uploadResponses("litednd-backup-device.json")[1]);
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await synchronizeDrive("token", {
-      clientId: "",
-      deviceId: "device",
-      tombstones: {},
-    }, [localGame]);
+    const result = await synchronizeDrive("token", state, [localGame]);
 
-    expect(result.sessions.map(({ id }) => id).sort()).toEqual(["local", "remote"]);
-    expect(fetchMock).toHaveBeenCalledTimes(7);
-    expect((fetchMock.mock.calls[5] as [string, RequestInit])[1].method).toBe("PATCH");
-    expect(((fetchMock.mock.calls[5] as [string, RequestInit])[1].headers as Record<string, string>)["If-Match"]).toBe("revision-1");
+    expect(result.sessions.map(({ id }) => id).sort()).toEqual(["first-remote", "local", "second-remote"]);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+  });
+
+  it("does not save merged campaigns locally when the Drive upload fails", async () => {
+    const items = new Map<string, string>();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => items.get(key) ?? null,
+        setItem: (key: string, value: string) => items.set(key, value),
+        removeItem: (key: string) => items.delete(key),
+      },
+    });
+    vi.stubGlobal("indexedDB", undefined);
+    const localGame = session("local", "2026-12-17T10:00:00.000Z");
+    const remoteGame = session("remote", "2026-12-17T10:30:00.000Z");
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ files: [{ id: "file-a", name: "litednd-backup-device-a.json" }] }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(backup(remoteGame, "device-a")), { status: 200 }))
+      .mockResolvedValueOnce(jsonResponse({ error: { message: "network failure" } }, 500));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(synchronizeDrive("token", state, [localGame])).rejects.toThrow("network failure");
+    expect(items.get("litednd:sessions")).toBeUndefined();
   });
 });

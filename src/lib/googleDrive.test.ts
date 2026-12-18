@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { downloadDriveBackup, findDriveBackup, uploadDriveBackup } from "./googleDrive";
+import { downloadDriveBackup, findDriveBackups, uploadDriveBackup } from "./googleDrive";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -10,12 +10,12 @@ describe("Google Drive REST client", () => {
     }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    const file = await findDriveBackup("token");
-    expect(file?.id).toBe("file-1");
+    const files = await findDriveBackups("token");
+    expect(files[0]?.id).toBe("file-1");
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toContain("spaces=appDataFolder");
     expect(url).toContain("headRevisionId");
-    expect(decodeURIComponent(url.replaceAll("+", " "))).toContain("name = 'litednd-backup.json'");
+    expect(decodeURIComponent(url.replaceAll("+", " "))).toContain("name contains 'litednd-backup'");
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer token");
   });
 
@@ -34,12 +34,12 @@ describe("Google Drive REST client", () => {
     const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(responses.shift()));
     vi.stubGlobal("fetch", fetchMock);
 
-    const uploaded = await uploadDriveBackup("token", null, { format: "fixture" });
+    const uploaded = await uploadDriveBackup("token", null, { format: "fixture" }, "litednd-backup-device.json");
     expect(uploaded.id).toBe("file-1");
     const [createUrl, createInit] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(createUrl).toContain("uploadType=resumable");
     expect(createInit.method).toBe("POST");
-    expect(JSON.parse(createInit.body as string)).toMatchObject({ name: "litednd-backup.json", parents: ["appDataFolder"] });
+    expect(JSON.parse(createInit.body as string)).toMatchObject({ name: "litednd-backup-device.json", parents: ["appDataFolder"] });
     const [uploadUrl, uploadInit] = fetchMock.mock.calls[1] as [string, RequestInit];
     expect(uploadUrl).toBe("https://upload.example/session");
     expect(uploadInit.method).toBe("PUT");
@@ -52,20 +52,17 @@ describe("Google Drive REST client", () => {
     ];
     const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(responses.shift()));
     vi.stubGlobal("fetch", fetchMock);
-    await uploadDriveBackup("token", "file-1", { format: "fixture" }, "revision-7");
+    await uploadDriveBackup("token", "file-1", { format: "fixture" }, "litednd-backup-device.json");
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toContain("/files/file-1?");
     expect(init.method).toBe("PATCH");
     expect(init.body).toBe("{}");
-    expect((init.headers as Record<string, string>)["If-Match"]).toBe("revision-7");
-    const [, uploadInit] = fetchMock.mock.calls[1] as [string, RequestInit];
-    expect((uploadInit.headers as Record<string, string>)["If-Match"]).toBe("revision-7");
   });
 
   it("surfaces Google API error messages", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
       error: { message: "insufficient permissions" },
     }), { status: 403 })));
-    await expect(findDriveBackup("token")).rejects.toThrow("insufficient permissions");
+    await expect(findDriveBackups("token")).rejects.toThrow("insufficient permissions");
   });
 });

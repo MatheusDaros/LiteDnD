@@ -1,5 +1,10 @@
-export const driveBackupFileName = "litednd-backup.json";
+export const legacyDriveBackupFileName = "litednd-backup.json";
+export const driveBackupFilePrefix = "litednd-backup-";
 export const driveAppDataScope = "https://www.googleapis.com/auth/drive.appdata";
+
+export function driveBackupFileName(deviceId: string): string {
+  return `${driveBackupFilePrefix}${encodeURIComponent(deviceId)}.json`;
+}
 
 const identityScopes = [
   "openid",
@@ -180,22 +185,9 @@ async function driveFetch(token: string, input: string, init?: RequestInit): Pro
   return response;
 }
 
-export async function findDriveBackup(token: string): Promise<DriveFileMetadata | null> {
-  const parameters = new URLSearchParams({
-    spaces: "appDataFolder",
-    q: `name = '${driveBackupFileName}' and trashed = false`,
-    fields: "files(id,name,modifiedTime,size,headRevisionId)",
-    orderBy: "modifiedTime desc",
-    pageSize: "10",
-  });
-  const response = await driveFetch(token, `https://www.googleapis.com/drive/v3/files?${parameters}`);
-  const value: unknown = await response.json();
-  if (!value || typeof value !== "object" || !Array.isArray((value as { files?: unknown }).files)) {
-    throw new Error("Google Drive returned an invalid backup file list.");
-  }
-  const file = (value as { files: unknown[] }).files[0];
-  if (!file || typeof file !== "object") return null;
-  const metadata = file as Record<string, unknown>;
+function backupMetadata(value: unknown): DriveFileMetadata | null {
+  if (!value || typeof value !== "object") return null;
+  const metadata = value as Record<string, unknown>;
   if (typeof metadata.id !== "string" || typeof metadata.name !== "string") return null;
   return {
     id: metadata.id,
@@ -204,6 +196,38 @@ export async function findDriveBackup(token: string): Promise<DriveFileMetadata 
     ...(typeof metadata.size === "string" ? { size: metadata.size } : {}),
     ...(typeof metadata.headRevisionId === "string" ? { headRevisionId: metadata.headRevisionId } : {}),
   };
+}
+
+function isDriveBackupName(name: string): boolean {
+  return name === legacyDriveBackupFileName ||
+    (name.startsWith(driveBackupFilePrefix) && name.endsWith(".json"));
+}
+
+export async function findDriveBackups(token: string): Promise<DriveFileMetadata[]> {
+  const files: DriveFileMetadata[] = [];
+  let pageToken = "";
+  do {
+    const parameters = new URLSearchParams({
+      spaces: "appDataFolder",
+      q: `name contains 'litednd-backup' and trashed = false`,
+      fields: "nextPageToken,files(id,name,modifiedTime,size,headRevisionId)",
+      orderBy: "modifiedTime desc",
+      pageSize: "100",
+      ...(pageToken ? { pageToken } : {}),
+    });
+    const response = await driveFetch(token, `https://www.googleapis.com/drive/v3/files?${parameters}`);
+    const value: unknown = await response.json();
+    if (!value || typeof value !== "object" || !Array.isArray((value as { files?: unknown }).files)) {
+      throw new Error("Google Drive returned an invalid backup file list.");
+    }
+    for (const entry of (value as { files: unknown[] }).files) {
+      const metadata = backupMetadata(entry);
+      if (metadata && isDriveBackupName(metadata.name)) files.push(metadata);
+    }
+    const tokenValue = (value as { nextPageToken?: unknown }).nextPageToken;
+    pageToken = typeof tokenValue === "string" ? tokenValue : "";
+  } while (pageToken);
+  return files;
 }
 
 export async function downloadDriveBackup(token: string, fileId: string): Promise<string> {
@@ -215,14 +239,14 @@ export async function uploadDriveBackup(
   token: string,
   fileId: string | null,
   payload: unknown,
-  expectedHeadRevisionId?: string,
+  fileName: string,
 ): Promise<DriveFileMetadata> {
   const content = JSON.stringify(payload);
   const endpoint = fileId
     ? `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=resumable&fields=id,name,modifiedTime,size,headRevisionId`
     : "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,modifiedTime,size,headRevisionId";
   const metadata = fileId ? {} : {
-    name: driveBackupFileName,
+    name: fileName,
     parents: ["appDataFolder"],
     mimeType: "application/json",
   };
@@ -231,7 +255,6 @@ export async function uploadDriveBackup(
     headers: {
       "Content-Type": "application/json; charset=UTF-8",
       "X-Upload-Content-Type": "application/json",
-      ...(fileId && expectedHeadRevisionId ? { "If-Match": expectedHeadRevisionId } : {}),
     },
     body: JSON.stringify(metadata),
   });
@@ -239,10 +262,7 @@ export async function uploadDriveBackup(
   if (!uploadUrl) throw new Error("Google Drive did not provide an upload session.");
   const response = await fetch(uploadUrl, {
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...(fileId && expectedHeadRevisionId ? { "If-Match": expectedHeadRevisionId } : {}),
-    },
+    headers: { "Content-Type": "application/json" },
     body: new Blob([content], { type: "application/json" }),
   });
   if (!response.ok) throw await errorMessage(response, `Google Drive backup upload failed (${response.status}).`);
@@ -253,7 +273,7 @@ export async function uploadDriveBackup(
   const metadataValue = value as Record<string, unknown>;
   return {
     id: metadataValue.id as string,
-    name: typeof metadataValue.name === "string" ? metadataValue.name : driveBackupFileName,
+    name: typeof metadataValue.name === "string" ? metadataValue.name : fileName,
     ...(typeof metadataValue.modifiedTime === "string" ? { modifiedTime: metadataValue.modifiedTime } : {}),
     ...(typeof metadataValue.size === "string" ? { size: metadataValue.size } : {}),
     ...(typeof metadataValue.headRevisionId === "string" ? { headRevisionId: metadataValue.headRevisionId } : {}),

@@ -11,7 +11,7 @@ export interface ModelConfig {
 
 export const DEFAULT_MODEL_CONFIG: Readonly<ModelConfig> = {
   narrationModel: "gemini-4-neon",
-  mechanicsModel: "gemini-4-hydrogen",
+  mechanicsModel: "gemini-helium",
   decisionModel: "gemini-decision-2",
   imageModel: "gemini-nano-banana-3",
   voiceModel: "gemini-live-1",
@@ -31,11 +31,11 @@ export const MODEL_CATALOG: Readonly<Record<keyof ModelConfig, readonly ModelOpt
   narrationModel: [
     { id: DEFAULT_MODEL_CONFIG.narrationModel, label: "Gemini 4 Neon", recommended: true, note: "Frontier prose and reactive world simulation." },
     { id: "gemini-4-carbon", label: "Gemini 4 Carbon", note: "Deep reasoning for complex scenes and long campaigns." },
-    { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen", note: "A faster, lower-cost storyteller." },
+    { id: "gemini-helium", label: "Gemini Helium", note: "A faster, lower-cost storyteller." },
     { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", note: "Quick responses for short, brisk turns." },
   ],
   mechanicsModel: [
-    { id: DEFAULT_MODEL_CONFIG.mechanicsModel, label: "Gemini 4 Hydrogen", recommended: true, note: "Fast fact extraction and chapter compression." },
+    { id: DEFAULT_MODEL_CONFIG.mechanicsModel, label: "Gemini Helium", recommended: true, note: "Fast fact extraction and chapter compression." },
     { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite", note: "Low-cost extraction for simpler turns." },
     { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", note: "Responsive summaries and structured turn updates." },
     { id: "gemini-4-neon", label: "Gemini 4 Neon", note: "More reasoning for tangled continuity." },
@@ -63,7 +63,7 @@ export const MODEL_CATALOG: Readonly<Record<keyof ModelConfig, readonly ModelOpt
   ],
   sttModel: [
     { id: DEFAULT_MODEL_CONFIG.sttModel, label: "Gemini Transcribe 1", recommended: true, note: "Dedicated transcription with word-level accuracy." },
-    { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen", note: "Multimodal transcription with surrounding context." },
+    { id: "gemini-helium", label: "Gemini Helium", note: "Multimodal transcription with surrounding context." },
     { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite", note: "Lightweight transcription for short clips." },
     { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", note: "Fast audio-to-text with contextual prompting." },
     { id: "gemini-4-live-translate", label: "Gemini 4 Live Translate", note: "Live speech translation with a transcript." },

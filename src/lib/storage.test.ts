@@ -154,6 +154,21 @@ describe("browser storage", () => {
     expect(() => saveSessions([session])).toThrow("Storage denied");
   });
 
+  it("upgrades saved Hydrogen model IDs to Helium without touching custom IDs", () => {
+    items.set("litednd:models", JSON.stringify({
+      ...DEFAULT_MODEL_CONFIG,
+      mechanicsModel: "models/gemini-4-hydrogen",
+      narrationModel: "custom-narrator",
+    }));
+    expect(loadModelConfig()).toEqual({
+      ...DEFAULT_MODEL_CONFIG,
+      mechanicsModel: "gemini-helium",
+      narrationModel: "custom-narrator",
+    });
+    items.set("litednd:models", JSON.stringify({ mechanicsModel: "gemini-4-hydrogen" }));
+    expect(loadModelConfig().mechanicsModel).toBe("gemini-helium");
+  });
+
   it("fills new defaults into legacy and partial model settings without discarding custom IDs", () => {
     const legacy = {
       narrationModel: "custom-narrator",

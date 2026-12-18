@@ -106,6 +106,24 @@ function deleted(tombstones: Record<string, string>, session: GameSession): bool
   return Boolean(deletedAt && deletedAt >= session.updatedAt);
 }
 
+function canonicalValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalValue);
+  if (!record(value)) return value;
+  return Object.fromEntries(Object.entries(value).sort(([first], [second]) => first.localeCompare(second)).map(([key, entry]) => [key, canonicalValue(entry)]));
+}
+
+export function sameDriveBackupContent(first: DriveBackup, second: DriveBackup): boolean {
+  return JSON.stringify(canonicalValue({
+    sessions: first.sessions,
+    tombstones: first.tombstones,
+    keyVault: first.keyVault,
+  })) === JSON.stringify(canonicalValue({
+    sessions: second.sessions,
+    tombstones: second.tombstones,
+    keyVault: second.keyVault,
+  }));
+}
+
 export function mergeRemoteDriveBackups(backups: readonly DriveBackup[]): DriveBackup | null {
   let merged: DriveBackup | null = null;
   for (const backup of backups) merged = merged ? mergeDriveBackups(merged, backup) : backup;

@@ -62,7 +62,7 @@ describe("synchronizeDrive", () => {
     const result = await synchronizeDrive("token", state, [game]);
 
     expect(result.sessions.map(({ id }) => id)).toEqual(["one"]);
-    expect(result.file.name).toBe("litednd-backup-device.json");
+    expect(result.file?.name).toBe("litednd-backup-device.json");
     expect((fetchMock.mock.calls[1] as [string, RequestInit])[1].method).toBe("POST");
     expect(JSON.parse((fetchMock.mock.calls[1] as [string, RequestInit])[1].body as string).name).toBe("litednd-backup-device.json");
   });
@@ -86,6 +86,29 @@ describe("synchronizeDrive", () => {
 
     expect(result.sessions.map(({ id }) => id).sort()).toEqual(["first-remote", "local", "second-remote"]);
     expect(fetchMock).toHaveBeenCalledTimes(5);
+  });
+
+  it("restores a fresh browser without requiring another Drive upload", async () => {
+    const items = new Map<string, string>();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => items.get(key) ?? null,
+        setItem: (key: string, value: string) => items.set(key, value),
+        removeItem: (key: string) => items.delete(key),
+      },
+    });
+    vi.stubGlobal("indexedDB", undefined);
+    const remoteGame = session("remote", "2026-12-17T10:30:00.000Z");
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ files: [{ id: "file-a", name: "litednd-backup-device-a.json" }] }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(backup(remoteGame, "device-a")), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await synchronizeDrive("token", state, []);
+
+    expect(result.sessions.map(({ id }) => id)).toEqual(["remote"]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(items.get("litednd:sessions")).toContain("remote");
   });
 
   it("does not save merged campaigns locally when the Drive upload fails", async () => {

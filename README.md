@@ -10,7 +10,7 @@ Use Node.js 24:
 npm install && npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000), go to **Settings**, and paste your [Google AI Studio API key](https://aistudio.google.com/apikey). LiteDnD stores the key in browser localStorage and sends it directly to Google for gameplay. Scene painting with Nano Banana 3 requires a paid-tier key; text play does not depend on painting.
+Open [localhost:3000/play](http://localhost:3000/play), go to **Settings**, and paste your [Google AI Studio API key](https://aistudio.google.com/apikey). The landing page lives at `/`; the playable app lives at `/play`. LiteDnD stores the key in browser localStorage and sends it directly to Google for gameplay. Scene painting with Nano Banana 3 requires a paid-tier key; text play does not depend on painting.
 
 | Role | Default model |
 | --- | --- |

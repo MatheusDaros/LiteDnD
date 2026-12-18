@@ -53,6 +53,8 @@ export function SettingsModal({ apiKey, models, driveBackup, onSave, onClose }: 
   const [keyCheck, setKeyCheck] = useState<"idle" | "checking" | "valid" | "failed">("idle");
   const [validatedKey, setValidatedKey] = useState<string | null>(null);
 
+  const visibleKey = keyEdited ? key : apiKey;
+
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
@@ -68,7 +70,7 @@ export function SettingsModal({ apiKey, models, driveBackup, onSave, onClose }: 
     setValidatedKey(null);
   }
 
-  async function testKey(value = key.trim()): Promise<boolean> {
+  async function testKey(value = visibleKey.trim()): Promise<boolean> {
     if (!value || keyCheck === "checking") return false;
     const run = ++keyTestRun.current;
     setKeyCheck("checking");
@@ -133,8 +135,8 @@ export function SettingsModal({ apiKey, models, driveBackup, onSave, onClose }: 
             </div>
             <div className="relative">
               <input ref={keyInput} id="settings-api-key" className="field w-full min-w-0 pr-11 text-sm" type={keyVisible ? "text" : "password"}
-                value={key} onChange={(event) => { setKey(event.target.value); setKeyEdited(true); resetKeyCheck(); }} placeholder="Paste your Google AI Studio API key" autoComplete="off" spellCheck={false}
-                onPaste={() => window.setTimeout(() => void testKey(keyInput.current?.value.trim() ?? key.trim()), 0)}
+                value={visibleKey} onChange={(event) => { setKey(event.target.value); setKeyEdited(true); resetKeyCheck(); }} placeholder="Paste your Google AI Studio API key" autoComplete="off" spellCheck={false}
+                onPaste={() => window.setTimeout(() => void testKey(keyInput.current?.value.trim() ?? visibleKey.trim()), 0)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") {
                     event.preventDefault();

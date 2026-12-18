@@ -71,6 +71,32 @@ describe("Google Drive backup merge", () => {
     expect(merged.revision).toBe(2);
   });
 
+  it("does not let a stale passkey-only edit roll back a newer key rotation", async () => {
+    const staleVault: KeyVault = {
+      ...vault("2026-12-17T10:00:00.000Z"),
+      secretUpdatedAt: "2026-12-17T10:00:00.000Z",
+      passkey: {
+        credentialId: "credential-id",
+        prfSalt: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        secretUpdatedAt: "2026-12-17T10:00:00.000Z",
+        cipher: { algorithm: "AES-GCM", iv: "AA==", data: "AA==" },
+        createdAt: "2026-12-17T12:00:00.000Z",
+        updatedAt: "2026-12-17T12:00:00.000Z",
+      },
+      updatedAt: "2026-12-17T12:00:00.000Z",
+    };
+    const rotatedVault: KeyVault = {
+      ...vault("2026-12-17T11:00:00.000Z"),
+      secretUpdatedAt: "2026-12-17T11:00:00.000Z",
+      cipher: { algorithm: "AES-GCM", iv: "AA==", data: "AQ==" },
+    };
+    const merged = mergeDriveBackups(backup([], {}, staleVault), backup([], {}, rotatedVault));
+    expect(merged.keyVault?.cipher.data).toBe("AQ==");
+    expect(merged.keyVault?.secretUpdatedAt).toBe("2026-12-17T11:00:00.000Z");
+    expect(merged.keyVault?.passkey).toBeUndefined();
+    expect(merged.keyVault?.passkeyRemovedAt).toBe("2026-12-17T12:00:00.000Z");
+  });
+
   it("uses deletion tombstones unless the campaign was recreated later", async () => {
     const oldGame = session("deleted", "2026-12-17T10:00:00.000Z");
     const recreated = session("recreated", "2026-12-17T12:00:00.000Z");

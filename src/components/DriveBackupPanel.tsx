@@ -1,12 +1,13 @@
 "use client";
 
-import { Cloud, Eye, EyeOff, KeyRound, LoaderCircle, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { Cloud, Eye, EyeOff, Fingerprint, KeyRound, LoaderCircle, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
 import { synchronizeDrive } from "@/lib/driveSync";
 import { ensureDriveSyncState, loadDriveSyncState, saveDriveSyncState, type DriveSyncState } from "@/lib/driveSyncState";
 import type { GoogleDriveConnection } from "@/lib/googleDrive";
 import { authorizeGoogleDriveVercel, disconnectGoogleDriveVercel } from "@/lib/vercelDriveAuth";
-import { createKeyVault, unlockKeyVault } from "@/lib/keyVault";
+import { attachPasskeyKeyVault, createKeyVault, createPasskeyKeyVault, detachPasskeyKeyVault, keyVaultSecretUpdatedAt, replaceKeyVault, unlockKeyVault, unlockPasskeyKeyVault } from "@/lib/keyVault";
+import { authenticatePasskey, createPasskeyEnrollment, passkeyEncryptionSupported, passkeyErrorText } from "@/lib/passkeyVault";
 import type { GameSession } from "@/lib/types";
 
 function errorText(error: unknown, fallback: string): string {
@@ -30,6 +31,17 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
+  const [passkeySupported, setPasskeySupported] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void passkeyEncryptionSupported().then((supported) => {
+      if (active) setPasskeySupported(supported);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const working = disabled || busy !== null;
 
@@ -151,7 +163,12 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
     setMessage("");
     try {
       const current = ensureDriveSyncState();
-      const vault = await createKeyVault(apiKey.trim(), password);
+      const passkeyMaterial = current.keyVault?.passkey
+        ? await authenticatePasskey(current.keyVault.passkey.credentialId, current.keyVault.passkey.prfSalt)
+        : undefined;
+      const vault = current.keyVault
+        ? await replaceKeyVault(apiKey.trim(), password, current.keyVault, passkeyMaterial)
+        : await createKeyVault(apiKey.trim(), password);
       const next = { ...current, keyVault: vault };
       saveState(next);
       setPassword("");
@@ -182,6 +199,93 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
       setMessage("API key unlocked and saved in this browser.");
     } catch (keyError) {
       setError(errorText(keyError, "The backup password did not unlock this key."));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function addPasskeyUnlock() {
+    if (busy) return;
+    const current = ensureDriveSyncState();
+    const existing = current.keyVault;
+    if (!existing) {
+      setError("Encrypt the API key with a backup password before linking a passkey.");
+      return;
+    }
+    if (!password) {
+      setError("Enter the backup password before linking a passkey.");
+      return;
+    }
+    setBusy("key");
+    setError("");
+    setMessage("");
+    try {
+      const plaintext = await unlockKeyVault(existing, password);
+      const browserKey = apiKey.trim();
+      if (browserKey && browserKey !== plaintext) {
+        throw new Error("The browser API key differs from the encrypted key. Unlock or replace the encrypted key before linking a passkey.");
+      }
+      const enrollment = await createPasskeyEnrollment();
+      const passkeyVault = await createPasskeyKeyVault(plaintext, enrollment.prfOutput, enrollment.credentialId, enrollment.prfSalt, keyVaultSecretUpdatedAt(existing));
+      saveState({ ...current, keyVault: attachPasskeyKeyVault(existing, passkeyVault) });
+      setPassword("");
+      setConfirmPassword("");
+      setMessage("Passkey unlock linked locally. Sync now to make it available on your other devices.");
+    } catch (keyError) {
+      setError(passkeyErrorText(keyError));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function restoreKeyWithPasskey() {
+    if (busy) return;
+    const passkeyVault = ensureDriveSyncState().keyVault?.passkey;
+    if (!passkeyVault) {
+      setError("No passkey is linked to this encrypted key.");
+      return;
+    }
+    setBusy("key");
+    setError("");
+    setMessage("");
+    try {
+      const material = await authenticatePasskey(passkeyVault.credentialId, passkeyVault.prfSalt);
+      const unlocked = await unlockPasskeyKeyVault(passkeyVault, material.prfOutput);
+      onApiKey(unlocked);
+      setPassword("");
+      setConfirmPassword("");
+      setMessage("API key unlocked with passkey and saved in this browser.");
+    } catch (keyError) {
+      setError(passkeyErrorText(keyError));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function removePasskeyUnlock() {
+    if (busy) return;
+    const current = ensureDriveSyncState();
+    const existing = current.keyVault;
+    if (!existing?.passkey) {
+      setError("No passkey is linked to this encrypted key.");
+      return;
+    }
+    if (!password) {
+      setError("Enter the backup password before removing passkey unlock.");
+      return;
+    }
+    if (!window.confirm("Remove passkey unlock from this encrypted key? The backup password will still work.")) return;
+    setBusy("key");
+    setError("");
+    setMessage("");
+    try {
+      await unlockKeyVault(existing, password);
+      saveState({ ...current, keyVault: detachPasskeyKeyVault(existing) });
+      setPassword("");
+      setConfirmPassword("");
+      setMessage("Passkey unlock removed locally. Sync now to update your Drive backup.");
+    } catch (keyError) {
+      setError(errorText(keyError, "The passkey could not be removed."));
     } finally {
       setBusy(null);
     }
@@ -252,7 +356,30 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
           </button>
         </div>
       </form>
-      {vault && <p className="mt-2 text-xs text-stone-500">Encrypted key updated <time dateTime={vault.updatedAt}>{new Date(vault.updatedAt).toLocaleDateString()}</time>. Replacing it uses the current browser key and new password; the old encrypted copy cannot be recovered.</p>}
+      {vault && (passkeySupported || vault.passkey) && <div className="mt-3 rounded-lg border border-stone-800/80 bg-stone-950/30 px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="flex items-center gap-1.5 text-xs font-semibold text-stone-200">
+            <Fingerprint size={13} className="accent" aria-hidden="true" /> Passkey unlock
+          </h4>
+          {vault.passkey && <span className="rounded-full border border-emerald-700/60 px-1.5 py-0.5 text-[11px] text-emerald-200">Linked</span>}
+        </div>
+        <p className="mt-1 text-[11px] leading-relaxed text-stone-500">
+          {vault.passkey
+            ? "Use the linked passkey instead of typing the backup password. The password remains the manual fallback."
+            : "Enter the backup password, then link one passkey for compatible browsers and devices."}
+        </p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {!vault.passkey && passkeySupported && <button type="button" className="button" disabled={working || !password} onClick={() => void addPasskeyUnlock()}>
+            {busy === "key" ? <LoaderCircle className="motion-safe:animate-spin" size={14} aria-hidden="true" /> : <Fingerprint size={14} aria-hidden="true" />} Link passkey
+          </button>}
+          {vault.passkey && passkeySupported && <button type="button" className="button" disabled={working} onClick={() => void restoreKeyWithPasskey()}>
+            {busy === "key" ? <LoaderCircle className="motion-safe:animate-spin" size={14} aria-hidden="true" /> : <Fingerprint size={14} aria-hidden="true" />} Unlock with passkey
+          </button>}
+          {vault.passkey && <button type="button" className="button" disabled={working || !password} onClick={() => void removePasskeyUnlock()}>Remove passkey</button>}
+        </div>
+        {!passkeySupported && vault.passkey && <p className="mt-1 text-[11px] text-amber-200/80">Passkey encryption is not available in this browser; use the backup password.</p>}
+      </div>}
+      {vault && <p className="mt-2 text-xs text-stone-500">Encrypted key updated <time dateTime={vault.updatedAt}>{new Date(vault.updatedAt).toLocaleDateString()}</time>. Replacing it uses the current browser key and new password; if a passkey is linked, it is confirmed once so both unlock methods stay current.</p>}
     </div>
 
     <div aria-live="polite" className="mt-3 space-y-1">

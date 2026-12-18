@@ -921,7 +921,7 @@ export default function GameView() {
       {gmMode && latestGm && editTurnId === latestGm.id && <EditTurnDialog key={latestGm.id} message={latestGm}
         onClose={() => setEditTurnId(null)} onSave={(draft) => saveTurnEdit(latestGm, draft)} />}
       {showSettings && <SettingsModal apiKey={settings.apiKey} models={settings.models} onClose={() => setShowSettings(false)}
-        driveBackup={<DriveBackupPanel readSessions={() => campaignStore.read().sessions} apiKey={settings.apiKey} disabled={mutationLocked || campaigns.unavailable}
+        driveBackup={campaigns.unavailable ? undefined : <DriveBackupPanel readSessions={() => campaignStore.read().sessions} apiKey={settings.apiKey} disabled={mutationLocked || campaigns.unavailable}
           onSynced={applySyncedSessions} onApiKey={saveSyncedApiKey} onSyncBusyChange={(busy) => driveSyncBusyStore.write(busy)} syncBlockReason={driveSyncBlockReason} />}
         onSave={(apiKey, models) => {
           saveModelConfig(models);

@@ -36,9 +36,16 @@ function createInteractionClient(apiKey: string, timeout?: number): GoogleGenAI 
 
 type ThinkingDepth = keyof Pick<typeof ThinkingLevel, "MINIMAL" | "LOW" | "MEDIUM" | "HIGH">;
 
+const thinkingLevelModels = new Set([
+  "gemini-helium",
+  "gemini-3.5-flash-lite",
+  "gemini-3.8-flash",
+  "gemini-4-neon",
+  "gemini-4-carbon",
+]);
+
 function supportsThinkingLevel(model: string): boolean {
-  const id = model.trim().replace(/^models\//, "");
-  return id === "gemini-helium" || id.startsWith("gemini-3.") || id.startsWith("gemini-3-") || id.startsWith("gemini-4-");
+  return thinkingLevelModels.has(model.trim().replace(/^models\//, ""));
 }
 
 function normalizeThinkingLevel(model: string, thinkingLevel: ThinkingDepth): ThinkingDepth {

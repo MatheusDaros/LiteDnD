@@ -89,6 +89,14 @@ it("uses low rather than unsupported minimal thinking on newer non-Helium models
   }));
 });
 
+it("does not send thinking levels to legacy preview models", async () => {
+  sdk.generateContent.mockResolvedValueOnce({ text: "OK" });
+  await expect(validateApiKey({ apiKey, model: "gemini-3.1-pro-preview" })).resolves.toBeUndefined();
+  expect(sdk.generateContent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    config: { maxOutputTokens: 32 },
+  }));
+});
+
 it("answers GM questions separately and accepts only well-formed permanent tweaks", async () => {
   const request = { apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session, question: "Where is Ari?" };
   sdk.generateContent.mockResolvedValueOnce({ text: '{"reply":"At the harbor.","permanentTweaks":[]}' })

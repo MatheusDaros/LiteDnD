@@ -28,6 +28,12 @@ import { TurnDetails } from "./TurnDetails";
 import { compressionProposal, confirmChapter, oocCompression, paintScene, runTurn, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
 import { useStoredImage } from "./useStoredImage";
 
+function nextTimestampAfter(previous: string): string {
+  const previousMs = Date.parse(previous);
+  const nextMs = Number.isFinite(previousMs) ? Math.max(Date.now(), previousMs + 1) : Date.now();
+  return new Date(nextMs).toISOString();
+}
+
 function readCampaigns() {
   try {
     const sessions = loadSessions();
@@ -226,6 +232,13 @@ export default function GameView() {
     setSettings((current) => ({ ...current, apiKey, unavailable: false }));
   }
 
+  function driveSyncBlockReason(): string | null {
+    if (busy.current || paintClaims.current.size || portraitClaims.current.size || gmChatClaims.current.size || musicClaims.current.size) {
+      return "Wait for the current campaign updates to finish before syncing Google Drive.";
+    }
+    return null;
+  }
+
   function clearArchivedPaintStatuses(messages: ChatMessage[]) {
     setPainting((state) => {
       const next = { ...state };
@@ -263,7 +276,7 @@ export default function GameView() {
       if (!current) return null;
       const value = transform(current);
       if (!value) return null;
-      const next = { ...value, updatedAt: new Date().toISOString() };
+      const next = { ...value, updatedAt: nextTimestampAfter(current.updatedAt) };
       replaceSessions(campaignsRef.current.sessions.map((saved) => saved.id === id ? next : saved));
       return next;
     };
@@ -431,7 +444,7 @@ export default function GameView() {
     try {
       updateDriveSyncState((current) => ({
         ...current,
-        tombstones: { ...current.tombstones, [id]: new Date().toISOString() },
+        tombstones: { ...current.tombstones, [id]: nextTimestampAfter(target.updatedAt) },
       }));
     } catch {
       showError("The campaign was deleted locally, but its cloud deletion marker could not be saved.");
@@ -785,7 +798,7 @@ export default function GameView() {
           })} />
           : <MainMenu sessions={campaigns.sessions} locked={Boolean(operation) || driveSyncing} onNew={newStory}
               cloudBackup={<DriveBackupPanel sessions={campaigns.sessions} apiKey={settings.apiKey} disabled={Boolean(operation) || driveSyncing}
-                onSynced={applySyncedSessions} onApiKey={saveSyncedApiKey} onSyncBusyChange={setDriveSyncing} />}
+                onSynced={applySyncedSessions} onApiKey={saveSyncedApiKey} onSyncBusyChange={setDriveSyncing} syncBlockReason={driveSyncBlockReason} />}
               onResume={changeSession} onDelete={removeSession} onImport={restoreSave} />}
       </> : <>
         <main ref={thread} className="story-thread" aria-label="Story" onScroll={(event) => {

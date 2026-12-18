@@ -14,13 +14,14 @@ function errorText(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKey, onSyncBusyChange }: {
+export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKey, onSyncBusyChange, syncBlockReason }: {
   sessions: GameSession[];
   apiKey: string;
   disabled: boolean;
   onSynced: (sessions: GameSession[]) => void;
   onApiKey: (apiKey: string) => void;
   onSyncBusyChange?: (busy: boolean) => void;
+  syncBlockReason?: () => string | null;
 }) {
   const [syncState, setSyncState] = useState<DriveSyncState | null>(() => loadDriveSyncState());
   const [clientId, setClientId] = useState(syncState?.clientId || envClientId);
@@ -74,6 +75,11 @@ export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKe
 
   async function syncNow(stateOverride?: DriveSyncState) {
     if (busy) return;
+    const blocked = syncBlockReason?.();
+    if (blocked) {
+      setError(blocked);
+      return;
+    }
     setBusy("syncing");
     onSyncBusyChange?.(true);
     setError("");
@@ -209,7 +215,7 @@ export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKe
           <Cloud size={15} strokeWidth={1.8} className="accent" aria-hidden="true" /> Google Drive backup
         </h2>
         <p className="mt-1 text-xs leading-relaxed text-stone-400">
-          Stores one hidden backup in Drive app data. Syncing is manual; when two devices disagree, the newest campaign wins.
+          Stores hidden per-device backups in Drive app data. Syncing is manual; when two devices disagree, the newest campaign wins.
         </p>
       </div>
       {account && <span className="max-w-full truncate rounded-full border border-emerald-700/60 px-2 py-0.5 text-xs text-emerald-200">{account}</span>}

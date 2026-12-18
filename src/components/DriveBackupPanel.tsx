@@ -84,18 +84,28 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
 
   async function connect() {
     if (busy) return;
+    const blocked = syncBlockReason?.();
+    if (blocked) {
+      setError(blocked);
+      return;
+    }
     setBusy("connecting");
     setError("");
     setMessage("");
+    let signedIn = false;
     try {
       const state = ensureDriveSyncState();
       const auth = await authorize();
+      signedIn = true;
       saveState({ ...state, accountEmail: auth.email ?? state.accountEmail });
-      setMessage(auth.email ? `Connected as ${auth.email}.` : "Google Drive connected.");
+      setBusy("syncing");
+      onSyncBusyChange?.(true);
+      await runSync(state, auth, auth.email ? `Signed in as ${auth.email}. ` : "Signed in with Google. ");
     } catch (connectError) {
-      setError(errorText(connectError, "Google Drive could not be connected."));
+      setError(errorText(connectError, signedIn ? "Signed in, but Google Drive backup could not be synced." : "Google sign-in could not be completed."));
     } finally {
       setBusy(null);
+      onSyncBusyChange?.(false);
     }
   }
 
@@ -187,7 +197,7 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
           <Cloud size={15} strokeWidth={1.8} className="accent" aria-hidden="true" /> Google Drive backup
         </h2>
         <p className="mt-1 text-xs leading-relaxed text-stone-400">
-          Stores hidden per-device backups in Drive app data. Syncing is manual; when two devices disagree, the newest campaign wins.
+          Sign in with Google to store hidden per-device backups in Drive app data. Syncing is manual after sign-in; when two devices disagree, the newest campaign wins.
         </p>
       </div>
       {account && <span className="max-w-full truncate rounded-full border border-emerald-700/60 px-2 py-0.5 text-xs text-emerald-200">{account}</span>}
@@ -196,7 +206,7 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
     <div className="mt-3 flex flex-wrap items-center gap-2">
       <button type="button" className="button button-primary" disabled={working} onClick={() => void (account ? syncNow() : connect())}>
         {busy === "syncing" || busy === "connecting" ? <LoaderCircle className="motion-safe:animate-spin" size={14} aria-hidden="true" /> : <RefreshCw size={14} aria-hidden="true" />}
-        {busy === "connecting" ? "Connecting…" : busy === "syncing" ? "Syncing…" : account ? "Sync now" : "Connect Google Drive"}
+        {busy === "connecting" ? "Signing in…" : busy === "syncing" ? "Syncing…" : account ? "Sync now" : "Sign in with Google"}
       </button>
       {account && <button type="button" className="button" disabled={working} onClick={() => void signOut()}>
         {busy === "signingOut" ? <LoaderCircle className="motion-safe:animate-spin" size={14} aria-hidden="true" /> : <LogOut size={14} aria-hidden="true" />} Disconnect

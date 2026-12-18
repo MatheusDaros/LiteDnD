@@ -1,13 +1,14 @@
 "use client";
 
 import { BookOpen, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { GameSession } from "@/lib/types";
 import { ImportSaveButton } from "./ImportSaveButton";
 
-export function MainMenu({ sessions, locked, onNew, onResume, onDelete, onImport }: {
+export function MainMenu({ sessions, locked, cloudBackup, onNew, onResume, onDelete, onImport }: {
   sessions: GameSession[];
   locked: boolean;
+  cloudBackup?: ReactNode;
   onNew: () => void;
   onResume: (id: string) => void;
   onDelete: (id: string) => void;
@@ -27,6 +28,7 @@ export function MainMenu({ sessions, locked, onNew, onResume, onDelete, onImport
           <ImportSaveButton disabled={locked} onImport={onImport} />
         </div>
       </section>
+      {cloudBackup}
       <section className="mt-8" aria-labelledby="saved-campaigns-title">
         <h2 id="saved-campaigns-title" className="font-serif text-2xl">Saved Campaigns</h2>
         <p className="mb-4 mt-1 text-sm text-stone-400">Stored in this browser. Export a save to keep a portable backup.</p>

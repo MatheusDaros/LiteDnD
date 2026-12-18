@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
+import { markDriveAuthorizationFinished } from "@/lib/driveAuthSignal";
 
 export default function DriveCallbackPage() {
   useEffect(() => {
+    markDriveAuthorizationFinished();
     if (window.opener && !window.opener.closed) {
       window.opener.postMessage({ type: "litednd-drive-authorization-finished" }, window.location.origin);
     }

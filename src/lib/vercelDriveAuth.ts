@@ -1,3 +1,4 @@
+import { clearDriveAuthorizationFinished, readDriveAuthorizationFinished } from "./driveAuthSignal";
 import { fetchGoogleProfile, type GoogleDriveConnection } from "./googleDrive";
 
 const endpoint = "/api/drive/connect";
@@ -68,6 +69,7 @@ function wait(ms: number): Promise<void> {
 
 async function pollForConnection(popup: Window): Promise<GoogleDriveConnection> {
   const deadline = Date.now() + timeoutMs;
+  const startedAt = Date.now();
   let finishedAt: number | null = null;
   const listener = (event: MessageEvent) => {
     if (event.origin === window.location.origin &&
@@ -75,11 +77,21 @@ async function pollForConnection(popup: Window): Promise<GoogleDriveConnection> 
       finishedAt ??= Date.now();
     }
   };
+  function authorizationFinished(): boolean {
+    if (finishedAt !== null) return true;
+    const markedAt = readDriveAuthorizationFinished();
+    if (markedAt !== null && markedAt >= startedAt) {
+      finishedAt = markedAt;
+      return true;
+    }
+    return false;
+  }
+
   window.addEventListener("message", listener);
   try {
     let failures = 0;
     while (Date.now() < deadline) {
-      const accelerate = finishedAt !== null;
+      const accelerate = authorizationFinished();
       if (accelerate && Date.now() - (finishedAt ?? 0) > 12000) {
         popup.close();
         throw new Error("Google Drive authorization could not be completed.");
@@ -122,6 +134,7 @@ async function pollForConnection(popup: Window): Promise<GoogleDriveConnection> 
 
 export async function authorizeGoogleDriveVercel(): Promise<GoogleDriveConnection> {
   if (typeof window === "undefined") throw new Error("Google sign-in requires a browser.");
+  clearDriveAuthorizationFinished();
   const popup = window.open("about:blank", "litednd-google-drive", "width=520,height=720,popup=yes");
   try {
     const initial = await connectRequest("authorize");

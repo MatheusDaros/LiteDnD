@@ -18,6 +18,7 @@ import { createSharedStore } from "@/lib/sharedStore";
 import { readPortraitUpload } from "./CharacterPortrait";
 import { DictationButton } from "./DictationButton";
 import { DriveBackupPanel } from "./DriveBackupPanel";
+import { DriveBackupSuggestion } from "./DriveBackupSuggestion";
 import { useNarrationSpeech, type NarrationPlayback } from "./useNarrationSpeech";
 import { WorldMusicPanel } from "./WorldMusicPanel";
 import { EditTurnDialog, type TurnDraft } from "./EditTurnDialog";
@@ -812,8 +813,7 @@ export default function GameView() {
             apiKey: settings.apiKey, model: settings.models.mechanicsModel, worldPrompt, characterProperties,
           })} />
           : <MainMenu sessions={campaigns.sessions} locked={Boolean(operation) || driveSyncing} onNew={newStory}
-              cloudBackup={<DriveBackupPanel sessions={campaigns.sessions} apiKey={settings.apiKey} disabled={Boolean(operation) || driveSyncing}
-                onSynced={applySyncedSessions} onApiKey={saveSyncedApiKey} onSyncBusyChange={(busy) => driveSyncBusyStore.write(busy)} syncBlockReason={driveSyncBlockReason} />}
+              cloudBackup={<DriveBackupSuggestion onOpenSettings={() => setShowSettings(true)} />}
               onResume={changeSession} onDelete={removeSession} onImport={restoreSave} />}
       </> : <>
         <main ref={thread} className="story-thread" aria-label="Story" onScroll={(event) => {
@@ -913,6 +913,8 @@ export default function GameView() {
       {gmMode && latestGm && editTurnId === latestGm.id && <EditTurnDialog key={latestGm.id} message={latestGm}
         onClose={() => setEditTurnId(null)} onSave={(draft) => saveTurnEdit(latestGm, draft)} />}
       {showSettings && <SettingsModal apiKey={settings.apiKey} models={settings.models} onClose={() => setShowSettings(false)}
+        driveBackup={<DriveBackupPanel sessions={campaigns.sessions} apiKey={settings.apiKey} disabled={Boolean(operation) || driveSyncing}
+          onSynced={applySyncedSessions} onApiKey={saveSyncedApiKey} onSyncBusyChange={(busy) => driveSyncBusyStore.write(busy)} syncBlockReason={driveSyncBlockReason} />}
         onSave={(apiKey, models) => {
           saveModelConfig(models);
           saveApiKey(apiKey || null);

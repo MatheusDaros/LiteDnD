@@ -176,7 +176,7 @@ export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKe
   const vault = syncState?.keyVault;
   const account = connection?.email ?? syncState?.accountEmail;
 
-  return <section className="journal-card mt-5" aria-labelledby="drive-backup-title">
+  return <section className="journal-card" aria-labelledby="drive-backup-title">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <h2 id="drive-backup-title" className="flex items-center gap-2 text-sm font-semibold">

@@ -1,7 +1,7 @@
 "use client";
 
 import { Cpu, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, RefreshCw, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, X, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { validateApiKey } from "@/lib/geminiClient";
 import { DEFAULT_MODEL_CONFIG, MODEL_CATALOG, type ModelConfig } from "@/lib/types";
 import { ModelPicker } from "./ModelPicker";
@@ -34,9 +34,10 @@ const modelGroups: {
   },
 ];
 
-export function SettingsModal({ apiKey, models, onSave, onClose }: {
+export function SettingsModal({ apiKey, models, driveBackup, onSave, onClose }: {
   apiKey: string;
   models: ModelConfig;
+  driveBackup?: ReactNode;
   onSave: (key: string, models: ModelConfig) => void;
   onClose: () => void;
 }) {
@@ -78,8 +79,7 @@ export function SettingsModal({ apiKey, models, onSave, onClose }: {
     }
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submit() {
     const next = { ...draft };
     for (const field of Object.keys(MODEL_CATALOG) as ModelKey[]) {
       next[field] = draft[field].trim();
@@ -99,7 +99,7 @@ export function SettingsModal({ apiKey, models, onSave, onClose }: {
   return (
     <dialog ref={dialog} onCancel={onClose} aria-labelledby="settings-title"
       className="modal w-[calc(100%-1.5rem)]! max-w-2xl overflow-visible!">
-      <form onSubmit={(event) => void submit(event)} className="flex max-h-[calc(100dvh-1.75rem)] flex-col overflow-hidden rounded-xl">
+      <div className="flex max-h-[calc(100dvh-1.75rem)] flex-col overflow-hidden rounded-xl">
         <header className="flex shrink-0 items-start gap-3 border-b border-stone-800 px-4 py-4 sm:gap-4 sm:px-6 sm:py-5">
           <div className="brand-mark shrink-0">
             <SlidersHorizontal size={19} strokeWidth={1.75} aria-hidden="true" />
@@ -123,7 +123,13 @@ export function SettingsModal({ apiKey, models, onSave, onClose }: {
             <div className="relative">
               <input ref={keyInput} id="settings-api-key" className="field w-full min-w-0 pr-11 text-sm" type={keyVisible ? "text" : "password"}
                 value={key} onChange={(event) => { setKey(event.target.value); resetKeyCheck(); }} placeholder="Paste your Google AI Studio API key" autoComplete="off" spellCheck={false}
-                onPaste={() => window.setTimeout(() => void testKey(keyInput.current?.value.trim() ?? key.trim()), 0)} />
+                onPaste={() => window.setTimeout(() => void testKey(keyInput.current?.value.trim() ?? key.trim()), 0)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void submit();
+                  }
+                }} />
               <button type="button" className="icon-button absolute right-1.5 top-1/2 size-8 -translate-y-1/2" aria-label={keyVisible ? "Hide API key" : "Reveal API key"}
                 onClick={() => setKeyVisible((visible) => !visible)}>
                 {keyVisible ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
@@ -146,6 +152,8 @@ export function SettingsModal({ apiKey, models, onSave, onClose }: {
               {" "}Your browser sends it directly to Google. Nano Banana 3 requires a paid-tier key.
             </p>
           </section>
+
+          {driveBackup}
 
           {modelGroups.map(({ title, description, fields }) => (
             <section key={title} aria-label={title} className="border-t border-stone-800 pt-4">
@@ -174,10 +182,10 @@ export function SettingsModal({ apiKey, models, onSave, onClose }: {
               if (draft.mechanicsModel !== DEFAULT_MODEL_CONFIG.mechanicsModel) resetKeyCheck();
               setError("");
             }}><RotateCcw size={14} aria-hidden="true" /> Reset defaults</button>
-            <button type="submit" className="button button-primary px-4!" disabled={keyCheck === "checking"}>{keyCheck === "checking" ? "Testing key…" : "Save settings"}</button>
+            <button type="button" className="button button-primary px-4!" disabled={keyCheck === "checking"} onClick={() => void submit()}>{keyCheck === "checking" ? "Testing key…" : "Save settings"}</button>
           </div>
         </footer>
-      </form>
+      </div>
     </dialog>
   );
 }

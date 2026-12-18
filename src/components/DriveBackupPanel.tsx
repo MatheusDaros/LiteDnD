@@ -94,8 +94,8 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
     setMessage("");
     let signedIn = false;
     try {
-      const state = ensureDriveSyncState();
       const auth = await authorize();
+      const state = ensureDriveSyncState();
       signedIn = true;
       saveState({ ...state, accountEmail: auth.email ?? state.accountEmail });
       setBusy("syncing");

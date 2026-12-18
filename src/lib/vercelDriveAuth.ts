@@ -123,20 +123,20 @@ async function pollForConnection(popup: Window): Promise<GoogleDriveConnection> 
 export async function authorizeGoogleDriveVercel(): Promise<GoogleDriveConnection> {
   if (typeof window === "undefined") throw new Error("Google sign-in requires a browser.");
   const popup = window.open("about:blank", "litednd-google-drive", "width=520,height=720,popup=yes");
-  if (!popup) throw new Error("Allow popups for this site, then retry Google Drive sign-in.");
   try {
     const initial = await connectRequest("authorize");
     if (initial.status === "connected") {
-      popup.close();
+      popup?.close();
       return await connectionFrom(initial);
     }
     if (initial.status !== "authorization_required" || typeof initial.authorizationUrl !== "string") {
       throw new Error("Google Drive authorization could not be started.");
     }
+    if (!popup) throw new Error("Allow popups for this site, then retry Google Drive sign-in.");
     popup.location.href = initial.authorizationUrl;
     return await pollForConnection(popup);
   } catch (error) {
-    popup.close();
+    popup?.close();
     throw error;
   }
 }

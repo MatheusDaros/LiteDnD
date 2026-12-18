@@ -3,6 +3,7 @@
 import { Cpu, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, RefreshCw, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { validateApiKey } from "@/lib/geminiClient";
+import { resolveSavedApiKey } from "@/lib/apiKeyDraft";
 import { DEFAULT_MODEL_CONFIG, MODEL_CATALOG, type ModelConfig } from "@/lib/types";
 import { ModelPicker } from "./ModelPicker";
 
@@ -45,10 +46,12 @@ export function SettingsModal({ apiKey, models, driveBackup, onSave, onClose }: 
   const keyInput = useRef<HTMLInputElement>(null);
   const keyTestRun = useRef(0);
   const [key, setKey] = useState(apiKey);
+  const [keyEdited, setKeyEdited] = useState(false);
   const [draft, setDraft] = useState(models);
   const [error, setError] = useState("");
   const [keyVisible, setKeyVisible] = useState(false);
   const [keyCheck, setKeyCheck] = useState<"idle" | "checking" | "valid" | "failed">("idle");
+  const [validatedKey, setValidatedKey] = useState<string | null>(null);
 
   useEffect(() => {
     const element = dialog.current;
@@ -62,6 +65,7 @@ export function SettingsModal({ apiKey, models, driveBackup, onSave, onClose }: 
   function resetKeyCheck() {
     keyTestRun.current += 1;
     setKeyCheck("idle");
+    setValidatedKey(null);
   }
 
   async function testKey(value = key.trim()): Promise<boolean> {
@@ -71,10 +75,16 @@ export function SettingsModal({ apiKey, models, driveBackup, onSave, onClose }: 
     setError("");
     try {
       await validateApiKey({ apiKey: value, model: draft.mechanicsModel.trim() });
-      if (keyTestRun.current === run) setKeyCheck("valid");
+      if (keyTestRun.current === run) {
+        setKeyCheck("valid");
+        setValidatedKey(value);
+      }
       return keyTestRun.current === run;
     } catch {
-      if (keyTestRun.current === run) setKeyCheck("failed");
+      if (keyTestRun.current === run) {
+        setKeyCheck("failed");
+        setValidatedKey(null);
+      }
       return false;
     }
   }
@@ -88,9 +98,10 @@ export function SettingsModal({ apiKey, models, driveBackup, onSave, onClose }: 
         return;
       }
     }
-    if (key.trim() && keyCheck !== "valid" && !await testKey()) return;
+    const nextKey = resolveSavedApiKey(key, apiKey, keyEdited);
+    if (nextKey && validatedKey !== nextKey && !await testKey(nextKey)) return;
     try {
-      onSave(key.trim(), next);
+      onSave(nextKey, next);
     } catch {
       setError("Settings could not be saved in this browser.");
     }
@@ -122,7 +133,7 @@ export function SettingsModal({ apiKey, models, driveBackup, onSave, onClose }: 
             </div>
             <div className="relative">
               <input ref={keyInput} id="settings-api-key" className="field w-full min-w-0 pr-11 text-sm" type={keyVisible ? "text" : "password"}
-                value={key} onChange={(event) => { setKey(event.target.value); resetKeyCheck(); }} placeholder="Paste your Google AI Studio API key" autoComplete="off" spellCheck={false}
+                value={key} onChange={(event) => { setKey(event.target.value); setKeyEdited(true); resetKeyCheck(); }} placeholder="Paste your Google AI Studio API key" autoComplete="off" spellCheck={false}
                 onPaste={() => window.setTimeout(() => void testKey(keyInput.current?.value.trim() ?? key.trim()), 0)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") {

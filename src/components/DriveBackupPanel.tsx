@@ -13,8 +13,8 @@ function errorText(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKey, onSyncBusyChange, syncBlockReason }: {
-  sessions: GameSession[];
+export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onApiKey, onSyncBusyChange, syncBlockReason }: {
+  readSessions: () => GameSession[];
   apiKey: string;
   disabled: boolean;
   onSynced: (sessions: GameSession[]) => void;
@@ -45,6 +45,20 @@ export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKe
     return next;
   }
 
+  async function runSync(state: DriveSyncState, auth: GoogleDriveConnection, prefix = "") {
+    const result = await synchronizeDrive(auth.accessToken, state, readSessions());
+    const next: DriveSyncState = {
+      ...state,
+      accountEmail: auth.email ?? state.accountEmail,
+      tombstones: result.backup.tombstones,
+      ...(result.backup.keyVault ? { keyVault: result.backup.keyVault } : {}),
+      lastSyncAt: new Date().toISOString(),
+    };
+    saveState(next);
+    onSynced(result.sessions);
+    setMessage(`${prefix}Synced ${result.sessions.length} ${result.sessions.length === 1 ? "campaign" : "campaigns"} with Google Drive.`);
+  }
+
   async function syncNow(stateOverride?: DriveSyncState) {
     if (busy) return;
     const blocked = syncBlockReason?.();
@@ -59,17 +73,7 @@ export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKe
     try {
       const state = stateOverride ?? ensureDriveSyncState();
       const auth = await authorize();
-      const result = await synchronizeDrive(auth.accessToken, state, sessions);
-      const next: DriveSyncState = {
-        ...state,
-        accountEmail: auth.email ?? state.accountEmail,
-        tombstones: result.backup.tombstones,
-        ...(result.backup.keyVault ? { keyVault: result.backup.keyVault } : {}),
-        lastSyncAt: new Date().toISOString(),
-      };
-      saveState(next);
-      onSynced(result.sessions);
-      setMessage(`Synced ${result.sessions.length} ${result.sessions.length === 1 ? "campaign" : "campaigns"} with Google Drive.`);
+      await runSync(state, auth);
     } catch (syncError) {
       setError(errorText(syncError, "Google Drive backup could not be synced."));
     } finally {

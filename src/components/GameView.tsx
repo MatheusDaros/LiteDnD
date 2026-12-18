@@ -13,6 +13,8 @@ import { ownedImageIds } from "@/lib/sessionImages";
 import { askGmChat, assessCharacterWorldFit, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
 import { ownedAudioIds } from "@/lib/sessionAudio";
 import { updateDriveSyncState } from "@/lib/driveSyncState";
+import { driveSyncBusyStore } from "@/lib/driveSyncBusy";
+import { createSharedStore } from "@/lib/sharedStore";
 import { readPortraitUpload } from "./CharacterPortrait";
 import { DictationButton } from "./DictationButton";
 import { DriveBackupPanel } from "./DriveBackupPanel";
@@ -56,34 +58,6 @@ function readSettings() {
 }
 
 type CampaignsState = ReturnType<typeof readCampaigns>;
-
-function createSharedStore<T>(readInitial: () => T) {
-  let initialized = false;
-  let value: T;
-  const listeners = new Set<() => void>();
-
-  return {
-    read(): T {
-      if (!initialized) {
-        value = readInitial();
-        initialized = true;
-      }
-      return value;
-    },
-    write(next: T): void {
-      if (initialized && Object.is(value, next)) return;
-      value = next;
-      initialized = true;
-      for (const listener of listeners) listener();
-    },
-    subscribe(listener: () => void): () => void {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-  };
-}
 
 const campaignStore = createSharedStore(readCampaigns);
 const serverCampaigns: CampaignsState = { sessions: [], activeId: null, unavailable: false };
@@ -229,7 +203,7 @@ export default function GameView() {
   const stream = useSyncExternalStore(streamStore.subscribe, streamStore.read, streamStore.read);
   const [painting, setPainting] = useState<Record<string, "pending" | "failed">>({});
   const [showMusic, setShowMusic] = useState(false);
-  const [driveSyncing, setDriveSyncing] = useState(false);
+  const driveSyncing = useSyncExternalStore(driveSyncBusyStore.subscribe, driveSyncBusyStore.read, driveSyncBusyStore.read);
   const [musicStatus, setMusicStatus] = useState<{
     sessionId: string;
     generating: Partial<Record<MusicMood, boolean>>;
@@ -280,6 +254,7 @@ export default function GameView() {
   }
 
   function driveSyncBlockReason(): string | null {
+    if (driveSyncBusyStore.read()) return "Wait for the current Google Drive sync to finish.";
     if (sharedOperationBusy() || sharedOperationState.paintClaims.current.size || sharedOperationState.portraitClaims.current.size || sharedOperationState.gmChatClaims.current.size || sharedOperationState.musicClaims.current.size) {
       return "Wait for the current campaign updates to finish before syncing Google Drive.";
     }
@@ -838,7 +813,7 @@ export default function GameView() {
           })} />
           : <MainMenu sessions={campaigns.sessions} locked={Boolean(operation) || driveSyncing} onNew={newStory}
               cloudBackup={<DriveBackupPanel sessions={campaigns.sessions} apiKey={settings.apiKey} disabled={Boolean(operation) || driveSyncing}
-                onSynced={applySyncedSessions} onApiKey={saveSyncedApiKey} onSyncBusyChange={setDriveSyncing} syncBlockReason={driveSyncBlockReason} />}
+                onSynced={applySyncedSessions} onApiKey={saveSyncedApiKey} onSyncBusyChange={(busy) => driveSyncBusyStore.write(busy)} syncBlockReason={driveSyncBlockReason} />}
               onResume={changeSession} onDelete={removeSession} onImport={restoreSave} />}
       </> : <>
         <main ref={thread} className="story-thread" aria-label="Story" onScroll={(event) => {

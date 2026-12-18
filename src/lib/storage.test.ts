@@ -1,15 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  deleteAudioAssets,
   deleteSceneImages,
   exportSessionBundle,
   importSessionBundle,
   loadActiveSessionId,
   loadApiKey,
+  loadAudioAsset,
   loadModelConfig,
   loadSceneImage,
   loadSessions,
   saveActiveSessionId,
   saveApiKey,
+  saveAudioAsset,
   saveModelConfig,
   saveSceneImage,
   saveSessions,
@@ -72,6 +75,7 @@ describe("browser storage", () => {
   it("restores a separate campaign and re-keys shared scene and character images without copying the key", async () => {
     saveApiKey("fixture-not-a-real-key");
     await saveSceneImage("shared", "data:image/png;base64,AA==");
+    await saveAudioAsset("theme-audio", "data:audio/mpeg;base64,AA==");
     const campaign: GameSession = {
       ...session, recentSceneImageIds: ["shared"], narrationTweaks: ["Keep paragraphs short."],
       worldFitNote: "The body is unnatural here. Possible consequences: crowds react with fear.",
@@ -81,6 +85,7 @@ describe("browser storage", () => {
         { id: "old", role: "gm", text: "Okay.", appliedTweak: "Keep paragraphs short.", createdAt: 1 },
         { id: "new", role: "gm", text: "Done.", appliedTweaks: ["Slow the pacing.", "Raise the difficulty."], createdAt: 2 },
       ],
+      musicThemes: [{ id: "theme", mood: "calm", assetId: "theme-audio", prompt: "Harbor theme", createdAt: session.createdAt }],
     };
     saveSessions([campaign]);
     const json = await exportSessionBundle(campaign);
@@ -98,6 +103,9 @@ describe("browser storage", () => {
     expect(restored.worldFitNote).toBe(campaign.worldFitNote);
     expect(restored.gmChat[0].appliedTweak).toBe("Keep paragraphs short.");
     expect(restored.gmChat[1].appliedTweaks).toEqual(["Slow the pacing.", "Raise the difficulty."]);
+    expect(restored.musicThemes).toHaveLength(1);
+    expect(restored.musicThemes![0].assetId).not.toBe("theme-audio");
+    expect(await loadAudioAsset(restored.musicThemes![0].assetId)).toBe("data:audio/mpeg;base64,AA==");
     const badTweaks = JSON.parse(json);
     badTweaks.session.gmChat[1].appliedTweaks = ["Slow the pacing.", 2];
     await expect(importSessionBundle(JSON.stringify(badTweaks))).rejects.toThrow("Invalid LiteDnD save");
@@ -161,16 +169,21 @@ describe("browser storage", () => {
     expect(() => loadModelConfig()).toThrow("Invalid saved model configuration");
   });
 
-  it("upserts and deletes images from the fallback store by ID", async () => {
+  it("upserts and deletes images and audio from the fallback stores by ID", async () => {
     expect(await loadSceneImage("scene")).toBeNull();
+    expect(await loadAudioAsset("theme")).toBeNull();
     await Promise.all([
       saveSceneImage("scene", "data:image/png;base64,AA=="),
       saveSceneImage("other", "data:image/png;base64,AQ=="),
+      saveAudioAsset("theme", "data:audio/mpeg;base64,AA=="),
     ]);
     await saveSceneImage("scene", "data:image/png;base64,Ag==");
     expect(await loadSceneImage("scene")).toBe("data:image/png;base64,Ag==");
+    expect(await loadAudioAsset("theme")).toBe("data:audio/mpeg;base64,AA==");
     await deleteSceneImages(["scene", "missing"]);
+    await deleteAudioAssets(["theme"]);
     expect(await loadSceneImage("scene")).toBeNull();
+    expect(await loadAudioAsset("theme")).toBeNull();
     expect(await loadSceneImage("other")).toBe("data:image/png;base64,AQ==");
     await deleteSceneImages(["other"]);
   });

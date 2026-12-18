@@ -23,3 +23,12 @@ it("skips ambiguous first names, duplicate names, blanks and names inside words"
   expect(match("Éva Short")).toEqual([{ text: "Éva Short", characterId: "b" }]);
   expect(createCharacterMatcher([])("Sal")).toEqual([{ text: "Sal" }]);
 });
+
+it("does not turn generic leading articles into first-name links", () => {
+  const match = createCharacterMatcher([{ id: "dock", name: "the dockhand" }]);
+  const parts = match("The dockhand waits while the rain falls.");
+  expect(parts).toEqual([
+    { text: "The dockhand", characterId: "dock" },
+    { text: " waits while the rain falls." },
+  ]);
+});

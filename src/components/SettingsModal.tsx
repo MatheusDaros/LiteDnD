@@ -1,6 +1,6 @@
 "use client";
 
-import { Cpu, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, Radio, RefreshCw, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, X, type LucideIcon } from "lucide-react";
+import { Cpu, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, RefreshCw, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { validateApiKey } from "@/lib/geminiClient";
 import { DEFAULT_MODEL_CONFIG, MODEL_CATALOG, type ModelConfig } from "@/lib/types";
@@ -25,9 +25,8 @@ const modelGroups: {
   },
   {
     title: "Audio & Music",
-    description: "Save preferences for future audio features. These aren’t active in gameplay yet.",
+    description: "Choose the models used for dictation, narration voices, and generated world music.",
     fields: [
-      { key: "voiceModel", label: "Voice / Live", subtitle: "Live conversation", icon: Radio },
       { key: "ttsModel", label: "Text-to-Speech", subtitle: "Read-aloud voice", icon: Volume2 },
       { key: "sttModel", label: "Speech-to-Text", subtitle: "Microphone input", icon: Mic },
       { key: "musicModel", label: "Music", subtitle: "Score & ambience", icon: Music },

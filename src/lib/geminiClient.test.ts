@@ -7,7 +7,11 @@ import {
   evaluateTurnDecisions,
   extractCharacterFacts,
   generateCharacterSuggestions,
+  generateMusicTheme,
   generateSceneImage,
+  scriptNarration,
+  synthesizeSpeech,
+  transcribeAudio,
   reviseReferencePortrait,
   reviseSetupWithAssistant,
   streamNarration,
@@ -21,6 +25,8 @@ const sdk = vi.hoisted(() => ({
   generateContentStream: vi.fn(),
   decide: vi.fn(),
   interact: vi.fn(),
+  upload: vi.fn(),
+  deleteFile: vi.fn(),
 }));
 
 vi.mock("@google/genai", () => ({
@@ -28,6 +34,7 @@ vi.mock("@google/genai", () => ({
     models = { generateContent: sdk.generateContent, generateContentStream: sdk.generateContentStream };
     decisions = { create: sdk.decide };
     interactions = { create: sdk.interact };
+    files = { upload: sdk.upload, delete: sdk.deleteFile };
   },
 }));
 
@@ -467,5 +474,91 @@ describe("generateSceneImage", () => {
     await expect(generateSceneImage({ ...request, referenceImages: ["not a data URL"] })).rejects.toThrow("Invalid reference image");
     expect(sdk.interact).not.toHaveBeenCalled();
     await expect(generateSceneImage({ ...request, referenceImages: [] })).rejects.toThrow("no inline scene image");
+  });
+});
+
+describe("narration speech", () => {
+  it("accepts a script only when it covers the prose exactly", async () => {
+    const prose = "Rain hits the windows.\n\n\"We should leave,\" Piers says.";
+    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({ segments: [
+      { speaker: "Narrator", text: "Rain hits the windows.", style: "quiet dread" },
+      { speaker: "Piers", text: "\"We should leave,\"", style: "nervous" },
+      { speaker: "Narrator", text: "Piers says.", style: "close narration" },
+    ] }) });
+    await expect(scriptNarration({ apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, prose, characterNames: ["Piers"] }))
+      .resolves.toEqual([
+        { speaker: "Narrator", text: "Rain hits the windows.", style: "quiet dread" },
+        { speaker: "Piers", text: "\"We should leave,\"", style: "nervous" },
+        { speaker: "Narrator", text: "Piers says.", style: "close narration" },
+      ]);
+    expect(sdk.generateContent.mock.calls[0][0].contents).toContain("Preserve every visible character");
+
+    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({ segments: [
+      { speaker: "Narrator", text: "Rain hits the windows.", style: "quiet" },
+    ] }) });
+    await expect(scriptNarration({ apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, prose, characterNames: ["Piers"] }))
+      .rejects.toThrow("preserve the narration exactly");
+  });
+
+  it("uses configured narrator and character voices for multi-speaker chunks", async () => {
+    sdk.interact.mockResolvedValueOnce({ output_audio: { mime_type: "audio/wav", data: "AA==" } });
+    await expect(synthesizeSpeech({
+      apiKey, model: DEFAULT_MODEL_CONFIG.ttsModel, playerName: "Ari", playerGender: "Female",
+      segments: [
+        { speaker: "Narrator", text: "Rain hits the windows.", style: "quiet" },
+        { speaker: "Ari", text: "We should leave.", style: "nervous" },
+      ],
+    })).resolves.toEqual([{ mimeType: "audio/wav", data: "AA==" }]);
+    const sent = sdk.interact.mock.calls[0][0];
+    expect(sent.store).toBe(false);
+    expect(sent.generation_config.speech_config.speakers).toEqual([
+      { speaker: "voice_1", voice: "Charon" },
+      { speaker: "voice_2", voice: "Leda" },
+    ]);
+    expect(sent.input[0].content.map(({ annotations }: { annotations: { speaker?: string }[] }) => annotations[0].speaker))
+      .toEqual(["voice_1", "voice_2"]);
+  });
+
+  it("treats speaker names differing only by case as one voice", async () => {
+    sdk.interact.mockResolvedValueOnce({ output_audio: { mime_type: "audio/wav", data: "AA==" } });
+    await synthesizeSpeech({
+      apiKey, model: DEFAULT_MODEL_CONFIG.ttsModel,
+      segments: [
+        { speaker: "Narrator", text: "Rain falls.", style: "quiet" },
+        { speaker: "narrator", text: "The room listens.", style: "quiet" },
+      ],
+    });
+    const sent = sdk.interact.mock.calls[0][0];
+    expect(sent.generation_config.speech_config).toEqual([{ voice: "Charon" }]);
+    expect(sent.input[0].content).toHaveLength(2);
+  });
+});
+
+describe("transcribeAudio", () => {
+  it("uploads dedicated transcription audio and always deletes the temporary file", async () => {
+    sdk.upload.mockResolvedValueOnce({ uri: "files/audio", name: "files/audio", mimeType: "audio/webm" });
+    sdk.interact.mockResolvedValueOnce({ output_text: "I open the door." });
+    sdk.deleteFile.mockResolvedValueOnce({});
+    await expect(transcribeAudio({
+      apiKey, model: DEFAULT_MODEL_CONFIG.sttModel, audio: new Blob(["sound"], { type: "audio/webm" }),
+    })).resolves.toBe("I open the door.");
+    expect(sdk.upload).toHaveBeenCalledExactlyOnceWith({ file: expect.any(Blob), config: { mimeType: "audio/webm" } });
+    expect(sdk.interact.mock.calls[0][0].input).toEqual([{ type: "audio", uri: "files/audio", mime_type: "audio/webm" }]);
+    expect(sdk.interact.mock.calls[0][0].generation_config).toEqual({ transcription_config: { language_codes: [] } });
+    expect(sdk.deleteFile).toHaveBeenCalledExactlyOnceWith({ name: "files/audio" });
+  });
+});
+
+describe("generateMusicTheme", () => {
+  it("requests an instrumental loop shaped by the world and mood", async () => {
+    sdk.interact.mockResolvedValueOnce({ output_audio: { mime_type: "audio/mpeg", data: "AA==" } });
+    await expect(generateMusicTheme({
+      apiKey, model: DEFAULT_MODEL_CONFIG.musicModel, worldPrompt: "A coastal city of old magic", mood: "tension",
+    })).resolves.toMatchObject({ dataUrl: "data:audio/mpeg;base64,AA==" });
+    const sent = sdk.interact.mock.calls[0][0];
+    expect(sent.store).toBe(false);
+    expect(sent.input).toContain("No vocals, lyrics, narration, or voices");
+    expect(sent.input).toContain("urgent percussion");
+    expect(sent.input).toContain("A coastal city of old magic");
   });
 });

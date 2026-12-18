@@ -245,3 +245,19 @@ body {
   padding: 0.9rem;
   background: #211d18;
 }
+
+@media (max-width: 639px) {
+  .top-bar .button {
+    gap: 0.3rem;
+    padding: 0.44rem 0.52rem;
+    font-size: 0.78rem;
+  }
+}
+
+@media (max-height: 480px) {
+  .world-music-panel {
+    bottom: 0.75rem;
+    max-height: calc(100dvh - 1.5rem);
+    overflow-y: auto;
+  }
+}

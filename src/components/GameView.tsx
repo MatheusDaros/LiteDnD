@@ -1,17 +1,21 @@
 "use client";
 
-import { ArrowUp, BookOpen, ChevronDown, Download, Feather, ImagePlus, LoaderCircle, MessageSquare, MoreHorizontal, Pencil, Settings } from "lucide-react";
+import { ArrowUp, BookOpen, ChevronDown, Download, Feather, ImagePlus, LoaderCircle, MessageSquare, MoreHorizontal, Music, Pause, Pencil, Play, Settings, Volume2 } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
 import {
   deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
-  saveActiveSessionId, saveApiKey, saveModelConfig, saveSceneImage, saveSessions,
+  deleteAudioAssets, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSessions,
 } from "@/lib/storage";
-import { DEFAULT_MODEL_CONFIG, type CharacterSetupProperties, type ChatMessage, type GameSession } from "@/lib/types";
+import { DEFAULT_MODEL_CONFIG, type CharacterSetupProperties, type ChatMessage, type GameSession, type MusicMood } from "@/lib/types";
 import { ownedImageIds } from "@/lib/sessionImages";
-import { askGmChat, assessCharacterWorldFit, generateCharacterSuggestions, generateReferencePortrait, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
+import { askGmChat, assessCharacterWorldFit, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
+import { ownedAudioIds } from "@/lib/sessionAudio";
 import { readPortraitUpload } from "./CharacterPortrait";
+import { DictationButton } from "./DictationButton";
+import { useNarrationSpeech, type NarrationPlayback } from "./useNarrationSpeech";
+import { WorldMusicPanel } from "./WorldMusicPanel";
 import { EditTurnDialog, type TurnDraft } from "./EditTurnDialog";
 import { GmChatPanel } from "./GmChatPanel";
 import { MainMenu } from "./MainMenu";
@@ -47,6 +51,8 @@ type CharacterLinks = {
   onCharacter: (id: string) => void;
 };
 
+const worldMusicMoods: MusicMood[] = ["calm", "tension"];
+
 function Prose({ text, match, onCharacter }: { text: string } & CharacterLinks) {
   return <div className="narrative">{text.split(/\n[ \t]*\n/).map((paragraph, index) => <p key={index}>
     {match(paragraph).map(({ text, characterId }, part) => characterId
@@ -56,13 +62,15 @@ function Prose({ text, match, onCharacter }: { text: string } & CharacterLinks) 
   </p>)}</div>;
 }
 
-function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, match, onCharacter }: {
+function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, speech, onListen, match, onCharacter }: {
   message: ChatMessage;
   painting: boolean;
   imageError?: string;
   onPaint: () => void;
   onEdit?: () => void;
   locked: boolean;
+  speech?: NarrationPlayback;
+  onListen: () => void;
 } & CharacterLinks) {
   const image = useStoredImage(message.sceneImageId);
   const [showPrompt, setShowPrompt] = useState(false);
@@ -73,6 +81,9 @@ function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, mat
     imageMenuButton.current?.focus();
     if (imageMenu.current) imageMenu.current.open = false;
   }
+
+  const speechLabel = speech?.status === "generating" ? "Cancel voice" : speech?.status === "playing" ? "Pause voice"
+    : speech?.status === "paused" ? "Resume voice" : speech?.status === "failed" ? "Retry voice" : "Listen";
 
   return (
     <article className={image ? "min-w-0 max-w-[76rem]" : "min-w-0 max-w-2xl"}>
@@ -108,16 +119,24 @@ function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, mat
         </figure>}
         <Prose text={message.prose} match={match} onCharacter={onCharacter} />
       </div>
-      {painting || !image || imageError || onEdit ? <div className="mt-3 flex flex-wrap items-start gap-x-4 gap-y-2 text-xs text-stone-400">
+      <div className="mt-3 flex flex-wrap items-start gap-x-4 gap-y-2 text-xs text-stone-400">
         {painting ? <span role="status" className="subtle-button"><LoaderCircle className="motion-safe:animate-spin" size={14} /> Painting scene…</span>
           : !image && <button className="subtle-button" type="button" onClick={onPaint} disabled={locked}>
             <ImagePlus size={14} aria-hidden="true" /> Paint
           </button>}
+        <button className="subtle-button text-amber-100!" type="button" onClick={onListen} aria-pressed={speech?.status === "playing"}>
+          {speech?.status === "generating" ? <LoaderCircle className="motion-safe:animate-spin" size={14} aria-hidden="true" />
+            : speech?.status === "playing" ? <Pause size={14} aria-hidden="true" />
+              : speech?.status === "paused" ? <Play size={14} aria-hidden="true" />
+                : <Volume2 size={14} aria-hidden="true" />}
+          {speechLabel}
+        </button>
+        {speech?.status === "failed" && speech.error && <span role="status" className="text-stone-300">{speech.error}</span>}
         {imageError && <span role="status" className="text-stone-300">{imageError}</span>}
         {onEdit && <button className="subtle-button text-amber-300!" type="button" onClick={onEdit} disabled={locked}>
           <Pencil size={14} aria-hidden="true" /> Edit turn
         </button>}
-      </div> : null}
+      </div>
       {showPrompt && message.scenePrompt && <section className="journal-card mt-4 max-w-2xl" aria-label="Visual prompt">
         <div className="flex items-center justify-between gap-3">
           <h3 className="eyebrow">Visual prompt</h3>
@@ -146,12 +165,20 @@ export default function GameView() {
   const [download, setDownload] = useState<"saving" | "saved" | null>(null);
   const [stream, setStream] = useState<{ id: string; previousTurn: number; input: string; prose: string } | null>(null);
   const [painting, setPainting] = useState<Record<string, "pending" | "failed">>({});
+  const [showMusic, setShowMusic] = useState(false);
+  const [musicStatus, setMusicStatus] = useState<{
+    sessionId: string;
+    generating: Partial<Record<MusicMood, boolean>>;
+    error: string;
+  } | null>(null);
+  const narrationSpeech = useNarrationSpeech();
   const campaignsRef = useRef(campaigns);
   const busy = useRef(false);
   const setupOpen = useRef(false);
   const paintClaims = useRef(new Set<string>());
   const portraitClaims = useRef(new Set<string>());
   const gmChatClaims = useRef(new Set<string>());
+  const musicClaims = useRef(new Set<string>());
   const thread = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
 
@@ -161,6 +188,7 @@ export default function GameView() {
   const gmMode = Boolean(session && gmModeId === session.id);
   const illustrated = session?.activeMessages.some(({ sceneImageId }) => Boolean(sceneImageId));
   const activeStream = stream?.id === session?.id && stream?.previousTurn === session?.turnCount ? stream : null;
+  const activeMusicStatus = session && musicStatus?.sessionId === session.id ? musicStatus : null;
 
   useEffect(() => {
     const element = thread.current;
@@ -203,6 +231,8 @@ export default function GameView() {
     setShowGmChat(false);
     setGmModeId(null);
     setEditTurnId(null);
+    narrationSpeech.stop();
+    setShowMusic(false);
   }
 
   function read(id: string) {
@@ -263,6 +293,8 @@ export default function GameView() {
       setInput("");
       setJournal(null);
       setGmModeId(null);
+      narrationSpeech.stop();
+      setShowMusic(false);
       showError("");
     } finally {
       busy.current = false;
@@ -271,6 +303,7 @@ export default function GameView() {
   }
 
   function saveTurnEdit(message: ChatMessage, draft: TurnDraft) {
+    narrationSpeech.stop();
     const prose = draft.prose.trim();
     if (!session || !gmMode || busy.current || !prose) throw new Error("This turn cannot be edited.");
     const gmTick = draft.gmTick.trim();
@@ -371,6 +404,99 @@ export default function GameView() {
     if (campaignsRef.current.activeId === id) changeSession(null);
     void deleteSceneImages(ownedImageIds(target)).catch(() => {
       showError("The campaign was deleted, but this browser could not remove its saved images.");
+    });
+    void deleteAudioAssets(ownedAudioIds(target)).catch(() => {
+      showError("The campaign was deleted, but this browser could not remove its saved music.");
+    });
+  }
+
+  function listen(message: ChatMessage) {
+    if (!session) return;
+    if (!settings.apiKey) {
+      setShowSettings(true);
+      return;
+    }
+    const player = session.characterFacts.find(({ isPlayer }) => isPlayer);
+    const savedGender = session.playerProperties?.gender;
+    const playerGender = savedGender === "Male" || savedGender === "Female" || savedGender === "None" ? savedGender : undefined;
+    narrationSpeech.toggle({
+      message,
+      apiKey: settings.apiKey,
+      mechanicsModel: settings.models.mechanicsModel,
+      ttsModel: settings.models.ttsModel,
+      characterNames: session.characterFacts.map(({ name }) => name),
+      playerName: session.playerProperties?.name || player?.name,
+      playerGender,
+    });
+  }
+
+  function updateMusicStatus(sessionId: string, transform: (current: NonNullable<typeof musicStatus>) => NonNullable<typeof musicStatus>) {
+    setMusicStatus((current) => transform(current?.sessionId === sessionId ? current : { sessionId, generating: {}, error: "" }));
+  }
+
+  async function generateWorldThemes() {
+    const target = session;
+    if (!target) return;
+    if (!settings.apiKey) {
+      setShowSettings(true);
+      return;
+    }
+    if (musicClaims.current.has(target.id)) return;
+    const missing = worldMusicMoods.filter((mood) => !(target.musicThemes ?? []).some((theme) => theme.mood === mood));
+    if (!missing.length) return;
+    musicClaims.current.add(target.id);
+    updateMusicStatus(target.id, (current) => ({
+      ...current,
+      error: "",
+      generating: Object.fromEntries(missing.map((mood) => [mood, true])),
+    }));
+    try {
+      const results = await Promise.all(missing.map(async (mood) => {
+        let assetId: string | null = null;
+        try {
+          const generated = await generateMusicTheme({
+            apiKey: settings.apiKey, model: settings.models.musicModel, worldPrompt: target.worldPrompt, mood,
+          });
+          assetId = crypto.randomUUID();
+          const theme = { id: crypto.randomUUID(), mood, assetId, prompt: generated.prompt, createdAt: new Date().toISOString() };
+          await saveAudioAsset(assetId, generated.dataUrl);
+          let duplicate = false;
+          const saved = update(target.id)((current) => {
+            if ((current.musicThemes ?? []).some((existing) => existing.mood === mood)) {
+              duplicate = true;
+              return null;
+            }
+            return { ...current, musicThemes: [...(current.musicThemes ?? []), theme] };
+          });
+          if (!saved) await deleteAudioAssets([assetId]).catch(() => {});
+          return duplicate || Boolean(saved);
+        } catch {
+          if (assetId) await deleteAudioAssets([assetId]).catch(() => {});
+          return false;
+        } finally {
+          updateMusicStatus(target.id, (current) => ({
+            ...current,
+            generating: { ...current.generating, [mood]: false },
+          }));
+        }
+      }));
+      if (results.some((result) => !result)) {
+        updateMusicStatus(target.id, (current) => ({
+          ...current,
+          error: "At least one theme could not be generated. Check the music model and API access, then retry.",
+        }));
+      }
+    } finally {
+      musicClaims.current.delete(target.id);
+    }
+  }
+
+  function removeMissingMusicTheme(themeId: string) {
+    if (!session) return;
+    update(session.id)((current) => {
+      const musicThemes = (current.musicThemes ?? []).filter((theme) => theme.id !== themeId);
+      if (musicThemes.length === (current.musicThemes ?? []).length) return null;
+      return { ...current, musicThemes };
     });
   }
 
@@ -535,6 +661,7 @@ export default function GameView() {
     busy.current = true;
     setOperation("chapter");
     setNotice("");
+    narrationSpeech.stop();
     try {
       await confirmChapter({ read: () => read(id), update: update(id), apiKey: settings.apiKey, models: settings.models });
       if (read(id)?.activeMessages.length === 0) clearArchivedPaintStatuses(session.activeMessages);
@@ -580,6 +707,8 @@ export default function GameView() {
               <Download size={15} aria-hidden="true" /> <span aria-live="polite">{download === "saved" ? "Saved" : download === "saving" ? "Saving…" : "Save"}</span>
             </button>}
             {session && <>
+              <button type="button" className="button aria-pressed:border-amber-400/50! aria-pressed:text-amber-200!" aria-pressed={showMusic}
+                onClick={() => setShowMusic((open) => !open)}><Music size={14} aria-hidden="true" /> Music</button>
               <button type="button" className="button aria-pressed:border-amber-400/50! aria-pressed:text-amber-200!" aria-pressed={gmMode}
                 onClick={() => setGmModeId(gmMode ? null : session.id)}><Pencil size={14} aria-hidden="true" /> GM Mode</button>
               <button type="button" className="button" onClick={() => setShowGmChat(true)}><MessageSquare size={14} aria-hidden="true" /> GM Chat</button>
@@ -635,6 +764,8 @@ export default function GameView() {
             {session.activeMessages.map((message) => message.role === "gm"
               ? <GmMessage key={message.id} message={message} painting={painting[message.id] === "pending"} locked={Boolean(operation)} {...characterLinks}
                   imageError={painting[message.id] === "failed" ? "Scene art unavailable. You can try painting again." : undefined}
+                  speech={narrationSpeech.playback?.messageId === message.id ? narrationSpeech.playback : undefined}
+                  onListen={() => listen(message)}
                   onEdit={gmMode && latestGm?.id === message.id ? () => setEditTurnId(message.id) : undefined}
                   onPaint={() => settings.apiKey ? void paint(session, message) : setShowSettings(true)} />
               : <div key={message.id} className="player-line max-w-2xl">
@@ -687,9 +818,18 @@ export default function GameView() {
                   Enter to send <span className="hidden min-[420px]:inline" aria-hidden="true">· </span>
                   <span className="block min-[420px]:inline">Shift+Enter for a new line</span>
                 </p>
-                <button type="submit" className="button button-primary shrink-0 rounded-xl!" disabled={blocked || session.turnCount === 0 || !input.trim()}>
-                  <ArrowUp size={16} aria-hidden="true" /> Send
-                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <DictationButton key={session.id} apiKey={settings.apiKey} model={settings.models.sttModel}
+                    disabled={blocked || session.turnCount === 0}
+                    onText={(text) => {
+                      setInput((current) => current.trim() ? current.trimEnd() + " " + text : text);
+                      showError("");
+                    }}
+                    onError={showError} onMissingKey={() => setShowSettings(true)} />
+                  <button type="submit" className="button button-primary shrink-0 rounded-xl!" disabled={blocked || session.turnCount === 0 || !input.trim()}>
+                    <ArrowUp size={16} aria-hidden="true" /> Send
+                  </button>
+                </div>
               </div>
             </form>
             </div>
@@ -697,6 +837,10 @@ export default function GameView() {
         </footer>
       </>}
 
+      {session && <WorldMusicPanel key={session.id} session={session} open={showMusic}
+        generating={activeMusicStatus?.generating ?? {}} error={activeMusicStatus?.error} musicModel={settings.models.musicModel}
+        onGenerate={() => void generateWorldThemes()} onMissingAsset={removeMissingMusicTheme}
+        onClose={() => setShowMusic(false)} />}
       {journal && <SideDrawer session={session} sessions={campaigns.sessions} focusCharacterId={journal.characterId} locked={Boolean(operation) || campaigns.unavailable}
         onClose={() => setJournal(null)} onSelect={changeSession} onNew={newStory} onDelete={removeSession} onImport={restoreSave} savePortrait={savePortrait} />}
       {session && showGmChat && <GmChatPanel key={session.id} session={session} hasKey={Boolean(settings.apiKey)}

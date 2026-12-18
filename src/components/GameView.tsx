@@ -2,7 +2,7 @@
 
 import { ArrowUp, BookOpen, ChevronDown, Download, Feather, ImagePlus, LoaderCircle, MessageSquare, MoreHorizontal, Music, Pause, Pencil, Play, Settings, Volume2 } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
 import {
   deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
@@ -52,6 +52,43 @@ function readSettings() {
   } catch {
     return { apiKey, models: { ...DEFAULT_MODEL_CONFIG }, unavailable: true };
   }
+}
+
+type CampaignsState = ReturnType<typeof readCampaigns>;
+
+function createSharedStore<T>(readInitial: () => T) {
+  let initialized = false;
+  let value: T;
+  const listeners = new Set<() => void>();
+
+  return {
+    read(): T {
+      if (!initialized) {
+        value = readInitial();
+        initialized = true;
+      }
+      return value;
+    },
+    write(next: T): void {
+      if (initialized && Object.is(value, next)) return;
+      value = next;
+      initialized = true;
+      for (const listener of listeners) listener();
+    },
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+const campaignStore = createSharedStore(readCampaigns);
+const serverCampaigns: CampaignsState = { sessions: [], activeId: null, unavailable: false };
+
+function readServerCampaigns(): CampaignsState {
+  return serverCampaigns;
 }
 
 type CharacterLinks = {
@@ -157,8 +194,25 @@ function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, spe
   );
 }
 
+// Async campaign writes can outlive a route instance; their state must survive client-side remounts too.
+type SharedOperation = "turn" | "chapter" | "import" | "setup" | null;
+type SharedStream = { id: string; previousTurn: number; input: string; prose: string } | null;
+
+const operationStore = createSharedStore<SharedOperation>(() => null);
+const streamStore = createSharedStore<SharedStream>(() => null);
+const sharedOperationState = {
+  paintClaims: { current: new Set<string>() },
+  portraitClaims: { current: new Set<string>() },
+  gmChatClaims: { current: new Set<string>() },
+  musicClaims: { current: new Set<string>() },
+};
+
+function sharedOperationBusy(): boolean {
+  return operationStore.read() !== null;
+}
+
 export default function GameView() {
-  const [campaigns, setCampaigns] = useState(readCampaigns);
+  const campaigns = useSyncExternalStore(campaignStore.subscribe, campaignStore.read, readServerCampaigns);
   const [settings, setSettings] = useState(readSettings);
   const [showSettings, setShowSettings] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
@@ -169,9 +223,9 @@ export default function GameView() {
   const [editTurnId, setEditTurnId] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [notice, setNotice] = useState("");
-  const [operation, setOperation] = useState<"turn" | "chapter" | "import" | "setup" | null>(null);
+  const operation = useSyncExternalStore(operationStore.subscribe, operationStore.read, operationStore.read);
   const [download, setDownload] = useState<"saving" | "saved" | null>(null);
-  const [stream, setStream] = useState<{ id: string; previousTurn: number; input: string; prose: string } | null>(null);
+  const stream = useSyncExternalStore(streamStore.subscribe, streamStore.read, streamStore.read);
   const [painting, setPainting] = useState<Record<string, "pending" | "failed">>({});
   const [showMusic, setShowMusic] = useState(false);
   const [driveSyncing, setDriveSyncing] = useState(false);
@@ -181,13 +235,7 @@ export default function GameView() {
     error: string;
   } | null>(null);
   const narrationSpeech = useNarrationSpeech();
-  const campaignsRef = useRef(campaigns);
-  const busy = useRef(false);
   const setupOpen = useRef(false);
-  const paintClaims = useRef(new Set<string>());
-  const portraitClaims = useRef(new Set<string>());
-  const gmChatClaims = useRef(new Set<string>());
-  const musicClaims = useRef(new Set<string>());
   const thread = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
 
@@ -212,19 +260,17 @@ export default function GameView() {
 
   function replaceSessions(sessions: GameSession[]) {
     saveSessions(sessions);
-    const next = { ...campaignsRef.current, sessions };
-    campaignsRef.current = next;
-    setCampaigns(next);
+    const next = { ...campaignStore.read(), sessions };
+    campaignStore.write(next);
   }
 
   function applySyncedSessions(sessions: GameSession[]) {
     saveSessions(sessions);
-    const activeId = campaignsRef.current.activeId;
+    const activeId = campaignStore.read().activeId;
     const nextActiveId = activeId && sessions.some(({ id }) => id === activeId) ? activeId : null;
     if (nextActiveId !== activeId) saveActiveSessionId(null);
-    const next = { ...campaignsRef.current, sessions, activeId: nextActiveId };
-    campaignsRef.current = next;
-    setCampaigns(next);
+    const next = { ...campaignStore.read(), sessions, activeId: nextActiveId };
+    campaignStore.write(next);
   }
 
   function saveSyncedApiKey(apiKey: string) {
@@ -233,7 +279,7 @@ export default function GameView() {
   }
 
   function driveSyncBlockReason(): string | null {
-    if (busy.current || paintClaims.current.size || portraitClaims.current.size || gmChatClaims.current.size || musicClaims.current.size) {
+    if (sharedOperationBusy() || sharedOperationState.paintClaims.current.size || sharedOperationState.portraitClaims.current.size || sharedOperationState.gmChatClaims.current.size || sharedOperationState.musicClaims.current.size) {
       return "Wait for the current campaign updates to finish before syncing Google Drive.";
     }
     return null;
@@ -249,10 +295,9 @@ export default function GameView() {
 
   function selectSession(id: string | null) {
     saveActiveSessionId(id);
-    const next = { ...campaignsRef.current, activeId: id };
-    campaignsRef.current = next;
+    const next = { ...campaignStore.read(), activeId: id };
+    campaignStore.write(next);
     atBottom.current = true;
-    setCampaigns(next);
     setupOpen.current = false;
     setShowSetup(false);
     setActionsOpen(true);
@@ -267,7 +312,7 @@ export default function GameView() {
   }
 
   function read(id: string) {
-    return campaignsRef.current.sessions.find((saved) => saved.id === id) ?? null;
+    return campaignStore.read().sessions.find((saved) => saved.id === id) ?? null;
   }
 
   function update(id: string): SessionUpdate {
@@ -277,7 +322,7 @@ export default function GameView() {
       const value = transform(current);
       if (!value) return null;
       const next = { ...value, updatedAt: nextTimestampAfter(current.updatedAt) };
-      replaceSessions(campaignsRef.current.sessions.map((saved) => saved.id === id ? next : saved));
+      replaceSessions(campaignStore.read().sessions.map((saved) => saved.id === id ? next : saved));
       return next;
     };
   }
@@ -305,9 +350,8 @@ export default function GameView() {
   }
 
   async function restoreSave(file: File) {
-    if (busy.current) throw new Error("Finish the current operation before importing.");
-    busy.current = true;
-    setOperation("import");
+    if (sharedOperationBusy()) throw new Error("Finish the current operation before importing.");
+    operationStore.write("import");
     try {
       const restored = await importSessionBundle(await file.text());
       try {
@@ -320,13 +364,12 @@ export default function GameView() {
         showError("The save was imported, but its cloud deletion marker could not be cleared.");
       }
       const next = {
-        sessions: [restored, ...campaignsRef.current.sessions],
+        sessions: [restored, ...campaignStore.read().sessions],
         activeId: restored.id,
         unavailable: false,
       };
-      campaignsRef.current = next;
+      campaignStore.write(next);
       atBottom.current = true;
-      setCampaigns(next);
       setupOpen.current = false;
       setShowSetup(false);
       setActionsOpen(true);
@@ -337,15 +380,14 @@ export default function GameView() {
       setShowMusic(false);
       showError("");
     } finally {
-      busy.current = false;
-      setOperation(null);
+      operationStore.write(null);
     }
   }
 
   function saveTurnEdit(message: ChatMessage, draft: TurnDraft) {
     narrationSpeech.stop();
     const prose = draft.prose.trim();
-    if (!session || !gmMode || busy.current || !prose) throw new Error("This turn cannot be edited.");
+    if (!session || !gmMode || sharedOperationBusy() || !prose) throw new Error("This turn cannot be edited.");
     const gmTick = draft.gmTick.trim();
     const vectors = draft.vectors.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     const rawText = [
@@ -384,8 +426,8 @@ export default function GameView() {
 
   async function sendGmQuestion(question: string, createdAt: number) {
     const target = session;
-    if (!target || !settings.apiKey || gmChatClaims.current.has(target.id)) throw new Error("GM Chat is unavailable.");
-    gmChatClaims.current.add(target.id);
+    if (!target || !settings.apiKey || sharedOperationState.gmChatClaims.current.has(target.id)) throw new Error("GM Chat is unavailable.");
+    sharedOperationState.gmChatClaims.current.add(target.id);
     const userMessage = { id: crypto.randomUUID(), role: "user" as const, text: question, createdAt };
     try {
       const { reply, permanentTweaks } = await askGmChat({
@@ -404,12 +446,12 @@ export default function GameView() {
       });
       if (!saved) throw new Error("Campaign no longer exists.");
     } finally {
-      gmChatClaims.current.delete(target.id);
+      sharedOperationState.gmChatClaims.current.delete(target.id);
     }
   }
 
   function changeSession(id: string | null) {
-    if (busy.current) return;
+    if (sharedOperationBusy()) return;
     try {
       selectSession(id);
     } catch {
@@ -419,7 +461,7 @@ export default function GameView() {
   }
 
   function newStory() {
-    if (busy.current || campaignsRef.current.unavailable) return;
+    if (sharedOperationBusy() || campaignStore.read().unavailable) return;
     try {
       selectSession(null);
       setupOpen.current = true;
@@ -430,12 +472,12 @@ export default function GameView() {
   }
 
   function removeSession(id: string) {
-    if (busy.current) return;
+    if (sharedOperationBusy()) return;
     const target = read(id);
     if (!target) return;
     setJournal(null);
     try {
-      replaceSessions(campaignsRef.current.sessions.filter((saved) => saved.id !== id));
+      replaceSessions(campaignStore.read().sessions.filter((saved) => saved.id !== id));
     } catch {
       showError("The campaign could not be deleted.");
       return;
@@ -449,7 +491,7 @@ export default function GameView() {
     } catch {
       showError("The campaign was deleted locally, but its cloud deletion marker could not be saved.");
     }
-    if (campaignsRef.current.activeId === id) changeSession(null);
+    if (campaignStore.read().activeId === id) changeSession(null);
     void deleteSceneImages(ownedImageIds(target)).catch(() => {
       showError("The campaign was deleted, but this browser could not remove its saved images.");
     });
@@ -489,10 +531,10 @@ export default function GameView() {
       setShowSettings(true);
       return;
     }
-    if (musicClaims.current.has(target.id)) return;
+    if (sharedOperationState.musicClaims.current.has(target.id)) return;
     const missing = worldMusicMoods.filter((mood) => !(target.musicThemes ?? []).some((theme) => theme.mood === mood));
     if (!missing.length) return;
-    musicClaims.current.add(target.id);
+    sharedOperationState.musicClaims.current.add(target.id);
     updateMusicStatus(target.id, (current) => ({
       ...current,
       error: "",
@@ -535,7 +577,7 @@ export default function GameView() {
         }));
       }
     } finally {
-      musicClaims.current.delete(target.id);
+      sharedOperationState.musicClaims.current.delete(target.id);
     }
   }
 
@@ -549,8 +591,8 @@ export default function GameView() {
   }
 
   async function paint(context: GameSession, message: ChatMessage) {
-    if (!settings.apiKey || paintClaims.current.has(message.id)) return;
-    paintClaims.current.add(message.id);
+    if (!settings.apiKey || sharedOperationState.paintClaims.current.has(message.id)) return;
+    sharedOperationState.paintClaims.current.add(message.id);
     setPainting((state) => ({ ...state, [message.id]: "pending" }));
     let failed = false;
     try {
@@ -561,7 +603,7 @@ export default function GameView() {
     } catch {
       failed = true;
     } finally {
-      paintClaims.current.delete(message.id);
+      sharedOperationState.paintClaims.current.delete(message.id);
       const stillActive = read(context.id)?.activeMessages.some(({ id }) => id === message.id);
       setPainting((state) => {
         const next = { ...state };
@@ -573,15 +615,15 @@ export default function GameView() {
   }
 
   async function savePortrait(characterId: string, file?: File) {
-    const campaignId = campaignsRef.current.activeId;
+    const campaignId = campaignStore.read().activeId;
     const character = campaignId ? read(campaignId)?.characterFacts.find(({ id }) => id === characterId) : undefined;
-    if (!campaignId || !character || busy.current) throw new Error("This character is not available right now.");
+    if (!campaignId || !character || sharedOperationBusy()) throw new Error("This character is not available right now.");
     const anchor = character.visualAnchor?.trim();
     if (!file && !anchor) throw new Error("Add a visual anchor or upload a portrait instead.");
     if (!file && !settings.apiKey) throw new Error("Add a Google AI Studio key in Settings to generate a portrait.");
     const claim = JSON.stringify([campaignId, characterId]);
-    if (portraitClaims.current.has(claim)) throw new Error("A portrait for this character is already being saved.");
-    portraitClaims.current.add(claim);
+    if (sharedOperationState.portraitClaims.current.has(claim)) throw new Error("A portrait for this character is already being saved.");
+    sharedOperationState.portraitClaims.current.add(claim);
     try {
       const saved = await setCharacterPortrait({
         read: () => read(campaignId), update: update(campaignId), characterId,
@@ -592,14 +634,14 @@ export default function GameView() {
       });
       if (!saved) throw new Error("The character changed before the portrait could be saved.");
     } finally {
-      portraitClaims.current.delete(claim);
+      sharedOperationState.portraitClaims.current.delete(claim);
     }
   }
 
-  async function send(value: string, opening = false, id = campaignsRef.current.activeId) {
+  async function send(value: string, opening = false, id = campaignStore.read().activeId) {
     const target = id ? read(id) : null;
     const action = value.trim();
-    if (busy.current || !target || target.pendingCompression || (!opening && !action)) return;
+    if (sharedOperationBusy() || !target || target.pendingCompression || (!opening && !action)) return;
     if (opening && target.turnCount !== 0) return;
     const localRequest = !opening && oocCompression.test(action);
     if (!localRequest && !settings.apiKey) {
@@ -611,19 +653,21 @@ export default function GameView() {
       return;
     }
 
-    busy.current = true;
-    setOperation("turn");
+    operationStore.write("turn");
     setNotice("");
     setInput("");
     if (!localRequest) {
       atBottom.current = true;
-      setStream({ id: target.id, previousTurn: target.turnCount, input: action, prose: "" });
+      streamStore.write({ id: target.id, previousTurn: target.turnCount, input: action, prose: "" });
     }
     try {
       const scene = await runTurn({
         session: target, input: action, opening, apiKey: settings.apiKey, models: settings.models,
         update: update(target.id),
-        onProse: (prose) => setStream((current) => current ? { ...current, prose } : current),
+        onProse: (prose) => {
+          const current = streamStore.read();
+          if (current) streamStore.write({ ...current, prose });
+        },
         onFactsError: () => showError("Character facts could not be refreshed. Your story was saved."),
       });
       if (scene) void paint(scene.session, scene.message);
@@ -636,16 +680,14 @@ export default function GameView() {
           ? "Your turn was saved, but its follow-up work could not finish."
           : "The story could not continue. Check your API key or model, then try again.");
     } finally {
-      busy.current = false;
-      setStream(null);
-      setOperation(null);
+      operationStore.write(null);
+      streamStore.write(null);
     }
   }
 
   async function begin(worldPrompt: string, characterPrompt: string, playerProperties: CharacterSetupProperties, portrait: string | undefined, worldFitNote?: string) {
-    if (!setupOpen.current || busy.current || campaignsRef.current.unavailable) return;
-    busy.current = true;
-    setOperation("setup");
+    if (!setupOpen.current || sharedOperationBusy() || campaignStore.read().unavailable) return;
+    operationStore.write("setup");
     setNotice("");
     const now = new Date().toISOString();
     const referenceImageId = portrait ? crypto.randomUUID() : undefined;
@@ -670,7 +712,7 @@ export default function GameView() {
         await saveSceneImage(referenceImageId, portrait);
         imageSaved = true;
       }
-      replaceSessions([next, ...campaignsRef.current.sessions]);
+      replaceSessions([next, ...campaignStore.read().sessions]);
       campaignSaved = true;
       selectSession(next.id);
     } catch {
@@ -680,14 +722,13 @@ export default function GameView() {
         : "The campaign could not be saved or opened. Check your browser storage.");
       return;
     } finally {
-      busy.current = false;
-      setOperation(null);
+      operationStore.write(null);
     }
     void send("", true, next.id);
   }
 
   function setCompression(wanted: boolean) {
-    if (busy.current || !session?.activeMessages.length) return;
+    if (sharedOperationBusy() || !session?.activeMessages.length) return;
     try {
       update(session.id)((current) => ({
         ...current, pendingCompression: wanted ? compressionProposal(current, "End Chapter requested") : null,
@@ -700,14 +741,13 @@ export default function GameView() {
   }
 
   async function compress() {
-    if (busy.current || !session?.pendingCompression) return;
+    if (sharedOperationBusy() || !session?.pendingCompression) return;
     if (!settings.apiKey) {
       setShowSettings(true);
       return;
     }
     const id = session.id;
-    busy.current = true;
-    setOperation("chapter");
+    operationStore.write("chapter");
     setNotice("");
     narrationSpeech.stop();
     try {
@@ -716,8 +756,7 @@ export default function GameView() {
     } catch {
       showError("The chapter could not be compressed. Your original turns are still saved.");
     } finally {
-      busy.current = false;
-      setOperation(null);
+      operationStore.write(null);
     }
   }
 
@@ -822,12 +861,12 @@ export default function GameView() {
                   <p className="eyebrow">{message.role === "player" ? "You" : "Story note"}</p>
                   <p className="mt-2 whitespace-pre-wrap break-words">{message.prose}</p>
                 </div>)}
-            {activeStream && <>
-              {activeStream.input && <div className="player-line max-w-2xl"><p className="eyebrow">You</p><p className="mt-2 whitespace-pre-wrap break-words">{activeStream.input}</p></div>}
-              {activeStream.prose && <div className="max-w-2xl"><Prose text={activeStream.prose} {...characterLinks} /></div>}
+            {(activeStream || operation === "turn") && <>
+              {activeStream?.input && <div className="player-line max-w-2xl"><p className="eyebrow">You</p><p className="mt-2 whitespace-pre-wrap break-words">{activeStream.input}</p></div>}
+              {activeStream?.prose && <div className="max-w-2xl"><Prose text={activeStream.prose} {...characterLinks} /></div>}
               <p className="subtle-button" role="status"><LoaderCircle className="motion-safe:animate-spin" size={14} /> Writing…</p>
             </>}
-            {!activeStream && session.turnCount === 0 && <button type="button" className="button button-primary" disabled={blocked} onClick={() => void send("", true)}>Begin Story</button>}
+            {!activeStream && operation !== "turn" && session.turnCount === 0 && <button type="button" className="button button-primary" disabled={blocked} onClick={() => void send("", true)}>Begin Story</button>}
             {!activeStream && !session.activeMessages.length && session.turnCount > 0 && <p className="text-stone-400">The previous chapter is safe in your journal. What do you do next?</p>}
           </div>
         </main>

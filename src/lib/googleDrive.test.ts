@@ -14,6 +14,7 @@ describe("Google Drive REST client", () => {
     expect(file?.id).toBe("file-1");
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toContain("spaces=appDataFolder");
+    expect(url).toContain("headRevisionId");
     expect(decodeURIComponent(url.replaceAll("+", " "))).toContain("name = 'litednd-backup.json'");
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer token");
   });
@@ -51,11 +52,14 @@ describe("Google Drive REST client", () => {
     ];
     const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(responses.shift()));
     vi.stubGlobal("fetch", fetchMock);
-    await uploadDriveBackup("token", "file-1", { format: "fixture" });
+    await uploadDriveBackup("token", "file-1", { format: "fixture" }, "revision-7");
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toContain("/files/file-1?");
     expect(init.method).toBe("PATCH");
     expect(init.body).toBe("{}");
+    expect((init.headers as Record<string, string>)["If-Match"]).toBe("revision-7");
+    const [, uploadInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect((uploadInit.headers as Record<string, string>)["If-Match"]).toBe("revision-7");
   });
 
   it("surfaces Google API error messages", async () => {

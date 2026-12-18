@@ -20,6 +20,17 @@ export interface DriveFileMetadata {
   name: string;
   modifiedTime?: string;
   size?: string;
+  headRevisionId?: string;
+}
+
+export class DriveApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "DriveApiError";
+    this.status = status;
+  }
 }
 
 type TokenResponse = {
@@ -154,9 +165,9 @@ async function errorMessage(response: Response, fallback: string): Promise<Error
     const message = value && typeof value === "object" && "error" in value &&
       value.error && typeof value.error === "object" && "message" in value.error &&
       typeof value.error.message === "string" ? value.error.message : fallback;
-    return new Error(message);
+    return new DriveApiError(message, response.status);
   } catch {
-    return new Error(fallback);
+    return new DriveApiError(fallback, response.status);
   }
 }
 
@@ -173,7 +184,7 @@ export async function findDriveBackup(token: string): Promise<DriveFileMetadata 
   const parameters = new URLSearchParams({
     spaces: "appDataFolder",
     q: `name = '${driveBackupFileName}' and trashed = false`,
-    fields: "files(id,name,modifiedTime,size)",
+    fields: "files(id,name,modifiedTime,size,headRevisionId)",
     orderBy: "modifiedTime desc",
     pageSize: "10",
   });
@@ -191,6 +202,7 @@ export async function findDriveBackup(token: string): Promise<DriveFileMetadata 
     name: metadata.name,
     ...(typeof metadata.modifiedTime === "string" ? { modifiedTime: metadata.modifiedTime } : {}),
     ...(typeof metadata.size === "string" ? { size: metadata.size } : {}),
+    ...(typeof metadata.headRevisionId === "string" ? { headRevisionId: metadata.headRevisionId } : {}),
   };
 }
 
@@ -199,11 +211,16 @@ export async function downloadDriveBackup(token: string, fileId: string): Promis
   return response.text();
 }
 
-export async function uploadDriveBackup(token: string, fileId: string | null, payload: unknown): Promise<DriveFileMetadata> {
+export async function uploadDriveBackup(
+  token: string,
+  fileId: string | null,
+  payload: unknown,
+  expectedHeadRevisionId?: string,
+): Promise<DriveFileMetadata> {
   const content = JSON.stringify(payload);
   const endpoint = fileId
-    ? `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=resumable&fields=id,name,modifiedTime,size`
-    : "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,modifiedTime,size";
+    ? `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=resumable&fields=id,name,modifiedTime,size,headRevisionId`
+    : "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,modifiedTime,size,headRevisionId";
   const metadata = fileId ? {} : {
     name: driveBackupFileName,
     parents: ["appDataFolder"],
@@ -214,6 +231,7 @@ export async function uploadDriveBackup(token: string, fileId: string | null, pa
     headers: {
       "Content-Type": "application/json; charset=UTF-8",
       "X-Upload-Content-Type": "application/json",
+      ...(fileId && expectedHeadRevisionId ? { "If-Match": expectedHeadRevisionId } : {}),
     },
     body: JSON.stringify(metadata),
   });
@@ -221,7 +239,10 @@ export async function uploadDriveBackup(token: string, fileId: string | null, pa
   if (!uploadUrl) throw new Error("Google Drive did not provide an upload session.");
   const response = await fetch(uploadUrl, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(fileId && expectedHeadRevisionId ? { "If-Match": expectedHeadRevisionId } : {}),
+    },
     body: new Blob([content], { type: "application/json" }),
   });
   if (!response.ok) throw await errorMessage(response, `Google Drive backup upload failed (${response.status}).`);
@@ -235,6 +256,7 @@ export async function uploadDriveBackup(token: string, fileId: string | null, pa
     name: typeof metadataValue.name === "string" ? metadataValue.name : driveBackupFileName,
     ...(typeof metadataValue.modifiedTime === "string" ? { modifiedTime: metadataValue.modifiedTime } : {}),
     ...(typeof metadataValue.size === "string" ? { size: metadataValue.size } : {}),
+    ...(typeof metadataValue.headRevisionId === "string" ? { headRevisionId: metadataValue.headRevisionId } : {}),
   };
 }
 

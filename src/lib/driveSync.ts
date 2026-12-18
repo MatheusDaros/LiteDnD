@@ -1,6 +1,6 @@
 import { applyDriveBackup, createLocalBackup, mergeDriveBackups, parseDriveBackup, type DriveBackup } from "./driveBackup";
 import type { DriveSyncState } from "./driveSyncState";
-import { downloadDriveBackup, findDriveBackup, uploadDriveBackup, type DriveFileMetadata } from "./googleDrive";
+import { downloadDriveBackup, DriveApiError, findDriveBackup, uploadDriveBackup, type DriveFileMetadata } from "./googleDrive";
 import type { GameSession } from "./types";
 
 export interface DriveSyncResult {
@@ -10,7 +10,7 @@ export interface DriveSyncResult {
   remoteExisted: boolean;
 }
 
-export async function synchronizeDrive(
+async function synchronizeDriveOnce(
   accessToken: string,
   state: DriveSyncState,
   localSessions: readonly GameSession[],
@@ -20,6 +20,19 @@ export async function synchronizeDrive(
   const local = await createLocalBackup(localSessions, state.deviceId, state.tombstones, state.keyVault);
   const merged = mergeDriveBackups(local, remote);
   const sessions = await applyDriveBackup(merged, localSessions);
-  const file = await uploadDriveBackup(accessToken, existing?.id ?? null, merged);
+  const file = await uploadDriveBackup(accessToken, existing?.id ?? null, merged, existing?.headRevisionId);
   return { sessions, backup: merged, file, remoteExisted: Boolean(existing) };
+}
+
+export async function synchronizeDrive(
+  accessToken: string,
+  state: DriveSyncState,
+  localSessions: readonly GameSession[],
+): Promise<DriveSyncResult> {
+  try {
+    return await synchronizeDriveOnce(accessToken, state, localSessions);
+  } catch (error) {
+    if (!(error instanceof DriveApiError) || error.status !== 412) throw error;
+    return synchronizeDriveOnce(accessToken, state, localSessions);
+  }
 }

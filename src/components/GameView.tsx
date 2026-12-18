@@ -297,6 +297,15 @@ export default function GameView() {
     setOperation("import");
     try {
       const restored = await importSessionBundle(await file.text());
+      try {
+        updateDriveSyncState((current) => {
+          const tombstones = { ...current.tombstones };
+          delete tombstones[restored.id];
+          return { ...current, tombstones };
+        });
+      } catch {
+        showError("The save was imported, but its cloud deletion marker could not be cleared.");
+      }
       const next = {
         sessions: [restored, ...campaignsRef.current.sessions],
         activeId: restored.id,

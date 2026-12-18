@@ -176,7 +176,7 @@ describe("browser storage", () => {
       voiceModel: "gemini-live-1",
     }));
     expect(loadModelConfig()).toEqual(DEFAULT_MODEL_CONFIG);
-    items.set("litednd:models", JSON.stringify({ ttsModel: "gemini-2.5-flash-preview-tts" }));
+    items.set("litednd:models", JSON.stringify({ ttsModel: "models/gemini-2.5-flash-preview-tts" }));
     expect(loadModelConfig().ttsModel).toBe(DEFAULT_MODEL_CONFIG.ttsModel);
   });
 

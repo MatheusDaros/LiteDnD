@@ -2,13 +2,14 @@ import { DEFAULT_MODEL_CONFIG, type GameSession, type ModelConfig, type MusicThe
 import { ownedImageIds } from "./sessionImages";
 import { ownedAudioIds } from "./sessionAudio";
 
-const legacyHydrogenModels = new Set(["gemini-4-hydrogen", "models/gemini-4-hydrogen"]);
+const legacyHydrogenModels = new Set(["gemini-4-hydrogen"]);
 const unsupportedPreviewTtsModels = new Set(["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"]);
 
 function migrateModelId(model: string): string {
-  if (legacyHydrogenModels.has(model)) return "gemini-helium";
-  if (unsupportedPreviewTtsModels.has(model)) return DEFAULT_MODEL_CONFIG.ttsModel;
-  return model;
+  const id = model.trim().replace(/^models\//, "");
+  if (legacyHydrogenModels.has(id)) return "gemini-helium";
+  if (unsupportedPreviewTtsModels.has(id)) return DEFAULT_MODEL_CONFIG.ttsModel;
+  return id;
 }
 
 const keys = {

@@ -1,6 +1,7 @@
 "use client";
 
 import { BookOpen, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import type { GameSession } from "@/lib/types";
 import { ImportSaveButton } from "./ImportSaveButton";
@@ -61,6 +62,12 @@ export function MainMenu({ sessions, locked, cloudBackup, onNew, onResume, onDel
             })}
           </ul>}
       </section>
+      <footer className="mt-10 border-t border-stone-800/80 pt-4 text-sm text-stone-500">
+        <nav className="flex flex-wrap gap-4" aria-label="Legal">
+          <Link href="/privacy" className="hover:text-amber-200">Privacy Policy</Link>
+          <Link href="/terms" className="hover:text-amber-200">Terms of Service</Link>
+        </nav>
+      </footer>
     </main>
   );
 }

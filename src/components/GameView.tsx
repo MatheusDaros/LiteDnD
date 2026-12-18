@@ -18,6 +18,7 @@ import { createSharedStore } from "@/lib/sharedStore";
 import { readPortraitUpload } from "./CharacterPortrait";
 import { DictationButton } from "./DictationButton";
 import { DriveBackupPanel } from "./DriveBackupPanel";
+import { DriveBackupSuggestion } from "./DriveBackupSuggestion";
 import { useNarrationSpeech, type NarrationPlayback } from "./useNarrationSpeech";
 import { WorldMusicPanel } from "./WorldMusicPanel";
 import { EditTurnDialog, type TurnDraft } from "./EditTurnDialog";
@@ -186,6 +187,10 @@ function sharedOperationBusy(): boolean {
   return operationStore.read() !== null;
 }
 
+function campaignMutationBusy(): boolean {
+  return sharedOperationBusy() || driveSyncBusyStore.read();
+}
+
 export default function GameView() {
   const campaigns = useSyncExternalStore(campaignStore.subscribe, campaignStore.read, readServerCampaigns);
   const [settings, setSettings] = useState(readSettings);
@@ -293,6 +298,7 @@ export default function GameView() {
 
   function update(id: string): SessionUpdate {
     return (transform) => {
+      if (driveSyncBusyStore.read()) return null;
       const current = read(id);
       if (!current) return null;
       const value = transform(current);
@@ -326,7 +332,7 @@ export default function GameView() {
   }
 
   async function restoreSave(file: File) {
-    if (sharedOperationBusy()) throw new Error("Finish the current operation before importing.");
+    if (campaignMutationBusy()) throw new Error("Finish the current operation before importing.");
     operationStore.write("import");
     try {
       const restored = await importSessionBundle(await file.text());
@@ -339,8 +345,9 @@ export default function GameView() {
       } catch {
         showError("The save was imported, but its cloud deletion marker could not be cleared.");
       }
+      const sessions = loadSessions();
       const next = {
-        sessions: [restored, ...campaignStore.read().sessions],
+        sessions,
         activeId: restored.id,
         unavailable: false,
       };
@@ -363,7 +370,7 @@ export default function GameView() {
   function saveTurnEdit(message: ChatMessage, draft: TurnDraft) {
     narrationSpeech.stop();
     const prose = draft.prose.trim();
-    if (!session || !gmMode || sharedOperationBusy() || !prose) throw new Error("This turn cannot be edited.");
+    if (!session || !gmMode || campaignMutationBusy() || !prose) throw new Error("This turn cannot be edited.");
     const gmTick = draft.gmTick.trim();
     const vectors = draft.vectors.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     const rawText = [
@@ -402,7 +409,7 @@ export default function GameView() {
 
   async function sendGmQuestion(question: string, createdAt: number) {
     const target = session;
-    if (!target || !settings.apiKey || sharedOperationState.gmChatClaims.current.has(target.id)) throw new Error("GM Chat is unavailable.");
+    if (!target || !settings.apiKey || campaignMutationBusy() || sharedOperationState.gmChatClaims.current.has(target.id)) throw new Error("GM Chat is unavailable.");
     sharedOperationState.gmChatClaims.current.add(target.id);
     const userMessage = { id: crypto.randomUUID(), role: "user" as const, text: question, createdAt };
     try {
@@ -437,7 +444,7 @@ export default function GameView() {
   }
 
   function newStory() {
-    if (sharedOperationBusy() || campaignStore.read().unavailable) return;
+    if (campaignMutationBusy() || campaignStore.read().unavailable) return;
     try {
       selectSession(null);
       setupOpen.current = true;
@@ -448,7 +455,7 @@ export default function GameView() {
   }
 
   function removeSession(id: string) {
-    if (sharedOperationBusy()) return;
+    if (campaignMutationBusy()) return;
     const target = read(id);
     if (!target) return;
     setJournal(null);
@@ -502,7 +509,7 @@ export default function GameView() {
 
   async function generateWorldThemes() {
     const target = session;
-    if (!target) return;
+    if (!target || driveSyncBusyStore.read()) return;
     if (!settings.apiKey) {
       setShowSettings(true);
       return;
@@ -593,7 +600,7 @@ export default function GameView() {
   async function savePortrait(characterId: string, file?: File) {
     const campaignId = campaignStore.read().activeId;
     const character = campaignId ? read(campaignId)?.characterFacts.find(({ id }) => id === characterId) : undefined;
-    if (!campaignId || !character || sharedOperationBusy()) throw new Error("This character is not available right now.");
+    if (!campaignId || !character || campaignMutationBusy()) throw new Error("This character is not available right now.");
     const anchor = character.visualAnchor?.trim();
     if (!file && !anchor) throw new Error("Add a visual anchor or upload a portrait instead.");
     if (!file && !settings.apiKey) throw new Error("Add a Google AI Studio key in Settings to generate a portrait.");
@@ -617,7 +624,7 @@ export default function GameView() {
   async function send(value: string, opening = false, id = campaignStore.read().activeId) {
     const target = id ? read(id) : null;
     const action = value.trim();
-    if (sharedOperationBusy() || !target || target.pendingCompression || (!opening && !action)) return;
+    if (campaignMutationBusy() || !target || target.pendingCompression || (!opening && !action)) return;
     if (opening && target.turnCount !== 0) return;
     const localRequest = !opening && oocCompression.test(action);
     if (!localRequest && !settings.apiKey) {
@@ -662,7 +669,7 @@ export default function GameView() {
   }
 
   async function begin(worldPrompt: string, characterPrompt: string, playerProperties: CharacterSetupProperties, portrait: string | undefined, worldFitNote?: string) {
-    if (!setupOpen.current || sharedOperationBusy() || campaignStore.read().unavailable) return;
+    if (!setupOpen.current || campaignMutationBusy() || campaignStore.read().unavailable) return;
     operationStore.write("setup");
     setNotice("");
     const now = new Date().toISOString();
@@ -704,7 +711,7 @@ export default function GameView() {
   }
 
   function setCompression(wanted: boolean) {
-    if (sharedOperationBusy() || !session?.activeMessages.length) return;
+    if (campaignMutationBusy() || !session?.activeMessages.length) return;
     try {
       update(session.id)((current) => ({
         ...current, pendingCompression: wanted ? compressionProposal(current, "End Chapter requested") : null,
@@ -717,7 +724,7 @@ export default function GameView() {
   }
 
   async function compress() {
-    if (sharedOperationBusy() || !session?.pendingCompression) return;
+    if (campaignMutationBusy() || !session?.pendingCompression) return;
     if (!settings.apiKey) {
       setShowSettings(true);
       return;
@@ -748,7 +755,8 @@ export default function GameView() {
     }
   }
 
-  const blocked = Boolean(operation || session?.pendingCompression);
+  const blocked = Boolean(operation || driveSyncing || session?.pendingCompression);
+  const mutationLocked = Boolean(operation) || driveSyncing;
   const chapter = (session?.chapters.length ?? 0) + 1;
   const characterLinks = { match: matchCharacters, onCharacter: (characterId: string) => setJournal({ characterId }) };
 
@@ -793,7 +801,7 @@ export default function GameView() {
         Saved campaigns could not be read. Check this browser’s storage before starting another story.
       </main> : !session ? <>
         {notice && <p role="alert" className="mx-auto mt-5 px-5 text-sm text-rose-300">{notice}</p>}
-        {showSetup ? <SetupFlow hasKey={Boolean(settings.apiKey)} locked={Boolean(operation)} onSettings={() => setShowSettings(true)} onBegin={begin} onImport={restoreSave}
+        {showSetup ? <SetupFlow hasKey={Boolean(settings.apiKey)} locked={mutationLocked} onSettings={() => setShowSettings(true)} onBegin={begin} onImport={restoreSave}
           onGeneratePortrait={(world, visualAnchor, physicalProperties) => generateReferencePortrait({
             apiKey: settings.apiKey, model: settings.models.imageModel,
             subject: { world, visualAnchor, physicalProperties, role: "Player character" },
@@ -812,8 +820,7 @@ export default function GameView() {
             apiKey: settings.apiKey, model: settings.models.mechanicsModel, worldPrompt, characterProperties,
           })} />
           : <MainMenu sessions={campaigns.sessions} locked={Boolean(operation) || driveSyncing} onNew={newStory}
-              cloudBackup={<DriveBackupPanel sessions={campaigns.sessions} apiKey={settings.apiKey} disabled={Boolean(operation) || driveSyncing}
-                onSynced={applySyncedSessions} onApiKey={saveSyncedApiKey} onSyncBusyChange={(busy) => driveSyncBusyStore.write(busy)} syncBlockReason={driveSyncBlockReason} />}
+              cloudBackup={<DriveBackupSuggestion onOpenSettings={() => setShowSettings(true)} />}
               onResume={changeSession} onDelete={removeSession} onImport={restoreSave} />}
       </> : <>
         <main ref={thread} className="story-thread" aria-label="Story" onScroll={(event) => {
@@ -827,7 +834,7 @@ export default function GameView() {
               {gmMode && <p className="mt-2 inline-flex rounded-full border border-amber-400/25 bg-amber-400/10 px-2 py-1 text-xs text-amber-200">GM Mode active</p>}
             </div>
             {session.activeMessages.map((message) => message.role === "gm"
-              ? <GmMessage key={message.id} message={message} painting={painting[message.id] === "pending"} locked={Boolean(operation)} {...characterLinks}
+              ? <GmMessage key={message.id} message={message} painting={painting[message.id] === "pending"} locked={mutationLocked} {...characterLinks}
                   imageError={painting[message.id] === "failed" ? "Scene art unavailable. You can try painting again." : undefined}
                   speech={narrationSpeech.playback?.messageId === message.id ? narrationSpeech.playback : undefined}
                   onListen={() => listen(message)}
@@ -862,10 +869,10 @@ export default function GameView() {
             {session.pendingCompression && <section className="compression-banner mb-3" aria-label="Chapter compression">
               <p className="text-sm"><strong>{session.pendingCompression.reason}</strong> — Compress Chapter {chapter} into permanent memory?</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" className="button button-primary" disabled={Boolean(operation)} onClick={() => void compress()}>
+                <button type="button" className="button button-primary" disabled={mutationLocked} onClick={() => void compress()}>
                   {operation === "chapter" ? "Compressing…" : "Compress Chapter"}
                 </button>
-                <button type="button" className="button" disabled={Boolean(operation)} onClick={() => setCompression(false)}>Keep Playing</button>
+                <button type="button" className="button" disabled={mutationLocked} onClick={() => setCompression(false)}>Keep Playing</button>
               </div>
             </section>}
             {!activeStream && !session.pendingCompression && Boolean(latestGm?.vectors?.length) && <section className="mb-3" aria-label="Possible vectors">
@@ -906,13 +913,15 @@ export default function GameView() {
         generating={activeMusicStatus?.generating ?? {}} error={activeMusicStatus?.error} musicModel={settings.models.musicModel}
         onGenerate={() => void generateWorldThemes()} onMissingAsset={removeMissingMusicTheme}
         onClose={() => setShowMusic(false)} />}
-      {journal && <SideDrawer session={session} sessions={campaigns.sessions} focusCharacterId={journal.characterId} locked={Boolean(operation) || campaigns.unavailable}
+      {journal && <SideDrawer session={session} sessions={campaigns.sessions} focusCharacterId={journal.characterId} locked={mutationLocked || campaigns.unavailable}
         onClose={() => setJournal(null)} onSelect={changeSession} onNew={newStory} onDelete={removeSession} onImport={restoreSave} savePortrait={savePortrait} />}
       {session && showGmChat && <GmChatPanel key={session.id} session={session} hasKey={Boolean(settings.apiKey)}
         onClose={() => setShowGmChat(false)} onAsk={sendGmQuestion} onRemoveTweaks={removeGameTweaks} />}
       {gmMode && latestGm && editTurnId === latestGm.id && <EditTurnDialog key={latestGm.id} message={latestGm}
         onClose={() => setEditTurnId(null)} onSave={(draft) => saveTurnEdit(latestGm, draft)} />}
       {showSettings && <SettingsModal apiKey={settings.apiKey} models={settings.models} onClose={() => setShowSettings(false)}
+        driveBackup={campaigns.unavailable ? undefined : <DriveBackupPanel readSessions={loadSessions} apiKey={settings.apiKey} disabled={mutationLocked || campaigns.unavailable}
+          onSynced={applySyncedSessions} onApiKey={saveSyncedApiKey} onSyncBusyChange={(busy) => driveSyncBusyStore.write(busy)} syncBlockReason={driveSyncBlockReason} />}
         onSave={(apiKey, models) => {
           saveModelConfig(models);
           saveApiKey(apiKey || null);

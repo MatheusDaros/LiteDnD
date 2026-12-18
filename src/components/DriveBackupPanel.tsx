@@ -13,8 +13,8 @@ function errorText(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKey, onSyncBusyChange, syncBlockReason }: {
-  sessions: GameSession[];
+export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onApiKey, onSyncBusyChange, syncBlockReason }: {
+  readSessions: () => GameSession[];
   apiKey: string;
   disabled: boolean;
   onSynced: (sessions: GameSession[]) => void;
@@ -45,6 +45,20 @@ export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKe
     return next;
   }
 
+  async function runSync(state: DriveSyncState, auth: GoogleDriveConnection, prefix = "") {
+    const result = await synchronizeDrive(auth.accessToken, state, readSessions());
+    const next: DriveSyncState = {
+      ...state,
+      accountEmail: auth.email ?? state.accountEmail,
+      tombstones: result.backup.tombstones,
+      ...(result.backup.keyVault ? { keyVault: result.backup.keyVault } : {}),
+      lastSyncAt: new Date().toISOString(),
+    };
+    saveState(next);
+    onSynced(result.sessions);
+    setMessage(`${prefix}Synced ${result.sessions.length} ${result.sessions.length === 1 ? "campaign" : "campaigns"} with Google Drive.`);
+  }
+
   async function syncNow(stateOverride?: DriveSyncState) {
     if (busy) return;
     const blocked = syncBlockReason?.();
@@ -59,17 +73,7 @@ export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKe
     try {
       const state = stateOverride ?? ensureDriveSyncState();
       const auth = await authorize();
-      const result = await synchronizeDrive(auth.accessToken, state, sessions);
-      const next: DriveSyncState = {
-        ...state,
-        accountEmail: auth.email ?? state.accountEmail,
-        tombstones: result.backup.tombstones,
-        ...(result.backup.keyVault ? { keyVault: result.backup.keyVault } : {}),
-        lastSyncAt: new Date().toISOString(),
-      };
-      saveState(next);
-      onSynced(result.sessions);
-      setMessage(`Synced ${result.sessions.length} ${result.sessions.length === 1 ? "campaign" : "campaigns"} with Google Drive.`);
+      await runSync(state, auth);
     } catch (syncError) {
       setError(errorText(syncError, "Google Drive backup could not be synced."));
     } finally {
@@ -80,18 +84,28 @@ export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKe
 
   async function connect() {
     if (busy) return;
+    const blocked = syncBlockReason?.();
+    if (blocked) {
+      setError(blocked);
+      return;
+    }
     setBusy("connecting");
     setError("");
     setMessage("");
+    let signedIn = false;
     try {
-      const state = ensureDriveSyncState();
       const auth = await authorize();
+      const state = ensureDriveSyncState();
+      signedIn = true;
       saveState({ ...state, accountEmail: auth.email ?? state.accountEmail });
-      setMessage(auth.email ? `Connected as ${auth.email}.` : "Google Drive connected.");
+      setBusy("syncing");
+      onSyncBusyChange?.(true);
+      await runSync(state, auth, auth.email ? `Signed in as ${auth.email}. ` : "Signed in with Google. ");
     } catch (connectError) {
-      setError(errorText(connectError, "Google Drive could not be connected."));
+      setError(errorText(connectError, signedIn ? "Signed in, but Google Drive backup could not be synced." : "Google sign-in could not be completed."));
     } finally {
       setBusy(null);
+      onSyncBusyChange?.(false);
     }
   }
 
@@ -176,14 +190,14 @@ export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKe
   const vault = syncState?.keyVault;
   const account = connection?.email ?? syncState?.accountEmail;
 
-  return <section className="journal-card mt-5" aria-labelledby="drive-backup-title">
+  return <section className="journal-card" aria-labelledby="drive-backup-title">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <h2 id="drive-backup-title" className="flex items-center gap-2 text-sm font-semibold">
           <Cloud size={15} strokeWidth={1.8} className="accent" aria-hidden="true" /> Google Drive backup
         </h2>
         <p className="mt-1 text-xs leading-relaxed text-stone-400">
-          Stores hidden per-device backups in Drive app data. Syncing is manual; when two devices disagree, the newest campaign wins.
+          Sign in with Google to store hidden per-device backups in Drive app data. Syncing is manual after sign-in; when two devices disagree, the newest campaign wins.
         </p>
       </div>
       {account && <span className="max-w-full truncate rounded-full border border-emerald-700/60 px-2 py-0.5 text-xs text-emerald-200">{account}</span>}
@@ -192,7 +206,7 @@ export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKe
     <div className="mt-3 flex flex-wrap items-center gap-2">
       <button type="button" className="button button-primary" disabled={working} onClick={() => void (account ? syncNow() : connect())}>
         {busy === "syncing" || busy === "connecting" ? <LoaderCircle className="motion-safe:animate-spin" size={14} aria-hidden="true" /> : <RefreshCw size={14} aria-hidden="true" />}
-        {busy === "connecting" ? "Connecting…" : busy === "syncing" ? "Syncing…" : account ? "Sync now" : "Connect Google Drive"}
+        {busy === "connecting" ? "Signing in…" : busy === "syncing" ? "Syncing…" : account ? "Sync now" : "Sign in with Google"}
       </button>
       {account && <button type="button" className="button" disabled={working} onClick={() => void signOut()}>
         {busy === "signingOut" ? <LoaderCircle className="motion-safe:animate-spin" size={14} aria-hidden="true" /> : <LogOut size={14} aria-hidden="true" />} Disconnect

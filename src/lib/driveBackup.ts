@@ -1,0 +1,207 @@
+import { isKeyVault, type KeyVault } from "./keyVault";
+import { ownedAudioIds } from "./sessionAudio";
+import { ownedImageIds } from "./sessionImages";
+import {
+  deleteAudioAssets,
+  deleteSceneImages,
+  exportSessionBundle,
+  loadAudioAsset,
+  loadSceneImage,
+  saveAudioAsset,
+  saveSceneImage,
+  saveSessions,
+  validBundleSession,
+} from "./storage";
+import type { GameSession } from "./types";
+
+const backupFormat = "litednd-drive-backup";
+const backupVersion = 1;
+
+export interface SessionBackup {
+  session: GameSession;
+  images: Record<string, string>;
+  audio: Record<string, string>;
+}
+
+export interface DriveBackup {
+  format: typeof backupFormat;
+  version: typeof backupVersion;
+  exportedAt: string;
+  deviceId: string;
+  revision: number;
+  sessions: SessionBackup[];
+  tombstones: Record<string, string>;
+  keyVault?: KeyVault;
+}
+
+const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
+const text = (value: unknown): value is string => typeof value === "string";
+const assetData = /^data:(?:image|audio)\/[\w.+-]+;base64,[a-z0-9+/]+={0,2}$/i;
+const assetMap = (value: unknown): value is Record<string, string> =>
+  record(value) && Object.values(value).every((entry) => text(entry) && assetData.test(entry));
+
+function validSessionBackup(value: unknown): value is SessionBackup {
+  return record(value) && validBundleSession(value.session) && assetMap(value.images) && assetMap(value.audio);
+}
+
+export function validDriveBackup(value: unknown): value is DriveBackup {
+  if (!record(value) || !Array.isArray(value.sessions) || !record(value.tombstones)) return false;
+  const sessionIds = new Set<string>();
+  const validSessions = value.sessions.every((entry) => {
+    if (!validSessionBackup(entry) || sessionIds.has(entry.session.id)) return false;
+    sessionIds.add(entry.session.id);
+    return true;
+  });
+  return value.format === backupFormat && value.version === backupVersion && validSessions &&
+    text(value.exportedAt) && text(value.deviceId) &&
+    typeof value.revision === "number" && Number.isSafeInteger(value.revision) && value.revision >= 0 &&
+    Object.values(value.tombstones).every(text) &&
+    (value.keyVault === undefined || isKeyVault(value.keyVault));
+}
+
+export function parseDriveBackup(jsonText: string): DriveBackup {
+  let value: unknown;
+  try { value = JSON.parse(jsonText); } catch { throw new Error("The Google Drive backup is not valid JSON."); }
+  if (!validDriveBackup(value)) throw new Error("The Google Drive backup is damaged or uses an unsupported format.");
+  return value;
+}
+
+async function backupSession(session: GameSession): Promise<SessionBackup> {
+  const bundle = JSON.parse(await exportSessionBundle(session)) as {
+    session: GameSession;
+    images: Record<string, string>;
+    audio?: Record<string, string>;
+  };
+  return { session: bundle.session, images: bundle.images, audio: bundle.audio ?? {} };
+}
+
+export async function createLocalBackup(
+  sessions: readonly GameSession[],
+  deviceId: string,
+  tombstones: Record<string, string>,
+  keyVault?: KeyVault,
+): Promise<DriveBackup> {
+  return {
+    format: backupFormat,
+    version: backupVersion,
+    exportedAt: new Date().toISOString(),
+    deviceId,
+    revision: 0,
+    sessions: await Promise.all(sessions.map(backupSession)),
+    tombstones: { ...tombstones },
+    ...(keyVault ? { keyVault } : {}),
+  };
+}
+
+function newerTombstones(first: Record<string, string>, second: Record<string, string>): Record<string, string> {
+  const merged = { ...first };
+  for (const [id, deletedAt] of Object.entries(second)) {
+    if (!merged[id] || deletedAt > merged[id]) merged[id] = deletedAt;
+  }
+  return merged;
+}
+
+function deleted(tombstones: Record<string, string>, session: GameSession): boolean {
+  const deletedAt = tombstones[session.id];
+  return Boolean(deletedAt && deletedAt >= session.updatedAt);
+}
+
+function canonicalValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalValue);
+  if (!record(value)) return value;
+  return Object.fromEntries(Object.entries(value).sort(([first], [second]) => first.localeCompare(second)).map(([key, entry]) => [key, canonicalValue(entry)]));
+}
+
+export function sameDriveBackupContent(first: DriveBackup, second: DriveBackup): boolean {
+  return JSON.stringify(canonicalValue({
+    sessions: first.sessions,
+    tombstones: first.tombstones,
+    keyVault: first.keyVault,
+  })) === JSON.stringify(canonicalValue({
+    sessions: second.sessions,
+    tombstones: second.tombstones,
+    keyVault: second.keyVault,
+  }));
+}
+
+export function mergeRemoteDriveBackups(backups: readonly DriveBackup[]): DriveBackup | null {
+  let merged: DriveBackup | null = null;
+  for (const backup of backups) merged = merged ? mergeDriveBackups(merged, backup) : backup;
+  return merged;
+}
+
+export function mergeDriveBackups(local: DriveBackup, remote: DriveBackup | null): DriveBackup {
+  const tombstones = newerTombstones(local.tombstones, remote?.tombstones ?? {});
+  const merged = new Map<string, SessionBackup>();
+  for (const entry of local.sessions) merged.set(entry.session.id, entry);
+  for (const entry of remote?.sessions ?? []) {
+    const existing = merged.get(entry.session.id);
+    if (!existing || entry.session.updatedAt > existing.session.updatedAt) merged.set(entry.session.id, entry);
+  }
+  const sessions = [...merged.values()].filter(({ session }) => !deleted(tombstones, session));
+  const localVault = local.keyVault;
+  const remoteVault = remote?.keyVault;
+  const keyVault = remoteVault && (!localVault || remoteVault.updatedAt > localVault.updatedAt) ? remoteVault : localVault;
+  return {
+    format: backupFormat,
+    version: backupVersion,
+    exportedAt: new Date().toISOString(),
+    deviceId: local.deviceId,
+    revision: Math.max(local.revision, remote?.revision ?? 0) + 1,
+    sessions,
+    tombstones,
+    ...(keyVault ? { keyVault } : {}),
+  };
+}
+
+function collectAssets(entries: readonly SessionBackup[], kind: "images" | "audio"): Map<string, string> {
+  const assets = new Map<string, string>();
+  for (const entry of entries) {
+    for (const [id, data] of Object.entries(entry[kind])) {
+      const existing = assets.get(id);
+      if (existing && existing !== data) throw new Error("The Google Drive backup contains conflicting asset data.");
+      assets.set(id, data);
+    }
+  }
+  return assets;
+}
+
+async function rollbackAssets(
+  images: Map<string, string | null>,
+  audio: Map<string, string | null>,
+): Promise<void> {
+  await Promise.all([
+    ...[...images].map(async ([id, previous]) => previous === null ? deleteSceneImages([id]) : saveSceneImage(id, previous)),
+    ...[...audio].map(async ([id, previous]) => previous === null ? deleteAudioAssets([id]) : saveAudioAsset(id, previous)),
+  ]).catch(() => {});
+}
+
+export async function applyDriveBackup(backup: DriveBackup, localSessions: readonly GameSession[]): Promise<GameSession[]> {
+  const sessions = backup.sessions.map(({ session }) => session);
+  const images = collectAssets(backup.sessions, "images");
+  const audio = collectAssets(backup.sessions, "audio");
+  const previousImages = new Map<string, string | null>();
+  const previousAudio = new Map<string, string | null>();
+  try {
+    for (const id of images.keys()) previousImages.set(id, await loadSceneImage(id));
+    for (const id of audio.keys()) previousAudio.set(id, await loadAudioAsset(id));
+    for (const [id, data] of images) {
+      if (previousImages.get(id) !== data) await saveSceneImage(id, data);
+    }
+    for (const [id, data] of audio) {
+      if (previousAudio.get(id) !== data) await saveAudioAsset(id, data);
+    }
+    saveSessions(sessions);
+  } catch (error) {
+    await rollbackAssets(previousImages, previousAudio);
+    throw error;
+  }
+
+  const keepImages = new Set(sessions.flatMap(ownedImageIds));
+  const keepAudio = new Set(sessions.flatMap(ownedAudioIds));
+  const staleImages = [...new Set(localSessions.flatMap(ownedImageIds))].filter((id) => !keepImages.has(id));
+  const staleAudio = [...new Set(localSessions.flatMap(ownedAudioIds))].filter((id) => !keepAudio.has(id));
+  await deleteSceneImages(staleImages).catch(() => {});
+  await deleteAudioAssets(staleAudio).catch(() => {});
+  return sessions;
+}

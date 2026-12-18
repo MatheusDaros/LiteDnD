@@ -223,7 +223,7 @@ const validMusicThemes = (value: unknown): value is MusicTheme[] =>
     (theme.mood === "calm" || theme.mood === "tension")) &&
   new Set(value.map((theme) => theme.mood)).size === value.length;
 
-function validBundleSession(value: unknown): value is GameSession {
+export function validBundleSession(value: unknown): value is GameSession {
   if (!record(value)) return false;
   const { chapters, activeMessages, characterFacts, pendingCompression, gmChat, narrationTweaks, musicThemes } = value;
   return [value.id, value.title, value.createdAt, value.updatedAt, value.worldPrompt, value.characterPrompt,

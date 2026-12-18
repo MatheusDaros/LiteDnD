@@ -12,8 +12,10 @@ import { DEFAULT_MODEL_CONFIG, type CharacterSetupProperties, type ChatMessage, 
 import { ownedImageIds } from "@/lib/sessionImages";
 import { askGmChat, assessCharacterWorldFit, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
 import { ownedAudioIds } from "@/lib/sessionAudio";
+import { updateDriveSyncState } from "@/lib/driveSyncState";
 import { readPortraitUpload } from "./CharacterPortrait";
 import { DictationButton } from "./DictationButton";
+import { DriveBackupPanel } from "./DriveBackupPanel";
 import { useNarrationSpeech, type NarrationPlayback } from "./useNarrationSpeech";
 import { WorldMusicPanel } from "./WorldMusicPanel";
 import { EditTurnDialog, type TurnDraft } from "./EditTurnDialog";
@@ -25,6 +27,12 @@ import { SideDrawer } from "./SideDrawer";
 import { TurnDetails } from "./TurnDetails";
 import { compressionProposal, confirmChapter, oocCompression, paintScene, runTurn, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
 import { useStoredImage } from "./useStoredImage";
+
+function nextTimestampAfter(previous: string): string {
+  const previousMs = Date.parse(previous);
+  const nextMs = Number.isFinite(previousMs) ? Math.max(Date.now(), previousMs + 1) : Date.now();
+  return new Date(nextMs).toISOString();
+}
 
 function readCampaigns() {
   try {
@@ -166,6 +174,7 @@ export default function GameView() {
   const [stream, setStream] = useState<{ id: string; previousTurn: number; input: string; prose: string } | null>(null);
   const [painting, setPainting] = useState<Record<string, "pending" | "failed">>({});
   const [showMusic, setShowMusic] = useState(false);
+  const [driveSyncing, setDriveSyncing] = useState(false);
   const [musicStatus, setMusicStatus] = useState<{
     sessionId: string;
     generating: Partial<Record<MusicMood, boolean>>;
@@ -208,6 +217,28 @@ export default function GameView() {
     setCampaigns(next);
   }
 
+  function applySyncedSessions(sessions: GameSession[]) {
+    saveSessions(sessions);
+    const activeId = campaignsRef.current.activeId;
+    const nextActiveId = activeId && sessions.some(({ id }) => id === activeId) ? activeId : null;
+    if (nextActiveId !== activeId) saveActiveSessionId(null);
+    const next = { ...campaignsRef.current, sessions, activeId: nextActiveId };
+    campaignsRef.current = next;
+    setCampaigns(next);
+  }
+
+  function saveSyncedApiKey(apiKey: string) {
+    saveApiKey(apiKey || null);
+    setSettings((current) => ({ ...current, apiKey, unavailable: false }));
+  }
+
+  function driveSyncBlockReason(): string | null {
+    if (busy.current || paintClaims.current.size || portraitClaims.current.size || gmChatClaims.current.size || musicClaims.current.size) {
+      return "Wait for the current campaign updates to finish before syncing Google Drive.";
+    }
+    return null;
+  }
+
   function clearArchivedPaintStatuses(messages: ChatMessage[]) {
     setPainting((state) => {
       const next = { ...state };
@@ -245,7 +276,7 @@ export default function GameView() {
       if (!current) return null;
       const value = transform(current);
       if (!value) return null;
-      const next = { ...value, updatedAt: new Date().toISOString() };
+      const next = { ...value, updatedAt: nextTimestampAfter(current.updatedAt) };
       replaceSessions(campaignsRef.current.sessions.map((saved) => saved.id === id ? next : saved));
       return next;
     };
@@ -279,6 +310,15 @@ export default function GameView() {
     setOperation("import");
     try {
       const restored = await importSessionBundle(await file.text());
+      try {
+        updateDriveSyncState((current) => {
+          const tombstones = { ...current.tombstones };
+          delete tombstones[restored.id];
+          return { ...current, tombstones };
+        });
+      } catch {
+        showError("The save was imported, but its cloud deletion marker could not be cleared.");
+      }
       const next = {
         sessions: [restored, ...campaignsRef.current.sessions],
         activeId: restored.id,
@@ -401,6 +441,14 @@ export default function GameView() {
       return;
     }
     clearArchivedPaintStatuses(target.activeMessages);
+    try {
+      updateDriveSyncState((current) => ({
+        ...current,
+        tombstones: { ...current.tombstones, [id]: nextTimestampAfter(target.updatedAt) },
+      }));
+    } catch {
+      showError("The campaign was deleted locally, but its cloud deletion marker could not be saved.");
+    }
     if (campaignsRef.current.activeId === id) changeSession(null);
     void deleteSceneImages(ownedImageIds(target)).catch(() => {
       showError("The campaign was deleted, but this browser could not remove its saved images.");
@@ -748,7 +796,9 @@ export default function GameView() {
           onAssessWorldFit={(worldPrompt, characterProperties) => assessCharacterWorldFit({
             apiKey: settings.apiKey, model: settings.models.mechanicsModel, worldPrompt, characterProperties,
           })} />
-          : <MainMenu sessions={campaigns.sessions} locked={Boolean(operation)} onNew={newStory}
+          : <MainMenu sessions={campaigns.sessions} locked={Boolean(operation) || driveSyncing} onNew={newStory}
+              cloudBackup={<DriveBackupPanel sessions={campaigns.sessions} apiKey={settings.apiKey} disabled={Boolean(operation) || driveSyncing}
+                onSynced={applySyncedSessions} onApiKey={saveSyncedApiKey} onSyncBusyChange={setDriveSyncing} syncBlockReason={driveSyncBlockReason} />}
               onResume={changeSession} onDelete={removeSession} onImport={restoreSave} />}
       </> : <>
         <main ref={thread} className="story-thread" aria-label="Story" onScroll={(event) => {

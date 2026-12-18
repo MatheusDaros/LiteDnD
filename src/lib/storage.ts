@@ -41,7 +41,7 @@ export function loadModelConfig(): ModelConfig {
     if (typeof model !== "string" || !model.trim()) {
       throw new Error("Invalid saved model configuration");
     }
-    models[key] = model;
+    models[key] = model === "gemini-4-hydrogen" ? "gemini-helium" : model;
   }
   return models;
 }

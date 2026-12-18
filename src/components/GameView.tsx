@@ -892,6 +892,7 @@ export default function GameView() {
                 </p>
                 <div className="flex shrink-0 items-center gap-2">
                   <DictationButton key={session.id} apiKey={settings.apiKey} model={settings.models.sttModel}
+                    vocabulary={[...new Set([session.playerProperties?.name, ...session.characterFacts.map(({ name }) => name)].filter((name): name is string => Boolean(name?.trim())))]}
                     disabled={blocked || session.turnCount === 0}
                     onText={(text) => {
                       setInput((current) => current.trim() ? current.trimEnd() + " " + text : text);

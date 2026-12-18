@@ -7,9 +7,10 @@ import { transcribeAudio } from "@/lib/geminiClient";
 
 const maxRecordingMs = 90_000;
 
-export function DictationButton({ apiKey, model, disabled, onText, onError, onMissingKey }: {
+export function DictationButton({ apiKey, model, vocabulary = [], disabled, onText, onError, onMissingKey }: {
   apiKey: string;
   model: string;
+  vocabulary?: string[];
   disabled: boolean;
   onText: (text: string) => void;
   onError: (message: string) => void;
@@ -57,7 +58,7 @@ export function DictationButton({ apiKey, model, disabled, onText, onError, onMi
   async function transcribe(blob: Blob, runId: number) {
     setStatus("transcribing");
     try {
-      const transcript = await transcribeAudio({ apiKey, model, audio: blob });
+      const transcript = await transcribeAudio({ apiKey, model, audio: blob, vocabulary });
       if (run.current === runId) onText(transcript);
     } catch {
       if (run.current === runId) onError("Speech could not be transcribed. Check the microphone recording and speech-to-text model.");

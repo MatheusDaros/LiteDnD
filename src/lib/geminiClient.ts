@@ -1,4 +1,4 @@
-import { GoogleGenAI, type Decisions, type GenerateContentResponse, type ImageContent } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, type Decisions, type GenerateContentResponse, type ImageContent } from "@google/genai";
 import { parseImageDirectionResponse } from "./parser";
 import {
   buildChapterCompressionPrompt,
@@ -34,11 +34,33 @@ function createInteractionClient(apiKey: string, timeout?: number): GoogleGenAI 
   return new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1beta", ...(timeout ? { timeout } : {}) } });
 }
 
+type ThinkingDepth = keyof Pick<typeof ThinkingLevel, "MINIMAL" | "LOW" | "MEDIUM" | "HIGH">;
+
+function supportsThinkingLevel(model: string): boolean {
+  const id = model.trim().replace(/^models\//, "");
+  return id === "gemini-helium" || id.startsWith("gemini-3.") || id.startsWith("gemini-3-") || id.startsWith("gemini-4-");
+}
+
+function normalizeThinkingLevel(model: string, thinkingLevel: ThinkingDepth): ThinkingDepth {
+  const id = model.trim().replace(/^models\//, "");
+  if (thinkingLevel === "MINIMAL" && (id.startsWith("gemini-3.8") || id.startsWith("gemini-4-"))) return "LOW";
+  return thinkingLevel;
+}
+
+function generateThinking(model: string, thinkingLevel: ThinkingDepth) {
+  return supportsThinkingLevel(model) ? { thinkingConfig: { thinkingLevel: ThinkingLevel[normalizeThinkingLevel(model, thinkingLevel)] } } : {};
+}
+
+function interactionThinking(model: string, thinkingLevel: Lowercase<ThinkingDepth>) {
+  const normalized = normalizeThinkingLevel(model, thinkingLevel.toUpperCase() as ThinkingDepth).toLowerCase() as Lowercase<ThinkingDepth>;
+  return supportsThinkingLevel(model) ? { thinking_level: normalized } : {};
+}
+
 export async function validateApiKey({ apiKey, model }: ModelRequest): Promise<void> {
   const response = await createClient(apiKey).models.generateContent({
     model,
     contents: "Reply with the word OK.",
-    config: { maxOutputTokens: 32 },
+    config: { maxOutputTokens: 32, ...generateThinking(model, "MINIMAL") },
   });
   if (!response.text?.trim()) throw new Error("Google AI returned no key validation response.");
 }
@@ -53,7 +75,7 @@ export async function streamNarration({
   const stream = await createClient(apiKey).models.generateContentStream({
     model,
     contents: prompt,
-    config: { systemInstruction },
+    config: { systemInstruction, ...generateThinking(model, "LOW") },
   });
 
   let raw = "";
@@ -135,11 +157,12 @@ async function generateJson(
   { apiKey, model }: ModelRequest,
   contents: string,
   responseJsonSchema: object,
+  thinkingLevel: ThinkingDepth = "LOW",
 ): Promise<unknown> {
   const response = await createClient(apiKey).models.generateContent({
     model,
     contents,
-    config: { responseMimeType: "application/json", responseJsonSchema },
+    config: { responseMimeType: "application/json", responseJsonSchema, ...generateThinking(model, thinkingLevel) },
   });
   if (!response.text?.trim()) throw new Error("Google AI returned no structured text.");
   try {
@@ -325,14 +348,16 @@ export async function synthesizeSpeech({ apiKey, model, segments, playerName, pl
   }));
 }
 
-export async function transcribeAudio({ apiKey, model, audio }: ModelRequest & { audio: Blob }): Promise<string> {
+export async function transcribeAudio({ apiKey, model, audio, vocabulary = [] }: ModelRequest & { audio: Blob; vocabulary?: string[] }): Promise<string> {
   if (!audio.size) throw new Error("Record speech before transcribing.");
   const client = createInteractionClient(apiKey);
   const mimeType = audio.type || "audio/webm";
+  const customVocabulary = [...new Set(vocabulary.map((term) => term.trim()).filter((term) => term.length > 0))].slice(0, 1000);
   const uploaded = await client.files.upload({ file: audio, config: { mimeType } });
   try {
     if (!uploaded.uri) throw new Error("Google AI did not accept the recorded audio.");
     const dedicated = /transcribe/i.test(model);
+    const fallbackThinking = interactionThinking(model, "low");
     const interaction = await client.interactions.create({
       store: false,
       model,
@@ -341,10 +366,18 @@ export async function transcribeAudio({ apiKey, model, audio }: ModelRequest & {
         uri: uploaded.uri,
         mime_type: uploaded.mimeType || mimeType,
       }] : [
-        { type: "text", text: "Transcribe the attached audio exactly as a tabletop RPG player action. Return only the transcript, without quotation marks or commentary." },
+        { type: "text", text: "Transcribe the attached audio exactly as a tabletop RPG player action. Return only the transcript, without quotation marks or commentary." + (customVocabulary.length ? " Proper nouns that may appear: " + JSON.stringify(customVocabulary) : "") },
         { type: "audio", uri: uploaded.uri, mime_type: uploaded.mimeType || mimeType },
       ],
-      ...(dedicated ? { generation_config: { transcription_config: { language_codes: [] } } } : {}),
+      ...(dedicated ? {
+        generation_config: {
+          transcription_config: {
+            language_codes: [],
+            mode: { type: "smart" },
+            ...(customVocabulary.length ? { custom_vocabulary: customVocabulary } : {}),
+          },
+        },
+      } : Object.keys(fallbackThinking).length ? { generation_config: fallbackThinking } : {}),
     });
     const transcript = interaction.output_text?.trim();
     if (!transcript) throw new Error("Google AI returned no transcript.");
@@ -489,7 +522,7 @@ async function planSetupRevision({ apiKey, model, kind, draft, world, instructio
       searchQuery: stringSchema,
       updatesDraft: { type: "boolean" },
     },
-  });
+  }, "LOW");
   if (!object(result) || typeof result.needsWebSearch !== "boolean" || typeof result.searchQuery !== "string" || typeof result.updatesDraft !== "boolean") {
     throw new Error("Google AI returned an invalid setup search decision.");
   }
@@ -540,6 +573,7 @@ export async function reviseSetupWithAssistant({ apiKey, model, kind, draft, wor
       contents,
       config: {
         systemInstruction,
+        ...generateThinking(model, plan.needsWebSearch ? "HIGH" : "LOW"),
         ...(plan.needsWebSearch
           ? { tools: [{ googleSearch: {} }] }
           : { responseMimeType: "application/json", responseJsonSchema: setupAssistantJsonSchema(completeInitialCharacter) }),
@@ -622,7 +656,7 @@ export async function extractCharacterFacts(
         },
       },
     },
-  });
+  }, "MEDIUM");
 
   if (!object(result) || !Array.isArray(result.characterFacts) || !result.characterFacts.every(isCharacterFacts)) {
     throw new Error("Google AI returned invalid character facts.");
@@ -643,7 +677,7 @@ export async function directSceneImagePrompt({
   const response = await createClient(apiKey).models.generateContent({
     model,
     contents: buildImageDirectionPrompt(session, latestProse),
-    config: { systemInstruction: IMAGE_DIRECTION_SYSTEM_PROMPT },
+    config: { systemInstruction: IMAGE_DIRECTION_SYSTEM_PROMPT, ...generateThinking(model, "LOW") },
   });
   const direction = parseImageDirectionResponse(response.text ?? "");
   if (!direction.primaryPrompt) throw new Error("Google AI returned no primary image prompt.");
@@ -721,7 +755,7 @@ export async function compressChapter(request: SessionRequest): Promise<{ title:
     type: "object",
     required: ["title", "summary"],
     properties: { title: stringSchema, summary: stringSchema },
-  });
+  }, "HIGH");
 
   if (!object(result) || !nonblank(result.title) || !nonblank(result.summary)) {
     throw new Error("Google AI returned an invalid chapter summary.");

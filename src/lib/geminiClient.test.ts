@@ -30,6 +30,7 @@ const sdk = vi.hoisted(() => ({
 }));
 
 vi.mock("@google/genai", () => ({
+  ThinkingLevel: { MINIMAL: "MINIMAL", LOW: "LOW", MEDIUM: "MEDIUM", HIGH: "HIGH" },
   GoogleGenAI: class {
     models = { generateContent: sdk.generateContent, generateContentStream: sdk.generateContentStream };
     decisions = { create: sdk.decide };
@@ -75,9 +76,17 @@ it("validates an API key with a minimal generation request", async () => {
   expect(sdk.generateContent).toHaveBeenCalledExactlyOnceWith({
     model: DEFAULT_MODEL_CONFIG.mechanicsModel,
     contents: "Reply with the word OK.",
-    config: { maxOutputTokens: 32 },
+    config: { maxOutputTokens: 32, thinkingConfig: { thinkingLevel: "MINIMAL" } },
   });
   await expect(validateApiKey({ apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel })).rejects.toThrow("key validation");
+});
+
+it("uses low rather than unsupported minimal thinking on newer non-Helium models", async () => {
+  sdk.generateContent.mockResolvedValueOnce({ text: "OK" });
+  await expect(validateApiKey({ apiKey, model: "gemini-4-neon" })).resolves.toBeUndefined();
+  expect(sdk.generateContent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    config: { maxOutputTokens: 32, thinkingConfig: { thinkingLevel: "LOW" } },
+  }));
 });
 
 it("answers GM questions separately and accepts only well-formed permanent tweaks", async () => {
@@ -148,7 +157,9 @@ it("uses Google Search only when the setup assistant chooses an outside referenc
   expect(sdk.generateContent).toHaveBeenCalledTimes(2);
   expect(sdk.generateContent.mock.calls[0][0].contents).toContain("Make it more like Zelda");
   expect(sdk.generateContent.mock.calls[0][0].config.tools).toBeUndefined();
+  expect(sdk.generateContent.mock.calls[0][0].config.thinkingConfig).toEqual({ thinkingLevel: "LOW" });
   expect(sdk.generateContent.mock.calls[1][0].config.tools).toEqual([{ googleSearch: {} }]);
+  expect(sdk.generateContent.mock.calls[1][0].config.thinkingConfig).toEqual({ thinkingLevel: "HIGH" });
 });
 
 it("retries a searched setup revision once when Google returns no grounding metadata", async () => {
@@ -190,6 +201,7 @@ it("edits simple setup changes directly and synchronizes explicit character prop
     sources: [],
   });
   expect(sdk.generateContent.mock.calls[1][0].config.tools).toBeUndefined();
+  expect(sdk.generateContent.mock.calls[1][0].config.thinkingConfig).toEqual({ thinkingLevel: "LOW" });
   expect(sdk.generateContent.mock.calls[1][0].config.responseMimeType).toBe("application/json");
   expect(JSON.stringify(sdk.generateContent.mock.calls[1][0].config.responseJsonSchema)).toContain('"enum":["Male","Female","None"]');
   const sent = JSON.parse(sdk.generateContent.mock.calls[1][0].contents);
@@ -319,7 +331,15 @@ describe("streamNarration", () => {
     await expect(streamNarration({ ...params, onChunk })).resolves.toBe("A door");
     expect(onChunk.mock.calls).toEqual([["A"], [" door"]]);
     expect(sdk.generateContentStream).toHaveBeenCalledWith({
-      model: params.model, contents: params.prompt, config: { systemInstruction: params.systemInstruction },
+      model: params.model, contents: params.prompt, config: { systemInstruction: params.systemInstruction, thinkingConfig: { thinkingLevel: "LOW" } },
+    });
+  });
+
+  it("does not send thinking levels to unknown custom models", async () => {
+    sdk.generateContentStream.mockResolvedValue((async function* () { yield { text: "A door" }; })());
+    await expect(streamNarration({ ...params, model: "legacy-custom-model", onChunk: vi.fn() })).resolves.toBe("A door");
+    expect(sdk.generateContentStream).toHaveBeenCalledWith({
+      model: "legacy-custom-model", contents: params.prompt, config: { systemInstruction: params.systemInstruction },
     });
   });
 
@@ -381,8 +401,13 @@ describe("mechanics and scene direction", () => {
     await expect(extractCharacterFacts({ ...input, session: { ...session, characterFacts: [] } })).resolves.toEqual([]);
     expect(sdk.generateContent).toHaveBeenCalledWith(expect.objectContaining({
       contents: expect.stringContaining("Ari refuses to talk."),
-      config: expect.objectContaining({ responseMimeType: "application/json" }),
+      config: expect.objectContaining({
+        responseMimeType: "application/json",
+        thinkingConfig: { thinkingLevel: "MEDIUM" },
+      }),
     }));
+    expect(sdk.generateContent.mock.calls[0][0].contents).toContain("Carry forward every still-true known fact");
+    expect(sdk.generateContent.mock.calls[0][0].contents).toContain("player character knows their own established nature");
   });
 
   it("rejects an invalid fact record rather than replacing the knowledge ledger with it", async () => {
@@ -400,7 +425,10 @@ describe("mechanics and scene direction", () => {
     await expect(compressChapter(params)).resolves.toEqual({ title: "A bell", summary: "The tide rises." });
     expect(sdk.generateContent).toHaveBeenCalledWith(expect.objectContaining({
       contents: expect.stringContaining("Ari owes three coins."),
-      config: expect.objectContaining({ responseMimeType: "application/json" }),
+      config: expect.objectContaining({
+        responseMimeType: "application/json",
+        thinkingConfig: { thinkingLevel: "HIGH" },
+      }),
     }));
     await expect(compressChapter(params)).rejects.toThrow("invalid chapter summary");
   });
@@ -540,12 +568,30 @@ describe("transcribeAudio", () => {
     sdk.interact.mockResolvedValueOnce({ output_text: "I open the door." });
     sdk.deleteFile.mockResolvedValueOnce({});
     await expect(transcribeAudio({
-      apiKey, model: DEFAULT_MODEL_CONFIG.sttModel, audio: new Blob(["sound"], { type: "audio/webm" }),
+      apiKey, model: DEFAULT_MODEL_CONFIG.sttModel, audio: new Blob(["sound"], { type: "audio/webm" }), vocabulary: ["Mara Voss", "Mara Voss", "Rin Vale"],
     })).resolves.toBe("I open the door.");
     expect(sdk.upload).toHaveBeenCalledExactlyOnceWith({ file: expect.any(Blob), config: { mimeType: "audio/webm" } });
     expect(sdk.interact.mock.calls[0][0].input).toEqual([{ type: "audio", uri: "files/audio", mime_type: "audio/webm" }]);
-    expect(sdk.interact.mock.calls[0][0].generation_config).toEqual({ transcription_config: { language_codes: [] } });
+    expect(sdk.interact.mock.calls[0][0].generation_config).toEqual({
+      transcription_config: {
+        language_codes: [],
+        mode: { type: "smart" },
+        custom_vocabulary: ["Mara Voss", "Rin Vale"],
+      },
+    });
     expect(sdk.deleteFile).toHaveBeenCalledExactlyOnceWith({ name: "files/audio" });
+  });
+
+  it("passes campaign proper nouns and low thinking to multimodal transcription fallbacks", async () => {
+    sdk.upload.mockResolvedValueOnce({ uri: "files/audio", name: "files/audio", mimeType: "audio/webm" });
+    sdk.interact.mockResolvedValueOnce({ output_text: "I ask Mara about the ledger." });
+    sdk.deleteFile.mockResolvedValueOnce({});
+    await expect(transcribeAudio({
+      apiKey, model: "gemini-helium", audio: new Blob(["sound"], { type: "audio/webm" }), vocabulary: ["Mara Voss"],
+    })).resolves.toBe("I ask Mara about the ledger.");
+    const sent = sdk.interact.mock.calls[0][0];
+    expect(sent.input[0].text).toContain('["Mara Voss"]');
+    expect(sent.generation_config).toEqual({ thinking_level: "low" });
   });
 });
 

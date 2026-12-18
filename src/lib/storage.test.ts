@@ -169,6 +169,17 @@ describe("browser storage", () => {
     expect(loadModelConfig().mechanicsModel).toBe("gemini-helium");
   });
 
+  it("replaces previously offered preview TTS models and ignores dead voice settings", () => {
+    items.set("litednd:models", JSON.stringify({
+      ...DEFAULT_MODEL_CONFIG,
+      ttsModel: "gemini-2.5-pro-preview-tts",
+      voiceModel: "gemini-live-1",
+    }));
+    expect(loadModelConfig()).toEqual(DEFAULT_MODEL_CONFIG);
+    items.set("litednd:models", JSON.stringify({ ttsModel: "gemini-2.5-flash-preview-tts" }));
+    expect(loadModelConfig().ttsModel).toBe(DEFAULT_MODEL_CONFIG.ttsModel);
+  });
+
   it("fills new defaults into legacy and partial model settings without discarding custom IDs", () => {
     const legacy = {
       narrationModel: "custom-narrator",

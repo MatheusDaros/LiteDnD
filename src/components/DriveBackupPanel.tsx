@@ -1,14 +1,13 @@
 "use client";
 
 import { Cloud, Eye, EyeOff, KeyRound, LoaderCircle, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState } from "react";
 import { synchronizeDrive } from "@/lib/driveSync";
 import { ensureDriveSyncState, loadDriveSyncState, saveDriveSyncState, type DriveSyncState } from "@/lib/driveSyncState";
-import { authorizeGoogleDrive, loadGoogleIdentity, revokeGoogleDrive, type GoogleDriveConnection } from "@/lib/googleDrive";
+import type { GoogleDriveConnection } from "@/lib/googleDrive";
+import { authorizeGoogleDriveVercel, disconnectGoogleDriveVercel } from "@/lib/vercelDriveAuth";
 import { createKeyVault, unlockKeyVault } from "@/lib/keyVault";
 import type { GameSession } from "@/lib/types";
-
-const envClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "";
 
 function errorText(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
@@ -24,8 +23,6 @@ export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKe
   syncBlockReason?: () => string | null;
 }) {
   const [syncState, setSyncState] = useState<DriveSyncState | null>(() => loadDriveSyncState());
-  const [clientId, setClientId] = useState(syncState?.clientId || envClientId);
-  const [editingClientId, setEditingClientId] = useState(!syncState?.clientId && !envClientId);
   const [connection, setConnection] = useState<GoogleDriveConnection | null>(null);
   const [busy, setBusy] = useState<"connecting" | "syncing" | "key" | "signingOut" | null>(null);
   const [message, setMessage] = useState("");
@@ -34,41 +31,16 @@ export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKe
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
 
-  const configuredClientId = syncState?.clientId || envClientId;
   const working = disabled || busy !== null;
-
-  useEffect(() => {
-    if (configuredClientId) void loadGoogleIdentity().catch(() => {});
-  }, [configuredClientId]);
 
   function saveState(next: DriveSyncState) {
     saveDriveSyncState(next);
     setSyncState(next);
   }
 
-  function stateWithClientId(value: string): DriveSyncState {
-    const current = ensureDriveSyncState();
-    return { ...current, clientId: value.trim() };
-  }
-
-  function saveClientId(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const value = clientId.trim();
-    if (!value.endsWith(".apps.googleusercontent.com")) {
-      setError("Enter a valid Google OAuth web client ID.");
-      return;
-    }
-    const next = stateWithClientId(value);
-    saveState({ ...next, accountEmail: undefined });
-    setConnection(null);
-    setEditingClientId(false);
-    setError("");
-    setMessage("Google OAuth client saved.");
-  }
-
-  async function authorize(state: DriveSyncState): Promise<GoogleDriveConnection> {
+  async function authorize(): Promise<GoogleDriveConnection> {
     if (connection && connection.expiresAt > Date.now()) return connection;
-    const next = await authorizeGoogleDrive(state.clientId || envClientId);
+    const next = await authorizeGoogleDriveVercel();
     setConnection(next);
     return next;
   }
@@ -86,14 +58,11 @@ export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKe
     setMessage("");
     try {
       const state = stateOverride ?? ensureDriveSyncState();
-      const effectiveClientId = state.clientId || envClientId;
-      if (!effectiveClientId) throw new Error("Add a Google OAuth client ID before using Drive backup.");
-      const effectiveState = { ...state, clientId: effectiveClientId };
-      const auth = await authorize(effectiveState);
-      const result = await synchronizeDrive(auth.accessToken, effectiveState, sessions);
+      const auth = await authorize();
+      const result = await synchronizeDrive(auth.accessToken, state, sessions);
       const next: DriveSyncState = {
-        ...effectiveState,
-        accountEmail: auth.email ?? effectiveState.accountEmail,
+        ...state,
+        accountEmail: auth.email ?? state.accountEmail,
         tombstones: result.backup.tombstones,
         ...(result.backup.keyVault ? { keyVault: result.backup.keyVault } : {}),
         lastSyncAt: new Date().toISOString(),
@@ -116,11 +85,8 @@ export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKe
     setMessage("");
     try {
       const state = ensureDriveSyncState();
-      const effectiveClientId = state.clientId || envClientId;
-      if (!effectiveClientId) throw new Error("Add a Google OAuth client ID before connecting Google Drive.");
-      const effectiveState = { ...state, clientId: effectiveClientId };
-      const auth = await authorize(effectiveState);
-      saveState({ ...effectiveState, accountEmail: auth.email ?? effectiveState.accountEmail });
+      const auth = await authorize();
+      saveState({ ...state, accountEmail: auth.email ?? state.accountEmail });
       setMessage(auth.email ? `Connected as ${auth.email}.` : "Google Drive connected.");
     } catch (connectError) {
       setError(errorText(connectError, "Google Drive could not be connected."));
@@ -133,14 +99,17 @@ export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKe
     if (busy) return;
     setBusy("signingOut");
     setError("");
+    setMessage("");
     try {
-      if (connection) await revokeGoogleDrive(connection);
-    } finally {
+      await disconnectGoogleDriveVercel();
       setConnection(null);
       const current = ensureDriveSyncState();
       saveState({ ...current, accountEmail: undefined });
-      setBusy(null);
       setMessage("Google Drive disconnected on this device.");
+    } catch (signOutError) {
+      setError(errorText(signOutError, "Google Drive could not be disconnected."));
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -206,7 +175,6 @@ export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKe
 
   const vault = syncState?.keyVault;
   const account = connection?.email ?? syncState?.accountEmail;
-  const clientIdKnown = Boolean((syncState?.clientId || envClientId).trim());
 
   return <section className="journal-card mt-5" aria-labelledby="drive-backup-title">
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -221,17 +189,7 @@ export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKe
       {account && <span className="max-w-full truncate rounded-full border border-emerald-700/60 px-2 py-0.5 text-xs text-emerald-200">{account}</span>}
     </div>
 
-    {editingClientId || !clientIdKnown ? <form onSubmit={saveClientId} className="mt-3 space-y-2">
-      <label htmlFor="google-client-id" className="text-xs font-medium text-stone-300">Google OAuth client ID</label>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <input id="google-client-id" className="field min-w-0 flex-1 text-xs" value={clientId} onChange={(event) => setClientId(event.target.value)}
-          placeholder="…apps.googleusercontent.com" autoComplete="off" spellCheck={false} disabled={working} />
-        <button type="submit" className="button shrink-0" disabled={working}>Save client</button>
-      </div>
-      <p className="text-xs leading-relaxed text-stone-400">
-        Create a Web OAuth client in Google Cloud, enable the Drive API, and add this app’s exact origin as an authorized JavaScript origin. The client ID is public configuration, not a secret.
-      </p>
-    </form> : <div className="mt-3 flex flex-wrap items-center gap-2">
+    <div className="mt-3 flex flex-wrap items-center gap-2">
       <button type="button" className="button button-primary" disabled={working} onClick={() => void (account ? syncNow() : connect())}>
         {busy === "syncing" || busy === "connecting" ? <LoaderCircle className="motion-safe:animate-spin" size={14} aria-hidden="true" /> : <RefreshCw size={14} aria-hidden="true" />}
         {busy === "connecting" ? "Connecting…" : busy === "syncing" ? "Syncing…" : account ? "Sync now" : "Connect Google Drive"}
@@ -239,8 +197,7 @@ export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKe
       {account && <button type="button" className="button" disabled={working} onClick={() => void signOut()}>
         {busy === "signingOut" ? <LoaderCircle className="motion-safe:animate-spin" size={14} aria-hidden="true" /> : <LogOut size={14} aria-hidden="true" />} Disconnect
       </button>}
-      <button type="button" className="subtle-button text-xs" disabled={working} onClick={() => setEditingClientId(true)}>Change client ID</button>
-    </div>}
+    </div>
 
     {syncState?.lastSyncAt && <p className="mt-2 text-xs text-stone-400">Last synced <time dateTime={syncState.lastSyncAt}>{new Date(syncState.lastSyncAt).toLocaleString()}</time></p>}
 
@@ -251,31 +208,36 @@ export function DriveBackupPanel({ sessions, apiKey, disabled, onSynced, onApiKe
       <p className="mt-1 text-xs leading-relaxed text-stone-400">
         Your backup password encrypts the key in this browser before upload. Google never receives the password or plaintext key. There is no password recovery.
       </p>
-      <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <label className="relative block">
-          <span className="sr-only">Backup password</span>
-          <input className="field w-full pr-10 text-xs" type={passwordVisible ? "text" : "password"} value={password} onChange={(event) => setPassword(event.target.value)}
-            placeholder={vault ? "Backup password" : "New backup password"} autoComplete="new-password" disabled={working} />
-          <button type="button" className="icon-button absolute right-1 top-1/2 size-7 -translate-y-1/2" aria-label={passwordVisible ? "Hide backup password" : "Reveal backup password"}
-            onClick={() => setPasswordVisible((visible) => !visible)}>
-            {passwordVisible ? <EyeOff size={13} aria-hidden="true" /> : <Eye size={13} aria-hidden="true" />}
+      <form onSubmit={(event) => {
+        event.preventDefault();
+        void encryptCurrentKey();
+      }}>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <label className="relative block">
+            <span className="sr-only">Backup password</span>
+            <input className="field w-full pr-10 text-xs" type={passwordVisible ? "text" : "password"} value={password} onChange={(event) => setPassword(event.target.value)}
+              placeholder={vault ? "Backup password" : "New backup password"} autoComplete="new-password" disabled={working} />
+            <button type="button" className="icon-button absolute right-1 top-1/2 size-7 -translate-y-1/2" aria-label={passwordVisible ? "Hide backup password" : "Reveal backup password"}
+              onClick={() => setPasswordVisible((visible) => !visible)}>
+              {passwordVisible ? <EyeOff size={13} aria-hidden="true" /> : <Eye size={13} aria-hidden="true" />}
+            </button>
+          </label>
+          <label className="block">
+            <span className="sr-only">Confirm backup password</span>
+            <input className="field w-full text-xs" type={passwordVisible ? "text" : "password"} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)}
+              placeholder="Confirm for encrypting" autoComplete="new-password" disabled={working} />
+          </label>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {vault && <button type="button" className="button" disabled={working || !password} onClick={() => void restoreKey()}>
+            {busy === "key" ? <LoaderCircle className="motion-safe:animate-spin" size={14} aria-hidden="true" /> : <ShieldCheck size={14} aria-hidden="true" />} Unlock Drive key
+          </button>}
+          <button type="submit" className="button" disabled={working || !apiKey.trim() || !password || !confirmPassword}>
+            {busy === "key" ? <LoaderCircle className="motion-safe:animate-spin" size={14} aria-hidden="true" /> : <KeyRound size={14} aria-hidden="true" />}
+            {vault ? "Replace encrypted key" : "Encrypt key for Drive"}
           </button>
-        </label>
-        <label className="block">
-          <span className="sr-only">Confirm backup password</span>
-          <input className="field w-full text-xs" type={passwordVisible ? "text" : "password"} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)}
-            placeholder="Confirm for encrypting" autoComplete="new-password" disabled={working} />
-        </label>
-      </div>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {vault && <button type="button" className="button" disabled={working || !password} onClick={() => void restoreKey()}>
-          {busy === "key" ? <LoaderCircle className="motion-safe:animate-spin" size={14} aria-hidden="true" /> : <ShieldCheck size={14} aria-hidden="true" />} Unlock Drive key
-        </button>}
-        <button type="button" className="button" disabled={working || !apiKey.trim() || !password || !confirmPassword} onClick={() => void encryptCurrentKey()}>
-          {busy === "key" ? <LoaderCircle className="motion-safe:animate-spin" size={14} aria-hidden="true" /> : <KeyRound size={14} aria-hidden="true" />}
-          {vault ? "Replace encrypted key" : "Encrypt key for Drive"}
-        </button>
-      </div>
+        </div>
+      </form>
       {vault && <p className="mt-2 text-xs text-stone-500">Encrypted key updated <time dateTime={vault.updatedAt}>{new Date(vault.updatedAt).toLocaleDateString()}</time>. Replacing it uses the current browser key and new password; the old encrypted copy cannot be recovered.</p>}
     </div>
 

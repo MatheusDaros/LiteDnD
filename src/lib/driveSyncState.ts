@@ -3,7 +3,6 @@ import { isKeyVault, type KeyVault } from "./keyVault";
 const key = "litednd:driveSync";
 
 export interface DriveSyncState {
-  clientId: string;
   accountEmail?: string;
   deviceId: string;
   tombstones: Record<string, string>;
@@ -20,7 +19,7 @@ function validTombstones(value: unknown): value is Record<string, string> {
 
 function validState(value: unknown): value is DriveSyncState {
   if (!record(value)) return false;
-  return text(value.clientId) && text(value.deviceId) && validTombstones(value.tombstones) &&
+  return text(value.deviceId) && validTombstones(value.tombstones) &&
     (value.accountEmail === undefined || text(value.accountEmail)) &&
     (value.lastSyncAt === undefined || text(value.lastSyncAt)) &&
     (value.keyVault === undefined || isKeyVault(value.keyVault));
@@ -32,7 +31,14 @@ export function loadDriveSyncState(): DriveSyncState | null {
   if (!raw) return null;
   try {
     const value: unknown = JSON.parse(raw);
-    return validState(value) ? { ...value, tombstones: { ...value.tombstones } } : null;
+    if (!validState(value)) return null;
+    return {
+      deviceId: value.deviceId,
+      tombstones: { ...value.tombstones },
+      ...(typeof value.accountEmail === "string" ? { accountEmail: value.accountEmail } : {}),
+      ...(typeof value.lastSyncAt === "string" ? { lastSyncAt: value.lastSyncAt } : {}),
+      ...(value.keyVault ? { keyVault: value.keyVault } : {}),
+    };
   } catch {
     return null;
   }
@@ -46,7 +52,7 @@ export function saveDriveSyncState(state: DriveSyncState): void {
 export function ensureDriveSyncState(): DriveSyncState {
   const existing = loadDriveSyncState();
   if (existing) return existing;
-  const state: DriveSyncState = { clientId: "", deviceId: crypto.randomUUID(), tombstones: {} };
+  const state: DriveSyncState = { deviceId: crypto.randomUUID(), tombstones: {} };
   saveDriveSyncState(state);
   return state;
 }

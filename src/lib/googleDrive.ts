@@ -6,13 +6,6 @@ export function driveBackupFileName(deviceId: string): string {
   return `${driveBackupFilePrefix}${encodeURIComponent(deviceId)}.json`;
 }
 
-const identityScopes = [
-  "openid",
-  "https://www.googleapis.com/auth/userinfo.email",
-  "https://www.googleapis.com/auth/userinfo.profile",
-  driveAppDataScope,
-].join(" ");
-
 export interface GoogleDriveConnection {
   accessToken: string;
   expiresAt: number;
@@ -38,63 +31,7 @@ export class DriveApiError extends Error {
   }
 }
 
-type TokenResponse = {
-  access_token?: string;
-  expires_in?: string | number;
-  scope?: string;
-  error?: string;
-  error_description?: string;
-};
-
-type TokenClient = {
-  requestAccessToken: (overrideConfig?: { prompt?: string }) => void;
-};
-
-type GoogleIdentity = {
-  accounts: {
-    oauth2: {
-      initTokenClient: (config: {
-        client_id: string;
-        scope: string;
-        prompt?: string;
-        callback: (response: TokenResponse) => void;
-        error_callback?: (error: { type?: string }) => void;
-      }) => TokenClient;
-      hasGrantedAllScopes?: (response: TokenResponse, ...scopes: string[]) => boolean;
-      revoke?: (token: string, callback: () => void) => void;
-    };
-  };
-};
-
-declare global {
-  interface Window {
-    google?: GoogleIdentity;
-  }
-}
-
-let identityScript: Promise<GoogleIdentity> | null = null;
-
-export function loadGoogleIdentity(): Promise<GoogleIdentity> {
-  if (typeof window === "undefined") return Promise.reject(new Error("Google sign-in requires a browser."));
-  if (window.google?.accounts?.oauth2) return Promise.resolve(window.google);
-  identityScript ??= new Promise((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>('script[src="https://accounts.google.com/gsi/client"]');
-    const script = existing ?? document.createElement("script");
-    const complete = () => window.google?.accounts?.oauth2 ? resolve(window.google) : reject(new Error("Google sign-in did not initialize."));
-    if (!existing) {
-      script.src = "https://accounts.google.com/gsi/client";
-      script.async = true;
-      script.defer = true;
-      script.onerror = () => reject(new Error("Google sign-in could not be loaded."));
-      document.head.append(script);
-    }
-    script.addEventListener("load", complete, { once: true });
-    if (window.google?.accounts?.oauth2) complete();
-  });
-  return identityScript;
-}
-
-async function fetchProfile(accessToken: string): Promise<{ email?: string; name?: string }> {
+export async function fetchGoogleProfile(accessToken: string): Promise<{ email?: string; name?: string }> {
   try {
     const response = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -110,58 +47,6 @@ async function fetchProfile(accessToken: string): Promise<{ email?: string; name
   } catch {
     return {};
   }
-}
-
-export async function authorizeGoogleDrive(clientId: string): Promise<GoogleDriveConnection> {
-  if (!clientId.trim().endsWith(".apps.googleusercontent.com")) throw new Error("Enter a valid Google OAuth web client ID.");
-  const google = await loadGoogleIdentity();
-  return new Promise((resolve, reject) => {
-    const client = google.accounts.oauth2.initTokenClient({
-      client_id: clientId.trim(),
-      scope: identityScopes,
-      prompt: "",
-      callback: (response) => {
-        void (async () => {
-          if (response.error) {
-            reject(new Error(response.error_description || response.error));
-            return;
-          }
-          if (!response.access_token) {
-            reject(new Error("Google did not return an access token."));
-            return;
-          }
-          const granted = google.accounts.oauth2.hasGrantedAllScopes?.(response, driveAppDataScope) ??
-            Boolean(response.scope?.split(/\s+/).includes(driveAppDataScope));
-          if (!granted) {
-            reject(new Error("Google Drive app-data access was not granted."));
-            return;
-          }
-          const seconds = Number(response.expires_in ?? 3600);
-          const profile = await fetchProfile(response.access_token);
-          resolve({
-            accessToken: response.access_token,
-            expiresAt: Date.now() + Math.max(0, seconds - 30) * 1000,
-            ...profile,
-          });
-        })();
-      },
-      error_callback: (error) => reject(new Error(
-        error.type === "popup_closed" ? "Google sign-in was closed before authorization finished." : "Google sign-in could not be completed.",
-      )),
-    });
-    client.requestAccessToken();
-  });
-}
-
-export function revokeGoogleDrive(connection: GoogleDriveConnection): Promise<void> {
-  return new Promise((resolve) => {
-    const revoke = window.google?.accounts.oauth2.revoke;
-    if (!revoke) {
-      resolve();
-      return;
-    }
-    revoke(connection.accessToken, () => resolve());
-  });
 }
 
 async function errorMessage(response: Response, fallback: string): Promise<Error> {

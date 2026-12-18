@@ -22,8 +22,8 @@ class ConnectRequestError extends Error {
   }
 }
 
-async function connectRequest(mode: "authorize" | "poll"): Promise<ConnectResponse> {
-  const response = await fetch(`${endpoint}?mode=${mode}`, {
+async function connectRequest(mode: "authorize" | "poll", refresh = false): Promise<ConnectResponse> {
+  const response = await fetch(`${endpoint}?mode=${mode}${refresh ? "&refresh=1" : ""}`, {
     method: "POST",
     credentials: "same-origin",
     headers: {
@@ -68,22 +68,25 @@ function wait(ms: number): Promise<void> {
 
 async function pollForConnection(popup: Window): Promise<GoogleDriveConnection> {
   const deadline = Date.now() + timeoutMs;
-  let finished = false;
+  let finishedAt: number | null = null;
   const listener = (event: MessageEvent) => {
     if (event.origin === window.location.origin &&
       (event.data as { type?: unknown } | null)?.type === "litednd-drive-authorization-finished") {
-      finished = true;
+      finishedAt ??= Date.now();
     }
   };
   window.addEventListener("message", listener);
   try {
     let failures = 0;
     while (Date.now() < deadline) {
-      const accelerate = finished;
-      finished = false;
-      await wait(accelerate ? 150 : pollMs);
+      const accelerate = finishedAt !== null;
+      if (accelerate && Date.now() - (finishedAt ?? 0) > 12000) {
+        popup.close();
+        throw new Error("Google Drive authorization could not be completed.");
+      }
+      await wait(accelerate ? 500 : pollMs);
       try {
-        const response = await connectRequest("poll");
+        const response = await connectRequest("poll", accelerate);
         failures = 0;
         if (response.status === "connected") {
           popup.close();
@@ -93,7 +96,7 @@ async function pollForConnection(popup: Window): Promise<GoogleDriveConnection> 
         failures += 1;
         if (!temporaryConnectFailure(error) || failures >= 5) throw error;
       }
-      if (popup.closed) {
+      if (popup.closed && !accelerate) {
         let lastError: unknown = null;
         for (let attempt = 0; attempt < 4; attempt += 1) {
           await wait(500);

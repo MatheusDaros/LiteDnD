@@ -77,6 +77,20 @@ describe("Drive Connect route", () => {
     expect(authorizationMock).not.toHaveBeenCalled();
   });
 
+  it("forces a fresh token lookup after the callback says authorization finished", async () => {
+    tokenMock.mockRejectedValue(new UserAuthorizationRequiredError("authorization required"));
+    const response = await POST(request("http://localhost:3000/api/drive/connect?mode=poll&refresh=1"));
+    expect(response.status).toBe(200);
+    expect(tokenMock).toHaveBeenCalledWith("google/litednd-google", expect.anything(), { forceRefresh: true });
+  });
+
+  it("uses the short-lived polling cache before authorization finishes", async () => {
+    tokenMock.mockRejectedValue(new UserAuthorizationRequiredError("authorization required"));
+    const response = await POST(request("http://localhost:3000/api/drive/connect?mode=poll"));
+    expect(response.status).toBe(200);
+    expect(tokenMock).toHaveBeenCalledWith("google/litednd-google", expect.anything(), undefined);
+  });
+
   it("replaces a malformed subject cookie instead of sending attacker-shaped input to Connect", async () => {
     tokenMock.mockResolvedValue({
       token: "drive-token",

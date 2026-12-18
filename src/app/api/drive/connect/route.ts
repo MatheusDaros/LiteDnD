@@ -63,11 +63,12 @@ export async function POST(request: NextRequest) {
   }
 
   const mode = request.nextUrl.searchParams.get("mode") === "poll" ? "poll" : "authorize";
+  const refresh = request.nextUrl.searchParams.get("refresh") === "1";
   const subjectId = storedSubjectId(request) ?? crypto.randomUUID();
   const params = tokenParams(subjectId);
 
   try {
-    const token = await getTokenResponse(connector, params, mode === "authorize" ? { forceRefresh: true } : undefined);
+    const token = await getTokenResponse(connector, params, mode === "authorize" || refresh ? { forceRefresh: true } : undefined);
     return withSubjectCookie(NextResponse.json({
       status: "connected",
       accessToken: token.token,

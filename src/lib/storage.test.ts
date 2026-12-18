@@ -157,7 +157,7 @@ describe("browser storage", () => {
   it("upgrades saved Hydrogen model IDs to Helium without touching custom IDs", () => {
     items.set("litednd:models", JSON.stringify({
       ...DEFAULT_MODEL_CONFIG,
-      mechanicsModel: "gemini-4-hydrogen",
+      mechanicsModel: "models/gemini-4-hydrogen",
       narrationModel: "custom-narrator",
     }));
     expect(loadModelConfig()).toEqual({
@@ -165,6 +165,8 @@ describe("browser storage", () => {
       mechanicsModel: "gemini-helium",
       narrationModel: "custom-narrator",
     });
+    items.set("litednd:models", JSON.stringify({ mechanicsModel: "gemini-4-hydrogen" }));
+    expect(loadModelConfig().mechanicsModel).toBe("gemini-helium");
   });
 
   it("fills new defaults into legacy and partial model settings without discarding custom IDs", () => {

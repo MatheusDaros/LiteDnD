@@ -2,6 +2,12 @@ import { DEFAULT_MODEL_CONFIG, type GameSession, type ModelConfig, type MusicThe
 import { ownedImageIds } from "./sessionImages";
 import { ownedAudioIds } from "./sessionAudio";
 
+const legacyHydrogenModels = new Set(["gemini-4-hydrogen", "models/gemini-4-hydrogen"]);
+
+function migrateModelId(model: string): string {
+  return legacyHydrogenModels.has(model) ? "gemini-helium" : model;
+}
+
 const keys = {
   apiKey: "litednd:apiKey",
   models: "litednd:models",
@@ -41,7 +47,7 @@ export function loadModelConfig(): ModelConfig {
     if (typeof model !== "string" || !model.trim()) {
       throw new Error("Invalid saved model configuration");
     }
-    models[key] = model === "gemini-4-hydrogen" ? "gemini-helium" : model;
+    models[key] = migrateModelId(model);
   }
   return models;
 }

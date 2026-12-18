@@ -1,4 +1,4 @@
-import { isKeyVault, type KeyVault } from "./keyVault";
+import { isKeyVault, mergeKeyVaults, type KeyVault } from "./keyVault";
 import { ownedAudioIds } from "./sessionAudio";
 import { ownedImageIds } from "./sessionImages";
 import {
@@ -139,9 +139,7 @@ export function mergeDriveBackups(local: DriveBackup, remote: DriveBackup | null
     if (!existing || entry.session.updatedAt > existing.session.updatedAt) merged.set(entry.session.id, entry);
   }
   const sessions = [...merged.values()].filter(({ session }) => !deleted(tombstones, session));
-  const localVault = local.keyVault;
-  const remoteVault = remote?.keyVault;
-  const keyVault = remoteVault && (!localVault || remoteVault.updatedAt > localVault.updatedAt) ? remoteVault : localVault;
+  const keyVault = mergeKeyVaults(local.keyVault, remote?.keyVault);
   return {
     format: backupFormat,
     version: backupVersion,

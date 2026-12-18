@@ -11,6 +11,7 @@ export interface VaultCipher {
 export interface PasskeyKeyVault {
   credentialId: string;
   prfSalt: string;
+  secretUpdatedAt: string;
   cipher: VaultCipher;
   createdAt: string;
   updatedAt: string;
@@ -27,6 +28,8 @@ export interface KeyVault {
   };
   cipher: VaultCipher;
   passkey?: PasskeyKeyVault;
+  passkeyRemovedAt?: string;
+  secretUpdatedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -49,8 +52,8 @@ function validCipher(value: unknown): value is VaultCipher {
 
 function validPasskeyVault(value: unknown): value is PasskeyKeyVault {
   return record(value) && text(value.credentialId) && value.credentialId.length <= 1364 && base64url.test(value.credentialId) &&
-    text(value.prfSalt) && value.prfSalt.length >= 43 && value.prfSalt.length <= 44 && base64url.test(value.prfSalt) && validCipher(value.cipher) &&
-    text(value.createdAt) && text(value.updatedAt);
+    text(value.prfSalt) && value.prfSalt.length >= 43 && value.prfSalt.length <= 44 && base64url.test(value.prfSalt) &&
+    text(value.secretUpdatedAt) && validCipher(value.cipher) && text(value.createdAt) && text(value.updatedAt);
 }
 
 export function isKeyVault(value: unknown): value is KeyVault {
@@ -61,6 +64,8 @@ export function isKeyVault(value: unknown): value is KeyVault {
     typeof rounds === "number" && Number.isSafeInteger(rounds) && rounds > 0 &&
     text(value.kdf.salt) && base64.test(value.kdf.salt) &&
     (value.passkey === undefined || validPasskeyVault(value.passkey)) &&
+    (value.passkeyRemovedAt === undefined || text(value.passkeyRemovedAt)) &&
+    (value.secretUpdatedAt === undefined || text(value.secretUpdatedAt)) &&
     text(value.createdAt) && text(value.updatedAt);
 }
 
@@ -142,6 +147,7 @@ export async function createKeyVault(apiKey: string, password: string, createdAt
     version: 1,
     kdf: { algorithm: "PBKDF2", hash: "SHA-256", iterations, salt: bytesToBase64(salt) },
     cipher: await encryptText(apiKey, key),
+    secretUpdatedAt: createdAt,
     createdAt,
     updatedAt: createdAt,
   };
@@ -161,6 +167,7 @@ export async function createPasskeyKeyVault(
   prfOutput: Uint8Array,
   credentialId: string,
   prfSalt: string,
+  secretUpdatedAt: string,
   createdAt = new Date().toISOString(),
   updatedAt = createdAt,
 ): Promise<PasskeyKeyVault> {
@@ -170,6 +177,7 @@ export async function createPasskeyKeyVault(
   return {
     credentialId,
     prfSalt,
+    secretUpdatedAt,
     cipher: await encryptText(apiKey, key),
     createdAt,
     updatedAt,
@@ -184,8 +192,22 @@ export async function unlockPasskeyKeyVault(vault: PasskeyKeyVault, prfOutput: U
   }
 }
 
+export function keyVaultSecretUpdatedAt(vault: KeyVault): string {
+  return vault.secretUpdatedAt ?? vault.updatedAt;
+}
+
 export function attachPasskeyKeyVault(vault: KeyVault, passkey: PasskeyKeyVault): KeyVault {
-  return { ...vault, passkey, updatedAt: passkey.updatedAt };
+  const secretUpdatedAt = keyVaultSecretUpdatedAt(vault);
+  if (passkey.secretUpdatedAt !== secretUpdatedAt) throw new Error("The passkey does not match this encrypted key version.");
+  const next = { ...vault, secretUpdatedAt, passkey, updatedAt: passkey.updatedAt };
+  delete next.passkeyRemovedAt;
+  return next;
+}
+
+export function detachPasskeyKeyVault(vault: KeyVault, removedAt = new Date().toISOString()): KeyVault {
+  const next = { ...vault, secretUpdatedAt: keyVaultSecretUpdatedAt(vault), passkeyRemovedAt: removedAt, updatedAt: removedAt };
+  delete next.passkey;
+  return next;
 }
 
 export async function replaceKeyVault(
@@ -205,11 +227,52 @@ export async function replaceKeyVault(
       passkeyMaterial.prfOutput,
       existing.passkey.credentialId,
       passkeyMaterial.prfSalt,
+      keyVaultSecretUpdatedAt(next),
       existing.passkey.createdAt,
       now,
     );
+  } else if (existing?.passkeyRemovedAt) {
+    next.passkeyRemovedAt = existing.passkeyRemovedAt;
   }
   return next;
+}
+
+export function mergeKeyVaults(local: KeyVault | undefined, remote: KeyVault | undefined): KeyVault | undefined {
+  if (!local) return remote;
+  if (!remote) return local;
+  const localSecretAt = keyVaultSecretUpdatedAt(local);
+  const remoteSecretAt = keyVaultSecretUpdatedAt(remote);
+  const secretSource = remoteSecretAt > localSecretAt ? remote : local;
+  const secretAt = keyVaultSecretUpdatedAt(secretSource);
+
+  const eventFor = (vault: KeyVault): { at: string; passkey?: PasskeyKeyVault } =>
+    vault.passkey ? { at: vault.passkey.updatedAt, passkey: vault.passkey } : { at: vault.passkeyRemovedAt ?? "" };
+  const localEvent = eventFor(local);
+  const remoteEvent = eventFor(remote);
+  let passkeyEvent = localEvent;
+  if (remoteEvent.at > localEvent.at || (remoteEvent.at === localEvent.at && remoteEvent.passkey === undefined)) {
+    passkeyEvent = remoteEvent;
+  }
+
+  const merged: KeyVault = {
+    ...secretSource,
+    secretUpdatedAt: secretAt,
+    createdAt: local.createdAt <= remote.createdAt ? local.createdAt : remote.createdAt,
+    updatedAt: passkeyEvent.at > secretAt ? passkeyEvent.at : secretAt,
+  };
+  delete merged.passkey;
+  delete merged.passkeyRemovedAt;
+
+  if (passkeyEvent.passkey) {
+    if (passkeyEvent.passkey.secretUpdatedAt === secretAt) {
+      merged.passkey = passkeyEvent.passkey;
+    } else {
+      merged.passkeyRemovedAt = passkeyEvent.at;
+    }
+  } else if (passkeyEvent.at) {
+    merged.passkeyRemovedAt = passkeyEvent.at;
+  }
+  return merged;
 }
 
 export async function reencryptKeyVault(vault: KeyVault, password: string, apiKey: string, passkeyMaterial?: PasskeyUnlockMaterial): Promise<KeyVault> {

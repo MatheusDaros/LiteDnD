@@ -6,7 +6,7 @@ import { synchronizeDrive } from "@/lib/driveSync";
 import { ensureDriveSyncState, loadDriveSyncState, saveDriveSyncState, type DriveSyncState } from "@/lib/driveSyncState";
 import type { GoogleDriveConnection } from "@/lib/googleDrive";
 import { authorizeGoogleDriveVercel, disconnectGoogleDriveVercel } from "@/lib/vercelDriveAuth";
-import { attachPasskeyKeyVault, createKeyVault, createPasskeyKeyVault, replaceKeyVault, unlockKeyVault, unlockPasskeyKeyVault } from "@/lib/keyVault";
+import { attachPasskeyKeyVault, createKeyVault, createPasskeyKeyVault, detachPasskeyKeyVault, keyVaultSecretUpdatedAt, replaceKeyVault, unlockKeyVault, unlockPasskeyKeyVault } from "@/lib/keyVault";
 import { authenticatePasskey, createPasskeyEnrollment, passkeyEncryptionSupported, passkeyErrorText } from "@/lib/passkeyVault";
 import type { GameSession } from "@/lib/types";
 
@@ -226,7 +226,7 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
         throw new Error("The browser API key differs from the encrypted key. Unlock or replace the encrypted key before linking a passkey.");
       }
       const enrollment = await createPasskeyEnrollment();
-      const passkeyVault = await createPasskeyKeyVault(plaintext, enrollment.prfOutput, enrollment.credentialId, enrollment.prfSalt);
+      const passkeyVault = await createPasskeyKeyVault(plaintext, enrollment.prfOutput, enrollment.credentialId, enrollment.prfSalt, keyVaultSecretUpdatedAt(existing));
       saveState({ ...current, keyVault: attachPasskeyKeyVault(existing, passkeyVault) });
       setPassword("");
       setConfirmPassword("");
@@ -280,9 +280,7 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
     setMessage("");
     try {
       await unlockKeyVault(existing, password);
-      const nextVault = { ...existing, updatedAt: new Date().toISOString() };
-      delete nextVault.passkey;
-      saveState({ ...current, keyVault: nextVault });
+      saveState({ ...current, keyVault: detachPasskeyKeyVault(existing) });
       setPassword("");
       setConfirmPassword("");
       setMessage("Passkey unlock removed locally. Sync now to update your Drive backup.");

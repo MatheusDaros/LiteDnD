@@ -42,6 +42,46 @@ export function retrieveRelevantJournal(session: GameSession, queryText: string,
     .map(({ entry }) => entry);
 }
 
+export function retrievePreciseJournal(session: GameSession, queryText: string, limit = 12): JournalEntry[] {
+  const active = session.ledger.journal.filter(({ status }) => status === "active").sort((a, b) => a.turnNumber - b.turnNumber);
+  const mentioned = mentionedCharacterIds(session, queryText);
+  const queryTokens = tokens(queryText);
+  const characterNameTokens = new Set(session.characterFacts.flatMap(({ name }) => [...tokens(name)]));
+  return active
+    .map((entry) => {
+      const memoryTokens = tokens(memoryText(entry));
+      const overlap = [...queryTokens].filter((token) => memoryTokens.has(token)).length;
+      const topicalTags = entry.tags.filter((tag) => ![...tokens(tag)].some((token) => characterNameTokens.has(token)));
+      const tagPhraseHits = topicalTags.filter((tag) => tag.length > 2 && queryText.toLowerCase().includes(tag.toLowerCase())).length;
+      const directlyRelevant = overlap >= 2 || tagPhraseHits > 0;
+      return {
+        entry,
+        score: scoreJournalEntry(session, entry, queryText, mentioned),
+        include: directlyRelevant,
+      };
+    })
+    .filter(({ include }) => include)
+    .sort((a, b) => b.score - a.score || b.entry.turnNumber - a.entry.turnNumber)
+    .slice(0, Math.max(0, limit))
+    .map(({ entry }) => entry);
+}
+
+export function journalRecallCandidates(session: GameSession, cap = 254): JournalEntry[] {
+  const active = session.ledger.journal
+    .filter(({ status }) => status === "active")
+    .sort((a, b) => a.turnNumber - b.turnNumber);
+  if (active.length <= cap) return active;
+  const third = Math.floor(cap / 3);
+  const selected = new Map<string, JournalEntry>();
+  for (const entry of active.slice(0, third)) selected.set(entry.id, entry);
+  for (const entry of active.slice(-third)) selected.set(entry.id, entry);
+  for (const entry of [...active].sort((a, b) => b.importance - a.importance || b.turnNumber - a.turnNumber)) {
+    if (selected.size >= cap) break;
+    selected.set(entry.id, entry);
+  }
+  return [...selected.values()].sort((a, b) => a.turnNumber - b.turnNumber);
+}
+
 export function activeJournalAccessibleTo(session: GameSession, characterId: string): JournalEntry[] {
   return session.ledger.journal
     .filter((entry) => entry.status === "active" && journalEntryAccessibleTo(entry, characterId))

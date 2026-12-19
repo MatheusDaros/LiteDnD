@@ -5,6 +5,7 @@ import { buildEditedTurnSession, rewriteEditedTurnMemory, runTurn, confirmChapte
 
 const io = vi.hoisted(() => ({
   streamNarration: vi.fn(),
+  recallNarrationJournalMemories: vi.fn(),
   evaluateTurnDecisions: vi.fn(),
   extractLedgerUpdate: vi.fn(),
   directSceneImagePrompt: vi.fn(),
@@ -43,6 +44,7 @@ beforeEach(() => {
     onChunk("</gm_tick>Fog rolls in.");
     return "<gm_tick>private</gm_tick>Fog rolls in.";
   });
+  io.recallNarrationJournalMemories.mockResolvedValue([]);
   io.evaluateTurnDecisions.mockResolvedValue({ sceneChanged: false, chapterBoundary: false, isOocCompress: false });
   io.extractLedgerUpdate.mockResolvedValue({});
   io.deleteSceneImages.mockResolvedValue(undefined);
@@ -66,6 +68,24 @@ describe("turn pipeline", () => {
     expect(scene?.message.id).toBe(read().activeMessages[0].id);
   });
 
+
+
+  it("uses decision-ranked journal memories before non-opening narration but not before an opening", async () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, turnCount: 1, activeMessages: [{ id: "gm", role: "gm", turnNumber: 1, rawText: "A door", prose: "A door", createdAt: "" }] }));
+    const memory = {
+      id: "j_key", turnNumber: 1, kind: "inventory" as const, text: "The iron key opens the blue door.", provenance: "observed" as const,
+      actorIds: ["pc"], witnessIds: ["pc"], informedIds: [], importance: 4, tags: ["iron key"], aboutEntryIds: [], status: "active" as const, supersedes: [], createdAt: "",
+    };
+    io.recallNarrationJournalMemories.mockResolvedValueOnce([memory]);
+    await runTurn({ ...settings, session: read(), read, update, input: "I unlock the blue door", opening: false, onProse: vi.fn(), onFactsError: vi.fn() });
+    expect(io.recallNarrationJournalMemories).toHaveBeenCalledWith(expect.objectContaining({ model: DEFAULT_MODEL_CONFIG.decisionModel, playerInput: "I unlock the blue door" }));
+    expect(io.streamNarration.mock.lastCall?.[0].prompt).toContain("The iron key opens the blue door.");
+
+    io.recallNarrationJournalMemories.mockClear();
+    await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
+    expect(io.recallNarrationJournalMemories).not.toHaveBeenCalled();
+  });
 
   it("keeps only the latest turn memory snapshot, captured before extraction", async () => {
     const { read, update } = fixture();

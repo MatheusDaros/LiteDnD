@@ -14,7 +14,7 @@ export interface ModelConfig {
 }
 
 export const DEFAULT_MODEL_CONFIG: Readonly<ModelConfig> = {
-  narrationModel: "gemini-helium",
+  narrationModel: "gemini-3.5-flash-lite",
   mechanicsModel: "gemini-helium",
   decisionModel: "gemini-decision-2",
   imageModel: "gemini-nano-banana-3",
@@ -51,10 +51,10 @@ type GenerativeModelKey = "narrationModel" | "mechanicsModel" | "decisionModel" 
 
 export const MODEL_CATALOG: Readonly<Record<GenerativeModelKey, readonly ModelOption[]>> = {
   narrationModel: [
-    { id: DEFAULT_MODEL_CONFIG.narrationModel, label: "Gemini Helium", recommended: true, note: "Fast frontier storytelling with the best tested cost/latency balance." },
+    { id: DEFAULT_MODEL_CONFIG.narrationModel, label: "Gemini 3.5 Flash-Lite", recommended: true, note: "Best tested cost/latency balance; low thinking passed the final continuity benchmark." },
+    { id: "gemini-helium", label: "Gemini Helium", note: "Frontier-quality prose at several times the narration cost." },
     { id: "gemini-4-neon", label: "Gemini 4 Neon", note: "Frontier prose and reactive world simulation at higher cost." },
     { id: "gemini-4-carbon", label: "Gemini 4 Carbon", note: "Deep reasoning for complex scenes and long campaigns." },
-    { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite", note: "Fastest and cheapest, with thinner narration." },
   ],
   mechanicsModel: [
     { id: DEFAULT_MODEL_CONFIG.mechanicsModel, label: "Gemini Helium", recommended: true, note: "Fast fact extraction and chapter compression." },

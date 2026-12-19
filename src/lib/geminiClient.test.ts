@@ -15,6 +15,7 @@ import {
   transcribeAudio,
   reviseReferencePortrait,
   reviseSetupWithAssistant,
+  recallNarrationJournalMemories,
   streamNarration,
   validateApiKey,
 } from "./geminiClient";
@@ -419,6 +420,45 @@ describe("evaluateTurnDecisions", () => {
   });
 });
 
+
+describe("narration journal recall", () => {
+  function memory(id: string, text: string, tags: string[] = []) {
+    return {
+      id, turnNumber: 2, kind: "event" as const, text, provenance: "observed" as const,
+      actorIds: [], witnessIds: ["ari"], informedIds: [], importance: 3,
+      tags, aboutEntryIds: [], status: "active" as const, supersedes: [], createdAt: "",
+    };
+  }
+
+  it("uses the decision ranker for semantic recall after a positive memory gate", async () => {
+    const semantic = memory("j_joke", "Ari called the spoon a very small ladle.", ["spoon"]);
+    const recallSession = { ...session, ledger: { ...session.ledger, journal: [semantic] } };
+    sdk.decide
+      .mockResolvedValueOnce({ answers: { memory_needed: { type: "noul", noul: 0.9 } } })
+      .mockResolvedValueOnce({ answers: { relevant_memories: { type: "choice", choice: "j_joke", confidence: 0.9, probabilities: { j_joke: 0.8, none: 0.1 } } } });
+    await expect(recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I mention our old kitchenware gag." })).resolves.toEqual([semantic]);
+    expect(sdk.decide).toHaveBeenCalledTimes(2);
+    expect(sdk.decide.mock.calls[1][0].input).toContain("very small ladle");
+  });
+
+  it("skips the memory index when the gate says no episodic recall is needed", async () => {
+    const exact = memory("j_key", "The iron key opens the blue door.", ["iron key", "blue door"]);
+    const recallSession = { ...session, ledger: { ...session.ledger, journal: [exact] } };
+    sdk.decide.mockResolvedValueOnce({ answers: { memory_needed: { type: "noul", noul: 0.1 } } });
+    await expect(recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I unlock the blue door." })).resolves.toEqual([exact]);
+    expect(sdk.decide).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to precise deterministic recall when the decision ranker fails", async () => {
+    const exact = memory("j_key", "The iron key opens the blue door.", ["iron key", "blue door"]);
+    const recallSession = { ...session, ledger: { ...session.ledger, journal: [exact] } };
+    sdk.decide
+      .mockResolvedValueOnce({ answers: { memory_needed: { type: "noul", noul: 0.9 } } })
+      .mockRejectedValueOnce(new Error("ranker unavailable"));
+    await expect(recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I unlock the blue door." })).resolves.toEqual([exact]);
+  });
+});
+
 describe("mechanics and scene direction", () => {
   const params = { apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session };
 
@@ -438,7 +478,7 @@ describe("mechanics and scene direction", () => {
       contents: expect.stringContaining("Ari refuses to talk."),
       config: expect.objectContaining({
         responseMimeType: "application/json",
-        thinkingConfig: { thinkingLevel: "LOW" },
+        thinkingConfig: { thinkingLevel: "MINIMAL" },
       }),
     }));
     expect(sdk.generateContent.mock.calls[0][0].contents).toContain("compact delta, never a full snapshot");

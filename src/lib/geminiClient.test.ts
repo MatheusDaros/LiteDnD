@@ -427,7 +427,7 @@ describe("mechanics and scene direction", () => {
       locations: [{ id: "loc_tavern", label: "Tavern" }],
       playerLocationId: "loc_tavern",
       inventory: [{ op: "add", id: "item_key", name: "brass key", quantity: 1, holder: { type: "player" } }],
-      journal: [{ id: "journal_key", kind: "inventory", text: "Ari picked up the brass key.", provenance: "observed", witnessIds: ["ari"], importance: 3 }],
+      journal: [{ id: "journal_key", kind: "inventory", text: "Ari picked up the brass key.", provenance: "observed", witnessIds: ["ari"], locationResolution: "final-scene", importance: 3 }],
     };
     sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify(patch) })
       .mockResolvedValueOnce({ text: "{}" });

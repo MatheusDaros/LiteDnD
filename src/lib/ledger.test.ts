@@ -180,6 +180,18 @@ describe("journal provenance and validation", () => {
     expect(result.rejected).toEqual([expect.objectContaining({ section: "journal" })]);
   });
 
+
+
+  it("rejects testimony informed by a character who was not close enough to hear it", () => {
+    const result = apply({
+      journal: [{
+        id: "j_distant_claim", kind: "dialogue", text: "Rook claims he opened the hidden door.", provenance: "testimony",
+        actorIds: ["pc"], informedIds: ["mara"], locationId: "loc_tavern", locationResolution: "exact", importance: 3,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_distant_claim")).toBe(false);
+  });
+
   it("allows informed secondhand knowledge without treating testimony as world truth", () => {
     const result = apply({
       playerLocationId: "loc_market",
@@ -207,9 +219,9 @@ describe("journal provenance and validation", () => {
 
 
 
-  it("accepts a newly introduced departing witness because final absence is not absence throughout", () => {
+  it("accepts a newly introduced departing witness when their path includes the event", () => {
     const result = apply({
-      characters: [{ id: "watchtower_scout", name: "Watchtower Scout", locationId: "loc_market", presence: "absent" }],
+      characters: [{ id: "watchtower_scout", name: "Watchtower Scout", locationId: "loc_market", presence: "absent", pathLocationIds: ["loc_tavern", "loc_market"] }],
       journal: [{
         id: "j_new_absent", kind: "dialogue", text: "Rook whispers the password.", provenance: "observed",
         actorIds: ["pc"], witnessIds: ["watchtower_scout"], locationId: "loc_tavern", importance: 4,
@@ -226,6 +238,7 @@ describe("journal provenance and validation", () => {
     const result = apply({
       locations: [{ id: "loc_dock", label: "Dock" }],
       playerLocationId: "loc_dock",
+      characters: [{ id: "pc", pathLocationIds: ["loc_tavern", "loc_market", "loc_dock"] }],
       journal: [{
         id: "j_intermediate", kind: "event", text: "Rook sees the watch searching carts in the market while passing through.", provenance: "observed",
         actorIds: [], witnessIds: ["pc"], locationId: "loc_market", importance: 3,
@@ -286,24 +299,66 @@ describe("journal provenance and validation", () => {
     expect(result.ledger.journal.some(({ id }) => id === "j_dock_password")).toBe(false);
   });
 
-  it("accepts an unlocated memory that could have happened before the scene change", () => {
+  it("accepts an explicit origin memory that happened before the scene change", () => {
     const presentMara = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: true, locationId: "loc_tavern" } : character);
     const result = apply({
       locations: [{ id: "loc_dock", label: "Dock" }],
       playerLocationId: "loc_dock",
       journal: [{
-        id: "j_unlocated_scene_password", kind: "dialogue", text: "Rook whispers the password in the new scene.", provenance: "observed",
-        actorIds: ["pc"], witnessIds: ["mara"], importance: 4,
+        id: "j_origin_password", kind: "dialogue", text: "Rook whispers the password before leaving.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationId: "loc_tavern", locationResolution: "exact", importance: 4,
       }],
     }, presentMara);
-    expect(result.ledger.journal.some(({ id }) => id === "j_unlocated_scene_password")).toBe(true);
+    expect(result.ledger.journal.some(({ id }) => id === "j_origin_password")).toBe(true);
+  });
+
+  it("rejects a final-scene memory for a stationary witness who stayed behind", () => {
+    const presentMara = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: true, locationId: "loc_tavern" } : character);
+    const result = apply({
+      locations: [{ id: "loc_dock", label: "Dock" }],
+      playerLocationId: "loc_dock",
+      journal: [{
+        id: "j_final_password", kind: "dialogue", text: "Rook whispers the password at the dock.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationResolution: "final-scene", importance: 4,
+      }],
+    }, presentMara);
+    expect(result.ledger.journal.some(({ id }) => id === "j_final_password")).toBe(false);
+  });
+
+
+
+  it("accepts a final-scene memory with a redundant matching location but rejects a contradictory one", () => {
+    const accepted = apply({
+      journal: [{
+        id: "j_final_exact", kind: "joke", text: "Rook laughs in the tavern.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["pc"], locationId: "loc_tavern", locationResolution: "final-scene", importance: 2,
+      }],
+    });
+    expect(accepted.ledger.journal.some(({ id }) => id === "j_final_exact")).toBe(true);
+    const rejected = apply({
+      journal: [{
+        id: "j_final_wrong", kind: "joke", text: "Rook laughs in the market.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["pc"], locationId: "loc_market", locationResolution: "final-scene", importance: 2,
+      }],
+    });
+    expect(rejected.ledger.journal.some(({ id }) => id === "j_final_wrong")).toBe(false);
+  });
+
+  it("does not treat an unknown-location memory as direct NPC perception", () => {
+    const result = apply({
+      journal: [{
+        id: "j_unknown_password", kind: "dialogue", text: "The password is spoken somewhere.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationResolution: "unknown", importance: 4,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_unknown_password")).toBe(false);
   });
 
   it("accepts an off-screen world action even when its actor is absent from the player scene", () => {
     const result = apply({
       journal: [{
         id: "j_offscreen_mara", kind: "event", text: "Mara bribes a harbor clerk across town.", provenance: "world",
-        actorIds: ["mara"], importance: 3,
+        actorIds: ["mara"], locationResolution: "unknown", importance: 3,
       }],
     });
     expect(result.ledger.journal.some(({ id }) => id === "j_offscreen_mara")).toBe(true);
@@ -317,7 +372,10 @@ describe("journal provenance and validation", () => {
     const result = apply({
       locations: [{ id: "loc_dock", label: "Dock" }],
       playerLocationId: "loc_dock",
-      characters: [{ id: "venn", locationId: "loc_dock", presence: "present" }],
+      characters: [
+        { id: "pc", pathLocationIds: ["loc_tavern", "loc_market", "loc_dock"] },
+        { id: "venn", locationId: "loc_dock", presence: "present", pathLocationIds: ["loc_tavern", "loc_market", "loc_dock"] },
+      ],
       journal: [{
         id: "j_companion_stop", kind: "event", text: "Venn palms a token while passing through the market.", provenance: "observed",
         actorIds: ["venn"], witnessIds: ["pc"], locationId: "loc_market", importance: 3,
@@ -372,7 +430,7 @@ describe("journal provenance and validation", () => {
     const result = apply({
       journal: [{
         id: "j_key_correction", kind: "inventory", text: "The iron key was counterfeit.", provenance: "world",
-        actorIds: [], importance: 4, tags: ["iron key"], supersedes: ["j_key"],
+        actorIds: [], locationResolution: "unknown", importance: 4, tags: ["iron key"], supersedes: ["j_key"],
       }],
     });
     expect(result.ledger.journal.find(({ id }) => id === "j_key")).toMatchObject({ status: "superseded", supersededBy: "j_key_correction" });
@@ -382,9 +440,9 @@ describe("journal provenance and validation", () => {
   it("rejects unknown references and repeated journal ids within one patch", () => {
     const result = apply({
       journal: [
-        { id: "j_bad", kind: "event", text: "Nobody knows.", provenance: "observed", actorIds: ["ghost"], importance: 2 },
-        { id: "j_repeat", kind: "event", text: "First repeated id.", provenance: "observed", actorIds: [], importance: 2 },
-        { id: "j_repeat", kind: "event", text: "Second repeated id.", provenance: "observed", actorIds: [], importance: 2 },
+        { id: "j_bad", kind: "event", text: "Nobody knows.", provenance: "observed", actorIds: ["ghost"], locationResolution: "unknown", importance: 2 },
+        { id: "j_repeat", kind: "event", text: "First repeated id.", provenance: "observed", actorIds: [], locationResolution: "unknown", importance: 2 },
+        { id: "j_repeat", kind: "event", text: "Second repeated id.", provenance: "observed", actorIds: [], locationResolution: "unknown", importance: 2 },
       ],
     });
     expect(result.ledger.journal).toHaveLength(2);
@@ -415,7 +473,7 @@ describe("parseCampaignLedgerPatch", () => {
       locations: [{ id: "loc_tavern", label: "Tavern" }],
       playerLocationId: "loc_tavern",
       inventory: [{ op: "move", itemId: "item_key", to: { type: "character", characterId: "mara" } }],
-      journal: [{ id: "j1", kind: "joke", text: "The spoon joke.", provenance: "observed", importance: 4, witnessIds: ["mara"] }],
+      journal: [{ id: "j1", kind: "joke", text: "The spoon joke.", provenance: "observed", importance: 4, witnessIds: ["mara"], locationResolution: "final-scene" }],
     })).toMatchObject({
       characters: [{ id: "mara", presence: "present" }],
       inventory: [{ op: "move", to: { type: "character", characterId: "mara" } }],
@@ -426,6 +484,7 @@ describe("parseCampaignLedgerPatch", () => {
   it("rejects malformed operation types rather than guessing", () => {
     expect(() => parseCampaignLedgerPatch({ inventory: [{ op: "teleport", itemId: "item_key" }] })).toThrow("Invalid inventory operation");
     expect(() => parseCampaignLedgerPatch({ journal: [{ id: "j", kind: "event", text: "x", provenance: "observed" }] })).toThrow("importance");
+    expect(() => parseCampaignLedgerPatch({ journal: [{ id: "j", kind: "event", text: "x", provenance: "observed", importance: 2 }] })).toThrow("locationResolution");
   });
 });
 

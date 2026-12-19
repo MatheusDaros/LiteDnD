@@ -723,7 +723,7 @@ const ledgerPatchJsonSchema = {
       type: "array",
       items: {
         type: "object",
-        required: ["id", "kind", "text", "provenance", "importance"],
+        required: ["id", "kind", "text", "provenance", "importance", "locationResolution"],
         properties: {
           id: stringSchema,
           kind: stringSchema,
@@ -733,6 +733,7 @@ const ledgerPatchJsonSchema = {
           witnessIds: stringArraySchema,
           informedIds: stringArraySchema,
           locationId: stringSchema,
+          locationResolution: stringSchema,
           importance: { type: "number" },
           tags: stringArraySchema,
           aboutEntryIds: stringArraySchema,

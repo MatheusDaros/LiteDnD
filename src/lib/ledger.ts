@@ -8,6 +8,7 @@ import {
 } from "./types";
 
 export type PresencePatch = "present" | "absent" | "unknown";
+export type JournalLocationResolution = "exact" | "final-scene" | "unknown";
 
 export interface KnowledgePatch {
   text: string;
@@ -57,6 +58,8 @@ export interface JournalEntryPatch {
   witnessIds?: string[];
   informedIds?: string[];
   locationId?: string;
+  /** Declares whether locationId is exact, the event belongs to the final scene, or its location is genuinely unknown. */
+  locationResolution?: JournalLocationResolution;
   importance: number;
   tags?: string[];
   aboutEntryIds?: string[];
@@ -88,6 +91,7 @@ export interface ApplyLedgerPatchResult {
 
 const journalKinds = new Set<JournalKind>(["event", "dialogue", "joke", "promise", "secret", "inventory", "location", "relationship", "lore"]);
 const provenances = new Set<LedgerProvenance>(["observed", "testimony", "rumor", "world"]);
+const locationResolutions = new Set<JournalLocationResolution>(["exact", "final-scene", "unknown"]);
 
 function clean(value: string | undefined): string {
   return value?.trim().replace(/\s+/g, " ") ?? "";
@@ -171,25 +175,32 @@ function witnessConflicts(
   initial: CharacterFacts | undefined,
   final: CharacterFacts | undefined,
   locationId: string | undefined,
+  locationResolution: JournalLocationResolution,
   initialPlayerLocationId: string | undefined,
   finalPlayerLocationId: string | undefined,
   provenance: LedgerProvenance,
   pathLocationIds: readonly string[] = [],
 ): boolean {
+  const playerWitness = Boolean(initial?.isPlayer || final?.isPlayer);
+  if (locationResolution === "unknown") {
+    return provenance === "world" ? false : !playerWitness;
+  }
+  if (locationResolution === "final-scene") {
+    if (provenance === "world" || playerWitness) return false;
+    if (final?.presentInScene === false) return true;
+    if (final?.presentInScene === true) return false;
+    const finalEstablished = establishedLocation(final, finalPlayerLocationId);
+    if (finalPlayerLocationId) return finalEstablished !== finalPlayerLocationId;
+    return true;
+  }
+
   const initialEstablished = establishedLocation(initial, initialPlayerLocationId);
   const finalEstablished = establishedLocation(final, finalPlayerLocationId);
-  const locationStationary = Boolean(initial) && initialEstablished === finalEstablished;
   const explicitPath = uniqueStrings(pathLocationIds);
   const eventLocationId = locationId;
-  if (eventLocationId) {
-    const possibleLocations = new Set([initialEstablished, finalEstablished, ...explicitPath].filter((value): value is string => Boolean(value)));
-    if (explicitPath.length && !possibleLocations.has(eventLocationId)) return true;
-    if (!explicitPath.length && locationStationary && initialEstablished && initialEstablished !== eventLocationId) return true;
-  }
-  if (provenance === "world") return false;
-  const absentThroughout = initial?.presentInScene === false && final?.presentInScene === false && explicitPath.length === 0;
-  const currentSceneEvent = !locationId || (finalPlayerLocationId && locationId === finalPlayerLocationId);
-  return absentThroughout && Boolean(currentSceneEvent);
+  if (!eventLocationId) return true;
+  const possibleLocations = new Set([initialEstablished, finalEstablished, ...explicitPath].filter((value): value is string => Boolean(value)));
+  return possibleLocations.size > 0 && !possibleLocations.has(eventLocationId);
 }
 
 export function applyLedgerPatch(
@@ -492,6 +503,23 @@ export function applyLedgerPatch(
       reject("Journal importance must be an integer from 1 to 5.");
       continue;
     }
+    const locationResolution = entryPatch.locationResolution ?? (entryPatch.locationId ? "exact" as const : undefined);
+    if (!locationResolution || !locationResolutions.has(locationResolution)) {
+      reject("Journal entries must declare exact, final-scene, or unknown location resolution.");
+      continue;
+    }
+    if (locationResolution === "exact" && !entryPatch.locationId) {
+      reject("An exact journal memory requires locationId.");
+      continue;
+    }
+    if (locationResolution === "unknown" && entryPatch.locationId) {
+      reject("An unknown-location journal memory cannot carry locationId.");
+      continue;
+    }
+    if (locationResolution === "final-scene" && entryPatch.locationId && entryPatch.locationId !== ledger.playerLocationId) {
+      reject("A final-scene journal memory contradicts the final player location.");
+      continue;
+    }
     const actorIds = uniqueStrings(entryPatch.actorIds);
     const witnessIds = uniqueStrings(entryPatch.witnessIds);
     const informedIds = uniqueStrings(entryPatch.informedIds).filter((characterId) => !witnessIds.includes(characterId));
@@ -503,7 +531,7 @@ export function applyLedgerPatch(
       reject(`Unknown character reference: ${invalidCharacter}.`);
       continue;
     }
-    if (entryPatch.locationId && !locationIds().has(entryPatch.locationId)) {
+    if ((locationResolution === "exact" || locationResolution === "final-scene") && entryPatch.locationId && !locationIds().has(entryPatch.locationId)) {
       reject("Journal location does not exist.");
       continue;
     }
@@ -521,10 +549,11 @@ export function applyLedgerPatch(
       while (ledger.journal.some((entry) => entry.id === `${id}_${suffix}`)) suffix += 1;
       storedId = `${id}_${suffix}`;
     }
-    const inaccessibleParticipant = [...actorIds, ...witnessIds].find((characterId) => witnessConflicts(
+    const inaccessibleParticipant = [...actorIds, ...witnessIds, ...informedIds].find((characterId) => witnessConflicts(
       initialCharacterFacts.find(({ id: other }) => other === characterId),
       characterFacts.find(({ id: other }) => other === characterId),
       entryPatch.locationId,
+      locationResolution,
       initialPlayerLocationId,
       ledger.playerLocationId,
       entryPatch.provenance,
@@ -547,7 +576,8 @@ export function applyLedgerPatch(
       actorIds,
       witnessIds,
       informedIds,
-      ...(entryPatch.locationId ? { locationId: entryPatch.locationId } : {}),
+      ...(locationResolution === "exact" && entryPatch.locationId ? { locationId: entryPatch.locationId } :
+        locationResolution === "final-scene" && ledger.playerLocationId ? { locationId: ledger.playerLocationId } : {}),
       importance: entryPatch.importance,
       tags: uniqueStrings(entryPatch.tags).map((tag) => tag.toLowerCase()),
       aboutEntryIds,
@@ -743,8 +773,12 @@ export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
       const text = optionalString(journal.text, `journal.${index}.text`);
       const provenance = optionalString(journal.provenance, `journal.${index}.provenance`);
       const importance = optionalNumber(journal.importance, `journal.${index}.importance`);
+      const locationResolution = optionalString(journal.locationResolution, `journal.${index}.locationResolution`);
       if (!id || !kind || !journalKinds.has(kind as JournalKind) || !text || !provenance || !provenances.has(provenance as LedgerProvenance) || importance === undefined) {
         throw new Error("Journal entries require id, kind, text, provenance, and importance.");
+      }
+      if (!locationResolution || !locationResolutions.has(locationResolution as JournalLocationResolution)) {
+        throw new Error("Journal entries require a valid locationResolution.");
       }
       return {
         id,
@@ -756,6 +790,7 @@ export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
         witnessIds: optionalStringArray(journal.witnessIds, `journal.${index}.witnessIds`),
         informedIds: optionalStringArray(journal.informedIds, `journal.${index}.informedIds`),
         locationId: optionalString(journal.locationId, `journal.${index}.locationId`),
+        locationResolution: locationResolution as JournalLocationResolution,
         tags: optionalStringArray(journal.tags, `journal.${index}.tags`),
         aboutEntryIds: optionalStringArray(journal.aboutEntryIds, `journal.${index}.aboutEntryIds`),
         supersedes: optionalStringArray(journal.supersedes, `journal.${index}.supersedes`),

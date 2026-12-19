@@ -77,6 +77,12 @@ describe("parseDialogue", () => {
     ]);
   });
 
+  it("keeps nested tagged speech inside the outer quote without exposing metadata", () => {
+    expect(parseDialogue('<speech speaker="Narrator">“He repeats <speech speaker="Mr. Sato">"Run now!" before running.”', match)).toEqual([
+      { kind: "dialogue", quote: 'He repeats "Run now!" before running.', speakerId: undefined, speaker: "Narrator" },
+    ]);
+  });
+
   it("does not attribute relational speaker descriptions to the named character", () => {
     const mystery = createCharacterMatcher([{ id: "mara", name: "Mara Vale" }]);
     expect(parseDialogue('<speech speaker="Mara Vale’s brother">"She is not here."', mystery)).toEqual([

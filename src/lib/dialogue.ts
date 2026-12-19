@@ -105,7 +105,7 @@ function taggedQuoteMatches(paragraph: string, blanked: string, tags: SpeechTag[
     const close = blanked.indexOf(closer, start + 1);
     if (close === -1 || close - start - 1 > 1200) continue;
     claimed.add(start);
-    const text = paragraph.slice(start + 1, close).trim();
+    const text = stripDialogueMarkup(paragraph.slice(start + 1, close)).trim();
     const end = close + 1;
     quotes.push({
       start, end, text, tagged: true,
@@ -122,7 +122,10 @@ function taggedQuoteMatches(paragraph: string, blanked: string, tags: SpeechTag[
     if (last && range.start <= last.end) last.end = Math.max(last.end, range.end);
     else merged.push({ ...range });
   }
-  return { quotes, masked, ranges: merged };
+  const outermost = quotes.filter((quote) => !quotes.some((other) => other !== quote
+    && other.start <= quote.start && other.end >= quote.end
+    && (other.start !== quote.start || other.end !== quote.end)));
+  return { quotes: outermost, masked, ranges: merged };
 }
 
 export function parseDialogue(paragraph: string, match: Matcher): DialoguePiece[] {
@@ -136,7 +139,7 @@ export function parseDialogue(paragraph: string, match: Matcher): DialoguePiece[
       untagged.push({
         start: from + quote.index,
         end: from + quote.index + quote[0].length,
-        text: (quote[1] ?? quote[2]).trim(),
+        text: stripDialogueMarkup(quote[1] ?? quote[2]).trim(),
         tagged: false,
       });
     }

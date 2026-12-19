@@ -178,14 +178,13 @@ function witnessConflicts(
 ): boolean {
   const initialEstablished = establishedLocation(initial, initialPlayerLocationId);
   const finalEstablished = establishedLocation(final, finalPlayerLocationId);
-  const stationary = Boolean(initial)
-    && initialEstablished === finalEstablished
-    && initial?.presentInScene === final?.presentInScene;
+  const locationStationary = Boolean(initial) && initialEstablished === finalEstablished;
   const explicitPath = uniqueStrings(pathLocationIds);
-  if (locationId) {
+  const eventLocationId = locationId ?? (provenance === "world" ? undefined : finalPlayerLocationId);
+  if (eventLocationId) {
     const possibleLocations = new Set([initialEstablished, finalEstablished, ...explicitPath].filter((value): value is string => Boolean(value)));
-    if (explicitPath.length && !possibleLocations.has(locationId)) return true;
-    if (!explicitPath.length && stationary && initialEstablished && initialEstablished !== locationId) return true;
+    if (explicitPath.length && !possibleLocations.has(eventLocationId)) return true;
+    if (!explicitPath.length && locationStationary && initialEstablished && initialEstablished !== eventLocationId) return true;
   }
   if (provenance === "world") return false;
   const absentThroughout = initial?.presentInScene === false && final?.presentInScene === false && explicitPath.length === 0;

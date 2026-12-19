@@ -272,6 +272,33 @@ describe("journal provenance and validation", () => {
     expect(result.ledger.journal.some(({ id }) => id === "j_off_path")).toBe(false);
   });
 
+
+
+  it("rejects a stationary witness after a player scene change clears presence", () => {
+    const result = apply({
+      locations: [{ id: "loc_dock", label: "Dock" }],
+      playerLocationId: "loc_dock",
+      journal: [{
+        id: "j_dock_password", kind: "dialogue", text: "Rook whispers the password at the dock.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationId: "loc_dock", importance: 4,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_dock_password")).toBe(false);
+  });
+
+  it("treats an omitted observed-event location as the new player scene", () => {
+    const presentMara = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: true, locationId: "loc_tavern" } : character);
+    const result = apply({
+      locations: [{ id: "loc_dock", label: "Dock" }],
+      playerLocationId: "loc_dock",
+      journal: [{
+        id: "j_unlocated_scene_password", kind: "dialogue", text: "Rook whispers the password in the new scene.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], importance: 4,
+      }],
+    }, presentMara);
+    expect(result.ledger.journal.some(({ id }) => id === "j_unlocated_scene_password")).toBe(false);
+  });
+
   it("accepts an off-screen world action even when its actor is absent from the player scene", () => {
     const result = apply({
       journal: [{

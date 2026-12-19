@@ -227,11 +227,13 @@ function witnessConflicts(
   if (locationResolution === "final-scene") {
     if (playerParticipant) return false;
     const effectiveFinalOverlap = overlapAtLocation(locationSceneOverlaps, finalPlayerLocationId) ?? finalSceneOverlap;
-    if (directPerception && effectiveFinalOverlap === "none") return true;
+    if (effectiveFinalOverlap === "none") return true;
     const positiveFinalOverlap = effectiveFinalOverlap === "partial" || effectiveFinalOverlap === "throughout" ||
       (playerSceneStable && (playerSceneOverlap === "partial" || playerSceneOverlap === "throughout"));
     if (positiveFinalOverlap) return false;
     if (!directPerception) {
+      const overlap = overlapWithPlayerScene(initial, final, playerSceneOverlap, explicitPath, finalPlayerLocationId);
+      if (overlap === "none") return true;
       if (final?.presentInScene === true) return false;
       if (finalPlayerLocationId && finalEstablished === finalPlayerLocationId) return false;
       if (playerSceneStable && finalPlayerLocationId) {
@@ -252,8 +254,8 @@ function witnessConflicts(
   const eventLocationId = locationId;
   if (!eventLocationId) return true;
   const locationOverlap = overlapAtLocation(locationSceneOverlaps, eventLocationId);
-  if (!playerParticipant && eventIncludesPlayer && (locationOverlap === "partial" || locationOverlap === "throughout")) return false;
-  if (!playerParticipant && eventIncludesPlayer && directPerception) {
+  if (!playerParticipant && eventIncludesPlayer) {
+    if (locationOverlap === "partial" || locationOverlap === "throughout") return false;
     if (locationOverlap === "none") return true;
     const overlap = overlapWithPlayerScene(initial, final, playerSceneOverlap, explicitPath, eventLocationId);
     if (overlap === "none") return true;

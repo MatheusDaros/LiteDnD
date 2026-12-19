@@ -625,13 +625,27 @@ describe("journal provenance and validation", () => {
   it("does not drop a stable-scene event when an unaware actor acts before departing", () => {
     const presentMara = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: true, locationId: "loc_tavern" } : character);
     const result = apply({
-      characters: [{ id: "mara", locationId: "loc_market", presence: "absent", pathLocationIds: ["loc_tavern", "loc_market"], playerSceneOverlap: "none", finalSceneOverlap: "none" }],
+      characters: [{ id: "mara", locationId: "loc_market", presence: "absent", pathLocationIds: ["loc_tavern", "loc_market"], playerSceneOverlap: "partial", finalSceneOverlap: "partial" }],
       journal: [{
         id: "j_departing_blindfolded_action", kind: "event", text: "Blindfolded Mara knocks over the lantern before leaving.", provenance: "observed",
         actorIds: ["mara"], witnessIds: ["pc"], locationResolution: "final-scene", importance: 3,
       }],
     }, presentMara);
     expect(result.ledger.journal.some(({ id }) => id === "j_departing_blindfolded_action")).toBe(true);
+  });
+
+
+
+  it("rejects actors explicitly marked as having no physical scene opportunity", () => {
+    const presentMara = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: false, locationId: "loc_tavern" } : character);
+    const result = apply({
+      characters: [{ id: "mara", playerSceneOverlap: "none", finalSceneOverlap: "none" }],
+      journal: [{
+        id: "j_impossible_unaware_action", kind: "event", text: "Mara knocks over the tavern lantern.", provenance: "observed",
+        actorIds: ["mara"], witnessIds: ["pc"], locationResolution: "final-scene", importance: 3,
+      }],
+    }, presentMara);
+    expect(result.ledger.journal.some(({ id }) => id === "j_impossible_unaware_action")).toBe(false);
   });
 
   it("accepts final-scene perception from an adjacent but distinct established location", () => {

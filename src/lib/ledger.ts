@@ -204,9 +204,7 @@ function witnessConflicts(
   const eventLocationId = locationId;
   if (!eventLocationId) return true;
   const possibleLocations = new Set([initialEstablished, finalEstablished, ...explicitPath].filter((value): value is string => Boolean(value)));
-  if (possibleLocations.size > 0 && !possibleLocations.has(eventLocationId)) return true;
-  return eventLocationId === finalPlayerLocationId &&
-    initial?.presentInScene === false && final?.presentInScene === false && explicitPath.length === 0;
+  return possibleLocations.size > 0 && !possibleLocations.has(eventLocationId);
 }
 
 export function applyLedgerPatch(

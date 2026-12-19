@@ -314,15 +314,21 @@ describe("journal provenance and validation", () => {
 
 
 
-  it("rejects an exact current-scene audience member who is explicitly out of earshot throughout", () => {
-    const outOfEarshot = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: false, locationId: "loc_tavern" } : character);
+  it("accepts an exact off-screen memory at the player destination when a stationary NPC was already there", () => {
+    const dockWitnesses = [
+      ...characters(),
+      { id: "harbormaster", name: "Harbormaster", knownFacts: [], ignorantOf: [], presentInScene: false, locationId: "loc_dock" },
+    ];
     const result = apply({
+      locations: [{ id: "loc_dock", label: "Dock" }],
+      playerLocationId: "loc_dock",
+      characters: [{ id: "pc", pathLocationIds: ["loc_tavern", "loc_dock"] }],
       journal: [{
-        id: "j_private_exact", kind: "dialogue", text: "Rook whispers the password.", provenance: "observed",
-        actorIds: ["pc", "mara"], witnessIds: ["mara"], locationId: "loc_tavern", locationResolution: "exact", importance: 4,
+        id: "j_before_arrival", kind: "event", text: "The harbormaster sees a crate fall before Rook arrives.", provenance: "world",
+        actorIds: [], witnessIds: ["harbormaster"], locationId: "loc_dock", locationResolution: "exact", importance: 3,
       }],
-    }, outOfEarshot);
-    expect(result.ledger.journal.some(({ id }) => id === "j_private_exact")).toBe(false);
+    }, dockWitnesses);
+    expect(result.ledger.journal.some(({ id }) => id === "j_before_arrival")).toBe(true);
   });
 
   it("accepts a final-scene witness who heard the scene before departing", () => {

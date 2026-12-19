@@ -606,6 +606,22 @@ describe("journal provenance and validation", () => {
     expect(result.ledger.journal.some(({ id }) => id === "j_roundtrip_return_secret")).toBe(false);
   });
 
+
+
+  it("does not treat location-only round-trip overlap as final-scene evidence", () => {
+    const result = apply({
+      characters: [
+        { id: "pc", pathLocationIds: ["loc_tavern", "loc_market", "loc_tavern"] },
+        { id: "mara", sceneOverlaps: [{ locationId: "loc_tavern", overlap: "partial" }] },
+      ],
+      journal: [{
+        id: "j_roundtrip_ambiguous_secret", kind: "secret", text: "After returning to the tavern, Rook whispers the password.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationResolution: "final-scene", importance: 4,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_roundtrip_ambiguous_secret")).toBe(false);
+  });
+
   it("accepts a round-trip final-scene witness when extraction explicitly marks final overlap", () => {
     const result = apply({
       characters: [

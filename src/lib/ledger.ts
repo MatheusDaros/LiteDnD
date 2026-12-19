@@ -226,7 +226,7 @@ function witnessConflicts(
   const explicitPath = uniqueStrings(pathLocationIds);
   if (locationResolution === "final-scene") {
     if (playerParticipant) return false;
-    const effectiveFinalOverlap = finalSceneOverlap ?? overlapAtLocation(locationSceneOverlaps, finalPlayerLocationId);
+    const effectiveFinalOverlap = finalSceneOverlap;
     if (effectiveFinalOverlap === "none") return true;
     const positiveFinalOverlap = effectiveFinalOverlap === "partial" || effectiveFinalOverlap === "throughout" ||
       (playerSceneStable && (playerSceneOverlap === "partial" || playerSceneOverlap === "throughout"));

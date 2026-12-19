@@ -56,6 +56,12 @@ describe("browser storage", () => {
     vi.stubGlobal("indexedDB", undefined);
   });
 
+  it("does not create deletion state when an untouched empty key is saved", () => {
+    saveApiKey(null);
+
+    expect(loadApiKeyState()).toBeNull();
+  });
+
   it("round-trips and clears keys and active session IDs", () => {
     expect(loadApiKey()).toBeNull();
     expect(loadActiveSessionId()).toBeNull();

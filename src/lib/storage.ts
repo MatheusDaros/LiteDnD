@@ -46,8 +46,11 @@ export function loadApiKeyState(): StoredApiKeyState | null {
 }
 
 export function saveApiKey(apiKey: string | null, updatedAt?: string): void {
-  const unchanged = read(keys.apiKey) === apiKey;
-  const nextUpdatedAt = updatedAt ?? (unchanged ? read(keys.apiKeyUpdatedAt) : null) ?? new Date().toISOString();
+  const previous = read(keys.apiKey);
+  const previousUpdatedAt = read(keys.apiKeyUpdatedAt);
+  if (apiKey === null && previous === null && updatedAt === undefined && previousUpdatedAt === null) return;
+  const unchanged = previous === apiKey;
+  const nextUpdatedAt = updatedAt ?? (unchanged ? previousUpdatedAt : null) ?? new Date().toISOString();
   write(keys.apiKey, apiKey);
   write(keys.apiKeyUpdatedAt, nextUpdatedAt);
 }

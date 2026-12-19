@@ -74,6 +74,26 @@ describe("synchronizeDrive", () => {
     expect(uploaded.syncedApiKey?.value).toBe("local-synced-key");
   });
 
+  it("preserves the legacy encrypted vault when campaigns sync before plaintext migration", async () => {
+    const localGame = session("shared", "2026-12-17T11:00:00.000Z");
+    const remoteGame = session("shared", "2026-12-17T10:00:00.000Z");
+    const keyVault = { format: "litednd-key-vault", version: 1, updatedAt: "2026-12-17T09:30:00.000Z" };
+    const remoteBackup = { ...backup(remoteGame), keyVault };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ files: [{ id: "file-a", name: "litednd-backup-device-a.json" }] }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(remoteBackup), { status: 200 }))
+      .mockResolvedValueOnce(uploadResponses("litednd-backup-device.json")[0])
+      .mockResolvedValueOnce(uploadResponses("litednd-backup-device.json")[1]);
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await synchronizeDrive("token", state, [localGame]);
+
+    expect(result.hasLegacyKeyVault).toBe(true);
+    expect(result.backup.keyVault).toEqual(keyVault);
+    const uploaded = JSON.parse(await ((fetchMock.mock.calls[3] as [string, RequestInit])[1].body as Blob).text()) as { keyVault?: unknown };
+    expect(uploaded.keyVault).toEqual(keyVault);
+  });
+
   it("merges campaigns from every per-device backup instead of only the newest file", async () => {
     const localGame = session("local", "2026-12-17T10:00:00.000Z");
     const firstRemote = session("first-remote", "2026-12-17T10:30:00.000Z");

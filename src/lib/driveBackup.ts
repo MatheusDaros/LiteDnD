@@ -36,6 +36,7 @@ export interface DriveBackup {
   sessions: SessionBackup[];
   tombstones: Record<string, string>;
   syncedApiKey?: SyncedApiKey;
+  keyVault?: Record<string, unknown>;
 }
 
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -72,7 +73,8 @@ export function validDriveBackup(value: unknown): value is DriveBackup {
     text(value.exportedAt) && text(value.deviceId) &&
     typeof value.revision === "number" && Number.isSafeInteger(value.revision) && value.revision >= 0 &&
     Object.values(value.tombstones).every(text) &&
-    (value.syncedApiKey === undefined || validSyncedApiKey(value.syncedApiKey));
+    (value.syncedApiKey === undefined || validSyncedApiKey(value.syncedApiKey)) &&
+    (value.keyVault === undefined || record(value.keyVault));
 }
 
 export function parseDriveBackupDetails(jsonText: string): { backup: DriveBackup; hasLegacyKeyVault: boolean } {
@@ -90,6 +92,7 @@ export function parseDriveBackupDetails(jsonText: string): { backup: DriveBackup
       sessions: value.sessions,
       tombstones: { ...value.tombstones },
       ...(value.syncedApiKey ? { syncedApiKey: { ...value.syncedApiKey } } : {}),
+      ...(record(value.keyVault) ? { keyVault: value.keyVault } : {}),
     },
     hasLegacyKeyVault,
   };
@@ -150,10 +153,12 @@ export function sameDriveBackupContent(first: DriveBackup, second: DriveBackup):
     sessions: first.sessions,
     tombstones: first.tombstones,
     syncedApiKey: first.syncedApiKey,
+    keyVault: first.keyVault,
   })) === JSON.stringify(canonicalValue({
     sessions: second.sessions,
     tombstones: second.tombstones,
     syncedApiKey: second.syncedApiKey,
+    keyVault: second.keyVault,
   }));
 }
 
@@ -165,6 +170,19 @@ export function mergeSyncedApiKeys(first: SyncedApiKey | undefined, second: Sync
   if (first.value === null) return first;
   if (second.value === null) return second;
   return first.value >= second.value ? first : second;
+}
+
+function legacyKeyVaultUpdatedAt(value: Record<string, unknown> | undefined): string {
+  return value && text(value.updatedAt) ? value.updatedAt : "";
+}
+
+function mergeLegacyKeyVaults(
+  first: Record<string, unknown> | undefined,
+  second: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  if (!first) return second;
+  if (!second) return first;
+  return legacyKeyVaultUpdatedAt(second) > legacyKeyVaultUpdatedAt(first) ? second : first;
 }
 
 export function mergeRemoteDriveBackups(backups: readonly DriveBackup[]): DriveBackup | null {
@@ -183,6 +201,7 @@ export function mergeDriveBackups(local: DriveBackup, remote: DriveBackup | null
   }
   const sessions = [...merged.values()].filter(({ session }) => !deleted(tombstones, session));
   const syncedApiKey = mergeSyncedApiKeys(local.syncedApiKey, remote?.syncedApiKey);
+  const keyVault = syncedApiKey ? undefined : mergeLegacyKeyVaults(local.keyVault, remote?.keyVault);
   return {
     format: backupFormat,
     version: backupVersion,
@@ -192,6 +211,7 @@ export function mergeDriveBackups(local: DriveBackup, remote: DriveBackup | null
     sessions,
     tombstones,
     ...(syncedApiKey ? { syncedApiKey } : {}),
+    ...(keyVault ? { keyVault } : {}),
   };
 }
 

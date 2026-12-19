@@ -226,7 +226,7 @@ function witnessConflicts(
   const explicitPath = uniqueStrings(pathLocationIds);
   if (locationResolution === "final-scene") {
     if (playerParticipant) return false;
-    const effectiveFinalOverlap = overlapAtLocation(locationSceneOverlaps, finalPlayerLocationId) ?? finalSceneOverlap;
+    const effectiveFinalOverlap = finalSceneOverlap ?? overlapAtLocation(locationSceneOverlaps, finalPlayerLocationId);
     if (effectiveFinalOverlap === "none") return true;
     const positiveFinalOverlap = effectiveFinalOverlap === "partial" || effectiveFinalOverlap === "throughout" ||
       (playerSceneStable && (playerSceneOverlap === "partial" || playerSceneOverlap === "throughout"));
@@ -432,7 +432,7 @@ export function applyLedgerPatch(
     });
     if (characterPatch.clearVisualAnchor) delete target.visualAnchor;
     else if (characterPatch.visualAnchor !== undefined && clean(characterPatch.visualAnchor)) target.visualAnchor = clean(characterPatch.visualAnchor);
-    const characterLocationChanged = characterPatch.clearLocation ? target.locationId !== undefined :
+    const characterLocationChanged = redundantPlayerLocation ? false : characterPatch.clearLocation ? target.locationId !== undefined :
       characterPatch.locationId !== undefined && target.locationId !== clean(characterPatch.locationId);
     if (characterPatch.clearLocation) delete target.locationId;
     else if (characterPatch.locationId) target.locationId = clean(characterPatch.locationId);

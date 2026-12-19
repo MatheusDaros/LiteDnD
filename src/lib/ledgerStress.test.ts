@@ -32,6 +32,14 @@ describe("ledger retrieval stress scenarios", () => {
     expect(prompt).not.toContain("stored crate 79");
   });
 
+
+
+  it("includes stored items at a named travel destination in extraction state", () => {
+    const session = stressSession(240, 48, 60);
+    const prompt = buildLedgerExtractionPrompt(session, "You arrive at the market.", "I go to the market to reclaim my belongings.");
+    expect(prompt).toContain("stored crate 79");
+  });
+
   it("retrieves an old joke through search tags when the player paraphrases it", () => {
     const session = stressSession(240, 48, 60);
     const retrieved = retrieveRelevantJournal(session, "I ask Mara about our old utensil joke.", 12);

@@ -590,6 +590,22 @@ describe("journal provenance and validation", () => {
     expect(result.rejected.some(({ reason }) => reason.includes("not accessible"))).toBe(true);
   });
 
+
+
+  it("does not let first-visit overlap override final-scene exclusion on a round trip", () => {
+    const result = apply({
+      characters: [
+        { id: "pc", pathLocationIds: ["loc_tavern", "loc_market", "loc_tavern"] },
+        { id: "mara", sceneOverlaps: [{ locationId: "loc_tavern", overlap: "partial" }], finalSceneOverlap: "none" },
+      ],
+      journal: [{
+        id: "j_roundtrip_return_secret", kind: "secret", text: "After returning to the tavern, Rook whispers the password.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationResolution: "final-scene", importance: 4,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_roundtrip_return_secret")).toBe(false);
+  });
+
   it("accepts a round-trip final-scene witness when extraction explicitly marks final overlap", () => {
     const result = apply({
       characters: [
@@ -769,6 +785,7 @@ describe("journal provenance and validation", () => {
     });
     expect(result.rejected).toEqual([]);
     expect(result.ledger.playerLocationId).toBe("loc_dock");
+    expect(result.characterFacts.find(({ id }) => id === "pc")?.presentInScene).toBe(true);
   });
 
   it("rejects contradictory or missing location-specific overlap state", () => {

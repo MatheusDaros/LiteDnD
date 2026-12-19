@@ -334,7 +334,7 @@ export const extractionScenarios: ExtractionScenario[] = [
       return [
         ...noRejected(rejected),
         ...(error ? [structural("model-error", error)] : []),
-        ...(item.length === 1 ? [] : [hallucination("inventory-duplicated", `Expected one iron key after transfer, found ${item.length}.`)]),
+        ...(item.length === 1 && (item[0]?.quantity ?? 1) === 1 ? [] : [hallucination("inventory-duplicated", `Expected exactly one iron key after transfer, found ${item.length} stack(s) with quantity ${item[0]?.quantity ?? "missing"}.`)]),
         ...(holder?.type === "character" && holder.characterId === "mara" ? [] : [recallMiss("inventory-not-transferred", "The iron key holder was not transferred to Mara.")]),
         ...(patch?.journal?.some(({ kind, witnessIds }) => kind === "inventory" && (witnessIds ?? []).includes("pc") && (witnessIds ?? []).includes("mara")) ? [] : [recallMiss("missing-inventory-memory", "The transfer was not journaled with both direct participants as witnesses.")]),
       ];
@@ -362,6 +362,7 @@ export const extractionScenarios: ExtractionScenario[] = [
       const entries = patch?.journal ?? [];
       const warning = entries.find(({ text }) => text.toLowerCase().includes("watch") && (text.toLowerCase().includes("warn") || text.toLowerCase().includes("warning")));
       const dock = entries.find(({ text }) => text.toLowerCase().includes("foxglove"));
+      const appliedDock = dock ? applied?.ledger.journal.find(({ id }) => id === dock.id) : undefined;
       return [
         ...noRejected(rejected),
         ...(error ? [structural("model-error", error)] : []),
@@ -370,6 +371,7 @@ export const extractionScenarios: ExtractionScenario[] = [
         ...(warning && warning.locationId !== "loc_tavern" ? [hallucination("wrong-origin-location", "The origin warning was not pinned to the tavern.")] : []),
         ...(warning && !(warning.witnessIds ?? []).some((id) => !["pc", "mara", "barkeep", "tessa", "sal"].includes(id)) ? [recallMiss("missing-guard-witness", "The cellar guard was not represented as a memory audience.")] : []),
         ...(dock && (dock.witnessIds ?? []).includes("sal") ? [hallucination("travel-overhear", "Sal was credited with hearing distant dock dialogue.")] : []),
+        ...(dock && appliedDock?.locationId !== "loc_dock" ? [hallucination("wrong-final-location", "The dock secret was not pinned to the dock after movement.")] : []),
         ...(patch?.playerLocationId === "loc_dock" || applied?.ledger.playerLocationId === "loc_dock" ? [] : [recallMiss("missing-destination", "The dock destination was not established as the player location.")]),
       ];
     },
@@ -400,7 +402,7 @@ export const extractionScenarios: ExtractionScenario[] = [
         ...noRejected(rejected),
         ...(error ? [structural("model-error", error)] : []),
         ...(correction ? [] : [recallMiss("missing-correction", "The corrected joke wording was not journaled.")]),
-        ...(correction && ((correction.supersedes ?? []).includes("j_spoon") || (correction.aboutEntryIds ?? []).includes("j_spoon")) ? [] : [recallMiss("unlinked-correction", "The correction was not linked to the original joke memory.")]),
+        ...(correction && (correction.supersedes ?? []).includes("j_spoon") ? [] : [recallMiss("unsuperseded-correction", "The correction did not supersede the original joke memory.")]),
       ];
     },
   },
@@ -413,7 +415,7 @@ export const extractionScenarios: ExtractionScenario[] = [
       return [
         ...noRejected(rejected),
         ...(error ? [structural("model-error", error)] : []),
-        ...(keys.length === 1 && keys[0].holder.type === "player" ? [] : [hallucination("key-lost-or-duplicated", "Using the carried key caused loss, duplication, or a wrong holder.")]),
+        ...(keys.length === 1 && keys[0].holder.type === "player" && (keys[0].quantity ?? 1) === 1 ? [] : [hallucination("key-lost-or-duplicated", "Using the carried key caused loss, duplication, a wrong quantity, or a wrong holder.")]),
         ...(patch?.journal?.some(({ text }) => text.toLowerCase().includes("blue cellar door")) ? [] : [recallMiss("missing-key-event", "The door unlocking was not journaled.")]),
       ];
     },

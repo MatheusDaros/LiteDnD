@@ -28,9 +28,9 @@ function stableHash(value: string): number {
   return hash;
 }
 
-export function voiceForSpeaker(speaker: string, playerName?: string, playerGender?: CharacterGender): string {
+export function voiceForSpeaker(speaker: string, playerName?: string, playerGender?: CharacterGender, narratorVoice = "Charon"): string {
   const key = speakerKey(speaker);
-  if (key === speakerKey(NARRATOR_SPEAKER)) return "Charon";
+  if (key === speakerKey(NARRATOR_SPEAKER)) return narratorVoice;
   const playerKey = playerName?.trim() ? speakerKey(playerName) : "";
   const playerFirstName = playerKey.split(/\s+/)[0];
   if (playerKey && (key === playerKey || (playerKey.includes(" ") && key === playerFirstName))) {

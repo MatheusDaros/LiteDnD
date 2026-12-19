@@ -4,6 +4,9 @@ import { ownedAudioIds } from "./sessionAudio";
 
 const legacyHydrogenModels = new Set(["gemini-4-hydrogen"]);
 const unsupportedPreviewTtsModels = new Set(["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"]);
+const modelKeys = ["narrationModel", "mechanicsModel", "decisionModel", "imageModel", "ttsModel", "sttModel", "musicModel"] as const;
+const thinkingKeys = ["narrationThinking", "mechanicsThinking"] as const;
+const thinkingPreferences = new Set(["auto", "low", "medium", "high"]);
 
 function migrateModelId(model: string): string {
   const id = model.trim().replace(/^models\//, "");
@@ -45,13 +48,26 @@ export function loadModelConfig(): ModelConfig {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("Invalid saved model configuration");
   }
-  for (const key of Object.keys(models) as (keyof ModelConfig)[]) {
+  for (const key of modelKeys) {
     if (!Object.hasOwn(value, key)) continue;
     const model: unknown = (value as Record<string, unknown>)[key];
     if (typeof model !== "string" || !model.trim()) {
       throw new Error("Invalid saved model configuration");
     }
     models[key] = migrateModelId(model);
+  }
+  for (const key of thinkingKeys) {
+    if (!Object.hasOwn(value, key)) continue;
+    const preference: unknown = (value as Record<string, unknown>)[key];
+    if (typeof preference !== "string" || !thinkingPreferences.has(preference)) {
+      throw new Error("Invalid saved model configuration");
+    }
+    models[key] = preference as ModelConfig[typeof key];
+  }
+  if (Object.hasOwn(value, "narratorVoice")) {
+    const voice: unknown = (value as Record<string, unknown>).narratorVoice;
+    if (typeof voice !== "string" || !voice.trim()) throw new Error("Invalid saved model configuration");
+    models.narratorVoice = voice.trim();
   }
   return models;
 }

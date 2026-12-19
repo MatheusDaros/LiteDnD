@@ -47,6 +47,7 @@ export async function runTurn({
   const raw = await streamNarration({
     apiKey,
     model: models.narrationModel,
+    thinkingLevel: models.narrationThinking,
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
     prompt: buildNarrationContext(session, input, opening),
     onChunk: (chunk) => {
@@ -78,7 +79,7 @@ export async function runTurn({
       latestProse: parsed.prose, isFirstTurn: opening,
     }),
     extractCharacterFacts({
-      apiKey, model: models.mechanicsModel, session: narrated, latestGmRaw: raw,
+      apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: narrated, latestGmRaw: raw,
     }).catch(() => {
       onFactsError();
       return null;
@@ -146,7 +147,7 @@ export async function confirmChapter({ read, update, apiKey, models }: Settings 
   const session = read();
   if (!session?.pendingCompression || session.activeMessages.length === 0) return;
   const pending = session.pendingCompression;
-  const { title, summary } = await compressChapter({ apiKey, model: models.mechanicsModel, session });
+  const { title, summary } = await compressChapter({ apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session });
   const before = read();
   const next = update((current) => {
     if (current.pendingCompression !== pending || current.turnCount !== session.turnCount) return null;
@@ -199,7 +200,7 @@ export async function paintScene({
   if (!hasTarget()) return;
 
   const direction = await directSceneImagePrompt({
-    apiKey, model: models.mechanicsModel, session, latestProse: message.prose,
+    apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session, latestProse: message.prose,
   });
   const latest = read();
   if (!latest || !hasTarget()) return;

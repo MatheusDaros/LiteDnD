@@ -1,10 +1,10 @@
 "use client";
 
 import { ImagePlus, Upload, UserRound } from "lucide-react";
-import Image from "next/image";
 import { useRef, useState } from "react";
 import type { CharacterFacts } from "@/lib/types";
 import { useStoredImage } from "./useStoredImage";
+import { ExpandablePortrait } from "./ExpandablePortrait";
 
 export type SavePortrait = (characterId: string, file?: File) => Promise<void>;
 
@@ -52,10 +52,11 @@ export function CharacterPortrait({ character, savePortrait, locked }: {
 
   return (
     <div className="flex flex-wrap items-center gap-3 border-b border-stone-700/60 pb-3">
-      <div className="relative grid size-21 shrink-0 place-items-center overflow-hidden rounded-lg border border-stone-700 bg-stone-950/45 text-stone-500">
-        {image ? <Image src={image} fill sizes="84px" unoptimized className="object-cover" alt={`Reference portrait of ${character.name}`} />
-          : <UserRound size={26} aria-hidden="true" />}
-      </div>
+      {image ? <ExpandablePortrait src={image} alt={`Reference portrait of ${character.name}`} sizes="84px"
+          className="relative grid size-21 shrink-0 place-items-center overflow-hidden rounded-lg border border-stone-700 bg-stone-950/45 text-stone-500" />
+        : <div className="relative grid size-21 shrink-0 place-items-center overflow-hidden rounded-lg border border-stone-700 bg-stone-950/45 text-stone-500">
+          <UserRound size={26} aria-hidden="true" />
+        </div>}
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-stone-200">{image ? "Reference portrait" : "No reference portrait"}</p>
         <div className="mt-2 flex flex-wrap gap-1.5">

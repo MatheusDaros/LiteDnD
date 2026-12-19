@@ -343,6 +343,14 @@ describe("streamNarration", () => {
     });
   });
 
+  it("uses the selected narration thinking level instead of the automatic low level", async () => {
+    sdk.generateContentStream.mockResolvedValue((async function* () { yield { text: "A door" }; })());
+    await expect(streamNarration({ ...params, thinkingLevel: "high", onChunk: vi.fn() })).resolves.toBe("A door");
+    expect(sdk.generateContentStream).toHaveBeenCalledWith({
+      model: params.model, contents: params.prompt, config: { systemInstruction: params.systemInstruction, thinkingConfig: { thinkingLevel: "HIGH" } },
+    });
+  });
+
   it("does not send thinking levels to unknown custom models", async () => {
     sdk.generateContentStream.mockResolvedValue((async function* () { yield { text: "A door" }; })());
     await expect(streamNarration({ ...params, model: "legacy-custom-model", onChunk: vi.fn() })).resolves.toBe("A door");
@@ -416,6 +424,14 @@ describe("mechanics and scene direction", () => {
     }));
     expect(sdk.generateContent.mock.calls[0][0].contents).toContain("Carry forward every still-true known fact");
     expect(sdk.generateContent.mock.calls[0][0].contents).toContain("player character knows their own established nature");
+  });
+
+  it("lets the mechanics preference override the automatic extraction level", async () => {
+    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({ characterFacts: session.characterFacts }) });
+    await expect(extractCharacterFacts({ ...params, thinkingLevel: "low", latestGmRaw: "Ari refuses to talk." })).resolves.toEqual(session.characterFacts);
+    expect(sdk.generateContent).toHaveBeenCalledWith(expect.objectContaining({
+      config: expect.objectContaining({ thinkingConfig: { thinkingLevel: "LOW" } }),
+    }));
   });
 
   it("rejects an invalid fact record rather than replacing the knowledge ledger with it", async () => {
@@ -539,7 +555,7 @@ describe("narration speech", () => {
   it("uses configured narrator and character voices for multi-speaker chunks", async () => {
     sdk.interact.mockResolvedValueOnce({ output_audio: { mime_type: "audio/wav", data: "AA==" } });
     await expect(synthesizeSpeech({
-      apiKey, model: DEFAULT_MODEL_CONFIG.ttsModel, playerName: "Ari", playerGender: "Female",
+      apiKey, model: DEFAULT_MODEL_CONFIG.ttsModel, playerName: "Ari", playerGender: "Female", narratorVoice: "Kore",
       segments: [
         { speaker: "Narrator", text: "Rain hits the windows.", style: "quiet" },
         { speaker: "Ari", text: "We should leave.", style: "nervous" },
@@ -548,7 +564,7 @@ describe("narration speech", () => {
     const sent = sdk.interact.mock.calls[0][0];
     expect(sent.store).toBe(false);
     expect(sent.generation_config.speech_config.speakers).toEqual([
-      { speaker: "voice_1", voice: "Charon" },
+      { speaker: "voice_1", voice: "Kore" },
       { speaker: "voice_2", voice: "Leda" },
     ]);
     expect(sent.input[0].content.map(({ annotations }: { annotations: { speaker?: string }[] }) => annotations[0].speaker))

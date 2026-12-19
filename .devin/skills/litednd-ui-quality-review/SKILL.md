@@ -5,7 +5,7 @@ description: "Use whenever changing LiteDnD UI layout, spacing, controls, forms,
 
 # LiteDnD UI quality review
 
-Do not consider a LiteDnD UI change complete from code inspection alone. Before opening or updating the PR, inspect the actual rendered UI at desktop width and a narrow mobile width, and fix obvious visual flaws yourself before asking the user to review.
+Do not consider a LiteDnD UI change complete from code inspection alone. Before opening, updating, or closing/merging a UI PR, inspect the actual rendered UI at desktop width and a narrow mobile width, and fix obvious visual flaws yourself before asking the user to review. A feature that works but looks inconsistent, crowded, cramped, oversized, or one-off is not ready to close.
 
 Check at minimum:
 
@@ -14,6 +14,7 @@ Check at minimum:
 - **Alignment and spacing:** labels align with their controls, related fields share consistent heights and gaps, controls do not crowd or drift outside their card, and empty space looks intentional rather than accidental.
 - **Responsive behavior:** verify no horizontal overflow, clipped controls, unreadably narrow inputs, or awkward one-field rows at narrow widths. Measurement controls must remain usable in both metric and imperial modes. On the Ubuntu test VM, Chrome may refuse to resize below roughly 500 CSS px even when the window manager requests a narrower window. For true phone-width checks around 390–400 CSS px, use temporary browser zoom or CDP device metrics, then reset zoom/emulation before final desktop screenshots. Always verify with `innerWidth`/`scrollWidth` rather than trusting the requested window geometry.
 - **States:** inspect empty, filled, disabled/busy, and warning/error states when they are affected. Verify both compact and expanded variants of any control you changed.
+- **Final consistency polish:** before closing or merging, compare changed controls with the app's established patterns — especially the in-game composer, buttons, dialogs, media controls, and form shells. Reuse the established visual treatment where possible; remove one-off borders, oversized buttons, cramped icon rows, awkward empty areas, and mismatched spacing even when the control is technically functional.
 - **Console cleanliness:** check the browser console for new errors after interacting with the changed UI.
 
 When measurements or screenshots disagree with expectations, use browser layout measurements (`getBoundingClientRect`, `scrollWidth`, `clientWidth`) instead of guessing. Capture the inspected screenshots and include the strongest relevant evidence in the PR or final report.

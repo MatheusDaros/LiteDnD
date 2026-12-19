@@ -8,7 +8,7 @@ import {
   deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
   deleteAudioAssets, loadUiConfig, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSessions, saveUiConfig,
 } from "@/lib/storage";
-import { DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type GameSession, type MusicMood } from "@/lib/types";
+import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type GameSession, type MusicMood } from "@/lib/types";
 import { ownedImageIds } from "@/lib/sessionImages";
 import { askGmChat, assessCharacterWorldFit, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
 import { ownedAudioIds } from "@/lib/sessionAudio";
@@ -814,7 +814,7 @@ export default function GameView() {
       id: crypto.randomUUID(), title: provisionalTitle, worldPrompt, characterPrompt,
       playerProperties: Object.keys(playerProperties).length ? playerProperties : undefined,
       ...(worldFitNote ? { worldFitNote } : {}),
-      createdAt: now, updatedAt: now, chapters: [], activeMessages: [],
+      createdAt: now, updatedAt: now, chapters: [], activeMessages: [], ledger: createEmptyCampaignLedger(),
       characterFacts: [{
         id: crypto.randomUUID(), name: playerName, isPlayer: true, role: "Player character",
         knownFacts: [], ignorantOf: [], visualAnchor: characterPrompt, referenceImageId,

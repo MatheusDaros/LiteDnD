@@ -1,0 +1,463 @@
+import {
+  type CampaignLedger,
+  type CharacterFacts,
+  type InventoryHolder,
+  type InventoryItem,
+  type JournalKind,
+  type LedgerProvenance,
+} from "./types";
+
+export type PresencePatch = "present" | "absent" | "unknown";
+
+export interface CharacterLedgerPatch {
+  id: string;
+  name?: string;
+  role?: string;
+  addKnownFacts?: string[];
+  removeKnownFacts?: string[];
+  addIgnorantOf?: string[];
+  removeIgnorantOf?: string[];
+  visualAnchor?: string;
+  clearVisualAnchor?: boolean;
+  locationId?: string;
+  clearLocation?: boolean;
+  presence?: PresencePatch;
+}
+
+export interface LocationLedgerPatch {
+  id: string;
+  label: string;
+}
+
+export interface InventoryOperation {
+  op: "add" | "move" | "update" | "remove";
+  itemId?: string;
+  id?: string;
+  name?: string;
+  quantity?: number;
+  holder?: InventoryHolder;
+  to?: InventoryHolder;
+  state?: string;
+  clearState?: boolean;
+}
+
+export interface JournalEntryPatch {
+  id: string;
+  kind: JournalKind;
+  text: string;
+  provenance: LedgerProvenance;
+  actorIds?: string[];
+  witnessIds?: string[];
+  informedIds?: string[];
+  locationId?: string;
+  importance: number;
+  tags?: string[];
+  aboutEntryIds?: string[];
+  supersedes?: string[];
+}
+
+export interface CampaignLedgerPatch {
+  characters?: CharacterLedgerPatch[];
+  locations?: LocationLedgerPatch[];
+  playerLocationId?: string;
+  clearPlayerLocation?: boolean;
+  inventory?: InventoryOperation[];
+  journal?: JournalEntryPatch[];
+  retractJournalIds?: string[];
+}
+
+export interface LedgerRejection {
+  section: "characters" | "locations" | "playerLocation" | "inventory" | "journal";
+  index: number;
+  reason: string;
+}
+
+export interface ApplyLedgerPatchResult {
+  characterFacts: CharacterFacts[];
+  ledger: CampaignLedger;
+  rejected: LedgerRejection[];
+  changed: boolean;
+}
+
+const journalKinds = new Set<JournalKind>(["event", "dialogue", "joke", "promise", "secret", "inventory", "location", "relationship", "lore"]);
+const provenances = new Set<LedgerProvenance>(["observed", "testimony", "rumor", "world"]);
+
+function clean(value: string | undefined): string {
+  return value?.trim().replace(/\s+/g, " ") ?? "";
+}
+
+function normalized(value: string | undefined): string {
+  return clean(value).toLowerCase();
+}
+
+function uniqueStrings(values: readonly string[] | undefined): string[] {
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const value of values ?? []) {
+    const text = clean(value);
+    const key = text.toLowerCase();
+    if (!text || seen.has(key)) continue;
+    seen.add(key);
+    result.push(text);
+  }
+  return result;
+}
+
+function removeStrings(existing: readonly string[], removals: readonly string[] | undefined): string[] {
+  const remove = new Set((removals ?? []).map((value) => normalized(value)).filter(Boolean));
+  return remove.size ? existing.filter((value) => !remove.has(normalized(value))) : [...existing];
+}
+
+function newId(prefix: string): string {
+  const random = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
+  return `${prefix}_${random}`;
+}
+
+function sameHolder(a: InventoryHolder, b: InventoryHolder): boolean {
+  if (a.type !== b.type) return false;
+  if (a.type === "player" && b.type === "player") return true;
+  if (a.type === "character" && b.type === "character") return a.characterId === b.characterId;
+  if (a.type === "location" && b.type === "location") return a.locationId === b.locationId;
+  return false;
+}
+
+function validQuantity(quantity: number | undefined): quantity is number {
+  return quantity === undefined || (Number.isSafeInteger(quantity) && quantity > 0);
+}
+
+function holderValid(holder: InventoryHolder, characterIds: Set<string>, locationIds: Set<string>): boolean {
+  if (holder.type === "player") return true;
+  if (holder.type === "character") return characterIds.has(holder.characterId);
+  return locationIds.has(holder.locationId);
+}
+
+function sameStack(item: InventoryItem, name: string, state: string | undefined, holder: InventoryHolder): boolean {
+  return normalized(item.name) === normalized(name) && normalized(item.state) === normalized(state) && sameHolder(item.holder, holder);
+}
+
+
+function cloneState(characterFacts: CharacterFacts[], ledger: CampaignLedger): { characterFacts: CharacterFacts[]; ledger: CampaignLedger } {
+  return structuredClone({ characterFacts, ledger });
+}
+
+function rejectionsPush(rejected: LedgerRejection[], section: LedgerRejection["section"], index: number, reason: string) {
+  rejected.push({ section, index, reason });
+}
+
+function mergeFacts(existing: readonly string[], additions: readonly string[] | undefined): string[] {
+  const merged = [...existing];
+  const seen = new Set(existing.map((value) => normalized(value)));
+  for (const fact of uniqueStrings(additions)) {
+    const key = normalized(fact);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(fact);
+  }
+  return merged;
+}
+
+function absenceConflicts(character: CharacterFacts | undefined, locationId: string | undefined, playerLocationId: string | undefined): boolean {
+  if (character?.presentInScene !== false) return false;
+  return !locationId || !playerLocationId || locationId === playerLocationId;
+}
+
+export function applyLedgerPatch(
+  state: { characterFacts: CharacterFacts[]; ledger: CampaignLedger },
+  patch: CampaignLedgerPatch,
+  turnNumber: number,
+  createdAt = new Date().toISOString(),
+): ApplyLedgerPatchResult {
+  const before = JSON.stringify(state);
+  const { characterFacts, ledger } = cloneState(state.characterFacts, state.ledger);
+  const rejected: LedgerRejection[] = [];
+
+  for (const [index, locationPatch] of (patch.locations ?? []).entries()) {
+    const id = clean(locationPatch.id);
+    const label = clean(locationPatch.label);
+    if (!id || !label) {
+      rejectionsPush(rejected, "locations", index, "Location id and label are required.");
+      continue;
+    }
+    const existing = ledger.locations.find((location) => location.id === id);
+    if (existing) {
+      if (existing.label !== label) {
+        existing.label = label;
+        existing.updatedTurn = turnNumber;
+      }
+    } else if (ledger.locations.some((location) => normalized(location.label) === normalized(label))) {
+      rejectionsPush(rejected, "locations", index, "A location with that label already exists.");
+    } else {
+      ledger.locations.push({ id, label, firstTurn: turnNumber, updatedTurn: turnNumber });
+    }
+  }
+
+  const locationIds = () => new Set(ledger.locations.map(({ id }) => id));
+  if (patch.clearPlayerLocation && patch.playerLocationId) {
+    rejectionsPush(rejected, "playerLocation", 0, "Player location cannot be set and cleared in the same patch.");
+  } else if (patch.clearPlayerLocation) {
+    delete ledger.playerLocationId;
+  } else if (patch.playerLocationId) {
+    const id = clean(patch.playerLocationId);
+    if (!locationIds().has(id)) rejectionsPush(rejected, "playerLocation", 0, "Player location does not exist.");
+    else ledger.playerLocationId = id;
+  }
+
+  for (const [index, characterPatch] of (patch.characters ?? []).entries()) {
+    const id = clean(characterPatch.id);
+    if (!id) {
+      rejectionsPush(rejected, "characters", index, "Character id is required.");
+      continue;
+    }
+    const existing = characterFacts.find((character) => character.id === id);
+    if (!existing && !clean(characterPatch.name)) {
+      rejectionsPush(rejected, "characters", index, "New characters require a name.");
+      continue;
+    }
+    if (!existing && characterFacts.some((character) => character.id === id)) {
+      rejectionsPush(rejected, "characters", index, "Duplicate character id.");
+      continue;
+    }
+    if (characterPatch.locationId && characterPatch.clearLocation) {
+      rejectionsPush(rejected, "characters", index, "Character location cannot be set and cleared together.");
+      continue;
+    }
+    if (characterPatch.locationId && !locationIds().has(characterPatch.locationId)) {
+      rejectionsPush(rejected, "characters", index, "Character location does not exist.");
+      continue;
+    }
+    if (characterPatch.visualAnchor !== undefined && characterPatch.clearVisualAnchor) {
+      rejectionsPush(rejected, "characters", index, "Visual anchor cannot be set and cleared together.");
+      continue;
+    }
+
+    const target = existing ?? {
+      id,
+      name: clean(characterPatch.name),
+      knownFacts: [],
+      ignorantOf: [],
+    };
+    if (!existing) characterFacts.push(target);
+    if (clean(characterPatch.name)) target.name = clean(characterPatch.name);
+    if (characterPatch.role !== undefined) {
+      const role = clean(characterPatch.role);
+      if (role) target.role = role;
+    }
+    target.knownFacts = mergeFacts(removeStrings(target.knownFacts, characterPatch.removeKnownFacts), characterPatch.addKnownFacts);
+    target.ignorantOf = mergeFacts(removeStrings(target.ignorantOf, characterPatch.removeIgnorantOf), characterPatch.addIgnorantOf);
+    if (characterPatch.clearVisualAnchor) delete target.visualAnchor;
+    else if (characterPatch.visualAnchor !== undefined && clean(characterPatch.visualAnchor)) target.visualAnchor = clean(characterPatch.visualAnchor);
+    if (characterPatch.clearLocation) delete target.locationId;
+    else if (characterPatch.locationId) target.locationId = clean(characterPatch.locationId);
+    if (characterPatch.presence === "present") target.presentInScene = true;
+    else if (characterPatch.presence === "absent") target.presentInScene = false;
+    else if (characterPatch.presence === "unknown") delete target.presentInScene;
+  }
+
+  const characterIds = () => new Set(characterFacts.map(({ id }) => id));
+  const itemById = (id: string | undefined) => ledger.inventory.find((item) => item.id === id);
+
+  for (const [index, operation] of (patch.inventory ?? []).entries()) {
+    const reject = (reason: string) => rejectionsPush(rejected, "inventory", index, reason);
+    if (!validQuantity(operation.quantity)) {
+      reject("Inventory quantity must be a positive integer.");
+      continue;
+    }
+    const targetHolder = operation.op === "add" ? operation.holder : operation.to;
+    if ((operation.op === "add" || operation.op === "move") && (!targetHolder || !holderValid(targetHolder, characterIds(), locationIds()))) {
+      reject("Inventory holder does not exist.");
+      continue;
+    }
+
+    if (operation.op === "add") {
+      const name = clean(operation.name);
+      if (!name || !operation.holder) {
+        reject("Added inventory requires a name and holder.");
+        continue;
+      }
+      if (operation.id && itemById(operation.id)) {
+        reject("Inventory item id already exists.");
+        continue;
+      }
+      const quantity = operation.quantity ?? 1;
+      const state = clean(operation.state) || undefined;
+      const existingStack = ledger.inventory.find((item) => sameStack(item, name, state, operation.holder!));
+      if (existingStack) {
+        existingStack.quantity += quantity;
+        existingStack.updatedTurn = turnNumber;
+      } else {
+        ledger.inventory.push({
+          id: clean(operation.id) || newId("item"), name, quantity, holder: operation.holder,
+          ...(state ? { state } : {}), firstTurn: turnNumber, updatedTurn: turnNumber,
+        });
+      }
+      continue;
+    }
+
+    const item = itemById(operation.itemId);
+    if (!item) {
+      reject("Inventory item does not exist.");
+      continue;
+    }
+
+    if (operation.op === "remove") {
+      const quantity = operation.quantity ?? item.quantity;
+      if (quantity > item.quantity) {
+        reject("Cannot remove more items than the stack holds.");
+        continue;
+      }
+      item.quantity -= quantity;
+      item.updatedTurn = turnNumber;
+      if (item.quantity === 0) ledger.inventory = ledger.inventory.filter((entry) => entry.id !== item.id);
+      continue;
+    }
+
+    if (operation.op === "update") {
+      if (operation.state !== undefined && operation.clearState) {
+        reject("Inventory state cannot be set and cleared together.");
+        continue;
+      }
+      if (operation.name !== undefined && !clean(operation.name)) {
+        reject("Inventory name cannot be blank.");
+        continue;
+      }
+      if (operation.name !== undefined) item.name = clean(operation.name);
+      if (operation.clearState) delete item.state;
+      else if (operation.state !== undefined) {
+        const state = clean(operation.state);
+        if (state) item.state = state;
+      }
+      if (operation.quantity !== undefined) item.quantity = operation.quantity;
+      item.updatedTurn = turnNumber;
+      continue;
+    }
+
+    if (operation.op === "move") {
+      if (!operation.to) {
+        reject("Inventory move requires a destination.");
+        continue;
+      }
+      const quantity = operation.quantity ?? item.quantity;
+      if (quantity > item.quantity) {
+        reject("Cannot move more items than the stack holds.");
+        continue;
+      }
+      if (sameHolder(item.holder, operation.to)) continue;
+      const targetStack = ledger.inventory.find((entry) => entry.id !== item.id && sameStack(entry, item.name, item.state, operation.to!));
+      if (quantity === item.quantity && !targetStack) {
+        item.holder = operation.to;
+        item.updatedTurn = turnNumber;
+      } else {
+        item.quantity -= quantity;
+        item.updatedTurn = turnNumber;
+        if (targetStack) {
+          targetStack.quantity += quantity;
+          targetStack.updatedTurn = turnNumber;
+        } else {
+          ledger.inventory.push({
+            ...item,
+            id: newId("item"),
+            quantity,
+            holder: operation.to,
+            firstTurn: item.firstTurn,
+            updatedTurn: turnNumber,
+          });
+        }
+        if (item.quantity === 0) ledger.inventory = ledger.inventory.filter((entry) => entry.id !== item.id);
+      }
+    }
+  }
+
+  for (const [index, entryPatch] of (patch.journal ?? []).entries()) {
+    const reject = (reason: string) => rejectionsPush(rejected, "journal", index, reason);
+    const id = clean(entryPatch.id);
+    const text = clean(entryPatch.text);
+    if (!id || !text) {
+      reject("Journal id and text are required.");
+      continue;
+    }
+    if (ledger.journal.some((entry) => entry.id === id)) {
+      reject("Journal entry id already exists.");
+      continue;
+    }
+    if (!journalKinds.has(entryPatch.kind) || !provenances.has(entryPatch.provenance)) {
+      reject("Journal kind or provenance is invalid.");
+      continue;
+    }
+    if (!Number.isSafeInteger(entryPatch.importance) || entryPatch.importance < 1 || entryPatch.importance > 5) {
+      reject("Journal importance must be an integer from 1 to 5.");
+      continue;
+    }
+    const actorIds = uniqueStrings(entryPatch.actorIds);
+    const witnessIds = uniqueStrings(entryPatch.witnessIds);
+    const informedIds = uniqueStrings(entryPatch.informedIds).filter((characterId) => !witnessIds.includes(characterId));
+    const aboutEntryIds = uniqueStrings(entryPatch.aboutEntryIds);
+    const supersedes = uniqueStrings(entryPatch.supersedes);
+    const ids = characterIds();
+    const invalidCharacter = [...actorIds, ...witnessIds, ...informedIds].find((characterId) => !ids.has(characterId));
+    if (invalidCharacter) {
+      reject(`Unknown character reference: ${invalidCharacter}.`);
+      continue;
+    }
+    if (entryPatch.locationId && !locationIds().has(entryPatch.locationId)) {
+      reject("Journal location does not exist.");
+      continue;
+    }
+    if (aboutEntryIds.some((entryId) => !ledger.journal.some((entry) => entry.id === entryId))) {
+      reject("Journal about-entry reference does not exist.");
+      continue;
+    }
+    if (supersedes.some((entryId) => !ledger.journal.some((entry) => entry.id === entryId && entry.status === "active"))) {
+      reject("Only active journal entries can be superseded.");
+      continue;
+    }
+    const inaccessibleWitness = witnessIds.find((characterId) => absenceConflicts(characterFacts.find(({ id: other }) => other === characterId), entryPatch.locationId, ledger.playerLocationId));
+    if (inaccessibleWitness) {
+      reject("A character explicitly absent from the scene cannot directly witness it.");
+      continue;
+    }
+    const inaccessibleInformed = informedIds.find((characterId) => absenceConflicts(characterFacts.find(({ id: other }) => other === characterId), entryPatch.locationId, ledger.playerLocationId));
+    if (inaccessibleInformed) {
+      reject("A character explicitly absent from the scene cannot be informed there.");
+      continue;
+    }
+
+    const duplicate = ledger.journal.some((entry) => entry.turnNumber === turnNumber && entry.kind === entryPatch.kind && normalized(entry.text) === normalized(text));
+    if (duplicate) continue;
+    ledger.journal.push({
+      id,
+      turnNumber,
+      kind: entryPatch.kind,
+      text,
+      provenance: entryPatch.provenance,
+      actorIds,
+      witnessIds,
+      informedIds,
+      ...(entryPatch.locationId ? { locationId: entryPatch.locationId } : {}),
+      importance: entryPatch.importance,
+      tags: uniqueStrings(entryPatch.tags).map((tag) => tag.toLowerCase()),
+      aboutEntryIds,
+      status: "active",
+      supersedes,
+      createdAt,
+    });
+    for (const oldId of supersedes) {
+      const old = ledger.journal.find((entry) => entry.id === oldId);
+      if (old) {
+        old.status = "superseded";
+        old.supersededBy = id;
+      }
+    }
+  }
+
+  for (const [index, entryId] of (patch.retractJournalIds ?? []).entries()) {
+    const entry = ledger.journal.find((candidate) => candidate.id === entryId);
+    if (!entry || entry.status !== "active") {
+      rejectionsPush(rejected, "journal", index, "Only an existing active journal entry can be retracted.");
+      continue;
+    }
+    entry.status = "revoked";
+  }
+
+  const after = JSON.stringify({ characterFacts, ledger });
+  return { characterFacts, ledger, rejected, changed: before !== after };
+}

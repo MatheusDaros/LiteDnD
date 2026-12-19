@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
+import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
 import { runTurn, confirmChapter, ensureCharacterPortrait, paintScene, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
 
@@ -22,7 +22,7 @@ vi.mock("../lib/storage", () => io);
 function fixture() {
   let current: GameSession = {
     id: "s", title: "Fog", createdAt: "", updatedAt: "", worldPrompt: "Harbor",
-    characterPrompt: "Courier", chapters: [], activeMessages: [], characterFacts: [],
+    characterPrompt: "Courier", chapters: [], activeMessages: [], characterFacts: [], ledger: createEmptyCampaignLedger(),
     visualContinuityLedger: "", currentSceneLabel: "", pendingCompression: null, turnCount: 0, recentSceneImageIds: [],
     gmChat: [], narrationTweaks: [],
   };

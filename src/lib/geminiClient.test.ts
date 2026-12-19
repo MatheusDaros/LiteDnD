@@ -19,7 +19,7 @@ import {
   validateApiKey,
 } from "./geminiClient";
 import { buildNarrationContext, IMAGE_DIRECTION_SYSTEM_PROMPT } from "./prompts";
-import { DEFAULT_MODEL_CONFIG, type GameSession } from "./types";
+import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "./types";
 
 const sdk = vi.hoisted(() => ({
   generateContent: vi.fn(),
@@ -60,6 +60,7 @@ const session: GameSession = {
     id: "ari", name: "Ari", knownFacts: ["The lock is broken"],
     ignorantOf: ["The map is missing"], visualAnchor: "Ochre coat",
   }],
+  ledger: createEmptyCampaignLedger(),
   visualContinuityLedger: "Amber light",
   currentSceneLabel: "The pier",
   pendingCompression: null,

@@ -20,7 +20,7 @@ import {
   saveSessions,
   saveUiConfig,
 } from "./storage";
-import { DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type GameSession } from "./types";
+import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type GameSession } from "./types";
 
 const session: GameSession = {
   id: "session-1",
@@ -32,6 +32,7 @@ const session: GameSession = {
   chapters: [],
   activeMessages: [],
   characterFacts: [],
+  ledger: createEmptyCampaignLedger(),
   visualContinuityLedger: "",
   currentSceneLabel: "",
   pendingCompression: null,
@@ -145,6 +146,29 @@ describe("browser storage", () => {
     await expect(importSessionBundle(JSON.stringify(bad))).rejects.toThrow("Invalid LiteDnD save");
     expect(loadActiveSessionId()).toBe(restored.id);
     expect(loadSessions()).toEqual([restored]);
+  });
+
+  it("fills an empty campaign ledger into legacy local and imported saves", async () => {
+    const legacy = { ...session } as Partial<GameSession>;
+    delete legacy.ledger;
+    saveSessions([legacy as GameSession]);
+    expect(loadSessions()[0].ledger).toEqual(createEmptyCampaignLedger());
+
+    const bundle = JSON.parse(await exportSessionBundle(session));
+    delete bundle.session.ledger;
+    const restored = await importSessionBundle(JSON.stringify(bundle));
+    expect(restored.ledger).toEqual(createEmptyCampaignLedger());
+  });
+
+  it("rejects an imported ledger with dangling state references", async () => {
+    const bundle = JSON.parse(await exportSessionBundle(session));
+    bundle.session.ledger = {
+      locations: [{ id: "loc_tavern", label: "Tavern", firstTurn: 1, updatedTurn: 1 }],
+      playerLocationId: "loc_missing",
+      inventory: [],
+      journal: [],
+    };
+    await expect(importSessionBundle(JSON.stringify(bundle))).rejects.toThrow("Invalid LiteDnD save");
   });
 
   it("round-trips and replaces models and session snapshots", () => {

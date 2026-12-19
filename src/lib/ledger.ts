@@ -691,7 +691,7 @@ export function applyLedgerPatch(
       if (collidingJournalIds.has(sourceEntryId)) return "Knowledge source is ambiguous because a colliding memory id was rejected.";
       const source = ledger.journal.find((entry) => entry.id === sourceEntryId);
       if (!source || source.status !== "active") return "Knowledge source must be an active journal entry.";
-      if (![...source.actorIds, ...source.witnessIds, ...source.informedIds].includes(target.id)) {
+      if (![...source.witnessIds, ...source.informedIds].includes(target.id)) {
         return "Knowledge source is not accessible to the character.";
       }
       return null;

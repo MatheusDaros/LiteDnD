@@ -504,6 +504,25 @@ describe("journal provenance and validation", () => {
     expect(result.ledger.journal.some(({ id }) => id === "j_after_mara_left")).toBe(false);
   });
 
+
+
+  it("does not let an unaware actor source knowledge from a memory they only participated in", () => {
+    const result = apply({
+      characters: [{
+        id: "mara", playerSceneOverlap: "none", finalSceneOverlap: "none",
+        addKnownFacts: [{ text: "Mara knows why the lantern fell.", sourceEntryId: "j_blindfolded_source" }],
+      }],
+      journal: [{
+        id: "j_blindfolded_source", kind: "event", text: "Blindfolded Mara knocks over the lantern while Rook signals Sal.", provenance: "observed",
+        actorIds: ["mara"], witnessIds: ["pc"], locationResolution: "final-scene", importance: 3,
+      }],
+    }, characters().map((character) => character.id === "mara" ? { ...character, presentInScene: false, locationId: "loc_tavern" } : character));
+    const mara = result.characterFacts.find(({ id }) => id === "mara");
+    expect(result.ledger.journal.some(({ id }) => id === "j_blindfolded_source")).toBe(true);
+    expect(mara?.knownFacts).not.toContain("Mara knows why the lantern fell.");
+    expect(result.rejected.some(({ reason }) => reason.includes("not accessible"))).toBe(true);
+  });
+
   it("accepts a round-trip final-scene witness when extraction explicitly marks final overlap", () => {
     const result = apply({
       characters: [

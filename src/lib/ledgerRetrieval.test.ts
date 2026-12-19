@@ -41,3 +41,10 @@ describe("journal retrieval", () => {
     expect(activeJournalAccessibleTo(session, "sal")).toEqual([]);
   });
 });
+
+it("does not leak a linked private memory through testimony about it", () => {
+  const privateOrigin = entry({ id: "origin", text: "Mara secretly stole the key.", turnNumber: 1, importance: 4, witnessIds: ["mara"] });
+  const testimony = entry({ id: "testimony", text: "Mara told Courier that the key had been stolen.", turnNumber: 2, importance: 3, provenance: "testimony", actorIds: ["mara"], witnessIds: ["pc", "mara"], aboutEntryIds: ["origin"] });
+  const session = { ...base, ledger: { ...base.ledger, journal: [privateOrigin, testimony] } };
+  expect(activeJournalAccessibleTo(session, "pc").map(({ id }) => id)).toEqual(["testimony"]);
+});

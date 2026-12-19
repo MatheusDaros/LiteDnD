@@ -43,14 +43,7 @@ export function retrieveRelevantJournal(session: GameSession, queryText: string,
 }
 
 export function activeJournalAccessibleTo(session: GameSession, characterId: string): JournalEntry[] {
-  const direct = session.ledger.journal.filter((entry) => entry.status === "active" && journalEntryAccessibleTo(entry, characterId));
-  const byId = new Map(session.ledger.journal.map((entry) => [entry.id, entry]));
-  const expanded = new Map(direct.map((entry) => [entry.id, entry]));
-  for (const entry of direct) {
-    for (const linkedId of entry.aboutEntryIds) {
-      const linked = byId.get(linkedId);
-      if (linked?.status === "active") expanded.set(linked.id, linked);
-    }
-  }
-  return [...expanded.values()].sort((a, b) => a.turnNumber - b.turnNumber);
+  return session.ledger.journal
+    .filter((entry) => entry.status === "active" && journalEntryAccessibleTo(entry, characterId))
+    .sort((a, b) => a.turnNumber - b.turnNumber);
 }

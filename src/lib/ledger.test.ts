@@ -51,13 +51,13 @@ describe("ledger knowledge transitions", () => {
   });
 
   it("distinguishes explicit absence, presence, and unknown presence", () => {
-    const absent = apply({ characters: [{ id: "pc", presence: "absent" }] }).characterFacts[0];
-    const unknown = apply({ characters: [{ id: "pc", presence: "unknown" }] }).characterFacts[0];
+    const absent = apply({ characters: [{ id: "mara", presence: "absent" }] }).characterFacts[1];
+    const unknown = apply({ characters: [{ id: "mara", presence: "unknown" }] }).characterFacts[1];
     expect(absent.presentInScene).toBe(false);
     expect(unknown.presentInScene).toBeUndefined();
   });
 
-  it("creates a character only with a name and rejects duplicate character ids", () => {
+  it("creates a character only with a name and updates rather than duplicates an existing id", () => {
     const missingName = apply({ characters: [{ id: "jory" }] });
     expect(missingName.rejected).toEqual([expect.objectContaining({ section: "characters" })]);
     const duplicate = apply({ characters: [{ id: "mara", name: "Mara Again" }] });
@@ -204,4 +204,25 @@ it("normalizes the player character ID to the canonical player inventory holder"
   }, characters(), empty);
   expect(result.ledger.inventory[0].holder).toEqual({ type: "player" });
   expect(result.rejected).toEqual([]);
+});
+
+it("invalidates stale scene presence when locations change unless the patch explicitly reestablishes it", () => {
+  const result = apply({
+    locations: [{ id: "loc_dock", label: "Dock" }],
+    playerLocationId: "loc_dock",
+    characters: [{ id: "mara", locationId: "loc_dock", presence: "present" }],
+  });
+  expect(result.characterFacts.find(({ id }) => id === "pc")?.presentInScene).toBe(true);
+  expect(result.characterFacts.find(({ id }) => id === "mara")?.presentInScene).toBe(true);
+
+  const movedNpc = applyLedgerPatch({ characterFacts: result.characterFacts, ledger: result.ledger }, {
+    characters: [{ id: "mara", locationId: "loc_market" }],
+  }, 8, now);
+  expect(movedNpc.characterFacts.find(({ id }) => id === "mara")?.presentInScene).toBeUndefined();
+});
+
+it("rejects marking the player absent from their own scene", () => {
+  const result = apply({ characters: [{ id: "pc", presence: "absent" }] });
+  expect(result.characterFacts.find(({ id }) => id === "pc")?.presentInScene).not.toBe(false);
+  expect(result.rejected[0].reason).toMatch(/player character/i);
 });

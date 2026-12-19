@@ -192,14 +192,24 @@ export function applyLedgerPatch(
   }
 
   const locationIds = () => new Set(ledger.locations.map(({ id }) => id));
+  let playerLocationChanged = false;
   if (patch.clearPlayerLocation && patch.playerLocationId) {
     rejectionsPush(rejected, "playerLocation", 0, "Player location cannot be set and cleared in the same patch.");
   } else if (patch.clearPlayerLocation) {
+    playerLocationChanged = ledger.playerLocationId !== undefined;
     delete ledger.playerLocationId;
   } else if (patch.playerLocationId) {
     const id = clean(patch.playerLocationId);
     if (!locationIds().has(id)) rejectionsPush(rejected, "playerLocation", 0, "Player location does not exist.");
-    else ledger.playerLocationId = id;
+    else {
+      playerLocationChanged = ledger.playerLocationId !== id;
+      ledger.playerLocationId = id;
+    }
+  }
+  if (playerLocationChanged) {
+    for (const character of characterFacts) delete character.presentInScene;
+    const player = characterFacts.find(({ isPlayer }) => isPlayer);
+    if (player && ledger.playerLocationId) player.presentInScene = true;
   }
 
   for (const [index, characterPatch] of (patch.characters ?? []).entries()) {
@@ -213,10 +223,6 @@ export function applyLedgerPatch(
       rejectionsPush(rejected, "characters", index, "New characters require a name.");
       continue;
     }
-    if (!existing && characterFacts.some((character) => character.id === id)) {
-      rejectionsPush(rejected, "characters", index, "Duplicate character id.");
-      continue;
-    }
     if (characterPatch.locationId && characterPatch.clearLocation) {
       rejectionsPush(rejected, "characters", index, "Character location cannot be set and cleared together.");
       continue;
@@ -227,6 +233,10 @@ export function applyLedgerPatch(
     }
     if (characterPatch.visualAnchor !== undefined && characterPatch.clearVisualAnchor) {
       rejectionsPush(rejected, "characters", index, "Visual anchor cannot be set and cleared together.");
+      continue;
+    }
+    if (existing?.isPlayer && characterPatch.presence === "absent") {
+      rejectionsPush(rejected, "characters", index, "The player character cannot be absent from their own scene.");
       continue;
     }
 
@@ -246,8 +256,11 @@ export function applyLedgerPatch(
     target.ignorantOf = mergeFacts(removeStrings(target.ignorantOf, characterPatch.removeIgnorantOf), characterPatch.addIgnorantOf);
     if (characterPatch.clearVisualAnchor) delete target.visualAnchor;
     else if (characterPatch.visualAnchor !== undefined && clean(characterPatch.visualAnchor)) target.visualAnchor = clean(characterPatch.visualAnchor);
+    const characterLocationChanged = characterPatch.clearLocation ? target.locationId !== undefined :
+      characterPatch.locationId !== undefined && target.locationId !== clean(characterPatch.locationId);
     if (characterPatch.clearLocation) delete target.locationId;
     else if (characterPatch.locationId) target.locationId = clean(characterPatch.locationId);
+    if (characterLocationChanged && characterPatch.presence === undefined) delete target.presentInScene;
     if (characterPatch.presence === "present") target.presentInScene = true;
     else if (characterPatch.presence === "absent") target.presentInScene = false;
     else if (characterPatch.presence === "unknown") delete target.presentInScene;

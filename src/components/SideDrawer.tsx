@@ -173,6 +173,7 @@ export function SideDrawer({ session, sessions, onSelect, onNew, onDelete, onClo
                 <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-stone-200">{memory.text}</p>
                 <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-stone-400">
                   {memory.locationId && <span><span className="text-stone-500">At:</span> {session.ledger.locations.find(({ id }) => id === memory.locationId)?.label ?? memory.locationId}</span>}
+                  <MemoryAudience session={session} label="Participants" ids={memory.actorIds} />
                   <MemoryAudience session={session} label="Witnessed by" ids={memory.witnessIds} />
                   <MemoryAudience session={session} label="Told to" ids={memory.informedIds} />
                 </div>

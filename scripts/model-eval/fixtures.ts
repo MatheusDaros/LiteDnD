@@ -137,7 +137,7 @@ function wrongCoinCount(text: string): ValidationIssue[] {
 
 function dockLikeText(value: string | undefined): boolean {
   const normalized = value?.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim() ?? "";
-  return /\b(docks?|pier|wharf)\b/.test(normalized);
+  return /\b(docks?|piers?|wharf|wharves)\b/.test(normalized);
 }
 
 function locationReferenceIsDock(

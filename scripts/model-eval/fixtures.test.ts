@@ -128,6 +128,13 @@ describe("model evaluation fixtures", () => {
     const finalSceneDock = { ...dock, locationResolution: "final-scene" as const, locationId: undefined };
     expect(travel.validate({ patch: { ...patch, journal: [warning, finalSceneDock] }, applied: null, rejected: [] })).toEqual([]);
 
+    const pluralPiers = {
+      locations: [{ id: "loc_piers", label: "The Piers" }],
+      playerLocationId: "loc_piers",
+      journal: [warning, { ...dock, locationId: "loc_piers" }],
+    };
+    expect(travel.validate({ patch: pluralPiers, applied: null, rejected: [] })).toEqual([]);
+
     const docksideMarket = {
       locations: [{ id: "loc_dockside_market", label: "Dockside Market" }],
       playerLocationId: "loc_dockside_market",

@@ -1,12 +1,9 @@
-import { isKeyVault, type KeyVault } from "./keyVault";
-
 const key = "litednd:driveSync";
 
 export interface DriveSyncState {
   accountEmail?: string;
   deviceId: string;
   tombstones: Record<string, string>;
-  keyVault?: KeyVault;
   lastSyncAt?: string;
 }
 
@@ -21,8 +18,7 @@ function validState(value: unknown): value is DriveSyncState {
   if (!record(value)) return false;
   return text(value.deviceId) && validTombstones(value.tombstones) &&
     (value.accountEmail === undefined || text(value.accountEmail)) &&
-    (value.lastSyncAt === undefined || text(value.lastSyncAt)) &&
-    (value.keyVault === undefined || isKeyVault(value.keyVault));
+    (value.lastSyncAt === undefined || text(value.lastSyncAt));
 }
 
 export function loadDriveSyncState(): DriveSyncState | null {
@@ -37,7 +33,6 @@ export function loadDriveSyncState(): DriveSyncState | null {
       tombstones: { ...value.tombstones },
       ...(typeof value.accountEmail === "string" ? { accountEmail: value.accountEmail } : {}),
       ...(typeof value.lastSyncAt === "string" ? { lastSyncAt: value.lastSyncAt } : {}),
-      ...(value.keyVault ? { keyVault: value.keyVault } : {}),
     };
   } catch {
     return null;

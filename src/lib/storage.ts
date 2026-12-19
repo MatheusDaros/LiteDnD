@@ -17,6 +17,7 @@ function migrateModelId(model: string): string {
 
 const keys = {
   apiKey: "litednd:apiKey",
+  apiKeyUpdatedAt: "litednd:apiKeyUpdatedAt",
   models: "litednd:models",
   sessions: "litednd:sessions",
   activeSessionId: "litednd:activeSessionId",
@@ -32,12 +33,35 @@ function write(key: string, value: string | null): void {
   else window.localStorage.setItem(key, value);
 }
 
+export interface StoredApiKeyState {
+  value: string | null;
+  updatedAt: string;
+}
+
 export function loadApiKey(): string | null {
   return read(keys.apiKey);
 }
 
-export function saveApiKey(apiKey: string | null): void {
+export function loadApiKeyState(): StoredApiKeyState | null {
+  const updatedAt = read(keys.apiKeyUpdatedAt);
+  if (!updatedAt) return null;
+  return { value: loadApiKey(), updatedAt };
+}
+
+function nextLocalApiKeyTimestamp(previousUpdatedAt: string | null): string {
+  const now = Date.now();
+  const previous = previousUpdatedAt ? Date.parse(previousUpdatedAt) : Number.NaN;
+  return new Date(Number.isFinite(previous) ? Math.max(now, previous + 1) : now).toISOString();
+}
+
+export function saveApiKey(apiKey: string | null, updatedAt?: string): void {
+  const previous = read(keys.apiKey);
+  const previousUpdatedAt = read(keys.apiKeyUpdatedAt);
+  if (apiKey === null && previous === null && updatedAt === undefined && previousUpdatedAt === null) return;
+  const unchanged = previous === apiKey;
+  const nextUpdatedAt = updatedAt ?? (unchanged ? previousUpdatedAt : null) ?? nextLocalApiKeyTimestamp(previousUpdatedAt);
   write(keys.apiKey, apiKey);
+  write(keys.apiKeyUpdatedAt, nextUpdatedAt);
 }
 
 export function loadModelConfig(): ModelConfig {

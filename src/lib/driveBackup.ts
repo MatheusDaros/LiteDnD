@@ -1,4 +1,3 @@
-import { isKeyVault, mergeKeyVaults, type KeyVault } from "./keyVault";
 import { ownedAudioIds } from "./sessionAudio";
 import { ownedImageIds } from "./sessionImages";
 import {
@@ -23,6 +22,11 @@ export interface SessionBackup {
   audio: Record<string, string>;
 }
 
+export interface SyncedApiKey {
+  value: string | null;
+  updatedAt: string;
+}
+
 export interface DriveBackup {
   format: typeof backupFormat;
   version: typeof backupVersion;
@@ -31,14 +35,27 @@ export interface DriveBackup {
   revision: number;
   sessions: SessionBackup[];
   tombstones: Record<string, string>;
-  keyVault?: KeyVault;
+  syncedApiKey?: SyncedApiKey;
+  keyVault?: Record<string, unknown>;
 }
 
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 const text = (value: unknown): value is string => typeof value === "string";
 const assetData = /^data:(?:image|audio)\/[\w.+-]+;base64,[a-z0-9+/]+={0,2}$/i;
+const isoDateTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const assetMap = (value: unknown): value is Record<string, string> =>
   record(value) && Object.values(value).every((entry) => text(entry) && assetData.test(entry));
+
+function validTimestamp(value: string): boolean {
+  if (!isoDateTime.test(value)) return false;
+  const time = Date.parse(value);
+  return Number.isFinite(time) && new Date(time).toISOString() === value;
+}
+
+function validSyncedApiKey(value: unknown): value is SyncedApiKey {
+  return record(value) && text(value.updatedAt) && validTimestamp(value.updatedAt) &&
+    (value.value === null || (text(value.value) && value.value.length <= 1024 && /^\S+$/u.test(value.value)));
+}
 
 function validSessionBackup(value: unknown): value is SessionBackup {
   return record(value) && validBundleSession(value.session) && assetMap(value.images) && assetMap(value.audio);
@@ -56,14 +73,33 @@ export function validDriveBackup(value: unknown): value is DriveBackup {
     text(value.exportedAt) && text(value.deviceId) &&
     typeof value.revision === "number" && Number.isSafeInteger(value.revision) && value.revision >= 0 &&
     Object.values(value.tombstones).every(text) &&
-    (value.keyVault === undefined || isKeyVault(value.keyVault));
+    (value.syncedApiKey === undefined || validSyncedApiKey(value.syncedApiKey)) &&
+    (value.keyVault === undefined || record(value.keyVault));
+}
+
+export function parseDriveBackupDetails(jsonText: string): { backup: DriveBackup; hasLegacyKeyVault: boolean } {
+  let value: unknown;
+  try { value = JSON.parse(jsonText); } catch { throw new Error("The Google Drive backup is not valid JSON."); }
+  const hasLegacyKeyVault = record(value) && value.keyVault !== undefined;
+  if (!validDriveBackup(value)) throw new Error("The Google Drive backup is damaged or uses an unsupported format.");
+  return {
+    backup: {
+      format: value.format,
+      version: value.version,
+      exportedAt: value.exportedAt,
+      deviceId: value.deviceId,
+      revision: value.revision,
+      sessions: value.sessions,
+      tombstones: { ...value.tombstones },
+      ...(value.syncedApiKey ? { syncedApiKey: { ...value.syncedApiKey } } : {}),
+      ...(record(value.keyVault) ? { keyVault: value.keyVault } : {}),
+    },
+    hasLegacyKeyVault,
+  };
 }
 
 export function parseDriveBackup(jsonText: string): DriveBackup {
-  let value: unknown;
-  try { value = JSON.parse(jsonText); } catch { throw new Error("The Google Drive backup is not valid JSON."); }
-  if (!validDriveBackup(value)) throw new Error("The Google Drive backup is damaged or uses an unsupported format.");
-  return value;
+  return parseDriveBackupDetails(jsonText).backup;
 }
 
 async function backupSession(session: GameSession): Promise<SessionBackup> {
@@ -79,7 +115,7 @@ export async function createLocalBackup(
   sessions: readonly GameSession[],
   deviceId: string,
   tombstones: Record<string, string>,
-  keyVault?: KeyVault,
+  syncedApiKey?: SyncedApiKey,
 ): Promise<DriveBackup> {
   return {
     format: backupFormat,
@@ -89,7 +125,7 @@ export async function createLocalBackup(
     revision: 0,
     sessions: await Promise.all(sessions.map(backupSession)),
     tombstones: { ...tombstones },
-    ...(keyVault ? { keyVault } : {}),
+    ...(syncedApiKey ? { syncedApiKey } : {}),
   };
 }
 
@@ -116,12 +152,40 @@ export function sameDriveBackupContent(first: DriveBackup, second: DriveBackup):
   return JSON.stringify(canonicalValue({
     sessions: first.sessions,
     tombstones: first.tombstones,
+    syncedApiKey: first.syncedApiKey,
     keyVault: first.keyVault,
   })) === JSON.stringify(canonicalValue({
     sessions: second.sessions,
     tombstones: second.tombstones,
+    syncedApiKey: second.syncedApiKey,
     keyVault: second.keyVault,
   }));
+}
+
+export function mergeSyncedApiKeys(first: SyncedApiKey | undefined, second: SyncedApiKey | undefined): SyncedApiKey | undefined {
+  if (!first) return second;
+  if (!second) return first;
+  if (first.updatedAt !== second.updatedAt) return first.updatedAt > second.updatedAt ? first : second;
+  if (first.value === second.value) return first;
+  if (first.value === null) return first;
+  if (second.value === null) return second;
+  return first.value >= second.value ? first : second;
+}
+
+function legacyKeyVaultSecretUpdatedAt(value: Record<string, unknown> | undefined): string {
+  if (!value) return "";
+  if (text(value.secretUpdatedAt)) return value.secretUpdatedAt;
+  if (text(value.updatedAt)) return value.updatedAt;
+  return text(value.createdAt) ? value.createdAt : "";
+}
+
+function mergeLegacyKeyVaults(
+  first: Record<string, unknown> | undefined,
+  second: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  if (!first) return second;
+  if (!second) return first;
+  return legacyKeyVaultSecretUpdatedAt(second) > legacyKeyVaultSecretUpdatedAt(first) ? second : first;
 }
 
 export function mergeRemoteDriveBackups(backups: readonly DriveBackup[]): DriveBackup | null {
@@ -139,7 +203,8 @@ export function mergeDriveBackups(local: DriveBackup, remote: DriveBackup | null
     if (!existing || entry.session.updatedAt > existing.session.updatedAt) merged.set(entry.session.id, entry);
   }
   const sessions = [...merged.values()].filter(({ session }) => !deleted(tombstones, session));
-  const keyVault = mergeKeyVaults(local.keyVault, remote?.keyVault);
+  const syncedApiKey = mergeSyncedApiKeys(local.syncedApiKey, remote?.syncedApiKey);
+  const keyVault = syncedApiKey ? undefined : mergeLegacyKeyVaults(local.keyVault, remote?.keyVault);
   return {
     format: backupFormat,
     version: backupVersion,
@@ -148,6 +213,7 @@ export function mergeDriveBackups(local: DriveBackup, remote: DriveBackup | null
     revision: Math.max(local.revision, remote?.revision ?? 0) + 1,
     sessions,
     tombstones,
+    ...(syncedApiKey ? { syncedApiKey } : {}),
     ...(keyVault ? { keyVault } : {}),
   };
 }

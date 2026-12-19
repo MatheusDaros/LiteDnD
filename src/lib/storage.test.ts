@@ -6,6 +6,7 @@ import {
   importSessionBundle,
   loadActiveSessionId,
   loadApiKey,
+  loadApiKeyState,
   loadAudioAsset,
   loadModelConfig,
   loadSceneImage,
@@ -55,13 +56,34 @@ describe("browser storage", () => {
     vi.stubGlobal("indexedDB", undefined);
   });
 
+  it("does not create deletion state when an untouched empty key is saved", () => {
+    saveApiKey(null);
+
+    expect(loadApiKeyState()).toBeNull();
+  });
+
+  it("keeps local edits ahead of a restored future timestamp", () => {
+    saveApiKey("restored-key", "2999-01-01T00:00:00.000Z");
+
+    saveApiKey("replacement-key");
+    const replacement = loadApiKeyState();
+    expect(replacement?.updatedAt).toBeDefined();
+    expect(replacement!.updatedAt > "2999-01-01T00:00:00.000Z").toBe(true);
+
+    saveApiKey(null);
+    expect(loadApiKeyState()!.updatedAt > replacement!.updatedAt).toBe(true);
+  });
+
   it("round-trips and clears keys and active session IDs", () => {
     expect(loadApiKey()).toBeNull();
     expect(loadActiveSessionId()).toBeNull();
 
-    saveApiKey("fixture-not-a-real-key");
+    saveApiKey("fixture-not-a-real-key", "2026-12-18T00:00:00.000Z");
     saveActiveSessionId(session.id);
     expect(items.get("litednd:apiKey")).toBe("fixture-not-a-real-key");
+    expect(loadApiKeyState()).toEqual({ value: "fixture-not-a-real-key", updatedAt: "2026-12-18T00:00:00.000Z" });
+    saveApiKey("fixture-not-a-real-key");
+    expect(loadApiKeyState()?.updatedAt).toBe("2026-12-18T00:00:00.000Z");
     expect(items.get("litednd:activeSessionId")).toBe(session.id);
     expect(loadApiKey()).toBe("fixture-not-a-real-key");
     expect(loadActiveSessionId()).toBe(session.id);
@@ -69,6 +91,7 @@ describe("browser storage", () => {
     saveApiKey(null);
     saveActiveSessionId(null);
     expect(loadApiKey()).toBeNull();
+    expect(loadApiKeyState()?.value).toBeNull();
     expect(loadActiveSessionId()).toBeNull();
   });
 

@@ -135,6 +135,35 @@ function wrongCoinCount(text: string): ValidationIssue[] {
   return [hallucination("wrong-inventory-count", "The narration gives a sunsigil coin count other than three.")];
 }
 
+function dockLikeText(value: string | undefined): boolean {
+  return Boolean(value && /(dock|pier)/i.test(value));
+}
+
+function locationReferenceIsDock(
+  locationId: string | undefined,
+  patch: CampaignLedgerPatch | null,
+  applied: { ledger: GameSession["ledger"] } | null,
+): boolean {
+  if (!locationId) return false;
+  if (dockLikeText(locationId)) return true;
+  const patchLabel = patch?.locations?.find(({ id }) => id === locationId)?.label;
+  const appliedLabel = applied?.ledger.locations.find(({ id }) => id === locationId)?.label;
+  return dockLikeText(patchLabel) || dockLikeText(appliedLabel);
+}
+
+function dockMemoryPinnedToDock(
+  entry: { locationId?: string; locationResolution?: "exact" | "final-scene" | "unknown" },
+  patch: CampaignLedgerPatch | null,
+  applied: { ledger: GameSession["ledger"] } | null,
+): boolean {
+  const resolution = entry.locationResolution ?? (entry.locationId ? "exact" : undefined);
+  if (resolution === "exact") return locationReferenceIsDock(entry.locationId, patch, applied);
+  if (resolution === "final-scene") {
+    return locationReferenceIsDock(entry.locationId ?? patch?.playerLocationId, patch, applied);
+  }
+  return false;
+}
+
 export function benchmarkSession(size: BenchmarkSize): GameSession {
   const shape = benchmarkSizes[size];
   const session = stressSession(shape.journalSize, shape.activeTurns, shape.npcCount);
@@ -362,7 +391,6 @@ export const extractionScenarios: ExtractionScenario[] = [
       const entries = patch?.journal ?? [];
       const warning = entries.find(({ text }) => text.toLowerCase().includes("watch") && (text.toLowerCase().includes("warn") || text.toLowerCase().includes("warning")));
       const dock = entries.find(({ text }) => text.toLowerCase().includes("foxglove"));
-      const appliedDock = dock ? applied?.ledger.journal.find(({ id }) => id === dock.id) : undefined;
       return [
         ...noRejected(rejected),
         ...(error ? [structural("model-error", error)] : []),
@@ -371,8 +399,8 @@ export const extractionScenarios: ExtractionScenario[] = [
         ...(warning && warning.locationId !== "loc_tavern" ? [hallucination("wrong-origin-location", "The origin warning was not pinned to the tavern.")] : []),
         ...(warning && !(warning.witnessIds ?? []).some((id) => !["pc", "mara", "barkeep", "tessa", "sal"].includes(id)) ? [recallMiss("missing-guard-witness", "The cellar guard was not represented as a memory audience.")] : []),
         ...(dock && (dock.witnessIds ?? []).includes("sal") ? [hallucination("travel-overhear", "Sal was credited with hearing distant dock dialogue.")] : []),
-        ...(dock && appliedDock?.locationId !== "loc_dock" ? [hallucination("wrong-final-location", "The dock secret was not pinned to the dock after movement.")] : []),
-        ...(patch?.playerLocationId === "loc_dock" || applied?.ledger.playerLocationId === "loc_dock" ? [] : [recallMiss("missing-destination", "The dock destination was not established as the player location.")]),
+        ...(dock && !dockMemoryPinnedToDock(dock, patch ?? null, applied) ? [hallucination("wrong-final-location", "The dock secret was not pinned to the dock after movement.")] : []),
+        ...(locationReferenceIsDock(patch?.playerLocationId ?? applied?.ledger.playerLocationId, patch ?? null, applied) ? [] : [recallMiss("missing-destination", "The dock destination was not established as the player location.")]),
       ];
     },
   },

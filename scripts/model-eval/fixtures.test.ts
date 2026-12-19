@@ -100,6 +100,36 @@ describe("model evaluation fixtures", () => {
     expect(travel.validate({ patch: { playerLocationId: "loc_dock", journal: [warning, correctDock] }, applied: correctApplied, rejected: [] })).toEqual([]);
   });
 
+
+
+  it("accepts semantically valid dock IDs and does not double-count rejected correct locations", () => {
+    const travel = extractionScenario("extract-travel-overlap");
+    const warning = {
+      id: "j_warning", kind: "dialogue" as const, text: "Rook gives a warning about the watch.", provenance: "observed" as const,
+      actorIds: ["pc"], witnessIds: ["pc", "guard"], locationId: "loc_tavern", locationResolution: "exact" as const,
+      importance: 3, tags: ["warning", "watch"], aboutEntryIds: [], supersedes: [],
+    };
+    const dock = {
+      id: "j_dock_secret", kind: "secret" as const, text: "Rook whispers foxglove beneath the pier.", provenance: "observed" as const,
+      actorIds: ["pc", "mara"], witnessIds: ["pc", "mara"], locationId: "loc_custom_pier", locationResolution: "exact" as const,
+      importance: 4, tags: ["password", "dock"], aboutEntryIds: [], supersedes: [],
+    };
+    const patch = {
+      locations: [{ id: "loc_custom_pier", label: "Hidden Dock" }],
+      playerLocationId: "loc_custom_pier",
+      journal: [warning, dock],
+    };
+    expect(travel.validate({ patch, applied: null, rejected: [] })).toEqual([]);
+
+    const rejectedIssues = travel.validate({ patch, applied: null, rejected: [{ section: "journal" as const, index: 1, reason: "invalid witness" }] });
+    expect(rejectedIssues.some(({ code }) => code === "rejected-operations")).toBe(true);
+    expect(rejectedIssues.some(({ code }) => code === "wrong-final-location")).toBe(false);
+
+    const { locationId: _locationId, ...withoutLocation } = dock;
+    const finalSceneDock = { ...withoutLocation, locationResolution: "final-scene" as const };
+    expect(travel.validate({ patch: { ...patch, journal: [warning, finalSceneDock] }, applied: null, rejected: [] })).toEqual([]);
+  });
+
   it("rejects duplicated key quantities in extraction outcomes", () => {
     const keyUse = extractionScenario("extract-key-use-no-loss");
     const gift = extractionScenario("extract-inventory-gift");

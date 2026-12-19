@@ -199,7 +199,9 @@ body {
 }
 
 .narrative {
-  font: 1.2rem/1.8 var(--font-serif);
+  font-family: var(--font-serif);
+  font-size: 1.2em;
+  line-height: 1.8;
   color: #ece3d5;
   overflow-wrap: anywhere;
 }
@@ -334,6 +336,11 @@ body {
 }
 
 @media (max-width: 639px) {
+  .narrative {
+    font-size: 1em;
+    line-height: 1.68;
+  }
+
   .top-bar .button {
     gap: 0.3rem;
     padding: 0.44rem 0.52rem;

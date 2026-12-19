@@ -8,6 +8,7 @@ import {
   streamNarration,
 } from "../lib/geminiClient";
 import { createCharacterMatcher } from "../lib/characterLinks";
+import { stripDialogueMarkup } from "../lib/dialogue";
 import { parseGmResponse } from "../lib/parser";
 import { buildNarrationContext, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
 import { ownedImageIds } from "../lib/sessionImages";
@@ -26,11 +27,12 @@ export function compressionProposal(session: GameSession, reason: string): Pendi
 }
 
 export async function runTurn({
-  session, input, opening, apiKey, models, update, onProse, onFactsError,
+  session, input, opening, apiKey, models, read, update, onProse, onFactsError,
 }: Settings & {
   session: GameSession;
   input: string;
   opening: boolean;
+  read: () => GameSession | null;
   update: SessionUpdate;
   onProse: (text: string) => void;
   onFactsError: () => void;
@@ -104,6 +106,16 @@ export async function runTurn({
     currentSceneLabel: sceneChanged ? message.prose : current.currentSceneLabel,
     pendingCompression: reason ? compressionProposal(current, reason) : current.pendingCompression,
   }));
+  if (next) {
+    const match = createCharacterMatcher(next.characterFacts);
+    const mentioned = new Set(match(message.prose).flatMap(({ characterId }) => characterId ? [characterId] : []));
+    for (const character of next.characterFacts) {
+      if (character.referenceImageId || (!character.isPlayer && !mentioned.has(character.id))) continue;
+      void ensureCharacterPortrait(next.id, character, message.prose, { read, update, apiKey, models }, {
+        world: next.worldPrompt, physicalProperties: next.playerProperties,
+      }).catch(() => false);
+    }
+  }
   return sceneChanged && next ? { session: next, message } : null;
 }
 
@@ -172,23 +184,39 @@ function recentImages(current: GameSession, messages: ChatMessage[]): string[] {
   return [...new Set([...archived, ...active])].slice(-3);
 }
 
-const npcPortraitJobs = new Map<string, Promise<boolean>>();
+const characterPortraitJobs = new Map<string, Promise<boolean>>();
+const characterPortraitFailures = new Set<string>();
 
-function ensureNpcPortrait(sessionId: string, character: CharacterFacts, scene: string, { read, update, apiKey, models }: SessionAccess & Settings) {
+export function ensureCharacterPortrait(sessionId: string, character: CharacterFacts, scene: string, { read, update, apiKey, models }: SessionAccess & Settings, context?: {
+  world?: string;
+  physicalProperties?: GameSession["playerProperties"];
+}, force = false) {
   const key = JSON.stringify([sessionId, character.id]);
-  const pending = npcPortraitJobs.get(key);
+  const pending = characterPortraitJobs.get(key);
   if (pending) return pending;
+  if (characterPortraitFailures.has(key)) {
+    if (!force) return Promise.resolve(false);
+    characterPortraitFailures.delete(key);
+  }
   const job = setCharacterPortrait({
     read, update, characterId: character.id,
     load: () => generateReferencePortrait({
       apiKey, model: models.imageModel,
       subject: {
-        name: character.name, role: character.role,
-        ...(character.visualAnchor?.trim() ? { visualAnchor: character.visualAnchor } : { scene }),
+        name: character.name, role: character.role, world: context?.world, physicalProperties: character.isPlayer ? context?.physicalProperties : undefined,
+        ...(character.visualAnchor?.trim() ? { visualAnchor: character.visualAnchor } : { scene: stripDialogueMarkup(scene) }),
       },
     }),
-  }).finally(() => npcPortraitJobs.delete(key));
-  npcPortraitJobs.set(key, job);
+  }).then((saved) => {
+    if (saved) characterPortraitFailures.delete(key);
+    else characterPortraitFailures.add(key);
+    return saved;
+  }).catch((error: unknown) => {
+    characterPortraitFailures.add(key);
+    if (force) throw error;
+    return false;
+  }).finally(() => characterPortraitJobs.delete(key));
+  characterPortraitJobs.set(key, job);
   return job;
 }
 
@@ -208,7 +236,9 @@ export async function paintScene({
   const mentioned = new Set(match(message.prose + "\n" + direction.primaryPrompt).flatMap(({ characterId }) => characterId ? [characterId] : []));
   const npcs = latest.characterFacts.filter(({ isPlayer, id }) => !isPlayer && mentioned.has(id));
   await Promise.allSettled(npcs.filter(({ referenceImageId }) => !referenceImageId).map((character) =>
-    ensureNpcPortrait(latest.id, character, message.prose, { read, update, apiKey, models }),
+    ensureCharacterPortrait(latest.id, character, message.prose, { read, update, apiKey, models }, {
+      world: latest.worldPrompt, physicalProperties: latest.playerProperties,
+    }),
   ));
   const ready = read();
   if (!ready || !hasTarget()) return;
@@ -216,20 +246,26 @@ export async function paintScene({
     ...ready.characterFacts.filter(({ isPlayer }) => isPlayer),
     ...ready.characterFacts.filter(({ isPlayer, id }) => !isPlayer && mentioned.has(id)),
   ];
-  const portraits: { name: string; image: string; id: string }[] = [];
-  for (const { name, referenceImageId } of matching) {
+  const portraits: { name: string; image: string; id: string; visualAnchor?: string }[] = [];
+  for (const { name, referenceImageId, visualAnchor } of matching) {
     if (!referenceImageId) continue;
     const image = await loadSceneImage(referenceImageId).catch(() => null);
-    if (image) portraits.push({ name, image, id: referenceImageId });
-    if (portraits.length === 3) break;
+    if (image) portraits.push({ name, image, id: referenceImageId, visualAnchor });
+    if (portraits.length === 14) break;
   }
-  const recentLimit = 3 - portraits.length;
-  const recent = recentLimit ? await Promise.all(
-    ready.recentSceneImageIds.filter((id) => !portraits.some((portrait) => portrait.id === id))
-      .slice(-3).map((id) => loadSceneImage(id).catch(() => null)),
-  ) : [];
-  const referenceImages = [...portraits.map(({ image }) => image), ...recent.filter((image) => image !== null).slice(-recentLimit)];
-  const labels = portraits.map(({ name }, index) => `Reference image ${index + 1}: appearance of ${name}. Match their identity when depicted; do not add them if they are not in the scene or copy the portrait's staging.`);
+  const recentLimit = Math.min(3, Math.max(0, 14 - portraits.length));
+  const recentIds = recentLimit ? ready.recentSceneImageIds.filter((id) => !portraits.some((portrait) => portrait.id === id)).slice(-recentLimit) : [];
+  const recent = recentIds.length ? await Promise.all(recentIds.map((id) => loadSceneImage(id).catch(() => null))) : [];
+  const styleImages = recent.filter((image) => image !== null);
+  const referenceImages = [...portraits.map(({ image }) => image), ...styleImages];
+  const labels = portraits.map(({ name, visualAnchor }, index) =>
+    `Reference image ${index + 1}: appearance of ${name}${visualAnchor?.trim() ? ` — ${visualAnchor.trim()}` : ""}. Match their face, species, build, wardrobe, and relative scale when depicted; do not add them if they are not in the scene or copy the portrait's staging.`,
+  );
+  if (styleImages.length) {
+    const first = portraits.length + 1;
+    const last = portraits.length + styleImages.length;
+    labels.push(`Reference image${styleImages.length > 1 ? "s" : ""} ${first}${last > first ? `–${last}` : ""}: prior campaign scene art for consistent medium, palette, lighting, and rendering treatment. Use them for look-and-feel continuity, not as a reason to copy absent content.`);
+  }
   const primaryPrompt = [
     direction.primaryPrompt,
     ...(ready.playerProperties ? [

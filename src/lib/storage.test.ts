@@ -11,14 +11,16 @@ import {
   loadModelConfig,
   loadSceneImage,
   loadSessions,
+  loadUiConfig,
   saveActiveSessionId,
   saveApiKey,
   saveAudioAsset,
   saveModelConfig,
   saveSceneImage,
   saveSessions,
+  saveUiConfig,
 } from "./storage";
-import { DEFAULT_MODEL_CONFIG, type GameSession } from "./types";
+import { DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type GameSession } from "./types";
 
 const session: GameSession = {
   id: "session-1",
@@ -166,6 +168,18 @@ describe("browser storage", () => {
     expect(loadSessions()).toEqual([]);
   });
 
+  it("round-trips story text size and clamps it to the supported range", () => {
+    expect(loadUiConfig()).toEqual(DEFAULT_UI_CONFIG);
+    saveUiConfig({ storyFontScale: 90 });
+    expect(loadUiConfig()).toEqual({ storyFontScale: 90 });
+    saveUiConfig({ storyFontScale: 180 });
+    expect(loadUiConfig()).toEqual({ storyFontScale: 125 });
+    items.set("litednd:ui", '{"storyFontScale":70}');
+    expect(loadUiConfig()).toEqual({ storyFontScale: 85 });
+    items.set("litednd:ui", '{"storyFontScale":"small"}');
+    expect(() => loadUiConfig()).toThrow("Invalid saved interface configuration");
+  });
+
   it("distinguishes corrupt or inaccessible storage from an empty session list", () => {
     items.set("litednd:sessions", "[");
     expect(() => loadSessions()).toThrow();
@@ -269,6 +283,7 @@ it("does not access browser storage or retain images on the server", async () =>
 
   saveApiKey("fixture-not-a-real-key");
   saveModelConfig({ ...DEFAULT_MODEL_CONFIG, narrationModel: "alternate-model" });
+  saveUiConfig({ storyFontScale: 90 });
   saveSessions([session]);
   saveActiveSessionId(session.id);
   await saveSceneImage("scene", "data:image/png;base64,AA==");
@@ -276,6 +291,7 @@ it("does not access browser storage or retain images on the server", async () =>
 
   expect(loadApiKey()).toBeNull();
   expect(loadModelConfig()).toEqual(DEFAULT_MODEL_CONFIG);
+  expect(loadUiConfig()).toEqual(DEFAULT_UI_CONFIG);
   expect(loadSessions()).toEqual([]);
   expect(loadActiveSessionId()).toBeNull();
   expect(await loadSceneImage("scene")).toBeNull();

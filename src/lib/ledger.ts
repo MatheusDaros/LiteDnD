@@ -180,7 +180,7 @@ function witnessConflicts(
   const finalEstablished = establishedLocation(final, finalPlayerLocationId);
   const locationStationary = Boolean(initial) && initialEstablished === finalEstablished;
   const explicitPath = uniqueStrings(pathLocationIds);
-  const eventLocationId = locationId ?? (provenance === "world" ? undefined : finalPlayerLocationId);
+  const eventLocationId = locationId;
   if (eventLocationId) {
     const possibleLocations = new Set([initialEstablished, finalEstablished, ...explicitPath].filter((value): value is string => Boolean(value)));
     if (explicitPath.length && !possibleLocations.has(eventLocationId)) return true;

@@ -286,7 +286,7 @@ describe("journal provenance and validation", () => {
     expect(result.ledger.journal.some(({ id }) => id === "j_dock_password")).toBe(false);
   });
 
-  it("treats an omitted observed-event location as the new player scene", () => {
+  it("accepts an unlocated memory that could have happened before the scene change", () => {
     const presentMara = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: true, locationId: "loc_tavern" } : character);
     const result = apply({
       locations: [{ id: "loc_dock", label: "Dock" }],
@@ -296,7 +296,7 @@ describe("journal provenance and validation", () => {
         actorIds: ["pc"], witnessIds: ["mara"], importance: 4,
       }],
     }, presentMara);
-    expect(result.ledger.journal.some(({ id }) => id === "j_unlocated_scene_password")).toBe(false);
+    expect(result.ledger.journal.some(({ id }) => id === "j_unlocated_scene_password")).toBe(true);
   });
 
   it("accepts an off-screen world action even when its actor is absent from the player scene", () => {

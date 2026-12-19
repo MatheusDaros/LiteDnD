@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- scene art is a local data URL with unknown intrinsic dimensions. */
 import { RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
-import { PointerEvent, useRef, useState } from "react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 const minZoom = 1;
 const maxZoom = 5;
@@ -53,6 +53,32 @@ export function ZoomableSceneImage({ src, alt }: { src: string; alt: string }) {
     }
   }
 
+  function panBy(x: number, y: number) {
+    setPan((current) => ({ x: current.x + x, y: current.y + y }));
+  }
+
+  function panWithKeyboard(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "0") {
+      event.preventDefault();
+      reset();
+      return;
+    }
+    if (event.key === "+" || event.key === "=" || event.key === "-" || event.key === "_") {
+      event.preventDefault();
+      applyZoom(zoom + (event.key === "+" || event.key === "=" ? 0.5 : -0.5));
+      return;
+    }
+    if (zoom === minZoom) return;
+    const step = event.shiftKey ? 160 : 60;
+    const deltas: Record<string, [number, number]> = {
+      ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step],
+    };
+    const delta = deltas[event.key];
+    if (!delta) return;
+    event.preventDefault();
+    panBy(...delta);
+  }
+
   return (
     <>
       <button type="button" aria-label={`Enlarge ${alt}`} onClick={() => dialog.current?.showModal()}
@@ -83,7 +109,10 @@ export function ZoomableSceneImage({ src, alt }: { src: string; alt: string }) {
               </button>
             </div>
           </div>
-          <div className={`relative min-h-0 flex-1 touch-none overflow-hidden bg-black/45 ${zoom > minZoom ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in"}`}
+          <div className={`relative min-h-0 flex-1 touch-none overflow-hidden bg-black/45 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-200/70 ${zoom > minZoom ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in"}`}
+            tabIndex={zoom > minZoom ? 0 : -1}
+            aria-label={zoom > minZoom ? "Zoomed scene artwork. Use arrow keys to pan, plus or minus to zoom, and zero to reset." : undefined}
+            onKeyDown={panWithKeyboard}
             onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}
             onDoubleClick={() => applyZoom(zoom > minZoom ? minZoom : 2)}
             onWheel={(event) => applyZoom(zoom + (event.deltaY < 0 ? 0.25 : -0.25))}>

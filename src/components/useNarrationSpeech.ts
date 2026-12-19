@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { bytesFromBase64, type SpeechAudioChunk } from "@/lib/audio";
 import { scriptNarration, synthesizeSpeech } from "@/lib/geminiClient";
+import { waitForPlaybackPermission } from "@/lib/audioPermission";
 import type { CharacterGender, ChatMessage, ThinkingPreference } from "@/lib/types";
 
 export type NarrationPlayback = {
@@ -55,6 +56,7 @@ export function useNarrationSpeech() {
   const buffer = useRef<AudioBuffer | null>(null);
   const startedAt = useRef(0);
   const startOffset = useRef(0);
+  const resumingPlayback = useRef(false);
   const pausedPosition = useRef(0);
   const playbackRate = useRef(1);
   const cache = useRef(new Map<string, SpeechAudioChunk[]>());
@@ -173,7 +175,6 @@ export function useNarrationSpeech() {
     const runId = run.current;
     const context = new AudioContext();
     audioContext.current = context;
-    const resuming = context.resume().catch(() => {});
     try {
       let chunks = cache.current.get(key);
       if (!chunks) {
@@ -191,11 +192,11 @@ export function useNarrationSpeech() {
       }
       if (run.current !== runId) return;
 
-      await resuming;
       const buffers = await Promise.all(chunks.map((chunk) => {
         const bytes = bytesFromBase64(chunk.data);
         return context.decodeAudioData(bytes.buffer.slice(0) as ArrayBuffer);
       }));
+      const canPlay = await waitForPlaybackPermission(context);
       if (run.current !== runId || audioContext.current !== context) {
         void context.close().catch(() => {});
         return;
@@ -203,6 +204,13 @@ export function useNarrationSpeech() {
       buffer.current = concatenateBuffers(context, buffers);
       playbackRate.current = 1;
       pausedPosition.current = 0;
+      if (!canPlay) {
+        setPlayback({
+          messageId: request.message.id, status: "paused", position: 0,
+          duration: buffer.current.duration, playbackRate: 1,
+        });
+        return;
+      }
       setPlayback({
         messageId: request.message.id, status: "playing", position: 0,
         duration: buffer.current.duration, playbackRate: 1,
@@ -253,7 +261,17 @@ export function useNarrationSpeech() {
       return;
     }
     if (sameMessage && playback.status === "paused") {
-      playFrom(pausedPosition.current, playback.messageId);
+      const context = audioContext.current;
+      if (!context || resumingPlayback.current) return;
+      resumingPlayback.current = true;
+      const resumeRun = run.current;
+      void waitForPlaybackPermission(context).then((canPlay) => {
+        if (canPlay && run.current === resumeRun && audioContext.current === context) {
+          playFrom(pausedPosition.current, playback.messageId);
+        }
+      }).finally(() => {
+        resumingPlayback.current = false;
+      });
       return;
     }
     stop();

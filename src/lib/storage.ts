@@ -1,4 +1,4 @@
-import { DEFAULT_MODEL_CONFIG, type GameSession, type ModelConfig, type MusicTheme } from "./types";
+import { DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type GameSession, type ModelConfig, type MusicTheme, type UiConfig } from "./types";
 import { ownedImageIds } from "./sessionImages";
 import { ownedAudioIds } from "./sessionAudio";
 
@@ -18,6 +18,7 @@ function migrateModelId(model: string): string {
 const keys = {
   apiKey: "litednd:apiKey",
   models: "litednd:models",
+  ui: "litednd:ui",
   sessions: "litednd:sessions",
   activeSessionId: "litednd:activeSessionId",
 };
@@ -74,6 +75,28 @@ export function loadModelConfig(): ModelConfig {
 
 export function saveModelConfig(config: ModelConfig | null): void {
   write(keys.models, config === null ? null : JSON.stringify(config));
+}
+
+function clampStoryFontScale(value: number): number {
+  return Math.min(125, Math.max(85, Math.round(value)));
+}
+
+export function loadUiConfig(): UiConfig {
+  const raw = read(keys.ui);
+  if (raw === null) return { ...DEFAULT_UI_CONFIG };
+  const value: unknown = JSON.parse(raw);
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Invalid saved interface configuration");
+  }
+  const scale: unknown = (value as Record<string, unknown>).storyFontScale;
+  if (typeof scale !== "number" || !Number.isFinite(scale)) {
+    throw new Error("Invalid saved interface configuration");
+  }
+  return { storyFontScale: clampStoryFontScale(scale) };
+}
+
+export function saveUiConfig(config: UiConfig | null): void {
+  write(keys.ui, config === null ? null : JSON.stringify({ storyFontScale: clampStoryFontScale(config.storyFontScale) }));
 }
 
 export function loadSessions(): GameSession[] {

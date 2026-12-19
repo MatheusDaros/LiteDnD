@@ -54,7 +54,7 @@ describe("turn pipeline", () => {
     update((session) => ({ ...session, narrationTweaks: ["Slow the pacing.", "Increase the difficulty."] }));
     const onProse = vi.fn();
     const thinkingModels = { ...DEFAULT_MODEL_CONFIG, narrationThinking: "high" as const, mechanicsThinking: "low" as const };
-    const scene = await runTurn({ ...settings, models: thinkingModels, session: read(), update, input: "", opening: true, onProse, onFactsError: vi.fn() });
+    const scene = await runTurn({ ...settings, models: thinkingModels, session: read(), read, update, input: "", opening: true, onProse, onFactsError: vi.fn() });
     expect(onProse.mock.calls).toEqual([[""], ["Fog rolls in."]]);
     expect(io.streamNarration.mock.lastCall?.[0].thinkingLevel).toBe("high");
     expect(io.extractCharacterFacts.mock.lastCall?.[0].thinkingLevel).toBe("low");
@@ -71,7 +71,7 @@ describe("turn pipeline", () => {
     update((session) => ({ ...session, turnCount: 1, activeMessages: [{
       id: "gm", role: "gm", turnNumber: 1, rawText: "A door", prose: "A door", createdAt: "",
     }] }));
-    const options = { ...settings, session: read(), update, input: " /compress", opening: false, onProse: vi.fn(), onFactsError: vi.fn() };
+    const options = { ...settings, session: read(), read, update, input: " /compress", opening: false, onProse: vi.fn(), onFactsError: vi.fn() };
     expect(await runTurn(options)).toBeNull();
     expect(read().pendingCompression?.reason).toMatch(/requested/i);
     expect(read().turnCount).toBe(1);
@@ -85,7 +85,7 @@ describe("turn pipeline", () => {
     const onFactsError = vi.fn();
     io.evaluateTurnDecisions.mockResolvedValueOnce({ sceneChanged: false, chapterBoundary: true, isOocCompress: false });
     io.extractCharacterFacts.mockRejectedValueOnce(new Error("mechanics failed"));
-    await runTurn({ ...settings, session: read(), update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError });
+    await runTurn({ ...settings, session: read(), read, update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError });
     expect(read().activeMessages.map(({ role }) => role)).toEqual(["player", "gm"]);
     expect(read().pendingCompression?.reason).toMatch(/boundary/i);
     expect(onFactsError).toHaveBeenCalledTimes(1);
@@ -95,7 +95,7 @@ describe("turn pipeline", () => {
   it("does not record an incomplete narration", async () => {
     const { read, update } = fixture();
     io.streamNarration.mockRejectedValueOnce(new Error("stream interrupted"));
-    await expect(runTurn({ ...settings, session: read(), update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError: vi.fn() }))
+    await expect(runTurn({ ...settings, session: read(), read, update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError: vi.fn() }))
       .rejects.toThrow("stream interrupted");
     expect(read().activeMessages).toEqual([]);
     expect(io.evaluateTurnDecisions).not.toHaveBeenCalled();
@@ -107,7 +107,7 @@ describe("chapter confirmation", () => {
     const { read, update } = fixture();
     await confirmChapter({ ...settings, read, update });
     expect(io.compressChapter).not.toHaveBeenCalled();
-    await runTurn({ ...settings, session: read(), update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError: vi.fn() });
+    await runTurn({ ...settings, session: read(), read, update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError: vi.fn() });
     update((session) => ({ ...session, pendingCompression: { reason: "Manual", suggestedTitle: "Chapter 1" } }));
     io.compressChapter.mockRejectedValueOnce(new Error("Try again")).mockResolvedValueOnce({ title: "The fog", summary: "The courier waited." });
     await expect(confirmChapter({ ...settings, read, update })).rejects.toThrow("Try again");
@@ -124,7 +124,7 @@ describe("chapter confirmation", () => {
 describe("scene paintings", () => {
   it("loads references, saves the image before attaching it, and cleans up a stale image", async () => {
     const { read, update } = fixture();
-    const opening = await runTurn({ ...settings, session: read(), update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
+    const opening = await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
     if (!opening) throw new Error("Expected opening scene");
     update((session) => ({ ...session, recentSceneImageIds: ["a", "b", "c"] }));
     io.loadSceneImage.mockResolvedValueOnce(null).mockResolvedValue("data:image/png;base64,AA==");
@@ -133,7 +133,8 @@ describe("scene paintings", () => {
     await paintScene({ ...settings, ...opening, session: read(), read, update });
     const { sceneImageId, scenePrompt } = read().activeMessages[0];
     expect(sceneImageId).toEqual(expect.any(String));
-    expect(scenePrompt).toBe("Fog at the pier");
+    expect(scenePrompt).toContain("Fog at the pier");
+    expect(scenePrompt).toContain("prior campaign scene art");
     expect(io.generateSceneImage.mock.calls[0][0].referenceImages).toHaveLength(2);
     expect(io.saveSceneImage).toHaveBeenCalledWith(sceneImageId, "data:image/png;base64,Ag==");
     expect(read().recentSceneImageIds).toHaveLength(3);
@@ -146,7 +147,7 @@ describe("scene paintings", () => {
 
   it("leaves an existing painting alone if image generation fails", async () => {
     const { read, update } = fixture();
-    const opening = await runTurn({ ...settings, session: read(), update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
+    const opening = await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
     if (!opening) throw new Error("Expected opening scene");
     update((session) => ({ ...session, activeMessages: [{ ...opening.message, sceneImageId: "previous" }] }));
     io.directSceneImagePrompt.mockResolvedValue({ ledger: "", primaryPrompt: "Fog", negativeTags: "" });
@@ -169,13 +170,13 @@ describe("character portraits", () => {
     update((session) => ({ ...session, characterFacts: [pc, mara, sal, absent], recentSceneImageIds: ["past"] }));
     io.streamNarration.mockResolvedValue("Mara follows Sal through the doorway.");
     io.extractCharacterFacts.mockResolvedValue([{ ...pc, isPlayer: false, visualAnchor: undefined }, mara, sal, absent]);
-    const opening = await runTurn({ ...settings, session: read(), update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
+    const salImage = "data:image/png;base64,Aw==";
+    io.generateReferencePortrait.mockImplementation(async ({ subject }) => subject.name === "Sal" ? salImage : portrait);
+    const opening = await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
     if (!opening) throw new Error("Expected opening scene");
     expect(read().characterFacts[0]).toMatchObject({ isPlayer: true, referenceImageId: "pc-ref", visualAnchor: "Green scarf" });
     const pcImage = "data:image/png;base64,AQ==";
-    const salImage = "data:image/png;base64,Aw==";
     io.directSceneImagePrompt.mockResolvedValue({ ledger: "", primaryPrompt: "Inside the doorway", negativeTags: "" });
-    io.generateReferencePortrait.mockImplementation(async ({ subject }) => subject.name === "Sal" ? salImage : portrait);
     io.loadSceneImage.mockImplementation(async (id: string) => id === "pc-ref" ? pcImage
       : io.saveSceneImage.mock.calls.find(([saved]) => saved === id)?.[1] ?? null);
     io.generateSceneImage.mockImplementation(async () => {
@@ -185,32 +186,56 @@ describe("character portraits", () => {
     await paintScene({ ...settings, ...opening, read, update });
     expect(io.generateReferencePortrait).toHaveBeenCalledTimes(2);
     expect(io.generateReferencePortrait).toHaveBeenCalledWith(expect.objectContaining({
-      subject: { name: "Sal", role: "Shopkeeper", scene: opening.message.prose },
+      subject: expect.objectContaining({ name: "Sal", role: "Shopkeeper", scene: opening.message.prose }),
     }));
     expect(io.generateSceneImage).toHaveBeenCalledWith(expect.objectContaining({ referenceImages: [pcImage, portrait, salImage] }));
-    expect(io.loadSceneImage).not.toHaveBeenCalledWith("past");
+    expect(io.loadSceneImage).toHaveBeenCalledWith("past");
   });
 
   it("continues scene art when generating an NPC portrait fails and falls back to scene art", async () => {
     const { read, update } = fixture();
     update((session) => ({ ...session, characterFacts: [mara], recentSceneImageIds: ["past"] }));
     io.extractCharacterFacts.mockResolvedValue([mara]);
-    const opening = await runTurn({ ...settings, session: read(), update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
+    io.generateReferencePortrait.mockRejectedValue(new Error("Portrait unavailable"));
+    const opening = await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
     if (!opening) throw new Error("Expected opening scene");
     io.directSceneImagePrompt.mockResolvedValue({ ledger: "", primaryPrompt: "Mara Vale on the pier", negativeTags: "" });
-    io.generateReferencePortrait.mockRejectedValue(new Error("Portrait unavailable"));
     io.loadSceneImage.mockResolvedValue(portrait);
     io.generateSceneImage.mockResolvedValue(portrait);
     await paintScene({ ...settings, ...opening, read, update });
+    await paintScene({ ...settings, ...opening, read, update });
     expect(read().characterFacts[0].referenceImageId).toBeUndefined();
+    expect(io.generateReferencePortrait).toHaveBeenCalledTimes(1);
     expect(io.generateSceneImage).toHaveBeenCalledWith(expect.objectContaining({ referenceImages: [portrait] }));
+  });
+
+  it("passes every available scene character portrait before style references and caps references at the image API limit", async () => {
+    const { read, update } = fixture();
+    const cast = Array.from({ length: 15 }, (_, index) => ({
+      id: `npc-${index + 1}`, name: `NPC ${index + 1}`, knownFacts: [], ignorantOf: [],
+      visualAnchor: `Anchor ${index + 1}`, referenceImageId: `ref-${index + 1}`,
+    }));
+    const message = {
+      id: "gm", role: "gm" as const, turnNumber: 1, rawText: "raw", createdAt: "",
+      prose: cast.map(({ name }) => name).join(" gathers. ") + " gathers.",
+    };
+    update((session) => ({ ...session, characterFacts: cast, activeMessages: [message], recentSceneImageIds: ["style"] }));
+    io.directSceneImagePrompt.mockResolvedValue({ ledger: "", primaryPrompt: "A crowded negotiation", negativeTags: "" });
+    io.loadSceneImage.mockImplementation(async (id: string) => `image-${id}`);
+    io.generateSceneImage.mockResolvedValue(portrait);
+    await paintScene({ ...settings, session: read(), message, read, update });
+    const request = io.generateSceneImage.mock.lastCall?.[0];
+    expect(request.referenceImages).toHaveLength(14);
+    expect(request.referenceImages).not.toContain("image-style");
+    expect(request.primaryPrompt).toContain("Anchor 14");
+    expect(request.primaryPrompt).not.toContain("Anchor 15");
   });
 
   it("retains locally saved portraits through fact refresh and uses available portraits alongside recent scene art", async () => {
     const { read, update } = fixture();
     update((session) => ({ ...session, characterFacts: [{ ...mara, referenceImageId: "mara-ref" }], recentSceneImageIds: ["recent"] }));
     io.extractCharacterFacts.mockResolvedValue([{ ...mara, referenceImageId: "untrusted-model-id" }]);
-    const opening = await runTurn({ ...settings, session: read(), update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
+    const opening = await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
     if (!opening) throw new Error("Expected opening scene");
     expect(read().characterFacts[0].referenceImageId).toBe("mara-ref");
     io.directSceneImagePrompt.mockResolvedValue({ ledger: "", primaryPrompt: "Mara Vale at the pier", negativeTags: "" });

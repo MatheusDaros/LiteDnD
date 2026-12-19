@@ -26,6 +26,14 @@ export const DEFAULT_MODEL_CONFIG: Readonly<ModelConfig> = {
   mechanicsThinking: "auto",
 };
 
+export interface UiConfig {
+  storyFontScale: number;
+}
+
+export const DEFAULT_UI_CONFIG: Readonly<UiConfig> = {
+  storyFontScale: 100,
+};
+
 export interface ModelOption {
   id: string;
   label: string;

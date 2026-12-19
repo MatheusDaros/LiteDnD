@@ -1,10 +1,10 @@
 "use client";
 
-import { Brain, Cpu, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, RefreshCw, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, X, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Brain, Cpu, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, RefreshCw, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, Type, Volume2, X, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { validateApiKey } from "@/lib/geminiClient";
 import { resolveSavedApiKey } from "@/lib/apiKeyDraft";
-import { DEFAULT_MODEL_CONFIG, MODEL_CATALOG, NARRATOR_VOICE_OPTIONS, type ModelConfig, type ThinkingPreference } from "@/lib/types";
+import { DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, MODEL_CATALOG, NARRATOR_VOICE_OPTIONS, type ModelConfig, type ThinkingPreference, type UiConfig } from "@/lib/types";
 import { ModelPicker } from "./ModelPicker";
 
 type ModelKey = keyof typeof MODEL_CATALOG;
@@ -57,11 +57,12 @@ const modelGroups: {
   },
 ];
 
-export function SettingsModal({ apiKey, models, driveBackup, onSave, onClose }: {
+export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose }: {
   apiKey: string;
   models: ModelConfig;
+  ui: UiConfig;
   driveBackup?: ReactNode;
-  onSave: (key: string, models: ModelConfig) => void;
+  onSave: (key: string, models: ModelConfig, ui: UiConfig) => void;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -70,6 +71,7 @@ export function SettingsModal({ apiKey, models, driveBackup, onSave, onClose }: 
   const [key, setKey] = useState(apiKey);
   const [keyEdited, setKeyEdited] = useState(false);
   const [draft, setDraft] = useState(models);
+  const [draftUi, setDraftUi] = useState(ui);
   const [error, setError] = useState("");
   const [keyVisible, setKeyVisible] = useState(false);
   const [keyCheck, setKeyCheck] = useState<"idle" | "checking" | "valid" | "failed">("idle");
@@ -128,8 +130,9 @@ export function SettingsModal({ apiKey, models, driveBackup, onSave, onClose }: 
     }
     const nextKey = resolveSavedApiKey(key, apiKey, keyEdited);
     if (nextKey && validatedKey !== nextKey && !await testKey(nextKey)) return;
+    const nextUi = { storyFontScale: Math.min(125, Math.max(85, Math.round(draftUi.storyFontScale))) };
     try {
-      onSave(nextKey, next);
+      onSave(nextKey, next, nextUi);
     } catch {
       setError("Settings could not be saved in this browser.");
     }
@@ -194,6 +197,22 @@ export function SettingsModal({ apiKey, models, driveBackup, onSave, onClose }: 
 
           {driveBackup}
 
+          <section aria-label="Interface" className="border-t border-stone-800 pt-4">
+            <h3 className="font-serif text-xl leading-tight">Interface</h3>
+            <p className="mb-3 mt-1 text-xs leading-relaxed text-stone-400">Adjust the reading size used inside the story.</p>
+            <label className="journal-card grid content-start gap-2.5 px-3! py-2.5! text-sm">
+              <span className="flex items-center justify-between gap-3">
+                <span className="flex items-center gap-2 font-semibold text-stone-100"><Type size={15} className="accent" aria-hidden="true" /> Story text size</span>
+                <span className="rounded-full border border-stone-700 px-2 py-0.5 text-xs tabular-nums text-stone-400" aria-live="polite">{draftUi.storyFontScale}%</span>
+              </span>
+              <input type="range" min={85} max={125} step={5} value={draftUi.storyFontScale} aria-label="Story text size"
+                className="playback-range w-full"
+                style={{ "--progress": `${((draftUi.storyFontScale - 85) / 40) * 100}%` } as CSSProperties}
+                onChange={(event) => setDraftUi({ storyFontScale: Number(event.target.value) })} />
+              <span className="flex justify-between text-[11px] text-stone-500" aria-hidden="true"><span>Compact</span><span>Comfortable</span><span>Large</span></span>
+            </label>
+          </section>
+
           {modelGroups.map(({ title, description, fields }) => (
             <section key={title} aria-label={title} className="border-t border-stone-800 pt-4">
               <h3 className="font-serif text-xl leading-tight">{title}</h3>
@@ -237,6 +256,7 @@ export function SettingsModal({ apiKey, models, driveBackup, onSave, onClose }: 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <button type="button" className="button" onClick={() => {
               setDraft({ ...DEFAULT_MODEL_CONFIG });
+              setDraftUi({ ...DEFAULT_UI_CONFIG });
               if (draft.mechanicsModel !== DEFAULT_MODEL_CONFIG.mechanicsModel) resetKeyCheck();
               setError("");
             }}><RotateCcw size={14} aria-hidden="true" /> Reset defaults</button>

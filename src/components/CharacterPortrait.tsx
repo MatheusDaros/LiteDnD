@@ -60,7 +60,7 @@ export function CharacterPortrait({ character, savePortrait, locked }: {
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-stone-200">{image ? "Reference portrait" : "No reference portrait"}</p>
         <div className="mt-2 flex flex-wrap gap-1.5">
-          <button type="button" className="button px-2! text-xs!" disabled={locked || pending || !hasAnchor} onClick={() => void save()}>
+          <button type="button" className="button px-2! text-xs!" disabled={locked || pending} onClick={() => void save()}>
             <ImagePlus size={13} aria-hidden="true" /> Generate portrait
           </button>
           <button type="button" className="button px-2! text-xs!" disabled={locked || pending} onClick={() => upload.current?.click()}>
@@ -74,7 +74,7 @@ export function CharacterPortrait({ character, savePortrait, locked }: {
             }} />
         </div>
         {pending ? <p role="status" className="mt-2 text-xs text-stone-300">Saving portrait…</p>
-          : !hasAnchor && <p className="mt-2 text-xs text-stone-400">Generation needs a visual anchor. You can still upload a portrait.</p>}
+          : !hasAnchor && <p className="mt-2 text-xs text-stone-400">Without a visual anchor, generation uses the current scene context.</p>}
         {error && <p role="alert" className="mt-2 text-xs text-rose-300">{error}</p>}
       </div>
     </div>

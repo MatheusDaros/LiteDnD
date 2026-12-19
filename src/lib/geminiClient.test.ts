@@ -6,6 +6,7 @@ import {
   directSceneImagePrompt,
   evaluateTurnDecisions,
   extractCharacterFacts,
+  generateCampaignTitle,
   generateCharacterSuggestions,
   generateMusicTheme,
   generateSceneImage,
@@ -115,6 +116,17 @@ it("answers GM questions separately and accepts only well-formed permanent tweak
   expect(buildNarrationContext({ ...session, narrationTweaks: ["Use shorter paragraphs."] }, "I wait.", false))
     .toMatch(/^## PERMANENT NARRATION TWEAKS \(PLAYER DIRECTIVES\)\n\["Use shorter paragraphs\."\]/);
   expect(buildNarrationContext(session, "I wait.", false)).not.toContain("PERMANENT NARRATION TWEAKS");
+});
+
+it("generates concise campaign titles and rejects overlong or empty results", async () => {
+  const request = { apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, worldPrompt: session.worldPrompt, characterPrompt: session.characterPrompt };
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"title":"  “Salt and Debt”  "}' })
+    .mockResolvedValueOnce({ text: '{"title":"This campaign title is intentionally far too long to keep"}' })
+    .mockResolvedValueOnce({ text: '{"title":"   "}' });
+  await expect(generateCampaignTitle(request)).resolves.toBe("Salt and Debt");
+  expect(sdk.generateContent.mock.lastCall?.[0].contents).toContain("2 to 5 words");
+  await expect(generateCampaignTitle(request)).rejects.toThrow("invalid campaign title");
+  await expect(generateCampaignTitle(request)).rejects.toThrow("invalid campaign title");
 });
 
 it("assesses age gender height and weight against the world without blocking unusual choices", async () => {
@@ -507,16 +519,16 @@ describe("reviseReferencePortrait", () => {
 describe("generateSceneImage", () => {
   const request = { apiKey, model: DEFAULT_MODEL_CONFIG.imageModel, primaryPrompt: "A wide shot." };
 
-  it("sends up to three inline references and returns the generated data URL", async () => {
+  it("sends up to fourteen inline references and returns the generated data URL", async () => {
     sdk.interact.mockResolvedValue({ output_image: { mime_type: "image/webp", data: "AQ==" } });
     const reference = "data:image/png;base64,AA==";
-    await expect(generateSceneImage({ ...request, referenceImages: Array(4).fill(reference) }))
+    await expect(generateSceneImage({ ...request, referenceImages: Array(15).fill(reference) }))
       .resolves.toBe("data:image/webp;base64,AQ==");
     expect(sdk.interact).toHaveBeenCalledExactlyOnceWith({
       api_version: "v1beta", model: request.model, store: false,
       input: [
         { type: "text", text: request.primaryPrompt },
-        ...Array(3).fill({ type: "image", mime_type: "image/png", data: "AA==" }),
+        ...Array(14).fill({ type: "image", mime_type: "image/png", data: "AA==" }),
       ],
     });
   });
@@ -550,6 +562,20 @@ describe("narration speech", () => {
     ] }) });
     await expect(scriptNarration({ apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, prose, characterNames: ["Piers"] }))
       .rejects.toThrow("preserve the narration exactly");
+  });
+
+  it("uses hidden speech metadata for attribution without requiring it in spoken text", async () => {
+    const prose = 'Mr. Sato nods. <speech speaker="Mr. Sato" emotion="weary" tone="warm">"Take the empty seat."';
+    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({ segments: [
+      { speaker: "Narrator", text: "Mr. Sato nods.", style: "close narration" },
+      { speaker: "Mr. Sato", text: '"Take the empty seat."', style: "weary, warm" },
+    ] }) });
+    await expect(scriptNarration({ apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, prose, characterNames: ["Mr. Sato"] }))
+      .resolves.toEqual([
+        { speaker: "Narrator", text: "Mr. Sato nods.", style: "close narration" },
+        { speaker: "Mr. Sato", text: '"Take the empty seat."', style: "weary, warm" },
+      ]);
+    expect(sdk.generateContent.mock.lastCall?.[0].contents).toContain("<speech speaker=");
   });
 
   it("uses configured narrator and character voices for multi-speaker chunks", async () => {

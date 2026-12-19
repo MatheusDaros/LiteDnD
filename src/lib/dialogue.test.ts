@@ -5,6 +5,8 @@ import { parseDialogue } from "./dialogue";
 const match = createCharacterMatcher([
   { id: "draconia", name: "Draconia Malfoy" },
   { id: "harry", name: "Harry Potter" },
+  { id: "sato", name: "Mr. Sato" },
+  { id: "terry", name: "Terry Buster" },
 ]);
 
 describe("parseDialogue", () => {
@@ -28,6 +30,26 @@ describe("parseDialogue", () => {
       { kind: "text", text: "Draconia says, " },
       { kind: "dialogue", quote: "Honestly.", speakerId: "draconia" },
       { kind: "text", text: " Harry frowns." },
+    ]);
+  });
+
+  it("uses hidden speech metadata and removes it from visible narration", () => {
+    expect(parseDialogue('Mr. Sato gives Terry a nod. <speech speaker="Mr. Sato" emotion="weary" tone="warm">"You\'re Buster. Take the empty seat."', match)).toEqual([
+      { kind: "text", text: "Mr. Sato gives Terry a nod. " },
+      { kind: "dialogue", quote: "You're Buster. Take the empty seat.", speakerId: "sato", speaker: "Mr. Sato", emotion: "weary", tone: "warm" },
+    ]);
+  });
+
+  it("hides incomplete speech markup while narration is still streaming", () => {
+    expect(parseDialogue('Mr. Sato waits. <speech speaker="Mr. Sa', match)).toEqual([
+      { kind: "text", text: "Mr. Sato waits. " },
+    ]);
+  });
+
+  it("does not fall back to nearby names when explicit speech metadata names an unknown speaker", () => {
+    expect(parseDialogue('Terry waits. <speech speaker="A stranger">"Hello."', match)).toEqual([
+      { kind: "text", text: "Terry waits. " },
+      { kind: "dialogue", quote: "Hello.", speakerId: undefined, speaker: "A stranger" },
     ]);
   });
 

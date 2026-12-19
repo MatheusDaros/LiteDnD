@@ -1,17 +1,16 @@
 "use client";
 
 import { ArrowUp, BookOpen, ChevronDown, Download, FastForward, ImagePlus, LoaderCircle, MessageSquare, MoreHorizontal, Music, Pause, Pencil, Play, Quote, Rewind, Settings, Volume2, X } from "lucide-react";
-import Image from "next/image";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
 import { parseDialogue } from "@/lib/dialogue";
 import {
   deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
-  deleteAudioAssets, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSessions,
+  deleteAudioAssets, loadUiConfig, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSessions, saveUiConfig,
 } from "@/lib/storage";
-import { DEFAULT_MODEL_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type GameSession, type MusicMood } from "@/lib/types";
+import { DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type GameSession, type MusicMood } from "@/lib/types";
 import { ownedImageIds } from "@/lib/sessionImages";
-import { askGmChat, assessCharacterWorldFit, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
+import { askGmChat, assessCharacterWorldFit, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
 import { ownedAudioIds } from "@/lib/sessionAudio";
 import { updateDriveSyncState } from "@/lib/driveSyncState";
 import { driveSyncBusyStore } from "@/lib/driveSyncBusy";
@@ -25,10 +24,12 @@ import { WorldMusicPanel } from "./WorldMusicPanel";
 import { EditTurnDialog, type TurnDraft } from "./EditTurnDialog";
 import { GmChatPanel } from "./GmChatPanel";
 import { MainMenu } from "./MainMenu";
+import { RenameCampaignDialog } from "./RenameCampaignDialog";
 import { SettingsModal } from "./SettingsModal";
 import { SetupFlow } from "./SetupFlow";
 import { SideDrawer } from "./SideDrawer";
 import { TurnDetails } from "./TurnDetails";
+import { ZoomableSceneImage } from "./ZoomableSceneImage";
 import { compressionProposal, confirmChapter, oocCompression, paintScene, runTurn, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
 import { useStoredImage } from "./useStoredImage";
 import { ExpandablePortrait } from "./ExpandablePortrait";
@@ -54,9 +55,9 @@ function readSettings() {
   let apiKey = "";
   try {
     apiKey = loadApiKey() ?? "";
-    return { apiKey, models: loadModelConfig(), unavailable: false };
+    return { apiKey, models: loadModelConfig(), ui: loadUiConfig(), unavailable: false };
   } catch {
-    return { apiKey, models: { ...DEFAULT_MODEL_CONFIG }, unavailable: true };
+    return { apiKey, models: { ...DEFAULT_MODEL_CONFIG }, ui: { ...DEFAULT_UI_CONFIG }, unavailable: true };
   }
 }
 
@@ -93,16 +94,24 @@ function DialoguePortrait({ character }: { character: Pick<CharacterFacts, "id" 
   </span>;
 }
 
-function DialogueBubble({ quote, speakerId, match, characters, onCharacter }: {
+function DialogueBubble({ quote, speakerId, speakerName, match, characters, onCharacter }: {
   quote: string;
   speakerId?: string;
+  speakerName?: string;
 } & CharacterLinks) {
   const speaker = speakerId ? characters.find((character) => character.id === speakerId) : undefined;
+  const displayName = speaker?.name ?? speakerName;
   return <div className="dialogue-line">
-    {speaker ? <DialoguePortrait character={speaker} /> : <Quote size={15} className="mt-2 shrink-0 text-stone-500" aria-hidden="true" />}
+    {speaker ? <DialoguePortrait character={speaker} /> : displayName
+      ? <span className="mt-1 grid size-7 shrink-0 place-items-center rounded-full border border-stone-700 bg-stone-950/60 text-[11px] font-semibold text-stone-400" aria-hidden="true">
+          {displayName.trim().charAt(0).toUpperCase() || "?"}
+        </span>
+      : <Quote size={15} className="mt-2 shrink-0 text-stone-500" aria-hidden="true" />}
     <blockquote>
       <p>“<LinkedText text={quote} match={match} characters={characters} onCharacter={onCharacter} />”</p>
-      {speaker && <cite><button type="button" onClick={() => onCharacter(speaker.id)}>{speaker.name}</button></cite>}
+      {displayName && <cite>{speaker
+        ? <button type="button" onClick={() => onCharacter(speaker.id)}>{speaker.name}</button>
+        : displayName}</cite>}
     </blockquote>
   </div>;
 }
@@ -110,7 +119,7 @@ function DialogueBubble({ quote, speakerId, match, characters, onCharacter }: {
 function Prose({ text, match, characters, onCharacter }: { text: string } & CharacterLinks) {
   return <div className="narrative">{text.split(/\n[ \t]*\n/).map((paragraph, index) => <div key={index}>
     {parseDialogue(paragraph, match).map((piece, pieceIndex) => piece.kind === "dialogue"
-      ? <DialogueBubble key={pieceIndex} quote={piece.quote} speakerId={piece.speakerId} match={match} characters={characters} onCharacter={onCharacter} />
+      ? <DialogueBubble key={pieceIndex} quote={piece.quote} speakerId={piece.speakerId} speakerName={piece.speaker} match={match} characters={characters} onCharacter={onCharacter} />
       : piece.text.trim() ? <p key={pieceIndex}><LinkedText text={piece.text} match={match} characters={characters} onCharacter={onCharacter} /></p> : null)}
   </div>)}</div>;
 }
@@ -118,6 +127,13 @@ function Prose({ text, match, characters, onCharacter }: { text: string } & Char
 function formatPlaybackTime(seconds = 0): string {
   const whole = Math.max(0, Math.floor(seconds));
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+function fallbackCampaignTitle(worldPrompt: string): string {
+  const first = (worldPrompt.split(/\n/)[0] || "Untitled campaign").replace(/[#*_`>]+/g, "").replace(/\s+/g, " ").trim();
+  if (first.length <= 48) return first || "Untitled campaign";
+  const cut = first.slice(0, 48);
+  return (cut.slice(0, cut.lastIndexOf(" ") + 1) || cut).trim() || "Untitled campaign";
 }
 
 function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, speech, speechControls, onListen, match, characters, onCharacter }: {
@@ -150,9 +166,7 @@ function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, spe
       <div className={image ? "flex flex-col md:flow-root" : "flex max-w-2xl flex-col"}>
         {image && <figure className="order-last mt-4 w-fit max-w-full md:float-right md:mb-5 md:ml-8 md:mt-0 md:max-w-[44%]">
           <div className="relative w-fit max-w-full">
-            <Image src={image} width={1280} height={720} unoptimized
-              className="block h-auto max-h-[540px] w-auto max-w-full rounded-xl"
-              alt="Illustration of the current scene" />
+            <ZoomableSceneImage src={image} alt="Illustration of the current scene" />
             <details ref={imageMenu} className="absolute right-2 top-2 z-10"
               onBlur={(event) => {
                 if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
@@ -293,6 +307,7 @@ export default function GameView() {
   const [showGmChat, setShowGmChat] = useState(false);
   const [gmModeId, setGmModeId] = useState<string | null>(null);
   const [editTurnId, setEditTurnId] = useState<string | null>(null);
+  const [renamingCampaign, setRenamingCampaign] = useState(false);
   const [input, setInput] = useState("");
   const [notice, setNotice] = useState("");
   const operation = useSyncExternalStore(operationStore.subscribe, operationStore.read, operationStore.read);
@@ -380,6 +395,7 @@ export default function GameView() {
     setShowGmChat(false);
     setGmModeId(null);
     setEditTurnId(null);
+    setRenamingCampaign(false);
     narrationSpeech.stop();
     setShowMusic(false);
   }
@@ -403,6 +419,15 @@ export default function GameView() {
 
   function showError(message: string) {
     setNotice(message);
+  }
+
+  function renameCampaignById(id: string, title: string) {
+    const saved = update(id)((current) => ({ ...current, title }));
+    if (!saved) showError("Wait for the current sync or campaign update before renaming.");
+  }
+
+  function renameCampaign(title: string) {
+    if (session) renameCampaignById(session.id, title);
   }
 
   async function downloadSave() {
@@ -696,7 +721,8 @@ export default function GameView() {
     const character = campaignId ? read(campaignId)?.characterFacts.find(({ id }) => id === characterId) : undefined;
     if (!campaignId || !character || campaignMutationBusy()) throw new Error("This character is not available right now.");
     const anchor = character.visualAnchor?.trim();
-    if (!file && !anchor) throw new Error("Add a visual anchor or upload a portrait instead.");
+    const scene = read(campaignId)?.activeMessages.findLast(({ role }) => role === "gm")?.prose.trim();
+    if (!file && !anchor && !scene) throw new Error("Add a visual anchor or upload a portrait instead.");
     if (!file && !settings.apiKey) throw new Error("Add a Google AI Studio key in Settings to generate a portrait.");
     const claim = JSON.stringify([campaignId, characterId]);
     if (sharedOperationState.portraitClaims.current.has(claim)) throw new Error("A portrait for this character is already being saved.");
@@ -706,7 +732,10 @@ export default function GameView() {
         read: () => read(campaignId), update: update(campaignId), characterId,
         load: () => file ? readPortraitUpload(file) : generateReferencePortrait({
           apiKey: settings.apiKey, model: settings.models.imageModel,
-          subject: { name: character.name, visualAnchor: anchor },
+          subject: {
+            name: character.name, role: character.role,
+            ...(anchor ? { visualAnchor: anchor } : scene ? { scene } : {}),
+          },
         }).catch(() => { throw new Error("Portrait generation failed. Check your image model and API access, or upload a portrait."); }),
       });
       if (!saved) throw new Error("The character changed before the portrait could be saved.");
@@ -740,7 +769,7 @@ export default function GameView() {
     try {
       const scene = await runTurn({
         session: target, input: action, opening, apiKey: settings.apiKey, models: settings.models,
-        update: update(target.id),
+        read: () => read(target.id), update: update(target.id),
         onProse: (prose) => {
           const current = streamStore.read();
           if (current) streamStore.write({ ...current, prose });
@@ -769,8 +798,9 @@ export default function GameView() {
     const now = new Date().toISOString();
     const referenceImageId = portrait ? crypto.randomUUID() : undefined;
     const playerName = playerProperties.name || characterPrompt.match(/^\s*(?:name|character name):\s*([^\r\n]+)/im)?.[1].trim().slice(0, 80) || "Player Character";
+    const provisionalTitle = fallbackCampaignTitle(worldPrompt);
     const next: GameSession = {
-      id: crypto.randomUUID(), title: worldPrompt.split("\n")[0].slice(0, 70), worldPrompt, characterPrompt,
+      id: crypto.randomUUID(), title: provisionalTitle, worldPrompt, characterPrompt,
       playerProperties: Object.keys(playerProperties).length ? playerProperties : undefined,
       ...(worldFitNote ? { worldFitNote } : {}),
       createdAt: now, updatedAt: now, chapters: [], activeMessages: [],
@@ -800,6 +830,14 @@ export default function GameView() {
       return;
     } finally {
       operationStore.write(null);
+    }
+    if (settings.apiKey) {
+      void generateCampaignTitle({
+        apiKey: settings.apiKey, model: settings.models.mechanicsModel,
+        worldPrompt, characterPrompt,
+      }).then((title) => {
+        update(next.id)((current) => current.title === provisionalTitle ? { ...current, title } : current);
+      }).catch(() => {});
     }
     void send("", true, next.id);
   }
@@ -915,16 +953,21 @@ export default function GameView() {
           })} />
           : <MainMenu sessions={campaigns.sessions} locked={Boolean(operation) || driveSyncing} onNew={newStory}
               cloudBackup={<DriveBackupSuggestion onOpenSettings={() => setShowSettings(true)} />}
-              onResume={changeSession} onDelete={removeSession} onImport={restoreSave} />}
+              onResume={changeSession} onDelete={removeSession} onImport={restoreSave} onRename={renameCampaignById} />}
       </> : <>
-        <main ref={thread} className="story-thread" aria-label="Story" onScroll={(event) => {
+        <main ref={thread} className="story-thread" aria-label="Story" style={{ fontSize: `${settings.ui.storyFontScale}%` }} onScroll={(event) => {
           const el = event.currentTarget;
           atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}>
           <div className={`mx-auto w-full max-w-5xl space-y-7 px-5 pb-10 pt-8 sm:px-9 ${illustrated ? "md:max-w-[82rem]" : "sm:pt-12"}`}>
             <div className="max-w-2xl border-b border-stone-800 pb-4">
               <p className="eyebrow">Chapter {chapter}</p>
-              <h1 className="mt-2 break-words font-serif text-3xl sm:text-4xl">{session.title}</h1>
+              <div className="mt-2 flex items-start gap-2">
+                <h1 className="min-w-0 break-words font-serif text-3xl sm:text-4xl">{session.title}</h1>
+                <button type="button" className="icon-button mt-1 size-8! shrink-0" aria-label="Rename campaign" onClick={() => setRenamingCampaign(true)}>
+                  <Pencil size={14} aria-hidden="true" />
+                </button>
+              </div>
               {gmMode && <p className="mt-2 inline-flex rounded-full border border-amber-400/25 bg-amber-400/10 px-2 py-1 text-xs text-amber-200">GM Mode active</p>}
             </div>
             {session.activeMessages.map((message) => message.role === "gm"
@@ -1013,15 +1056,17 @@ export default function GameView() {
         onClose={() => setJournal(null)} onSelect={changeSession} onNew={newStory} onDelete={removeSession} onImport={restoreSave} savePortrait={savePortrait} />}
       {session && showGmChat && <GmChatPanel key={`${session.id}-gm-chat`} session={session} hasKey={Boolean(settings.apiKey)}
         onClose={() => setShowGmChat(false)} onAsk={sendGmQuestion} onRemoveTweaks={removeGameTweaks} />}
+      {session && renamingCampaign && <RenameCampaignDialog title={session.title} onSave={renameCampaign} onClose={() => setRenamingCampaign(false)} />}
       {gmMode && latestGm && editTurnId === latestGm.id && <EditTurnDialog key={latestGm.id} message={latestGm}
         onClose={() => setEditTurnId(null)} onSave={(draft) => saveTurnEdit(latestGm, draft)} />}
-      {showSettings && <SettingsModal apiKey={settings.apiKey} models={settings.models} onClose={() => setShowSettings(false)}
+      {showSettings && <SettingsModal apiKey={settings.apiKey} models={settings.models} ui={settings.ui} onClose={() => setShowSettings(false)}
         driveBackup={campaigns.unavailable ? undefined : <DriveBackupPanel readSessions={loadSessions} apiKey={settings.apiKey} disabled={mutationLocked || campaigns.unavailable}
           onSynced={applySyncedSessions} onApiKey={saveSyncedApiKey} onSyncBusyChange={(busy) => driveSyncBusyStore.write(busy)} syncBlockReason={driveSyncBlockReason} />}
-        onSave={(apiKey, models) => {
+        onSave={(apiKey, models, ui) => {
           saveModelConfig(models);
+          saveUiConfig(ui);
           saveApiKey(apiKey || null);
-          setSettings({ apiKey, models, unavailable: false });
+          setSettings({ apiKey, models, ui, unavailable: false });
           setShowSettings(false);
         }} />}
       {settings.unavailable && !showSettings && <p role="status" className="px-5 pb-2 text-center text-xs text-stone-400">

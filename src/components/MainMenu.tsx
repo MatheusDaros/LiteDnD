@@ -1,12 +1,13 @@
 "use client";
 
-import { BookOpen, Plus, Trash2 } from "lucide-react";
+import { BookOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import type { GameSession } from "@/lib/types";
 import { ImportSaveButton } from "./ImportSaveButton";
+import { RenameCampaignDialog } from "./RenameCampaignDialog";
 
-export function MainMenu({ sessions, locked, cloudBackup, onNew, onResume, onDelete, onImport }: {
+export function MainMenu({ sessions, locked, cloudBackup, onNew, onResume, onDelete, onImport, onRename }: {
   sessions: GameSession[];
   locked: boolean;
   cloudBackup?: ReactNode;
@@ -14,9 +15,12 @@ export function MainMenu({ sessions, locked, cloudBackup, onNew, onResume, onDel
   onResume: (id: string) => void;
   onDelete: (id: string) => void;
   onImport: (file: File) => Promise<void>;
+  onRename: (id: string, title: string) => void;
 }) {
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [renameId, setRenameId] = useState<string | null>(null);
   const campaigns = sessions.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const renaming = renameId ? campaigns.find(({ id }) => id === renameId) : undefined;
 
   return (
     <main className="mx-auto w-full max-w-5xl px-5 pb-14 pt-10 sm:px-9 sm:pt-16">
@@ -50,6 +54,7 @@ export function MainMenu({ sessions, locked, cloudBackup, onNew, onResume, onDel
                   </div>
                   <div className="flex shrink-0 gap-2">
                     <button type="button" className="button" disabled={locked} onClick={() => onResume(campaign.id)} aria-label={`Resume ${campaign.title}`}>Resume</button>
+                    <button type="button" className="icon-button text-stone-400" disabled={locked} onClick={() => setRenameId(campaign.id)} aria-label={`Rename ${campaign.title}`}><Pencil size={15} /></button>
                     <button type="button" className="icon-button text-stone-400" disabled={locked} onClick={() => setDeleteId(campaign.id)} aria-label={`Delete ${campaign.title}`}><Trash2 size={15} /></button>
                   </div>
                 </div>
@@ -62,6 +67,10 @@ export function MainMenu({ sessions, locked, cloudBackup, onNew, onResume, onDel
             })}
           </ul>}
       </section>
+      {renaming && <RenameCampaignDialog
+        title={renaming.title}
+        onSave={(title) => onRename(renaming.id, title)}
+        onClose={() => setRenameId(null)} />}
       <footer className="mt-10 border-t border-stone-800/80 pt-4 text-sm text-stone-500">
         <nav className="flex flex-wrap gap-4" aria-label="Legal">
           <Link href="/privacy" className="hover:text-amber-200">Privacy Policy</Link>

@@ -34,6 +34,21 @@ describe("ledger retrieval stress scenarios", () => {
 
 
 
+
+
+  it("keeps explicitly named NPC-held items in extraction state despite location stock", () => {
+    const session = stressSession(240, 48, 60);
+    session.ledger.inventory.push({
+      id: "inv_silver_flute",
+      name: "silver flute",
+      quantity: 1,
+      holder: { type: "character", characterId: "npc_0" },
+      updatedTurn: 241,
+    });
+    const prompt = buildLedgerExtractionPrompt(session, "You arrive at the market.", "I ask the trader for the silver flute.");
+    expect(prompt).toContain("inv_silver_flute");
+  });
+
   it("includes stored items at a named travel destination in extraction state", () => {
     const session = stressSession(240, 48, 60);
     const prompt = buildLedgerExtractionPrompt(session, "You arrive at the market.", "I go to the market to reclaim my belongings.");

@@ -152,8 +152,9 @@ function locationMentioned(label: string | undefined, queryText: string): boolea
 function rankedRelevantInventory(session: GameSession, queryText: string) {
   const mentioned = new Set(createCharacterMatcher(session.characterFacts)(queryText).flatMap((part) => part.characterId ? [part.characterId] : []));
   const ranked = session.ledger.inventory.flatMap((item) => {
-    let priority = itemMentioned(item.name, queryText) ? 1 : -1;
-    let essential = false;
+    const explicitlyNamed = itemMentioned(item.name, queryText);
+    let priority = explicitlyNamed ? 1 : -1;
+    let essential = explicitlyNamed;
     const itemHolder = item.holder;
     if (itemHolder.type === "player") {
       priority = 0;

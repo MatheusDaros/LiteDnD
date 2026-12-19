@@ -8,6 +8,7 @@ import {
   streamNarration,
 } from "../lib/geminiClient";
 import { createCharacterMatcher } from "../lib/characterLinks";
+import { stripDialogueMarkup } from "../lib/dialogue";
 import { parseGmResponse } from "../lib/parser";
 import { buildNarrationContext, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
 import { ownedImageIds } from "../lib/sessionImages";
@@ -203,7 +204,7 @@ export function ensureCharacterPortrait(sessionId: string, character: CharacterF
       apiKey, model: models.imageModel,
       subject: {
         name: character.name, role: character.role, world: context?.world, physicalProperties: character.isPlayer ? context?.physicalProperties : undefined,
-        ...(character.visualAnchor?.trim() ? { visualAnchor: character.visualAnchor } : { scene }),
+        ...(character.visualAnchor?.trim() ? { visualAnchor: character.visualAnchor } : { scene: stripDialogueMarkup(scene) }),
       },
     }),
   }).then((saved) => {

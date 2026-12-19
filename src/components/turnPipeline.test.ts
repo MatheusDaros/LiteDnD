@@ -208,6 +208,17 @@ describe("character portraits", () => {
     expect(read().characterFacts[0].referenceImageId).toEqual(expect.any(String));
   });
 
+  it("removes hidden dialogue metadata from scene-based portrait prompts", async () => {
+    const { read, update } = fixture();
+    const character = { ...mara, visualAnchor: undefined };
+    update((session) => ({ ...session, characterFacts: [character] }));
+    io.generateReferencePortrait.mockResolvedValue(portrait);
+    await expect(ensureCharacterPortrait("s", character, '<speech speaker="Mara Vale">“I wait.”</speech> Mara waits.', { ...settings, read, update })).resolves.toBe(true);
+    const subject = io.generateReferencePortrait.mock.lastCall?.[0].subject;
+    expect(subject.scene).toBe('“I wait.” Mara waits.');
+    expect(subject.scene).not.toContain("speech");
+  });
+
   it("continues scene art when generating an NPC portrait fails and falls back to scene art", async () => {
     const { read, update } = fixture();
     update((session) => ({ ...session, characterFacts: [mara], recentSceneImageIds: ["past"] }));

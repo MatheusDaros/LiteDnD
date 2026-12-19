@@ -610,6 +610,38 @@ describe("journal provenance and validation", () => {
 
 
 
+
+
+  it("does not reject a physically present actor merely because perceptual overlap is none", () => {
+    const result = apply({
+      playerLocationId: "loc_market",
+      characters: [
+        { id: "pc", pathLocationIds: ["loc_tavern", "loc_market"] },
+        { id: "mara", sceneOverlaps: [{ locationId: "loc_market", overlap: "none" }] },
+      ],
+      journal: [{
+        id: "j_market_public_shove", kind: "event", text: "After arriving at the market, Rook sees Mara knock over a crate.", provenance: "observed",
+        actorIds: ["mara"], witnessIds: ["pc"], locationResolution: "final-scene", importance: 3,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_market_public_shove")).toBe(true);
+  });
+
+  it("does not use perceptual overlap to reject actors in exact-location events", () => {
+    const result = apply({
+      playerLocationId: "loc_market",
+      characters: [
+        { id: "pc", pathLocationIds: ["loc_tavern", "loc_market"] },
+        { id: "mara", sceneOverlaps: [{ locationId: "loc_market", overlap: "none" }] },
+      ],
+      journal: [{
+        id: "j_exact_market_public_shove", kind: "event", text: "In the market, Rook sees Mara knock over a crate.", provenance: "observed",
+        actorIds: ["mara"], witnessIds: ["pc"], locationId: "loc_market", locationResolution: "exact", importance: 3,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_exact_market_public_shove")).toBe(true);
+  });
+
   it("rejects final-scene witnesses explicitly excluded at a first-visit destination", () => {
     const result = apply({
       playerLocationId: "loc_market",
@@ -685,7 +717,7 @@ describe("journal provenance and validation", () => {
 
 
 
-  it("rejects actors explicitly marked as having no physical scene opportunity", () => {
+  it("does not reject actors solely because perceptual scene overlap is none", () => {
     const presentMara = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: false, locationId: "loc_tavern" } : character);
     const result = apply({
       characters: [{ id: "mara", playerSceneOverlap: "none", finalSceneOverlap: "none" }],
@@ -694,7 +726,7 @@ describe("journal provenance and validation", () => {
         actorIds: ["mara"], witnessIds: ["pc"], locationResolution: "final-scene", importance: 3,
       }],
     }, presentMara);
-    expect(result.ledger.journal.some(({ id }) => id === "j_impossible_unaware_action")).toBe(false);
+    expect(result.ledger.journal.some(({ id }) => id === "j_impossible_unaware_action")).toBe(true);
   });
 
   it("accepts final-scene perception from an adjacent but distinct established location", () => {

@@ -92,17 +92,17 @@ type QuoteMatch = {
 };
 
 function taggedQuoteMatches(paragraph: string, blanked: string, tags: SpeechTag[]): { quotes: QuoteMatch[]; masked: string; ranges: { start: number; end: number }[] } {
-  type Anchor = { start: number; opener: string; closer: string; tag: SpeechTag };
+  type Anchor = { start: number; closer: string; tag: SpeechTag };
   const anchors = new Map<number, Anchor>();
   for (const tag of [...tags].reverse()) {
     let start = tag.end;
     while (start < blanked.length && /\s/u.test(blanked[start])) start += 1;
     const opener = blanked[start];
     if ((opener !== '"' && opener !== "“") || anchors.has(start)) continue;
-    anchors.set(start, { start, opener, closer: opener === '"' ? '"' : "”", tag });
+    anchors.set(start, { start, closer: opener === '"' ? '"' : "”", tag });
   }
 
-  const completed: (QuoteMatch & { opener: string; closer: string })[] = [];
+  const completed: QuoteMatch[] = [];
   const open: Anchor[] = [];
   const complete = (anchor: Anchor, close: number) => {
     if (close - anchor.start - 1 > 1200) return;
@@ -114,7 +114,6 @@ function taggedQuoteMatches(paragraph: string, blanked: string, tags: SpeechTag[
       speaker: anchor.tag.attributes.speaker || undefined,
       emotion: anchor.tag.attributes.emotion || undefined,
       tone: anchor.tag.attributes.tone || undefined,
-      opener: anchor.opener, closer: anchor.closer,
     });
   };
 
@@ -133,9 +132,11 @@ function taggedQuoteMatches(paragraph: string, blanked: string, tags: SpeechTag[
     complete(matched, index);
   }
 
+  const anchorPositions = [...anchors.keys()].sort((a, b) => a - b);
   for (const anchor of open) {
+    const limit = anchorPositions.find((position) => position > anchor.start) ?? blanked.length;
     let close = -1;
-    for (let index = blanked.length - 1; index > anchor.start; index -= 1) {
+    for (let index = limit - 1; index > anchor.start; index -= 1) {
       if (blanked[index] === anchor.closer) {
         close = index;
         break;

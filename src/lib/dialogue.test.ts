@@ -90,6 +90,11 @@ describe("parseDialogue", () => {
     expect(parseDialogue('<speech speaker="Mr. Sato">"He is 6\'2" tall."', match)).toEqual([
       { kind: "dialogue", quote: "He is 6'2\" tall.", speakerId: "sato", speaker: "Mr. Sato" },
     ]);
+    expect(parseDialogue('<speech speaker="Mr. Sato">"He is 6\'2"" <speech speaker="Mr. Sato">"We leave."', match)).toEqual([
+      { kind: "dialogue", quote: "He is 6'2\"", speakerId: "sato", speaker: "Mr. Sato" },
+      { kind: "text", text: " " },
+      { kind: "dialogue", quote: "We leave.", speakerId: "sato", speaker: "Mr. Sato" },
+    ]);
   });
 
   it("does not attribute relational speaker descriptions to the named character", () => {

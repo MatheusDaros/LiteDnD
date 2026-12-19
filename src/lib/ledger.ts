@@ -178,29 +178,33 @@ function witnessConflicts(
   locationResolution: JournalLocationResolution,
   initialPlayerLocationId: string | undefined,
   finalPlayerLocationId: string | undefined,
-  provenance: LedgerProvenance,
   pathLocationIds: readonly string[] = [],
+  directPerception = true,
 ): boolean {
-  const playerWitness = Boolean(initial?.isPlayer || final?.isPlayer);
+  const playerParticipant = Boolean(initial?.isPlayer || final?.isPlayer);
   if (locationResolution === "unknown") {
-    return provenance === "world" ? false : !playerWitness;
-  }
-  if (locationResolution === "final-scene") {
-    if (provenance === "world" || playerWitness) return false;
-    if (final?.presentInScene === false) return true;
-    if (final?.presentInScene === true) return false;
-    const finalEstablished = establishedLocation(final, finalPlayerLocationId);
-    if (finalPlayerLocationId) return finalEstablished !== finalPlayerLocationId;
-    return true;
+    return directPerception ? !playerParticipant : false;
   }
 
   const initialEstablished = establishedLocation(initial, initialPlayerLocationId);
   const finalEstablished = establishedLocation(final, finalPlayerLocationId);
   const explicitPath = uniqueStrings(pathLocationIds);
+  if (locationResolution === "final-scene") {
+    if (playerParticipant) return false;
+    if (final?.presentInScene === true) return false;
+    if (finalPlayerLocationId) {
+      const occupiedFinalScene = initialEstablished === finalPlayerLocationId || finalEstablished === finalPlayerLocationId || explicitPath.includes(finalPlayerLocationId);
+      if (occupiedFinalScene) return false;
+    }
+    return true;
+  }
+
   const eventLocationId = locationId;
   if (!eventLocationId) return true;
   const possibleLocations = new Set([initialEstablished, finalEstablished, ...explicitPath].filter((value): value is string => Boolean(value)));
-  return possibleLocations.size > 0 && !possibleLocations.has(eventLocationId);
+  if (possibleLocations.size > 0 && !possibleLocations.has(eventLocationId)) return true;
+  return directPerception && eventLocationId === finalPlayerLocationId &&
+    initial?.presentInScene === false && final?.presentInScene === false && explicitPath.length === 0;
 }
 
 export function applyLedgerPatch(
@@ -479,9 +483,11 @@ export function applyLedgerPatch(
     }
   }
 
-  const journalIdAliases = new Map<string, string>();
   const patchJournalIds = new Set<string>();
-  const remapJournalId = (entryId: string) => journalIdAliases.get(entryId) ?? entryId;
+  const collidingJournalIds = new Set((patch.journal ?? []).flatMap((entryPatch) => {
+    const id = clean(entryPatch.id);
+    return id && ledger.journal.some((entry) => entry.id === id) ? [id] : [];
+  }));
   for (const [index, entryPatch] of (patch.journal ?? []).entries()) {
     const reject = (reason: string) => rejectionsPush(rejected, "journal", index, reason);
     const id = clean(entryPatch.id);
@@ -495,6 +501,10 @@ export function applyLedgerPatch(
       continue;
     }
     patchJournalIds.add(id);
+    if (collidingJournalIds.has(id)) {
+      reject("Journal entry id collides with an existing memory; choose a unique id.");
+      continue;
+    }
     if (!journalKinds.has(entryPatch.kind) || !provenances.has(entryPatch.provenance)) {
       reject("Journal kind or provenance is invalid.");
       continue;
@@ -523,8 +533,8 @@ export function applyLedgerPatch(
     const actorIds = uniqueStrings(entryPatch.actorIds);
     const witnessIds = uniqueStrings(entryPatch.witnessIds);
     const informedIds = uniqueStrings(entryPatch.informedIds).filter((characterId) => !witnessIds.includes(characterId));
-    const aboutEntryIds = uniqueStrings(entryPatch.aboutEntryIds).map(remapJournalId);
-    const supersedes = uniqueStrings(entryPatch.supersedes).map(remapJournalId);
+    const aboutEntryIds = uniqueStrings(entryPatch.aboutEntryIds);
+    const supersedes = uniqueStrings(entryPatch.supersedes);
     const ids = characterIds();
     const invalidCharacter = [...actorIds, ...witnessIds, ...informedIds].find((characterId) => !ids.has(characterId));
     if (invalidCharacter) {
@@ -535,6 +545,10 @@ export function applyLedgerPatch(
       reject("Journal location does not exist.");
       continue;
     }
+    if ([...aboutEntryIds, ...supersedes].some((entryId) => collidingJournalIds.has(entryId))) {
+      reject("Journal reference is ambiguous because a colliding memory id was rejected.");
+      continue;
+    }
     if (aboutEntryIds.some((entryId) => !ledger.journal.some((entry) => entry.id === entryId))) {
       reject("Journal about-entry reference does not exist.");
       continue;
@@ -543,22 +557,18 @@ export function applyLedgerPatch(
       reject("Only active journal entries can be superseded.");
       continue;
     }
-    let storedId = id;
-    if (ledger.journal.some((entry) => entry.id === storedId)) {
-      let suffix = 2;
-      while (ledger.journal.some((entry) => entry.id === `${id}_${suffix}`)) suffix += 1;
-      storedId = `${id}_${suffix}`;
-    }
-    const inaccessibleParticipant = [...actorIds, ...witnessIds, ...informedIds].find((characterId) => witnessConflicts(
+    const participantConflict = (characterId: string, directPerception: boolean) => witnessConflicts(
       initialCharacterFacts.find(({ id: other }) => other === characterId),
       characterFacts.find(({ id: other }) => other === characterId),
       entryPatch.locationId,
       locationResolution,
       initialPlayerLocationId,
       ledger.playerLocationId,
-      entryPatch.provenance,
       pathLocationsById.get(characterId) ?? [],
-    ));
+      directPerception,
+    );
+    const inaccessibleParticipant = actorIds.find((characterId) => participantConflict(characterId, false)) ??
+      [...witnessIds, ...informedIds].find((characterId) => participantConflict(characterId, true));
     if (inaccessibleParticipant) {
       reject("An actor or witness was absent throughout or has a different established location.");
       continue;
@@ -566,9 +576,8 @@ export function applyLedgerPatch(
 
     const duplicate = ledger.journal.some((entry) => entry.turnNumber === turnNumber && entry.kind === entryPatch.kind && normalized(entry.text) === normalized(text));
     if (duplicate) continue;
-    journalIdAliases.set(id, storedId);
     ledger.journal.push({
-      id: storedId,
+      id,
       turnNumber,
       kind: entryPatch.kind,
       text,
@@ -589,7 +598,7 @@ export function applyLedgerPatch(
       const old = ledger.journal.find((entry) => entry.id === oldId);
       if (old) {
         old.status = "superseded";
-        old.supersededBy = storedId;
+        old.supersededBy = id;
       }
     }
   }
@@ -610,8 +619,8 @@ export function applyLedgerPatch(
     const sourceEntryId = clean(knowledge.sourceEntryId);
     if (knowledge.sourceEntryId !== undefined && !sourceEntryId) return "Knowledge source entry id cannot be blank.";
     if (sourceEntryId) {
-      const resolvedSourceEntryId = remapJournalId(sourceEntryId);
-      const source = ledger.journal.find((entry) => entry.id === resolvedSourceEntryId);
+      if (collidingJournalIds.has(sourceEntryId)) return "Knowledge source is ambiguous because a colliding memory id was rejected.";
+      const source = ledger.journal.find((entry) => entry.id === sourceEntryId);
       if (!source || source.status !== "active") return "Knowledge source must be an active journal entry.";
       if (![...source.actorIds, ...source.witnessIds, ...source.informedIds].includes(target.id)) {
         return "Knowledge source is not accessible to the character.";

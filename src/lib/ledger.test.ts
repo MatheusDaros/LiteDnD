@@ -312,6 +312,41 @@ describe("journal provenance and validation", () => {
     expect(result.ledger.journal.some(({ id }) => id === "j_origin_password")).toBe(true);
   });
 
+
+
+  it("rejects an exact current-scene audience member who is explicitly out of earshot throughout", () => {
+    const outOfEarshot = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: false, locationId: "loc_tavern" } : character);
+    const result = apply({
+      journal: [{
+        id: "j_private_exact", kind: "dialogue", text: "Rook whispers the password.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationId: "loc_tavern", locationResolution: "exact", importance: 4,
+      }],
+    }, outOfEarshot);
+    expect(result.ledger.journal.some(({ id }) => id === "j_private_exact")).toBe(false);
+  });
+
+  it("accepts a final-scene witness who heard the scene before departing", () => {
+    const presentMara = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: true, locationId: "loc_tavern" } : character);
+    const result = apply({
+      characters: [{ id: "mara", locationId: "loc_market", presence: "absent" }],
+      journal: [{
+        id: "j_before_departure_final", kind: "dialogue", text: "Mara hears the password before leaving.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationResolution: "final-scene", importance: 4,
+      }],
+    }, presentMara);
+    expect(result.ledger.journal.some(({ id }) => id === "j_before_departure_final")).toBe(true);
+  });
+
+  it("rejects distant witnesses even on objective world memories", () => {
+    const result = apply({
+      journal: [{
+        id: "j_world_witness", kind: "event", text: "A glass shatters in the tavern.", provenance: "world",
+        actorIds: [], witnessIds: ["mara"], locationResolution: "final-scene", importance: 3,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_world_witness")).toBe(false);
+  });
+
   it("rejects a final-scene memory for a stationary witness who stayed behind", () => {
     const presentMara = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: true, locationId: "loc_tavern" } : character);
     const result = apply({
@@ -409,21 +444,24 @@ describe("journal provenance and validation", () => {
 
 
 
-  it("namespaces a colliding journal id instead of dropping or misattributing the new memory", () => {
+  it("rejects colliding journal ids and ambiguous references instead of retargeting corrections", () => {
     const result = apply({
       characters: [{ id: "pc", addKnownFacts: [{ text: "Rook learned the new password.", sourceEntryId: "j_key" }] }],
-      journal: [{
-        id: "j_key", kind: "secret", text: "Rook hears the new password.", provenance: "observed",
-        actorIds: [], witnessIds: ["pc"], locationId: "loc_tavern", importance: 4,
-      }],
+      journal: [
+        {
+          id: "j_key", kind: "secret", text: "Rook hears the new password.", provenance: "observed",
+          actorIds: [], witnessIds: ["pc"], locationId: "loc_tavern", importance: 4,
+        },
+        {
+          id: "j_key_correction", kind: "secret", text: "The old password memory was wrong.", provenance: "world",
+          actorIds: [], locationResolution: "unknown", importance: 4, supersedes: ["j_key"],
+        },
+      ],
     });
-    const entries = result.ledger.journal.filter(({ id }) => id.startsWith("j_key"));
-    expect(entries).toHaveLength(2);
-    const added = entries.find(({ text }) => text === "Rook hears the new password.");
-    expect(added).toBeDefined();
-    expect(added?.id).not.toBe("j_key");
-    expect(result.characterFacts.find(({ id }) => id === "pc")?.knownFacts).toContain("Rook learned the new password.");
-    expect(result.rejected).toEqual([]);
+    expect(result.ledger.journal.filter(({ text }) => text === "Rook hears the new password.")).toHaveLength(0);
+    expect(result.ledger.journal.find(({ id }) => id === "j_key")?.status).toBe("active");
+    expect(result.characterFacts.find(({ id }) => id === "pc")?.knownFacts).not.toContain("Rook learned the new password.");
+    expect(result.rejected.length).toBeGreaterThanOrEqual(3);
   });
 
   it("supersedes rather than rewrites corrected journal history", () => {

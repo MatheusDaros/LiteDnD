@@ -36,8 +36,16 @@ export function compressionProposal(session: GameSession, reason: string): Pendi
 
 function withCurrentReferenceImages(characterFacts: CharacterFacts[], currentFacts: readonly CharacterFacts[]): CharacterFacts[] {
   const currentReferences = new Map(currentFacts.map(({ id, referenceImageId }) => [id, referenceImageId]));
+  const referencesByName = new Map<string, string | null>();
+  for (const { name, referenceImageId } of currentFacts) {
+    if (!referenceImageId) continue;
+    const key = name.trim().replace(/\s+/g, " ").toLowerCase();
+    referencesByName.set(key, referencesByName.has(key) && referencesByName.get(key) !== referenceImageId ? null : referenceImageId);
+  }
   return characterFacts.map((character) => {
-    const referenceImageId = currentReferences.get(character.id);
+    const directReference = currentReferences.get(character.id);
+    const nameReference = currentReferences.has(character.id) ? undefined : referencesByName.get(character.name.trim().replace(/\s+/g, " ").toLowerCase());
+    const referenceImageId = directReference ?? nameReference;
     const next = { ...character };
     if (referenceImageId) next.referenceImageId = referenceImageId;
     else delete next.referenceImageId;

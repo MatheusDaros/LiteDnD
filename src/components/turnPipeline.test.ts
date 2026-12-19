@@ -134,7 +134,7 @@ describe("turn pipeline", () => {
       playerLocationId: "loc_tavern",
       characters: [{ id: "pc", locationId: "loc_tavern", presence: "present" }, { id: "mara", locationId: "loc_tavern", presence: "absent" }],
       inventory: [{ op: "add", id: "item_key", name: "brass key", quantity: 1, holder: { type: "player" } }],
-      journal: [{ id: "journal_key", kind: "inventory", text: "Courier picked up the brass key.", provenance: "observed", actorIds: ["pc"], witnessIds: ["pc"], locationId: "loc_tavern", importance: 4, tags: ["key"] }],
+      journal: [{ id: "journal_key", kind: "inventory", text: "Courier picked up the brass key.", provenance: "observed", actorIds: ["pc"], witnessIds: ["pc"], locationId: "loc_tavern", locationResolution: "exact", importance: 4, tags: ["key"] }],
     });
     await runTurn({ ...settings, session: read(), read, update, input: "I take the key", opening: false, onProse: vi.fn(), onFactsError: vi.fn() });
     expect(read().characterFacts[0]).toMatchObject({ referenceImageId: "pc-ref", visualAnchor: "Green scarf", knownFacts: ["Courier carries a debt."], locationId: "loc_tavern" });
@@ -150,7 +150,7 @@ describe("turn pipeline", () => {
     update((session) => ({ ...session, characterFacts: [pc] }));
     io.extractLedgerUpdate.mockResolvedValue({
       inventory: [{ op: "move", itemId: "item_missing", to: { type: "player" } }],
-      journal: [{ id: "journal_impossible", kind: "event", text: "Mara saw it happen.", provenance: "observed", witnessIds: ["missing_npc"], importance: 3 }],
+      journal: [{ id: "journal_impossible", kind: "event", text: "Mara saw it happen.", provenance: "observed", witnessIds: ["missing_npc"], locationResolution: "final-scene", importance: 3 }],
     });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const onFactsError = vi.fn();
@@ -229,6 +229,29 @@ describe("turn edit memory rewriting", () => {
     expect(io.deleteSceneImages).not.toHaveBeenCalledWith(["mara-portrait"]);
   });
 
+
+
+  it("restores a portrait when edited extraction assigns a new id to the same named character", async () => {
+    const { read, update } = fixture();
+    const baselineFacts = [{ id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [] }];
+    const baselineLedger = createEmptyCampaignLedger();
+    update((session) => ({
+      ...session,
+      characterFacts: [...baselineFacts, { id: "mara_original", name: "Mara Vale", knownFacts: [], ignorantOf: [], referenceImageId: "mara-portrait" }],
+      ledger: baselineLedger,
+      activeMessages: [
+        { id: "player", role: "player", turnNumber: 1, rawText: "I call Mara", prose: "I call Mara", createdAt: "" },
+        { id: "gm", role: "gm", turnNumber: 1, rawText: "Mara arrives", prose: "Mara arrives", createdAt: "", memoryBefore: { characterFacts: baselineFacts, ledger: baselineLedger } },
+      ],
+    }));
+    io.extractLedgerUpdate.mockResolvedValueOnce({ characters: [{ id: "mara_rewritten", name: "Mara Vale" }] });
+    await rewriteEditedTurnMemory({
+      ...settings, read, update, messageId: "gm",
+      replacement: { prose: "Mara steps from the fog", rawText: "Mara steps from the fog", vectors: [] },
+    });
+    expect(read().characterFacts.find(({ id }) => id === "mara_rewritten")?.referenceImageId).toBe("mara-portrait");
+    expect(io.deleteSceneImages).not.toHaveBeenCalledWith(["mara-portrait"]);
+  });
 
   it("re-extracts memory from the edited turn after rolling back the original turn state", async () => {
     const { read, update } = fixture();

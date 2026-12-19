@@ -283,7 +283,7 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
                       onChange={(value) => setDraft((current) => ({ ...current, mechanicsThinking: value }))} />
                   </div>
                   <p className="text-xs leading-relaxed text-stone-500">
-                    Auto uses the measured level for each task: low for fast story turns, higher only where search, memory, or compression benefits. Manual levels override that behavior and can increase cost and latency.
+                    Auto uses the measured level for each task: low for story turns, minimal for ledger updates, and higher only where search, compression, or a manual task benefits. Manual levels override that behavior and can increase cost and latency.
                   </p>
                 </>}
               </div>

@@ -5,6 +5,7 @@ import {
   extractLedgerUpdate,
   generateReferencePortrait,
   generateSceneImage,
+  recallNarrationJournalMemories,
   streamNarration,
 } from "../lib/geminiClient";
 import { createCharacterMatcher } from "../lib/characterLinks";
@@ -163,13 +164,16 @@ export async function runTurn({
     return null;
   }
 
+  const journalMemories = opening ? [] : await recallNarrationJournalMemories({
+    apiKey, model: models.decisionModel, session, playerInput: input,
+  });
   let streamed = "";
   const raw = await streamNarration({
     apiKey,
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
-    prompt: buildNarrationContext(session, input, opening),
+    prompt: buildNarrationContext(session, input, opening, { journalMemories }),
     onChunk: (chunk) => {
       streamed += chunk;
       onProse(parseGmResponse(streamed).prose);

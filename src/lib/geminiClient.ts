@@ -9,9 +9,11 @@ import {
   IMAGE_DIRECTION_SYSTEM_PROMPT,
   SETUP_ASSISTANT_PLAN_PROMPT,
   SETUP_ASSISTANT_SYSTEM_PROMPT,
+  narrationLedgerQueryText,
 } from "./prompts";
-import { CHARACTER_GENDERS, type CharacterGender, type CharacterSetupProperties, type GameSession, type MusicMood, type ThinkingPreference } from "./types";
+import { CHARACTER_GENDERS, type CharacterGender, type CharacterSetupProperties, type GameSession, type JournalEntry, type MusicMood, type ThinkingPreference } from "./types";
 import { parseCampaignLedgerPatch, type CampaignLedgerPatch } from "./ledger";
+import { journalRecallCandidates, retrievePreciseJournal } from "./ledgerRetrieval";
 import {
   NARRATOR_SPEAKER, audioDataUrl, chunkSpeechSegments, scriptCoversProse, voiceForSpeaker,
   type SpeechAudioChunk, type SpeechSegment,
@@ -146,6 +148,70 @@ export async function evaluateTurnDecisions({
   }
 }
 
+function mergeJournalMemories(primary: JournalEntry[], fallback: JournalEntry[], limit = 12): JournalEntry[] {
+  const merged = new Map<string, JournalEntry>();
+  for (const entry of [...primary, ...fallback]) {
+    if (!merged.has(entry.id)) merged.set(entry.id, entry);
+  }
+  return [...merged.values()].slice(0, limit);
+}
+
+export async function recallNarrationJournalMemories({
+  apiKey, model, session, playerInput,
+}: ModelRequest & { session: GameSession; playerInput: string }): Promise<JournalEntry[]> {
+  const precise = retrievePreciseJournal(session, playerInput, 12);
+  const candidates = journalRecallCandidates(session, 254);
+  if (!candidates.length) return precise;
+  try {
+    const gate = await createClient(apiKey).decisions.create({
+      api_version: "v1beta",
+      model,
+      input: JSON.stringify({
+        playerInput,
+        currentScene: session.currentSceneLabel,
+        recentTranscript: session.activeMessages.slice(-4).map(({ role, rawText }) => ({ role, text: rawText.slice(0, 500) })),
+      }),
+      questions: {
+        memory_needed: {
+          type: "noul",
+          instructions: "Does resolving this player input well require episodic journal memory from before the recent transcript: a prior event, promise, joke, secret, rumor, testimony, relationship, correction, or NPC knowledge boundary? Current inventory ownership, current location, current scene presence, and immediate perception are hard state and do not count by themselves. Answer yes even when the input indirectly or semantically references the past, but answer no for ordinary atmosphere, immediate perception, or inventory actions fully specified in the input.",
+        },
+      },
+    });
+    const needed = gate.answers?.memory_needed;
+    if (needed?.type !== "noul" || needed.noul < 0.5 || needed.noul > 1) return precise;
+
+    const response = await createClient(apiKey).decisions.create({
+      api_version: "v1beta",
+      model,
+      input: JSON.stringify({
+        playerInput,
+        currentScene: session.currentSceneLabel,
+        queryText: narrationLedgerQueryText(session, playerInput),
+        memories: candidates.map(({ id, turnNumber, kind, text, provenance, importance, tags }) => ({ id, turnNumber, kind, text, provenance, importance, tags })),
+      }),
+      questions: {
+        relevant_memories: {
+          type: "choice",
+          instructions: "Choose the journal memory IDs that should influence the upcoming narration, including indirect semantic references and continuity constraints. The closed-world probability distribution may split across several relevant memories; low scores are unrelated noise. Choose none only if no memory is relevant.",
+          criteria: Object.fromEntries([...candidates.map(({ id }) => [id, ""]), ["none", ""]]),
+        },
+      },
+    });
+    const answer = response.answers?.relevant_memories;
+    if (answer?.type !== "choice") return precise;
+    const probabilities = answer.probabilities ?? {};
+    const ranked = candidates
+      .map((entry) => ({ entry, probability: probabilities[entry.id] ?? 0 }))
+      .filter(({ probability }) => probability >= 0.05)
+      .sort((a, b) => b.probability - a.probability || b.entry.turnNumber - a.entry.turnNumber)
+      .slice(0, 12)
+      .map(({ entry }) => entry);
+    return mergeJournalMemories(ranked, precise, 12);
+  } catch {
+    return precise;
+  }
+}
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -670,7 +736,7 @@ const ledgerHolderSchema = {
   properties: { type: stringSchema, characterId: stringSchema, locationId: stringSchema },
 };
 
-const ledgerPatchJsonSchema = {
+export const ledgerPatchJsonSchema = {
   type: "object",
   properties: {
     locations: {
@@ -762,7 +828,7 @@ export async function extractLedgerUpdate(
     request,
     buildLedgerExtractionPrompt(request.session, request.latestGmRaw, request.playerInput, request.assetCharacters),
     ledgerPatchJsonSchema,
-    "LOW",
+    "MINIMAL",
   );
   try {
     return parseCampaignLedgerPatch(result);

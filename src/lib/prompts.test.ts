@@ -100,3 +100,18 @@ it("keeps canonical inventory and durable memories available to chapter compress
   expect(prompt).toContain("brass key");
   expect(prompt).toContain("Retrieved Journal Memories");
 });
+
+
+it("prioritizes carried inventory over unrelated stored items when the prompt budget is capped", () => {
+  const session = fixture();
+  session.ledger.inventory = [
+    ...Array.from({ length: 79 }, (_, index) => ({
+      id: `stored_${index}`, name: `stored crate ${index}`, quantity: 1,
+      holder: { type: "location" as const, locationId: "loc_market" }, firstTurn: 1, updatedTurn: 1,
+    })),
+    { id: "late_key", name: "late brass key", quantity: 1, holder: { type: "player" as const }, firstTurn: 1, updatedTurn: 1 },
+  ];
+  const prompt = buildNarrationContext(session, "I wait.", false);
+  expect(prompt).toContain("late brass key");
+  expect(prompt).not.toContain("stored crate 78");
+});

@@ -29,6 +29,8 @@ interface MeteredRecall {
 }
 
 const defaultOutput = "eval-results/model-eval.jsonl";
+const narrationBenchmarkVersion = "choice-p0.05-prompt-v2";
+const extractionBenchmarkVersion = "ledger-validation-v2";
 const outputFile = argValue("out", defaultOutput);
 const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "";
 
@@ -419,7 +421,7 @@ async function runExtraction() {
   const jobs = sizes.flatMap((size) => extractionScenarios.flatMap((scenario, scenarioIndex) => activeConfigs.flatMap((config) => Array.from({ length: reps }, (_, rep) => ({ size, scenarioIndex, config, rep })))));
   await mapLimit(jobs, 4, async ({ size, scenarioIndex, config, rep }) => {
     const scenario = extractionScenarios[scenarioIndex];
-    const key = ["extraction", size, scenario.id, `${config.model}:${config.thinking}`, rep].join("|");
+    const key = ["extraction", extractionBenchmarkVersion, size, scenario.id, `${config.model}:${config.thinking}`, rep].join("|");
     if (done.has(key)) return;
     const session = benchmarkSession(size);
     const prompt = buildLedgerExtractionPrompt(session, scenario.gmRaw, scenario.input);
@@ -444,7 +446,7 @@ async function runExtraction() {
       ? [{ severity: "structural" as const, code: "model-error", detail: error }]
       : scenario.validate({ patch, applied, rejected });
     appendResult({
-      key, kind: "extraction", size, scenarioId: scenario.id, model: config.model, thinking: config.thinking, rep,
+      key, kind: "extraction", benchmarkVersion: extractionBenchmarkVersion, size, scenarioId: scenario.id, model: config.model, thinking: config.thinking, rep,
       issues, ...issueCounts(issues), issueCount: issues.length,
       rejectedCount: rejected.length,
       patch, error: error || undefined,
@@ -466,7 +468,7 @@ async function runNarration() {
   const recallCache = new Map<string, Promise<MeteredRecall>>();
   await mapLimit(jobs, 6, async ({ size, scenario, strategy, modelSpec, rep }) => {
     const [model, thinking = "LOW"] = modelSpec.split(":");
-    const key = ["narration", size, scenario.id, strategy, `${model}:${thinking}`, recallModel, recallThinking, gateModel, "choice-p0.05-prompt-v2", rep].join("|");
+    const key = ["narration", size, scenario.id, strategy, `${model}:${thinking}`, recallModel, recallThinking, gateModel, narrationBenchmarkVersion, rep].join("|");
     if (done.has(key)) return;
     const session = benchmarkSession(size);
     const recallKey = [size, scenario.id, strategy, recallModel, recallThinking, gateModel, rep].join("|");
@@ -491,14 +493,15 @@ async function runNarration() {
     if (error) formatIssues.push({ severity: "structural", code: "model-error", detail: error });
     if (!error && !parsed.gmTick) formatIssues.push({ severity: "structural", code: "missing-gm-tick", detail: "The response omitted the gm_tick block." });
     if (!error && !parsed.vectors?.length) formatIssues.push({ severity: "structural", code: "missing-vectors", detail: "The response omitted possible vectors." });
-    const issues = [...scenario.validate(parsed.prose || raw), ...formatIssues];
+    if (!error && !parsed.prose.trim()) formatIssues.push({ severity: "structural", code: "missing-visible-prose", detail: "The response omitted visible narration prose." });
+    const issues = [...scenario.validate(parsed.prose), ...formatIssues];
     const counts = issueCounts(issues);
     const narrationUsage = meter?.usage ?? zeroUsage();
     appendResult({
-      key, kind: "narration", size, scenarioId: scenario.id, input: scenario.input, strategy,
+      key, kind: "narration", benchmarkVersion: narrationBenchmarkVersion, size, scenarioId: scenario.id, input: scenario.input, strategy,
       narrationModel: model, narrationThinking: thinking, recallModel, recallThinking, gateModel, rep,
       memoryIds: recall.memories.map(({ id }) => id), gateProbability: recall.gateProbability, gateUsed: recall.gateUsed,
-      prose: parsed.prose || raw, issues, ...counts, issueCount: issues.length,
+      prose: parsed.prose, issues, ...counts, issueCount: issues.length,
       hallucinated: counts.hallucinationCount > 0,
       recallMissed: counts.recallMissCount > 0,
       structurallyInvalid: counts.structuralCount > 0,
@@ -514,7 +517,9 @@ async function runNarration() {
 
 interface EvalRow {
   key?: string;
+  benchmarkVersion?: string;
   kind?: string;
+  gateModel?: string;
   recallModel?: string;
   recallThinking?: string;
   requiredHit?: boolean;
@@ -547,7 +552,9 @@ function readResults(): EvalRow[] {
   if (!existsSync(outputFile)) return [];
   return readFileSync(outputFile, "utf8").split("\n").filter(Boolean).flatMap((line) => {
     try {
-      return [JSON.parse(line) as EvalRow];
+      const row = JSON.parse(line) as EvalRow;
+      row.benchmarkVersion ??= row.key?.includes("choice-p0.05-prompt-v2") ? "choice-p0.05-prompt-v2" : row.key?.includes("choice-p0.05") ? "choice-p0.05" : "legacy";
+      return [row];
     } catch {
       return [];
     }
@@ -614,10 +621,10 @@ function summarize() {
   const extraction = results.filter(({ kind }) => kind === "extraction");
   const extractionGroups = new Map<string, typeof extraction>();
   for (const row of extraction) {
-    const key = `${row.model}:${row.thinking}`;
+    const key = `${row.benchmarkVersion ?? "unknown"}|${row.model}:${row.thinking}`;
     extractionGroups.set(key, [...(extractionGroups.get(key) ?? []), row]);
   }
-  printTable("Ledger extraction", ["config", "n", "any hallucination", "upper 95%", "any recall miss", "structural/rejected", "latency ms", "cost/call"],
+  printTable("Ledger extraction", ["version|config", "n", "any hallucination", "upper 95%", "any recall miss", "structural/rejected", "latency ms", "cost/call"],
     [...extractionGroups.entries()].map(([key, rows]) => {
       const hallucinated = rows.filter((row) => (row.hallucinationCount ?? 0) > 0).length;
       return [
@@ -631,10 +638,10 @@ function summarize() {
   const narration = results.filter(({ kind }) => kind === "narration");
   const narrationGroups = new Map<string, typeof narration>();
   for (const row of narration) {
-    const key = `${row.narrationModel}:${row.narrationThinking}|${row.strategy}`;
+    const key = `${row.benchmarkVersion ?? "unknown"}|${row.narrationModel}:${row.narrationThinking}|${row.strategy}|recall:${row.recallModel ?? "unknown"}:${row.recallThinking ?? "unknown"}|gate:${row.gateModel ?? "unknown"}`;
     narrationGroups.set(key, [...(narrationGroups.get(key) ?? []), row]);
   }
-  printTable("Narration hallucination screening", ["model|strategy", "n", "any hallucination", "upper 95%", "any recall miss", "structural", "pre ms", "TTFT ms", "total ms", "cost/call"],
+  printTable("Narration hallucination screening", ["version|model|strategy|recall|gate", "n", "any hallucination", "upper 95%", "any recall miss", "structural", "pre ms", "TTFT ms", "total ms", "cost/call"],
     [...narrationGroups.entries()].map(([key, rows]) => {
       const hallucinated = rows.filter((row) => row.hallucinated).length;
       return [
@@ -668,6 +675,7 @@ async function runPilot() {
 
 async function main() {
   const phase = (process.argv[2] ?? "pilot") as Phase;
+  if (phase !== "summarize") requireKey();
   if (phase === "pilot") await runPilot();
   else if (phase === "selection") await runSelection();
   else if (phase === "extraction") await runExtraction();

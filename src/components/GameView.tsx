@@ -1005,13 +1005,13 @@ export default function GameView() {
         </footer>
       </>}
 
-      {session && <WorldMusicPanel key={session.id} session={session} open={showMusic}
+      {session && <WorldMusicPanel key={`${session.id}-music`} session={session} open={showMusic}
         generating={activeMusicStatus?.generating ?? {}} error={activeMusicStatus?.error} musicModel={settings.models.musicModel}
         onGenerate={() => void generateWorldThemes()} onMissingAsset={removeMissingMusicTheme}
         onClose={() => setShowMusic(false)} />}
       {journal && <SideDrawer session={session} sessions={campaigns.sessions} focusCharacterId={journal.characterId} locked={mutationLocked || campaigns.unavailable}
         onClose={() => setJournal(null)} onSelect={changeSession} onNew={newStory} onDelete={removeSession} onImport={restoreSave} savePortrait={savePortrait} />}
-      {session && showGmChat && <GmChatPanel key={session.id} session={session} hasKey={Boolean(settings.apiKey)}
+      {session && showGmChat && <GmChatPanel key={`${session.id}-gm-chat`} session={session} hasKey={Boolean(settings.apiKey)}
         onClose={() => setShowGmChat(false)} onAsk={sendGmQuestion} onRemoveTweaks={removeGameTweaks} />}
       {gmMode && latestGm && editTurnId === latestGm.id && <EditTurnDialog key={latestGm.id} message={latestGm}
         onClose={() => setEditTurnId(null)} onSave={(draft) => saveTurnEdit(latestGm, draft)} />}

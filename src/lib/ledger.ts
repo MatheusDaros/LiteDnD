@@ -198,6 +198,7 @@ function witnessConflicts(
   directPerception = true,
   playerSceneOverlap: PlayerSceneOverlap | undefined = undefined,
   eventIncludesPlayer = false,
+  playerSceneStable = false,
 ): boolean {
   const playerParticipant = Boolean(initial?.isPlayer || final?.isPlayer);
   if (locationResolution === "unknown") {
@@ -216,7 +217,6 @@ function witnessConflicts(
       if (finalPlayerLocationId && finalEstablished && finalEstablished !== finalPlayerLocationId) return true;
       return false;
     }
-    const playerSceneStable = Boolean(initialPlayerLocationId && initialPlayerLocationId === finalPlayerLocationId);
     if (playerSceneStable && (playerSceneOverlap === "partial" || playerSceneOverlap === "throughout")) return false;
     if (finalPlayerLocationId && locationEvidence.has(finalPlayerLocationId)) return false;
     return true;
@@ -595,6 +595,11 @@ export function applyLedgerPatch(
     const eventIncludesPlayer = participantIds.some((characterId) =>
       initialCharacterFacts.find(({ id }) => id === characterId)?.isPlayer || characterFacts.find(({ id }) => id === characterId)?.isPlayer,
     );
+    const playerPath = playerId ? pathLocationsById.get(playerId) ?? [] : [];
+    const playerSceneStable = Boolean(
+      initialPlayerLocationId && initialPlayerLocationId === ledger.playerLocationId &&
+      uniqueStrings(playerPath).every((pathLocationId) => pathLocationId === ledger.playerLocationId),
+    );
     const participantConflict = (characterId: string, directPerception: boolean) => witnessConflicts(
       initialCharacterFacts.find(({ id: other }) => other === characterId),
       characterFacts.find(({ id: other }) => other === characterId),
@@ -606,6 +611,7 @@ export function applyLedgerPatch(
       directPerception,
       sceneOverlapsById.get(characterId),
       eventIncludesPlayer,
+      playerSceneStable,
     );
     const inaccessibleParticipant = actorIds.find((characterId) => participantConflict(characterId, false)) ??
       [...witnessIds, ...informedIds].find((characterId) => participantConflict(characterId, true));

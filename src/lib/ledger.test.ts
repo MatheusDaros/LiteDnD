@@ -457,6 +457,22 @@ describe("journal provenance and validation", () => {
     expect(result.ledger.journal.some(({ id }) => id === "j_present_unknown")).toBe(true);
   });
 
+
+
+  it("rejects final-scene witnesses whose partial overlap happened at an intermediate round-trip stop", () => {
+    const result = apply({
+      characters: [
+        { id: "pc", pathLocationIds: ["loc_tavern", "loc_market", "loc_tavern"] },
+        { id: "mara", locationId: "loc_market", presence: "absent", playerSceneOverlap: "partial" },
+      ],
+      journal: [{
+        id: "j_after_return_secret", kind: "secret", text: "After returning to the tavern, Rook whispers the password.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationResolution: "final-scene", importance: 4,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_after_return_secret")).toBe(false);
+  });
+
   it("rejects final-scene participation contradicted by a distant established location", () => {
     const distantPresent = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: true, locationId: "loc_market" } : character);
     const result = apply({

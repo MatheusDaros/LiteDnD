@@ -187,6 +187,11 @@ export interface ChapterSummary {
   turnRange: [number, number];
 }
 
+export interface TurnMemorySnapshot {
+  characterFacts: CharacterFacts[];
+  ledger: CampaignLedger;
+}
+
 export interface ChatMessage {
   id: string;
   role: "player" | "gm" | "system";
@@ -197,6 +202,8 @@ export interface ChatMessage {
   vectors?: string[];
   sceneImageId?: string;
   scenePrompt?: string;
+  /** Canonical memory immediately before this turn's extraction; retained only while this is the latest editable turn. */
+  memoryBefore?: TurnMemorySnapshot;
   createdAt: string;
 }
 

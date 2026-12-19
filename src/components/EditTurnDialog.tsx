@@ -8,7 +8,7 @@ export type TurnDraft = { prose: string; gmTick: string; vectors: string };
 
 export function EditTurnDialog({ message, onSave, onClose }: {
   message: ChatMessage;
-  onSave: (draft: TurnDraft) => void;
+  onSave: (draft: TurnDraft) => void | Promise<void>;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -16,6 +16,7 @@ export function EditTurnDialog({ message, onSave, onClose }: {
     prose: message.prose, gmTick: message.gmTick ?? "", vectors: message.vectors?.join("\n") ?? "",
   });
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
@@ -25,7 +26,12 @@ export function EditTurnDialog({ message, onSave, onClose }: {
     <dialog ref={dialog} onCancel={onClose} aria-labelledby="edit-turn-title" className="modal max-w-[calc(100%-1.5rem)] overflow-auto sm:w-2xl!">
       <form className="space-y-4 p-5" onSubmit={(event) => {
         event.preventDefault();
-        try { onSave(draft); } catch { setError("Could not save this edit. Check that this is still the latest GM turn."); }
+        setError("");
+        setSaving(true);
+        void Promise.resolve().then(() => onSave(draft)).catch(() => {
+          setSaving(false);
+          setError("Could not save this edit and rebuild campaign memory. Check your API key and that this is still the latest GM turn.");
+        });
       }}>
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -34,7 +40,7 @@ export function EditTurnDialog({ message, onSave, onClose }: {
           </div>
           <button className="icon-button" type="button" aria-label="Close turn editor" onClick={onClose}><X size={17} /></button>
         </div>
-        <p className="text-sm text-stone-400">Changes become part of future story context. Existing scene art and recorded facts aren’t regenerated.</p>
+        <p className="text-sm text-stone-400">Changes become part of future story context. Existing scene art isn’t regenerated. Inventory, locations, and character memories are rebuilt from the edited outcome.</p>
         {([
           ["prose", "Narration", 5], ["gmTick", "GM details (gm_tick)", 5], ["vectors", "Possible vectors (one per line)", 3],
         ] as const).map(([field, label, rows]) => (
@@ -45,8 +51,8 @@ export function EditTurnDialog({ message, onSave, onClose }: {
         ))}
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
         <div className="flex justify-end gap-2">
-          <button className="button" type="button" onClick={onClose}>Cancel</button>
-          <button className="button button-primary" type="submit" disabled={!draft.prose.trim()}>Save changes</button>
+          <button className="button" type="button" onClick={onClose} disabled={saving}>Cancel</button>
+          <button className="button button-primary" type="submit" disabled={saving || !draft.prose.trim()}>{saving ? "Rebuilding memory…" : "Save changes"}</button>
         </div>
       </form>
     </dialog>

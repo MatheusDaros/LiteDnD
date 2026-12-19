@@ -9,12 +9,12 @@ import {
 } from "../lib/geminiClient";
 import { createCharacterMatcher } from "../lib/characterLinks";
 import { stripDialogueMarkup } from "../lib/dialogue";
-import { applyLedgerPatch } from "../lib/ledger";
+import { applyLedgerPatch, type LedgerRejection } from "../lib/ledger";
 import { parseGmResponse } from "../lib/parser";
 import { buildNarrationContext, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
 import { ownedImageIds } from "../lib/sessionImages";
 import { deleteSceneImages, loadSceneImage, saveSceneImage } from "../lib/storage";
-import type { CharacterFacts, ChatMessage, GameSession, ModelConfig, PendingCompression } from "../lib/types";
+import type { CharacterFacts, ChatMessage, GameSession, ModelConfig, PendingCompression, TurnMemorySnapshot } from "../lib/types";
 
 type Settings = { apiKey: string; models: ModelConfig };
 type GenerationToggle = boolean | (() => boolean);
@@ -30,6 +30,80 @@ export const oocCompression = /^\s*(\(\s*ooc|\[ooc|\/compress|\/end-?chapter)/i;
 
 export function compressionProposal(session: GameSession, reason: string): PendingCompression {
   return { reason, suggestedTitle: "Chapter " + (session.chapters.length + 1) };
+}
+
+
+export function replaceTurnMemorySnapshots(session: GameSession, messageId: string, memoryBefore: TurnMemorySnapshot): GameSession {
+  return {
+    ...session,
+    activeMessages: session.activeMessages.map((entry) => {
+      const stripped = entry.memoryBefore ? { ...entry, memoryBefore: undefined } : entry;
+      return entry.id === messageId && entry.role === "gm" ? { ...stripped, memoryBefore } : stripped;
+    }),
+  };
+}
+
+export function buildEditedTurnSession(
+  current: GameSession,
+  messageId: string,
+  replacement: Pick<ChatMessage, "prose" | "rawText"> & { gmTick?: string; vectors?: string[] },
+): { session: GameSession; playerInput: string } | null {
+  const index = current.activeMessages.findLastIndex(({ role }) => role === "gm");
+  const latest = current.activeMessages[index];
+  if (!latest || latest.id !== messageId) return null;
+  const memoryBefore = latest.memoryBefore ?? { characterFacts: current.characterFacts, ledger: current.ledger };
+  const edited: ChatMessage = { ...latest, ...replacement, memoryBefore };
+  const playerInput = current.activeMessages.slice(0, index).findLast(
+    ({ role, turnNumber }) => role === "player" && turnNumber === latest.turnNumber,
+  )?.rawText ?? "";
+  return {
+    playerInput,
+    session: {
+      ...current,
+      characterFacts: memoryBefore.characterFacts,
+      ledger: memoryBefore.ledger,
+      activeMessages: current.activeMessages.map((entry) => entry.id === latest.id ? edited : entry),
+    },
+  };
+}
+
+
+export type TurnEditReplacement = Pick<ChatMessage, "prose" | "rawText"> & { gmTick?: string; vectors?: string[] };
+
+export async function rewriteEditedTurnMemory({
+  read, update, messageId, replacement, apiKey, models,
+}: Settings & SessionAccess & {
+  messageId: string;
+  replacement: TurnEditReplacement;
+}): Promise<{ rejected: LedgerRejection[] }> {
+  const current = read();
+  const candidate = current && buildEditedTurnSession(current, messageId, replacement);
+  if (!candidate) throw new Error("This is no longer the latest GM turn.");
+  const ledgerPatch = await extractLedgerUpdate({
+    apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
+    session: candidate.session, latestGmRaw: replacement.rawText, playerInput: candidate.playerInput,
+  });
+  let rejected: LedgerRejection[] = [];
+  const saved = update((latestCurrent) => {
+    const rebuilt = buildEditedTurnSession(latestCurrent, messageId, replacement);
+    if (!rebuilt) return null;
+    const latest = latestCurrent.activeMessages.findLast(({ role }) => role === "gm");
+    if (!latest) return null;
+    const ledgerUpdate = applyLedgerPatch(
+      { characterFacts: rebuilt.session.characterFacts, ledger: rebuilt.session.ledger },
+      ledgerPatch,
+      latest.turnNumber,
+    );
+    rejected = ledgerUpdate.rejected;
+    return {
+      ...rebuilt.session,
+      characterFacts: ledgerUpdate.characterFacts,
+      ledger: ledgerUpdate.ledger,
+      currentSceneLabel: latestCurrent.currentSceneLabel === latest.prose ? replacement.prose : latestCurrent.currentSceneLabel,
+    };
+  });
+  if (!saved) throw new Error("This is no longer the latest GM turn.");
+  return { rejected };
 }
 
 export async function runTurn({
@@ -106,8 +180,10 @@ export async function runTurn({
       console.warn("Rejected invalid ledger operations", ledgerUpdate.rejected);
       onFactsError();
     }
+    const memoryBefore = { characterFacts: current.characterFacts, ledger: current.ledger };
+    const withMemorySnapshot = replaceTurnMemorySnapshots(current, message.id, memoryBefore);
     return {
-      ...current,
+      ...withMemorySnapshot,
       characterFacts: ledgerUpdate?.characterFacts ?? current.characterFacts,
       ledger: ledgerUpdate?.ledger ?? current.ledger,
       currentSceneLabel: sceneChanged ? message.prose : current.currentSceneLabel,

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
-import { runTurn, confirmChapter, ensureCharacterPortrait, paintScene, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
+import { buildEditedTurnSession, rewriteEditedTurnMemory, runTurn, confirmChapter, ensureCharacterPortrait, paintScene, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
 
 const io = vi.hoisted(() => ({
   streamNarration: vi.fn(),
@@ -64,6 +64,23 @@ describe("turn pipeline", () => {
     expect(read().turnCount).toBe(1);
     expect(read().activeMessages).toMatchObject([{ prose: "Fog rolls in.", gmTick: "private" }]);
     expect(scene?.message.id).toBe(read().activeMessages[0].id);
+  });
+
+
+  it("keeps only the latest turn memory snapshot, captured before extraction", async () => {
+    const { read, update } = fixture();
+    io.extractLedgerUpdate.mockResolvedValueOnce({}).mockResolvedValueOnce({
+      inventory: [{ op: "add", id: "item_key", name: "iron key", quantity: 1, holder: { type: "player" } }],
+    });
+    await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
+    const firstId = read().activeMessages.findLast(({ role }) => role === "gm")?.id;
+    expect(read().activeMessages.find(({ id }) => id === firstId)?.memoryBefore).toBeDefined();
+    await runTurn({ ...settings, session: read(), read, update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError: vi.fn() });
+    const gmMessages = read().activeMessages.filter(({ role }) => role === "gm");
+    expect(gmMessages[0].memoryBefore).toBeUndefined();
+    expect(gmMessages[1].memoryBefore).toBeDefined();
+    expect(gmMessages[1].memoryBefore?.ledger.inventory).toEqual([]);
+    expect(read().ledger.inventory).toHaveLength(1);
   });
 
   it("opens confirmation without a narration or Decisions call for a local OOC command", async () => {
@@ -170,6 +187,68 @@ describe("turn pipeline", () => {
     });
     await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn(), autoCharacterPortraits: () => enabled });
     expect(io.generateReferencePortrait).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("turn edit memory rewriting", () => {
+
+  it("re-extracts memory from the edited turn after rolling back the original turn state", async () => {
+    const { read, update } = fixture();
+    const baselineFacts = [{ id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [] }];
+    const baselineLedger = createEmptyCampaignLedger();
+    update((session) => ({
+      ...session,
+      characterFacts: [{ ...baselineFacts[0], knownFacts: ["Rook has the key."] }],
+      ledger: {
+        ...baselineLedger,
+        inventory: [{ id: "item_key", name: "iron key", quantity: 1, holder: { type: "player" as const }, firstTurn: 1, updatedTurn: 1 }],
+      },
+      activeMessages: [
+        { id: "player", role: "player", turnNumber: 1, rawText: "I take the key", prose: "I take the key", createdAt: "" },
+        { id: "gm", role: "gm", turnNumber: 1, rawText: "You take the key", prose: "You take the key", createdAt: "", memoryBefore: { characterFacts: baselineFacts, ledger: baselineLedger } },
+      ],
+    }));
+    io.extractLedgerUpdate.mockResolvedValueOnce({
+      inventory: [{ op: "add", id: "item_shard", name: "iron shard", quantity: 1, holder: { type: "player" } }],
+    });
+    const result = await rewriteEditedTurnMemory({
+      ...settings, read, update, messageId: "gm",
+      replacement: { prose: "The key crumbles into a shard", rawText: "The key crumbles into a shard", vectors: [] },
+    });
+    expect(result.rejected).toEqual([]);
+    expect(io.extractLedgerUpdate.mock.lastCall?.[0].playerInput).toBe("I take the key");
+    expect(io.extractLedgerUpdate.mock.lastCall?.[0].session.ledger.inventory).toEqual([]);
+    expect(read().activeMessages[1].prose).toBe("The key crumbles into a shard");
+    expect(read().ledger.inventory.map(({ id }) => id)).toEqual(["item_shard"]);
+    expect(read().characterFacts[0].knownFacts).toEqual([]);
+  });
+
+  it("rolls the candidate session back to the retained pre-turn memory and reuses it on repeated edits", () => {
+    const { read, update } = fixture();
+    const baselineFacts = [{ id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [] }];
+    const baselineLedger = createEmptyCampaignLedger();
+    const evolvedLedger = {
+      ...baselineLedger,
+      inventory: [{ id: "item_key", name: "iron key", quantity: 1, holder: { type: "player" as const }, firstTurn: 1, updatedTurn: 1 }],
+    };
+    update((session) => ({
+      ...session,
+      characterFacts: [{ ...baselineFacts[0], knownFacts: ["Rook has the key."] }],
+      ledger: evolvedLedger,
+      activeMessages: [
+        { id: "player", role: "player", turnNumber: 1, rawText: "I take the key", prose: "I take the key", createdAt: "" },
+        { id: "gm", role: "gm", turnNumber: 1, rawText: "You take the key", prose: "You take the key", createdAt: "", memoryBefore: { characterFacts: baselineFacts, ledger: baselineLedger } },
+      ],
+    }));
+    const edited = buildEditedTurnSession(read(), "gm", { prose: "The key crumbles", rawText: "The key crumbles", vectors: [] });
+    expect(edited?.playerInput).toBe("I take the key");
+    expect(edited?.session.characterFacts[0].knownFacts).toEqual([]);
+    expect(edited?.session.ledger.inventory).toEqual([]);
+    expect(edited?.session.activeMessages[1]).toMatchObject({ prose: "The key crumbles" });
+    const repeated = buildEditedTurnSession(edited!.session, "gm", { prose: "The key was never there", rawText: "The key was never there" });
+    expect(repeated?.session.ledger.inventory).toEqual([]);
+    expect(buildEditedTurnSession(read(), "player", { prose: "No", rawText: "No" })).toBeNull();
   });
 });
 

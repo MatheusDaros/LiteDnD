@@ -154,19 +154,20 @@ function rankedRelevantInventory(session: GameSession, queryText: string) {
   const ranked = session.ledger.inventory.flatMap((item) => {
     let priority = itemMentioned(item.name, queryText) ? 1 : -1;
     let essential = false;
-    if (item.holder.type === "player") {
+    const itemHolder = item.holder;
+    if (itemHolder.type === "player") {
       priority = 0;
       essential = true;
     }
-    if (item.holder.type === "location") {
-      const holderLocation = session.ledger.locations.find(({ id }) => id === item.holder.locationId);
-      if (item.holder.locationId === session.ledger.playerLocationId || locationMentioned(holderLocation?.label, queryText)) {
+    if (itemHolder.type === "location") {
+      const holderLocation = session.ledger.locations.find(({ id }) => id === itemHolder.locationId);
+      if (itemHolder.locationId === session.ledger.playerLocationId || locationMentioned(holderLocation?.label, queryText)) {
         priority = 0;
         essential = true;
       }
     }
-    if (item.holder.type === "character") {
-      const holderId = item.holder.characterId;
+    if (itemHolder.type === "character") {
+      const holderId = itemHolder.characterId;
       const holder = session.characterFacts.find(({ id }) => id === holderId);
       if (holder?.presentInScene === true || mentioned.has(holder?.id ?? "")) priority = Math.min(priority < 0 ? 1 : priority, 1);
       if (holder?.presentInScene === true) priority = 0;

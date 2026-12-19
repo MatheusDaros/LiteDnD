@@ -86,14 +86,23 @@ describe("parseDialogue", () => {
     ]);
   });
 
-  it("keeps measurement marks inside tagged dialogue", () => {
-    expect(parseDialogue('<speech speaker="Mr. Sato">"He is 6\'2" tall."', match)).toEqual([
+  it("keeps measurement marks inside curly tagged dialogue", () => {
+    expect(parseDialogue('<speech speaker="Mr. Sato">“He is 6\'2" tall.”', match)).toEqual([
       { kind: "dialogue", quote: "He is 6'2\" tall.", speakerId: "sato", speaker: "Mr. Sato" },
     ]);
-    expect(parseDialogue('<speech speaker="Mr. Sato">"He is 6\'2"" <speech speaker="Mr. Sato">"We leave."', match)).toEqual([
+    expect(parseDialogue('<speech speaker="Mr. Sato">“He is 6\'2"” <speech speaker="Mr. Sato">“We leave.”', match)).toEqual([
       { kind: "dialogue", quote: "He is 6'2\"", speakerId: "sato", speaker: "Mr. Sato" },
       { kind: "text", text: " " },
       { kind: "dialogue", quote: "We leave.", speakerId: "sato", speaker: "Mr. Sato" },
+    ]);
+  });
+
+  it("closes straight tagged dialogue ending in a digit before later prose", () => {
+    expect(parseDialogue('<speech speaker="Mr. Sato">"The code is 42" He nods. "Meanwhile" Mara watches.', match)).toEqual([
+      { kind: "dialogue", quote: "The code is 42", speakerId: "sato", speaker: "Mr. Sato" },
+      { kind: "text", text: " He nods. " },
+      { kind: "dialogue", quote: "Meanwhile", speakerId: "sato", speaker: undefined },
+      { kind: "text", text: " Mara watches." },
     ]);
   });
 

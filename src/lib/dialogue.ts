@@ -125,7 +125,6 @@ function taggedQuoteMatches(paragraph: string, blanked: string, tags: SpeechTag[
     }
     const character = blanked[index];
     if (character !== '"' && character !== "”") continue;
-    if (character === '"' && /\p{N}/u.test(blanked[index - 1] ?? "")) continue;
     const matchIndex = open.findLastIndex(({ closer }) => closer === character);
     if (matchIndex === -1) continue;
     const [matched] = open.splice(matchIndex, 1);

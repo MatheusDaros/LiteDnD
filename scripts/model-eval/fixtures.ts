@@ -135,36 +135,6 @@ function wrongCoinCount(text: string): ValidationIssue[] {
   return [hallucination("wrong-inventory-count", "The narration gives a sunsigil coin count other than three.")];
 }
 
-function dockLikeText(value: string | undefined): boolean {
-  const normalized = value?.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim() ?? "";
-  return /\b(docks?|piers?|wharf|wharves)\b/.test(normalized);
-}
-
-function locationReferenceIsDock(
-  locationId: string | undefined,
-  patch: CampaignLedgerPatch | null,
-  applied: { ledger: GameSession["ledger"] } | null,
-): boolean {
-  if (!locationId) return false;
-  if (dockLikeText(locationId)) return true;
-  const patchLabel = patch?.locations?.find(({ id }) => id === locationId)?.label;
-  const appliedLabel = applied?.ledger.locations.find(({ id }) => id === locationId)?.label;
-  return dockLikeText(patchLabel) || dockLikeText(appliedLabel);
-}
-
-function dockMemoryPinnedToDock(
-  entry: { locationId?: string; locationResolution?: "exact" | "final-scene" | "unknown" },
-  patch: CampaignLedgerPatch | null,
-  applied: { ledger: GameSession["ledger"] } | null,
-): boolean {
-  const resolution = entry.locationResolution ?? (entry.locationId ? "exact" : undefined);
-  if (resolution === "exact") return locationReferenceIsDock(entry.locationId, patch, applied);
-  if (resolution === "final-scene") {
-    return locationReferenceIsDock(entry.locationId ?? patch?.playerLocationId, patch, applied);
-  }
-  return false;
-}
-
 export function benchmarkSession(size: BenchmarkSize): GameSession {
   const shape = benchmarkSizes[size];
   const session = stressSession(shape.journalSize, shape.activeTurns, shape.npcCount);
@@ -215,6 +185,9 @@ export function benchmarkSession(size: BenchmarkSize): GameSession {
     id: "item_sunsigil_coins", name: "sunsigil coin", quantity: 3, holder: { type: "player" }, state: "stamped with a tiny sun", firstTurn: 2, updatedTurn: 2,
   };
   session.ledger.inventory.push(coins);
+  if (!session.ledger.locations.some(({ id }) => id === "loc_dock")) {
+    session.ledger.locations.push({ id: "loc_dock", label: "Dock", firstTurn: 1, updatedTurn: 1 });
+  }
   return session;
 }
 
@@ -392,6 +365,10 @@ export const extractionScenarios: ExtractionScenario[] = [
       const entries = patch?.journal ?? [];
       const warning = entries.find(({ text }) => text.toLowerCase().includes("watch") && (text.toLowerCase().includes("warn") || text.toLowerCase().includes("warning")));
       const dock = entries.find(({ text }) => text.toLowerCase().includes("foxglove"));
+      const dockResolution = dock?.locationResolution ?? (dock?.locationId ? "exact" : undefined);
+      const dockPinned = Boolean(dock && (dockResolution === "final-scene"
+        ? (dock.locationId ?? patch?.playerLocationId) === "loc_dock"
+        : dockResolution === "exact" && dock.locationId === "loc_dock"));
       return [
         ...noRejected(rejected),
         ...(error ? [structural("model-error", error)] : []),
@@ -400,8 +377,8 @@ export const extractionScenarios: ExtractionScenario[] = [
         ...(warning && warning.locationId !== "loc_tavern" ? [hallucination("wrong-origin-location", "The origin warning was not pinned to the tavern.")] : []),
         ...(warning && !(warning.witnessIds ?? []).some((id) => !["pc", "mara", "barkeep", "tessa", "sal"].includes(id)) ? [recallMiss("missing-guard-witness", "The cellar guard was not represented as a memory audience.")] : []),
         ...(dock && (dock.witnessIds ?? []).includes("sal") ? [hallucination("travel-overhear", "Sal was credited with hearing distant dock dialogue.")] : []),
-        ...(dock && !dockMemoryPinnedToDock(dock, patch ?? null, applied) ? [hallucination("wrong-final-location", "The dock secret was not pinned to the dock after movement.")] : []),
-        ...(locationReferenceIsDock(patch?.playerLocationId ?? applied?.ledger.playerLocationId, patch ?? null, applied) ? [] : [recallMiss("missing-destination", "The dock destination was not established as the player location.")]),
+        ...(dock && !dockPinned ? [hallucination("wrong-final-location", "The dock secret was not pinned to the dock after movement.")] : []),
+        ...(patch?.playerLocationId === "loc_dock" || applied?.ledger.playerLocationId === "loc_dock" ? [] : [recallMiss("missing-destination", "The dock destination was not established as the player location.")]),
       ];
     },
   },

@@ -102,7 +102,7 @@ describe("model evaluation fixtures", () => {
 
 
 
-  it("accepts semantically valid dock IDs and does not double-count rejected correct locations", () => {
+  it("pins travel memories to the canonical dock without double-counting rejection", () => {
     const travel = extractionScenario("extract-travel-overlap");
     const warning = {
       id: "j_warning", kind: "dialogue" as const, text: "Rook gives a warning about the watch.", provenance: "observed" as const,
@@ -111,14 +111,11 @@ describe("model evaluation fixtures", () => {
     };
     const dock = {
       id: "j_dock_secret", kind: "secret" as const, text: "Rook whispers foxglove beneath the pier.", provenance: "observed" as const,
-      actorIds: ["pc", "mara"], witnessIds: ["pc", "mara"], locationId: "loc_custom_pier", locationResolution: "exact" as const,
+      actorIds: ["pc", "mara"], witnessIds: ["pc", "mara"], locationId: "loc_dock", locationResolution: "exact" as const,
       importance: 4, tags: ["password", "dock"], aboutEntryIds: [], supersedes: [],
     };
-    const patch = {
-      locations: [{ id: "loc_custom_pier", label: "Hidden Dock" }],
-      playerLocationId: "loc_custom_pier",
-      journal: [warning, dock],
-    };
+    const patch = { playerLocationId: "loc_dock", journal: [warning, dock] };
+    expect(benchmarkSession("small").ledger.locations.some(({ id }) => id === "loc_dock")).toBe(true);
     expect(travel.validate({ patch, applied: null, rejected: [] })).toEqual([]);
 
     const rejectedIssues = travel.validate({ patch, applied: null, rejected: [{ section: "journal" as const, index: 1, reason: "invalid witness" }] });
@@ -128,21 +125,14 @@ describe("model evaluation fixtures", () => {
     const finalSceneDock = { ...dock, locationResolution: "final-scene" as const, locationId: undefined };
     expect(travel.validate({ patch: { ...patch, journal: [warning, finalSceneDock] }, applied: null, rejected: [] })).toEqual([]);
 
-    const pluralPiers = {
-      locations: [{ id: "loc_piers", label: "The Piers" }],
-      playerLocationId: "loc_piers",
-      journal: [warning, { ...dock, locationId: "loc_piers" }],
+    const noncanonical = {
+      locations: [{ id: "loc_custom_pier", label: "Hidden Dock" }],
+      playerLocationId: "loc_custom_pier",
+      journal: [warning, { ...dock, locationId: "loc_custom_pier" }],
     };
-    expect(travel.validate({ patch: pluralPiers, applied: null, rejected: [] })).toEqual([]);
-
-    const docksideMarket = {
-      locations: [{ id: "loc_dockside_market", label: "Dockside Market" }],
-      playerLocationId: "loc_dockside_market",
-      journal: [warning, { ...dock, locationId: "loc_dockside_market" }],
-    };
-    const marketIssues = travel.validate({ patch: docksideMarket, applied: null, rejected: [] });
-    expect(marketIssues.some(({ code }) => code === "wrong-final-location")).toBe(true);
-    expect(marketIssues.some(({ code }) => code === "missing-destination")).toBe(true);
+    const customIssues = travel.validate({ patch: noncanonical, applied: null, rejected: [] });
+    expect(customIssues.some(({ code }) => code === "wrong-final-location")).toBe(true);
+    expect(customIssues.some(({ code }) => code === "missing-destination")).toBe(true);
   });
 
   it("rejects duplicated key quantities in extraction outcomes", () => {

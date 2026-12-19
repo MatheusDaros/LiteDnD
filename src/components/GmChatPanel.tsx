@@ -37,7 +37,7 @@ export function GmChatPanel({ session, hasKey, onClose, onAsk, onRemoveTweaks }:
   }
 
   async function ask(createdAt: number) {
-    if (pending || !question.trim()) return;
+    if (!hasKey || pending || !question.trim()) return;
     setPending(true);
     setError("");
     try {

@@ -34,3 +34,13 @@ export function resolveSyncedApiKey(
   if (syncedRemote?.value) return "up-to-date";
   return "no-key";
 }
+
+export function advanceLocalApiKeyPastSynced(
+  currentLocal: SyncedApiKey | undefined,
+  syncedRemote: SyncedApiKey | undefined,
+): SyncedApiKey | undefined {
+  if (!currentLocal || !syncedRemote || currentLocal.updatedAt > syncedRemote.updatedAt) return currentLocal;
+  const updatedAt = new Date(Date.parse(syncedRemote.updatedAt) + 1).toISOString();
+  saveApiKey(currentLocal.value, updatedAt);
+  return { value: currentLocal.value, updatedAt };
+}

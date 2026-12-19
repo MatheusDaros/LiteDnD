@@ -2,7 +2,7 @@
 
 import { Cloud, KeyRound, LoaderCircle, LogOut, RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { readLocalApiKeyForSync, resolveSyncedApiKey } from "@/lib/apiKeySync";
+import { advanceLocalApiKeyPastSynced, readLocalApiKeyForSync, resolveSyncedApiKey } from "@/lib/apiKeySync";
 import { synchronizeDrive } from "@/lib/driveSync";
 import { ensureDriveSyncState, loadDriveSyncState, saveDriveSyncState, type DriveSyncState } from "@/lib/driveSyncState";
 import type { GoogleDriveConnection } from "@/lib/googleDrive";
@@ -58,9 +58,12 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
     const currentKey = readLocalApiKeyForSync();
     const syncedKey = result.backup.syncedApiKey;
     const resolution = resolveSyncedApiKey(beforeKey, currentKey, syncedKey);
-    if (resolution === "local-changed" && retryLocalKeyChange) {
-      await runSync(next, auth, prefix, false);
-      return;
+    if (resolution === "local-changed") {
+      advanceLocalApiKeyPastSynced(currentKey, syncedKey);
+      if (retryLocalKeyChange) {
+        await runSync(next, auth, prefix, false);
+        return;
+      }
     }
 
     let keyNote = "";

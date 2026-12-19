@@ -226,12 +226,13 @@ describe("turn edit memory rewriting", () => {
       replacement: { prose: "Mara steps from the fog", rawText: "Mara steps from the fog", vectors: [] },
     });
     expect(read().characterFacts.find(({ id }) => id === "mara")?.referenceImageId).toBe("mara-portrait");
+    expect(io.extractLedgerUpdate.mock.lastCall?.[0].assetCharacters).toEqual([expect.objectContaining({ id: "mara", name: "Mara" })]);
     expect(io.deleteSceneImages).not.toHaveBeenCalledWith(["mara-portrait"]);
   });
 
 
 
-  it("restores a portrait when edited extraction assigns a new id to the same named character", async () => {
+  it("does not copy a portrait to a different namesake when extraction assigns a new id", async () => {
     const { read, update } = fixture();
     const baselineFacts = [{ id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [] }];
     const baselineLedger = createEmptyCampaignLedger();
@@ -249,8 +250,9 @@ describe("turn edit memory rewriting", () => {
       ...settings, read, update, messageId: "gm",
       replacement: { prose: "Mara steps from the fog", rawText: "Mara steps from the fog", vectors: [] },
     });
-    expect(read().characterFacts.find(({ id }) => id === "mara_rewritten")?.referenceImageId).toBe("mara-portrait");
-    expect(io.deleteSceneImages).not.toHaveBeenCalledWith(["mara-portrait"]);
+    expect(read().characterFacts.find(({ id }) => id === "mara_rewritten")?.referenceImageId).toBeUndefined();
+    expect(io.extractLedgerUpdate.mock.lastCall?.[0].assetCharacters).toEqual([expect.objectContaining({ id: "mara_original", name: "Mara Vale" })]);
+    expect(io.deleteSceneImages).toHaveBeenCalledWith(["mara-portrait"]);
   });
 
   it("re-extracts memory from the edited turn after rolling back the original turn state", async () => {

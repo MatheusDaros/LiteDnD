@@ -36,22 +36,15 @@ export function compressionProposal(session: GameSession, reason: string): Pendi
 
 function withCurrentReferenceImages(characterFacts: CharacterFacts[], currentFacts: readonly CharacterFacts[]): CharacterFacts[] {
   const currentReferences = new Map(currentFacts.map(({ id, referenceImageId }) => [id, referenceImageId]));
-  const referencesByName = new Map<string, string | null>();
-  for (const { name, referenceImageId } of currentFacts) {
-    if (!referenceImageId) continue;
-    const key = name.trim().replace(/\s+/g, " ").toLowerCase();
-    referencesByName.set(key, referencesByName.has(key) && referencesByName.get(key) !== referenceImageId ? null : referenceImageId);
-  }
   return characterFacts.map((character) => {
-    const directReference = currentReferences.get(character.id);
-    const nameReference = currentReferences.has(character.id) ? undefined : referencesByName.get(character.name.trim().replace(/\s+/g, " ").toLowerCase());
-    const referenceImageId = directReference ?? nameReference;
+    const referenceImageId = currentReferences.get(character.id);
     const next = { ...character };
     if (referenceImageId) next.referenceImageId = referenceImageId;
     else delete next.referenceImageId;
     return next;
   });
 }
+
 
 export function replaceTurnMemorySnapshots(session: GameSession, messageId: string, memoryBefore: TurnMemorySnapshot): GameSession {
   return {
@@ -67,7 +60,7 @@ export function buildEditedTurnSession(
   current: GameSession,
   messageId: string,
   replacement: Pick<ChatMessage, "prose" | "rawText"> & { gmTick?: string; vectors?: string[] },
-): { session: GameSession; playerInput: string } | null {
+): { session: GameSession; playerInput: string; assetCharacters: CharacterFacts[] } | null {
   const index = current.activeMessages.findLastIndex(({ role }) => role === "gm");
   const latest = current.activeMessages[index];
   if (!latest || latest.id !== messageId) return null;
@@ -77,8 +70,11 @@ export function buildEditedTurnSession(
   const playerInput = current.activeMessages.slice(0, index).findLast(
     ({ role, turnNumber }) => role === "player" && turnNumber === latest.turnNumber,
   )?.rawText ?? "";
+  const baselineCharacterIds = new Set(memoryBefore.characterFacts.map(({ id }) => id));
+  const assetCharacters = current.characterFacts.filter(({ id }) => !baselineCharacterIds.has(id));
   return {
     playerInput,
+    assetCharacters,
     session: {
       ...current,
       characterFacts: rolledBackFacts,
@@ -103,7 +99,7 @@ export async function rewriteEditedTurnMemory({
   if (!candidate) throw new Error("This is no longer the latest GM turn.");
   const ledgerPatch = await extractLedgerUpdate({
     apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
-    session: candidate.session, latestGmRaw: replacement.rawText, playerInput: candidate.playerInput,
+    session: candidate.session, latestGmRaw: replacement.rawText, playerInput: candidate.playerInput, assetCharacters: candidate.assetCharacters,
   });
   let rejected: LedgerRejection[] = [];
   const saved = update((latestCurrent) => {

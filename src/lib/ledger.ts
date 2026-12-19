@@ -8,6 +8,7 @@ import {
 } from "./types";
 
 export type PresencePatch = "present" | "absent" | "unknown";
+export type PlayerSceneOverlap = "throughout" | "partial" | "none" | "unknown";
 export type JournalLocationResolution = "exact" | "final-scene" | "unknown";
 
 export interface KnowledgePatch {
@@ -29,6 +30,8 @@ export interface CharacterLedgerPatch {
   clearLocation?: boolean;
   /** Ordered locations occupied or passed through during this turn when movement is relevant to validating memories. */
   pathLocationIds?: string[];
+  /** Turn-local overlap with the player's scene; use partial for brief participation and none only when overlap was impossible. */
+  playerSceneOverlap?: PlayerSceneOverlap;
   presence?: PresencePatch;
 }
 
@@ -171,6 +174,20 @@ function establishedLocation(character: CharacterFacts | undefined, playerLocati
   return character?.locationId ?? (character?.isPlayer ? playerLocationId : undefined);
 }
 
+function overlapWithPlayerScene(
+  initial: CharacterFacts | undefined,
+  final: CharacterFacts | undefined,
+  explicit: PlayerSceneOverlap | undefined,
+  pathLocationIds: readonly string[],
+  sceneLocationId: string | undefined,
+): PlayerSceneOverlap {
+  if (explicit && explicit !== "unknown") return explicit;
+  if (initial?.presentInScene === true || final?.presentInScene === true) return "partial";
+  if (sceneLocationId && pathLocationIds.includes(sceneLocationId)) return "partial";
+  if (initial?.presentInScene === false && final?.presentInScene === false) return "none";
+  return "unknown";
+}
+
 function witnessConflicts(
   initial: CharacterFacts | undefined,
   final: CharacterFacts | undefined,
@@ -180,6 +197,8 @@ function witnessConflicts(
   finalPlayerLocationId: string | undefined,
   pathLocationIds: readonly string[] = [],
   directPerception = true,
+  playerSceneOverlap: PlayerSceneOverlap | undefined = undefined,
+  eventIncludesPlayer = false,
 ): boolean {
   const playerParticipant = Boolean(initial?.isPlayer || final?.isPlayer);
   if (locationResolution === "unknown") {
@@ -191,18 +210,23 @@ function witnessConflicts(
   const explicitPath = uniqueStrings(pathLocationIds);
   if (locationResolution === "final-scene") {
     if (playerParticipant) return false;
-    if (final?.presentInScene === true) return false;
-    if (finalPlayerLocationId) {
-      const enteredFinalScene = explicitPath.includes(finalPlayerLocationId);
-      if (initial?.presentInScene === false && final?.presentInScene === false && !enteredFinalScene) return true;
-      const occupiedFinalScene = initialEstablished === finalPlayerLocationId || finalEstablished === finalPlayerLocationId || enteredFinalScene;
-      if (occupiedFinalScene) return false;
+    const overlap = overlapWithPlayerScene(initial, final, playerSceneOverlap, explicitPath, finalPlayerLocationId);
+    if (overlap === "none") return true;
+    const locationEvidence = new Set([initialEstablished, finalEstablished, ...explicitPath].filter((value): value is string => Boolean(value)));
+    if (final?.presentInScene === true) {
+      if (finalPlayerLocationId && locationEvidence.size > 0 && !locationEvidence.has(finalPlayerLocationId)) return true;
+      return false;
     }
+    if (finalPlayerLocationId && locationEvidence.has(finalPlayerLocationId)) return false;
     return true;
   }
 
   const eventLocationId = locationId;
   if (!eventLocationId) return true;
+  if (!playerParticipant && eventIncludesPlayer) {
+    const overlap = overlapWithPlayerScene(initial, final, playerSceneOverlap, explicitPath, eventLocationId);
+    if (overlap === "none") return true;
+  }
   const possibleLocations = new Set([initialEstablished, finalEstablished, ...explicitPath].filter((value): value is string => Boolean(value)));
   return possibleLocations.size > 0 && !possibleLocations.has(eventLocationId);
 }
@@ -267,6 +291,7 @@ export function applyLedgerPatch(
   }
 
   const pathLocationsById = new Map<string, string[]>();
+  const sceneOverlapsById = new Map<string, PlayerSceneOverlap>();
   for (const [index, characterPatch] of (patch.characters ?? []).entries()) {
     const id = clean(characterPatch.id);
     if (!id) {
@@ -295,6 +320,10 @@ export function applyLedgerPatch(
       rejectionsPush(rejected, "characters", index, "Character travel path references a location that does not exist.");
       continue;
     }
+    if (characterPatch.playerSceneOverlap !== undefined && !["throughout", "partial", "none", "unknown"].includes(characterPatch.playerSceneOverlap)) {
+      rejectionsPush(rejected, "characters", index, "Character player-scene overlap is invalid.");
+      continue;
+    }
     if (characterPatch.visualAnchor !== undefined && characterPatch.clearVisualAnchor) {
       rejectionsPush(rejected, "characters", index, "Visual anchor cannot be set and cleared together.");
       continue;
@@ -309,6 +338,9 @@ export function applyLedgerPatch(
     }
     if (pathLocationIds.length) {
       pathLocationsById.set(id, uniqueStrings([...pathLocationsById.get(id) ?? [], ...pathLocationIds]));
+    }
+    if (characterPatch.playerSceneOverlap && characterPatch.playerSceneOverlap !== "unknown") {
+      sceneOverlapsById.set(id, characterPatch.playerSceneOverlap);
     }
 
     const target = existing ?? {
@@ -354,7 +386,7 @@ export function applyLedgerPatch(
   const normalizeHolder = (holder: InventoryHolder): InventoryHolder => (
     holder.type === "character" && holder.characterId === playerId ? { type: "player" } : holder
   );
-  const itemById = (id: string | undefined) => ledger.inventory.find((item) => item.id === id);
+  const itemById = (id: string | undefined) => ledger.inventory.find((item) => item.id === clean(id));
 
   for (const [index, operation] of (patch.inventory ?? []).entries()) {
     const reject = (reason: string) => rejectionsPush(rejected, "inventory", index, reason);
@@ -375,7 +407,8 @@ export function applyLedgerPatch(
         reject("Added inventory requires a name and holder.");
         continue;
       }
-      if (operation.id && itemById(operation.id)) {
+      const id = clean(operation.id);
+      if (id && itemById(id)) {
         reject("Inventory item id already exists.");
         continue;
       }
@@ -388,7 +421,7 @@ export function applyLedgerPatch(
         existingStack.updatedTurn = turnNumber;
       } else {
         ledger.inventory.push({
-          id: clean(operation.id) || newId("item"), name, quantity, holder,
+          id: id || newId("item"), name, quantity, holder,
           ...(state ? { state } : {}), firstTurn: turnNumber, updatedTurn: turnNumber,
         });
       }
@@ -557,6 +590,10 @@ export function applyLedgerPatch(
       reject("Only active journal entries can be superseded.");
       continue;
     }
+    const participantIds = [...actorIds, ...witnessIds, ...informedIds];
+    const eventIncludesPlayer = participantIds.some((characterId) =>
+      initialCharacterFacts.find(({ id }) => id === characterId)?.isPlayer || characterFacts.find(({ id }) => id === characterId)?.isPlayer,
+    );
     const participantConflict = (characterId: string, directPerception: boolean) => witnessConflicts(
       initialCharacterFacts.find(({ id: other }) => other === characterId),
       characterFacts.find(({ id: other }) => other === characterId),
@@ -566,6 +603,8 @@ export function applyLedgerPatch(
       ledger.playerLocationId,
       pathLocationsById.get(characterId) ?? [],
       directPerception,
+      sceneOverlapsById.get(characterId),
+      eventIncludesPlayer,
     );
     const inaccessibleParticipant = actorIds.find((characterId) => participantConflict(characterId, false)) ??
       [...witnessIds, ...informedIds].find((characterId) => participantConflict(characterId, true));
@@ -739,6 +778,8 @@ export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
       if (!id) throw new Error("Ledger characters require id.");
       const presence = optionalString(character.presence, `characters.${index}.presence`);
       if (presence !== undefined && !["present", "absent", "unknown"].includes(presence)) throw new Error("Invalid character presence.");
+      const playerSceneOverlap = optionalString(character.playerSceneOverlap, `characters.${index}.playerSceneOverlap`);
+      if (playerSceneOverlap !== undefined && !["throughout", "partial", "none", "unknown"].includes(playerSceneOverlap)) throw new Error("Invalid character player-scene overlap.");
       return {
         id,
         name: optionalString(character.name, `characters.${index}.name`),
@@ -752,6 +793,7 @@ export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
         locationId: optionalString(character.locationId, `characters.${index}.locationId`),
         clearLocation: optionalBoolean(character.clearLocation, `characters.${index}.clearLocation`),
         pathLocationIds: optionalStringArray(character.pathLocationIds, `characters.${index}.pathLocationIds`),
+        playerSceneOverlap: playerSceneOverlap as PlayerSceneOverlap | undefined,
         presence: presence as PresencePatch | undefined,
       };
     });

@@ -160,6 +160,18 @@ describe("inventory ownership transitions", () => {
     expect(result.rejected).toEqual([expect.objectContaining({ section: "inventory" })]);
   });
 
+
+  it("rejects inventory id collisions after trimming boundary whitespace", () => {
+    const result = apply({
+      inventory: [
+        { op: "add", id: "item_key", name: "Cellar key", holder: { type: "player" } },
+        { op: "add", id: " item_key ", name: "Duplicate key", holder: { type: "player" } },
+      ],
+    });
+    expect(result.ledger.inventory.filter(({ id }) => id === "item_key")).toHaveLength(1);
+    expect(result.ledger.inventory.some(({ name }) => name === "Duplicate key")).toBe(false);
+  });
+
   it("removing part of a stack decrements it and removing all deletes it", () => {
     const partial = apply({ inventory: [{ op: "remove", itemId: "item_coins", quantity: 2 }] });
     expect(partial.ledger.inventory.find(({ id }) => id === "item_coins")?.quantity).toBe(3);
@@ -356,6 +368,66 @@ describe("journal provenance and validation", () => {
     expect(result.ledger.journal.some(({ id }) => id === "j_private_final")).toBe(false);
   });
 
+
+
+  it("accepts a briefly participating stationary NPC when extraction declares partial scene overlap", () => {
+    const brief = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: false, locationId: "loc_tavern" } : character);
+    const result = apply({
+      characters: [{ id: "mara", playerSceneOverlap: "partial" }],
+      journal: [{
+        id: "j_brief_exchange", kind: "dialogue", text: "Mara hears Rook whisper the password before stepping away.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationResolution: "final-scene", importance: 4,
+      }],
+    }, brief);
+    expect(result.ledger.journal.some(({ id }) => id === "j_brief_exchange")).toBe(true);
+  });
+
+  it("rejects exact player-scene dialogue for an NPC explicitly out of earshot throughout", () => {
+    const outOfEarshot = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: false, locationId: "loc_tavern" } : character);
+    const result = apply({
+      journal: [{
+        id: "j_exact_private", kind: "dialogue", text: "Rook whispers the password.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationId: "loc_tavern", locationResolution: "exact", importance: 4,
+      }],
+    }, outOfEarshot);
+    expect(result.ledger.journal.some(({ id }) => id === "j_exact_private")).toBe(false);
+  });
+
+  it("accepts exact player-scene dialogue when extraction declares partial overlap despite endpoint absence", () => {
+    const brief = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: false, locationId: "loc_tavern" } : character);
+    const result = apply({
+      characters: [{ id: "mara", playerSceneOverlap: "partial" }],
+      journal: [{
+        id: "j_exact_brief", kind: "dialogue", text: "Mara catches Rook's whisper in passing.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationId: "loc_tavern", locationResolution: "exact", importance: 4,
+      }],
+    }, brief);
+    expect(result.ledger.journal.some(({ id }) => id === "j_exact_brief")).toBe(true);
+  });
+
+  it("uses final presence as scene evidence when physical location is unknown", () => {
+    const presentUnknown = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: true, locationId: undefined } : character);
+    const result = apply({
+      journal: [{
+        id: "j_present_unknown", kind: "dialogue", text: "Mara answers Rook in the tavern.", provenance: "observed",
+        actorIds: ["pc", "mara"], witnessIds: ["mara"], locationResolution: "final-scene", importance: 3,
+      }],
+    }, presentUnknown);
+    expect(result.ledger.journal.some(({ id }) => id === "j_present_unknown")).toBe(true);
+  });
+
+  it("rejects final-scene participation contradicted by a distant established location", () => {
+    const distantPresent = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: true, locationId: "loc_market" } : character);
+    const result = apply({
+      locations: [{ id: "loc_market", label: "Market" }],
+      journal: [{
+        id: "j_distant_present", kind: "dialogue", text: "Mara answers Rook in the tavern.", provenance: "observed",
+        actorIds: ["pc", "mara"], witnessIds: ["mara"], locationResolution: "final-scene", importance: 3,
+      }],
+    }, distantPresent);
+    expect(result.ledger.journal.some(({ id }) => id === "j_distant_present")).toBe(false);
+  });
+
   it("rejects distant witnesses even on objective world memories", () => {
     const result = apply({
       journal: [{
@@ -540,13 +612,13 @@ describe("journal provenance and validation", () => {
 describe("parseCampaignLedgerPatch", () => {
   it("parses a compact delta while discarding no required meaning", () => {
     expect(parseCampaignLedgerPatch({
-      characters: [{ id: "mara", addKnownFacts: [{ text: "Mara heard the joke.", sourceEntryId: "j1" }], presence: "present" }],
+      characters: [{ id: "mara", addKnownFacts: [{ text: "Mara heard the joke.", sourceEntryId: "j1" }], playerSceneOverlap: "throughout", presence: "present" }],
       locations: [{ id: "loc_tavern", label: "Tavern" }],
       playerLocationId: "loc_tavern",
       inventory: [{ op: "move", itemId: "item_key", to: { type: "character", characterId: "mara" } }],
       journal: [{ id: "j1", kind: "joke", text: "The spoon joke.", provenance: "observed", importance: 4, witnessIds: ["mara"], locationResolution: "final-scene" }],
     })).toMatchObject({
-      characters: [{ id: "mara", presence: "present" }],
+      characters: [{ id: "mara", playerSceneOverlap: "throughout", presence: "present" }],
       inventory: [{ op: "move", to: { type: "character", characterId: "mara" } }],
       journal: [{ id: "j1", importance: 4 }],
     });

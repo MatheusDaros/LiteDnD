@@ -216,6 +216,8 @@ function witnessConflicts(
       if (finalPlayerLocationId && finalEstablished && finalEstablished !== finalPlayerLocationId) return true;
       return false;
     }
+    const playerSceneStable = Boolean(initialPlayerLocationId && initialPlayerLocationId === finalPlayerLocationId);
+    if (playerSceneStable && (playerSceneOverlap === "partial" || playerSceneOverlap === "throughout")) return false;
     if (finalPlayerLocationId && locationEvidence.has(finalPlayerLocationId)) return false;
     return true;
   }

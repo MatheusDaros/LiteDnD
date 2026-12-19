@@ -433,6 +433,19 @@ describe("journal provenance and validation", () => {
     expect(result.ledger.journal.some(({ id }) => id === "j_joined_unknown_destination")).toBe(true);
   });
 
+
+
+  it("accepts brief final-scene participation with an unknown destination when the player scene is stable", () => {
+    const result = apply({
+      characters: [{ id: "mara", clearLocation: true, presence: "absent", playerSceneOverlap: "partial" }],
+      journal: [{
+        id: "j_brief_unknown_destination", kind: "dialogue", text: "Mara steps in long enough to answer Rook.", provenance: "observed",
+        actorIds: ["pc", "mara"], witnessIds: ["mara"], locationResolution: "final-scene", importance: 3,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_brief_unknown_destination")).toBe(true);
+  });
+
   it("uses final presence as scene evidence when physical location is unknown", () => {
     const presentUnknown = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: true, locationId: undefined } : character);
     const result = apply({

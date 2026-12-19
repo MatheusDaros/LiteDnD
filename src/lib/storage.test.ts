@@ -154,12 +154,13 @@ describe("browser storage", () => {
     };
     const restored = await importSessionBundle(await exportSessionBundle(campaign));
     const currentId = restored.characterFacts[0].referenceImageId!;
-    const snapshotId = restored.activeMessages[0].memoryBefore?.characterFacts[0].referenceImageId!;
+    const snapshotReference = restored.activeMessages[0].memoryBefore?.characterFacts[0].referenceImageId;
+    if (!snapshotReference) throw new Error("missing snapshot portrait");
     expect(currentId).not.toBe("new-portrait");
-    expect(snapshotId).not.toBe("old-portrait");
-    expect(snapshotId).not.toBe(currentId);
+    expect(snapshotReference).not.toBe("old-portrait");
+    expect(snapshotReference).not.toBe(currentId);
     expect(await loadSceneImage(currentId)).toBe("data:image/png;base64,Ag==");
-    expect(await loadSceneImage(snapshotId)).toBe("data:image/png;base64,AA==");
+    expect(await loadSceneImage(snapshotReference)).toBe("data:image/png;base64,AA==");
   });
 
   it("rejects a malformed editable turn memory snapshot in an imported save", async () => {

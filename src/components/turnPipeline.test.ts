@@ -83,6 +83,20 @@ describe("turn pipeline", () => {
     expect(read().ledger.inventory).toHaveLength(1);
   });
 
+
+  it("prunes portrait assets retained only by a replaced turn memory snapshot", async () => {
+    const { read, update } = fixture();
+    const baselineFacts = [{ id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [], referenceImageId: "old-portrait" }];
+    update((session) => ({
+      ...session,
+      turnCount: 1,
+      characterFacts: [{ ...baselineFacts[0], referenceImageId: undefined }],
+      activeMessages: [{ id: "gm", role: "gm", turnNumber: 1, rawText: "Rain", prose: "Rain", createdAt: "", memoryBefore: { characterFacts: baselineFacts, ledger: createEmptyCampaignLedger() } }],
+    }));
+    await runTurn({ ...settings, session: read(), read, update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError: vi.fn() });
+    expect(io.deleteSceneImages).toHaveBeenCalledWith(["old-portrait"]);
+  });
+
   it("opens confirmation without a narration or Decisions call for a local OOC command", async () => {
     const { read, update } = fixture();
     update((session) => ({ ...session, turnCount: 1, activeMessages: [{

@@ -206,6 +206,7 @@ export async function runTurn({
     };
   });
   if (next) {
+    await pruneImages(narrated, next);
     onMessage?.(message, next);
     if (generationEnabled(autoCharacterPortraits)) {
       const match = createCharacterMatcher(next.characterFacts);

@@ -118,6 +118,19 @@ describe("turn pipeline", () => {
     await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn(), autoCharacterPortraits: false });
     expect(io.generateReferencePortrait).not.toHaveBeenCalled();
   });
+
+  it("re-reads the automatic portrait toggle after the turn finishes", async () => {
+    const { read, update } = fixture();
+    const mara = { id: "mara", name: "Mara Vale", knownFacts: [], ignorantOf: [] };
+    let enabled = true;
+    update((session) => ({ ...session, characterFacts: [mara] }));
+    io.extractCharacterFacts.mockImplementation(async () => {
+      enabled = false;
+      return [mara];
+    });
+    await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn(), autoCharacterPortraits: () => enabled });
+    expect(io.generateReferencePortrait).not.toHaveBeenCalled();
+  });
 });
 
 describe("chapter confirmation", () => {
@@ -189,6 +202,23 @@ describe("scene paintings", () => {
     expect(io.generateReferencePortrait).not.toHaveBeenCalled();
     expect(io.generateSceneImage).toHaveBeenCalledWith(expect.objectContaining({ referenceImages: [] }));
     expect(read().activeMessages[0].sceneImageId).toEqual(expect.any(String));
+  });
+
+  it("re-reads the automatic scene toggle before starting paid image generation", async () => {
+    const { read, update } = fixture();
+    let enabled = true;
+    const message = {
+      id: "gm", role: "gm" as const, turnNumber: 1, rawText: "raw", createdAt: "",
+      prose: "Fog covers the pier.",
+    };
+    update((session) => ({ ...session, activeMessages: [message] }));
+    io.directSceneImagePrompt.mockImplementation(async () => {
+      enabled = false;
+      return { ledger: "", primaryPrompt: "Fog on the pier", negativeTags: "" };
+    });
+    await paintScene({ ...settings, session: read(), message, read, update, autoSceneImages: () => enabled });
+    expect(io.generateSceneImage).not.toHaveBeenCalled();
+    expect(read().activeMessages[0].sceneImageId).toBeUndefined();
   });
 });
 

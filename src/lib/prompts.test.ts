@@ -76,3 +76,27 @@ describe("narration ledger context", () => {
     expect(prompt).toContain("The magistrate secretly left the city");
   });
 });
+
+it("keeps extraction input compact instead of resending the whole chapter transcript", async () => {
+  const { buildLedgerExtractionPrompt } = await import("./prompts");
+  const session = fixture();
+  session.activeMessages = [
+    { id: "old", role: "gm", turnNumber: 1, rawText: "An old smuggler cipher must not be repeated.", prose: "An old smuggler cipher must not be repeated.", createdAt: "" },
+    { id: "new", role: "gm", turnNumber: 2, rawText: "Mara hands over the brass key.", prose: "Mara hands over the brass key.", createdAt: "" },
+  ];
+  const prompt = buildLedgerExtractionPrompt(session, "Mara hands over the brass key.", "I accept it");
+  expect(prompt).toContain("Mara hands over the brass key.");
+  expect(prompt).toContain("Current Canonical Ledger");
+  expect(prompt).not.toContain("old smuggler cipher");
+  expect(prompt.length).toBeLessThan(10000);
+});
+
+it("keeps canonical inventory and durable memories available to chapter compression", async () => {
+  const { buildChapterCompressionPrompt } = await import("./prompts");
+  const session = fixture();
+  session.activeMessages = [{ id: "new", role: "gm", turnNumber: 20, rawText: "Courier opens the blue door.", prose: "Courier opens the blue door.", createdAt: "" }];
+  const prompt = buildChapterCompressionPrompt(session);
+  expect(prompt).toContain("Canonical Ledger Hard State");
+  expect(prompt).toContain("brass key");
+  expect(prompt).toContain("Retrieved Journal Memories");
+});

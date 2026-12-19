@@ -196,3 +196,12 @@ describe("parseCampaignLedgerPatch", () => {
     expect(() => parseCampaignLedgerPatch({ journal: [{ id: "j", kind: "event", text: "x", provenance: "observed" }] })).toThrow("importance");
   });
 });
+
+it("normalizes the player character ID to the canonical player inventory holder", () => {
+  const empty = { locations: [], inventory: [], journal: [] };
+  const result = apply({
+    inventory: [{ op: "add", id: "item_key", name: "brass key", holder: { type: "character", characterId: "pc" } }],
+  }, characters(), empty);
+  expect(result.ledger.inventory[0].holder).toEqual({ type: "player" });
+  expect(result.rejected).toEqual([]);
+});

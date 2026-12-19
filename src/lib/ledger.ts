@@ -254,6 +254,10 @@ export function applyLedgerPatch(
   }
 
   const characterIds = () => new Set(characterFacts.map(({ id }) => id));
+  const playerId = characterFacts.find(({ isPlayer }) => isPlayer)?.id;
+  const normalizeHolder = (holder: InventoryHolder): InventoryHolder => (
+    holder.type === "character" && holder.characterId === playerId ? { type: "player" } : holder
+  );
   const itemById = (id: string | undefined) => ledger.inventory.find((item) => item.id === id);
 
   for (const [index, operation] of (patch.inventory ?? []).entries()) {
@@ -262,7 +266,8 @@ export function applyLedgerPatch(
       reject("Inventory quantity must be a positive integer.");
       continue;
     }
-    const targetHolder = operation.op === "add" ? operation.holder : operation.to;
+    const rawTargetHolder = operation.op === "add" ? operation.holder : operation.to;
+    const targetHolder = rawTargetHolder ? normalizeHolder(rawTargetHolder) : undefined;
     if ((operation.op === "add" || operation.op === "move") && (!targetHolder || !holderValid(targetHolder, characterIds(), locationIds()))) {
       reject("Inventory holder does not exist.");
       continue;
@@ -280,13 +285,14 @@ export function applyLedgerPatch(
       }
       const quantity = operation.quantity ?? 1;
       const state = clean(operation.state) || undefined;
-      const existingStack = ledger.inventory.find((item) => sameStack(item, name, state, operation.holder!));
+      const holder = normalizeHolder(operation.holder);
+      const existingStack = ledger.inventory.find((item) => sameStack(item, name, state, holder));
       if (existingStack) {
         existingStack.quantity += quantity;
         existingStack.updatedTurn = turnNumber;
       } else {
         ledger.inventory.push({
-          id: clean(operation.id) || newId("item"), name, quantity, holder: operation.holder,
+          id: clean(operation.id) || newId("item"), name, quantity, holder,
           ...(state ? { state } : {}), firstTurn: turnNumber, updatedTurn: turnNumber,
         });
       }
@@ -332,7 +338,7 @@ export function applyLedgerPatch(
     }
 
     if (operation.op === "move") {
-      if (!operation.to) {
+      if (!targetHolder) {
         reject("Inventory move requires a destination.");
         continue;
       }
@@ -341,10 +347,10 @@ export function applyLedgerPatch(
         reject("Cannot move more items than the stack holds.");
         continue;
       }
-      if (sameHolder(item.holder, operation.to)) continue;
-      const targetStack = ledger.inventory.find((entry) => entry.id !== item.id && sameStack(entry, item.name, item.state, operation.to!));
+      if (sameHolder(item.holder, targetHolder)) continue;
+      const targetStack = ledger.inventory.find((entry) => entry.id !== item.id && sameStack(entry, item.name, item.state, targetHolder));
       if (quantity === item.quantity && !targetStack) {
-        item.holder = operation.to;
+        item.holder = targetHolder;
         item.updatedTurn = turnNumber;
       } else {
         item.quantity -= quantity;
@@ -357,7 +363,7 @@ export function applyLedgerPatch(
             ...item,
             id: newId("item"),
             quantity,
-            holder: operation.to,
+            holder: targetHolder,
             firstTurn: item.firstTurn,
             updatedTurn: turnNumber,
           });

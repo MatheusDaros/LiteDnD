@@ -43,7 +43,7 @@ describe("ledger retrieval stress scenarios", () => {
       name: "silver flute",
       quantity: 1,
       holder: { type: "character", characterId: "npc_0" },
-      updatedTurn: 241,
+      firstTurn: 1, updatedTurn: 241,
     });
     const prompt = buildLedgerExtractionPrompt(session, "You arrive at the market.", "I ask the trader for the silver flute.");
     expect(prompt).toContain("inv_silver_flute");

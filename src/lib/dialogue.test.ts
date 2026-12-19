@@ -44,6 +44,22 @@ describe("parseDialogue", () => {
     expect(parseDialogue('Mr. Sato waits. <speech speaker="Mr. Sa', match)).toEqual([
       { kind: "text", text: "Mr. Sato waits. " },
     ]);
+    expect(parseDialogue('Mr. Sato waits. <speech speaker="Mr. Sato" emotion="weary"', match)).toEqual([
+      { kind: "text", text: "Mr. Sato waits. " },
+    ]);
+  });
+
+  it("keeps multiline tagged dialogue together without exposing metadata", () => {
+    expect(parseDialogue('<speech speaker="Mr. Sato" emotion="weary" tone="warm">"You\'re Buster.\nTake the empty seat."', match)).toEqual([
+      { kind: "dialogue", quote: "You're Buster.\nTake the empty seat.", speakerId: "sato", speaker: "Mr. Sato", emotion: "weary", tone: "warm" },
+    ]);
+  });
+
+  it("does not attribute relational speaker descriptions to the named character", () => {
+    const mystery = createCharacterMatcher([{ id: "mara", name: "Mara Vale" }]);
+    expect(parseDialogue('<speech speaker="Mara Vale’s brother">"She is not here."', mystery)).toEqual([
+      { kind: "dialogue", quote: "She is not here.", speakerId: undefined, speaker: "Mara Vale’s brother" },
+    ]);
   });
 
   it("does not fall back to nearby names when explicit speech metadata names an unknown speaker", () => {

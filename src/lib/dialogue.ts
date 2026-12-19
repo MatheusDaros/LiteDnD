@@ -4,9 +4,11 @@ export type DialoguePiece =
 
 type CharacterPart = { text: string; characterId?: string };
 type Matcher = (text: string) => CharacterPart[];
+type SpeechTag = { start: number; end: number; attributes: Record<string, string> };
 
-const quotePattern = /(?:<\s*speech\s+([^>]*?)\s*>\s*)?["“]([^"”\n]{1,1200})["”]/giu;
+const speechTagPattern = /<\s*speech\b([^>]*)(?:>|$)/giu;
 const orphanSpeechTagPattern = /<\/?\s*speech\b[^>]*(?:>|$)/giu;
+const quotePattern = /["“]([^"”]{1,1200})["”]/giu;
 
 const speechVerbs = [
   "says", "said", "tells", "told", "asks", "asked", "answers", "answered", "replies", "replied",
@@ -46,9 +48,10 @@ function speechAttributes(markup: string | undefined): Record<string, string> {
 }
 
 function taggedSpeakerId(speaker: string | undefined, match: Matcher): string | undefined {
-  if (!speaker) return undefined;
-  const ids = new Set(match(speaker).flatMap((part) => part.characterId ? [part.characterId] : []));
-  return ids.size === 1 ? [...ids][0] : undefined;
+  const name = speaker?.trim();
+  if (!name) return undefined;
+  const parts = match(name).filter((part) => part.text);
+  return parts.length === 1 && parts[0].text === name ? parts[0].characterId : undefined;
 }
 
 function pushText(pieces: DialoguePiece[], text: string) {
@@ -60,17 +63,42 @@ export function stripDialogueMarkup(text: string): string {
   return text.replace(orphanSpeechTagPattern, "");
 }
 
+function speechTags(paragraph: string): SpeechTag[] {
+  return [...paragraph.matchAll(speechTagPattern)].map((tag) => ({
+    start: tag.index,
+    end: tag.index + tag[0].length,
+    attributes: speechAttributes(tag[1]),
+  }));
+}
+
+function blankSpeechTags(paragraph: string, tags: SpeechTag[]): string {
+  let blanked = "";
+  let cursor = 0;
+  for (const tag of tags) {
+    blanked += paragraph.slice(cursor, tag.start) + " ".repeat(tag.end - tag.start);
+    cursor = tag.end;
+  }
+  return blanked + paragraph.slice(cursor);
+}
+
+function tagForQuote(tags: SpeechTag[], blanked: string, quoteStart: number): SpeechTag | undefined {
+  const tag = tags.filter(({ end }) => end <= quoteStart).at(-1);
+  return tag && blanked.slice(tag.end, quoteStart).trim() === "" ? tag : undefined;
+}
+
 export function parseDialogue(paragraph: string, match: Matcher): DialoguePiece[] {
-  const quotes = [...paragraph.matchAll(quotePattern)].map((quote) => {
-    const attributes = speechAttributes(quote[1]);
+  const tags = speechTags(paragraph);
+  const blanked = blankSpeechTags(paragraph, tags);
+  const quotes = [...blanked.matchAll(quotePattern)].map((quote) => {
+    const tag = tagForQuote(tags, blanked, quote.index);
     return {
       start: quote.index,
       end: quote.index + quote[0].length,
-      text: quote[2].trim(),
-      tagged: quote[1] !== undefined,
-      speaker: attributes.speaker || undefined,
-      emotion: attributes.emotion || undefined,
-      tone: attributes.tone || undefined,
+      text: quote[1].trim(),
+      tagged: tag !== undefined,
+      speaker: tag?.attributes.speaker || undefined,
+      emotion: tag?.attributes.emotion || undefined,
+      tone: tag?.attributes.tone || undefined,
     };
   }).filter((quote) => quote.text);
   if (!quotes.length) {

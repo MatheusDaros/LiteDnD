@@ -125,8 +125,7 @@ describe("model evaluation fixtures", () => {
     expect(rejectedIssues.some(({ code }) => code === "rejected-operations")).toBe(true);
     expect(rejectedIssues.some(({ code }) => code === "wrong-final-location")).toBe(false);
 
-    const { locationId: _locationId, ...withoutLocation } = dock;
-    const finalSceneDock = { ...withoutLocation, locationResolution: "final-scene" as const };
+    const finalSceneDock = { ...dock, locationResolution: "final-scene" as const, locationId: undefined };
     expect(travel.validate({ patch: { ...patch, journal: [warning, finalSceneDock] }, applied: null, rejected: [] })).toEqual([]);
   });
 

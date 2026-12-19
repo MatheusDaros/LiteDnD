@@ -346,7 +346,7 @@ describe("journal provenance and validation", () => {
   it("accepts a final-scene witness who heard the scene before departing", () => {
     const presentMara = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: true, locationId: "loc_tavern" } : character);
     const result = apply({
-      characters: [{ id: "mara", locationId: "loc_market", presence: "absent" }],
+      characters: [{ id: "mara", locationId: "loc_market", presence: "absent", finalSceneOverlap: "partial" }],
       journal: [{
         id: "j_before_departure_final", kind: "dialogue", text: "Mara hears the password before leaving.", provenance: "observed",
         actorIds: ["pc"], witnessIds: ["mara"], locationResolution: "final-scene", importance: 4,
@@ -475,6 +475,35 @@ describe("journal provenance and validation", () => {
 
 
 
+
+
+  it("does not treat an earlier visit in a travel path as final-scene overlap", () => {
+    const result = apply({
+      characters: [
+        { id: "pc", pathLocationIds: ["loc_tavern", "loc_market", "loc_tavern"] },
+        { id: "mara", locationId: "loc_market", pathLocationIds: ["loc_market", "loc_tavern", "loc_market"], presence: "absent" },
+      ],
+      journal: [{
+        id: "j_after_paths_cross", kind: "secret", text: "After returning to the tavern, Rook whispers the password.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationResolution: "final-scene", importance: 4,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_after_paths_cross")).toBe(false);
+  });
+
+
+
+  it("lets an explicit final-scene exclusion override earlier overlap in a stable scene", () => {
+    const result = apply({
+      characters: [{ id: "mara", locationId: "loc_market", presence: "absent", playerSceneOverlap: "partial", finalSceneOverlap: "none" }],
+      journal: [{
+        id: "j_after_mara_left", kind: "secret", text: "After Mara leaves, Rook whispers the password in the tavern.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationResolution: "final-scene", importance: 4,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_after_mara_left")).toBe(false);
+  });
+
   it("accepts a round-trip final-scene witness when extraction explicitly marks final overlap", () => {
     const result = apply({
       characters: [
@@ -499,6 +528,8 @@ describe("journal provenance and validation", () => {
       }],
     }, blindfolded);
     expect(result.ledger.journal.some(({ id }) => id === "j_blindfolded_action")).toBe(true);
+    const entry = result.ledger.journal.find(({ id }) => id === "j_blindfolded_action");
+    expect(entry && !entry.witnessIds.includes("mara") && !entry.informedIds.includes("mara")).toBe(true);
   });
 
   it("rejects final-scene participation contradicted by a distant established location", () => {

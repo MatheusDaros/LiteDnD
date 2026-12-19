@@ -142,7 +142,7 @@ function itemMentioned(name: string, queryText: string): boolean {
   return name.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((token) => token.length > 2 && query.includes(token));
 }
 
-function relevantInventory(session: GameSession, queryText: string): unknown[] {
+function rankedRelevantInventory(session: GameSession, queryText: string) {
   const mentioned = new Set(createCharacterMatcher(session.characterFacts)(queryText).flatMap((part) => part.characterId ? [part.characterId] : []));
   const ranked = session.ledger.inventory.flatMap((item) => {
     let priority = itemMentioned(item.name, queryText) ? 1 : -1;
@@ -158,9 +158,17 @@ function relevantInventory(session: GameSession, queryText: string): unknown[] {
   }).sort((a, b) => a.priority - b.priority || b.item.updatedTurn - a.item.updatedTurn);
   const carried = ranked.filter(({ item }) => item.holder.type === "player");
   const rest = ranked.filter(({ item }) => item.holder.type !== "player");
-  return [...carried, ...rest].slice(0, Math.max(80, carried.length)).map(({ item: { id, name, quantity, holder, state } }) => ({
+  return [...carried, ...rest].slice(0, Math.max(80, carried.length)).map(({ item }) => item);
+}
+
+function relevantInventory(session: GameSession, queryText: string): unknown[] {
+  return rankedRelevantInventory(session, queryText).map(({ id, name, quantity, holder, state }) => ({
     id, name, quantity, state, holder: holderLabel(session, holder),
   }));
+}
+
+function extractionInventory(session: GameSession, queryText: string): unknown[] {
+  return rankedRelevantInventory(session, queryText).map(({ id, name, quantity, holder, state }) => ({ id, name, quantity, holder, state }));
 }
 
 function ledgerNarrationContext(session: GameSession, queryText: string): string {
@@ -269,7 +277,7 @@ function ledgerExtractionState(session: GameSession, queryText: string): string 
     turnCount: session.turnCount,
     locations: session.ledger.locations.map(({ id, label }) => ({ id, label })),
     playerLocationId: session.ledger.playerLocationId,
-    inventory: session.ledger.inventory.map(({ id, name, quantity, holder, state }) => ({ id, name, quantity, holder, state })),
+    inventory: extractionInventory(session, queryText),
     characters: session.characterFacts.map((character) => {
       const { id, name, role, isPlayer, knownFacts, ignorantOf, visualAnchor, locationId, presentInScene } = character;
       const mentioned = mentionedIds.has(id);

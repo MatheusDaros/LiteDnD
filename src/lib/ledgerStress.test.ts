@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildNarrationContext } from "./prompts";
+import { buildLedgerExtractionPrompt, buildNarrationContext } from "./prompts";
 import { activeJournalAccessibleTo, retrieveRelevantJournal } from "./ledgerRetrieval";
 import { stressSession } from "./ledgerStressFixture";
 
@@ -21,6 +21,15 @@ describe("ledger retrieval stress scenarios", () => {
     expect(prompt).toContain("iron key");
     expect(prompt).toContain("very small ladle");
     expect(prompt).not.toContain("stored crate 89");
+  });
+
+
+
+  it("keeps extraction inventory bounded while preserving carried and relevant items", () => {
+    const session = stressSession(240, 48, 60);
+    const prompt = buildLedgerExtractionPrompt(session, "The cellar door opens.", "I use the iron key.");
+    expect(prompt).toContain("iron key");
+    expect(prompt).not.toContain("stored crate 79");
   });
 
   it("retrieves an old joke through search tags when the player paraphrases it", () => {

@@ -10,6 +10,7 @@ const segments = [
 describe("speech scripts", () => {
   it("keeps narrator and player voices distinct and deterministic", () => {
     expect(voiceForSpeaker("Narrator", "Ari", "Female")).toBe("Charon");
+    expect(voiceForSpeaker("Narrator", "Ari", "Female", "Kore")).toBe("Kore");
     expect(voiceForSpeaker("ari", "Ari", "Female")).toBe("Leda");
     expect(voiceForSpeaker("ari", "Ari", "Male")).toBe("Alnilam");
     expect(voiceForSpeaker("Ari", "Ari Vale", "Female")).toBe("Leda");

@@ -166,6 +166,47 @@ body {
   margin-top: 1.15em;
 }
 
+.dialogue-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.45rem 0 0.55rem 0.2rem;
+}
+
+.dialogue-line blockquote {
+  max-width: 38rem;
+  border-left: 2px solid #b58d4f80;
+  border-radius: 0 0.55rem 0.55rem 0;
+  background: #211c17b8;
+  padding: 0.32rem 0.68rem 0.38rem;
+  color: #f1e7d6;
+  font-size: 0.9em;
+  line-height: 1.55;
+}
+
+.dialogue-line blockquote p {
+  white-space: pre-wrap;
+}
+
+.dialogue-line cite {
+  display: block;
+  margin-top: 0.1rem;
+  color: #a99d8d;
+  font-size: 0.65em;
+  font-style: normal;
+  letter-spacing: 0.04em;
+}
+
+.dialogue-line cite button {
+  cursor: pointer;
+}
+
+.dialogue-line cite button:hover {
+  color: var(--accent);
+}
+
 .player-line {
   margin-left: 0.15rem;
   border-left: 2px solid #765833;

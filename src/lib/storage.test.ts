@@ -195,6 +195,19 @@ describe("browser storage", () => {
     expect(() => loadModelConfig()).toThrow("Invalid saved model configuration");
   });
 
+  it("round-trips thinking preferences, defaults legacy settings to auto, and rejects invalid levels", () => {
+    expect(loadModelConfig()).toMatchObject({ narrationThinking: "auto", mechanicsThinking: "auto" });
+    const models = { ...DEFAULT_MODEL_CONFIG, narrationThinking: "high" as const, mechanicsThinking: "low" as const, narratorVoice: "Kore" };
+    saveModelConfig(models);
+    expect(loadModelConfig()).toEqual(models);
+    items.set("litednd:models", '{"narrationModel":"custom-narrator"}');
+    expect(loadModelConfig()).toMatchObject({ narrationThinking: "auto", mechanicsThinking: "auto", narratorVoice: "Charon" });
+    items.set("litednd:models", '{"narrationThinking":"maximum"}');
+    expect(() => loadModelConfig()).toThrow("Invalid saved model configuration");
+    items.set("litednd:models", '{"narratorVoice":" "}');
+    expect(() => loadModelConfig()).toThrow("Invalid saved model configuration");
+  });
+
   it("upserts and deletes images and audio from the fallback stores by ID", async () => {
     expect(await loadSceneImage("scene")).toBeNull();
     expect(await loadAudioAsset("theme")).toBeNull();

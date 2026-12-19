@@ -213,8 +213,9 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
             }}
             placeholder={kind === "world" ? "Ask for a world, a reference, or a change…" : "Ask for a character concept or a change…"}
             className="field min-h-11 flex-1 resize-none py-2.5 text-sm leading-relaxed" />
-          <button type="submit" className="button button-primary min-h-11 px-3" disabled={!input.trim() || busy} aria-label="Send setup message">
+          <button type="submit" className="button button-primary min-h-11 shrink-0 px-4" disabled={!input.trim() || busy} aria-label="Send setup message">
             {pending ? <LoaderCircle className="motion-safe:animate-spin" size={16} /> : <Send size={16} />}
+            <span>Send</span>
           </button>
         </div>
         <p className="mt-2 text-xs text-stone-500">Enter sends, Shift+Enter adds a line. Web lookup is chosen per request.</p>

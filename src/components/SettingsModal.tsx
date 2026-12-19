@@ -1,13 +1,35 @@
 "use client";
 
-import { Cpu, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, RefreshCw, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, X, type LucideIcon } from "lucide-react";
+import { Brain, Cpu, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, RefreshCw, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { validateApiKey } from "@/lib/geminiClient";
 import { resolveSavedApiKey } from "@/lib/apiKeyDraft";
-import { DEFAULT_MODEL_CONFIG, MODEL_CATALOG, type ModelConfig } from "@/lib/types";
+import { DEFAULT_MODEL_CONFIG, MODEL_CATALOG, NARRATOR_VOICE_OPTIONS, type ModelConfig, type ThinkingPreference } from "@/lib/types";
 import { ModelPicker } from "./ModelPicker";
 
-type ModelKey = keyof ModelConfig;
+type ModelKey = keyof typeof MODEL_CATALOG;
+
+const thinkingOptions: readonly { value: ThinkingPreference; label: string }[] = [
+  { value: "auto", label: "Auto — recommended" },
+  { value: "low", label: "Low — fastest" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High — most deliberate" },
+];
+
+function ThinkingSelect({ label, value, onChange }: {
+  label: string;
+  value: ThinkingPreference;
+  onChange: (value: ThinkingPreference) => void;
+}) {
+  return (
+    <label className="journal-card grid content-start gap-2 px-3! py-2.5! text-sm">
+      <span className="flex items-center gap-2 font-semibold text-stone-100"><Brain size={15} className="accent" aria-hidden="true" /> {label}</span>
+      <select className="field w-full min-w-0 px-2.5! py-2! text-sm" value={value} onChange={(event) => onChange(event.target.value as ThinkingPreference)}>
+        {thinkingOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+    </label>
+  );
+}
 
 const modelGroups: {
   title: string;
@@ -92,7 +114,11 @@ export function SettingsModal({ apiKey, models, driveBackup, onSave, onClose }: 
   }
 
   async function submit() {
-    const next = { ...draft };
+    const next = { ...draft, narratorVoice: draft.narratorVoice.trim() };
+    if (!next.narratorVoice) {
+      setError("Choose a narrator voice, or reset to the defaults.");
+      return;
+    }
     for (const field of Object.keys(MODEL_CATALOG) as ModelKey[]) {
       next[field] = draft[field].trim();
       if (!next[field]) {
@@ -182,6 +208,25 @@ export function SettingsModal({ apiKey, models, driveBackup, onSave, onClose }: 
                       setError("");
                     }} />
                 ))}
+                {title === "Audio & Music" && <label className="journal-card grid content-start gap-2 px-3! py-2.5! text-sm">
+                  <span className="flex items-center gap-2 font-semibold text-stone-100"><Volume2 size={15} className="accent" aria-hidden="true" /> Narrator voice</span>
+                  <select className="field w-full min-w-0 px-2.5! py-2! text-sm" value={draft.narratorVoice}
+                    onChange={(event) => setDraft((current) => ({ ...current, narratorVoice: event.target.value }))}>
+                    {NARRATOR_VOICE_OPTIONS.map((voice) => <option key={voice.id} value={voice.id}>{voice.label}</option>)}
+                    {!NARRATOR_VOICE_OPTIONS.some((voice) => voice.id === draft.narratorVoice) && <option value={draft.narratorVoice}>{draft.narratorVoice} — custom</option>}
+                  </select>
+                </label>}
+                {title === "Core Gameplay" && <>
+                  <div className="mt-1 grid gap-2 sm:grid-cols-2">
+                    <ThinkingSelect label="Narration thinking" value={draft.narrationThinking}
+                      onChange={(value) => setDraft((current) => ({ ...current, narrationThinking: value }))} />
+                    <ThinkingSelect label="Mechanics thinking" value={draft.mechanicsThinking}
+                      onChange={(value) => setDraft((current) => ({ ...current, mechanicsThinking: value }))} />
+                  </div>
+                  <p className="text-xs leading-relaxed text-stone-500">
+                    Auto uses the measured level for each task: low for fast story turns, higher only where search, memory, or compression benefits. Manual levels override that behavior and can increase cost and latency.
+                  </p>
+                </>}
               </div>
             </section>
           ))}

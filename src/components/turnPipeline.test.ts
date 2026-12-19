@@ -53,8 +53,11 @@ describe("turn pipeline", () => {
     const { read, update } = fixture();
     update((session) => ({ ...session, narrationTweaks: ["Slow the pacing.", "Increase the difficulty."] }));
     const onProse = vi.fn();
-    const scene = await runTurn({ ...settings, session: read(), update, input: "", opening: true, onProse, onFactsError: vi.fn() });
+    const thinkingModels = { ...DEFAULT_MODEL_CONFIG, narrationThinking: "high" as const, mechanicsThinking: "low" as const };
+    const scene = await runTurn({ ...settings, models: thinkingModels, session: read(), update, input: "", opening: true, onProse, onFactsError: vi.fn() });
     expect(onProse.mock.calls).toEqual([[""], ["Fog rolls in."]]);
+    expect(io.streamNarration.mock.lastCall?.[0].thinkingLevel).toBe("high");
+    expect(io.extractCharacterFacts.mock.lastCall?.[0].thinkingLevel).toBe("low");
     expect(io.streamNarration.mock.lastCall?.[0].prompt).toMatch(
       /^## PERMANENT NARRATION TWEAKS \(PLAYER DIRECTIVES\)\n\["Slow the pacing\.","Increase the difficulty\."\]/,
     );

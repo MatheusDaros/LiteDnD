@@ -1,14 +1,15 @@
 "use client";
 
-import { ArrowUp, BookOpen, ChevronDown, Download, ImagePlus, LoaderCircle, MessageSquare, MoreHorizontal, Music, Pause, Pencil, Play, Settings, Volume2 } from "lucide-react";
+import { ArrowUp, BookOpen, ChevronDown, Download, FastForward, ImagePlus, LoaderCircle, MessageSquare, MoreHorizontal, Music, Pause, Pencil, Play, Quote, Rewind, Settings, Volume2, X } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
+import { parseDialogue } from "@/lib/dialogue";
 import {
   deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
   deleteAudioAssets, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSessions,
 } from "@/lib/storage";
-import { DEFAULT_MODEL_CONFIG, type CharacterSetupProperties, type ChatMessage, type GameSession, type MusicMood } from "@/lib/types";
+import { DEFAULT_MODEL_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type GameSession, type MusicMood } from "@/lib/types";
 import { ownedImageIds } from "@/lib/sessionImages";
 import { askGmChat, assessCharacterWorldFit, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
 import { ownedAudioIds } from "@/lib/sessionAudio";
@@ -30,6 +31,7 @@ import { SideDrawer } from "./SideDrawer";
 import { TurnDetails } from "./TurnDetails";
 import { compressionProposal, confirmChapter, oocCompression, paintScene, runTurn, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
 import { useStoredImage } from "./useStoredImage";
+import { ExpandablePortrait } from "./ExpandablePortrait";
 import { BrandMark } from "./BrandMark";
 
 function nextTimestampAfter(previous: string): string {
@@ -69,21 +71,58 @@ function readServerCampaigns(): CampaignsState {
 
 type CharacterLinks = {
   match: ReturnType<typeof createCharacterMatcher>;
+  characters: readonly Pick<CharacterFacts, "id" | "name" | "referenceImageId">[];
   onCharacter: (id: string) => void;
 };
 
 const worldMusicMoods: MusicMood[] = ["calm", "tension"];
 
-function Prose({ text, match, onCharacter }: { text: string } & CharacterLinks) {
-  return <div className="narrative">{text.split(/\n[ \t]*\n/).map((paragraph, index) => <p key={index}>
-    {match(paragraph).map(({ text, characterId }, part) => characterId
-      ? <button key={part} type="button" className="inline cursor-pointer text-amber-300/95 underline decoration-amber-400/40 underline-offset-4 transition-colors hover:text-amber-200 hover:decoration-amber-300"
-          onClick={() => onCharacter(characterId)}>{text}</button>
-      : text)}
-  </p>)}</div>;
+function LinkedText({ text, match, onCharacter }: { text: string } & CharacterLinks) {
+  return <>{match(text).map(({ text: partText, characterId }, part) => characterId
+    ? <button key={part} type="button" className="inline cursor-pointer text-amber-300/95 underline decoration-amber-400/40 underline-offset-4 transition-colors hover:text-amber-200 hover:decoration-amber-300"
+        onClick={() => onCharacter(characterId)}>{partText}</button>
+    : partText)}</>;
 }
 
-function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, speech, onListen, match, onCharacter }: {
+function DialoguePortrait({ character }: { character: Pick<CharacterFacts, "id" | "name" | "referenceImageId"> }) {
+  const image = useStoredImage(character.referenceImageId);
+  if (image) return <ExpandablePortrait src={image} alt={`Reference portrait of ${character.name}`} sizes="28px"
+    className="relative mt-1 grid size-7 shrink-0 place-items-center overflow-hidden rounded-full border border-amber-200/25 bg-stone-950/60" />;
+  return <span className="mt-1 grid size-7 shrink-0 place-items-center rounded-full border border-stone-700 bg-stone-950/60 text-[11px] font-semibold text-stone-400" aria-hidden="true">
+    {character.name.trim().charAt(0).toUpperCase() || "?"}
+  </span>;
+}
+
+function DialogueBubble({ quote, speakerId, characters, onCharacter }: {
+  quote: string;
+  speakerId?: string;
+  characters: CharacterLinks["characters"];
+  onCharacter: (id: string) => void;
+}) {
+  const speaker = speakerId ? characters.find((character) => character.id === speakerId) : undefined;
+  return <div className="dialogue-line">
+    {speaker ? <DialoguePortrait character={speaker} /> : <Quote size={15} className="mt-2 shrink-0 text-stone-500" aria-hidden="true" />}
+    <blockquote>
+      <p>“{quote}”</p>
+      {speaker && <cite><button type="button" onClick={() => onCharacter(speaker.id)}>{speaker.name}</button></cite>}
+    </blockquote>
+  </div>;
+}
+
+function Prose({ text, match, characters, onCharacter }: { text: string } & CharacterLinks) {
+  return <div className="narrative">{text.split(/\n[ \t]*\n/).map((paragraph, index) => <div key={index}>
+    {parseDialogue(paragraph, match).map((piece, pieceIndex) => piece.kind === "dialogue"
+      ? <DialogueBubble key={pieceIndex} quote={piece.quote} speakerId={piece.speakerId} characters={characters} onCharacter={onCharacter} />
+      : piece.text.trim() ? <p key={pieceIndex}><LinkedText text={piece.text} match={match} characters={characters} onCharacter={onCharacter} /></p> : null)}
+  </div>)}</div>;
+}
+
+function formatPlaybackTime(seconds = 0): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, speech, speechControls, onListen, match, characters, onCharacter }: {
   message: ChatMessage;
   painting: boolean;
   imageError?: string;
@@ -91,6 +130,7 @@ function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, spe
   onEdit?: () => void;
   locked: boolean;
   speech?: NarrationPlayback;
+  speechControls: { seek: (position: number) => void; skip: (seconds: number) => void; setRate: (rate: number) => void };
   onListen: () => void;
 } & CharacterLinks) {
   const image = useStoredImage(message.sceneImageId);
@@ -107,8 +147,8 @@ function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, spe
     : speech?.status === "paused" ? "Resume voice" : speech?.status === "failed" ? "Retry voice" : "Listen";
 
   return (
-    <article className={image ? "min-w-0 max-w-[76rem]" : "min-w-0 max-w-2xl"}>
-      <div className="flex flex-col md:flow-root">
+    <article className={image ? "min-w-0 max-w-[76rem]" : "min-w-0 max-w-5xl"}>
+      <div className={image ? "flex flex-col md:flow-root" : "flex max-w-2xl flex-col"}>
         {image && <figure className="order-last mt-4 w-fit max-w-full md:float-right md:mb-5 md:ml-8 md:mt-0 md:max-w-[44%]">
           <div className="relative w-fit max-w-full">
             <Image src={image} width={1280} height={720} unoptimized
@@ -138,9 +178,9 @@ function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, spe
             </details>
           </div>
         </figure>}
-        <Prose text={message.prose} match={match} onCharacter={onCharacter} />
+        <Prose text={message.prose} match={match} characters={characters} onCharacter={onCharacter} />
       </div>
-      <div className="mt-3 flex flex-wrap items-start gap-x-4 gap-y-2 text-xs text-stone-400">
+      <div className="mt-3 flex max-w-2xl flex-wrap items-start gap-x-4 gap-y-2 text-xs text-stone-400">
         {painting ? <span role="status" className="subtle-button"><LoaderCircle className="motion-safe:animate-spin" size={14} /> Painting scene…</span>
           : !image && <button className="subtle-button" type="button" onClick={onPaint} disabled={locked}>
             <ImagePlus size={14} aria-hidden="true" /> Paint
@@ -158,15 +198,49 @@ function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, spe
           <Pencil size={14} aria-hidden="true" /> Edit turn
         </button>}
       </div>
-      {showPrompt && message.scenePrompt && <section className="journal-card mt-4 max-w-2xl" aria-label="Visual prompt">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="eyebrow">Visual prompt</h3>
-          <button type="button" className="subtle-button text-xs" onClick={() => { setShowPrompt(false); imageMenuButton.current?.focus(); }}>Close</button>
-        </div>
-        <p className="mt-2 whitespace-pre-wrap text-sm text-stone-300 [overflow-wrap:anywhere]">{message.scenePrompt}</p>
-      </section>}
-      {message.gmTick && <div className="mt-4 max-w-2xl"><TurnDetails tick={message.gmTick} /></div>}
+      {speech && (speech.status === "playing" || speech.status === "paused") && typeof speech.duration === "number" && <div className="mt-2 flex max-w-2xl items-center gap-2 rounded-lg border border-stone-800/80 bg-stone-950/35 px-2 py-1.5 text-xs text-stone-400">
+        <button type="button" className="subtle-button px-1.5!" aria-label="Rewind 10 seconds" onClick={() => speechControls.skip(-10)}><Rewind size={13} aria-hidden="true" /></button>
+        <input type="range" aria-label="Narration position" className="min-w-0 flex-1 accent-amber-300" min={0} max={speech.duration} step={0.1}
+          value={speech.position ?? 0} onChange={(event) => speechControls.seek(Number(event.target.value))} />
+        <button type="button" className="subtle-button px-1.5!" aria-label="Fast forward 10 seconds" onClick={() => speechControls.skip(10)}><FastForward size={13} aria-hidden="true" /></button>
+        <span className="w-20 shrink-0 text-right tabular-nums">{formatPlaybackTime(speech.position)} / {formatPlaybackTime(speech.duration)}</span>
+        <select aria-label="Narration speed" className="field w-16 shrink-0 px-1.5! py-1! text-xs" value={String(speech.playbackRate ?? 1)}
+          onChange={(event) => speechControls.setRate(Number(event.target.value))}>
+          {[0.75, 1, 1.25, 1.5, 2].map((rate) => <option key={rate} value={rate}>{rate}×</option>)}
+        </select>
+      </div>}
+      {showPrompt && message.scenePrompt && <VisualPromptDialog prompt={message.scenePrompt}
+        onClose={() => {
+          setShowPrompt(false);
+          imageMenuButton.current?.focus({ preventScroll: true });
+        }} />}
+      {message.gmTick && <div className="mt-4"><TurnDetails tick={message.gmTick} /></div>}
     </article>
+  );
+}
+
+function VisualPromptDialog({ prompt, onClose }: { prompt: string; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+
+  return (
+    <dialog ref={dialog} className="modal w-[calc(100%-1.5rem)]! max-w-2xl overflow-visible!" aria-labelledby="visual-prompt-title" onClose={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) dialog.current?.close();
+      }}>
+      <div className="flex max-h-[calc(100dvh-1.75rem)] flex-col overflow-hidden rounded-xl">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-stone-800 px-4 py-3">
+          <h3 id="visual-prompt-title" className="eyebrow">Visual prompt</h3>
+          <button type="button" className="icon-button" aria-label="Close visual prompt" onClick={() => dialog.current?.close()} autoFocus>
+            <X size={17} aria-hidden="true" />
+          </button>
+        </div>
+        <p className="min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap px-4 py-4 text-sm leading-relaxed text-stone-300 [overflow-wrap:anywhere]">{prompt}</p>
+      </div>
+    </dialog>
   );
 }
 
@@ -414,7 +488,7 @@ export default function GameView() {
     const userMessage = { id: crypto.randomUUID(), role: "user" as const, text: question, createdAt };
     try {
       const { reply, permanentTweaks } = await askGmChat({
-        session: target, question, apiKey: settings.apiKey, model: settings.models.mechanicsModel,
+        session: target, question, apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking,
       });
       const saved = update(target.id)((current) => {
         const appliedTweaks = permanentTweaks.filter((tweak) => !current.narrationTweaks.includes(tweak));
@@ -496,7 +570,9 @@ export default function GameView() {
       message,
       apiKey: settings.apiKey,
       mechanicsModel: settings.models.mechanicsModel,
+      mechanicsThinking: settings.models.mechanicsThinking,
       ttsModel: settings.models.ttsModel,
+      narratorVoice: settings.models.narratorVoice,
       characterNames: session.characterFacts.map(({ name }) => name),
       playerName: session.playerProperties?.name || player?.name,
       playerGender,
@@ -758,7 +834,7 @@ export default function GameView() {
   const blocked = Boolean(operation || driveSyncing || session?.pendingCompression);
   const mutationLocked = Boolean(operation) || driveSyncing;
   const chapter = (session?.chapters.length ?? 0) + 1;
-  const characterLinks = { match: matchCharacters, onCharacter: (characterId: string) => setJournal({ characterId }) };
+  const characterLinks = { match: matchCharacters, characters: session?.characterFacts ?? [], onCharacter: (characterId: string) => setJournal({ characterId }) };
 
   return (
     <div className="game-shell">
@@ -811,13 +887,13 @@ export default function GameView() {
             subject: { world, visualAnchor, physicalProperties, role: "Player character" },
           })}
           onAssistant={(kind, input) => reviseSetupWithAssistant({
-            apiKey: settings.apiKey, model: settings.models.mechanicsModel, kind, ...input,
+            apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking, kind, ...input,
           })}
           onCharacterSuggestions={(worldPrompt, previousLabels) => generateCharacterSuggestions({
-            apiKey: settings.apiKey, model: settings.models.mechanicsModel, worldPrompt, previousLabels,
+            apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking, worldPrompt, previousLabels,
           })}
           onAssessWorldFit={(worldPrompt, characterProperties) => assessCharacterWorldFit({
-            apiKey: settings.apiKey, model: settings.models.mechanicsModel, worldPrompt, characterProperties,
+            apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking, worldPrompt, characterProperties,
           })} />
           : <MainMenu sessions={campaigns.sessions} locked={Boolean(operation) || driveSyncing} onNew={newStory}
               cloudBackup={<DriveBackupSuggestion onOpenSettings={() => setShowSettings(true)} />}
@@ -827,7 +903,7 @@ export default function GameView() {
           const el = event.currentTarget;
           atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}>
-          <div className={`mx-auto w-full max-w-3xl space-y-7 px-5 pb-10 pt-8 sm:px-9 ${illustrated ? "md:max-w-[82rem]" : "sm:pt-12"}`}>
+          <div className={`mx-auto w-full max-w-5xl space-y-7 px-5 pb-10 pt-8 sm:px-9 ${illustrated ? "md:max-w-[82rem]" : "sm:pt-12"}`}>
             <div className="max-w-2xl border-b border-stone-800 pb-4">
               <p className="eyebrow">Chapter {chapter}</p>
               <h1 className="mt-2 break-words font-serif text-3xl sm:text-4xl">{session.title}</h1>
@@ -837,6 +913,7 @@ export default function GameView() {
               ? <GmMessage key={message.id} message={message} painting={painting[message.id] === "pending"} locked={mutationLocked} {...characterLinks}
                   imageError={painting[message.id] === "failed" ? "Scene art unavailable. You can try painting again." : undefined}
                   speech={narrationSpeech.playback?.messageId === message.id ? narrationSpeech.playback : undefined}
+                  speechControls={narrationSpeech}
                   onListen={() => listen(message)}
                   onEdit={gmMode && latestGm?.id === message.id ? () => setEditTurnId(message.id) : undefined}
                   onPaint={() => settings.apiKey ? void paint(session, message) : setShowSettings(true)} />

@@ -1,9 +1,9 @@
 "use client";
 
 import { ImagePlus, Upload, UserRound } from "lucide-react";
-import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { readPortraitUpload } from "./CharacterPortrait";
+import { ExpandablePortrait } from "./ExpandablePortrait";
 
 export function SetupPortrait({ portrait, onChange, onGenerate, onTweak, onPendingChange, canGenerate, locked }: {
   portrait?: string;
@@ -61,10 +61,11 @@ export function SetupPortrait({ portrait, onChange, onGenerate, onTweak, onPendi
 
   return (
     <section aria-labelledby="setup-portrait-title" className="journal-card mt-4 flex items-center gap-4">
-      <div className="relative grid h-24 w-20 shrink-0 place-items-center overflow-hidden rounded-lg border border-stone-700 bg-stone-950/45 text-stone-500">
-        {portrait ? <Image src={portrait} fill unoptimized sizes="80px" className="object-cover" alt="Your character’s reference portrait" />
-          : <UserRound size={27} aria-hidden="true" />}
-      </div>
+      {portrait ? <ExpandablePortrait src={portrait} alt="Your character’s reference portrait" sizes="80px"
+          className="relative grid h-24 w-20 shrink-0 place-items-center overflow-hidden rounded-lg border border-stone-700 bg-stone-950/45 text-stone-500" />
+        : <div className="relative grid h-24 w-20 shrink-0 place-items-center overflow-hidden rounded-lg border border-stone-700 bg-stone-950/45 text-stone-500">
+          <UserRound size={27} aria-hidden="true" />
+        </div>}
       <div className="min-w-0 flex-1">
         <h2 id="setup-portrait-title" className="font-serif text-lg">Character Portrait <span className="ml-1 font-sans text-xs text-stone-400">Optional</span></h2>
         <p className="mt-1 text-xs text-stone-400">Use a reference picture to keep your character recognizable across scenes.</p>

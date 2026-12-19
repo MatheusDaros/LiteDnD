@@ -1,3 +1,5 @@
+export type ThinkingPreference = "auto" | "low" | "medium" | "high";
+
 export interface ModelConfig {
   narrationModel: string;
   mechanicsModel: string;
@@ -6,6 +8,9 @@ export interface ModelConfig {
   ttsModel: string;
   sttModel: string;
   musicModel: string;
+  narratorVoice: string;
+  narrationThinking: ThinkingPreference;
+  mechanicsThinking: ThinkingPreference;
 }
 
 export const DEFAULT_MODEL_CONFIG: Readonly<ModelConfig> = {
@@ -16,6 +21,9 @@ export const DEFAULT_MODEL_CONFIG: Readonly<ModelConfig> = {
   ttsModel: "gemini-3.8-flash-tts",
   sttModel: "gemini-transcribe-1",
   musicModel: "lyria-4",
+  narratorVoice: "Charon",
+  narrationThinking: "auto",
+  mechanicsThinking: "auto",
 };
 
 export interface ModelOption {
@@ -25,7 +33,9 @@ export interface ModelOption {
   note?: string;
 }
 
-export const MODEL_CATALOG: Readonly<Record<keyof ModelConfig, readonly ModelOption[]>> = {
+type GenerativeModelKey = "narrationModel" | "mechanicsModel" | "decisionModel" | "imageModel" | "ttsModel" | "sttModel" | "musicModel";
+
+export const MODEL_CATALOG: Readonly<Record<GenerativeModelKey, readonly ModelOption[]>> = {
   narrationModel: [
     { id: DEFAULT_MODEL_CONFIG.narrationModel, label: "Gemini Helium", recommended: true, note: "Fast frontier storytelling with the best tested cost/latency balance." },
     { id: "gemini-4-neon", label: "Gemini 4 Neon", note: "Frontier prose and reactive world simulation at higher cost." },
@@ -63,6 +73,15 @@ export const MODEL_CATALOG: Readonly<Record<keyof ModelConfig, readonly ModelOpt
     { id: "lyria-3-clip-preview", label: "Lyria 3 Clip Preview", note: "30-second instrumental clips with broader key access." },
   ],
 };
+
+export const NARRATOR_VOICE_OPTIONS = [
+  { id: "Charon", label: "Charon — deep and measured" },
+  { id: "Kore", label: "Kore — warm and clear" },
+  { id: "Aoede", label: "Aoede — light and expressive" },
+  { id: "Zephyr", label: "Zephyr — calm and soft" },
+  { id: "Orus", label: "Orus — firm and direct" },
+  { id: "Achernar", label: "Achernar — smooth and neutral" },
+] as const;
 
 export const CHARACTER_GENDERS = ["Male", "Female", "None"] as const;
 export type CharacterGender = (typeof CHARACTER_GENDERS)[number];

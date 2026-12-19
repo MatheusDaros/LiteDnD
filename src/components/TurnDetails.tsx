@@ -26,15 +26,17 @@ export function TurnDetails({ tick }: { tick: string }) {
         </section>}
         {(knowledge.length > 0 || knowledgeNotes.length > 0) && <section className={card + " sm:col-span-2"}>
           <h3 className={heading}>NPC Knowledge Gate</h3>
-          {knowledge.map(({ name, knows, ignorant }, index) => (
-            <div key={index} className="mb-2 rounded-lg bg-stone-950/50 px-3 py-2">
-              <h4 className="mb-1 font-medium text-stone-100">{name}</h4>
-              <dl className="grid gap-x-3 gap-y-1 sm:grid-cols-[auto_1fr] sm:items-baseline">
-                {knows && <><dt className="text-xs font-medium text-amber-200">Knows / Believes</dt><dd>{knows}</dd></>}
-                {ignorant && <><dt className="text-xs font-medium text-stone-400">Ignorant of</dt><dd>{ignorant}</dd></>}
-              </dl>
-            </div>
-          ))}
+          <div className="grid gap-2 lg:grid-cols-2 xl:grid-cols-3">
+            {knowledge.map(({ name, knows, ignorant }, index) => (
+              <div key={index} className="rounded-lg bg-stone-950/50 px-3 py-2">
+                <h4 className="mb-1 font-medium text-stone-100">{name}</h4>
+                <dl className="grid gap-x-3 gap-y-1 sm:grid-cols-[auto_1fr] sm:items-baseline">
+                  {knows && <><dt className="text-xs font-medium text-amber-200">Knows / Believes</dt><dd>{knows}</dd></>}
+                  {ignorant && <><dt className="text-xs font-medium text-stone-400">Ignorant of</dt><dd>{ignorant}</dd></>}
+                </dl>
+              </div>
+            ))}
+          </div>
           {knowledgeNotes.length > 0 && <Lines lines={knowledgeNotes} />}
         </section>}
         {cutOff.length > 0 && <section className={card + " border-l-amber-400/50 sm:col-span-2"}>

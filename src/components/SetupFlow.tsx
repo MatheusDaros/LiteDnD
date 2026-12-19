@@ -276,8 +276,8 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
           </p>
         </div>
 
-        <div className="mt-8 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)]">
-          <section className="journal-card space-y-4" aria-label={isWorld ? "World draft" : "Character draft"}>
+        <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)]">
+          <section className="journal-card flex h-full flex-col space-y-4" aria-label={isWorld ? "World draft" : "Character draft"}>
             {!isWorld && <div className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
                 <label className="space-y-1 text-sm font-medium text-stone-300">
@@ -329,7 +329,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
               <span className="text-xs text-stone-500">Editable manually — AI changes appear here</span>
             </div>
             <textarea key={step} id="setup-draft" aria-describedby="setup-prompt" rows={isWorld ? 10 : 8}
-              className="field block min-h-48 w-full resize-y leading-relaxed placeholder:text-stone-500 disabled:opacity-70"
+              className="field block min-h-48 w-full flex-1 resize-none leading-relaxed placeholder:text-stone-500 disabled:opacity-70 sm:min-h-64"
               placeholder={isWorld ? "A harbor city where the bells ring only at low tide…" : "A courier returning home with a letter they never opened…"}
               value={draft} disabled={busy} onChange={(event) => setDraft(event.target.value)} />
             <SetupPromptTools key={kind} kind={kind} draft={draft} setDraft={setDraft} disabled={busy}
@@ -364,7 +364,8 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
             }} />
         </div>
 
-        <div className="mt-5 flex items-center justify-between gap-3">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-stone-800 pt-4">
+          {isWorld && <p className="mr-auto text-xs leading-relaxed text-stone-500">Review the world draft or refine it with the assistant, then continue to character setup.</p>}
           {!isWorld && <button className="button" type="button" disabled={busy} onClick={() => setStep(1)}><ArrowLeft size={16} /> Back</button>}
           {missingRequiredGender && <span className="ml-auto text-sm text-stone-400">Choose a gender to continue.</span>}
           <button type="button" className="button button-primary ml-auto" disabled={actionBusy || !canAdvance} onClick={() => void advance()}>

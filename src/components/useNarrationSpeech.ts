@@ -238,8 +238,9 @@ export function useNarrationSpeech() {
 
   function setRate(rate: number) {
     if (!buffer.current || !playback || (playback.status !== "playing" && playback.status !== "paused")) return;
+    const position = currentPosition();
     playbackRate.current = Math.min(2, Math.max(0.5, rate));
-    if (playback.status === "playing") playFrom(currentPosition(), playback.messageId);
+    if (playback.status === "playing") playFrom(position, playback.messageId);
     else setPlayback({ ...playback, playbackRate: playbackRate.current });
   }
 

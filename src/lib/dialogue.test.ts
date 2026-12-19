@@ -119,6 +119,12 @@ describe("parseDialogue", () => {
     ]);
   });
 
+  it("keeps nested dialogue with a missing inner closing tag inside the outer speech", () => {
+    expect(parseDialogue('<speech speaker="Mr. Sato">"Terry says <speech speaker="Terry Buster">"run now" before he moves."</speech>', match)).toEqual([
+      { kind: "dialogue", quote: 'Terry says "run now" before he moves.', speakerId: "sato", speaker: "Mr. Sato" },
+    ]);
+  });
+
   it("does not attribute relational speaker descriptions to the named character", () => {
     const mystery = createCharacterMatcher([{ id: "mara", name: "Mara Vale" }]);
     expect(parseDialogue('<speech speaker="Mara Vale’s brother">"She is not here."', mystery)).toEqual([

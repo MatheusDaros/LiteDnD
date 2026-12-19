@@ -9,14 +9,19 @@ import {
 
 export type PresencePatch = "present" | "absent" | "unknown";
 
+export interface KnowledgePatch {
+  text: string;
+  sourceEntryId?: string;
+}
+
 export interface CharacterLedgerPatch {
   id: string;
   name?: string;
   role?: string;
-  addKnownFacts?: string[];
+  addKnownFacts?: KnowledgePatch[];
   removeKnownFacts?: string[];
   addIgnorantOf?: string[];
-  removeIgnorantOf?: string[];
+  removeIgnorantOf?: KnowledgePatch[];
   visualAnchor?: string;
   clearVisualAnchor?: boolean;
   locationId?: string;
@@ -156,9 +161,24 @@ function mergeFacts(existing: readonly string[], additions: readonly string[] | 
   return merged;
 }
 
-function absenceConflicts(character: CharacterFacts | undefined, locationId: string | undefined, playerLocationId: string | undefined): boolean {
-  if (character?.presentInScene !== false) return false;
-  return !locationId || !playerLocationId || locationId === playerLocationId;
+function establishedLocation(character: CharacterFacts | undefined, playerLocationId: string | undefined): string | undefined {
+  return character?.locationId ?? (character?.isPlayer ? playerLocationId : undefined);
+}
+
+function witnessConflicts(
+  initial: CharacterFacts | undefined,
+  final: CharacterFacts | undefined,
+  locationId: string | undefined,
+  initialPlayerLocationId: string | undefined,
+  finalPlayerLocationId: string | undefined,
+): boolean {
+  const locations = new Set([
+    establishedLocation(initial, initialPlayerLocationId),
+    establishedLocation(final, finalPlayerLocationId),
+  ].filter((value): value is string => Boolean(value)));
+  if (locationId && locations.size && !locations.has(locationId)) return true;
+  const absentThroughout = (initial ?? final)?.presentInScene === false && final?.presentInScene === false;
+  return absentThroughout && (!locationId || !finalPlayerLocationId || locationId === finalPlayerLocationId);
 }
 
 export function applyLedgerPatch(
@@ -168,8 +188,16 @@ export function applyLedgerPatch(
   createdAt = new Date().toISOString(),
 ): ApplyLedgerPatchResult {
   const before = JSON.stringify(state);
+  const initialCharacterFacts = structuredClone(state.characterFacts);
+  const initialPlayerLocationId = state.ledger.playerLocationId;
   const { characterFacts, ledger } = cloneState(state.characterFacts, state.ledger);
   const rejected: LedgerRejection[] = [];
+  const pendingKnowledge: Array<{
+    target: CharacterFacts;
+    index: number;
+    additions: KnowledgePatch[];
+    ignoranceRemovals: KnowledgePatch[];
+  }> = [];
 
   for (const [index, locationPatch] of (patch.locations ?? []).entries()) {
     const id = clean(locationPatch.id);
@@ -239,6 +267,10 @@ export function applyLedgerPatch(
       rejectionsPush(rejected, "characters", index, "Visual anchor cannot be set and cleared together.");
       continue;
     }
+    if (existing?.isPlayer && (characterPatch.locationId !== undefined || characterPatch.clearLocation)) {
+      rejectionsPush(rejected, "characters", index, "Use playerLocationId for player movement; character location patches cannot move the player.");
+      continue;
+    }
     if (existing?.isPlayer && characterPatch.presence === "absent") {
       rejectionsPush(rejected, "characters", index, "The player character cannot be absent from their own scene.");
       continue;
@@ -251,13 +283,19 @@ export function applyLedgerPatch(
       ignorantOf: [],
     };
     if (!existing) characterFacts.push(target);
-    if (clean(characterPatch.name)) target.name = clean(characterPatch.name);
+    if (!target.isPlayer && clean(characterPatch.name)) target.name = clean(characterPatch.name);
     if (characterPatch.role !== undefined) {
       const role = clean(characterPatch.role);
       if (role) target.role = role;
     }
-    target.knownFacts = mergeFacts(removeStrings(target.knownFacts, characterPatch.removeKnownFacts), characterPatch.addKnownFacts);
-    target.ignorantOf = mergeFacts(removeStrings(target.ignorantOf, characterPatch.removeIgnorantOf), characterPatch.addIgnorantOf);
+    target.knownFacts = removeStrings(target.knownFacts, characterPatch.removeKnownFacts);
+    target.ignorantOf = mergeFacts(target.ignorantOf, characterPatch.addIgnorantOf);
+    pendingKnowledge.push({
+      target,
+      index,
+      additions: characterPatch.addKnownFacts ?? [],
+      ignoranceRemovals: characterPatch.removeIgnorantOf ?? [],
+    });
     if (characterPatch.clearVisualAnchor) delete target.visualAnchor;
     else if (characterPatch.visualAnchor !== undefined && clean(characterPatch.visualAnchor)) target.visualAnchor = clean(characterPatch.visualAnchor);
     const characterLocationChanged = characterPatch.clearLocation ? target.locationId !== undefined :
@@ -270,8 +308,14 @@ export function applyLedgerPatch(
     else if (characterPatch.presence === "unknown") delete target.presentInScene;
   }
 
+  const canonicalPlayer = characterFacts.find(({ isPlayer }) => isPlayer);
+  if (canonicalPlayer) {
+    if (ledger.playerLocationId) canonicalPlayer.locationId = ledger.playerLocationId;
+    else delete canonicalPlayer.locationId;
+  }
+
   const characterIds = () => new Set(characterFacts.map(({ id }) => id));
-  const playerId = characterFacts.find(({ isPlayer }) => isPlayer)?.id;
+  const playerId = canonicalPlayer?.id;
   const normalizeHolder = (holder: InventoryHolder): InventoryHolder => (
     holder.type === "character" && holder.characterId === playerId ? { type: "player" } : holder
   );
@@ -433,14 +477,15 @@ export function applyLedgerPatch(
       reject("Only active journal entries can be superseded.");
       continue;
     }
-    const inaccessibleWitness = witnessIds.find((characterId) => absenceConflicts(characterFacts.find(({ id: other }) => other === characterId), entryPatch.locationId, ledger.playerLocationId));
+    const inaccessibleWitness = witnessIds.find((characterId) => witnessConflicts(
+      initialCharacterFacts.find(({ id: other }) => other === characterId),
+      characterFacts.find(({ id: other }) => other === characterId),
+      entryPatch.locationId,
+      initialPlayerLocationId,
+      ledger.playerLocationId,
+    ));
     if (inaccessibleWitness) {
-      reject("A character explicitly absent from the scene cannot directly witness it.");
-      continue;
-    }
-    const inaccessibleInformed = informedIds.find((characterId) => absenceConflicts(characterFacts.find(({ id: other }) => other === characterId), entryPatch.locationId, ledger.playerLocationId));
-    if (inaccessibleInformed) {
-      reject("A character explicitly absent from the scene cannot be informed there.");
+      reject("A witness was absent throughout or has a different established location.");
       continue;
     }
 
@@ -481,6 +526,49 @@ export function applyLedgerPatch(
     entry.status = "revoked";
   }
 
+  const initialById = new Map(initialCharacterFacts.map((character) => [character.id, character]));
+  const knowledgeSourceAccessible = (target: CharacterFacts, knowledge: KnowledgePatch): string | null => {
+    const text = clean(knowledge.text);
+    if (!text) return "Knowledge text cannot be blank.";
+    const sourceEntryId = clean(knowledge.sourceEntryId);
+    if (knowledge.sourceEntryId !== undefined && !sourceEntryId) return "Knowledge source entry id cannot be blank.";
+    if (sourceEntryId) {
+      const source = ledger.journal.find((entry) => entry.id === sourceEntryId);
+      if (!source || source.status !== "active") return "Knowledge source must be an active journal entry.";
+      if (![...source.actorIds, ...source.witnessIds, ...source.informedIds].includes(target.id)) {
+        return "Knowledge source is not accessible to the character.";
+      }
+      return null;
+    }
+    const initial = initialById.get(target.id);
+    if (target.isPlayer || initial?.presentInScene === true || target.presentInScene === true) return null;
+    return "Unsourced knowledge requires the character to be plausibly present; cite an accessible journal memory.";
+  };
+
+  for (const pending of pendingKnowledge) {
+    const additions: string[] = [];
+    for (const knowledge of pending.additions) {
+      const invalid = knowledgeSourceAccessible(pending.target, knowledge);
+      if (invalid) {
+        rejectionsPush(rejected, "characters", pending.index, invalid);
+        continue;
+      }
+      additions.push(knowledge.text);
+    }
+    pending.target.knownFacts = mergeFacts(pending.target.knownFacts, additions);
+
+    const ignoranceRemovals: string[] = [];
+    for (const knowledge of pending.ignoranceRemovals) {
+      const invalid = knowledgeSourceAccessible(pending.target, knowledge);
+      if (invalid) {
+        rejectionsPush(rejected, "characters", pending.index, invalid);
+        continue;
+      }
+      ignoranceRemovals.push(knowledge.text);
+    }
+    pending.target.ignorantOf = removeStrings(pending.target.ignorantOf, ignoranceRemovals);
+  }
+
   const after = JSON.stringify({ characterFacts, ledger });
   return { characterFacts, ledger, rejected, changed: before !== after };
 }
@@ -512,6 +600,17 @@ function optionalStringArray(value: unknown, field: string): string[] | undefine
   if (value === undefined) return undefined;
   if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) throw new Error(`Invalid ledger update field: ${field}.`);
   return value;
+}
+
+function optionalKnowledgeArray(value: unknown, field: string): KnowledgePatch[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) throw new Error(`Invalid ledger update field: ${field}.`);
+  return value.map((item, index) => {
+    const knowledge = asRecord(item);
+    const text = optionalString(knowledge.text, `${field}.${index}.text`);
+    if (!text) throw new Error(`Ledger knowledge requires text at ${field}.${index}.`);
+    return { text, sourceEntryId: optionalString(knowledge.sourceEntryId, `${field}.${index}.sourceEntryId`) };
+  });
 }
 
 function parseHolder(value: unknown, field: string): InventoryHolder | undefined {
@@ -553,10 +652,10 @@ export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
         id,
         name: optionalString(character.name, `characters.${index}.name`),
         role: optionalString(character.role, `characters.${index}.role`),
-        addKnownFacts: optionalStringArray(character.addKnownFacts, `characters.${index}.addKnownFacts`),
+        addKnownFacts: optionalKnowledgeArray(character.addKnownFacts, `characters.${index}.addKnownFacts`),
         removeKnownFacts: optionalStringArray(character.removeKnownFacts, `characters.${index}.removeKnownFacts`),
         addIgnorantOf: optionalStringArray(character.addIgnorantOf, `characters.${index}.addIgnorantOf`),
-        removeIgnorantOf: optionalStringArray(character.removeIgnorantOf, `characters.${index}.removeIgnorantOf`),
+        removeIgnorantOf: optionalKnowledgeArray(character.removeIgnorantOf, `characters.${index}.removeIgnorantOf`),
         visualAnchor: optionalString(character.visualAnchor, `characters.${index}.visualAnchor`),
         clearVisualAnchor: optionalBoolean(character.clearVisualAnchor, `characters.${index}.clearVisualAnchor`),
         locationId: optionalString(character.locationId, `characters.${index}.locationId`),

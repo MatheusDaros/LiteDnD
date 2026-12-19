@@ -38,7 +38,7 @@ describe("ledger knowledge transitions", () => {
   it("updates character knowledge without dropping carried-forward facts", () => {
     const result = apply({
       characters: [{
-        id: "mara", addKnownFacts: ["Mara saw the silver dagger."], removeIgnorantOf: ["Rook is a smuggler."], presence: "present",
+        id: "mara", addKnownFacts: [{ text: "Mara saw the silver dagger." }], removeIgnorantOf: [{ text: "Rook is a smuggler." }], presence: "present",
       }],
     });
     const mara = result.characterFacts.find(({ id }) => id === "mara");
@@ -48,6 +48,49 @@ describe("ledger knowledge transitions", () => {
       presentInScene: true,
     });
     expect(result.rejected).toEqual([]);
+  });
+
+
+
+  it("does not let an absent character gain unsourced knowledge or shed ignorance", () => {
+    const result = apply({
+      characters: [{
+        id: "mara",
+        addKnownFacts: [{ text: "Mara heard the hidden-door password." }],
+        removeIgnorantOf: [{ text: "Rook is a smuggler." }],
+      }],
+      journal: [{
+        id: "j_rejected_password", kind: "dialogue", text: "Rook says the hidden-door password.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationId: "loc_tavern", importance: 4,
+      }],
+    });
+    const mara = result.characterFacts.find(({ id }) => id === "mara");
+    expect(mara?.knownFacts).not.toContain("Mara heard the hidden-door password.");
+    expect(mara?.ignorantOf).toContain("Rook is a smuggler.");
+    expect(result.rejected.length).toBeGreaterThan(0);
+  });
+
+  it("allows sourced knowledge when the accepted memory is accessible to the learner", () => {
+    const result = apply({
+      characters: [{
+        id: "mara",
+        addKnownFacts: [{ text: "Mara heard the spoon joke.", sourceEntryId: "j_spoon" }],
+        removeIgnorantOf: [{ text: "Rook is a smuggler.", sourceEntryId: "j_smuggler_claim" }],
+      }],
+      journal: [
+        {
+          id: "j_spoon", kind: "joke", text: "Rook calls the spoon a very small ladle.", provenance: "observed",
+          actorIds: ["pc"], informedIds: ["mara"], locationId: "loc_market", importance: 3,
+        },
+        {
+          id: "j_smuggler_claim", kind: "secret", text: "Rook admits he is a smuggler.", provenance: "testimony",
+          actorIds: ["pc"], informedIds: ["mara"], locationId: "loc_market", importance: 4,
+        },
+      ],
+    });
+    const mara = result.characterFacts.find(({ id }) => id === "mara");
+    expect(mara?.knownFacts).toContain("Mara heard the spoon joke.");
+    expect(mara?.ignorantOf).not.toContain("Rook is a smuggler.");
   });
 
   it("distinguishes explicit absence, presence, and unknown presence", () => {
@@ -137,6 +180,44 @@ describe("journal provenance and validation", () => {
     expect(entry).toMatchObject({ provenance: "testimony", informedIds: ["mara"], aboutEntryIds: ["j_key"] });
   });
 
+
+
+  it("rejects witnesses whose established location differs from an off-screen event location", () => {
+    const result = apply({
+      journal: [{
+        id: "j_market_event", kind: "event", text: "A cart crashes in the market.", provenance: "world",
+        actorIds: [], witnessIds: ["pc"], locationId: "loc_market", importance: 3,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_market_event")).toBe(false);
+    expect(result.rejected[0].reason).toMatch(/different established location|cannot directly witness/i);
+  });
+
+
+
+  it("rejects a newly introduced character who is explicitly absent throughout the scene", () => {
+    const result = apply({
+      characters: [{ id: "watchtower_scout", name: "Watchtower Scout", locationId: "loc_market", presence: "absent" }],
+      journal: [{
+        id: "j_new_absent", kind: "dialogue", text: "Rook whispers the password.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["watchtower_scout"], locationId: "loc_tavern", importance: 4,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_new_absent")).toBe(false);
+  });
+
+  it("uses pre-turn presence so a departing witness keeps a valid memory", () => {
+    const presentMara = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: true, locationId: "loc_tavern" } : character);
+    const result = apply({
+      characters: [{ id: "mara", locationId: "loc_market", presence: "absent" }],
+      journal: [{
+        id: "j_before_leaving", kind: "secret", text: "Mara hears the password before leaving.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationId: "loc_tavern", importance: 4,
+      }],
+    }, presentMara);
+    expect(result.ledger.journal.some(({ id }) => id === "j_before_leaving")).toBe(true);
+  });
+
   it("supersedes rather than rewrites corrected journal history", () => {
     const result = apply({
       journal: [{
@@ -179,7 +260,7 @@ describe("journal provenance and validation", () => {
 describe("parseCampaignLedgerPatch", () => {
   it("parses a compact delta while discarding no required meaning", () => {
     expect(parseCampaignLedgerPatch({
-      characters: [{ id: "mara", addKnownFacts: ["Mara heard the joke."], presence: "present" }],
+      characters: [{ id: "mara", addKnownFacts: [{ text: "Mara heard the joke.", sourceEntryId: "j1" }], presence: "present" }],
       locations: [{ id: "loc_tavern", label: "Tavern" }],
       playerLocationId: "loc_tavern",
       inventory: [{ op: "move", itemId: "item_key", to: { type: "character", characterId: "mara" } }],
@@ -225,4 +306,26 @@ it("rejects marking the player absent from their own scene", () => {
   const result = apply({ characters: [{ id: "pc", presence: "absent" }] });
   expect(result.characterFacts.find(({ id }) => id === "pc")?.presentInScene).not.toBe(false);
   expect(result.rejected[0].reason).toMatch(/player character/i);
+});
+
+
+it("mirrors canonical player location into the player character and rejects direct player location patches", () => {
+  const result = apply({
+    locations: [{ id: "loc_gate", label: "North Gate" }],
+    playerLocationId: "loc_gate",
+  });
+  expect(result.ledger.playerLocationId).toBe("loc_gate");
+  expect(result.characterFacts.find(({ id }) => id === "pc")?.locationId).toBe("loc_gate");
+
+  const direct = applyLedgerPatch({ characterFacts: result.characterFacts, ledger: result.ledger }, {
+    characters: [{ id: "pc", locationId: "loc_market" }],
+  }, 8, now);
+  expect(direct.characterFacts.find(({ id }) => id === "pc")?.locationId).toBe("loc_gate");
+  expect(direct.ledger.playerLocationId).toBe("loc_gate");
+  expect(direct.rejected[0].reason).toMatch(/playerLocationId/i);
+});
+
+it("does not overwrite the player-chosen canonical name with an alias", () => {
+  const result = apply({ characters: [{ id: "pc", name: "Captain Silver" }] });
+  expect(result.characterFacts.find(({ id }) => id === "pc")?.name).toBe("Rook");
 });

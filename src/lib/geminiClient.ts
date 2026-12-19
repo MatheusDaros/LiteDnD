@@ -658,6 +658,12 @@ function groundingSources(response: GenerateContentResponse): SetupSource[] {
   return [...sources].map(([url, title]) => ({ title, url }));
 }
 
+const ledgerKnowledgeSchema = {
+  type: "object",
+  required: ["text"],
+  properties: { text: stringSchema, sourceEntryId: stringSchema },
+};
+
 const ledgerHolderSchema = {
   type: "object",
   required: ["type"],
@@ -682,10 +688,10 @@ const ledgerPatchJsonSchema = {
           id: stringSchema,
           name: stringSchema,
           role: stringSchema,
-          addKnownFacts: stringArraySchema,
+          addKnownFacts: { type: "array", items: ledgerKnowledgeSchema },
           removeKnownFacts: stringArraySchema,
           addIgnorantOf: stringArraySchema,
-          removeIgnorantOf: stringArraySchema,
+          removeIgnorantOf: { type: "array", items: ledgerKnowledgeSchema },
           visualAnchor: stringSchema,
           clearVisualAnchor: { type: "boolean" },
           locationId: stringSchema,

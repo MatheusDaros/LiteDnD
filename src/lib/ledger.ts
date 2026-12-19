@@ -253,6 +253,7 @@ function witnessConflicts(
   const eventLocationId = locationId;
   if (!eventLocationId) return true;
   const locationOverlap = overlapAtLocation(locationSceneOverlaps, eventLocationId);
+  const possibleLocations = new Set([initialEstablished, finalEstablished, ...explicitPath].filter((value): value is string => Boolean(value)));
   if (!playerParticipant && eventIncludesPlayer) {
     if (locationOverlap === "partial" || locationOverlap === "throughout") return false;
     const overlap = overlapWithPlayerScene(initial, final, playerSceneOverlap, explicitPath, eventLocationId);
@@ -261,8 +262,9 @@ function witnessConflicts(
       if (locationOverlap === "none") return true;
       if (overlap === "none") return true;
     }
+    if (possibleLocations.has(eventLocationId)) return false;
+    return true;
   }
-  const possibleLocations = new Set([initialEstablished, finalEstablished, ...explicitPath].filter((value): value is string => Boolean(value)));
   return possibleLocations.size > 0 && !possibleLocations.has(eventLocationId);
 }
 

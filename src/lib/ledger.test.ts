@@ -629,6 +629,32 @@ describe("journal provenance and validation", () => {
 
 
 
+
+
+  it("rejects unsupported actors in exact player-scene memories", () => {
+    const unknownMara = characters().map((character) => character.id === "mara" ? { ...character, locationId: undefined, presentInScene: undefined } : character);
+    const result = apply({
+      characters: [{ id: "mara", clearLocation: true, presence: "unknown" }],
+      journal: [{
+        id: "j_unsupported_exact_actor", kind: "event", text: "Mara knocks over a crate beside Rook in the tavern.", provenance: "observed",
+        actorIds: ["mara"], witnessIds: ["pc"], locationId: "loc_tavern", locationResolution: "exact", importance: 3,
+      }],
+    }, unknownMara);
+    expect(result.ledger.journal.some(({ id }) => id === "j_unsupported_exact_actor")).toBe(false);
+  });
+
+  it("rejects unsupported witnesses in exact player-scene memories", () => {
+    const unknownMara = characters().map((character) => character.id === "mara" ? { ...character, locationId: undefined, presentInScene: undefined } : character);
+    const result = apply({
+      characters: [{ id: "mara", clearLocation: true, presence: "unknown" }],
+      journal: [{
+        id: "j_unsupported_exact_witness", kind: "secret", text: "Rook whispers the password in the tavern.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationId: "loc_tavern", locationResolution: "exact", importance: 4,
+      }],
+    }, unknownMara);
+    expect(result.ledger.journal.some(({ id }) => id === "j_unsupported_exact_witness")).toBe(false);
+  });
+
   it("uses stable-scene overlap as possible participation evidence for adjacent actors", () => {
     const adjacent = [
       ...characters(),

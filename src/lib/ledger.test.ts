@@ -971,17 +971,15 @@ it("rejects marking the player absent from their own scene", () => {
 
 
 it("invalidates stale presence when an NPC relocates to the player's location", () => {
-  const initial = baseLedger();
-  initial.playerLocationId = "loc_tavern";
-  initial.characters.push(
-    { id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [], locationId: "loc_tavern", presentInScene: true },
-    { id: "mara", name: "Mara", knownFacts: [], ignorantOf: [], locationId: "loc_cellar", presentInScene: false },
-  );
-  initial.locations.push({ id: "loc_cellar", label: "Cellar" });
-  const result = applyLedgerPatch(initial, { characters: [{ id: "mara", locationId: "loc_tavern" }] }, 2, []);
+  const initialLedger = ledger();
+  initialLedger.locations.push({ id: "loc_cellar", label: "Cellar", firstTurn: 1, updatedTurn: 1 });
+  const initialCharacters = characters().map((character) => character.id === "pc"
+    ? { ...character, locationId: "loc_tavern", presentInScene: true }
+    : { ...character, locationId: "loc_cellar", presentInScene: false });
+  const result = applyLedgerPatch({ characterFacts: initialCharacters, ledger: initialLedger }, { characters: [{ id: "mara", locationId: "loc_tavern" }] }, 2, now);
   expect(result.rejected).toEqual([]);
-  expect(result.ledger.characters.find(({ id }) => id === "mara")?.locationId).toBe("loc_tavern");
-  expect(result.ledger.characters.find(({ id }) => id === "mara")?.presentInScene).toBeUndefined();
+  expect(result.characterFacts.find(({ id }) => id === "mara")?.locationId).toBe("loc_tavern");
+  expect(result.characterFacts.find(({ id }) => id === "mara")?.presentInScene).toBeUndefined();
 });
 
 it("mirrors canonical player location into the player character and rejects direct player location patches", () => {

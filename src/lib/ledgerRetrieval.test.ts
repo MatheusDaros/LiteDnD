@@ -32,12 +32,12 @@ describe("journal retrieval", () => {
     expect(scoreJournalEntry(session, key, "blue door")).toBeGreaterThan(scoreJournalEntry(session, noise, "blue door"));
   });
 
-  it("excludes superseded memories and treats actors as having direct access", () => {
+  it("excludes superseded memories and does not treat acting alone as memory access", () => {
     const old = entry({ id: "old", text: "The key was brass.", turnNumber: 1, importance: 5, status: "superseded", witnessIds: ["pc"] });
     const correction = entry({ id: "new", text: "The key was iron.", turnNumber: 2, importance: 3, actorIds: ["mara"], aboutEntryIds: ["old"] });
     const session = { ...base, ledger: { ...base.ledger, journal: [old, correction] } };
     expect(retrieveRelevantJournal(session, "iron key", 5).map(({ id }) => id)).toEqual(["new"]);
-    expect(activeJournalAccessibleTo(session, "mara").map(({ id }) => id)).toEqual(["new"]);
+    expect(activeJournalAccessibleTo(session, "mara")).toEqual([]);
     expect(activeJournalAccessibleTo(session, "sal")).toEqual([]);
   });
 });

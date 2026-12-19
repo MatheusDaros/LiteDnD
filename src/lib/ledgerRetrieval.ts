@@ -12,7 +12,7 @@ function memoryText(entry: JournalEntry): string {
 }
 
 export function journalEntryAccessibleTo(entry: JournalEntry, characterId: string): boolean {
-  return entry.actorIds.includes(characterId) || entry.witnessIds.includes(characterId) || entry.informedIds.includes(characterId);
+  return entry.witnessIds.includes(characterId) || entry.informedIds.includes(characterId);
 }
 
 function mentionedCharacterIds(session: GameSession, queryText: string): Set<string> {

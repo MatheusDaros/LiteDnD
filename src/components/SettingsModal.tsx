@@ -48,7 +48,7 @@ function GenerationToggle({ label, description, checked, recommended, icon: Icon
           {recommended && <span className="shrink-0 rounded-full border border-amber-300/30 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-amber-200">Recommended</span>}
         </span>
         <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)}
-          className="size-4 shrink-0 accent-amber-300" aria-label={label} />
+          className="toggle-switch shrink-0" aria-label={label} />
       </span>
       <span className="text-xs leading-relaxed text-stone-500">{description}</span>
     </label>

@@ -15,12 +15,15 @@ export function journalEntryAccessibleTo(entry: JournalEntry, characterId: strin
   return entry.actorIds.includes(characterId) || entry.witnessIds.includes(characterId) || entry.informedIds.includes(characterId);
 }
 
-export function scoreJournalEntry(session: GameSession, entry: JournalEntry, queryText: string): number {
+function mentionedCharacterIds(session: GameSession, queryText: string): Set<string> {
+  return new Set(createCharacterMatcher(session.characterFacts)(queryText).flatMap((part) => part.characterId ? [part.characterId] : []));
+}
+
+export function scoreJournalEntry(session: GameSession, entry: JournalEntry, queryText: string, mentioned = mentionedCharacterIds(session, queryText)): number {
   const queryTokens = tokens(queryText);
   const memoryTokens = tokens(memoryText(entry));
   const overlap = [...queryTokens].filter((token) => memoryTokens.has(token)).length;
   const tagPhraseHits = entry.tags.filter((tag) => tag.length > 2 && queryText.toLowerCase().includes(tag.toLowerCase())).length;
-  const mentioned = new Set(createCharacterMatcher(session.characterFacts)(queryText).flatMap((part) => part.characterId ? [part.characterId] : []));
   const entityHits = [...entry.actorIds, ...entry.witnessIds, ...entry.informedIds].filter((id) => mentioned.has(id)).length;
   const age = Math.max(0, session.turnCount - entry.turnNumber);
   const recency = 4 * Math.pow(0.5, age / 12);
@@ -31,8 +34,9 @@ export function scoreJournalEntry(session: GameSession, entry: JournalEntry, que
 export function retrieveRelevantJournal(session: GameSession, queryText: string, limit = 12): JournalEntry[] {
   const active = session.ledger.journal.filter(({ status }) => status === "active");
   const recent = new Set(active.slice(-3).map(({ id }) => id));
+  const mentioned = mentionedCharacterIds(session, queryText);
   return active
-    .map((entry) => ({ entry, score: scoreJournalEntry(session, entry, queryText) + (recent.has(entry.id) ? 2 : 0) }))
+    .map((entry) => ({ entry, score: scoreJournalEntry(session, entry, queryText, mentioned) + (recent.has(entry.id) ? 2 : 0) }))
     .sort((a, b) => b.score - a.score || b.entry.turnNumber - a.entry.turnNumber)
     .slice(0, Math.max(0, limit))
     .map(({ entry }) => entry);

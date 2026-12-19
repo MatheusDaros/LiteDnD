@@ -333,6 +333,8 @@ function validCampaignLedger(value: unknown, characterIds: Set<string>): value i
     [item.id, item.name].every(text) && count(item.quantity) && Number(item.quantity) > 0 &&
     count(item.firstTurn) && count(item.updatedTurn) && optionalText(item.state) &&
     validInventoryHolder(item.holder, characterIds, locationIds))) return false;
+  const inventoryIds = new Set(value.inventory.map((item) => String((item as Record<string, unknown>).id)));
+  if (inventoryIds.size !== value.inventory.length) return false;
 
   const journalIds = new Set<string>();
   const provenances = new Set(["observed", "testimony", "rumor", "world"]);
@@ -363,6 +365,7 @@ export function validBundleSession(value: unknown): value is GameSession {
   const characterIds = new Set((Array.isArray(characterFacts) ? characterFacts : []).flatMap((character) =>
     record(character) && text(character.id) ? [character.id] : [],
   ));
+  if (Array.isArray(characterFacts) && characterIds.size !== characterFacts.length) return false;
   return [value.id, value.title, value.createdAt, value.updatedAt, value.worldPrompt, value.characterPrompt,
     value.visualContinuityLedger, value.currentSceneLabel].every(text) &&
     (value.playerProperties === undefined || (record(value.playerProperties) &&

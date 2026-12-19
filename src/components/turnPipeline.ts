@@ -102,7 +102,10 @@ export async function runTurn({
     : decisions.chapterBoundary ? "Chapter/Day boundary detected" : null;
   const next = update((current) => {
     const ledgerUpdate = ledgerPatch ? applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, ledgerPatch, turnNumber) : null;
-    if (ledgerUpdate?.rejected.length) console.warn("Rejected invalid ledger operations", ledgerUpdate.rejected);
+    if (ledgerUpdate?.rejected.length) {
+      console.warn("Rejected invalid ledger operations", ledgerUpdate.rejected);
+      onFactsError();
+    }
     return {
       ...current,
       characterFacts: ledgerUpdate?.characterFacts ?? current.characterFacts,

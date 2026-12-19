@@ -122,8 +122,10 @@ describe("turn pipeline", () => {
       journal: [{ id: "journal_impossible", kind: "event", text: "Mara saw it happen.", provenance: "observed", witnessIds: ["missing_npc"], importance: 3 }],
     });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    await runTurn({ ...settings, session: read(), read, update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError: vi.fn() });
+    const onFactsError = vi.fn();
+    await runTurn({ ...settings, session: read(), read, update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError });
     expect(read().activeMessages).toHaveLength(2);
+    expect(onFactsError).toHaveBeenCalledTimes(1);
     expect(read().ledger.inventory).toEqual([]);
     expect(read().ledger.journal).toEqual([]);
     expect(warn).toHaveBeenCalled();

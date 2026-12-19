@@ -782,7 +782,7 @@ export default function GameView() {
           const current = streamStore.read();
           if (current) streamStore.write({ ...current, prose });
         },
-        onFactsError: () => showError("Character facts could not be refreshed. Your story was saved."),
+        onFactsError: () => showError("Some campaign memory updates could not be validated. Your story was saved."),
         onMessage: (message, narratedSession) => {
           if (settingsRef.current.ui.autoNarrationSpeech) listen(message, narratedSession);
         },

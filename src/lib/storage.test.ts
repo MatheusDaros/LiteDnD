@@ -291,6 +291,19 @@ describe("browser storage", () => {
     await deleteSceneImages(["other"]);
   });
 
+  it("rejects duplicate inventory or character IDs in imported ledgers", async () => {
+    const bundle = JSON.parse(await exportSessionBundle(session));
+    bundle.session.characterFacts = [session.characterFacts[0], session.characterFacts[0]];
+    await expect(importSessionBundle(JSON.stringify(bundle))).rejects.toThrow("Invalid LiteDnD save");
+
+    const duplicateItemBundle = JSON.parse(await exportSessionBundle(session));
+    duplicateItemBundle.session.ledger.inventory = [
+      { id: "item_key", name: "key", quantity: 1, holder: { type: "player" }, firstTurn: 1, updatedTurn: 1 },
+      { id: "item_key", name: "key copy", quantity: 1, holder: { type: "player" }, firstTurn: 1, updatedTurn: 1 },
+    ];
+    await expect(importSessionBundle(JSON.stringify(duplicateItemBundle))).rejects.toThrow("Invalid LiteDnD save");
+  });
+
   it("surfaces IndexedDB failure rather than treating it as a missing image", async () => {
     vi.stubGlobal("indexedDB", {
       open() {

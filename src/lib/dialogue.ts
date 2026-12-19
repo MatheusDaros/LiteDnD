@@ -7,7 +7,15 @@ type Matcher = (text: string) => CharacterPart[];
 
 const quotePattern = /["“]([^"”\n]{1,1200})["”]/g;
 
-const speechVerbs = "says|said|asks|asked|answers|answered|replies|replied|whispers|whispered|murmurs|murmured|mutters|muttered|shouts|shouted|cries|cried|exclaims|exclaimed|snaps|snapped|continues|continued|adds|added|calls|called|insists|insisted|interrupts|interrupted|declares|declared";
+const speechVerbs = [
+  "says", "said", "tells", "told", "asks", "asked", "answers", "answered", "replies", "replied",
+  "whispers", "whispered", "murmurs", "murmured", "mutters", "muttered", "shouts", "shouted",
+  "cries", "cried", "exclaims", "exclaimed", "snaps", "snapped", "continues", "continued",
+  "adds", "added", "calls", "called", "insists", "insisted", "interrupts", "interrupted",
+  "declares", "declared", "warns", "warned", "urges", "urged", "orders", "ordered", "commands", "commanded",
+  "demands", "demanded", "offers", "offered", "suggests", "suggested", "objects", "objected",
+  "protests", "protested", "admits", "admitted", "promises", "promised", "growls", "growled", "hisses", "hissed",
+].join("|");
 const speechVerbAfter = new RegExp(`^\\s*[,.]?\\s*(?:[\\p{L}\\p{M}'-]+\\s+){0,4}(?:${speechVerbs})\\b`, "iu");
 const speechVerbBefore = new RegExp(`(?:${speechVerbs})\\s*$`, "iu");
 

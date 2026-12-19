@@ -31,6 +31,13 @@ describe("parseDialogue", () => {
     ]);
   });
 
+  it("attributes trailing warning tags to the named speaker", () => {
+    expect(parseDialogue('"Stay back." Harry warns.', match)).toEqual([
+      { kind: "dialogue", quote: "Stay back.", speakerId: "harry" },
+      { kind: "text", text: " Harry warns." },
+    ]);
+  });
+
   it("does not treat an unrelated following action as a dialogue tag", () => {
     expect(parseDialogue('"Honestly." Harry frowns.', match)).toEqual([
       { kind: "dialogue", quote: "Honestly.", speakerId: undefined },

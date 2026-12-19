@@ -2,7 +2,7 @@
 
 import { Cloud, KeyRound, LoaderCircle, LogOut, RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { readLocalApiKeyForSync, sameSyncedApiKey } from "@/lib/apiKeySync";
+import { readLocalApiKeyForSync, resolveSyncedApiKey } from "@/lib/apiKeySync";
 import { synchronizeDrive } from "@/lib/driveSync";
 import { ensureDriveSyncState, loadDriveSyncState, saveDriveSyncState, type DriveSyncState } from "@/lib/driveSyncState";
 import type { GoogleDriveConnection } from "@/lib/googleDrive";
@@ -43,7 +43,7 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
     return next;
   }
 
-  async function runSync(state: DriveSyncState, auth: GoogleDriveConnection, prefix = "") {
+  async function runSync(state: DriveSyncState, auth: GoogleDriveConnection, prefix = "", retryLocalKeyChange = true) {
     const beforeKey = readLocalApiKeyForSync();
     const result = await synchronizeDrive(auth.accessToken, state, readSessions(), beforeKey);
     const next: DriveSyncState = {
@@ -55,20 +55,35 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
     saveState(next);
     onSynced(result.sessions);
 
-    let keyNote = "";
+    const currentKey = readLocalApiKeyForSync();
     const syncedKey = result.backup.syncedApiKey;
-    if (syncedKey && !sameSyncedApiKey(syncedKey, beforeKey)) {
+    const resolution = resolveSyncedApiKey(beforeKey, currentKey, syncedKey);
+    if (resolution === "local-changed" && retryLocalKeyChange) {
+      await runSync(next, auth, prefix, false);
+      return;
+    }
+
+    let keyNote = "";
+    if (resolution === "local-changed") {
+      keyNote = " API key changed during sync; sync again to finish reconciling it.";
+    } else if (resolution === "apply-remote" && syncedKey) {
       onApiKey(syncedKey.value, syncedKey.updatedAt);
       if (syncedKey.value !== (beforeKey?.value ?? null)) {
         keyNote = syncedKey.value ? " API key restored in this browser." : " API key removal synced.";
       }
-    } else if (syncedKey?.value) {
+    } else if (resolution === "up-to-date") {
       keyNote = " API key sync is up to date.";
     }
 
-    setWarning(result.hasLegacyKeyVault && !syncedKey?.value
-      ? "This Drive backup still uses the older encrypted key format. Open LiteDnD on the device that created it and sync once, then this device can restore the plaintext key."
-      : "");
+    const warnings = [
+      result.hasLegacyKeyVault && !syncedKey?.value
+        ? "This Drive backup still uses the older encrypted key format. Open LiteDnD on the device that created it and sync once, then this device can restore the plaintext key."
+        : "",
+      resolution === "local-changed" && retryLocalKeyChange === false
+        ? "The API key changed while Drive sync was running, so the browser key was not overwritten."
+        : "",
+    ].filter(Boolean).join(" ");
+    setWarning(warnings);
     setMessage(`${prefix}Synced ${result.sessions.length} ${result.sessions.length === 1 ? "campaign" : "campaigns"} with Google Drive.${keyNote}`);
   }
 

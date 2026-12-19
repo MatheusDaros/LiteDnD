@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLedgerPatch, parseCampaignLedgerPatch } from "./ledger";
+import { applyLedgerPatch, parseCampaignLedgerPatch, type CharacterLedgerPatch } from "./ledger";
 import { createEmptyCampaignLedger, type CampaignLedger, type CharacterFacts } from "./types";
 
 const now = "2026-12-19T14:00:00.000Z";
@@ -930,7 +930,7 @@ describe("journal provenance and validation", () => {
 
 
   it("rejects contradictory overlap and endpoint presence combinations", () => {
-    const cases = [
+    const cases: CharacterLedgerPatch[][] = [
       [{ id: "mara", playerSceneOverlap: "throughout", sceneOverlaps: [{ locationId: "loc_tavern", overlap: "none" }] }],
       [{ id: "mara", playerSceneOverlap: "none", finalSceneOverlap: "partial" }],
       [{ id: "mara", presence: "present", finalSceneOverlap: "none" }],

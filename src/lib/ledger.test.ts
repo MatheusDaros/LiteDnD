@@ -608,6 +608,23 @@ describe("journal provenance and validation", () => {
 
 
 
+
+
+  it("rejects final-scene witnesses explicitly excluded at a first-visit destination", () => {
+    const result = apply({
+      playerLocationId: "loc_market",
+      characters: [
+        { id: "pc", pathLocationIds: ["loc_tavern", "loc_market"] },
+        { id: "mara", presence: "present", sceneOverlaps: [{ locationId: "loc_market", overlap: "none" }] },
+      ],
+      journal: [{
+        id: "j_excluded_arrival_secret", kind: "secret", text: "After arriving at the market, Rook whispers the password.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationResolution: "final-scene", importance: 4,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_excluded_arrival_secret")).toBe(false);
+  });
+
   it("does not treat location-only round-trip overlap as final-scene evidence", () => {
     const result = apply({
       characters: [

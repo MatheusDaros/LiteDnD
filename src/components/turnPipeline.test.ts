@@ -232,6 +232,29 @@ describe("turn edit memory rewriting", () => {
 
 
 
+
+  it("restores the asset character name when edited extraction reuses the id without repeating it", async () => {
+    const { read, update } = fixture();
+    const baselineFacts = [{ id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [] }];
+    const baselineLedger = createEmptyCampaignLedger();
+    update((session) => ({
+      ...session,
+      characterFacts: [...baselineFacts, { id: "mara", name: "Mara", role: "smuggler", visualAnchor: "green scarf", knownFacts: [], ignorantOf: [], referenceImageId: "mara-portrait" }],
+      ledger: baselineLedger,
+      activeMessages: [
+        { id: "player", role: "player", turnNumber: 1, rawText: "I call Mara", prose: "I call Mara", createdAt: "" },
+        { id: "gm", role: "gm", turnNumber: 1, rawText: "Mara arrives", prose: "Mara arrives", createdAt: "", memoryBefore: { characterFacts: baselineFacts, ledger: baselineLedger } },
+      ],
+    }));
+    io.extractLedgerUpdate.mockResolvedValueOnce({ characters: [{ id: "mara" }] });
+    await rewriteEditedTurnMemory({
+      ...settings, read, update, messageId: "gm",
+      replacement: { prose: "Mara steps from the fog", rawText: "Mara steps from the fog", vectors: [] },
+    });
+    expect(read().characterFacts.find(({ id }) => id === "mara")).toMatchObject({ name: "Mara", role: "smuggler", visualAnchor: "green scarf", referenceImageId: "mara-portrait" });
+    expect(io.deleteSceneImages).not.toHaveBeenCalledWith(["mara-portrait"]);
+  });
+
   it("does not copy a portrait to a different namesake when extraction assigns a new id", async () => {
     const { read, update } = fixture();
     const baselineFacts = [{ id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [] }];

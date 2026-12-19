@@ -9,7 +9,7 @@ import {
 } from "../lib/geminiClient";
 import { createCharacterMatcher } from "../lib/characterLinks";
 import { stripDialogueMarkup } from "../lib/dialogue";
-import { applyLedgerPatch, type LedgerRejection } from "../lib/ledger";
+import { applyLedgerPatch, type CampaignLedgerPatch, type LedgerRejection } from "../lib/ledger";
 import { parseGmResponse } from "../lib/parser";
 import { buildNarrationContext, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
 import { ownedImageIds } from "../lib/sessionImages";
@@ -85,6 +85,25 @@ export function buildEditedTurnSession(
 }
 
 
+
+function completeAssetCharacterPatches(patch: CampaignLedgerPatch, assetCharacters: readonly CharacterFacts[]): CampaignLedgerPatch {
+  if (!patch.characters?.length || !assetCharacters.length) return patch;
+  const assetsById = new Map(assetCharacters.map((character) => [character.id, character]));
+  return {
+    ...patch,
+    characters: patch.characters.map((characterPatch) => {
+      const asset = assetsById.get(characterPatch.id);
+      if (!asset) return characterPatch;
+      return {
+        ...characterPatch,
+        name: characterPatch.name ?? asset.name,
+        role: characterPatch.role ?? asset.role,
+        visualAnchor: characterPatch.clearVisualAnchor ? characterPatch.visualAnchor : characterPatch.visualAnchor ?? asset.visualAnchor,
+      };
+    }),
+  };
+}
+
 export type TurnEditReplacement = Pick<ChatMessage, "prose" | "rawText"> & { gmTick?: string; vectors?: string[] };
 
 export async function rewriteEditedTurnMemory({
@@ -109,7 +128,7 @@ export async function rewriteEditedTurnMemory({
     if (!latest) return null;
     const ledgerUpdate = applyLedgerPatch(
       { characterFacts: rebuilt.session.characterFacts, ledger: rebuilt.session.ledger },
-      ledgerPatch,
+      completeAssetCharacterPatches(ledgerPatch, rebuilt.assetCharacters),
       latest.turnNumber,
     );
     rejected = ledgerUpdate.rejected;

@@ -319,7 +319,7 @@ describe("journal provenance and validation", () => {
     const result = apply({
       journal: [{
         id: "j_private_exact", kind: "dialogue", text: "Rook whispers the password.", provenance: "observed",
-        actorIds: ["pc"], witnessIds: ["mara"], locationId: "loc_tavern", locationResolution: "exact", importance: 4,
+        actorIds: ["pc", "mara"], witnessIds: ["mara"], locationId: "loc_tavern", locationResolution: "exact", importance: 4,
       }],
     }, outOfEarshot);
     expect(result.ledger.journal.some(({ id }) => id === "j_private_exact")).toBe(false);
@@ -335,6 +335,19 @@ describe("journal provenance and validation", () => {
       }],
     }, presentMara);
     expect(result.ledger.journal.some(({ id }) => id === "j_before_departure_final")).toBe(true);
+  });
+
+
+
+  it("rejects a final-scene participant who remains in the location but out of earshot throughout", () => {
+    const outOfEarshot = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: false, locationId: "loc_tavern" } : character);
+    const result = apply({
+      journal: [{
+        id: "j_private_final", kind: "dialogue", text: "Rook whispers the password.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationResolution: "final-scene", importance: 4,
+      }],
+    }, outOfEarshot);
+    expect(result.ledger.journal.some(({ id }) => id === "j_private_final")).toBe(false);
   });
 
   it("rejects distant witnesses even on objective world memories", () => {
@@ -462,6 +475,20 @@ describe("journal provenance and validation", () => {
     expect(result.ledger.journal.find(({ id }) => id === "j_key")?.status).toBe("active");
     expect(result.characterFacts.find(({ id }) => id === "pc")?.knownFacts).not.toContain("Rook learned the new password.");
     expect(result.rejected.length).toBeGreaterThanOrEqual(3);
+  });
+
+
+
+  it("does not retract an existing memory through an ambiguous colliding id", () => {
+    const result = apply({
+      journal: [{
+        id: "j_key", kind: "secret", text: "A different secret.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["pc"], locationId: "loc_tavern", importance: 3,
+      }],
+      retractJournalIds: ["j_key"],
+    });
+    expect(result.ledger.journal.find(({ id }) => id === "j_key")?.status).toBe("active");
+    expect(result.rejected.length).toBeGreaterThanOrEqual(2);
   });
 
   it("supersedes rather than rewrites corrected journal history", () => {

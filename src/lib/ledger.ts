@@ -193,7 +193,9 @@ function witnessConflicts(
     if (playerParticipant) return false;
     if (final?.presentInScene === true) return false;
     if (finalPlayerLocationId) {
-      const occupiedFinalScene = initialEstablished === finalPlayerLocationId || finalEstablished === finalPlayerLocationId || explicitPath.includes(finalPlayerLocationId);
+      const enteredFinalScene = explicitPath.includes(finalPlayerLocationId);
+      if (initial?.presentInScene === false && final?.presentInScene === false && !enteredFinalScene) return true;
+      const occupiedFinalScene = initialEstablished === finalPlayerLocationId || finalEstablished === finalPlayerLocationId || enteredFinalScene;
       if (occupiedFinalScene) return false;
     }
     return true;
@@ -203,7 +205,7 @@ function witnessConflicts(
   if (!eventLocationId) return true;
   const possibleLocations = new Set([initialEstablished, finalEstablished, ...explicitPath].filter((value): value is string => Boolean(value)));
   if (possibleLocations.size > 0 && !possibleLocations.has(eventLocationId)) return true;
-  return directPerception && eventLocationId === finalPlayerLocationId &&
+  return eventLocationId === finalPlayerLocationId &&
     initial?.presentInScene === false && final?.presentInScene === false && explicitPath.length === 0;
 }
 
@@ -604,6 +606,10 @@ export function applyLedgerPatch(
   }
 
   for (const [index, entryId] of (patch.retractJournalIds ?? []).entries()) {
+    if (collidingJournalIds.has(entryId)) {
+      rejectionsPush(rejected, "journal", index, "Journal retraction is ambiguous because a colliding memory id was rejected.");
+      continue;
+    }
     const entry = ledger.journal.find((candidate) => candidate.id === entryId);
     if (!entry || entry.status !== "active") {
       rejectionsPush(rejected, "journal", index, "Only an existing active journal entry can be retracted.");

@@ -123,6 +123,23 @@ describe("Google Drive backup merge", () => {
     expect(mergeDriveBackups(older, newer).keyVault).toEqual(newerVault);
     expect(mergeDriveBackups(newer, older).keyVault).toEqual(newerVault);
 
+    const olderSecretWithNewerPasskeyEdit = {
+      format: "litednd-key-vault",
+      version: 1,
+      secretUpdatedAt: "2026-12-17T10:00:00.000Z",
+      updatedAt: "2026-12-17T12:00:00.000Z",
+    };
+    const newerSecret = {
+      format: "litednd-key-vault",
+      version: 1,
+      secretUpdatedAt: "2026-12-17T11:00:00.000Z",
+      updatedAt: "2026-12-17T11:00:00.000Z",
+    };
+    const olderSecretBackup = { ...backup([]), keyVault: olderSecretWithNewerPasskeyEdit };
+    const newerSecretBackup = { ...backup([]), keyVault: newerSecret };
+    expect(mergeDriveBackups(olderSecretBackup, newerSecretBackup).keyVault).toEqual(newerSecret);
+    expect(mergeDriveBackups(newerSecretBackup, olderSecretBackup).keyVault).toEqual(newerSecret);
+
     const withPlaintextKey = mergeDriveBackups(
       backup([], {}, syncedKey("synced-key", "2026-12-17T12:00:00.000Z")),
       newer,

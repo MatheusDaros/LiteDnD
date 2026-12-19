@@ -172,8 +172,11 @@ export function mergeSyncedApiKeys(first: SyncedApiKey | undefined, second: Sync
   return first.value >= second.value ? first : second;
 }
 
-function legacyKeyVaultUpdatedAt(value: Record<string, unknown> | undefined): string {
-  return value && text(value.updatedAt) ? value.updatedAt : "";
+function legacyKeyVaultSecretUpdatedAt(value: Record<string, unknown> | undefined): string {
+  if (!value) return "";
+  if (text(value.secretUpdatedAt)) return value.secretUpdatedAt;
+  if (text(value.updatedAt)) return value.updatedAt;
+  return text(value.createdAt) ? value.createdAt : "";
 }
 
 function mergeLegacyKeyVaults(
@@ -182,7 +185,7 @@ function mergeLegacyKeyVaults(
 ): Record<string, unknown> | undefined {
   if (!first) return second;
   if (!second) return first;
-  return legacyKeyVaultUpdatedAt(second) > legacyKeyVaultUpdatedAt(first) ? second : first;
+  return legacyKeyVaultSecretUpdatedAt(second) > legacyKeyVaultSecretUpdatedAt(first) ? second : first;
 }
 
 export function mergeRemoteDriveBackups(backups: readonly DriveBackup[]): DriveBackup | null {

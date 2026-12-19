@@ -5,5 +5,8 @@ export function ownedImageIds(session: GameSession): string[] {
     ...session.recentSceneImageIds,
     ...session.activeMessages.flatMap(({ sceneImageId }) => sceneImageId ? [sceneImageId] : []),
     ...session.characterFacts.flatMap(({ referenceImageId }) => referenceImageId ? [referenceImageId] : []),
+    ...session.activeMessages.flatMap(({ memoryBefore }) => memoryBefore?.characterFacts.flatMap(
+      ({ referenceImageId }) => referenceImageId ? [referenceImageId] : [],
+    ) ?? []),
   ])];
 }

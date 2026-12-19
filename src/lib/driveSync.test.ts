@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { synchronizeDrive } from "./driveSync";
-import type { GameSession } from "./types";
+import { createEmptyCampaignLedger, type GameSession } from "./types";
 
 function session(id: string, updatedAt = "2026-12-17T10:00:00.000Z"): GameSession {
   return {
@@ -13,6 +13,7 @@ function session(id: string, updatedAt = "2026-12-17T10:00:00.000Z"): GameSessio
     chapters: [],
     activeMessages: [],
     characterFacts: [],
+    ledger: createEmptyCampaignLedger(),
     visualContinuityLedger: "",
     currentSceneLabel: "",
     pendingCompression: null,

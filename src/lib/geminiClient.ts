@@ -3,14 +3,15 @@ import { parseImageDirectionResponse } from "./parser";
 import { stripDialogueMarkup } from "./dialogue";
 import {
   buildChapterCompressionPrompt,
-  buildFactsExtractionPrompt,
+  buildLedgerExtractionPrompt,
   buildGmChatPrompt,
   buildImageDirectionPrompt,
   IMAGE_DIRECTION_SYSTEM_PROMPT,
   SETUP_ASSISTANT_PLAN_PROMPT,
   SETUP_ASSISTANT_SYSTEM_PROMPT,
 } from "./prompts";
-import { CHARACTER_GENDERS, type CharacterFacts, type CharacterGender, type CharacterSetupProperties, type GameSession, type MusicMood, type ThinkingPreference } from "./types";
+import { CHARACTER_GENDERS, type CharacterGender, type CharacterSetupProperties, type GameSession, type MusicMood, type ThinkingPreference } from "./types";
+import { parseCampaignLedgerPatch, type CampaignLedgerPatch } from "./ledger";
 import {
   NARRATOR_SPEAKER, audioDataUrl, chunkSpeechSegments, scriptCoversProse, voiceForSpeaker,
   type SpeechAudioChunk, type SpeechSegment,
@@ -157,12 +158,6 @@ function strings(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
-function isCharacterFacts(value: unknown): value is CharacterFacts {
-  return object(value) && nonblank(value.id) && nonblank(value.name) &&
-    strings(value.knownFacts) && strings(value.ignorantOf) &&
-    (value.role === undefined || typeof value.role === "string") &&
-    (value.visualAnchor === undefined || typeof value.visualAnchor === "string");
-}
 
 const stringSchema = { type: "string" };
 const stringArraySchema = { type: "array", items: stringSchema };
@@ -663,43 +658,117 @@ function groundingSources(response: GenerateContentResponse): SetupSource[] {
   return [...sources].map(([url, title]) => ({ title, url }));
 }
 
-export async function extractCharacterFacts(
-  request: SessionRequest & { latestGmRaw: string },
-): Promise<CharacterFacts[]> {
-  const { session, latestGmRaw } = request;
-  const result = await generateJson(request, buildFactsExtractionPrompt(session, latestGmRaw), {
-    type: "object",
-    required: ["characterFacts"],
-    properties: {
-      characterFacts: {
-        type: "array",
-        items: {
-          type: "object",
-          required: ["id", "name", "knownFacts", "ignorantOf"],
-          properties: {
-            id: stringSchema,
-            name: stringSchema,
-            knownFacts: stringArraySchema,
-            ignorantOf: stringArraySchema,
-            role: stringSchema,
-            visualAnchor: stringSchema,
+const ledgerKnowledgeSchema = {
+  type: "object",
+  required: ["text"],
+  properties: { text: stringSchema, sourceEntryId: stringSchema },
+};
+
+const ledgerHolderSchema = {
+  type: "object",
+  required: ["type"],
+  properties: { type: stringSchema, characterId: stringSchema, locationId: stringSchema },
+};
+
+const ledgerPatchJsonSchema = {
+  type: "object",
+  properties: {
+    locations: {
+      type: "array",
+      items: { type: "object", required: ["id", "label"], properties: { id: stringSchema, label: stringSchema } },
+    },
+    playerLocationId: stringSchema,
+    clearPlayerLocation: { type: "boolean" },
+    characters: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["id"],
+        properties: {
+          id: stringSchema,
+          name: stringSchema,
+          role: stringSchema,
+          addKnownFacts: { type: "array", items: ledgerKnowledgeSchema },
+          removeKnownFacts: stringArraySchema,
+          addIgnorantOf: stringArraySchema,
+          removeIgnorantOf: { type: "array", items: ledgerKnowledgeSchema },
+          visualAnchor: stringSchema,
+          clearVisualAnchor: { type: "boolean" },
+          locationId: stringSchema,
+          clearLocation: { type: "boolean" },
+          pathLocationIds: stringArraySchema,
+          playerSceneOverlap: stringSchema,
+          sceneOverlaps: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { locationId: stringSchema, overlap: stringSchema },
+              required: ["locationId", "overlap"],
+            },
           },
+          finalSceneOverlap: stringSchema,
+          presence: stringSchema,
         },
       },
     },
-  }, "MEDIUM");
+    inventory: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["op"],
+        properties: {
+          op: stringSchema,
+          itemId: stringSchema,
+          id: stringSchema,
+          name: stringSchema,
+          quantity: { type: "number" },
+          holder: ledgerHolderSchema,
+          to: ledgerHolderSchema,
+          state: stringSchema,
+          clearState: { type: "boolean" },
+        },
+      },
+    },
+    journal: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["id", "kind", "text", "provenance", "importance", "locationResolution"],
+        properties: {
+          id: stringSchema,
+          kind: stringSchema,
+          text: stringSchema,
+          provenance: stringSchema,
+          actorIds: stringArraySchema,
+          witnessIds: stringArraySchema,
+          informedIds: stringArraySchema,
+          locationId: stringSchema,
+          locationResolution: stringSchema,
+          importance: { type: "number" },
+          tags: stringArraySchema,
+          aboutEntryIds: stringArraySchema,
+          supersedes: stringArraySchema,
+        },
+      },
+    },
+    retractJournalIds: stringArraySchema,
+  },
+};
 
-  if (!object(result) || !Array.isArray(result.characterFacts) || !result.characterFacts.every(isCharacterFacts)) {
-    throw new Error("Google AI returned invalid character facts.");
+export async function extractLedgerUpdate(
+  request: SessionRequest & { latestGmRaw: string; playerInput: string; assetCharacters?: GameSession["characterFacts"] },
+): Promise<CampaignLedgerPatch> {
+  const result = await generateJson(
+    request,
+    buildLedgerExtractionPrompt(request.session, request.latestGmRaw, request.playerInput, request.assetCharacters),
+    ledgerPatchJsonSchema,
+    "LOW",
+  );
+  try {
+    return parseCampaignLedgerPatch(result);
+  } catch {
+    throw new Error("Google AI returned an invalid ledger update.");
   }
-
-  const facts = result.characterFacts;
-  const ids = new Set(facts.map(({ id }) => id));
-  if (ids.size !== facts.length) throw new Error("Google AI returned duplicate character IDs.");
-  if (session.characterFacts.some(({ id }) => !ids.has(id))) {
-    throw new Error("Google AI omitted an existing character.");
-  }
-  return facts;
 }
 
 export async function directSceneImagePrompt({

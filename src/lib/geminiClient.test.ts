@@ -5,7 +5,7 @@ import {
   compressChapter,
   directSceneImagePrompt,
   evaluateTurnDecisions,
-  extractCharacterFacts,
+  extractLedgerUpdate,
   generateCampaignTitle,
   generateCharacterSuggestions,
   generateMusicTheme,
@@ -19,7 +19,7 @@ import {
   validateApiKey,
 } from "./geminiClient";
 import { buildNarrationContext, IMAGE_DIRECTION_SYSTEM_PROMPT } from "./prompts";
-import { DEFAULT_MODEL_CONFIG, type GameSession } from "./types";
+import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "./types";
 
 const sdk = vi.hoisted(() => ({
   generateContent: vi.fn(),
@@ -60,6 +60,7 @@ const session: GameSession = {
     id: "ari", name: "Ari", knownFacts: ["The lock is broken"],
     ignorantOf: ["The map is missing"], visualAnchor: "Ochre coat",
   }],
+  ledger: createEmptyCampaignLedger(),
   visualContinuityLedger: "Amber light",
   currentSceneLabel: "The pier",
   pendingCompression: null,
@@ -421,38 +422,45 @@ describe("evaluateTurnDecisions", () => {
 describe("mechanics and scene direction", () => {
   const params = { apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session };
 
-  it("extracts a validated knowledge snapshot and accepts an empty ledger", async () => {
-    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({ characterFacts: session.characterFacts }) })
-      .mockResolvedValueOnce({ text: '{"characterFacts":[]}' });
-    const input = { ...params, latestGmRaw: "Ari refuses to talk." };
-    await expect(extractCharacterFacts(input)).resolves.toEqual(session.characterFacts);
-    await expect(extractCharacterFacts({ ...input, session: { ...session, characterFacts: [] } })).resolves.toEqual([]);
+  it("extracts a validated compact ledger delta and accepts a no-op update", async () => {
+    const patch = {
+      locations: [{ id: "loc_tavern", label: "Tavern" }],
+      playerLocationId: "loc_tavern",
+      inventory: [{ op: "add", id: "item_key", name: "brass key", quantity: 1, holder: { type: "player" } }],
+      journal: [{ id: "journal_key", kind: "inventory", text: "Ari picked up the brass key.", provenance: "observed", witnessIds: ["ari"], locationResolution: "final-scene", importance: 3 }],
+    };
+    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify(patch) })
+      .mockResolvedValueOnce({ text: "{}" });
+    const input = { ...params, latestGmRaw: "Ari refuses to talk.", playerInput: "I take the key" };
+    await expect(extractLedgerUpdate(input)).resolves.toMatchObject({ playerLocationId: "loc_tavern" });
+    await expect(extractLedgerUpdate(input)).resolves.toEqual({});
     expect(sdk.generateContent).toHaveBeenCalledWith(expect.objectContaining({
       contents: expect.stringContaining("Ari refuses to talk."),
       config: expect.objectContaining({
         responseMimeType: "application/json",
-        thinkingConfig: { thinkingLevel: "MEDIUM" },
+        thinkingConfig: { thinkingLevel: "LOW" },
       }),
     }));
-    expect(sdk.generateContent.mock.calls[0][0].contents).toContain("Carry forward every still-true known fact");
-    expect(sdk.generateContent.mock.calls[0][0].contents).toContain("player character knows their own established nature");
+    expect(sdk.generateContent.mock.calls[0][0].contents).toContain("compact delta, never a full snapshot");
+    expect(sdk.generateContent.mock.calls[0][0].contents).toContain("Characters absent from the scene cannot hear its dialogue");
+    expect(sdk.generateContent.mock.calls[0][0].contents).toContain("I take the key");
   });
 
   it("lets the mechanics preference override the automatic extraction level", async () => {
-    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({ characterFacts: session.characterFacts }) });
-    await expect(extractCharacterFacts({ ...params, thinkingLevel: "low", latestGmRaw: "Ari refuses to talk." })).resolves.toEqual(session.characterFacts);
+    sdk.generateContent.mockResolvedValueOnce({ text: "{}" });
+    await expect(extractLedgerUpdate({ ...params, thinkingLevel: "high", latestGmRaw: "Ari refuses to talk.", playerInput: "I wait" })).resolves.toEqual({});
     expect(sdk.generateContent).toHaveBeenCalledWith(expect.objectContaining({
-      config: expect.objectContaining({ thinkingConfig: { thinkingLevel: "LOW" } }),
+      config: expect.objectContaining({ thinkingConfig: { thinkingLevel: "HIGH" } }),
     }));
   });
 
-  it("rejects an invalid fact record rather than replacing the knowledge ledger with it", async () => {
-    sdk.generateContent.mockResolvedValueOnce({ text: '{"characterFacts":[{"id":"ari","name":"Ari"}]}' })
-      .mockResolvedValueOnce({ text: '{"characterFacts":[]}' });
-    await expect(extractCharacterFacts({ ...params, latestGmRaw: "Ari refuses to talk." }))
-      .rejects.toThrow("invalid character facts");
-    await expect(extractCharacterFacts({ ...params, latestGmRaw: "Ari refuses to talk." }))
-      .rejects.toThrow("omitted an existing character");
+  it("rejects malformed operation types instead of guessing a ledger mutation", async () => {
+    sdk.generateContent.mockResolvedValueOnce({ text: '{"inventory":[{"op":"teleport","itemId":"item_key"}]}' })
+      .mockResolvedValueOnce({ text: '{"journal":[{"id":"j","kind":"event","text":"x","provenance":"observed"}]}' });
+    await expect(extractLedgerUpdate({ ...params, latestGmRaw: "Ari refuses to talk.", playerInput: "I wait" }))
+      .rejects.toThrow("invalid ledger update");
+    await expect(extractLedgerUpdate({ ...params, latestGmRaw: "Ari refuses to talk.", playerInput: "I wait" }))
+      .rejects.toThrow("invalid ledger update");
   });
 
   it("requests permanent chapter memory and rejects a missing summary", async () => {

@@ -29,4 +29,16 @@ describe("waitForPlaybackPermission", () => {
     };
     await expect(waitForPlaybackPermission(context, 5)).resolves.toBe(false);
   });
+
+  it("can reuse a resume attempt started inside the original click gesture", async () => {
+    const context: FakeContext = {
+      state: "suspended",
+      resume: vi.fn(() => new Promise<void>(() => {})),
+    };
+    const gestureAttempt = Promise.resolve().then(() => {
+      (context as { state: AudioContextState }).state = "running";
+    });
+    await expect(waitForPlaybackPermission(context, 5, gestureAttempt)).resolves.toBe(true);
+    expect(context.resume).not.toHaveBeenCalled();
+  });
 });

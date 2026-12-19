@@ -175,6 +175,8 @@ export function useNarrationSpeech() {
     const runId = run.current;
     const context = new AudioContext();
     audioContext.current = context;
+    const resumeAttempt = context.resume();
+    void resumeAttempt.catch(() => {});
     try {
       let chunks = cache.current.get(key);
       if (!chunks) {
@@ -196,7 +198,7 @@ export function useNarrationSpeech() {
         const bytes = bytesFromBase64(chunk.data);
         return context.decodeAudioData(bytes.buffer.slice(0) as ArrayBuffer);
       }));
-      const canPlay = await waitForPlaybackPermission(context);
+      const canPlay = await waitForPlaybackPermission(context, 400, resumeAttempt);
       if (run.current !== runId || audioContext.current !== context) {
         void context.close().catch(() => {});
         return;

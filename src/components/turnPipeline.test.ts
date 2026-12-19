@@ -100,6 +100,24 @@ describe("turn pipeline", () => {
     expect(read().activeMessages).toEqual([]);
     expect(io.evaluateTurnDecisions).not.toHaveBeenCalled();
   });
+
+  it("reports the completed game-master message once for automatic narration", async () => {
+    const { read, update } = fixture();
+    const onMessage = vi.fn();
+    await runTurn({ ...settings, session: read(), read, update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError: vi.fn(), onMessage });
+    expect(onMessage).toHaveBeenCalledTimes(1);
+    expect(onMessage.mock.calls[0][0]).toMatchObject({ role: "gm", prose: "Fog rolls in." });
+    expect(onMessage.mock.calls[0][1].id).toBe("s");
+  });
+
+  it("does not generate character portraits when automatic portrait generation is disabled", async () => {
+    const { read, update } = fixture();
+    const mara = { id: "mara", name: "Mara Vale", knownFacts: [], ignorantOf: [] };
+    update((session) => ({ ...session, characterFacts: [mara] }));
+    io.extractCharacterFacts.mockResolvedValue([mara]);
+    await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn(), autoCharacterPortraits: false });
+    expect(io.generateReferencePortrait).not.toHaveBeenCalled();
+  });
 });
 
 describe("chapter confirmation", () => {
@@ -155,6 +173,22 @@ describe("scene paintings", () => {
     await expect(paintScene({ ...settings, ...opening, read, update })).rejects.toThrow("Paid tier required");
     expect(read().activeMessages[0].sceneImageId).toBe("previous");
     expect(io.saveSceneImage).not.toHaveBeenCalled();
+  });
+
+  it("paints a scene without generating missing character portraits when automatic portraits are disabled", async () => {
+    const { read, update } = fixture();
+    const mara = { id: "mara", name: "Mara Vale", knownFacts: [], ignorantOf: [] };
+    const message = {
+      id: "gm", role: "gm" as const, turnNumber: 1, rawText: "raw", createdAt: "",
+      prose: "Mara Vale waits on the pier.",
+    };
+    update((session) => ({ ...session, characterFacts: [mara], activeMessages: [message] }));
+    io.directSceneImagePrompt.mockResolvedValue({ ledger: "", primaryPrompt: "Mara Vale on the pier", negativeTags: "" });
+    io.generateSceneImage.mockResolvedValue("data:image/png;base64,Ag==");
+    await paintScene({ ...settings, session: read(), message, read, update, autoCharacterPortraits: false });
+    expect(io.generateReferencePortrait).not.toHaveBeenCalled();
+    expect(io.generateSceneImage).toHaveBeenCalledWith(expect.objectContaining({ referenceImages: [] }));
+    expect(read().activeMessages[0].sceneImageId).toEqual(expect.any(String));
   });
 });
 

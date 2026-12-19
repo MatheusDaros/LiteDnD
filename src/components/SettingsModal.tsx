@@ -1,6 +1,6 @@
 "use client";
 
-import { Brain, Cpu, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, RefreshCw, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, Type, Volume2, X, type LucideIcon } from "lucide-react";
+import { Brain, Cpu, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, RefreshCw, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, Type, UserRound, Volume2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { validateApiKey } from "@/lib/geminiClient";
 import { resolveSavedApiKey } from "@/lib/apiKeyDraft";
@@ -27,6 +27,30 @@ function ThinkingSelect({ label, value, onChange }: {
       <select className="field w-full min-w-0 px-2.5! py-2! text-sm" value={value} onChange={(event) => onChange(event.target.value as ThinkingPreference)}>
         {thinkingOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
+    </label>
+  );
+}
+
+function GenerationToggle({ label, description, checked, recommended, icon: Icon, onChange }: {
+  label: string;
+  description: string;
+  checked: boolean;
+  recommended?: boolean;
+  icon: LucideIcon;
+  onChange: (enabled: boolean) => void;
+}) {
+  return (
+    <label className="journal-card grid cursor-pointer content-start gap-1.5 px-3! py-2.5! text-sm transition hover:border-stone-600">
+      <span className="flex items-center justify-between gap-3">
+        <span className="flex min-w-0 items-center gap-2 font-semibold text-stone-100">
+          <Icon size={15} className="accent shrink-0" aria-hidden="true" />
+          <span className="min-w-0">{label}</span>
+          {recommended && <span className="shrink-0 rounded-full border border-amber-300/30 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-amber-200">Recommended</span>}
+        </span>
+        <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)}
+          className="size-4 shrink-0 accent-amber-300" aria-label={label} />
+      </span>
+      <span className="text-xs leading-relaxed text-stone-500">{description}</span>
     </label>
   );
 }
@@ -130,7 +154,7 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
     }
     const nextKey = resolveSavedApiKey(key, apiKey, keyEdited);
     if (nextKey && validatedKey !== nextKey && !await testKey(nextKey)) return;
-    const nextUi = { storyFontScale: Math.min(125, Math.max(85, Math.round(draftUi.storyFontScale))) };
+    const nextUi = { ...draftUi, storyFontScale: Math.min(125, Math.max(85, Math.round(draftUi.storyFontScale))) };
     try {
       onSave(nextKey, next, nextUi);
     } catch {
@@ -208,9 +232,25 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
               <input type="range" min={85} max={125} step={5} value={draftUi.storyFontScale} aria-label="Story text size"
                 className="playback-range w-full"
                 style={{ "--progress": `${((draftUi.storyFontScale - 85) / 40) * 100}%` } as CSSProperties}
-                onChange={(event) => setDraftUi({ storyFontScale: Number(event.target.value) })} />
+                onChange={(event) => setDraftUi((current) => ({ ...current, storyFontScale: Number(event.target.value) }))} />
               <span className="flex justify-between text-[11px] text-stone-500" aria-hidden="true"><span>Compact</span><span>Comfortable</span><span>Large</span></span>
             </label>
+          </section>
+
+          <section aria-label="Automatic generation" className="border-t border-stone-800 pt-4">
+            <h3 className="font-serif text-xl leading-tight">Automatic generation</h3>
+            <p className="mb-3 mt-1 text-xs leading-relaxed text-stone-400">Control paid media generation during story turns. Manual generation buttons remain available when a toggle is off.</p>
+            <div className="grid gap-2">
+              <GenerationToggle label="Character portraits" description="Generate reference portraits for the player and appearing characters so scenes preserve faces and wardrobe." icon={UserRound}
+                checked={draftUi.autoCharacterPortraits} recommended
+                onChange={(enabled) => setDraftUi((current) => ({ ...current, autoCharacterPortraits: enabled }))} />
+              <GenerationToggle label="Scene artwork" description="Paint scene transitions automatically using available character references and prior campaign art." icon={ImageIcon}
+                checked={draftUi.autoSceneImages}
+                onChange={(enabled) => setDraftUi((current) => ({ ...current, autoSceneImages: enabled }))} />
+              <GenerationToggle label="Narration voice" description="Generate spoken narration after each game-master turn." icon={Volume2}
+                checked={draftUi.autoNarrationSpeech}
+                onChange={(enabled) => setDraftUi((current) => ({ ...current, autoNarrationSpeech: enabled }))} />
+            </div>
           </section>
 
           {modelGroups.map(({ title, description, fields }) => (

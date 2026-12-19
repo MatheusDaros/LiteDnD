@@ -600,14 +600,15 @@ export default function GameView() {
     });
   }
 
-  function listen(message: ChatMessage) {
-    if (!session) return;
+  function listen(message: ChatMessage, source: GameSession | null = session) {
+    const voiceSession = source ?? session;
+    if (!voiceSession) return;
     if (!settings.apiKey) {
       setShowSettings(true);
       return;
     }
-    const player = session.characterFacts.find(({ isPlayer }) => isPlayer);
-    const savedGender = session.playerProperties?.gender;
+    const player = voiceSession.characterFacts.find(({ isPlayer }) => isPlayer);
+    const savedGender = voiceSession.playerProperties?.gender;
     const playerGender = savedGender === "Male" || savedGender === "Female" || savedGender === "None" ? savedGender : undefined;
     narrationSpeech.toggle({
       message,
@@ -616,8 +617,8 @@ export default function GameView() {
       mechanicsThinking: settings.models.mechanicsThinking,
       ttsModel: settings.models.ttsModel,
       narratorVoice: settings.models.narratorVoice,
-      characterNames: session.characterFacts.map(({ name }) => name),
-      playerName: session.playerProperties?.name || player?.name,
+      characterNames: voiceSession.characterFacts.map(({ name }) => name),
+      playerName: voiceSession.playerProperties?.name || player?.name,
       playerGender,
     });
   }
@@ -700,6 +701,7 @@ export default function GameView() {
     try {
       await paintScene({
         session: context, message, apiKey: settings.apiKey, models: settings.models,
+        autoCharacterPortraits: settings.ui.autoCharacterPortraits,
         read: () => read(context.id), update: update(context.id),
       });
     } catch {
@@ -768,14 +770,18 @@ export default function GameView() {
     try {
       const scene = await runTurn({
         session: target, input: action, opening, apiKey: settings.apiKey, models: settings.models,
+        autoCharacterPortraits: settings.ui.autoCharacterPortraits,
         read: () => read(target.id), update: update(target.id),
         onProse: (prose) => {
           const current = streamStore.read();
           if (current) streamStore.write({ ...current, prose });
         },
         onFactsError: () => showError("Character facts could not be refreshed. Your story was saved."),
+        onMessage: (message, narratedSession) => {
+          if (settings.ui.autoNarrationSpeech) listen(message, narratedSession);
+        },
       });
-      if (scene) void paint(scene.session, scene.message);
+      if (scene && settings.ui.autoSceneImages) void paint(scene.session, scene.message);
     } catch {
       const recorded = read(target.id)?.turnCount !== target.turnCount;
       if (!recorded && !localRequest) setInput(action);

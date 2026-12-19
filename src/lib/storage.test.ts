@@ -168,15 +168,18 @@ describe("browser storage", () => {
     expect(loadSessions()).toEqual([]);
   });
 
-  it("round-trips story text size and clamps it to the supported range", () => {
+  it("round-trips interface settings, clamps text size, and defaults legacy generation toggles", () => {
     expect(loadUiConfig()).toEqual(DEFAULT_UI_CONFIG);
-    saveUiConfig({ storyFontScale: 90 });
-    expect(loadUiConfig()).toEqual({ storyFontScale: 90 });
-    saveUiConfig({ storyFontScale: 180 });
-    expect(loadUiConfig()).toEqual({ storyFontScale: 125 });
+    const compact = { ...DEFAULT_UI_CONFIG, storyFontScale: 90, autoSceneImages: false, autoNarrationSpeech: true };
+    saveUiConfig(compact);
+    expect(loadUiConfig()).toEqual(compact);
+    saveUiConfig({ ...DEFAULT_UI_CONFIG, storyFontScale: 180, autoCharacterPortraits: false });
+    expect(loadUiConfig()).toEqual({ ...DEFAULT_UI_CONFIG, storyFontScale: 125, autoCharacterPortraits: false });
     items.set("litednd:ui", '{"storyFontScale":70}');
-    expect(loadUiConfig()).toEqual({ storyFontScale: 85 });
+    expect(loadUiConfig()).toEqual({ ...DEFAULT_UI_CONFIG, storyFontScale: 85 });
     items.set("litednd:ui", '{"storyFontScale":"small"}');
+    expect(() => loadUiConfig()).toThrow("Invalid saved interface configuration");
+    items.set("litednd:ui", '{"storyFontScale":100,"autoSceneImages":"yes"}');
     expect(() => loadUiConfig()).toThrow("Invalid saved interface configuration");
   });
 
@@ -283,7 +286,7 @@ it("does not access browser storage or retain images on the server", async () =>
 
   saveApiKey("fixture-not-a-real-key");
   saveModelConfig({ ...DEFAULT_MODEL_CONFIG, narrationModel: "alternate-model" });
-  saveUiConfig({ storyFontScale: 90 });
+  saveUiConfig({ ...DEFAULT_UI_CONFIG, storyFontScale: 90 });
   saveSessions([session]);
   saveActiveSessionId(session.id);
   await saveSceneImage("scene", "data:image/png;base64,AA==");

@@ -300,6 +300,7 @@ function campaignMutationBusy(): boolean {
 export default function GameView() {
   const campaigns = useSyncExternalStore(campaignStore.subscribe, campaignStore.read, readServerCampaigns);
   const [settings, setSettings] = useState(readSettings);
+  const settingsRef = useRef(settings);
   const [showSettings, setShowSettings] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(true);
@@ -333,6 +334,10 @@ export default function GameView() {
   const illustrated = session?.activeMessages.some(({ sceneImageId }) => Boolean(sceneImageId));
   const activeStream = stream?.id === session?.id && stream?.previousTurn === session?.turnCount ? stream : null;
   const activeMusicStatus = session && musicStatus?.sessionId === session.id ? musicStatus : null;
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
 
   useEffect(() => {
     const element = thread.current;
@@ -600,14 +605,15 @@ export default function GameView() {
     });
   }
 
-  function listen(message: ChatMessage) {
-    if (!session) return;
+  function listen(message: ChatMessage, source: GameSession | null = session) {
+    const voiceSession = source ?? session;
+    if (!voiceSession) return;
     if (!settings.apiKey) {
       setShowSettings(true);
       return;
     }
-    const player = session.characterFacts.find(({ isPlayer }) => isPlayer);
-    const savedGender = session.playerProperties?.gender;
+    const player = voiceSession.characterFacts.find(({ isPlayer }) => isPlayer);
+    const savedGender = voiceSession.playerProperties?.gender;
     const playerGender = savedGender === "Male" || savedGender === "Female" || savedGender === "None" ? savedGender : undefined;
     narrationSpeech.toggle({
       message,
@@ -616,8 +622,8 @@ export default function GameView() {
       mechanicsThinking: settings.models.mechanicsThinking,
       ttsModel: settings.models.ttsModel,
       narratorVoice: settings.models.narratorVoice,
-      characterNames: session.characterFacts.map(({ name }) => name),
-      playerName: session.playerProperties?.name || player?.name,
+      characterNames: voiceSession.characterFacts.map(({ name }) => name),
+      playerName: voiceSession.playerProperties?.name || player?.name,
       playerGender,
     });
   }
@@ -692,7 +698,7 @@ export default function GameView() {
     });
   }
 
-  async function paint(context: GameSession, message: ChatMessage) {
+  async function paint(context: GameSession, message: ChatMessage, automatic = false) {
     if (!settings.apiKey || sharedOperationState.paintClaims.current.has(message.id)) return;
     sharedOperationState.paintClaims.current.add(message.id);
     setPainting((state) => ({ ...state, [message.id]: "pending" }));
@@ -700,6 +706,8 @@ export default function GameView() {
     try {
       await paintScene({
         session: context, message, apiKey: settings.apiKey, models: settings.models,
+        autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
+        autoSceneImages: automatic ? () => settingsRef.current.ui.autoSceneImages : true,
         read: () => read(context.id), update: update(context.id),
       });
     } catch {
@@ -768,14 +776,18 @@ export default function GameView() {
     try {
       const scene = await runTurn({
         session: target, input: action, opening, apiKey: settings.apiKey, models: settings.models,
+        autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
         read: () => read(target.id), update: update(target.id),
         onProse: (prose) => {
           const current = streamStore.read();
           if (current) streamStore.write({ ...current, prose });
         },
         onFactsError: () => showError("Character facts could not be refreshed. Your story was saved."),
+        onMessage: (message, narratedSession) => {
+          if (settingsRef.current.ui.autoNarrationSpeech) listen(message, narratedSession);
+        },
       });
-      if (scene) void paint(scene.session, scene.message);
+      if (scene && settingsRef.current.ui.autoSceneImages) void paint(scene.session, scene.message, true);
     } catch {
       const recorded = read(target.id)?.turnCount !== target.turnCount;
       if (!recorded && !localRequest) setInput(action);

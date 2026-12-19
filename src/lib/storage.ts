@@ -105,6 +105,8 @@ function clampStoryFontScale(value: number): number {
   return Math.min(125, Math.max(85, Math.round(value)));
 }
 
+const uiToggleKeys = ["autoCharacterPortraits", "autoSceneImages", "autoNarrationSpeech"] as const;
+
 export function loadUiConfig(): UiConfig {
   const raw = read(keys.ui);
   if (raw === null) return { ...DEFAULT_UI_CONFIG };
@@ -116,11 +118,23 @@ export function loadUiConfig(): UiConfig {
   if (typeof scale !== "number" || !Number.isFinite(scale)) {
     throw new Error("Invalid saved interface configuration");
   }
-  return { storyFontScale: clampStoryFontScale(scale) };
+  const config = { ...DEFAULT_UI_CONFIG, storyFontScale: clampStoryFontScale(scale) };
+  for (const key of uiToggleKeys) {
+    if (!Object.hasOwn(value, key)) continue;
+    const enabled: unknown = (value as Record<string, unknown>)[key];
+    if (typeof enabled !== "boolean") throw new Error("Invalid saved interface configuration");
+    config[key] = enabled;
+  }
+  return config;
 }
 
 export function saveUiConfig(config: UiConfig | null): void {
-  write(keys.ui, config === null ? null : JSON.stringify({ storyFontScale: clampStoryFontScale(config.storyFontScale) }));
+  write(keys.ui, config === null ? null : JSON.stringify({
+    storyFontScale: clampStoryFontScale(config.storyFontScale),
+    autoCharacterPortraits: config.autoCharacterPortraits,
+    autoSceneImages: config.autoSceneImages,
+    autoNarrationSpeech: config.autoNarrationSpeech,
+  }));
 }
 
 export function loadSessions(): GameSession[] {

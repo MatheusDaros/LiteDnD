@@ -28,10 +28,16 @@ export const DEFAULT_MODEL_CONFIG: Readonly<ModelConfig> = {
 
 export interface UiConfig {
   storyFontScale: number;
+  autoCharacterPortraits: boolean;
+  autoSceneImages: boolean;
+  autoNarrationSpeech: boolean;
 }
 
 export const DEFAULT_UI_CONFIG: Readonly<UiConfig> = {
   storyFontScale: 100,
+  autoCharacterPortraits: true,
+  autoSceneImages: true,
+  autoNarrationSpeech: false,
 };
 
 export interface ModelOption {

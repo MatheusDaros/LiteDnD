@@ -16,9 +16,14 @@ import { deleteSceneImages, loadSceneImage, saveSceneImage } from "../lib/storag
 import type { CharacterFacts, ChatMessage, GameSession, ModelConfig, PendingCompression } from "../lib/types";
 
 type Settings = { apiKey: string; models: ModelConfig };
+type GenerationToggle = boolean | (() => boolean);
 export type SessionUpdate = (transform: (current: GameSession) => GameSession | null) => GameSession | null;
 type SessionAccess = { read: () => GameSession | null; update: SessionUpdate };
 type Scene = { session: GameSession; message: ChatMessage };
+
+function generationEnabled(value: GenerationToggle | undefined): boolean {
+  return typeof value === "function" ? value() : value !== false;
+}
 
 export const oocCompression = /^\s*(\(\s*ooc|\[ooc|\/compress|\/end-?chapter)/i;
 
@@ -27,7 +32,7 @@ export function compressionProposal(session: GameSession, reason: string): Pendi
 }
 
 export async function runTurn({
-  session, input, opening, apiKey, models, read, update, onProse, onFactsError,
+  session, input, opening, apiKey, models, read, update, onProse, onFactsError, onMessage, autoCharacterPortraits = true,
 }: Settings & {
   session: GameSession;
   input: string;
@@ -36,6 +41,8 @@ export async function runTurn({
   update: SessionUpdate;
   onProse: (text: string) => void;
   onFactsError: () => void;
+  onMessage?: (message: ChatMessage, session: GameSession) => void;
+  autoCharacterPortraits?: GenerationToggle;
 }): Promise<Scene | null> {
   if (session.pendingCompression) return null;
   if (!opening && oocCompression.test(input)) {
@@ -107,13 +114,16 @@ export async function runTurn({
     pendingCompression: reason ? compressionProposal(current, reason) : current.pendingCompression,
   }));
   if (next) {
-    const match = createCharacterMatcher(next.characterFacts);
-    const mentioned = new Set(match(message.prose).flatMap(({ characterId }) => characterId ? [characterId] : []));
-    for (const character of next.characterFacts) {
-      if (character.referenceImageId || (!character.isPlayer && !mentioned.has(character.id))) continue;
-      void ensureCharacterPortrait(next.id, character, message.prose, { read, update, apiKey, models }, {
-        world: next.worldPrompt, physicalProperties: next.playerProperties,
-      }).catch(() => false);
+    onMessage?.(message, next);
+    if (generationEnabled(autoCharacterPortraits)) {
+      const match = createCharacterMatcher(next.characterFacts);
+      const mentioned = new Set(match(message.prose).flatMap(({ characterId }) => characterId ? [characterId] : []));
+      for (const character of next.characterFacts) {
+        if (character.referenceImageId || (!character.isPlayer && !mentioned.has(character.id))) continue;
+        void ensureCharacterPortrait(next.id, character, message.prose, { read, update, apiKey, models }, {
+          world: next.worldPrompt, physicalProperties: next.playerProperties,
+        }).catch(() => false);
+      }
     }
   }
   return sceneChanged && next ? { session: next, message } : null;
@@ -221,25 +231,27 @@ export function ensureCharacterPortrait(sessionId: string, character: CharacterF
 }
 
 export async function paintScene({
-  session, message, read, update, apiKey, models,
-}: Settings & Scene & SessionAccess): Promise<void> {
+  session, message, read, update, apiKey, models, autoCharacterPortraits = true, autoSceneImages = true,
+}: Settings & Scene & SessionAccess & { autoCharacterPortraits?: GenerationToggle; autoSceneImages?: GenerationToggle }): Promise<void> {
   const sameTurn = (entry: ChatMessage) => entry.id === message.id && entry.prose === message.prose;
   const hasTarget = () => read()?.activeMessages.some(sameTurn);
-  if (!hasTarget()) return;
+  if (!hasTarget() || !generationEnabled(autoSceneImages)) return;
 
   const direction = await directSceneImagePrompt({
     apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session, latestProse: message.prose,
   });
   const latest = read();
-  if (!latest || !hasTarget()) return;
+  if (!latest || !hasTarget() || !generationEnabled(autoSceneImages)) return;
   const match = createCharacterMatcher(latest.characterFacts);
   const mentioned = new Set(match(message.prose + "\n" + direction.primaryPrompt).flatMap(({ characterId }) => characterId ? [characterId] : []));
   const npcs = latest.characterFacts.filter(({ isPlayer, id }) => !isPlayer && mentioned.has(id));
-  await Promise.allSettled(npcs.filter(({ referenceImageId }) => !referenceImageId).map((character) =>
-    ensureCharacterPortrait(latest.id, character, message.prose, { read, update, apiKey, models }, {
-      world: latest.worldPrompt, physicalProperties: latest.playerProperties,
-    }),
-  ));
+  if (generationEnabled(autoCharacterPortraits)) {
+    await Promise.allSettled(npcs.filter(({ referenceImageId }) => !referenceImageId).map((character) =>
+      ensureCharacterPortrait(latest.id, character, message.prose, { read, update, apiKey, models }, {
+        world: latest.worldPrompt, physicalProperties: latest.playerProperties,
+      }),
+    ));
+  }
   const ready = read();
   if (!ready || !hasTarget()) return;
   const matching = [
@@ -273,7 +285,7 @@ export async function paintScene({
     ] : []),
     ...labels,
   ].join("\n");
-  if (!hasTarget()) return;
+  if (!hasTarget() || !generationEnabled(autoSceneImages)) return;
   const dataUrl = await generateSceneImage({
     apiKey, model: models.imageModel, primaryPrompt,
     referenceImages,

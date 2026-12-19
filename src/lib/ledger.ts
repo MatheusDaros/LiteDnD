@@ -30,9 +30,9 @@ export interface CharacterLedgerPatch {
   clearLocation?: boolean;
   /** Ordered locations occupied or passed through during this turn when movement is relevant to validating memories. */
   pathLocationIds?: string[];
-  /** Turn-local perceptual overlap with any player-centered scene; use partial for brief participation and none only when overlap was impossible. */
+  /** Turn-local proximity/opportunity overlap with any player-centered scene; use partial for brief participation and none only when overlap was impossible. */
   playerSceneOverlap?: PlayerSceneOverlap;
-  /** Turn-local perceptual overlap specifically with the scene where the turn ends. */
+  /** Turn-local proximity/opportunity overlap specifically with the scene where the turn ends. */
   finalSceneOverlap?: PlayerSceneOverlap;
   presence?: PresencePatch;
 }
@@ -240,7 +240,7 @@ function witnessConflicts(
   if (!playerParticipant && eventIncludesPlayer && directPerception) {
     const overlap = overlapWithPlayerScene(initial, final, playerSceneOverlap, explicitPath, eventLocationId);
     if (overlap === "none") return true;
-    if (overlap === "partial" || overlap === "throughout") return false;
+    if (playerSceneStable && (overlap === "partial" || overlap === "throughout")) return false;
   }
   const possibleLocations = new Set([initialEstablished, finalEstablished, ...explicitPath].filter((value): value is string => Boolean(value)));
   return possibleLocations.size > 0 && !possibleLocations.has(eventLocationId);
@@ -260,6 +260,7 @@ export function applyLedgerPatch(
   const pendingKnowledge: Array<{
     target: CharacterFacts;
     index: number;
+    playerSceneOverlap?: PlayerSceneOverlap;
     additions: KnowledgePatch[];
     ignoranceRemovals: KnowledgePatch[];
   }> = [];
@@ -383,6 +384,7 @@ export function applyLedgerPatch(
     pendingKnowledge.push({
       target,
       index,
+      playerSceneOverlap: characterPatch.playerSceneOverlap,
       additions: characterPatch.addKnownFacts ?? [],
       ignoranceRemovals: characterPatch.removeIgnorantOf ?? [],
     });
@@ -686,7 +688,7 @@ export function applyLedgerPatch(
   }
 
   const initialById = new Map(initialCharacterFacts.map((character) => [character.id, character]));
-  const knowledgeSourceAccessible = (target: CharacterFacts, knowledge: KnowledgePatch): string | null => {
+  const knowledgeSourceAccessible = (target: CharacterFacts, knowledge: KnowledgePatch, playerSceneOverlap: PlayerSceneOverlap | undefined): string | null => {
     const text = clean(knowledge.text);
     if (!text) return "Knowledge text cannot be blank.";
     const sourceEntryId = clean(knowledge.sourceEntryId);
@@ -700,6 +702,7 @@ export function applyLedgerPatch(
       }
       return null;
     }
+    if (playerSceneOverlap === "none") return "Unsourced knowledge requires player-scene overlap; cite an accessible journal memory.";
     const initial = initialById.get(target.id);
     if (target.isPlayer || initial?.presentInScene === true || target.presentInScene === true) return null;
     return "Unsourced knowledge requires the character to be plausibly present; cite an accessible journal memory.";
@@ -708,7 +711,7 @@ export function applyLedgerPatch(
   for (const pending of pendingKnowledge) {
     const additions: string[] = [];
     for (const knowledge of pending.additions) {
-      const invalid = knowledgeSourceAccessible(pending.target, knowledge);
+      const invalid = knowledgeSourceAccessible(pending.target, knowledge, pending.playerSceneOverlap);
       if (invalid) {
         rejectionsPush(rejected, "characters", pending.index, invalid);
         continue;
@@ -719,7 +722,7 @@ export function applyLedgerPatch(
 
     const ignoranceRemovals: string[] = [];
     for (const knowledge of pending.ignoranceRemovals) {
-      const invalid = knowledgeSourceAccessible(pending.target, knowledge);
+      const invalid = knowledgeSourceAccessible(pending.target, knowledge, pending.playerSceneOverlap);
       if (invalid) {
         rejectionsPush(rejected, "characters", pending.index, invalid);
         continue;

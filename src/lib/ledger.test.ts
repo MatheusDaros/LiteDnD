@@ -70,6 +70,21 @@ describe("ledger knowledge transitions", () => {
     expect(result.rejected.length).toBeGreaterThan(0);
   });
 
+
+
+  it("rejects unsourced knowledge when extraction says the character had no scene overlap", () => {
+    const presentMara = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: true, locationId: "loc_tavern" } : character);
+    const result = apply({
+      characters: [{
+        id: "mara", playerSceneOverlap: "none", finalSceneOverlap: "none",
+        addKnownFacts: [{ text: "Mara knows the whispered password." }],
+      }],
+    }, presentMara);
+    const mara = result.characterFacts.find(({ id }) => id === "mara");
+    expect(mara?.knownFacts).not.toContain("Mara knows the whispered password.");
+    expect(result.rejected.some(({ reason }) => reason.includes("Unsourced knowledge"))).toBe(true);
+  });
+
   it("allows sourced knowledge when the accepted memory is accessible to the learner", () => {
     const result = apply({
       playerLocationId: "loc_market",
@@ -398,6 +413,22 @@ describe("journal provenance and validation", () => {
 
 
 
+
+
+  it("rejects exact destination dialogue for a witness whose overlap was only at the origin", () => {
+    const presentMara = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: true, locationId: "loc_tavern" } : character);
+    const result = apply({
+      locations: [{ id: "loc_dock", label: "Dock" }],
+      playerLocationId: "loc_dock",
+      characters: [{ id: "mara", locationId: "loc_tavern", presence: "absent", playerSceneOverlap: "partial", finalSceneOverlap: "none" }],
+      journal: [{
+        id: "j_destination_secret", kind: "secret", text: "Rook whispers the password after reaching the dock.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationId: "loc_dock", locationResolution: "exact", importance: 4,
+      }],
+    }, presentMara);
+    expect(result.ledger.journal.some(({ id }) => id === "j_destination_secret")).toBe(false);
+  });
+
   it("accepts exact player-scene dialogue heard from an adjacent distinct location", () => {
     const adjacent = [
       ...characters(),
@@ -526,7 +557,7 @@ describe("journal provenance and validation", () => {
   it("does not let an unaware actor source knowledge from a memory they only participated in", () => {
     const result = apply({
       characters: [{
-        id: "mara", playerSceneOverlap: "none", finalSceneOverlap: "none",
+        id: "mara", playerSceneOverlap: "partial", finalSceneOverlap: "partial",
         addKnownFacts: [{ text: "Mara knows why the lantern fell.", sourceEntryId: "j_blindfolded_source" }],
       }],
       journal: [{
@@ -557,7 +588,7 @@ describe("journal provenance and validation", () => {
   it("does not reject an actor merely because they cannot perceive the scene", () => {
     const blindfolded = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: false, locationId: "loc_tavern" } : character);
     const result = apply({
-      characters: [{ id: "mara", playerSceneOverlap: "none", finalSceneOverlap: "none" }],
+      characters: [{ id: "mara", playerSceneOverlap: "partial", finalSceneOverlap: "partial" }],
       journal: [{
         id: "j_blindfolded_action", kind: "event", text: "Blindfolded Mara knocks over the tavern lantern.", provenance: "observed",
         actorIds: ["mara"], witnessIds: ["pc"], locationResolution: "final-scene", importance: 3,

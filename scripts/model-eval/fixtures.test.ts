@@ -124,6 +124,7 @@ describe("model evaluation fixtures", () => {
 
     const finalSceneDock = { ...dock, locationResolution: "final-scene" as const, locationId: undefined };
     expect(travel.validate({ patch: { ...patch, journal: [warning, finalSceneDock] }, applied: null, rejected: [] })).toEqual([]);
+    expect(travel.validate({ patch: { ...patch, playerLocationId: "  loc_dock  ", journal: [warning, finalSceneDock] }, applied: null, rejected: [] })).toEqual([]);
 
     const noncanonical = {
       locations: [{ id: "loc_custom_pier", label: "Hidden Dock" }],

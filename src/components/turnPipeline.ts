@@ -97,8 +97,6 @@ function completeAssetCharacterPatches(patch: CampaignLedgerPatch, assetCharacte
       return {
         ...characterPatch,
         name: characterPatch.name ?? asset.name,
-        role: characterPatch.role ?? asset.role,
-        visualAnchor: characterPatch.clearVisualAnchor ? characterPatch.visualAnchor : characterPatch.visualAnchor ?? asset.visualAnchor,
       };
     }),
   };

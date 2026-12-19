@@ -251,7 +251,9 @@ describe("turn edit memory rewriting", () => {
       ...settings, read, update, messageId: "gm",
       replacement: { prose: "Mara steps from the fog", rawText: "Mara steps from the fog", vectors: [] },
     });
-    expect(read().characterFacts.find(({ id }) => id === "mara")).toMatchObject({ name: "Mara", role: "smuggler", visualAnchor: "green scarf", referenceImageId: "mara-portrait" });
+    expect(read().characterFacts.find(({ id }) => id === "mara")).toMatchObject({ name: "Mara", referenceImageId: "mara-portrait" });
+    expect(read().characterFacts.find(({ id }) => id === "mara")?.role).toBeUndefined();
+    expect(read().characterFacts.find(({ id }) => id === "mara")?.visualAnchor).toBeUndefined();
     expect(io.deleteSceneImages).not.toHaveBeenCalledWith(["mara-portrait"]);
   });
 

@@ -81,6 +81,15 @@ describe("parseDialogue", () => {
     expect(parseDialogue('<speech speaker="Narrator">“He repeats <speech speaker="Mr. Sato">"Run now!" before running.”', match)).toEqual([
       { kind: "dialogue", quote: 'He repeats "Run now!" before running.', speakerId: undefined, speaker: "Narrator" },
     ]);
+    expect(parseDialogue('<speech speaker="Mr. Sato">"He repeats <speech speaker="Mr. Sato">"Run now!" before running."', match)).toEqual([
+      { kind: "dialogue", quote: 'He repeats "Run now!" before running.', speakerId: "sato", speaker: "Mr. Sato" },
+    ]);
+  });
+
+  it("keeps measurement marks inside tagged dialogue", () => {
+    expect(parseDialogue('<speech speaker="Mr. Sato">"He is 6\'2" tall."', match)).toEqual([
+      { kind: "dialogue", quote: "He is 6'2\" tall.", speakerId: "sato", speaker: "Mr. Sato" },
+    ]);
   });
 
   it("does not attribute relational speaker descriptions to the named character", () => {

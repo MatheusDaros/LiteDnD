@@ -92,40 +92,72 @@ type QuoteMatch = {
 };
 
 function taggedQuoteMatches(paragraph: string, blanked: string, tags: SpeechTag[]): { quotes: QuoteMatch[]; masked: string; ranges: { start: number; end: number }[] } {
-  const quotes: QuoteMatch[] = [];
-  const ranges: { start: number; end: number }[] = [];
-  const claimed = new Set<number>();
-  let masked = blanked;
+  type Anchor = { start: number; opener: string; closer: string; tag: SpeechTag };
+  const anchors = new Map<number, Anchor>();
   for (const tag of [...tags].reverse()) {
     let start = tag.end;
     while (start < blanked.length && /\s/u.test(blanked[start])) start += 1;
     const opener = blanked[start];
-    if ((opener !== '"' && opener !== "“") || claimed.has(start)) continue;
-    const closer = opener === '"' ? '"' : "”";
-    const close = blanked.indexOf(closer, start + 1);
-    if (close === -1 || close - start - 1 > 1200) continue;
-    claimed.add(start);
-    const text = stripDialogueMarkup(paragraph.slice(start + 1, close)).trim();
+    if ((opener !== '"' && opener !== "“") || anchors.has(start)) continue;
+    anchors.set(start, { start, opener, closer: opener === '"' ? '"' : "”", tag });
+  }
+
+  const completed: (QuoteMatch & { opener: string; closer: string })[] = [];
+  const open: Anchor[] = [];
+  const complete = (anchor: Anchor, close: number) => {
+    if (close - anchor.start - 1 > 1200) return;
     const end = close + 1;
-    quotes.push({
-      start, end, text, tagged: true,
-      speaker: tag.attributes.speaker || undefined,
-      emotion: tag.attributes.emotion || undefined,
-      tone: tag.attributes.tone || undefined,
+    completed.push({
+      start: anchor.start, end,
+      text: stripDialogueMarkup(paragraph.slice(anchor.start + 1, close)).trim(),
+      tagged: true,
+      speaker: anchor.tag.attributes.speaker || undefined,
+      emotion: anchor.tag.attributes.emotion || undefined,
+      tone: anchor.tag.attributes.tone || undefined,
+      opener: anchor.opener, closer: anchor.closer,
     });
-    ranges.push({ start, end });
-    masked = masked.slice(0, start) + " ".repeat(end - start) + masked.slice(end);
+  };
+
+  for (let index = 0; index < blanked.length; index += 1) {
+    const anchor = anchors.get(index);
+    if (anchor) {
+      open.push(anchor);
+      continue;
+    }
+    const character = blanked[index];
+    if (character !== '"' && character !== "”") continue;
+    if (character === '"' && /\p{N}/u.test(blanked[index - 1] ?? "")) continue;
+    const matchIndex = open.findLastIndex(({ closer }) => closer === character);
+    if (matchIndex === -1) continue;
+    const [matched] = open.splice(matchIndex, 1);
+    complete(matched, index);
   }
-  const merged: { start: number; end: number }[] = [];
-  for (const range of ranges.sort((a, b) => a.start - b.start)) {
-    const last = merged.at(-1);
-    if (last && range.start <= last.end) last.end = Math.max(last.end, range.end);
-    else merged.push({ ...range });
+
+  for (const anchor of open) {
+    let close = -1;
+    for (let index = blanked.length - 1; index > anchor.start; index -= 1) {
+      if (blanked[index] === anchor.closer) {
+        close = index;
+        break;
+      }
+    }
+    if (close !== -1) complete(anchor, close);
   }
-  const outermost = quotes.filter((quote) => !quotes.some((other) => other !== quote
+
+  const ranges: { start: number; end: number }[] = [];
+  for (const quote of completed.sort((a, b) => a.start - b.start)) {
+    const last = ranges.at(-1);
+    if (last && quote.start <= last.end) last.end = Math.max(last.end, quote.end);
+    else ranges.push({ start: quote.start, end: quote.end });
+  }
+  let masked = blanked;
+  for (const range of ranges) {
+    masked = masked.slice(0, range.start) + " ".repeat(range.end - range.start) + masked.slice(range.end);
+  }
+  const outermost = completed.filter((quote) => !completed.some((other) => other !== quote
     && other.start <= quote.start && other.end >= quote.end
     && (other.start !== quote.start || other.end !== quote.end)));
-  return { quotes: outermost, masked, ranges: merged };
+  return { quotes: outermost, masked, ranges };
 }
 
 export function parseDialogue(paragraph: string, match: Matcher): DialoguePiece[] {

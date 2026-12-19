@@ -171,7 +171,9 @@ function witnessConflicts(
   locationId: string | undefined,
   initialPlayerLocationId: string | undefined,
   finalPlayerLocationId: string | undefined,
+  provenance: LedgerProvenance,
 ): boolean {
+  if ((initial ?? final)?.isPlayer && provenance !== "world") return false;
   const locations = new Set([
     establishedLocation(initial, initialPlayerLocationId),
     establishedLocation(final, finalPlayerLocationId),
@@ -403,15 +405,26 @@ export function applyLedgerPatch(
         reject("Inventory move requires a destination.");
         continue;
       }
+      if (operation.state !== undefined && operation.clearState) {
+        reject("Inventory state cannot be set and cleared together.");
+        continue;
+      }
+      if (operation.state !== undefined && !clean(operation.state)) {
+        reject("Inventory state cannot be blank; clear it explicitly instead.");
+        continue;
+      }
       const quantity = operation.quantity ?? item.quantity;
       if (quantity > item.quantity) {
         reject("Cannot move more items than the stack holds.");
         continue;
       }
       if (sameHolder(item.holder, targetHolder)) continue;
-      const targetStack = ledger.inventory.find((entry) => entry.id !== item.id && sameStack(entry, item.name, item.state, targetHolder));
+      const movedState = operation.clearState ? undefined : operation.state !== undefined ? clean(operation.state) : item.state;
+      const targetStack = ledger.inventory.find((entry) => entry.id !== item.id && sameStack(entry, item.name, movedState, targetHolder));
       if (quantity === item.quantity && !targetStack) {
         item.holder = targetHolder;
+        if (operation.clearState) delete item.state;
+        else if (operation.state !== undefined) item.state = clean(operation.state);
         item.updatedTurn = turnNumber;
       } else {
         item.quantity -= quantity;
@@ -420,14 +433,17 @@ export function applyLedgerPatch(
           targetStack.quantity += quantity;
           targetStack.updatedTurn = turnNumber;
         } else {
-          ledger.inventory.push({
+          const moved = {
             ...item,
             id: newId("item"),
             quantity,
             holder: targetHolder,
             firstTurn: item.firstTurn,
             updatedTurn: turnNumber,
-          });
+          };
+          if (movedState) moved.state = movedState;
+          else delete moved.state;
+          ledger.inventory.push(moved);
         }
         if (item.quantity === 0) ledger.inventory = ledger.inventory.filter((entry) => entry.id !== item.id);
       }
@@ -477,15 +493,16 @@ export function applyLedgerPatch(
       reject("Only active journal entries can be superseded.");
       continue;
     }
-    const inaccessibleWitness = witnessIds.find((characterId) => witnessConflicts(
+    const inaccessibleParticipant = [...actorIds, ...witnessIds].find((characterId) => witnessConflicts(
       initialCharacterFacts.find(({ id: other }) => other === characterId),
       characterFacts.find(({ id: other }) => other === characterId),
       entryPatch.locationId,
       initialPlayerLocationId,
       ledger.playerLocationId,
+      entryPatch.provenance,
     ));
-    if (inaccessibleWitness) {
-      reject("A witness was absent throughout or has a different established location.");
+    if (inaccessibleParticipant) {
+      reject("An actor or witness was absent throughout or has a different established location.");
       continue;
     }
 

@@ -72,6 +72,7 @@ describe("ledger knowledge transitions", () => {
 
   it("allows sourced knowledge when the accepted memory is accessible to the learner", () => {
     const result = apply({
+      playerLocationId: "loc_market",
       characters: [{
         id: "mara",
         addKnownFacts: [{ text: "Mara heard the spoon joke.", sourceEntryId: "j_spoon" }],
@@ -130,6 +131,16 @@ describe("inventory ownership transitions", () => {
     expect(coins.find(({ holder }) => holder.type === "character")?.quantity).toBe(2);
   });
 
+
+
+  it("applies state changes carried by inventory moves to the moved stack", () => {
+    const result = apply({
+      inventory: [{ op: "move", itemId: "item_key", to: { type: "character", characterId: "mara" }, state: "hidden beneath the counter" }],
+    });
+    const key = result.ledger.inventory.find(({ id }) => id === "item_key");
+    expect(key).toMatchObject({ holder: { type: "character", characterId: "mara" }, state: "hidden beneath the counter" });
+  });
+
   it("rejects moves from absent or unknown items instead of inventing ownership", () => {
     const result = apply({
       inventory: [
@@ -171,6 +182,7 @@ describe("journal provenance and validation", () => {
 
   it("allows informed secondhand knowledge without treating testimony as world truth", () => {
     const result = apply({
+      playerLocationId: "loc_market",
       journal: [{
         id: "j_claim", kind: "dialogue", text: "Rook claims he opened the hidden door.", provenance: "testimony",
         actorIds: ["pc"], informedIds: ["mara"], locationId: "loc_market", importance: 3, tags: ["hidden door"], aboutEntryIds: ["j_key"],
@@ -204,6 +216,33 @@ describe("journal provenance and validation", () => {
       }],
     });
     expect(result.ledger.journal.some(({ id }) => id === "j_new_absent")).toBe(false);
+  });
+
+
+
+
+
+  it("allows the player to witness an intermediate stop during a continuous travel turn", () => {
+    const result = apply({
+      locations: [{ id: "loc_dock", label: "Dock" }],
+      playerLocationId: "loc_dock",
+      journal: [{
+        id: "j_intermediate", kind: "event", text: "Rook sees the watch searching carts in the market while passing through.", provenance: "observed",
+        actorIds: [], witnessIds: ["pc"], locationId: "loc_market", importance: 3,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_intermediate")).toBe(true);
+  });
+
+  it("rejects actors whose established location is inconsistent throughout the turn", () => {
+    const result = apply({
+      journal: [{
+        id: "j_impossible_actor", kind: "dialogue", text: "Mara speaks beside the tavern cellar.", provenance: "observed",
+        actorIds: ["mara"], witnessIds: ["pc"], locationId: "loc_tavern", importance: 3,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_impossible_actor")).toBe(false);
+    expect(result.rejected[0].reason).toMatch(/different established location|absent throughout/i);
   });
 
   it("uses pre-turn presence so a departing witness keeps a valid memory", () => {

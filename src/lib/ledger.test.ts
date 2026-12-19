@@ -349,6 +349,25 @@ describe("journal provenance and validation", () => {
     expect(result.ledger.journal.some(({ id }) => id === "j_before_leaving")).toBe(true);
   });
 
+
+
+  it("namespaces a colliding journal id instead of dropping or misattributing the new memory", () => {
+    const result = apply({
+      characters: [{ id: "pc", addKnownFacts: [{ text: "Rook learned the new password.", sourceEntryId: "j_key" }] }],
+      journal: [{
+        id: "j_key", kind: "secret", text: "Rook hears the new password.", provenance: "observed",
+        actorIds: [], witnessIds: ["pc"], locationId: "loc_tavern", importance: 4,
+      }],
+    });
+    const entries = result.ledger.journal.filter(({ id }) => id.startsWith("j_key"));
+    expect(entries).toHaveLength(2);
+    const added = entries.find(({ text }) => text === "Rook hears the new password.");
+    expect(added).toBeDefined();
+    expect(added?.id).not.toBe("j_key");
+    expect(result.characterFacts.find(({ id }) => id === "pc")?.knownFacts).toContain("Rook learned the new password.");
+    expect(result.rejected).toEqual([]);
+  });
+
   it("supersedes rather than rewrites corrected journal history", () => {
     const result = apply({
       journal: [{
@@ -360,14 +379,15 @@ describe("journal provenance and validation", () => {
     expect(result.ledger.journal.find(({ id }) => id === "j_key_correction")?.status).toBe("active");
   });
 
-  it("rejects unknown references and duplicate journal ids", () => {
+  it("rejects unknown references and repeated journal ids within one patch", () => {
     const result = apply({
       journal: [
         { id: "j_bad", kind: "event", text: "Nobody knows.", provenance: "observed", actorIds: ["ghost"], importance: 2 },
-        { id: "j_key", kind: "event", text: "Duplicate id.", provenance: "observed", actorIds: [], importance: 2 },
+        { id: "j_repeat", kind: "event", text: "First repeated id.", provenance: "observed", actorIds: [], importance: 2 },
+        { id: "j_repeat", kind: "event", text: "Second repeated id.", provenance: "observed", actorIds: [], importance: 2 },
       ],
     });
-    expect(result.ledger.journal).toHaveLength(1);
+    expect(result.ledger.journal).toHaveLength(2);
     expect(result.rejected).toHaveLength(2);
   });
 

@@ -468,6 +468,9 @@ export function applyLedgerPatch(
     }
   }
 
+  const journalIdAliases = new Map<string, string>();
+  const patchJournalIds = new Set<string>();
+  const remapJournalId = (entryId: string) => journalIdAliases.get(entryId) ?? entryId;
   for (const [index, entryPatch] of (patch.journal ?? []).entries()) {
     const reject = (reason: string) => rejectionsPush(rejected, "journal", index, reason);
     const id = clean(entryPatch.id);
@@ -476,10 +479,11 @@ export function applyLedgerPatch(
       reject("Journal id and text are required.");
       continue;
     }
-    if (ledger.journal.some((entry) => entry.id === id)) {
-      reject("Journal entry id already exists.");
+    if (patchJournalIds.has(id)) {
+      reject("Journal entry id already exists in this patch.");
       continue;
     }
+    patchJournalIds.add(id);
     if (!journalKinds.has(entryPatch.kind) || !provenances.has(entryPatch.provenance)) {
       reject("Journal kind or provenance is invalid.");
       continue;
@@ -491,8 +495,8 @@ export function applyLedgerPatch(
     const actorIds = uniqueStrings(entryPatch.actorIds);
     const witnessIds = uniqueStrings(entryPatch.witnessIds);
     const informedIds = uniqueStrings(entryPatch.informedIds).filter((characterId) => !witnessIds.includes(characterId));
-    const aboutEntryIds = uniqueStrings(entryPatch.aboutEntryIds);
-    const supersedes = uniqueStrings(entryPatch.supersedes);
+    const aboutEntryIds = uniqueStrings(entryPatch.aboutEntryIds).map(remapJournalId);
+    const supersedes = uniqueStrings(entryPatch.supersedes).map(remapJournalId);
     const ids = characterIds();
     const invalidCharacter = [...actorIds, ...witnessIds, ...informedIds].find((characterId) => !ids.has(characterId));
     if (invalidCharacter) {
@@ -511,6 +515,12 @@ export function applyLedgerPatch(
       reject("Only active journal entries can be superseded.");
       continue;
     }
+    let storedId = id;
+    if (ledger.journal.some((entry) => entry.id === storedId)) {
+      let suffix = 2;
+      while (ledger.journal.some((entry) => entry.id === `${id}_${suffix}`)) suffix += 1;
+      storedId = `${id}_${suffix}`;
+    }
     const inaccessibleParticipant = [...actorIds, ...witnessIds].find((characterId) => witnessConflicts(
       initialCharacterFacts.find(({ id: other }) => other === characterId),
       characterFacts.find(({ id: other }) => other === characterId),
@@ -527,8 +537,9 @@ export function applyLedgerPatch(
 
     const duplicate = ledger.journal.some((entry) => entry.turnNumber === turnNumber && entry.kind === entryPatch.kind && normalized(entry.text) === normalized(text));
     if (duplicate) continue;
+    journalIdAliases.set(id, storedId);
     ledger.journal.push({
-      id,
+      id: storedId,
       turnNumber,
       kind: entryPatch.kind,
       text,
@@ -548,7 +559,7 @@ export function applyLedgerPatch(
       const old = ledger.journal.find((entry) => entry.id === oldId);
       if (old) {
         old.status = "superseded";
-        old.supersededBy = id;
+        old.supersededBy = storedId;
       }
     }
   }
@@ -569,7 +580,8 @@ export function applyLedgerPatch(
     const sourceEntryId = clean(knowledge.sourceEntryId);
     if (knowledge.sourceEntryId !== undefined && !sourceEntryId) return "Knowledge source entry id cannot be blank.";
     if (sourceEntryId) {
-      const source = ledger.journal.find((entry) => entry.id === sourceEntryId);
+      const resolvedSourceEntryId = remapJournalId(sourceEntryId);
+      const source = ledger.journal.find((entry) => entry.id === resolvedSourceEntryId);
       if (!source || source.status !== "active") return "Knowledge source must be an active journal entry.";
       if (![...source.actorIds, ...source.witnessIds, ...source.informedIds].includes(target.id)) {
         return "Knowledge source is not accessible to the character.";

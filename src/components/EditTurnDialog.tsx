@@ -23,7 +23,7 @@ export function EditTurnDialog({ message, onSave, onClose }: {
     return () => element?.close();
   }, []);
   return (
-    <dialog ref={dialog} onCancel={onClose} aria-labelledby="edit-turn-title" className="modal max-w-[calc(100%-1.5rem)] overflow-auto sm:w-2xl!">
+    <dialog ref={dialog} onCancel={(event) => saving ? event.preventDefault() : onClose()} aria-labelledby="edit-turn-title" className="modal max-w-[calc(100%-1.5rem)] overflow-auto sm:w-2xl!">
       <form className="space-y-4 p-5" onSubmit={(event) => {
         event.preventDefault();
         setError("");
@@ -38,7 +38,7 @@ export function EditTurnDialog({ message, onSave, onClose }: {
             <p className="eyebrow">GM Mode · Turn {message.turnNumber}</p>
             <h2 id="edit-turn-title" className="mt-1 font-serif text-2xl">Edit turn outcome</h2>
           </div>
-          <button className="icon-button" type="button" aria-label="Close turn editor" onClick={onClose}><X size={17} /></button>
+          <button className="icon-button" type="button" aria-label="Close turn editor" onClick={onClose} disabled={saving}><X size={17} /></button>
         </div>
         <p className="text-sm text-stone-400">Changes become part of future story context. Existing scene art isn’t regenerated. Inventory, locations, and character memories are rebuilt from the edited outcome.</p>
         {([
@@ -46,7 +46,7 @@ export function EditTurnDialog({ message, onSave, onClose }: {
         ] as const).map(([field, label, rows]) => (
           <label key={field} className="block text-sm font-medium text-stone-200">{label}
             <textarea className="field mt-1 block w-full resize-y font-normal" rows={rows}
-              value={draft[field]} onChange={(event) => setDraft({ ...draft, [field]: event.target.value })} />
+              value={draft[field]} onChange={(event) => setDraft({ ...draft, [field]: event.target.value })} disabled={saving} />
           </label>
         ))}
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}

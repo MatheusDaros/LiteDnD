@@ -389,7 +389,7 @@ export function applyLedgerPatch(
       rejectionsPush(rejected, "characters", index, "Visual anchor cannot be set and cleared together.");
       continue;
     }
-    const redundantPlayerLocation = characterPatch.locationId !== undefined && !characterPatch.clearLocation && clean(characterPatch.locationId) === ledger.playerLocationId;
+    const redundantPlayerLocation = Boolean(existing?.isPlayer) && characterPatch.locationId !== undefined && !characterPatch.clearLocation && clean(characterPatch.locationId) === ledger.playerLocationId;
     if (existing?.isPlayer && (characterPatch.clearLocation || (characterPatch.locationId !== undefined && !redundantPlayerLocation))) {
       rejectionsPush(rejected, "characters", index, "Use playerLocationId for player movement; character location patches cannot move the player.");
       continue;

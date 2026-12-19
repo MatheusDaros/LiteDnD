@@ -968,6 +968,22 @@ it("rejects marking the player absent from their own scene", () => {
 });
 
 
+
+
+it("invalidates stale presence when an NPC relocates to the player's location", () => {
+  const initial = baseLedger();
+  initial.playerLocationId = "loc_tavern";
+  initial.characters.push(
+    { id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [], locationId: "loc_tavern", presentInScene: true },
+    { id: "mara", name: "Mara", knownFacts: [], ignorantOf: [], locationId: "loc_cellar", presentInScene: false },
+  );
+  initial.locations.push({ id: "loc_cellar", label: "Cellar" });
+  const result = applyLedgerPatch(initial, { characters: [{ id: "mara", locationId: "loc_tavern" }] }, 2, []);
+  expect(result.rejected).toEqual([]);
+  expect(result.ledger.characters.find(({ id }) => id === "mara")?.locationId).toBe("loc_tavern");
+  expect(result.ledger.characters.find(({ id }) => id === "mara")?.presentInScene).toBeUndefined();
+});
+
 it("mirrors canonical player location into the player character and rejects direct player location patches", () => {
   const result = apply({
     locations: [{ id: "loc_gate", label: "North Gate" }],

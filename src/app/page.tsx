@@ -43,7 +43,7 @@ const features = [
   {
     icon: Cloud,
     title: "Optional Drive backup",
-    copy: "Sync campaigns to hidden Google Drive app data. The optional synced API key is encrypted locally with a password only you know.",
+    copy: "Sync campaigns and optionally your API key through hidden Google Drive app data. Key sync is plaintext convenience sync, so protect your Google account and set usage limits.",
   },
   {
     icon: Download,

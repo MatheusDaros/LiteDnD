@@ -30,7 +30,7 @@ interface MeteredRecall {
 
 const defaultOutput = "eval-results/model-eval.jsonl";
 const narrationBenchmarkVersion = "choice-p0.05-visible-v1";
-const extractionBenchmarkVersion = "ledger-validation-v5";
+const extractionBenchmarkVersion = "ledger-validation-v6";
 const outputFile = argValue("out", defaultOutput);
 const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "";
 

@@ -52,6 +52,14 @@ export function buildEditedTurnSession(
   const latest = current.activeMessages[index];
   if (!latest || latest.id !== messageId) return null;
   const memoryBefore = latest.memoryBefore ?? { characterFacts: current.characterFacts, ledger: current.ledger };
+  const currentReferences = new Map(current.characterFacts.map(({ id, referenceImageId }) => [id, referenceImageId]));
+  const rolledBackFacts = memoryBefore.characterFacts.map((character) => {
+    const referenceImageId = currentReferences.get(character.id);
+    const next = { ...character };
+    if (referenceImageId) next.referenceImageId = referenceImageId;
+    else delete next.referenceImageId;
+    return next;
+  });
   const edited: ChatMessage = { ...latest, ...replacement, memoryBefore };
   const playerInput = current.activeMessages.slice(0, index).findLast(
     ({ role, turnNumber }) => role === "player" && turnNumber === latest.turnNumber,
@@ -60,7 +68,7 @@ export function buildEditedTurnSession(
     playerInput,
     session: {
       ...current,
-      characterFacts: memoryBefore.characterFacts,
+      characterFacts: rolledBackFacts,
       ledger: memoryBefore.ledger,
       activeMessages: current.activeMessages.map((entry) => entry.id === latest.id ? edited : entry),
     },
@@ -77,7 +85,8 @@ export async function rewriteEditedTurnMemory({
   replacement: TurnEditReplacement;
 }): Promise<{ rejected: LedgerRejection[] }> {
   const current = read();
-  const candidate = current && buildEditedTurnSession(current, messageId, replacement);
+  if (!current) throw new Error("This campaign is no longer available.");
+  const candidate = buildEditedTurnSession(current, messageId, replacement);
   if (!candidate) throw new Error("This is no longer the latest GM turn.");
   const ledgerPatch = await extractLedgerUpdate({
     apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
@@ -103,6 +112,7 @@ export async function rewriteEditedTurnMemory({
     };
   });
   if (!saved) throw new Error("This is no longer the latest GM turn.");
+  await pruneImages(current, saved);
   return { rejected };
 }
 

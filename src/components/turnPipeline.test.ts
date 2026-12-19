@@ -234,7 +234,7 @@ describe("turn edit memory rewriting", () => {
     };
     update((session) => ({
       ...session,
-      characterFacts: [{ ...baselineFacts[0], knownFacts: ["Rook has the key."] }],
+      characterFacts: [{ ...baselineFacts[0], knownFacts: ["Rook has the key."], referenceImageId: "current-portrait" }],
       ledger: evolvedLedger,
       activeMessages: [
         { id: "player", role: "player", turnNumber: 1, rawText: "I take the key", prose: "I take the key", createdAt: "" },
@@ -244,6 +244,7 @@ describe("turn edit memory rewriting", () => {
     const edited = buildEditedTurnSession(read(), "gm", { prose: "The key crumbles", rawText: "The key crumbles", vectors: [] });
     expect(edited?.playerInput).toBe("I take the key");
     expect(edited?.session.characterFacts[0].knownFacts).toEqual([]);
+    expect(edited?.session.characterFacts[0].referenceImageId).toBe("current-portrait");
     expect(edited?.session.ledger.inventory).toEqual([]);
     expect(edited?.session.activeMessages[1]).toMatchObject({ prose: "The key crumbles" });
     const repeated = buildEditedTurnSession(edited!.session, "gm", { prose: "The key was never there", rawText: "The key was never there" });

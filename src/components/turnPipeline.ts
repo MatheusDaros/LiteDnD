@@ -241,7 +241,7 @@ export async function paintScene({
     apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session, latestProse: message.prose,
   });
   const latest = read();
-  if (!latest || !hasTarget()) return;
+  if (!latest || !hasTarget() || !generationEnabled(autoSceneImages)) return;
   const match = createCharacterMatcher(latest.characterFacts);
   const mentioned = new Set(match(message.prose + "\n" + direction.primaryPrompt).flatMap(({ characterId }) => characterId ? [characterId] : []));
   const npcs = latest.characterFacts.filter(({ isPlayer, id }) => !isPlayer && mentioned.has(id));

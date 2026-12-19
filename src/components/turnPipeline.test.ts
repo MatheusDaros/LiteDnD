@@ -206,17 +206,19 @@ describe("scene paintings", () => {
 
   it("re-reads the automatic scene toggle before starting paid image generation", async () => {
     const { read, update } = fixture();
+    const mara = { id: "mara", name: "Mara Vale", knownFacts: [], ignorantOf: [] };
     let enabled = true;
     const message = {
       id: "gm", role: "gm" as const, turnNumber: 1, rawText: "raw", createdAt: "",
-      prose: "Fog covers the pier.",
+      prose: "Mara Vale watches fog cover the pier.",
     };
-    update((session) => ({ ...session, activeMessages: [message] }));
+    update((session) => ({ ...session, characterFacts: [mara], activeMessages: [message] }));
     io.directSceneImagePrompt.mockImplementation(async () => {
       enabled = false;
-      return { ledger: "", primaryPrompt: "Fog on the pier", negativeTags: "" };
+      return { ledger: "", primaryPrompt: "Mara Vale in fog on the pier", negativeTags: "" };
     });
     await paintScene({ ...settings, session: read(), message, read, update, autoSceneImages: () => enabled });
+    expect(io.generateReferencePortrait).not.toHaveBeenCalled();
     expect(io.generateSceneImage).not.toHaveBeenCalled();
     expect(read().activeMessages[0].sceneImageId).toBeUndefined();
   });

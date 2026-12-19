@@ -704,6 +704,20 @@ describe("journal provenance and validation", () => {
     expect(result.ledger.journal.some(({ id }) => id === "j_exact_market_public_shove")).toBe(true);
   });
 
+
+
+  it("fails closed when contradictory presence and overlap state affect a witness", () => {
+    const result = apply({
+      playerLocationId: "loc_market",
+      characters: [{ id: "mara", presence: "present", sceneOverlaps: [{ locationId: "loc_market", overlap: "none" }] }],
+      journal: [{
+        id: "j_contradictory_excluded_secret", kind: "secret", text: "After arriving at the market, Rook whispers the password.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationResolution: "final-scene", importance: 4,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_contradictory_excluded_secret")).toBe(false);
+  });
+
   it("rejects final-scene witnesses explicitly excluded at a first-visit destination", () => {
     const result = apply({
       playerLocationId: "loc_market",
@@ -717,6 +731,22 @@ describe("journal provenance and validation", () => {
       }],
     });
     expect(result.ledger.journal.some(({ id }) => id === "j_excluded_arrival_secret")).toBe(false);
+  });
+
+
+
+  it("preserves first-visit round-trip memories through location-specific overlap", () => {
+    const result = apply({
+      characters: [
+        { id: "pc", pathLocationIds: ["loc_tavern", "loc_market", "loc_tavern"] },
+        { id: "mara", playerSceneOverlap: "partial", finalSceneOverlap: "none", sceneOverlaps: [{ locationId: "loc_tavern", overlap: "partial" }] },
+      ],
+      journal: [{
+        id: "j_first_visit_roundtrip_memory", kind: "dialogue", text: "During the first tavern visit, Mara hears Rook mention the watch.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationId: "loc_tavern", locationResolution: "exact", importance: 3,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_first_visit_roundtrip_memory")).toBe(true);
   });
 
   it("does not treat location-only round-trip overlap as final-scene evidence", () => {

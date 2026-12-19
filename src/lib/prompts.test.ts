@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { buildNarrationContext } from "./prompts";
+import { createEmptyCampaignLedger, type GameSession, type JournalEntry } from "./types";
+
+function journal(partial: Partial<JournalEntry> & Pick<JournalEntry, "id" | "text" | "turnNumber" | "importance">): JournalEntry {
+  return {
+    kind: "event", provenance: "observed", actorIds: [], witnessIds: [], informedIds: [],
+    tags: [], aboutEntryIds: [], status: "active", supersedes: [], createdAt: "", ...partial,
+  };
+}
+
+function fixture(): GameSession {
+  return {
+    id: "s", title: "Fog", createdAt: "", updatedAt: "", worldPrompt: "Harbor", characterPrompt: "Courier",
+    chapters: [], activeMessages: [], visualContinuityLedger: "", currentSceneLabel: "The blue door", pendingCompression: null,
+    turnCount: 20, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    characterFacts: [
+      { id: "pc", name: "Courier", isPlayer: true, knownFacts: [], ignorantOf: [], presentInScene: true, locationId: "loc_door" },
+      { id: "mara", name: "Mara Vale", knownFacts: [], ignorantOf: [], presentInScene: true, locationId: "loc_door" },
+      { id: "sal", name: "Sal", knownFacts: [], ignorantOf: [], presentInScene: false, locationId: "loc_market" },
+    ],
+    ledger: {
+      ...createEmptyCampaignLedger(),
+      locations: [
+        { id: "loc_door", label: "Blue door", firstTurn: 1, updatedTurn: 1 },
+        { id: "loc_market", label: "Market", firstTurn: 1, updatedTurn: 1 },
+      ],
+      playerLocationId: "loc_door",
+      inventory: [
+        { id: "item_key", name: "brass key", quantity: 1, holder: { type: "player" }, firstTurn: 1, updatedTurn: 1 },
+        { id: "item_broom", name: "broom", quantity: 1, holder: { type: "location", locationId: "loc_market" }, firstTurn: 1, updatedTurn: 1 },
+      ],
+      journal: [
+        journal({ id: "joke", kind: "joke", text: "Mara and Courier coined the spoon of destiny joke.", turnNumber: 2, importance: 4, witnessIds: ["pc", "mara"], tags: ["spoon", "internal joke"] }),
+        journal({ id: "whisper", kind: "dialogue", text: "Courier whispered the door code beside the blue door.", turnNumber: 18, importance: 4, witnessIds: ["pc"], locationId: "loc_door", tags: ["door code"] }),
+        journal({ id: "rumor", text: "Sal claimed the magistrate is a ghost.", turnNumber: 10, importance: 3, provenance: "rumor", actorIds: ["sal"], informedIds: ["pc"], tags: ["magistrate"] }),
+        journal({ id: "offscreen", text: "The magistrate secretly left the city.", turnNumber: 12, importance: 4, provenance: "world", actorIds: [], witnessIds: [], informedIds: [], tags: ["magistrate"] }),
+      ],
+    },
+  };
+}
+
+describe("narration ledger context", () => {
+  it("always includes player inventory and current location hard constraints", () => {
+    const prompt = buildNarrationContext(fixture(), "I look at the sky.", false);
+    expect(prompt).toContain("brass key");
+    expect(prompt).toContain("Blue door");
+    expect(prompt).not.toContain("broom");
+  });
+
+  it("retrieves an old internal joke for participants without making it universal knowledge", () => {
+    const prompt = buildNarrationContext(fixture(), "I mention the spoon of destiny.", false);
+    expect(prompt).toContain("spoon of destiny joke");
+    expect(prompt).toContain("accessibleMemories");
+    const knowledge = prompt.slice(prompt.indexOf("## Character Knowledge"));
+    const maraSection = knowledge.slice(knowledge.indexOf('"id":"mara"'), knowledge.indexOf('"id":"sal"'));
+    const salSection = knowledge.slice(knowledge.indexOf('"id":"sal"'));
+    expect(maraSection).toContain("spoon of destiny joke");
+    expect(salSection).not.toContain("spoon of destiny joke");
+    expect(salSection).toContain('"presentInScene":false');
+  });
+
+  it("keeps unheard dialogue away from an absent NPC while retaining it for the witness", () => {
+    const prompt = buildNarrationContext(fixture(), "I use the door code.", false);
+    const knowledge = prompt.slice(prompt.indexOf("## Character Knowledge"));
+    const pcSection = knowledge.slice(knowledge.indexOf('"id":"pc"'), knowledge.indexOf('"id":"mara"'));
+    const salSection = knowledge.slice(knowledge.indexOf('"id":"sal"'));
+    expect(pcSection).toContain("whispered the door code");
+    expect(salSection).not.toContain("whispered the door code");
+  });
+
+  it("labels rumor separately from objective GM-only world truth", () => {
+    const prompt = buildNarrationContext(fixture(), "What does the magistrate want?", false);
+    expect(prompt).toContain('"provenance":"rumor"');
+    expect(prompt).toContain("Testimony and rumor entries are claims, not verified facts");
+    expect(prompt).toContain("The magistrate secretly left the city");
+  });
+});

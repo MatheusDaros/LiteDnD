@@ -461,3 +461,137 @@ export function applyLedgerPatch(
   const after = JSON.stringify({ characterFacts, ledger });
   return { characterFacts, ledger, rejected, changed: before !== after };
 }
+
+function asRecord(value: unknown): Record<string, unknown> {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid ledger update shape.");
+  return value as Record<string, unknown>;
+}
+
+function optionalString(value: unknown, field: string): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string") throw new Error(`Invalid ledger update field: ${field}.`);
+  return value;
+}
+
+function optionalBoolean(value: unknown, field: string): boolean | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "boolean") throw new Error(`Invalid ledger update field: ${field}.`);
+  return value;
+}
+
+function optionalNumber(value: unknown, field: string): number | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(`Invalid ledger update field: ${field}.`);
+  return value;
+}
+
+function optionalStringArray(value: unknown, field: string): string[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) throw new Error(`Invalid ledger update field: ${field}.`);
+  return value;
+}
+
+function parseHolder(value: unknown, field: string): InventoryHolder | undefined {
+  if (value === undefined) return undefined;
+  const holder = asRecord(value);
+  if (holder.type === "player") return { type: "player" };
+  if (holder.type === "character" && typeof holder.characterId === "string") return { type: "character", characterId: holder.characterId };
+  if (holder.type === "location" && typeof holder.locationId === "string") return { type: "location", locationId: holder.locationId };
+  throw new Error(`Invalid ledger update field: ${field}.`);
+}
+
+export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
+  const root = asRecord(value);
+  const patch: CampaignLedgerPatch = {};
+
+  if (root.locations !== undefined) {
+    if (!Array.isArray(root.locations)) throw new Error("Invalid ledger locations.");
+    patch.locations = root.locations.map((entry, index) => {
+      const location = asRecord(entry);
+      const id = optionalString(location.id, `locations.${index}.id`);
+      const label = optionalString(location.label, `locations.${index}.label`);
+      if (!id || !label) throw new Error("Ledger locations require id and label.");
+      return { id, label };
+    });
+  }
+
+  patch.playerLocationId = optionalString(root.playerLocationId, "playerLocationId");
+  patch.clearPlayerLocation = optionalBoolean(root.clearPlayerLocation, "clearPlayerLocation");
+
+  if (root.characters !== undefined) {
+    if (!Array.isArray(root.characters)) throw new Error("Invalid ledger characters.");
+    patch.characters = root.characters.map((entry, index) => {
+      const character = asRecord(entry);
+      const id = optionalString(character.id, `characters.${index}.id`);
+      if (!id) throw new Error("Ledger characters require id.");
+      const presence = optionalString(character.presence, `characters.${index}.presence`);
+      if (presence !== undefined && !["present", "absent", "unknown"].includes(presence)) throw new Error("Invalid character presence.");
+      return {
+        id,
+        name: optionalString(character.name, `characters.${index}.name`),
+        role: optionalString(character.role, `characters.${index}.role`),
+        addKnownFacts: optionalStringArray(character.addKnownFacts, `characters.${index}.addKnownFacts`),
+        removeKnownFacts: optionalStringArray(character.removeKnownFacts, `characters.${index}.removeKnownFacts`),
+        addIgnorantOf: optionalStringArray(character.addIgnorantOf, `characters.${index}.addIgnorantOf`),
+        removeIgnorantOf: optionalStringArray(character.removeIgnorantOf, `characters.${index}.removeIgnorantOf`),
+        visualAnchor: optionalString(character.visualAnchor, `characters.${index}.visualAnchor`),
+        clearVisualAnchor: optionalBoolean(character.clearVisualAnchor, `characters.${index}.clearVisualAnchor`),
+        locationId: optionalString(character.locationId, `characters.${index}.locationId`),
+        clearLocation: optionalBoolean(character.clearLocation, `characters.${index}.clearLocation`),
+        presence: presence as PresencePatch | undefined,
+      };
+    });
+  }
+
+  if (root.inventory !== undefined) {
+    if (!Array.isArray(root.inventory)) throw new Error("Invalid ledger inventory.");
+    patch.inventory = root.inventory.map((entry, index) => {
+      const operation = asRecord(entry);
+      const op = optionalString(operation.op, `inventory.${index}.op`);
+      if (!op || !["add", "move", "update", "remove"].includes(op)) throw new Error("Invalid inventory operation.");
+      return {
+        op: op as InventoryOperation["op"],
+        itemId: optionalString(operation.itemId, `inventory.${index}.itemId`),
+        id: optionalString(operation.id, `inventory.${index}.id`),
+        name: optionalString(operation.name, `inventory.${index}.name`),
+        quantity: optionalNumber(operation.quantity, `inventory.${index}.quantity`),
+        holder: parseHolder(operation.holder, `inventory.${index}.holder`),
+        to: parseHolder(operation.to, `inventory.${index}.to`),
+        state: optionalString(operation.state, `inventory.${index}.state`),
+        clearState: optionalBoolean(operation.clearState, `inventory.${index}.clearState`),
+      };
+    });
+  }
+
+  if (root.journal !== undefined) {
+    if (!Array.isArray(root.journal)) throw new Error("Invalid ledger journal.");
+    patch.journal = root.journal.map((entry, index) => {
+      const journal = asRecord(entry);
+      const id = optionalString(journal.id, `journal.${index}.id`);
+      const kind = optionalString(journal.kind, `journal.${index}.kind`);
+      const text = optionalString(journal.text, `journal.${index}.text`);
+      const provenance = optionalString(journal.provenance, `journal.${index}.provenance`);
+      const importance = optionalNumber(journal.importance, `journal.${index}.importance`);
+      if (!id || !kind || !journalKinds.has(kind as JournalKind) || !text || !provenance || !provenances.has(provenance as LedgerProvenance) || importance === undefined) {
+        throw new Error("Journal entries require id, kind, text, provenance, and importance.");
+      }
+      return {
+        id,
+        kind: kind as JournalKind,
+        text,
+        provenance: provenance as LedgerProvenance,
+        importance,
+        actorIds: optionalStringArray(journal.actorIds, `journal.${index}.actorIds`),
+        witnessIds: optionalStringArray(journal.witnessIds, `journal.${index}.witnessIds`),
+        informedIds: optionalStringArray(journal.informedIds, `journal.${index}.informedIds`),
+        locationId: optionalString(journal.locationId, `journal.${index}.locationId`),
+        tags: optionalStringArray(journal.tags, `journal.${index}.tags`),
+        aboutEntryIds: optionalStringArray(journal.aboutEntryIds, `journal.${index}.aboutEntryIds`),
+        supersedes: optionalStringArray(journal.supersedes, `journal.${index}.supersedes`),
+      };
+    });
+  }
+
+  patch.retractJournalIds = optionalStringArray(root.retractJournalIds, "retractJournalIds");
+  return patch;
+}

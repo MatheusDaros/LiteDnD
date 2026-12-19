@@ -2,13 +2,14 @@ import {
   compressChapter,
   directSceneImagePrompt,
   evaluateTurnDecisions,
-  extractCharacterFacts,
+  extractLedgerUpdate,
   generateReferencePortrait,
   generateSceneImage,
   streamNarration,
 } from "../lib/geminiClient";
 import { createCharacterMatcher } from "../lib/characterLinks";
 import { stripDialogueMarkup } from "../lib/dialogue";
+import { applyLedgerPatch } from "../lib/ledger";
 import { parseGmResponse } from "../lib/parser";
 import { buildNarrationContext, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
 import { ownedImageIds } from "../lib/sessionImages";
@@ -82,13 +83,13 @@ export async function runTurn({
   }));
   if (!narrated) return null;
 
-  const [decisions, facts] = await Promise.all([
+  const [decisions, ledgerPatch] = await Promise.all([
     evaluateTurnDecisions({
       apiKey, model: models.decisionModel, playerInput: input, previousScene: session.currentSceneLabel,
       latestProse: parsed.prose, isFirstTurn: opening,
     }),
-    extractCharacterFacts({
-      apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: narrated, latestGmRaw: raw,
+    extractLedgerUpdate({
+      apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: narrated, latestGmRaw: raw, playerInput: input,
     }).catch(() => {
       onFactsError();
       return null;
@@ -99,20 +100,17 @@ export async function runTurn({
   const reason = decisions.isOocCompress
     ? "Chapter compression requested"
     : decisions.chapterBoundary ? "Chapter/Day boundary detected" : null;
-  const next = update((current) => ({
-    ...current,
-    characterFacts: facts ? facts.map(({ id, name, role, knownFacts, ignorantOf, visualAnchor }) => {
-      const saved = current.characterFacts.find((character) => character.id === id);
-      return {
-        id, name: saved?.isPlayer ? current.playerProperties?.name || name : name, role, knownFacts, ignorantOf,
-        visualAnchor: visualAnchor?.trim() ? visualAnchor : saved?.visualAnchor,
-        isPlayer: saved?.isPlayer,
-        referenceImageId: saved?.referenceImageId,
-      };
-    }) : current.characterFacts,
-    currentSceneLabel: sceneChanged ? message.prose : current.currentSceneLabel,
-    pendingCompression: reason ? compressionProposal(current, reason) : current.pendingCompression,
-  }));
+  const next = update((current) => {
+    const ledgerUpdate = ledgerPatch ? applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, ledgerPatch, turnNumber) : null;
+    if (ledgerUpdate?.rejected.length) console.warn("Rejected invalid ledger operations", ledgerUpdate.rejected);
+    return {
+      ...current,
+      characterFacts: ledgerUpdate?.characterFacts ?? current.characterFacts,
+      ledger: ledgerUpdate?.ledger ?? current.ledger,
+      currentSceneLabel: sceneChanged ? message.prose : current.currentSceneLabel,
+      pendingCompression: reason ? compressionProposal(current, reason) : current.pendingCompression,
+    };
+  });
   if (next) {
     onMessage?.(message, next);
     if (generationEnabled(autoCharacterPortraits)) {

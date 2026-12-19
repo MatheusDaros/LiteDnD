@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLedgerPatch } from "./ledger";
+import { applyLedgerPatch, parseCampaignLedgerPatch } from "./ledger";
 import { createEmptyCampaignLedger, type CampaignLedger, type CharacterFacts } from "./types";
 
 const now = "2026-12-19T14:00:00.000Z";
@@ -172,5 +172,27 @@ describe("journal provenance and validation", () => {
     expect(result.ledger.playerLocationId).toBe("loc_dock");
     expect(result.characterFacts[0].locationId).toBe("loc_dock");
     expect(result.ledger.inventory[0].holder).toEqual({ type: "location", locationId: "loc_dock" });
+  });
+});
+
+
+describe("parseCampaignLedgerPatch", () => {
+  it("parses a compact delta while discarding no required meaning", () => {
+    expect(parseCampaignLedgerPatch({
+      characters: [{ id: "mara", addKnownFacts: ["Mara heard the joke."], presence: "present" }],
+      locations: [{ id: "loc_tavern", label: "Tavern" }],
+      playerLocationId: "loc_tavern",
+      inventory: [{ op: "move", itemId: "item_key", to: { type: "character", characterId: "mara" } }],
+      journal: [{ id: "j1", kind: "joke", text: "The spoon joke.", provenance: "observed", importance: 4, witnessIds: ["mara"] }],
+    })).toMatchObject({
+      characters: [{ id: "mara", presence: "present" }],
+      inventory: [{ op: "move", to: { type: "character", characterId: "mara" } }],
+      journal: [{ id: "j1", importance: 4 }],
+    });
+  });
+
+  it("rejects malformed operation types rather than guessing", () => {
+    expect(() => parseCampaignLedgerPatch({ inventory: [{ op: "teleport", itemId: "item_key" }] })).toThrow("Invalid inventory operation");
+    expect(() => parseCampaignLedgerPatch({ journal: [{ id: "j", kind: "event", text: "x", provenance: "observed" }] })).toThrow("importance");
   });
 });

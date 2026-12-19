@@ -236,6 +236,42 @@ describe("journal provenance and validation", () => {
 
 
 
+
+
+  it("rejects even the player as a witness when their stationary established location contradicts the event", () => {
+    const result = apply({
+      journal: [{
+        id: "j_impossible_player", kind: "dialogue", text: "A market crier reveals the password.", provenance: "observed",
+        actorIds: [], witnessIds: ["pc"], locationId: "loc_market", importance: 3,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_impossible_player")).toBe(false);
+  });
+
+
+
+  it("uses an explicit travel path to accept an intermediate stop on a round trip", () => {
+    const result = apply({
+      characters: [{ id: "pc", pathLocationIds: ["loc_tavern", "loc_market", "loc_tavern"] }],
+      journal: [{
+        id: "j_round_trip", kind: "event", text: "Rook hears the crier while passing through the market.", provenance: "observed",
+        actorIds: [], witnessIds: ["pc"], locationId: "loc_market", importance: 3,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_round_trip")).toBe(true);
+  });
+
+  it("rejects an event outside an explicit travel path", () => {
+    const result = apply({
+      characters: [{ id: "pc", pathLocationIds: ["loc_tavern", "loc_tavern"] }],
+      journal: [{
+        id: "j_off_path", kind: "event", text: "Rook hears the crier in the market.", provenance: "observed",
+        actorIds: [], witnessIds: ["pc"], locationId: "loc_market", importance: 3,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_off_path")).toBe(false);
+  });
+
   it("accepts an off-screen world action even when its actor is absent from the player scene", () => {
     const result = apply({
       journal: [{

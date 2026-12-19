@@ -26,6 +26,8 @@ export interface CharacterLedgerPatch {
   clearVisualAnchor?: boolean;
   locationId?: string;
   clearLocation?: boolean;
+  /** Ordered locations occupied or passed through during this turn when movement is relevant to validating memories. */
+  pathLocationIds?: string[];
   presence?: PresencePatch;
 }
 
@@ -172,15 +174,21 @@ function witnessConflicts(
   initialPlayerLocationId: string | undefined,
   finalPlayerLocationId: string | undefined,
   provenance: LedgerProvenance,
+  pathLocationIds: readonly string[] = [],
 ): boolean {
   const initialEstablished = establishedLocation(initial, initialPlayerLocationId);
   const finalEstablished = establishedLocation(final, finalPlayerLocationId);
   const stationary = Boolean(initial)
     && initialEstablished === finalEstablished
     && initial?.presentInScene === final?.presentInScene;
-  if (locationId && stationary && initialEstablished && initialEstablished !== locationId) return true;
-  if (provenance === "world" || (initial ?? final)?.isPlayer) return false;
-  const absentThroughout = initial?.presentInScene === false && final?.presentInScene === false;
+  const explicitPath = uniqueStrings(pathLocationIds);
+  if (locationId) {
+    const possibleLocations = new Set([initialEstablished, finalEstablished, ...explicitPath].filter((value): value is string => Boolean(value)));
+    if (explicitPath.length && !possibleLocations.has(locationId)) return true;
+    if (!explicitPath.length && stationary && initialEstablished && initialEstablished !== locationId) return true;
+  }
+  if (provenance === "world") return false;
+  const absentThroughout = initial?.presentInScene === false && final?.presentInScene === false && explicitPath.length === 0;
   const currentSceneEvent = !locationId || (finalPlayerLocationId && locationId === finalPlayerLocationId);
   return absentThroughout && Boolean(currentSceneEvent);
 }
@@ -244,6 +252,7 @@ export function applyLedgerPatch(
     if (player && ledger.playerLocationId) player.presentInScene = true;
   }
 
+  const pathLocationsById = new Map<string, string[]>();
   for (const [index, characterPatch] of (patch.characters ?? []).entries()) {
     const id = clean(characterPatch.id);
     if (!id) {
@@ -267,6 +276,11 @@ export function applyLedgerPatch(
       rejectionsPush(rejected, "characters", index, "Character location does not exist.");
       continue;
     }
+    const pathLocationIds = uniqueStrings(characterPatch.pathLocationIds);
+    if (pathLocationIds.some((pathLocationId) => !locationIds().has(pathLocationId))) {
+      rejectionsPush(rejected, "characters", index, "Character travel path references a location that does not exist.");
+      continue;
+    }
     if (characterPatch.visualAnchor !== undefined && characterPatch.clearVisualAnchor) {
       rejectionsPush(rejected, "characters", index, "Visual anchor cannot be set and cleared together.");
       continue;
@@ -278,6 +292,9 @@ export function applyLedgerPatch(
     if (existing?.isPlayer && characterPatch.presence === "absent") {
       rejectionsPush(rejected, "characters", index, "The player character cannot be absent from their own scene.");
       continue;
+    }
+    if (pathLocationIds.length) {
+      pathLocationsById.set(id, uniqueStrings([...pathLocationsById.get(id) ?? [], ...pathLocationIds]));
     }
 
     const target = existing ?? {
@@ -502,6 +519,7 @@ export function applyLedgerPatch(
       initialPlayerLocationId,
       ledger.playerLocationId,
       entryPatch.provenance,
+      pathLocationsById.get(characterId) ?? [],
     ));
     if (inaccessibleParticipant) {
       reject("An actor or witness was absent throughout or has a different established location.");
@@ -679,6 +697,7 @@ export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
         clearVisualAnchor: optionalBoolean(character.clearVisualAnchor, `characters.${index}.clearVisualAnchor`),
         locationId: optionalString(character.locationId, `characters.${index}.locationId`),
         clearLocation: optionalBoolean(character.clearLocation, `characters.${index}.clearLocation`),
+        pathLocationIds: optionalStringArray(character.pathLocationIds, `characters.${index}.pathLocationIds`),
         presence: presence as PresencePatch | undefined,
       };
     });

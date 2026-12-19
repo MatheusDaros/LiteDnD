@@ -696,6 +696,7 @@ const ledgerPatchJsonSchema = {
           clearVisualAnchor: { type: "boolean" },
           locationId: stringSchema,
           clearLocation: { type: "boolean" },
+          pathLocationIds: stringArraySchema,
           presence: stringSchema,
         },
       },

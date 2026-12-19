@@ -62,6 +62,18 @@ describe("browser storage", () => {
     expect(loadApiKeyState()).toBeNull();
   });
 
+  it("keeps local edits ahead of a restored future timestamp", () => {
+    saveApiKey("restored-key", "2999-01-01T00:00:00.000Z");
+
+    saveApiKey("replacement-key");
+    const replacement = loadApiKeyState();
+    expect(replacement?.updatedAt).toBeDefined();
+    expect(replacement!.updatedAt > "2999-01-01T00:00:00.000Z").toBe(true);
+
+    saveApiKey(null);
+    expect(loadApiKeyState()!.updatedAt > replacement!.updatedAt).toBe(true);
+  });
+
   it("round-trips and clears keys and active session IDs", () => {
     expect(loadApiKey()).toBeNull();
     expect(loadActiveSessionId()).toBeNull();

@@ -45,12 +45,18 @@ export function loadApiKeyState(): StoredApiKeyState | null {
   return { value: loadApiKey(), updatedAt };
 }
 
+function nextLocalApiKeyTimestamp(previousUpdatedAt: string | null): string {
+  const now = Date.now();
+  const previous = previousUpdatedAt ? Date.parse(previousUpdatedAt) : Number.NaN;
+  return new Date(Number.isFinite(previous) ? Math.max(now, previous + 1) : now).toISOString();
+}
+
 export function saveApiKey(apiKey: string | null, updatedAt?: string): void {
   const previous = read(keys.apiKey);
   const previousUpdatedAt = read(keys.apiKeyUpdatedAt);
   if (apiKey === null && previous === null && updatedAt === undefined && previousUpdatedAt === null) return;
   const unchanged = previous === apiKey;
-  const nextUpdatedAt = updatedAt ?? (unchanged ? previousUpdatedAt : null) ?? new Date().toISOString();
+  const nextUpdatedAt = updatedAt ?? (unchanged ? previousUpdatedAt : null) ?? nextLocalApiKeyTimestamp(previousUpdatedAt);
   write(keys.apiKey, apiKey);
   write(keys.apiKeyUpdatedAt, nextUpdatedAt);
 }

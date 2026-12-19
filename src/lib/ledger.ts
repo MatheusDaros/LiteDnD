@@ -687,13 +687,13 @@ export function applyLedgerPatch(
       continue;
     }
     const participantIds = [...actorIds, ...witnessIds, ...informedIds];
-    if (participantIds.some((characterId) => contradictoryOverlapCharacterIds.has(characterId))) {
-      reject("A participant has contradictory overlap or endpoint presence state.");
-      continue;
-    }
     const eventIncludesPlayer = participantIds.some((characterId) =>
       initialCharacterFacts.find(({ id }) => id === characterId)?.isPlayer || characterFacts.find(({ id }) => id === characterId)?.isPlayer,
     );
+    if ((eventIncludesPlayer || locationResolution === "final-scene") && participantIds.some((characterId) => contradictoryOverlapCharacterIds.has(characterId))) {
+      reject("A participant has contradictory overlap or endpoint presence state.");
+      continue;
+    }
     const playerPath = playerId ? pathLocationsById.get(playerId) ?? [] : [];
     const playerSceneStable = Boolean(
       initialPlayerLocationId && initialPlayerLocationId === ledger.playerLocationId &&

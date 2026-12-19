@@ -706,6 +706,20 @@ describe("journal provenance and validation", () => {
 
 
 
+
+
+  it("keeps separately located off-screen actions despite player-scene overlap contradictions", () => {
+    const result = apply({
+      playerLocationId: "loc_tavern",
+      characters: [{ id: "mara", presence: "present", playerSceneOverlap: "none" }],
+      journal: [{
+        id: "j_offscreen_mara_action", kind: "event", text: "In the market, Mara knocks over a crate while Rook is elsewhere.", provenance: "world",
+        actorIds: ["mara"], witnessIds: [], locationId: "loc_market", locationResolution: "exact", importance: 3,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_offscreen_mara_action")).toBe(true);
+  });
+
   it("fails closed when contradictory presence and overlap state affect a witness", () => {
     const result = apply({
       playerLocationId: "loc_market",

@@ -26,9 +26,9 @@ export function scoreJournalEntry(session: GameSession, entry: JournalEntry, que
   const tagPhraseHits = entry.tags.filter((tag) => tag.length > 2 && queryText.toLowerCase().includes(tag.toLowerCase())).length;
   const entityHits = [...entry.actorIds, ...entry.witnessIds, ...entry.informedIds].filter((id) => mentioned.has(id)).length;
   const age = Math.max(0, session.turnCount - entry.turnNumber);
-  const recency = 4 * Math.pow(0.5, age / 12);
-  const relevance = Math.min(8, overlap * 0.8 + tagPhraseHits * 2.5 + entityHits * 2);
-  return entry.importance * 2 + recency + relevance;
+  const recency = 2 * Math.pow(0.5, age / 12);
+  const relevance = Math.min(20, overlap * 1.5 + tagPhraseHits * 5 + entityHits * 2.5);
+  return entry.importance * 0.6 + recency + relevance;
 }
 
 export function retrieveRelevantJournal(session: GameSession, queryText: string, limit = 12): JournalEntry[] {
@@ -36,7 +36,7 @@ export function retrieveRelevantJournal(session: GameSession, queryText: string,
   const recent = new Set(active.slice(-3).map(({ id }) => id));
   const mentioned = mentionedCharacterIds(session, queryText);
   return active
-    .map((entry) => ({ entry, score: scoreJournalEntry(session, entry, queryText, mentioned) + (recent.has(entry.id) ? 2 : 0) }))
+    .map((entry) => ({ entry, score: scoreJournalEntry(session, entry, queryText, mentioned) + (recent.has(entry.id) ? 1.5 : 0) }))
     .sort((a, b) => b.score - a.score || b.entry.turnNumber - a.entry.turnNumber)
     .slice(0, Math.max(0, limit))
     .map(({ entry }) => entry);

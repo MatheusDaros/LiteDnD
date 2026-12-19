@@ -115,3 +115,33 @@ it("prioritizes carried inventory over unrelated stored items when the prompt bu
   expect(prompt).toContain("late brass key");
   expect(prompt).not.toContain("stored crate 78");
 });
+
+
+it("bounds long active transcripts while preserving the latest turn context", async () => {
+  const session = fixture();
+  session.activeMessages = Array.from({ length: 40 }, (_, index) => ({
+    id: `turn_${index}`, role: "gm" as const, turnNumber: index + 1,
+    rawText: `TURN_${index} ` + "dense scene detail ".repeat(80),
+    prose: `TURN_${index}`, createdAt: "",
+  }));
+  const prompt = buildNarrationContext(session, "I continue.", false);
+  expect(prompt).toContain("older active-turn messages omitted");
+  expect(prompt).toContain("TURN_39");
+  expect(prompt).not.toContain("TURN_0 ");
+  const transcript = prompt.slice(prompt.indexOf("## Active Chapter Transcript"), prompt.indexOf("## Player Input"));
+  expect(transcript.length).toBeLessThan(21000);
+});
+
+
+it("keeps the full active transcript available to chapter compression", async () => {
+  const { buildChapterCompressionPrompt } = await import("./prompts");
+  const session = fixture();
+  session.activeMessages = Array.from({ length: 40 }, (_, index) => ({
+    id: `turn_${index}`, role: "gm" as const, turnNumber: index + 1,
+    rawText: `TURN_${index} ` + "dense scene detail ".repeat(80),
+    prose: `TURN_${index}`, createdAt: "",
+  }));
+  const prompt = buildChapterCompressionPrompt(session);
+  expect(prompt).toContain("TURN_0 ");
+  expect(prompt).toContain("TURN_39 ");
+});

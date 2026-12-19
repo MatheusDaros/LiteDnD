@@ -7,8 +7,20 @@ type Matcher = (text: string) => CharacterPart[];
 
 const quotePattern = /["“]([^"”\n]{1,1200})["”]/g;
 
-function firstSpeaker(text: string, match: Matcher): string | undefined {
-  return match(text).find((part) => part.characterId)?.characterId;
+const speechVerbs = "says|said|asks|asked|answers|answered|replies|replied|whispers|whispered|murmurs|murmured|mutters|muttered|shouts|shouted|cries|cried|exclaims|exclaimed|snaps|snapped|continues|continued|adds|added|calls|called|insists|insisted|interrupts|interrupted|declares|declared";
+const speechVerbAfter = new RegExp(`^\\s*[,.]?\\s*(?:[\\p{L}\\p{M}'-]+\\s+){0,4}(?:${speechVerbs})\\b`, "iu");
+const speechVerbBefore = new RegExp(`(?:${speechVerbs})\\s*$`, "iu");
+
+function explicitSpeakers(text: string, match: Matcher): string[] {
+  const parts = match(text);
+  const speakers: string[] = [];
+  for (const [index, part] of parts.entries()) {
+    if (!part.characterId) continue;
+    const before = parts.slice(0, index).map(({ text: partText }) => partText).join("");
+    const after = parts.slice(index + 1).map(({ text: partText }) => partText).join("");
+    if (speechVerbBefore.test(before) || speechVerbAfter.test(after) || /^\s*:/.test(after)) speakers.push(part.characterId);
+  }
+  return speakers;
 }
 
 function lastSpeaker(text: string, match: Matcher): string | undefined {
@@ -31,7 +43,7 @@ export function parseDialogue(paragraph: string, match: Matcher): DialoguePiece[
     const nextQuoteStart = quotes[index + 1]?.start ?? paragraph.length;
     const following = paragraph.slice(quote.end, Math.min(nextQuoteStart, quote.end + 120));
     const preceding = paragraph.slice(Math.max(0, quote.start - 100), quote.start);
-    const speakerId = firstSpeaker(following, match) ?? lastSpeaker(preceding, match) ?? continuingSpeaker;
+    const speakerId = explicitSpeakers(following, match)[0] ?? explicitSpeakers(preceding, match).at(-1) ?? lastSpeaker(preceding, match) ?? continuingSpeaker;
     continuingSpeaker = speakerId;
     pieces.push({ kind: "dialogue", quote: quote.text, speakerId });
     cursor = quote.end;

@@ -23,6 +23,21 @@ describe("parseDialogue", () => {
     ]);
   });
 
+  it("keeps an explicit preceding speaker when another character acts afterward", () => {
+    expect(parseDialogue('Draconia says, "Honestly." Harry frowns.', match)).toEqual([
+      { kind: "text", text: "Draconia says, " },
+      { kind: "dialogue", quote: "Honestly.", speakerId: "draconia" },
+      { kind: "text", text: " Harry frowns." },
+    ]);
+  });
+
+  it("does not treat an unrelated following action as a dialogue tag", () => {
+    expect(parseDialogue('"Honestly." Harry frowns.', match)).toEqual([
+      { kind: "dialogue", quote: "Honestly.", speakerId: undefined },
+      { kind: "text", text: " Harry frowns." },
+    ]);
+  });
+
   it("continues the same speaker across a long action beat", () => {
     const action = " She crosses the corridor slowly, adjusting her cuffs and studying every portrait while footsteps echo behind her.".repeat(2);
     const pieces = parseDialogue(`"Honestly, Potter," Draconia says.${action} "Still lost?"`, match);

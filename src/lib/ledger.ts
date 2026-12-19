@@ -227,6 +227,10 @@ export function applyLedgerPatch(
       rejectionsPush(rejected, "characters", index, "Character location cannot be set and cleared together.");
       continue;
     }
+    if (characterPatch.locationId !== undefined && !clean(characterPatch.locationId)) {
+      rejectionsPush(rejected, "characters", index, "Character location cannot be blank; clear it explicitly instead.");
+      continue;
+    }
     if (characterPatch.locationId && !locationIds().has(characterPatch.locationId)) {
       rejectionsPush(rejected, "characters", index, "Character location does not exist.");
       continue;

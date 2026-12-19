@@ -55,6 +55,13 @@ describe("parseDialogue", () => {
     ]);
   });
 
+  it("does not treat an inch mark before tagged speech as the opening dialogue quote", () => {
+    expect(parseDialogue('He stands 6\'2" in his boots.\n<speech speaker="Mr. Sato">"We move at dusk."', match)).toEqual([
+      { kind: "text", text: "He stands 6'2\" in his boots.\n" },
+      { kind: "dialogue", quote: "We move at dusk.", speakerId: "sato", speaker: "Mr. Sato" },
+    ]);
+  });
+
   it("does not attribute relational speaker descriptions to the named character", () => {
     const mystery = createCharacterMatcher([{ id: "mara", name: "Mara Vale" }]);
     expect(parseDialogue('<speech speaker="Mara Vale’s brother">"She is not here."', mystery)).toEqual([

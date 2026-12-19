@@ -8,7 +8,7 @@ type SpeechTag = { start: number; end: number; attributes: Record<string, string
 
 const speechTagPattern = /<\s*speech\b([^>]*)(?:>|$)/giu;
 const orphanSpeechTagPattern = /<\/?\s*speech\b[^>]*(?:>|$)/giu;
-const quotePattern = /["“]([^"”]{1,1200})["”]/giu;
+const quotePattern = /"([^"]{1,1200})"|“([^”]{1,1200})”/gu;
 
 const speechVerbs = [
   "says", "said", "tells", "told", "asks", "asked", "answers", "answered", "replies", "replied",
@@ -81,26 +81,53 @@ function blankSpeechTags(paragraph: string, tags: SpeechTag[]): string {
   return blanked + paragraph.slice(cursor);
 }
 
-function tagForQuote(tags: SpeechTag[], blanked: string, quoteStart: number): SpeechTag | undefined {
-  const tag = tags.filter(({ end }) => end <= quoteStart).at(-1);
-  return tag && blanked.slice(tag.end, quoteStart).trim() === "" ? tag : undefined;
+type QuoteMatch = {
+  start: number;
+  end: number;
+  text: string;
+  tagged: boolean;
+  speaker?: string;
+  emotion?: string;
+  tone?: string;
+};
+
+function taggedQuoteMatches(paragraph: string, blanked: string, tags: SpeechTag[]): { quotes: QuoteMatch[]; masked: string } {
+  const quotes: QuoteMatch[] = [];
+  const claimed = new Set<number>();
+  let masked = blanked;
+  for (const tag of [...tags].reverse()) {
+    let start = tag.end;
+    while (start < blanked.length && /\s/u.test(blanked[start])) start += 1;
+    const opener = blanked[start];
+    if ((opener !== '"' && opener !== "“") || claimed.has(start)) continue;
+    const closer = opener === '"' ? '"' : "”";
+    const close = blanked.indexOf(closer, start + 1);
+    if (close === -1 || close - start - 1 > 1200) continue;
+    claimed.add(start);
+    const text = paragraph.slice(start + 1, close).trim();
+    const end = close + 1;
+    quotes.push({
+      start, end, text, tagged: true,
+      speaker: tag.attributes.speaker || undefined,
+      emotion: tag.attributes.emotion || undefined,
+      tone: tag.attributes.tone || undefined,
+    });
+    masked = masked.slice(0, start) + " ".repeat(end - start) + masked.slice(end);
+  }
+  return { quotes, masked };
 }
 
 export function parseDialogue(paragraph: string, match: Matcher): DialoguePiece[] {
   const tags = speechTags(paragraph);
   const blanked = blankSpeechTags(paragraph, tags);
-  const quotes = [...blanked.matchAll(quotePattern)].map((quote) => {
-    const tag = tagForQuote(tags, blanked, quote.index);
-    return {
-      start: quote.index,
-      end: quote.index + quote[0].length,
-      text: quote[1].trim(),
-      tagged: tag !== undefined,
-      speaker: tag?.attributes.speaker || undefined,
-      emotion: tag?.attributes.emotion || undefined,
-      tone: tag?.attributes.tone || undefined,
-    };
-  }).filter((quote) => quote.text);
+  const tagged = taggedQuoteMatches(paragraph, blanked, tags);
+  const untagged: QuoteMatch[] = [...tagged.masked.matchAll(quotePattern)].map((quote) => ({
+    start: quote.index,
+    end: quote.index + quote[0].length,
+    text: (quote[1] ?? quote[2]).trim(),
+    tagged: false,
+  }));
+  const quotes = [...tagged.quotes, ...untagged].sort((a, b) => a.start - b.start).filter((quote) => quote.text);
   if (!quotes.length) {
     const visible = stripDialogueMarkup(paragraph);
     return visible === paragraph ? [{ kind: "text", text: paragraph }] : [{ kind: "text", text: visible }];

@@ -33,24 +33,53 @@ export function SideDrawer({ session, sessions, onSelect, onNew, onDelete, onClo
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const targetCard = useRef<HTMLElement>(null);
+  const nestedCancelAt = useRef(0);
+  const onCloseRef = useRef(onClose);
   const [tab, setTab] = useState<Tab>(session || focusCharacterId ? "Characters" : "Campaigns");
   const [highlightId, setHighlightId] = useState(focusCharacterId);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
     const element = dialog.current;
     element?.showModal();
+    const captureNestedCancel = (event: Event) => {
+      if (event.target !== element) nestedCancelAt.current = performance.now();
+    };
+    const cancel = (event: Event) => {
+      if (event.target !== element) return;
+      // Chrome also cancels the parent modal for the same Escape keypress after a nested modal closes.
+      if (nestedCancelAt.current > 0 && performance.now() - nestedCancelAt.current < 100) {
+        event.preventDefault();
+        return;
+      }
+      onCloseRef.current();
+    };
+    const reopenAfterNestedCancel = () => {
+      if (!element || element.open || !nestedCancelAt.current || performance.now() - nestedCancelAt.current >= 100) return;
+      nestedCancelAt.current = 0;
+      element.showModal();
+    };
+    element?.addEventListener("cancel", captureNestedCancel, true);
+    element?.addEventListener("cancel", cancel);
+    element?.addEventListener("close", reopenAfterNestedCancel);
     targetCard.current?.focus({ preventScroll: true });
     targetCard.current?.scrollIntoView({ block: "start" });
     const timeout = targetCard.current ? window.setTimeout(() => setHighlightId(undefined), 2200) : undefined;
     return () => {
+      element?.removeEventListener("cancel", captureNestedCancel, true);
+      element?.removeEventListener("cancel", cancel);
+      element?.removeEventListener("close", reopenAfterNestedCancel);
       if (timeout !== undefined) window.clearTimeout(timeout);
       element?.close();
     };
   }, []);
 
   return (
-    <dialog ref={dialog} onCancel={onClose} aria-labelledby="drawer-title" className="modal drawer">
+    <dialog ref={dialog} aria-labelledby="drawer-title" className="modal drawer">
       <div className="sticky top-0 z-10 border-b border-stone-800 bg-[#1c1916] px-4 pb-3 pt-4 sm:px-5">
         <div className="mb-4 flex items-center justify-between gap-4">
           <h2 id="drawer-title" className="flex items-center gap-2 font-serif text-2xl"><BookOpen size={19} className="accent" aria-hidden="true" /> Story journal</h2>

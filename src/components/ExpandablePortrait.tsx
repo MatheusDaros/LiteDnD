@@ -23,6 +23,7 @@ export function ExpandablePortrait({ src, alt, sizes, className }: {
         <Image src={src} fill sizes={sizes} unoptimized className="object-cover" alt={alt} />
       </button>
       <dialog ref={dialog} className="modal w-[calc(100%-1.5rem)]! max-w-4xl overflow-visible!" aria-label={alt}
+        onCancel={(event) => event.stopPropagation()}
         onClick={(event) => {
           if (event.target === event.currentTarget) close();
         }}>

@@ -2,7 +2,7 @@
 
 import { ArrowUp, BookOpen, ChevronDown, Download, FastForward, ImagePlus, LoaderCircle, MessageSquare, MoreHorizontal, Music, Pause, Pencil, Play, Quote, Rewind, Settings, Volume2, X } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
 import { parseDialogue } from "@/lib/dialogue";
 import {
@@ -93,17 +93,15 @@ function DialoguePortrait({ character }: { character: Pick<CharacterFacts, "id" 
   </span>;
 }
 
-function DialogueBubble({ quote, speakerId, characters, onCharacter }: {
+function DialogueBubble({ quote, speakerId, match, characters, onCharacter }: {
   quote: string;
   speakerId?: string;
-  characters: CharacterLinks["characters"];
-  onCharacter: (id: string) => void;
-}) {
+} & CharacterLinks) {
   const speaker = speakerId ? characters.find((character) => character.id === speakerId) : undefined;
   return <div className="dialogue-line">
     {speaker ? <DialoguePortrait character={speaker} /> : <Quote size={15} className="mt-2 shrink-0 text-stone-500" aria-hidden="true" />}
     <blockquote>
-      <p>“{quote}”</p>
+      <p>“<LinkedText text={quote} match={match} characters={characters} onCharacter={onCharacter} />”</p>
       {speaker && <cite><button type="button" onClick={() => onCharacter(speaker.id)}>{speaker.name}</button></cite>}
     </blockquote>
   </div>;
@@ -112,7 +110,7 @@ function DialogueBubble({ quote, speakerId, characters, onCharacter }: {
 function Prose({ text, match, characters, onCharacter }: { text: string } & CharacterLinks) {
   return <div className="narrative">{text.split(/\n[ \t]*\n/).map((paragraph, index) => <div key={index}>
     {parseDialogue(paragraph, match).map((piece, pieceIndex) => piece.kind === "dialogue"
-      ? <DialogueBubble key={pieceIndex} quote={piece.quote} speakerId={piece.speakerId} characters={characters} onCharacter={onCharacter} />
+      ? <DialogueBubble key={pieceIndex} quote={piece.quote} speakerId={piece.speakerId} match={match} characters={characters} onCharacter={onCharacter} />
       : piece.text.trim() ? <p key={pieceIndex}><LinkedText text={piece.text} match={match} characters={characters} onCharacter={onCharacter} /></p> : null)}
   </div>)}</div>;
 }
@@ -143,6 +141,7 @@ function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, spe
     if (imageMenu.current) imageMenu.current.open = false;
   }
 
+  const speechActive = speech?.status === "playing" || speech?.status === "paused";
   const speechLabel = speech?.status === "generating" ? "Cancel voice" : speech?.status === "playing" ? "Pause voice"
     : speech?.status === "paused" ? "Resume voice" : speech?.status === "failed" ? "Retry voice" : "Listen";
 
@@ -185,29 +184,48 @@ function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, spe
           : !image && <button className="subtle-button" type="button" onClick={onPaint} disabled={locked}>
             <ImagePlus size={14} aria-hidden="true" /> Paint
           </button>}
-        <button className="subtle-button text-amber-100!" type="button" onClick={onListen} aria-pressed={speech?.status === "playing"}>
+        {!speechActive && <button className="subtle-button text-amber-100!" type="button" onClick={onListen} aria-pressed={speech?.status === "playing"}>
           {speech?.status === "generating" ? <LoaderCircle className="motion-safe:animate-spin" size={14} aria-hidden="true" />
-            : speech?.status === "playing" ? <Pause size={14} aria-hidden="true" />
-              : speech?.status === "paused" ? <Play size={14} aria-hidden="true" />
-                : <Volume2 size={14} aria-hidden="true" />}
+            : <Volume2 size={14} aria-hidden="true" />}
           {speechLabel}
-        </button>
+        </button>}
         {speech?.status === "failed" && speech.error && <span role="status" className="text-stone-300">{speech.error}</span>}
         {imageError && <span role="status" className="text-stone-300">{imageError}</span>}
         {onEdit && <button className="subtle-button text-amber-300!" type="button" onClick={onEdit} disabled={locked}>
           <Pencil size={14} aria-hidden="true" /> Edit turn
         </button>}
       </div>
-      {speech && (speech.status === "playing" || speech.status === "paused") && typeof speech.duration === "number" && <div className="mt-2 flex max-w-2xl items-center gap-2 rounded-lg border border-stone-800/80 bg-stone-950/35 px-2 py-1.5 text-xs text-stone-400">
-        <button type="button" className="subtle-button px-1.5!" aria-label="Rewind 10 seconds" onClick={() => speechControls.skip(-10)}><Rewind size={13} aria-hidden="true" /></button>
-        <input type="range" aria-label="Narration position" className="min-w-0 flex-1 accent-amber-300" min={0} max={speech.duration} step={0.1}
-          value={speech.position ?? 0} onChange={(event) => speechControls.seek(Number(event.target.value))} />
-        <button type="button" className="subtle-button px-1.5!" aria-label="Fast forward 10 seconds" onClick={() => speechControls.skip(10)}><FastForward size={13} aria-hidden="true" /></button>
-        <span className="w-20 shrink-0 text-right tabular-nums">{formatPlaybackTime(speech.position)} / {formatPlaybackTime(speech.duration)}</span>
-        <select aria-label="Narration speed" className="field w-16 shrink-0 px-1.5! py-1! text-xs" value={String(speech.playbackRate ?? 1)}
-          onChange={(event) => speechControls.setRate(Number(event.target.value))}>
-          {[0.75, 1, 1.25, 1.5, 2].map((rate) => <option key={rate} value={rate}>{rate}×</option>)}
-        </select>
+      {speech && speechActive && typeof speech.duration === "number" && <div className="mt-3 max-w-2xl rounded-xl border border-stone-800 bg-zinc-950/55 px-3 py-2 text-xs text-stone-400">
+        <div className="flex items-center gap-2.5">
+          <span className="w-8 shrink-0 text-right tabular-nums">{formatPlaybackTime(speech.position)}</span>
+          <input type="range" aria-label="Narration position" className="playback-range min-w-0 flex-1" min={0} max={speech.duration} step={0.1}
+            value={speech.position ?? 0} onChange={(event) => speechControls.seek(Number(event.target.value))}
+            style={{ "--progress": `${Math.min(100, ((speech.position ?? 0) / speech.duration) * 100)}%` } as CSSProperties} />
+          <span className="w-8 shrink-0 tabular-nums">{formatPlaybackTime(speech.duration)}</span>
+        </div>
+        <div className="mt-1 flex items-center justify-between gap-2 border-t border-stone-800/60 pt-1.5">
+          <div className="flex items-center gap-1">
+            <button type="button" className="flex h-7 items-center gap-0.5 rounded-lg px-1.5 text-stone-300 transition hover:bg-stone-800 hover:text-amber-100" aria-label="Rewind 10 seconds" onClick={() => speechControls.skip(-10)}>
+              <Rewind size={14} aria-hidden="true" /><span className="text-[10px] font-semibold">10</span>
+            </button>
+            <button type="button" className="grid size-8 place-items-center rounded-full bg-amber-200 text-stone-950 transition hover:bg-amber-100" aria-label={speech.status === "playing" ? "Pause narration" : "Resume narration"} onClick={onListen}>
+              {speech.status === "playing" ? <Pause size={15} aria-hidden="true" /> : <Play size={15} className="ml-0.5" aria-hidden="true" />}
+            </button>
+            <button type="button" className="flex h-7 items-center gap-0.5 rounded-lg px-1.5 text-stone-300 transition hover:bg-stone-800 hover:text-amber-100" aria-label="Fast forward 10 seconds" onClick={() => speechControls.skip(10)}>
+              <FastForward size={14} aria-hidden="true" /><span className="text-[10px] font-semibold">10</span>
+            </button>
+          </div>
+          <label className="flex items-center gap-1.5 text-stone-500">
+            <span>Speed</span>
+            <span className="relative">
+              <select aria-label="Narration speed" className="h-7 appearance-none rounded-lg border border-stone-800 bg-transparent pl-2 pr-6 text-xs text-stone-200 outline-none transition hover:border-stone-600 focus-visible:border-amber-300/60" value={String(speech.playbackRate ?? 1)}
+                onChange={(event) => speechControls.setRate(Number(event.target.value))}>
+                {[0.75, 1, 1.25, 1.5, 2].map((rate) => <option key={rate} value={rate}>{rate}×</option>)}
+              </select>
+              <ChevronDown size={12} className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-stone-500" aria-hidden="true" />
+            </span>
+          </label>
+        </div>
       </div>}
       {showPrompt && message.scenePrompt && <VisualPromptDialog prompt={message.scenePrompt}
         onClose={() => {

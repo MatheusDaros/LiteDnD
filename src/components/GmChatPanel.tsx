@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageSquare, X } from "lucide-react";
+import { ArrowUp, MessageSquare, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { GameSession } from "@/lib/types";
 
@@ -89,9 +89,25 @@ export function GmChatPanel({ session, hasKey, onClose, onAsk, onRemoveTweaks }:
         <form className="shrink-0 space-y-2 border-t border-stone-800 p-4 sm:px-5" onSubmit={(event) => { event.preventDefault(); void ask(Date.now()); }}>
           {!hasKey && <p className="text-xs text-stone-400">Add a Google AI Studio key in Settings to chat with the GM.</p>}
           {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-          <textarea className="field block w-full resize-none text-sm" rows={2} aria-label="Ask the GM" placeholder="Ask the GM a question…" disabled={pending}
-            value={question} onChange={(event) => setQuestion(event.target.value)} />
-          <div className="flex justify-end"><button type="submit" className="button button-primary" disabled={!hasKey || pending || !question.trim()}>Ask GM</button></div>
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/90 transition focus-within:border-amber-500/50 focus-within:ring-2 focus-within:ring-amber-500/15">
+            <textarea className="block w-full resize-none bg-transparent px-3.5 pb-1 pt-3 text-sm leading-relaxed placeholder:text-stone-400 focus-visible:outline-none! disabled:opacity-60" rows={2} aria-label="Ask the GM" placeholder="Ask the GM a question…" disabled={pending}
+              value={question} onChange={(event) => setQuestion(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  void ask(Date.now());
+                }
+              }} />
+            <div className="flex items-center justify-between gap-3 pb-2 pl-3.5 pr-2">
+              <p className="text-xs leading-snug text-stone-500">
+                Enter to send <span className="hidden min-[420px]:inline" aria-hidden="true">· </span>
+                <span className="block min-[420px]:inline">Shift+Enter for a new line</span>
+              </p>
+              <button type="submit" className="button button-primary shrink-0 rounded-xl!" disabled={!hasKey || pending || !question.trim()}>
+                <ArrowUp size={16} aria-hidden="true" /> Ask GM
+              </button>
+            </div>
+          </div>
         </form>
       </div>
     </dialog>

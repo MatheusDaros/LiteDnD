@@ -145,3 +145,41 @@ it("keeps the full active transcript available to chapter compression", async ()
   expect(prompt).toContain("TURN_0 ");
   expect(prompt).toContain("TURN_39 ");
 });
+
+
+it("keeps long message endings intact for chapter compression", async () => {
+  const { buildChapterCompressionPrompt } = await import("./prompts");
+  const session = fixture();
+  session.activeMessages = [{
+    id: "long", role: "gm", turnNumber: 1,
+    rawText: "beginning " + "middle detail ".repeat(400) + "ENDING_ONLY_DETAIL",
+    prose: "long", createdAt: "",
+  }];
+  expect(buildChapterCompressionPrompt(session)).toContain("ENDING_ONLY_DETAIL");
+});
+
+it("makes off-screen character facts available when GM Chat asks about that character", async () => {
+  const { buildGmChatPrompt } = await import("./prompts");
+  const session = fixture();
+  const mara = session.characterFacts.find(({ id }) => id === "mara");
+  if (!mara) throw new Error("missing Mara");
+  mara.presentInScene = false;
+  mara.locationId = "loc_market";
+  mara.knownFacts = ["Mara hides spare cipher keys under the market fountain."];
+  const prompt = buildGmChatPrompt(session, "Where would Mara hide the cipher key?");
+  expect(prompt).toContain("market fountain");
+});
+
+
+it("preserves both ends of an overlong recent message in narration context", () => {
+  const session = fixture();
+  session.activeMessages = [{
+    id: "long", role: "gm", turnNumber: 1,
+    rawText: "BEGINNING_DETAIL " + "middle detail ".repeat(400) + "ENDING_DETAIL",
+    prose: "long", createdAt: "",
+  }];
+  const prompt = buildNarrationContext(session, "I continue.", false);
+  expect(prompt).toContain("BEGINNING_DETAIL");
+  expect(prompt).toContain("ENDING_DETAIL");
+  expect(prompt).toContain("middle of this message truncated");
+});

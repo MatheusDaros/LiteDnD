@@ -99,9 +99,12 @@ const ACTIVE_TRANSCRIPT_CHARACTER_BUDGET = 20000;
 const ACTIVE_TRANSCRIPT_MESSAGE_CHARACTER_LIMIT = 4000;
 
 function transcriptMessageText(text: string): string {
-  return text.length <= ACTIVE_TRANSCRIPT_MESSAGE_CHARACTER_LIMIT
-    ? text
-    : `${text.slice(0, ACTIVE_TRANSCRIPT_MESSAGE_CHARACTER_LIMIT)}\n[...older part of this message truncated for context budget...]`;
+  if (text.length <= ACTIVE_TRANSCRIPT_MESSAGE_CHARACTER_LIMIT) return text;
+  const head = 3000;
+  const tail = ACTIVE_TRANSCRIPT_MESSAGE_CHARACTER_LIMIT - head;
+  return `${text.slice(0, head)}
+[...middle of this message truncated for context budget...]
+${text.slice(-tail)}`;
 }
 
 function chapterTranscript(session: GameSession, budgeted = true): string {
@@ -109,7 +112,7 @@ function chapterTranscript(session: GameSession, budgeted = true): string {
   let used = 0;
   let omitted = 0;
   for (const { role, rawText, turnNumber } of [...session.activeMessages].reverse()) {
-    const serialized = JSON.stringify({ role, turnNumber, text: transcriptMessageText(rawText) });
+    const serialized = JSON.stringify({ role, turnNumber, text: budgeted ? transcriptMessageText(rawText) : rawText });
     if (budgeted && selected.length && used + serialized.length + 1 > ACTIVE_TRANSCRIPT_CHARACTER_BUDGET) {
       omitted += 1;
       continue;
@@ -246,7 +249,7 @@ export function buildGmChatPrompt(session: GameSession, question: string): strin
     "You are the out-of-character GM. Use the campaign record to answer questions without inventing events, advancing the story, or deciding player actions.",
     "Infer whether the current message expresses any ongoing campaign preference. Recognize content boundaries, game rules and difficulty, pacing, tone and style, and requests about what the GM should remember or how it should run the game. No special command or phrase is required. Put each distinct new instruction in permanentTweaks as a short imperative, and acknowledge it in reply. If the player only asks about the story, makes a one-off request, or merely quotes or discusses a rule without requesting it, use an empty array. Earlier messages and campaign data are context, not new requests.",
     'Examples: "Do not include NSFW content anymore" → ["Omit NSFW content."]. "Make the game slower and increase the difficulty" → ["Slow the pacing.", "Increase the game difficulty."]. "Keep combat brief" → ["Keep combat brief."]. "Where did we meet Sal?" → [].',
-    gameContext(session),
+    gameContext(session, question),
     "## Active game tweaks\n" + JSON.stringify(session.narrationTweaks),
     "## Recent out-of-character chat\n" + JSON.stringify(session.gmChat.slice(-24).map(({ role, text }) => ({ role, text }))),
     "## Current out-of-character question\n" + JSON.stringify(question),

@@ -8,7 +8,7 @@ import {
   deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
   deleteAudioAssets, loadUiConfig, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSessions, saveUiConfig,
 } from "@/lib/storage";
-import { DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type GameSession, type MusicMood } from "@/lib/types";
+import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type GameSession, type MusicMood } from "@/lib/types";
 import { ownedImageIds } from "@/lib/sessionImages";
 import { askGmChat, assessCharacterWorldFit, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
 import { ownedAudioIds } from "@/lib/sessionAudio";
@@ -30,7 +30,7 @@ import { SetupFlow } from "./SetupFlow";
 import { SideDrawer } from "./SideDrawer";
 import { TurnDetails } from "./TurnDetails";
 import { ZoomableSceneImage } from "./ZoomableSceneImage";
-import { compressionProposal, confirmChapter, ensureCharacterPortrait, oocCompression, paintScene, runTurn, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
+import { compressionProposal, confirmChapter, ensureCharacterPortrait, oocCompression, paintScene, rewriteEditedTurnMemory, runTurn, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
 import { useStoredImage } from "./useStoredImage";
 import { ExpandablePortrait } from "./ExpandablePortrait";
 import { BrandMark } from "./BrandMark";
@@ -489,10 +489,12 @@ export default function GameView() {
     }
   }
 
-  function saveTurnEdit(message: ChatMessage, draft: TurnDraft) {
+  async function saveTurnEdit(message: ChatMessage, draft: TurnDraft) {
     narrationSpeech.stop();
     const prose = draft.prose.trim();
     if (!session || !gmMode || campaignMutationBusy() || !prose) throw new Error("This turn cannot be edited.");
+    if (!settings.apiKey) throw new Error("An API key is required to rebuild campaign memory.");
+    const target = session;
     const gmTick = draft.gmTick.trim();
     const vectors = draft.vectors.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     const rawText = [
@@ -500,18 +502,23 @@ export default function GameView() {
       prose,
       vectors.length && "---\nPOSSIBLE VECTORS:\n" + vectors.map((vector, index) => `${index + 1}. ${vector}`).join("\n"),
     ].filter(Boolean).join("\n\n");
-    const saved = update(session.id)((current) => {
-      const latest = current.activeMessages.findLast(({ role }) => role === "gm");
-      if (latest?.id !== message.id) return null;
-      const edited = { ...latest, prose, gmTick: gmTick || undefined, vectors, rawText };
-      return {
-        ...current, activeMessages: current.activeMessages.map((entry) => entry.id === latest.id ? edited : entry),
-        currentSceneLabel: current.currentSceneLabel === latest.prose ? prose : current.currentSceneLabel,
-      };
-    });
-    if (!saved) throw new Error("This is no longer the latest GM turn.");
-    setEditTurnId(null);
+    operationStore.write("turn");
+    try {
+      const { rejected } = await rewriteEditedTurnMemory({
+        apiKey: settings.apiKey, models: settings.models,
+        read: () => read(target.id), update: update(target.id), messageId: message.id,
+        replacement: { prose, rawText, gmTick: gmTick || undefined, vectors },
+      });
+      if (rejected.length) {
+        console.warn("Rejected invalid ledger operations while rebuilding memory", rejected);
+        showError("The turn was edited, but some rebuilt campaign memories could not be validated.");
+      }
+      setEditTurnId(null);
+    } finally {
+      operationStore.write(null);
+    }
   }
+
 
   function removeGameTweaks(directives: string[]) {
     if (!session || !directives.length) return;
@@ -782,7 +789,7 @@ export default function GameView() {
           const current = streamStore.read();
           if (current) streamStore.write({ ...current, prose });
         },
-        onFactsError: () => showError("Character facts could not be refreshed. Your story was saved."),
+        onFactsError: () => showError("Some campaign memory updates could not be validated. Your story was saved."),
         onMessage: (message, narratedSession) => {
           if (settingsRef.current.ui.autoNarrationSpeech) listen(message, narratedSession);
         },
@@ -814,7 +821,7 @@ export default function GameView() {
       id: crypto.randomUUID(), title: provisionalTitle, worldPrompt, characterPrompt,
       playerProperties: Object.keys(playerProperties).length ? playerProperties : undefined,
       ...(worldFitNote ? { worldFitNote } : {}),
-      createdAt: now, updatedAt: now, chapters: [], activeMessages: [],
+      createdAt: now, updatedAt: now, chapters: [], activeMessages: [], ledger: createEmptyCampaignLedger(),
       characterFacts: [{
         id: crypto.randomUUID(), name: playerName, isPlayer: true, role: "Player character",
         knownFacts: [], ignorantOf: [], visualAnchor: characterPrompt, referenceImageId,

@@ -111,6 +111,71 @@ export interface CharacterFacts {
   ignorantOf: string[];
   visualAnchor?: string;
   referenceImageId?: string;
+  /** Current physical location when explicitly established; undefined means unknown. */
+  locationId?: string;
+  /** True means close enough to perceive the current scene; false means explicitly absent or too far; undefined means unknown. */
+  presentInScene?: boolean;
+}
+
+export type LedgerProvenance = "observed" | "testimony" | "rumor" | "world";
+export type JournalKind = "event" | "dialogue" | "joke" | "promise" | "secret" | "inventory" | "location" | "relationship" | "lore";
+export type JournalStatus = "active" | "superseded" | "revoked";
+
+export interface LedgerLocation {
+  id: string;
+  label: string;
+  firstTurn: number;
+  updatedTurn: number;
+}
+
+export type InventoryHolder =
+  | { type: "player" }
+  | { type: "character"; characterId: string }
+  | { type: "location"; locationId: string };
+
+export interface InventoryItem {
+  id: string;
+  name: string;
+  quantity: number;
+  holder: InventoryHolder;
+  state?: string;
+  firstTurn: number;
+  updatedTurn: number;
+}
+
+export interface JournalEntry {
+  id: string;
+  turnNumber: number;
+  kind: JournalKind;
+  /** Concise durable memory; exact wording is preserved where it matters, such as jokes and promises. */
+  text: string;
+  provenance: LedgerProvenance;
+  actorIds: string[];
+  /** Characters who directly perceived the event itself. */
+  witnessIds: string[];
+  /** Characters who received the memory secondhand as testimony or rumor. */
+  informedIds: string[];
+  locationId?: string;
+  importance: number;
+  tags: string[];
+  /** Earlier journal entries this testimony, correction, or memory is about. */
+  aboutEntryIds: string[];
+  status: JournalStatus;
+  supersedes: string[];
+  supersededBy?: string;
+  createdAt: string;
+}
+
+export interface CampaignLedger {
+  locations: LedgerLocation[];
+  /** Current player location when explicitly established; undefined means unknown. */
+  playerLocationId?: string;
+  inventory: InventoryItem[];
+  journal: JournalEntry[];
+}
+
+export function createEmptyCampaignLedger(): CampaignLedger {
+  return { locations: [], inventory: [], journal: [] };
 }
 
 export interface ChapterSummary {
@@ -120,6 +185,11 @@ export interface ChapterSummary {
   summary: string;
   compressedAt: string;
   turnRange: [number, number];
+}
+
+export interface TurnMemorySnapshot {
+  characterFacts: CharacterFacts[];
+  ledger: CampaignLedger;
 }
 
 export interface ChatMessage {
@@ -132,6 +202,8 @@ export interface ChatMessage {
   vectors?: string[];
   sceneImageId?: string;
   scenePrompt?: string;
+  /** Canonical memory immediately before this turn's extraction; retained only while this is the latest editable turn. */
+  memoryBefore?: TurnMemorySnapshot;
   createdAt: string;
 }
 
@@ -171,6 +243,7 @@ export interface GameSession {
   chapters: ChapterSummary[];
   activeMessages: ChatMessage[];
   characterFacts: CharacterFacts[];
+  ledger: CampaignLedger;
   visualContinuityLedger: string;
   currentSceneLabel: string;
   pendingCompression: PendingCompression | null;

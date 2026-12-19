@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
+import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
-import { runTurn, confirmChapter, ensureCharacterPortrait, paintScene, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
+import { buildEditedTurnSession, rewriteEditedTurnMemory, runTurn, confirmChapter, ensureCharacterPortrait, paintScene, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
 
 const io = vi.hoisted(() => ({
   streamNarration: vi.fn(),
   evaluateTurnDecisions: vi.fn(),
-  extractCharacterFacts: vi.fn(),
+  extractLedgerUpdate: vi.fn(),
   directSceneImagePrompt: vi.fn(),
   generateSceneImage: vi.fn(),
   generateReferencePortrait: vi.fn(),
@@ -22,7 +22,7 @@ vi.mock("../lib/storage", () => io);
 function fixture() {
   let current: GameSession = {
     id: "s", title: "Fog", createdAt: "", updatedAt: "", worldPrompt: "Harbor",
-    characterPrompt: "Courier", chapters: [], activeMessages: [], characterFacts: [],
+    characterPrompt: "Courier", chapters: [], activeMessages: [], characterFacts: [], ledger: createEmptyCampaignLedger(),
     visualContinuityLedger: "", currentSceneLabel: "", pendingCompression: null, turnCount: 0, recentSceneImageIds: [],
     gmChat: [], narrationTweaks: [],
   };
@@ -44,7 +44,7 @@ beforeEach(() => {
     return "<gm_tick>private</gm_tick>Fog rolls in.";
   });
   io.evaluateTurnDecisions.mockResolvedValue({ sceneChanged: false, chapterBoundary: false, isOocCompress: false });
-  io.extractCharacterFacts.mockResolvedValue([]);
+  io.extractLedgerUpdate.mockResolvedValue({});
   io.deleteSceneImages.mockResolvedValue(undefined);
 });
 
@@ -57,13 +57,44 @@ describe("turn pipeline", () => {
     const scene = await runTurn({ ...settings, models: thinkingModels, session: read(), read, update, input: "", opening: true, onProse, onFactsError: vi.fn() });
     expect(onProse.mock.calls).toEqual([[""], ["Fog rolls in."]]);
     expect(io.streamNarration.mock.lastCall?.[0].thinkingLevel).toBe("high");
-    expect(io.extractCharacterFacts.mock.lastCall?.[0].thinkingLevel).toBe("low");
+    expect(io.extractLedgerUpdate.mock.lastCall?.[0].thinkingLevel).toBe("low");
     expect(io.streamNarration.mock.lastCall?.[0].prompt).toMatch(
       /^## PERMANENT NARRATION TWEAKS \(PLAYER DIRECTIVES\)\n\["Slow the pacing\.","Increase the difficulty\."\]/,
     );
     expect(read().turnCount).toBe(1);
     expect(read().activeMessages).toMatchObject([{ prose: "Fog rolls in.", gmTick: "private" }]);
     expect(scene?.message.id).toBe(read().activeMessages[0].id);
+  });
+
+
+  it("keeps only the latest turn memory snapshot, captured before extraction", async () => {
+    const { read, update } = fixture();
+    io.extractLedgerUpdate.mockResolvedValueOnce({}).mockResolvedValueOnce({
+      inventory: [{ op: "add", id: "item_key", name: "iron key", quantity: 1, holder: { type: "player" } }],
+    });
+    await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
+    const firstId = read().activeMessages.findLast(({ role }) => role === "gm")?.id;
+    expect(read().activeMessages.find(({ id }) => id === firstId)?.memoryBefore).toBeDefined();
+    await runTurn({ ...settings, session: read(), read, update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError: vi.fn() });
+    const gmMessages = read().activeMessages.filter(({ role }) => role === "gm");
+    expect(gmMessages[0].memoryBefore).toBeUndefined();
+    expect(gmMessages[1].memoryBefore).toBeDefined();
+    expect(gmMessages[1].memoryBefore?.ledger.inventory).toEqual([]);
+    expect(read().ledger.inventory).toHaveLength(1);
+  });
+
+
+  it("prunes portrait assets retained only by a replaced turn memory snapshot", async () => {
+    const { read, update } = fixture();
+    const baselineFacts = [{ id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [], referenceImageId: "old-portrait" }];
+    update((session) => ({
+      ...session,
+      turnCount: 1,
+      characterFacts: [{ ...baselineFacts[0], referenceImageId: undefined }],
+      activeMessages: [{ id: "gm", role: "gm", turnNumber: 1, rawText: "Rain", prose: "Rain", createdAt: "", memoryBefore: { characterFacts: baselineFacts, ledger: createEmptyCampaignLedger() } }],
+    }));
+    await runTurn({ ...settings, session: read(), read, update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError: vi.fn() });
+    expect(io.deleteSceneImages).toHaveBeenCalledWith(["old-portrait"]);
   });
 
   it("opens confirmation without a narration or Decisions call for a local OOC command", async () => {
@@ -84,12 +115,52 @@ describe("turn pipeline", () => {
     const { read, update } = fixture();
     const onFactsError = vi.fn();
     io.evaluateTurnDecisions.mockResolvedValueOnce({ sceneChanged: false, chapterBoundary: true, isOocCompress: false });
-    io.extractCharacterFacts.mockRejectedValueOnce(new Error("mechanics failed"));
+    io.extractLedgerUpdate.mockRejectedValueOnce(new Error("mechanics failed"));
     await runTurn({ ...settings, session: read(), read, update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError });
     expect(read().activeMessages.map(({ role }) => role)).toEqual(["player", "gm"]);
     expect(read().pendingCompression?.reason).toMatch(/boundary/i);
     expect(onFactsError).toHaveBeenCalledTimes(1);
     expect(io.compressChapter).not.toHaveBeenCalled();
+  });
+
+
+  it("applies a validated ledger delta without dropping portraits or unchanged facts", async () => {
+    const { read, update } = fixture();
+    const pc = { id: "pc", name: "Courier", isPlayer: true, knownFacts: ["Courier carries a debt."], ignorantOf: [], visualAnchor: "Green scarf", referenceImageId: "pc-ref" };
+    const mara = { id: "mara", name: "Mara Vale", knownFacts: [], ignorantOf: [] };
+    update((session) => ({ ...session, characterFacts: [pc, mara] }));
+    io.extractLedgerUpdate.mockResolvedValue({
+      locations: [{ id: "loc_tavern", label: "Tide Tavern" }],
+      playerLocationId: "loc_tavern",
+      characters: [{ id: "pc", locationId: "loc_tavern", presence: "present" }, { id: "mara", locationId: "loc_tavern", presence: "absent" }],
+      inventory: [{ op: "add", id: "item_key", name: "brass key", quantity: 1, holder: { type: "player" } }],
+      journal: [{ id: "journal_key", kind: "inventory", text: "Courier picked up the brass key.", provenance: "observed", actorIds: ["pc"], witnessIds: ["pc"], locationId: "loc_tavern", locationResolution: "exact", importance: 4, tags: ["key"] }],
+    });
+    await runTurn({ ...settings, session: read(), read, update, input: "I take the key", opening: false, onProse: vi.fn(), onFactsError: vi.fn() });
+    expect(read().characterFacts[0]).toMatchObject({ referenceImageId: "pc-ref", visualAnchor: "Green scarf", knownFacts: ["Courier carries a debt."], locationId: "loc_tavern" });
+    expect(read().ledger.playerLocationId).toBe("loc_tavern");
+    expect(read().ledger.inventory[0]).toMatchObject({ id: "item_key", holder: { type: "player" } });
+    expect(read().ledger.journal[0]).toMatchObject({ id: "journal_key", witnessIds: ["pc"], turnNumber: 1 });
+    expect(read().characterFacts[1].presentInScene).toBe(false);
+  });
+
+  it("rejects impossible ledger operations while retaining the narration", async () => {
+    const { read, update } = fixture();
+    const pc = { id: "pc", name: "Courier", isPlayer: true, knownFacts: [], ignorantOf: [] };
+    update((session) => ({ ...session, characterFacts: [pc] }));
+    io.extractLedgerUpdate.mockResolvedValue({
+      inventory: [{ op: "move", itemId: "item_missing", to: { type: "player" } }],
+      journal: [{ id: "journal_impossible", kind: "event", text: "Mara saw it happen.", provenance: "observed", witnessIds: ["missing_npc"], locationResolution: "final-scene", importance: 3 }],
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const onFactsError = vi.fn();
+    await runTurn({ ...settings, session: read(), read, update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError });
+    expect(read().activeMessages).toHaveLength(2);
+    expect(onFactsError).toHaveBeenCalledTimes(1);
+    expect(read().ledger.inventory).toEqual([]);
+    expect(read().ledger.journal).toEqual([]);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it("does not record an incomplete narration", async () => {
@@ -114,7 +185,7 @@ describe("turn pipeline", () => {
     const { read, update } = fixture();
     const mara = { id: "mara", name: "Mara Vale", knownFacts: [], ignorantOf: [] };
     update((session) => ({ ...session, characterFacts: [mara] }));
-    io.extractCharacterFacts.mockResolvedValue([mara]);
+    io.extractLedgerUpdate.mockResolvedValue({});
     await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn(), autoCharacterPortraits: false });
     expect(io.generateReferencePortrait).not.toHaveBeenCalled();
   });
@@ -124,12 +195,146 @@ describe("turn pipeline", () => {
     const mara = { id: "mara", name: "Mara Vale", knownFacts: [], ignorantOf: [] };
     let enabled = true;
     update((session) => ({ ...session, characterFacts: [mara] }));
-    io.extractCharacterFacts.mockImplementation(async () => {
+    io.extractLedgerUpdate.mockImplementation(async () => {
       enabled = false;
-      return [mara];
+      return {};
     });
     await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn(), autoCharacterPortraits: () => enabled });
     expect(io.generateReferencePortrait).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("turn edit memory rewriting", () => {
+
+  it("restores a portrait when the edited extraction reuses a newly introduced character", async () => {
+    const { read, update } = fixture();
+    const baselineFacts = [{ id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [] }];
+    const baselineLedger = createEmptyCampaignLedger();
+    update((session) => ({
+      ...session,
+      characterFacts: [...baselineFacts, { id: "mara", name: "Mara", knownFacts: [], ignorantOf: [], referenceImageId: "mara-portrait" }],
+      ledger: baselineLedger,
+      activeMessages: [
+        { id: "player", role: "player", turnNumber: 1, rawText: "I call Mara", prose: "I call Mara", createdAt: "" },
+        { id: "gm", role: "gm", turnNumber: 1, rawText: "Mara arrives", prose: "Mara arrives", createdAt: "", memoryBefore: { characterFacts: baselineFacts, ledger: baselineLedger } },
+      ],
+    }));
+    io.extractLedgerUpdate.mockResolvedValueOnce({ characters: [{ id: "mara", name: "Mara" }] });
+    await rewriteEditedTurnMemory({
+      ...settings, read, update, messageId: "gm",
+      replacement: { prose: "Mara steps from the fog", rawText: "Mara steps from the fog", vectors: [] },
+    });
+    expect(read().characterFacts.find(({ id }) => id === "mara")?.referenceImageId).toBe("mara-portrait");
+    expect(io.extractLedgerUpdate.mock.lastCall?.[0].assetCharacters).toEqual([expect.objectContaining({ id: "mara", name: "Mara" })]);
+    expect(io.deleteSceneImages).not.toHaveBeenCalledWith(["mara-portrait"]);
+  });
+
+
+
+
+  it("restores the asset character name when edited extraction reuses the id without repeating it", async () => {
+    const { read, update } = fixture();
+    const baselineFacts = [{ id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [] }];
+    const baselineLedger = createEmptyCampaignLedger();
+    update((session) => ({
+      ...session,
+      characterFacts: [...baselineFacts, { id: "mara", name: "Mara", role: "smuggler", visualAnchor: "green scarf", knownFacts: [], ignorantOf: [], referenceImageId: "mara-portrait" }],
+      ledger: baselineLedger,
+      activeMessages: [
+        { id: "player", role: "player", turnNumber: 1, rawText: "I call Mara", prose: "I call Mara", createdAt: "" },
+        { id: "gm", role: "gm", turnNumber: 1, rawText: "Mara arrives", prose: "Mara arrives", createdAt: "", memoryBefore: { characterFacts: baselineFacts, ledger: baselineLedger } },
+      ],
+    }));
+    io.extractLedgerUpdate.mockResolvedValueOnce({ characters: [{ id: "mara" }] });
+    await rewriteEditedTurnMemory({
+      ...settings, read, update, messageId: "gm",
+      replacement: { prose: "Mara steps from the fog", rawText: "Mara steps from the fog", vectors: [] },
+    });
+    expect(read().characterFacts.find(({ id }) => id === "mara")).toMatchObject({ name: "Mara", role: "smuggler", visualAnchor: "green scarf", referenceImageId: "mara-portrait" });
+    expect(io.deleteSceneImages).not.toHaveBeenCalledWith(["mara-portrait"]);
+  });
+
+  it("does not copy a portrait to a different namesake when extraction assigns a new id", async () => {
+    const { read, update } = fixture();
+    const baselineFacts = [{ id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [] }];
+    const baselineLedger = createEmptyCampaignLedger();
+    update((session) => ({
+      ...session,
+      characterFacts: [...baselineFacts, { id: "mara_original", name: "Mara Vale", knownFacts: [], ignorantOf: [], referenceImageId: "mara-portrait" }],
+      ledger: baselineLedger,
+      activeMessages: [
+        { id: "player", role: "player", turnNumber: 1, rawText: "I call Mara", prose: "I call Mara", createdAt: "" },
+        { id: "gm", role: "gm", turnNumber: 1, rawText: "Mara arrives", prose: "Mara arrives", createdAt: "", memoryBefore: { characterFacts: baselineFacts, ledger: baselineLedger } },
+      ],
+    }));
+    io.extractLedgerUpdate.mockResolvedValueOnce({ characters: [{ id: "mara_rewritten", name: "Mara Vale" }] });
+    await rewriteEditedTurnMemory({
+      ...settings, read, update, messageId: "gm",
+      replacement: { prose: "Mara steps from the fog", rawText: "Mara steps from the fog", vectors: [] },
+    });
+    expect(read().characterFacts.find(({ id }) => id === "mara_rewritten")?.referenceImageId).toBeUndefined();
+    expect(io.extractLedgerUpdate.mock.lastCall?.[0].assetCharacters).toEqual([expect.objectContaining({ id: "mara_original", name: "Mara Vale" })]);
+    expect(io.deleteSceneImages).toHaveBeenCalledWith(["mara-portrait"]);
+  });
+
+  it("re-extracts memory from the edited turn after rolling back the original turn state", async () => {
+    const { read, update } = fixture();
+    const baselineFacts = [{ id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [] }];
+    const baselineLedger = createEmptyCampaignLedger();
+    update((session) => ({
+      ...session,
+      characterFacts: [{ ...baselineFacts[0], knownFacts: ["Rook has the key."] }],
+      ledger: {
+        ...baselineLedger,
+        inventory: [{ id: "item_key", name: "iron key", quantity: 1, holder: { type: "player" as const }, firstTurn: 1, updatedTurn: 1 }],
+      },
+      activeMessages: [
+        { id: "player", role: "player", turnNumber: 1, rawText: "I take the key", prose: "I take the key", createdAt: "" },
+        { id: "gm", role: "gm", turnNumber: 1, rawText: "You take the key", prose: "You take the key", createdAt: "", memoryBefore: { characterFacts: baselineFacts, ledger: baselineLedger } },
+      ],
+    }));
+    io.extractLedgerUpdate.mockResolvedValueOnce({
+      inventory: [{ op: "add", id: "item_shard", name: "iron shard", quantity: 1, holder: { type: "player" } }],
+    });
+    const result = await rewriteEditedTurnMemory({
+      ...settings, read, update, messageId: "gm",
+      replacement: { prose: "The key crumbles into a shard", rawText: "The key crumbles into a shard", vectors: [] },
+    });
+    expect(result.rejected).toEqual([]);
+    expect(io.extractLedgerUpdate.mock.lastCall?.[0].playerInput).toBe("I take the key");
+    expect(io.extractLedgerUpdate.mock.lastCall?.[0].session.ledger.inventory).toEqual([]);
+    expect(read().activeMessages[1].prose).toBe("The key crumbles into a shard");
+    expect(read().ledger.inventory.map(({ id }) => id)).toEqual(["item_shard"]);
+    expect(read().characterFacts[0].knownFacts).toEqual([]);
+  });
+
+  it("rolls the candidate session back to the retained pre-turn memory and reuses it on repeated edits", () => {
+    const { read, update } = fixture();
+    const baselineFacts = [{ id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [] }];
+    const baselineLedger = createEmptyCampaignLedger();
+    const evolvedLedger = {
+      ...baselineLedger,
+      inventory: [{ id: "item_key", name: "iron key", quantity: 1, holder: { type: "player" as const }, firstTurn: 1, updatedTurn: 1 }],
+    };
+    update((session) => ({
+      ...session,
+      characterFacts: [{ ...baselineFacts[0], knownFacts: ["Rook has the key."], referenceImageId: "current-portrait" }],
+      ledger: evolvedLedger,
+      activeMessages: [
+        { id: "player", role: "player", turnNumber: 1, rawText: "I take the key", prose: "I take the key", createdAt: "" },
+        { id: "gm", role: "gm", turnNumber: 1, rawText: "You take the key", prose: "You take the key", createdAt: "", memoryBefore: { characterFacts: baselineFacts, ledger: baselineLedger } },
+      ],
+    }));
+    const edited = buildEditedTurnSession(read(), "gm", { prose: "The key crumbles", rawText: "The key crumbles", vectors: [] });
+    expect(edited?.playerInput).toBe("I take the key");
+    expect(edited?.session.characterFacts[0].knownFacts).toEqual([]);
+    expect(edited?.session.characterFacts[0].referenceImageId).toBe("current-portrait");
+    expect(edited?.session.ledger.inventory).toEqual([]);
+    expect(edited?.session.activeMessages[1]).toMatchObject({ prose: "The key crumbles" });
+    const repeated = buildEditedTurnSession(edited!.session, "gm", { prose: "The key was never there", rawText: "The key was never there" });
+    expect(repeated?.session.ledger.inventory).toEqual([]);
+    expect(buildEditedTurnSession(read(), "player", { prose: "No", rawText: "No" })).toBeNull();
   });
 });
 
@@ -235,7 +440,7 @@ describe("character portraits", () => {
     const absent = { ...sal, id: "al", name: "Al" };
     update((session) => ({ ...session, characterFacts: [pc, mara, sal, absent], recentSceneImageIds: ["past"] }));
     io.streamNarration.mockResolvedValue("Mara follows Sal through the doorway.");
-    io.extractCharacterFacts.mockResolvedValue([{ ...pc, isPlayer: false, visualAnchor: undefined }, mara, sal, absent]);
+    io.extractLedgerUpdate.mockResolvedValue({});
     const salImage = "data:image/png;base64,Aw==";
     io.generateReferencePortrait.mockImplementation(async ({ subject }) => subject.name === "Sal" ? salImage : portrait);
     const opening = await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
@@ -288,7 +493,7 @@ describe("character portraits", () => {
   it("continues scene art when generating an NPC portrait fails and falls back to scene art", async () => {
     const { read, update } = fixture();
     update((session) => ({ ...session, characterFacts: [mara], recentSceneImageIds: ["past"] }));
-    io.extractCharacterFacts.mockResolvedValue([mara]);
+    io.extractLedgerUpdate.mockResolvedValue({});
     io.generateReferencePortrait.mockRejectedValue(new Error("Portrait unavailable"));
     const opening = await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
     if (!opening) throw new Error("Expected opening scene");
@@ -324,10 +529,10 @@ describe("character portraits", () => {
     expect(request.primaryPrompt).not.toContain("Anchor 15");
   });
 
-  it("retains locally saved portraits through fact refresh and uses available portraits alongside recent scene art", async () => {
+  it("retains locally saved portraits through ledger refresh and uses available portraits alongside recent scene art", async () => {
     const { read, update } = fixture();
     update((session) => ({ ...session, characterFacts: [{ ...mara, referenceImageId: "mara-ref" }], recentSceneImageIds: ["recent"] }));
-    io.extractCharacterFacts.mockResolvedValue([{ ...mara, referenceImageId: "untrusted-model-id" }]);
+    io.extractLedgerUpdate.mockResolvedValue({});
     const opening = await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
     if (!opening) throw new Error("Expected opening scene");
     expect(read().characterFacts[0].referenceImageId).toBe("mara-ref");

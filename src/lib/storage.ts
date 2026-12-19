@@ -1,4 +1,4 @@
-import { DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type GameSession, type ModelConfig, type MusicTheme, type UiConfig } from "./types";
+import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CampaignLedger, type CharacterFacts, type GameSession, type InventoryHolder, type ModelConfig, type MusicTheme, type UiConfig } from "./types";
 import { ownedImageIds } from "./sessionImages";
 import { ownedAudioIds } from "./sessionAudio";
 
@@ -293,7 +293,12 @@ export async function deleteAudioAssets(ids: readonly string[]): Promise<void> {
 }
 
 function withGmTools(session: GameSession): GameSession {
-  return { ...session, gmChat: session.gmChat ?? [], narrationTweaks: session.narrationTweaks ?? [] };
+  return {
+    ...session,
+    gmChat: session.gmChat ?? [],
+    narrationTweaks: session.narrationTweaks ?? [],
+    ledger: session.ledger ?? createEmptyCampaignLedger(),
+  };
 }
 
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -310,9 +315,76 @@ const validMusicThemes = (value: unknown): value is MusicTheme[] =>
     (theme.mood === "calm" || theme.mood === "tension")) &&
   new Set(value.map((theme) => theme.mood)).size === value.length;
 
+function validInventoryHolder(value: unknown, characterIds: Set<string>, locationIds: Set<string>): value is InventoryHolder {
+  if (!record(value) || !text(value.type)) return false;
+  if (value.type === "player") return true;
+  if (value.type === "character") return text(value.characterId) && characterIds.has(value.characterId);
+  if (value.type === "location") return text(value.locationId) && locationIds.has(value.locationId);
+  return false;
+}
+
+function validCampaignLedger(value: unknown, characterIds: Set<string>): value is CampaignLedger {
+  if (!record(value) || !Array.isArray(value.locations) || !Array.isArray(value.inventory) || !Array.isArray(value.journal)) return false;
+  if (!records(value.locations, (location) => [location.id, location.label].every(text) && count(location.firstTurn) && count(location.updatedTurn))) return false;
+  const locationIds = new Set(value.locations.map((location) => String((location as Record<string, unknown>).id)));
+  if (locationIds.size !== value.locations.length) return false;
+  if (value.playerLocationId !== undefined && !(text(value.playerLocationId) && locationIds.has(value.playerLocationId))) return false;
+  if (!records(value.inventory, (item) =>
+    [item.id, item.name].every(text) && count(item.quantity) && Number(item.quantity) > 0 &&
+    count(item.firstTurn) && count(item.updatedTurn) && optionalText(item.state) &&
+    validInventoryHolder(item.holder, characterIds, locationIds))) return false;
+  const inventoryIds = new Set(value.inventory.map((item) => String((item as Record<string, unknown>).id)));
+  if (inventoryIds.size !== value.inventory.length) return false;
+
+  const journalIds = new Set<string>();
+  const provenances = new Set(["observed", "testimony", "rumor", "world"]);
+  const kinds = new Set(["event", "dialogue", "joke", "promise", "secret", "inventory", "location", "relationship", "lore"]);
+  for (const entry of value.journal) {
+    if (!record(entry) || ![entry.id, entry.text, entry.createdAt].every(text) || journalIds.has(String(entry.id)) ||
+      !count(entry.turnNumber) || !count(entry.importance) || Number(entry.importance) < 1 || Number(entry.importance) > 5 ||
+      !text(entry.kind) || !kinds.has(entry.kind) || !text(entry.provenance) || !provenances.has(entry.provenance) ||
+      !text(entry.status) || !["active", "superseded", "revoked"].includes(entry.status) ||
+      ![entry.actorIds, entry.witnessIds, entry.informedIds, entry.tags, entry.aboutEntryIds, entry.supersedes].every(strings) ||
+      (entry.locationId !== undefined && !(text(entry.locationId) && locationIds.has(entry.locationId))) ||
+      (entry.supersededBy !== undefined && !text(entry.supersededBy))) return false;
+    const characterRefs = [...(entry.actorIds as string[]), ...(entry.witnessIds as string[]), ...(entry.informedIds as string[])];
+    if (characterRefs.some((id) => !characterIds.has(id))) return false;
+    journalIds.add(String(entry.id));
+  }
+  return value.journal.every((entry) => {
+    if (!record(entry)) return false;
+    const linkedIds = [...(entry.aboutEntryIds as string[]), ...(entry.supersedes as string[])];
+    return linkedIds.every((id) => journalIds.has(id)) &&
+      (entry.supersededBy === undefined || journalIds.has(String(entry.supersededBy)));
+  });
+}
+
+
+function validCharacterFacts(value: unknown): value is CharacterFacts[] {
+  if (!Array.isArray(value)) return false;
+  const ids = new Set<string>();
+  for (const character of value) {
+    if (!record(character) || !text(character.id) || ids.has(character.id) || !text(character.name) ||
+      (character.isPlayer !== undefined && typeof character.isPlayer !== "boolean") ||
+      ![character.role, character.visualAnchor, character.referenceImageId, character.locationId].every(optionalText) ||
+      (character.presentInScene !== undefined && typeof character.presentInScene !== "boolean") ||
+      !strings(character.knownFacts) || !strings(character.ignorantOf)) return false;
+    ids.add(character.id);
+  }
+  return true;
+}
+
+function validTurnMemorySnapshot(value: unknown): boolean {
+  if (!record(value) || !validCharacterFacts(value.characterFacts)) return false;
+  const snapshotIds = new Set(value.characterFacts.map(({ id }) => id));
+  return validCampaignLedger(value.ledger, snapshotIds);
+}
+
 export function validBundleSession(value: unknown): value is GameSession {
   if (!record(value)) return false;
-  const { chapters, activeMessages, characterFacts, pendingCompression, gmChat, narrationTweaks, musicThemes } = value;
+  const { chapters, activeMessages, characterFacts, pendingCompression, gmChat, narrationTweaks, musicThemes, ledger } = value;
+  const validFacts = validCharacterFacts(characterFacts);
+  const characterIds = new Set(validFacts ? characterFacts.map(({ id }) => id) : []);
   return [value.id, value.title, value.createdAt, value.updatedAt, value.worldPrompt, value.characterPrompt,
     value.visualContinuityLedger, value.currentSceneLabel].every(text) &&
     (value.playerProperties === undefined || (record(value.playerProperties) &&
@@ -326,11 +398,10 @@ export function validBundleSession(value: unknown): value is GameSession {
     records(activeMessages, (message) => [message.id, message.rawText, message.prose, message.createdAt].every(text) &&
       count(message.turnNumber) && (message.role === "player" || message.role === "gm" || message.role === "system") &&
       [message.gmTick, message.sceneImageId, message.scenePrompt].every(optionalText) &&
-      (message.vectors === undefined || strings(message.vectors))) &&
-        records(characterFacts, (character) => text(character.id) && text(character.name) &&
-          (character.isPlayer === undefined || typeof character.isPlayer === "boolean") &&
-      [character.role, character.visualAnchor, character.referenceImageId].every(optionalText) &&
-      strings(character.knownFacts) && strings(character.ignorantOf)) &&
+      (message.vectors === undefined || strings(message.vectors)) &&
+      (message.memoryBefore === undefined || validTurnMemorySnapshot(message.memoryBefore))) &&
+    validFacts &&
+    (ledger === undefined || validCampaignLedger(ledger, characterIds)) &&
     (gmChat === undefined || records(gmChat, (message) => text(message.id) && text(message.text) &&
       count(message.createdAt) && (message.role === "user" || message.role === "gm") && optionalText(message.appliedTweak) &&
       (message.appliedTweaks === undefined || strings(message.appliedTweaks)))) &&
@@ -384,7 +455,15 @@ export async function importSessionBundle(jsonText: string): Promise<GameSession
     ...session,
     id: crypto.randomUUID(),
     chapters: session.chapters.map((chapter) => ({ ...chapter, id: crypto.randomUUID() })),
-    activeMessages: session.activeMessages.map((message) => ({ ...message, id: crypto.randomUUID(), sceneImageId: remap(message.sceneImageId) })),
+    activeMessages: session.activeMessages.map((message) => ({
+      ...message,
+      id: crypto.randomUUID(),
+      sceneImageId: remap(message.sceneImageId),
+      memoryBefore: message.memoryBefore ? {
+        ...message.memoryBefore,
+        characterFacts: message.memoryBefore.characterFacts.map((character) => ({ ...character, referenceImageId: remap(character.referenceImageId) })),
+      } : undefined,
+    })),
     characterFacts: session.characterFacts.map((character) => ({ ...character, referenceImageId: remap(character.referenceImageId) })),
     gmChat: session.gmChat.map((message) => ({ ...message, id: crypto.randomUUID() })),
     recentSceneImageIds: session.recentSceneImageIds.flatMap((id) => remap(id) ?? []),

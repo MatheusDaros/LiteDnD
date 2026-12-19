@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi, afterEach } from "vitest";
 import { applyDriveBackup, createLocalBackup, mergeDriveBackups, parseDriveBackup, parseDriveBackupDetails, type DriveBackup } from "./driveBackup";
 import { loadAudioAsset, loadSceneImage, loadSessions, saveAudioAsset, saveSceneImage, saveSessions } from "./storage";
-import type { GameSession } from "./types";
+import { createEmptyCampaignLedger, type GameSession } from "./types";
 
 function session(id: string, updatedAt: string): GameSession {
   return {
@@ -14,6 +14,7 @@ function session(id: string, updatedAt: string): GameSession {
     chapters: [],
     activeMessages: [],
     characterFacts: [],
+    ledger: createEmptyCampaignLedger(),
     visualContinuityLedger: "",
     currentSceneLabel: "",
     pendingCompression: null,

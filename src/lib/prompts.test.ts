@@ -1,0 +1,198 @@
+import { describe, expect, it } from "vitest";
+import { buildNarrationContext } from "./prompts";
+import { createEmptyCampaignLedger, type GameSession, type JournalEntry } from "./types";
+
+function journal(partial: Partial<JournalEntry> & Pick<JournalEntry, "id" | "text" | "turnNumber" | "importance">): JournalEntry {
+  return {
+    kind: "event", provenance: "observed", actorIds: [], witnessIds: [], informedIds: [],
+    tags: [], aboutEntryIds: [], status: "active", supersedes: [], createdAt: "", ...partial,
+  };
+}
+
+function fixture(): GameSession {
+  return {
+    id: "s", title: "Fog", createdAt: "", updatedAt: "", worldPrompt: "Harbor", characterPrompt: "Courier",
+    chapters: [], activeMessages: [], visualContinuityLedger: "", currentSceneLabel: "The blue door", pendingCompression: null,
+    turnCount: 20, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    characterFacts: [
+      { id: "pc", name: "Courier", isPlayer: true, knownFacts: [], ignorantOf: [], presentInScene: true, locationId: "loc_door" },
+      { id: "mara", name: "Mara Vale", knownFacts: [], ignorantOf: [], presentInScene: true, locationId: "loc_door" },
+      { id: "sal", name: "Sal", knownFacts: [], ignorantOf: [], presentInScene: false, locationId: "loc_market" },
+    ],
+    ledger: {
+      ...createEmptyCampaignLedger(),
+      locations: [
+        { id: "loc_door", label: "Blue door", firstTurn: 1, updatedTurn: 1 },
+        { id: "loc_market", label: "Market", firstTurn: 1, updatedTurn: 1 },
+      ],
+      playerLocationId: "loc_door",
+      inventory: [
+        { id: "item_key", name: "brass key", quantity: 1, holder: { type: "player" }, firstTurn: 1, updatedTurn: 1 },
+        { id: "item_broom", name: "broom", quantity: 1, holder: { type: "location", locationId: "loc_market" }, firstTurn: 1, updatedTurn: 1 },
+      ],
+      journal: [
+        journal({ id: "joke", kind: "joke", text: "Mara and Courier coined the spoon of destiny joke.", turnNumber: 2, importance: 4, witnessIds: ["pc", "mara"], tags: ["spoon", "internal joke"] }),
+        journal({ id: "whisper", kind: "dialogue", text: "Courier whispered the door code beside the blue door.", turnNumber: 18, importance: 4, witnessIds: ["pc"], locationId: "loc_door", tags: ["door code"] }),
+        journal({ id: "rumor", text: "Sal claimed the magistrate is a ghost.", turnNumber: 10, importance: 3, provenance: "rumor", actorIds: ["sal"], informedIds: ["pc"], tags: ["magistrate"] }),
+        journal({ id: "offscreen", text: "The magistrate secretly left the city.", turnNumber: 12, importance: 4, provenance: "world", actorIds: [], witnessIds: [], informedIds: [], tags: ["magistrate"] }),
+      ],
+    },
+  };
+}
+
+describe("narration ledger context", () => {
+  it("always includes player inventory and current location hard constraints", () => {
+    const prompt = buildNarrationContext(fixture(), "I look at the sky.", false);
+    expect(prompt).toContain("brass key");
+    expect(prompt).toContain("Blue door");
+    expect(prompt).not.toContain("broom");
+  });
+
+  it("retrieves an old internal joke for participants without making it universal knowledge", () => {
+    const prompt = buildNarrationContext(fixture(), "I mention the spoon of destiny.", false);
+    expect(prompt).toContain("spoon of destiny joke");
+    expect(prompt).toContain("accessibleMemories");
+    const knowledge = prompt.slice(prompt.indexOf("## Character Knowledge"));
+    const maraSection = knowledge.slice(knowledge.indexOf('"id":"mara"'), knowledge.indexOf('"id":"sal"'));
+    const salSection = knowledge.slice(knowledge.indexOf('"id":"sal"'));
+    expect(maraSection).toContain("spoon of destiny joke");
+    expect(salSection).not.toContain("spoon of destiny joke");
+    expect(salSection).toContain('"presentInScene":false');
+  });
+
+  it("keeps unheard dialogue away from an absent NPC while retaining it for the witness", () => {
+    const prompt = buildNarrationContext(fixture(), "I use the door code.", false);
+    const knowledge = prompt.slice(prompt.indexOf("## Character Knowledge"));
+    const pcSection = knowledge.slice(knowledge.indexOf('"id":"pc"'), knowledge.indexOf('"id":"mara"'));
+    const salSection = knowledge.slice(knowledge.indexOf('"id":"sal"'));
+    expect(pcSection).toContain("whispered the door code");
+    expect(salSection).not.toContain("whispered the door code");
+  });
+
+  it("labels rumor separately from objective GM-only world truth", () => {
+    const prompt = buildNarrationContext(fixture(), "What does the magistrate want?", false);
+    expect(prompt).toContain('"provenance":"rumor"');
+    expect(prompt).toContain("Testimony and rumor entries are claims, not verified facts");
+    expect(prompt).toContain("The magistrate secretly left the city");
+  });
+});
+
+it("keeps extraction input compact instead of resending the whole chapter transcript", async () => {
+  const { buildLedgerExtractionPrompt } = await import("./prompts");
+  const session = fixture();
+  session.activeMessages = [
+    { id: "old", role: "gm", turnNumber: 1, rawText: "An old smuggler cipher must not be repeated.", prose: "An old smuggler cipher must not be repeated.", createdAt: "" },
+    { id: "new", role: "gm", turnNumber: 2, rawText: "Mara hands over the brass key.", prose: "Mara hands over the brass key.", createdAt: "" },
+  ];
+  const prompt = buildLedgerExtractionPrompt(session, "Mara hands over the brass key.", "I accept it");
+  expect(prompt).toContain("Mara hands over the brass key.");
+  expect(prompt).toContain("Current Canonical Ledger");
+  expect(prompt).not.toContain("old smuggler cipher");
+  expect(prompt.length).toBeLessThan(10000);
+});
+
+it("keeps canonical inventory and durable memories available to chapter compression", async () => {
+  const { buildChapterCompressionPrompt } = await import("./prompts");
+  const session = fixture();
+  session.activeMessages = [{ id: "new", role: "gm", turnNumber: 20, rawText: "Courier opens the blue door.", prose: "Courier opens the blue door.", createdAt: "" }];
+  const prompt = buildChapterCompressionPrompt(session);
+  expect(prompt).toContain("Canonical Ledger Hard State");
+  expect(prompt).toContain("brass key");
+  expect(prompt).toContain("Retrieved Journal Memories");
+});
+
+
+it("prioritizes carried inventory over unrelated stored items when the prompt budget is capped", () => {
+  const session = fixture();
+  session.ledger.inventory = [
+    ...Array.from({ length: 79 }, (_, index) => ({
+      id: `stored_${index}`, name: `stored crate ${index}`, quantity: 1,
+      holder: { type: "location" as const, locationId: "loc_market" }, firstTurn: 1, updatedTurn: 1,
+    })),
+    { id: "late_key", name: "late brass key", quantity: 1, holder: { type: "player" as const }, firstTurn: 1, updatedTurn: 1 },
+  ];
+  const prompt = buildNarrationContext(session, "I wait.", false);
+  expect(prompt).toContain("late brass key");
+  expect(prompt).not.toContain("stored crate 78");
+});
+
+
+
+
+it("never truncates player-carried inventory out of the hard-state prompt", () => {
+  const session = fixture();
+  session.ledger.inventory = Array.from({ length: 95 }, (_, index) => ({
+    id: `carried_${index}`, name: `carried token ${index}`, quantity: 1,
+    holder: { type: "player" as const }, firstTurn: 1, updatedTurn: 1,
+  }));
+  const prompt = buildNarrationContext(session, "I wait.", false);
+  expect(prompt).toContain("carried token 0");
+  expect(prompt).toContain("carried token 94");
+});
+
+it("bounds long active transcripts while preserving the latest turn context", async () => {
+  const session = fixture();
+  session.activeMessages = Array.from({ length: 40 }, (_, index) => ({
+    id: `turn_${index}`, role: "gm" as const, turnNumber: index + 1,
+    rawText: `TURN_${index} ` + "dense scene detail ".repeat(80),
+    prose: `TURN_${index}`, createdAt: "",
+  }));
+  const prompt = buildNarrationContext(session, "I continue.", false);
+  expect(prompt).toContain("older active-turn messages omitted");
+  expect(prompt).toContain("TURN_39");
+  expect(prompt).not.toContain("TURN_0 ");
+  const transcript = prompt.slice(prompt.indexOf("## Active Chapter Transcript"), prompt.indexOf("## Player Input"));
+  expect(transcript.length).toBeLessThan(21000);
+});
+
+
+it("keeps the full active transcript available to chapter compression", async () => {
+  const { buildChapterCompressionPrompt } = await import("./prompts");
+  const session = fixture();
+  session.activeMessages = Array.from({ length: 40 }, (_, index) => ({
+    id: `turn_${index}`, role: "gm" as const, turnNumber: index + 1,
+    rawText: `TURN_${index} ` + "dense scene detail ".repeat(80),
+    prose: `TURN_${index}`, createdAt: "",
+  }));
+  const prompt = buildChapterCompressionPrompt(session);
+  expect(prompt).toContain("TURN_0 ");
+  expect(prompt).toContain("TURN_39 ");
+});
+
+
+it("keeps long message endings intact for chapter compression", async () => {
+  const { buildChapterCompressionPrompt } = await import("./prompts");
+  const session = fixture();
+  session.activeMessages = [{
+    id: "long", role: "gm", turnNumber: 1,
+    rawText: "beginning " + "middle detail ".repeat(400) + "ENDING_ONLY_DETAIL",
+    prose: "long", createdAt: "",
+  }];
+  expect(buildChapterCompressionPrompt(session)).toContain("ENDING_ONLY_DETAIL");
+});
+
+it("makes off-screen character facts available when GM Chat asks about that character", async () => {
+  const { buildGmChatPrompt } = await import("./prompts");
+  const session = fixture();
+  const mara = session.characterFacts.find(({ id }) => id === "mara");
+  if (!mara) throw new Error("missing Mara");
+  mara.presentInScene = false;
+  mara.locationId = "loc_market";
+  mara.knownFacts = ["Mara hides spare cipher keys under the market fountain."];
+  const prompt = buildGmChatPrompt(session, "Where would Mara hide the cipher key?");
+  expect(prompt).toContain("market fountain");
+});
+
+
+it("preserves both ends of an overlong recent message in narration context", () => {
+  const session = fixture();
+  session.activeMessages = [{
+    id: "long", role: "gm", turnNumber: 1,
+    rawText: "BEGINNING_DETAIL " + "middle detail ".repeat(400) + "ENDING_DETAIL",
+    prose: "long", createdAt: "",
+  }];
+  const prompt = buildNarrationContext(session, "I continue.", false);
+  expect(prompt).toContain("BEGINNING_DETAIL");
+  expect(prompt).toContain("ENDING_DETAIL");
+  expect(prompt).toContain("middle of this message truncated");
+});

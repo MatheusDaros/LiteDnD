@@ -2,18 +2,19 @@ import {
   compressChapter,
   directSceneImagePrompt,
   evaluateTurnDecisions,
-  extractCharacterFacts,
+  extractLedgerUpdate,
   generateReferencePortrait,
   generateSceneImage,
   streamNarration,
 } from "../lib/geminiClient";
 import { createCharacterMatcher } from "../lib/characterLinks";
 import { stripDialogueMarkup } from "../lib/dialogue";
+import { applyLedgerPatch, type CampaignLedgerPatch, type LedgerRejection } from "../lib/ledger";
 import { parseGmResponse } from "../lib/parser";
 import { buildNarrationContext, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
 import { ownedImageIds } from "../lib/sessionImages";
 import { deleteSceneImages, loadSceneImage, saveSceneImage } from "../lib/storage";
-import type { CharacterFacts, ChatMessage, GameSession, ModelConfig, PendingCompression } from "../lib/types";
+import type { CharacterFacts, ChatMessage, GameSession, ModelConfig, PendingCompression, TurnMemorySnapshot } from "../lib/types";
 
 type Settings = { apiKey: string; models: ModelConfig };
 type GenerationToggle = boolean | (() => boolean);
@@ -29,6 +30,118 @@ export const oocCompression = /^\s*(\(\s*ooc|\[ooc|\/compress|\/end-?chapter)/i;
 
 export function compressionProposal(session: GameSession, reason: string): PendingCompression {
   return { reason, suggestedTitle: "Chapter " + (session.chapters.length + 1) };
+}
+
+
+
+function withCurrentReferenceImages(characterFacts: CharacterFacts[], currentFacts: readonly CharacterFacts[]): CharacterFacts[] {
+  const currentReferences = new Map(currentFacts.map(({ id, referenceImageId }) => [id, referenceImageId]));
+  return characterFacts.map((character) => {
+    const referenceImageId = currentReferences.get(character.id);
+    const next = { ...character };
+    if (referenceImageId) next.referenceImageId = referenceImageId;
+    else delete next.referenceImageId;
+    return next;
+  });
+}
+
+
+export function replaceTurnMemorySnapshots(session: GameSession, messageId: string, memoryBefore: TurnMemorySnapshot): GameSession {
+  return {
+    ...session,
+    activeMessages: session.activeMessages.map((entry) => {
+      const stripped = entry.memoryBefore ? { ...entry, memoryBefore: undefined } : entry;
+      return entry.id === messageId && entry.role === "gm" ? { ...stripped, memoryBefore } : stripped;
+    }),
+  };
+}
+
+export function buildEditedTurnSession(
+  current: GameSession,
+  messageId: string,
+  replacement: Pick<ChatMessage, "prose" | "rawText"> & { gmTick?: string; vectors?: string[] },
+): { session: GameSession; playerInput: string; assetCharacters: CharacterFacts[] } | null {
+  const index = current.activeMessages.findLastIndex(({ role }) => role === "gm");
+  const latest = current.activeMessages[index];
+  if (!latest || latest.id !== messageId) return null;
+  const memoryBefore = latest.memoryBefore ?? { characterFacts: current.characterFacts, ledger: current.ledger };
+  const rolledBackFacts = withCurrentReferenceImages(memoryBefore.characterFacts, current.characterFacts);
+  const edited: ChatMessage = { ...latest, ...replacement, memoryBefore };
+  const playerInput = current.activeMessages.slice(0, index).findLast(
+    ({ role, turnNumber }) => role === "player" && turnNumber === latest.turnNumber,
+  )?.rawText ?? "";
+  const baselineCharacterIds = new Set(memoryBefore.characterFacts.map(({ id }) => id));
+  const assetCharacters = current.characterFacts.filter(({ id }) => !baselineCharacterIds.has(id));
+  return {
+    playerInput,
+    assetCharacters,
+    session: {
+      ...current,
+      characterFacts: rolledBackFacts,
+      ledger: memoryBefore.ledger,
+      activeMessages: current.activeMessages.map((entry) => entry.id === latest.id ? edited : entry),
+    },
+  };
+}
+
+
+
+function completeAssetCharacterPatches(patch: CampaignLedgerPatch, assetCharacters: readonly CharacterFacts[]): CampaignLedgerPatch {
+  if (!patch.characters?.length || !assetCharacters.length) return patch;
+  const assetsById = new Map(assetCharacters.map((character) => [character.id, character]));
+  return {
+    ...patch,
+    characters: patch.characters.map((characterPatch) => {
+      const asset = assetsById.get(characterPatch.id);
+      if (!asset) return characterPatch;
+      return {
+        ...characterPatch,
+        name: characterPatch.name ?? asset.name,
+        role: characterPatch.role ?? asset.role,
+        visualAnchor: characterPatch.clearVisualAnchor ? characterPatch.visualAnchor : characterPatch.visualAnchor ?? asset.visualAnchor,
+      };
+    }),
+  };
+}
+
+export type TurnEditReplacement = Pick<ChatMessage, "prose" | "rawText"> & { gmTick?: string; vectors?: string[] };
+
+export async function rewriteEditedTurnMemory({
+  read, update, messageId, replacement, apiKey, models,
+}: Settings & SessionAccess & {
+  messageId: string;
+  replacement: TurnEditReplacement;
+}): Promise<{ rejected: LedgerRejection[] }> {
+  const current = read();
+  if (!current) throw new Error("This campaign is no longer available.");
+  const candidate = buildEditedTurnSession(current, messageId, replacement);
+  if (!candidate) throw new Error("This is no longer the latest GM turn.");
+  const ledgerPatch = await extractLedgerUpdate({
+    apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
+    session: candidate.session, latestGmRaw: replacement.rawText, playerInput: candidate.playerInput, assetCharacters: candidate.assetCharacters,
+  });
+  let rejected: LedgerRejection[] = [];
+  const saved = update((latestCurrent) => {
+    const rebuilt = buildEditedTurnSession(latestCurrent, messageId, replacement);
+    if (!rebuilt) return null;
+    const latest = latestCurrent.activeMessages.findLast(({ role }) => role === "gm");
+    if (!latest) return null;
+    const ledgerUpdate = applyLedgerPatch(
+      { characterFacts: rebuilt.session.characterFacts, ledger: rebuilt.session.ledger },
+      completeAssetCharacterPatches(ledgerPatch, rebuilt.assetCharacters),
+      latest.turnNumber,
+    );
+    rejected = ledgerUpdate.rejected;
+    return {
+      ...rebuilt.session,
+      characterFacts: withCurrentReferenceImages(ledgerUpdate.characterFacts, latestCurrent.characterFacts),
+      ledger: ledgerUpdate.ledger,
+      currentSceneLabel: latestCurrent.currentSceneLabel === latest.prose ? replacement.prose : latestCurrent.currentSceneLabel,
+    };
+  });
+  if (!saved) throw new Error("This is no longer the latest GM turn.");
+  await pruneImages(current, saved);
+  return { rejected };
 }
 
 export async function runTurn({
@@ -82,13 +195,13 @@ export async function runTurn({
   }));
   if (!narrated) return null;
 
-  const [decisions, facts] = await Promise.all([
+  const [decisions, ledgerPatch] = await Promise.all([
     evaluateTurnDecisions({
       apiKey, model: models.decisionModel, playerInput: input, previousScene: session.currentSceneLabel,
       latestProse: parsed.prose, isFirstTurn: opening,
     }),
-    extractCharacterFacts({
-      apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: narrated, latestGmRaw: raw,
+    extractLedgerUpdate({
+      apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: narrated, latestGmRaw: raw, playerInput: input,
     }).catch(() => {
       onFactsError();
       return null;
@@ -99,21 +212,24 @@ export async function runTurn({
   const reason = decisions.isOocCompress
     ? "Chapter compression requested"
     : decisions.chapterBoundary ? "Chapter/Day boundary detected" : null;
-  const next = update((current) => ({
-    ...current,
-    characterFacts: facts ? facts.map(({ id, name, role, knownFacts, ignorantOf, visualAnchor }) => {
-      const saved = current.characterFacts.find((character) => character.id === id);
-      return {
-        id, name: saved?.isPlayer ? current.playerProperties?.name || name : name, role, knownFacts, ignorantOf,
-        visualAnchor: visualAnchor?.trim() ? visualAnchor : saved?.visualAnchor,
-        isPlayer: saved?.isPlayer,
-        referenceImageId: saved?.referenceImageId,
-      };
-    }) : current.characterFacts,
-    currentSceneLabel: sceneChanged ? message.prose : current.currentSceneLabel,
-    pendingCompression: reason ? compressionProposal(current, reason) : current.pendingCompression,
-  }));
+  const next = update((current) => {
+    const ledgerUpdate = ledgerPatch ? applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, ledgerPatch, turnNumber) : null;
+    if (ledgerUpdate?.rejected.length) {
+      console.warn("Rejected invalid ledger operations", ledgerUpdate.rejected);
+      onFactsError();
+    }
+    const memoryBefore = { characterFacts: current.characterFacts, ledger: current.ledger };
+    const withMemorySnapshot = replaceTurnMemorySnapshots(current, message.id, memoryBefore);
+    return {
+      ...withMemorySnapshot,
+      characterFacts: ledgerUpdate?.characterFacts ?? current.characterFacts,
+      ledger: ledgerUpdate?.ledger ?? current.ledger,
+      currentSceneLabel: sceneChanged ? message.prose : current.currentSceneLabel,
+      pendingCompression: reason ? compressionProposal(current, reason) : current.pendingCompression,
+    };
+  });
   if (next) {
+    await pruneImages(narrated, next);
     onMessage?.(message, next);
     if (generationEnabled(autoCharacterPortraits)) {
       const match = createCharacterMatcher(next.characterFacts);

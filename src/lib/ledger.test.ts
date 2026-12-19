@@ -207,7 +207,7 @@ describe("journal provenance and validation", () => {
 
 
 
-  it("rejects a newly introduced character who is explicitly absent throughout the scene", () => {
+  it("accepts a newly introduced departing witness because final absence is not absence throughout", () => {
     const result = apply({
       characters: [{ id: "watchtower_scout", name: "Watchtower Scout", locationId: "loc_market", presence: "absent" }],
       journal: [{
@@ -215,7 +215,7 @@ describe("journal provenance and validation", () => {
         actorIds: ["pc"], witnessIds: ["watchtower_scout"], locationId: "loc_tavern", importance: 4,
       }],
     });
-    expect(result.ledger.journal.some(({ id }) => id === "j_new_absent")).toBe(false);
+    expect(result.ledger.journal.some(({ id }) => id === "j_new_absent")).toBe(true);
   });
 
 
@@ -232,6 +232,35 @@ describe("journal provenance and validation", () => {
       }],
     });
     expect(result.ledger.journal.some(({ id }) => id === "j_intermediate")).toBe(true);
+  });
+
+
+
+  it("accepts an off-screen world action even when its actor is absent from the player scene", () => {
+    const result = apply({
+      journal: [{
+        id: "j_offscreen_mara", kind: "event", text: "Mara bribes a harbor clerk across town.", provenance: "world",
+        actorIds: ["mara"], importance: 3,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_offscreen_mara")).toBe(true);
+  });
+
+  it("accepts a companion action at an intermediate stop when their location changes during travel", () => {
+    const companions = [
+      ...characters(),
+      { id: "venn", name: "Venn", knownFacts: [], ignorantOf: [], presentInScene: true, locationId: "loc_tavern" },
+    ];
+    const result = apply({
+      locations: [{ id: "loc_dock", label: "Dock" }],
+      playerLocationId: "loc_dock",
+      characters: [{ id: "venn", locationId: "loc_dock", presence: "present" }],
+      journal: [{
+        id: "j_companion_stop", kind: "event", text: "Venn palms a token while passing through the market.", provenance: "observed",
+        actorIds: ["venn"], witnessIds: ["pc"], locationId: "loc_market", importance: 3,
+      }],
+    }, companions);
+    expect(result.ledger.journal.some(({ id }) => id === "j_companion_stop")).toBe(true);
   });
 
   it("rejects actors whose established location is inconsistent throughout the turn", () => {

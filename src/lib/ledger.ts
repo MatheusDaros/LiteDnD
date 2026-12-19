@@ -173,14 +173,16 @@ function witnessConflicts(
   finalPlayerLocationId: string | undefined,
   provenance: LedgerProvenance,
 ): boolean {
-  if ((initial ?? final)?.isPlayer && provenance !== "world") return false;
-  const locations = new Set([
-    establishedLocation(initial, initialPlayerLocationId),
-    establishedLocation(final, finalPlayerLocationId),
-  ].filter((value): value is string => Boolean(value)));
-  if (locationId && locations.size && !locations.has(locationId)) return true;
-  const absentThroughout = (initial ?? final)?.presentInScene === false && final?.presentInScene === false;
-  return absentThroughout && (!locationId || !finalPlayerLocationId || locationId === finalPlayerLocationId);
+  const initialEstablished = establishedLocation(initial, initialPlayerLocationId);
+  const finalEstablished = establishedLocation(final, finalPlayerLocationId);
+  const stationary = Boolean(initial)
+    && initialEstablished === finalEstablished
+    && initial?.presentInScene === final?.presentInScene;
+  if (locationId && stationary && initialEstablished && initialEstablished !== locationId) return true;
+  if (provenance === "world" || (initial ?? final)?.isPlayer) return false;
+  const absentThroughout = initial?.presentInScene === false && final?.presentInScene === false;
+  const currentSceneEvent = !locationId || (finalPlayerLocationId && locationId === finalPlayerLocationId);
+  return absentThroughout && Boolean(currentSceneEvent);
 }
 
 export function applyLedgerPatch(

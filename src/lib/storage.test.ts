@@ -139,6 +139,38 @@ describe("browser storage", () => {
     expect(loadSessions().map(({ id }) => id)).toEqual([restored.id, campaign.id]);
   });
 
+
+  it("round-trips portraits retained only inside the editable turn memory snapshot", async () => {
+    await saveSceneImage("old-portrait", "data:image/png;base64,AA==");
+    await saveSceneImage("new-portrait", "data:image/png;base64,Ag==");
+    const baselineFacts = [{ id: "pc", name: "Merchant", isPlayer: true, knownFacts: [], ignorantOf: [], referenceImageId: "old-portrait" }];
+    const campaign: GameSession = {
+      ...session,
+      activeMessages: [{
+        id: "turn", role: "gm", turnNumber: 1, rawText: "Rain.", prose: "Rain.", createdAt: session.createdAt,
+        memoryBefore: { characterFacts: baselineFacts, ledger: createEmptyCampaignLedger() },
+      }],
+      characterFacts: [{ ...baselineFacts[0], referenceImageId: "new-portrait" }],
+    };
+    const restored = await importSessionBundle(await exportSessionBundle(campaign));
+    const currentId = restored.characterFacts[0].referenceImageId!;
+    const snapshotId = restored.activeMessages[0].memoryBefore?.characterFacts[0].referenceImageId!;
+    expect(currentId).not.toBe("new-portrait");
+    expect(snapshotId).not.toBe("old-portrait");
+    expect(snapshotId).not.toBe(currentId);
+    expect(await loadSceneImage(currentId)).toBe("data:image/png;base64,Ag==");
+    expect(await loadSceneImage(snapshotId)).toBe("data:image/png;base64,AA==");
+  });
+
+  it("rejects a malformed editable turn memory snapshot in an imported save", async () => {
+    const bundle = JSON.parse(await exportSessionBundle(session));
+    bundle.session.activeMessages = [{
+      id: "turn", role: "gm", turnNumber: 1, rawText: "Rain.", prose: "Rain.", createdAt: session.createdAt,
+      memoryBefore: { characterFacts: [], ledger: { locations: [], inventory: [], journal: [{ broken: true }] } },
+    }];
+    await expect(importSessionBundle(JSON.stringify(bundle))).rejects.toThrow("Invalid LiteDnD save");
+  });
+
   it("restores metadata-only saves and rejects a malformed bundle without changing the current campaign", async () => {
     const restored = await importSessionBundle(await exportSessionBundle(session));
     const bad = JSON.parse(await exportSessionBundle(session));

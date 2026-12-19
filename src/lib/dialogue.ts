@@ -8,7 +8,7 @@ type SpeechTag = { start: number; end: number; attributes: Record<string, string
 
 const speechTagPattern = /<\s*speech\b([^>]*)(?:>|$)/giu;
 const orphanSpeechTagPattern = /<\/?\s*speech\b[^>]*(?:>|$)/giu;
-const quotePattern = /"([^"]{1,1200})"|“([^”]{1,1200})”/gu;
+const quotePattern = /(?<!\p{N})"([^"]{1,1200})"|“([^”]{1,1200})”/gu;
 
 const speechVerbs = [
   "says", "said", "tells", "told", "asks", "asked", "answers", "answered", "replies", "replied",
@@ -91,8 +91,9 @@ type QuoteMatch = {
   tone?: string;
 };
 
-function taggedQuoteMatches(paragraph: string, blanked: string, tags: SpeechTag[]): { quotes: QuoteMatch[]; masked: string } {
+function taggedQuoteMatches(paragraph: string, blanked: string, tags: SpeechTag[]): { quotes: QuoteMatch[]; masked: string; ranges: { start: number; end: number }[] } {
   const quotes: QuoteMatch[] = [];
+  const ranges: { start: number; end: number }[] = [];
   const claimed = new Set<number>();
   let masked = blanked;
   for (const tag of [...tags].reverse()) {
@@ -112,21 +113,39 @@ function taggedQuoteMatches(paragraph: string, blanked: string, tags: SpeechTag[
       emotion: tag.attributes.emotion || undefined,
       tone: tag.attributes.tone || undefined,
     });
+    ranges.push({ start, end });
     masked = masked.slice(0, start) + " ".repeat(end - start) + masked.slice(end);
   }
-  return { quotes, masked };
+  const merged: { start: number; end: number }[] = [];
+  for (const range of ranges.sort((a, b) => a.start - b.start)) {
+    const last = merged.at(-1);
+    if (last && range.start <= last.end) last.end = Math.max(last.end, range.end);
+    else merged.push({ ...range });
+  }
+  return { quotes, masked, ranges: merged };
 }
 
 export function parseDialogue(paragraph: string, match: Matcher): DialoguePiece[] {
   const tags = speechTags(paragraph);
   const blanked = blankSpeechTags(paragraph, tags);
   const tagged = taggedQuoteMatches(paragraph, blanked, tags);
-  const untagged: QuoteMatch[] = [...tagged.masked.matchAll(quotePattern)].map((quote) => ({
-    start: quote.index,
-    end: quote.index + quote[0].length,
-    text: (quote[1] ?? quote[2]).trim(),
-    tagged: false,
-  }));
+  const untagged: QuoteMatch[] = [];
+  let segmentStart = 0;
+  const scanSegment = (from: number, to: number) => {
+    for (const quote of tagged.masked.slice(from, to).matchAll(quotePattern)) {
+      untagged.push({
+        start: from + quote.index,
+        end: from + quote.index + quote[0].length,
+        text: (quote[1] ?? quote[2]).trim(),
+        tagged: false,
+      });
+    }
+  };
+  for (const range of tagged.ranges) {
+    scanSegment(segmentStart, range.start);
+    segmentStart = range.end;
+  }
+  scanSegment(segmentStart, tagged.masked.length);
   const quotes = [...tagged.quotes, ...untagged].sort((a, b) => a.start - b.start).filter((quote) => quote.text);
   if (!quotes.length) {
     const visible = stripDialogueMarkup(paragraph);

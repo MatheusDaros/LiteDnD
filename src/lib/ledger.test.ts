@@ -473,6 +473,34 @@ describe("journal provenance and validation", () => {
     expect(result.ledger.journal.some(({ id }) => id === "j_after_return_secret")).toBe(false);
   });
 
+
+
+  it("accepts a round-trip final-scene witness when extraction explicitly marks final overlap", () => {
+    const result = apply({
+      characters: [
+        { id: "pc", pathLocationIds: ["loc_tavern", "loc_market", "loc_tavern"] },
+        { id: "mara", clearLocation: true, presence: "unknown", playerSceneOverlap: "partial", finalSceneOverlap: "partial" },
+      ],
+      journal: [{
+        id: "j_final_overlap_secret", kind: "secret", text: "After returning to the tavern, Rook whispers the password while Mara is close.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationResolution: "final-scene", importance: 4,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_final_overlap_secret")).toBe(true);
+  });
+
+  it("does not reject an actor merely because they cannot perceive the scene", () => {
+    const blindfolded = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: false, locationId: "loc_tavern" } : character);
+    const result = apply({
+      characters: [{ id: "mara", playerSceneOverlap: "none", finalSceneOverlap: "none" }],
+      journal: [{
+        id: "j_blindfolded_action", kind: "event", text: "Blindfolded Mara knocks over the tavern lantern.", provenance: "observed",
+        actorIds: ["mara"], witnessIds: ["pc"], locationResolution: "final-scene", importance: 3,
+      }],
+    }, blindfolded);
+    expect(result.ledger.journal.some(({ id }) => id === "j_blindfolded_action")).toBe(true);
+  });
+
   it("rejects final-scene participation contradicted by a distant established location", () => {
     const distantPresent = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: true, locationId: "loc_market" } : character);
     const result = apply({
@@ -669,13 +697,13 @@ describe("journal provenance and validation", () => {
 describe("parseCampaignLedgerPatch", () => {
   it("parses a compact delta while discarding no required meaning", () => {
     expect(parseCampaignLedgerPatch({
-      characters: [{ id: "mara", addKnownFacts: [{ text: "Mara heard the joke.", sourceEntryId: "j1" }], playerSceneOverlap: "throughout", presence: "present" }],
+      characters: [{ id: "mara", addKnownFacts: [{ text: "Mara heard the joke.", sourceEntryId: "j1" }], playerSceneOverlap: "throughout", finalSceneOverlap: "throughout", presence: "present" }],
       locations: [{ id: "loc_tavern", label: "Tavern" }],
       playerLocationId: "loc_tavern",
       inventory: [{ op: "move", itemId: "item_key", to: { type: "character", characterId: "mara" } }],
       journal: [{ id: "j1", kind: "joke", text: "The spoon joke.", provenance: "observed", importance: 4, witnessIds: ["mara"], locationResolution: "final-scene" }],
     })).toMatchObject({
-      characters: [{ id: "mara", playerSceneOverlap: "throughout", presence: "present" }],
+      characters: [{ id: "mara", playerSceneOverlap: "throughout", finalSceneOverlap: "throughout", presence: "present" }],
       inventory: [{ op: "move", to: { type: "character", characterId: "mara" } }],
       journal: [{ id: "j1", importance: 4 }],
     });

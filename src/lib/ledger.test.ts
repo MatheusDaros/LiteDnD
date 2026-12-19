@@ -709,7 +709,7 @@ describe("journal provenance and validation", () => {
       playerLocationId: "loc_market",
       characters: [
         { id: "pc", pathLocationIds: ["loc_tavern", "loc_market"] },
-        { id: "mara", presence: "present", sceneOverlaps: [{ locationId: "loc_market", overlap: "none" }] },
+        { id: "mara", sceneOverlaps: [{ locationId: "loc_market", overlap: "none" }] },
       ],
       journal: [{
         id: "j_excluded_arrival_secret", kind: "secret", text: "After arriving at the market, Rook whispers the password.", provenance: "observed",
@@ -925,6 +925,22 @@ describe("journal provenance and validation", () => {
       characters: [{ id: "mara", sceneOverlaps: [{ locationId: "loc_missing", overlap: "partial" }] }],
     });
     expect(missing.rejected.some(({ reason }) => reason.includes("missing location"))).toBe(true);
+  });
+
+
+
+  it("rejects contradictory overlap and endpoint presence combinations", () => {
+    const cases = [
+      [{ id: "mara", playerSceneOverlap: "throughout", sceneOverlaps: [{ locationId: "loc_tavern", overlap: "none" }] }],
+      [{ id: "mara", playerSceneOverlap: "none", finalSceneOverlap: "partial" }],
+      [{ id: "mara", presence: "present", finalSceneOverlap: "none" }],
+      [{ id: "mara", presence: "absent", playerSceneOverlap: "throughout" }],
+      [{ id: "mara", finalSceneOverlap: "partial", sceneOverlaps: [{ locationId: "loc_tavern", overlap: "none" }] }],
+    ];
+    for (const charactersPatch of cases) {
+      const result = apply({ characters: charactersPatch });
+      expect(result.rejected.some(({ reason }) => reason.toLowerCase().includes("contradictory overlap"))).toBe(true);
+    }
   });
 
   it("rejects actors whose established location is inconsistent throughout the turn", () => {

@@ -389,6 +389,29 @@ export function applyLedgerPatch(
       if (sceneOverlap.overlap !== "unknown") sceneOverlapPatches.push({ locationId: sceneLocationId, overlap: sceneOverlap.overlap });
     }
     if (invalidSceneOverlap) continue;
+    const positiveOverlap = (overlap: PlayerSceneOverlap | undefined) => overlap === "partial" || overlap === "throughout";
+    const declaredSceneOverlaps = [...sceneOverlapValues.values()].filter((overlap) => overlap !== "unknown");
+    const finalLocationOverlap = ledger.playerLocationId ? sceneOverlapValues.get(ledger.playerLocationId) : undefined;
+    const contradictoryOverlap = Boolean(
+      (characterPatch.playerSceneOverlap === "throughout" && (
+        characterPatch.finalSceneOverlap === "partial" || characterPatch.finalSceneOverlap === "none" ||
+        declaredSceneOverlaps.some((overlap) => overlap !== "throughout")
+      )) ||
+      (characterPatch.playerSceneOverlap === "none" && (
+        positiveOverlap(characterPatch.finalSceneOverlap) || declaredSceneOverlaps.some((overlap) => positiveOverlap(overlap))
+      )) ||
+      (positiveOverlap(characterPatch.finalSceneOverlap) && finalLocationOverlap === "none") ||
+      (characterPatch.presence === "present" && (
+        characterPatch.playerSceneOverlap === "none" || characterPatch.finalSceneOverlap === "none" || finalLocationOverlap === "none"
+      )) ||
+      (characterPatch.presence === "absent" && (
+        characterPatch.playerSceneOverlap === "throughout" || characterPatch.finalSceneOverlap === "throughout" || finalLocationOverlap === "throughout"
+      ))
+    );
+    if (contradictoryOverlap) {
+      rejectionsPush(rejected, "characters", index, "Contradictory overlap or endpoint presence state.");
+      continue;
+    }
     if (characterPatch.visualAnchor !== undefined && characterPatch.clearVisualAnchor) {
       rejectionsPush(rejected, "characters", index, "Visual anchor cannot be set and cleared together.");
       continue;

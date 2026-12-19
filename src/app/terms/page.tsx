@@ -37,8 +37,8 @@ export default function TermsOfService() {
       <p>You must not use LiteDnD to break the law; violate privacy or intellectual-property rights; generate or distribute malware, fraud, harassment, hate, exploitation, or abuse; attack or overload the service or third-party APIs; bypass security or access controls; misuse another person’s API key or account; or use the service in a way prohibited by Google or Vercel terms.</p>
     </LegalSection>
 
-    <LegalSection title="Saves, backups, and passwords">
-      <p>You are responsible for keeping your own backups, protecting your browser data, and remembering your backup password. LiteDnD cannot recover a lost backup password or decrypt an encrypted API key without it. Browser clearing, device loss, synchronization conflicts, provider failures, or software defects can cause data loss.</p>
+    <LegalSection title="Saves, backups, and synced keys">
+      <p>You are responsible for keeping your own backups, protecting your browser data and Google account, and controlling access to Drive app data. If you enable Google Drive sync, your API key may be stored as readable plaintext in that hidden app-data area so other devices can restore it. Set appropriate usage or spending limits for synced keys. Browser clearing, device loss, synchronization conflicts, provider failures, unauthorized account access, or software defects can cause data loss or key exposure.</p>
     </LegalSection>
 
     <LegalSection title="Privacy">

@@ -6,6 +6,7 @@ import {
   importSessionBundle,
   loadActiveSessionId,
   loadApiKey,
+  loadApiKeyState,
   loadAudioAsset,
   loadModelConfig,
   loadSceneImage,
@@ -59,9 +60,12 @@ describe("browser storage", () => {
     expect(loadApiKey()).toBeNull();
     expect(loadActiveSessionId()).toBeNull();
 
-    saveApiKey("fixture-not-a-real-key");
+    saveApiKey("fixture-not-a-real-key", "2026-12-18T00:00:00.000Z");
     saveActiveSessionId(session.id);
     expect(items.get("litednd:apiKey")).toBe("fixture-not-a-real-key");
+    expect(loadApiKeyState()).toEqual({ value: "fixture-not-a-real-key", updatedAt: "2026-12-18T00:00:00.000Z" });
+    saveApiKey("fixture-not-a-real-key");
+    expect(loadApiKeyState()?.updatedAt).toBe("2026-12-18T00:00:00.000Z");
     expect(items.get("litednd:activeSessionId")).toBe(session.id);
     expect(loadApiKey()).toBe("fixture-not-a-real-key");
     expect(loadActiveSessionId()).toBe(session.id);
@@ -69,6 +73,7 @@ describe("browser storage", () => {
     saveApiKey(null);
     saveActiveSessionId(null);
     expect(loadApiKey()).toBeNull();
+    expect(loadApiKeyState()?.value).toBeNull();
     expect(loadActiveSessionId()).toBeNull();
   });
 

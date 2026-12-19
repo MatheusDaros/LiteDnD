@@ -23,7 +23,7 @@ function session(id: string, updatedAt = "2026-12-17T10:00:00.000Z"): GameSessio
   };
 }
 
-function backup(game: GameSession, deviceId = "other-device") {
+function backup(game: GameSession, deviceId = "other-device", syncedApiKey?: { value: string | null; updatedAt: string }) {
   return {
     format: "litednd-drive-backup",
     version: 1,
@@ -32,6 +32,7 @@ function backup(game: GameSession, deviceId = "other-device") {
     revision: 2,
     sessions: [{ session: game, images: {}, audio: {} }],
     tombstones: {},
+    ...(syncedApiKey ? { syncedApiKey } : {}),
   };
 }
 
@@ -59,12 +60,18 @@ describe("synchronizeDrive", () => {
       .mockResolvedValueOnce(uploadResponses("litednd-backup-device.json")[1]);
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await synchronizeDrive("token", state, [game]);
+    const result = await synchronizeDrive("token", state, [game], {
+      value: "local-synced-key",
+      updatedAt: "2026-12-17T10:45:00.000Z",
+    });
 
     expect(result.sessions.map(({ id }) => id)).toEqual(["one"]);
+    expect(result.backup.syncedApiKey?.value).toBe("local-synced-key");
     expect(result.file?.name).toBe("litednd-backup-device.json");
     expect((fetchMock.mock.calls[1] as [string, RequestInit])[1].method).toBe("POST");
     expect(JSON.parse((fetchMock.mock.calls[1] as [string, RequestInit])[1].body as string).name).toBe("litednd-backup-device.json");
+    const uploaded = JSON.parse(await ((fetchMock.mock.calls[2] as [string, RequestInit])[1].body as Blob).text()) as { syncedApiKey?: { value?: string } };
+    expect(uploaded.syncedApiKey?.value).toBe("local-synced-key");
   });
 
   it("merges campaigns from every per-device backup instead of only the newest file", async () => {
@@ -101,12 +108,19 @@ describe("synchronizeDrive", () => {
     const remoteGame = session("remote", "2026-12-17T10:30:00.000Z");
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse({ files: [{ id: "file-a", name: "litednd-backup-device-a.json" }] }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(backup(remoteGame, "device-a")), { status: 200 }));
+      .mockResolvedValueOnce(new Response(JSON.stringify(backup(remoteGame, "device-a", {
+        value: "remote-synced-key",
+        updatedAt: "2026-12-17T10:45:00.000Z",
+      })), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await synchronizeDrive("token", state, []);
 
     expect(result.sessions.map(({ id }) => id)).toEqual(["remote"]);
+    expect(result.backup.syncedApiKey).toEqual({
+      value: "remote-synced-key",
+      updatedAt: "2026-12-17T10:45:00.000Z",
+    });
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(items.get("litednd:sessions")).toContain("remote");
   });

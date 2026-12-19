@@ -131,7 +131,7 @@ export function SettingsModal({ apiKey, models, driveBackup, onSave, onClose }: 
               <label htmlFor="settings-api-key" className="flex items-center gap-2 text-sm font-semibold">
                 <KeyRound size={15} strokeWidth={1.8} className="accent" aria-hidden="true" /> API Key
               </label>
-              <span className="rounded-full border border-stone-700 px-2 py-0.5 text-xs text-stone-400">Stored in this browser</span>
+              <span className="rounded-full border border-stone-700 px-2 py-0.5 text-xs text-stone-400">Optional Drive sync</span>
             </div>
             <div className="relative">
               <input ref={keyInput} id="settings-api-key" className="field w-full min-w-0 pr-11 text-sm" type={keyVisible ? "text" : "password"}

@@ -253,9 +253,9 @@ export default function GameView() {
     campaignStore.write(next);
   }
 
-  function saveSyncedApiKey(apiKey: string) {
-    saveApiKey(apiKey || null);
-    setSettings((current) => ({ ...current, apiKey, unavailable: false }));
+  function saveSyncedApiKey(apiKey: string | null, updatedAt: string) {
+    saveApiKey(apiKey, updatedAt);
+    setSettings((current) => ({ ...current, apiKey: apiKey ?? "", unavailable: false }));
   }
 
   function driveSyncBlockReason(): string | null {

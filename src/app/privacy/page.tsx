@@ -18,7 +18,7 @@ export default function PrivacyPolicy() {
         <li>your Google AI Studio API key and model preferences;</li>
         <li>world prompts, character descriptions, campaign messages, chapter summaries, character facts, narration preferences, and GM chat content;</li>
         <li>generated portraits, scene images, audio assets, music themes, and references to those assets;</li>
-        <li>a random backup device identifier, deletion tombstones, last-sync time, optional Google account email, and encrypted API-key vault metadata.</li>
+        <li>a random backup device identifier, deletion tombstones, API-key update time, last-sync time, and optional Google account email.</li>
       </ul>
       <p>This information stays in localStorage or IndexedDB unless you export it or enable Google Drive backup.</p>
     </LegalSection>
@@ -29,13 +29,13 @@ export default function PrivacyPolicy() {
     </LegalSection>
 
     <LegalSection title="Optional Google Drive backup">
-      <p>If you connect Google Drive, LiteDnD uses Google sign-in through Vercel Connect. The requested access is limited to basic Google identity information and the hidden app-data folder used by this application. Backups may contain campaign content, settings metadata, deletion tombstones, and—if you choose encrypted key sync—an encrypted version of your Google AI Studio key.</p>
-      <p>Your backup password is used locally to encrypt that key before upload. The password is never stored by LiteDnD, never sent to Google, and cannot be recovered. If you lose it, the encrypted key cannot be decrypted.</p>
+      <p>If you connect Google Drive, LiteDnD uses Google sign-in through Vercel Connect. The requested access is limited to basic Google identity information and the hidden app-data folder used by this application. Backups may contain campaign content, settings metadata, deletion tombstones, and your Google AI Studio key.</p>
+      <p>API-key sync is a convenience feature: the key is stored as readable plaintext in the hidden app-data area so your other devices can restore it after Google sign-in. It is not encrypted by LiteDnD. Protect your Google account and Drive app data, rotate the key if access is exposed, and configure usage or spending limits in Google AI Studio.</p>
       <p>Google access tokens are returned to your browser for the backup operation and are not written into campaign storage. A random subject identifier is stored in a first-party cookie so Vercel Connect can recognize the authorization session. Vercel Connect may retain the Google grant needed to refresh that authorization until you disconnect.</p>
     </LegalSection>
 
     <LegalSection title="What LiteDnD does not intentionally collect">
-      <p>LiteDnD does not require an account and is not designed to maintain a central database of your campaigns, prompts, API keys, generated media, or backup password. Vercel, as the hosting provider, may still process ordinary technical logs such as IP addresses, timestamps, browser information, and request metadata needed to operate and secure the service.</p>
+      <p>LiteDnD does not require an account and is not designed to maintain a central database of your campaigns, prompts, API keys, or generated media. Vercel, as the hosting provider, may still process ordinary technical logs such as IP addresses, timestamps, browser information, and request metadata needed to operate and secure the service.</p>
     </LegalSection>
 
     <LegalSection title="Cookies and browser storage">
@@ -51,7 +51,7 @@ export default function PrivacyPolicy() {
     </LegalSection>
 
     <LegalSection title="Security">
-      <p>LiteDnD is designed to minimize server-side retention and to keep the optional synced API key encrypted with a password only you know. No method of storage or transmission is completely secure. Keep your browser, devices, API keys, and Google account protected.</p>
+      <p>LiteDnD is designed to minimize server-side retention, but optional Drive key sync intentionally stores the API key as readable plaintext in your own Drive app-data area. No method of storage or transmission is completely secure. Keep your browser, devices, API keys, and Google account protected, and limit key usage where Google supports doing so.</p>
     </LegalSection>
 
     <LegalSection title="International processing">

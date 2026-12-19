@@ -14,6 +14,7 @@ function migrateModelId(model: string): string {
 
 const keys = {
   apiKey: "litednd:apiKey",
+  apiKeyUpdatedAt: "litednd:apiKeyUpdatedAt",
   models: "litednd:models",
   sessions: "litednd:sessions",
   activeSessionId: "litednd:activeSessionId",
@@ -29,12 +30,26 @@ function write(key: string, value: string | null): void {
   else window.localStorage.setItem(key, value);
 }
 
+export interface StoredApiKeyState {
+  value: string | null;
+  updatedAt: string;
+}
+
 export function loadApiKey(): string | null {
   return read(keys.apiKey);
 }
 
-export function saveApiKey(apiKey: string | null): void {
+export function loadApiKeyState(): StoredApiKeyState | null {
+  const updatedAt = read(keys.apiKeyUpdatedAt);
+  if (!updatedAt) return null;
+  return { value: loadApiKey(), updatedAt };
+}
+
+export function saveApiKey(apiKey: string | null, updatedAt?: string): void {
+  const unchanged = read(keys.apiKey) === apiKey;
+  const nextUpdatedAt = updatedAt ?? (unchanged ? read(keys.apiKeyUpdatedAt) : null) ?? new Date().toISOString();
   write(keys.apiKey, apiKey);
+  write(keys.apiKeyUpdatedAt, nextUpdatedAt);
 }
 
 export function loadModelConfig(): ModelConfig {

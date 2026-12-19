@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi, afterEach } from "vitest";
-import { applyDriveBackup, createLocalBackup, mergeDriveBackups, parseDriveBackup, type DriveBackup } from "./driveBackup";
-import type { KeyVault } from "./keyVault";
+import { applyDriveBackup, createLocalBackup, mergeDriveBackups, parseDriveBackup, parseDriveBackupDetails, type DriveBackup } from "./driveBackup";
 import { loadAudioAsset, loadSceneImage, loadSessions, saveAudioAsset, saveSceneImage, saveSessions } from "./storage";
 import type { GameSession } from "./types";
 
@@ -25,18 +24,11 @@ function session(id: string, updatedAt: string): GameSession {
   };
 }
 
-function vault(updatedAt: string): KeyVault {
-  return {
-    format: "litednd-key-vault",
-    version: 1,
-    kdf: { algorithm: "PBKDF2", hash: "SHA-256", iterations: 1, salt: "AA==" },
-    cipher: { algorithm: "AES-GCM", iv: "AA==", data: "AA==" },
-    createdAt: "2026-12-01T00:00:00.000Z",
-    updatedAt,
-  };
+function syncedKey(value: string | null, updatedAt: string) {
+  return { value, updatedAt };
 }
 
-function backup(entries: DriveBackup["sessions"], tombstones: Record<string, string> = {}, keyVault?: KeyVault): DriveBackup {
+function backup(entries: DriveBackup["sessions"], tombstones: Record<string, string> = {}, syncedApiKey?: DriveBackup["syncedApiKey"]): DriveBackup {
   return {
     format: "litednd-drive-backup",
     version: 1,
@@ -45,7 +37,7 @@ function backup(entries: DriveBackup["sessions"], tombstones: Record<string, str
     revision: 1,
     sessions: entries,
     tombstones,
-    ...(keyVault ? { keyVault } : {}),
+    ...(syncedApiKey ? { syncedApiKey } : {}),
   };
 }
 
@@ -61,40 +53,24 @@ describe("Google Drive backup merge", () => {
     const remoteGame = { ...session("shared", "2026-12-17T11:00:00.000Z"), title: "Remote newer" };
     const localOnly = session("local", "2026-12-17T10:00:00.000Z");
     const remoteOnly = session("remote", "2026-12-17T10:30:00.000Z");
-    const local = await createLocalBackup([localGame, localOnly], "local-device", {}, vault("2026-12-17T10:00:00.000Z"));
-    const remote = backup([entry(remoteGame), entry(remoteOnly)], {}, vault("2026-12-17T11:00:00.000Z"));
+    const local = await createLocalBackup([localGame, localOnly], "local-device", {}, syncedKey("local-key", "2026-12-17T10:00:00.000Z"));
+    const remote = backup([entry(remoteGame), entry(remoteOnly)], {}, syncedKey("remote-key", "2026-12-17T11:00:00.000Z"));
 
     const merged = mergeDriveBackups(local, remote);
     expect(merged.sessions.find(({ session: game }) => game.id === "shared")?.session.title).toBe("Remote newer");
     expect(merged.sessions.map(({ session: game }) => game.id).sort()).toEqual(["local", "remote", "shared"]);
-    expect(merged.keyVault?.updatedAt).toBe("2026-12-17T11:00:00.000Z");
+    expect(merged.syncedApiKey).toEqual(syncedKey("remote-key", "2026-12-17T11:00:00.000Z"));
     expect(merged.revision).toBe(2);
   });
 
-  it("does not let a stale passkey-only edit roll back a newer key rotation", async () => {
-    const staleVault: KeyVault = {
-      ...vault("2026-12-17T10:00:00.000Z"),
-      secretUpdatedAt: "2026-12-17T10:00:00.000Z",
-      passkey: {
-        credentialId: "credential-id",
-        prfSalt: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-        secretUpdatedAt: "2026-12-17T10:00:00.000Z",
-        cipher: { algorithm: "AES-GCM", iv: "AA==", data: "AA==" },
-        createdAt: "2026-12-17T12:00:00.000Z",
-        updatedAt: "2026-12-17T12:00:00.000Z",
-      },
-      updatedAt: "2026-12-17T12:00:00.000Z",
-    };
-    const rotatedVault: KeyVault = {
-      ...vault("2026-12-17T11:00:00.000Z"),
-      secretUpdatedAt: "2026-12-17T11:00:00.000Z",
-      cipher: { algorithm: "AES-GCM", iv: "AA==", data: "AQ==" },
-    };
-    const merged = mergeDriveBackups(backup([], {}, staleVault), backup([], {}, rotatedVault));
-    expect(merged.keyVault?.cipher.data).toBe("AQ==");
-    expect(merged.keyVault?.secretUpdatedAt).toBe("2026-12-17T11:00:00.000Z");
-    expect(merged.keyVault?.passkey).toBeUndefined();
-    expect(merged.keyVault?.passkeyRemovedAt).toBe("2026-12-17T12:00:00.000Z");
+  it("uses the newest API key write and propagates key removal", () => {
+    const older = backup([], {}, syncedKey("old-key", "2026-12-17T10:00:00.000Z"));
+    const newer = backup([], {}, syncedKey("new-key", "2026-12-17T11:00:00.000Z"));
+    expect(mergeDriveBackups(older, newer).syncedApiKey?.value).toBe("new-key");
+    expect(mergeDriveBackups(newer, older).syncedApiKey?.value).toBe("new-key");
+
+    const removed = backup([], {}, syncedKey(null, "2026-12-17T12:00:00.000Z"));
+    expect(mergeDriveBackups(newer, removed).syncedApiKey?.value).toBeNull();
   });
 
   it("uses deletion tombstones unless the campaign was recreated later", async () => {
@@ -111,11 +87,30 @@ describe("Google Drive backup merge", () => {
   });
 
   it("parses a valid backup and rejects malformed or duplicate data", async () => {
-    const valid = backup([entry(session("one", "2026-12-17T10:00:00.000Z"))]);
-    expect(parseDriveBackup(JSON.stringify(valid)).sessions).toHaveLength(1);
+    const valid = backup([entry(session("one", "2026-12-17T10:00:00.000Z"))], {}, syncedKey("synced-key", "2026-12-17T10:30:00.000Z"));
+    const parsed = parseDriveBackup(JSON.stringify(valid));
+    expect(parsed.sessions).toHaveLength(1);
+    expect(parsed.syncedApiKey?.value).toBe("synced-key");
     expect(() => parseDriveBackup("not json")).toThrow("not valid JSON");
     const duplicate = backup([entry(session("one", "2026-12-17T10:00:00.000Z")), entry(session("one", "2026-12-17T11:00:00.000Z"))]);
     expect(() => parseDriveBackup(JSON.stringify(duplicate))).toThrow("damaged");
+    expect(() => parseDriveBackup(JSON.stringify({
+      ...valid,
+      syncedApiKey: { value: "whitespace key", updatedAt: "2026-12-17T10:30:00.000Z" },
+    }))).toThrow("damaged");
+    expect(() => parseDriveBackup(JSON.stringify({
+      ...valid,
+      syncedApiKey: { value: "synced-key", updatedAt: "not-a-date" },
+    }))).toThrow("damaged");
+  });
+
+  it("accepts and ignores legacy encrypted key vault fields", () => {
+    const valid = backup([], {}, syncedKey("synced-key", "2026-12-17T10:30:00.000Z"));
+    const legacy = { ...valid, keyVault: { format: "litednd-key-vault", version: 1 } };
+    const parsed = parseDriveBackupDetails(JSON.stringify(legacy));
+    expect(parsed.backup.syncedApiKey?.value).toBe("synced-key");
+    expect(parsed.hasLegacyKeyVault).toBe(true);
+    expect("keyVault" in parsed.backup).toBe(false);
   });
 });
 

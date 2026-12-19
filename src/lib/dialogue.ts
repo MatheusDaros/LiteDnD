@@ -112,11 +112,11 @@ function taggedQuoteMatches(paragraph: string, blanked: string, tags: SpeechTag[
     anchors.set(start, { start, closer: opener === '"' ? '"' : "”", tag });
   }
 
-  const explicitCloses = new Set<number>();
+  const explicitCloses = new Map<number, string>();
   for (const closeTag of closes) {
     let close = closeTag.start - 1;
     while (close >= 0 && /\s/u.test(blanked[close])) close -= 1;
-    if (blanked[close] === '"' || blanked[close] === "”") explicitCloses.add(close);
+    if (blanked[close] === '"' || blanked[close] === "”") explicitCloses.set(close, blanked[close]);
   }
 
   const completed: QuoteMatch[] = [];
@@ -134,10 +134,12 @@ function taggedQuoteMatches(paragraph: string, blanked: string, tags: SpeechTag[
   };
 
   const anchorPositions = [...anchors.keys()].sort((a, b) => a - b);
-  const explicitClosePositions = [...explicitCloses].sort((a, b) => a - b);
-  const hasExplicitCloseBeforeNextAnchor = (index: number) => {
-    const nextAnchor = anchorPositions.find((position) => position > index) ?? blanked.length;
-    return explicitClosePositions.some((position) => position > index && position < nextAnchor);
+  const anchored = [...anchors.values()];
+  const explicitClosePositions = [...explicitCloses.entries()].map(([position, closer]) => ({ position, closer }));
+  const canRemainOpen = (index: number, closer: string, openCount: number) => {
+    const futureAnchors = anchored.filter((anchor) => anchor.start > index && anchor.closer === closer).length;
+    const futureCloses = explicitClosePositions.filter((close) => close.position > index && close.closer === closer).length;
+    return futureCloses - futureAnchors >= openCount;
   };
 
   const open: Anchor[] = [];
@@ -149,9 +151,12 @@ function taggedQuoteMatches(paragraph: string, blanked: string, tags: SpeechTag[
     }
     const character = blanked[index];
     if (character !== '"' && character !== "”") continue;
-    if (character === '"' && !explicitCloses.has(index) && /\p{N}/u.test(blanked[index - 1] ?? "") && hasExplicitCloseBeforeNextAnchor(index)) continue;
     const matchIndex = open.findLastIndex(({ closer }) => closer === character);
     if (matchIndex === -1) continue;
+    if (!explicitCloses.has(index)) {
+      const openCount = open.filter(({ closer }) => closer === character).length;
+      if (canRemainOpen(index, character, openCount)) continue;
+    }
     const [matched] = open.splice(matchIndex, 1);
     complete(matched, index);
   }

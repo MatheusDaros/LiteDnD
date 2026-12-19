@@ -125,6 +125,12 @@ describe("parseDialogue", () => {
     ]);
   });
 
+  it("keeps untagged nested quotes inside explicitly closed speech", () => {
+    expect(parseDialogue('<speech speaker="Mr. Sato">"He says "hello" to me."</speech>', match)).toEqual([
+      { kind: "dialogue", quote: 'He says "hello" to me.', speakerId: "sato", speaker: "Mr. Sato" },
+    ]);
+  });
+
   it("does not attribute relational speaker descriptions to the named character", () => {
     const mystery = createCharacterMatcher([{ id: "mara", name: "Mara Vale" }]);
     expect(parseDialogue('<speech speaker="Mara Vale’s brother">"She is not here."', mystery)).toEqual([

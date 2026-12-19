@@ -86,8 +86,11 @@ describe("parseDialogue", () => {
     ]);
   });
 
-  it("keeps measurement marks inside curly tagged dialogue", () => {
+  it("keeps measurement marks inside tagged dialogue", () => {
     expect(parseDialogue('<speech speaker="Mr. Sato">“He is 6\'2" tall.”', match)).toEqual([
+      { kind: "dialogue", quote: "He is 6'2\" tall.", speakerId: "sato", speaker: "Mr. Sato" },
+    ]);
+    expect(parseDialogue('<speech speaker="Mr. Sato">"He is 6\'2" tall."</speech>', match)).toEqual([
       { kind: "dialogue", quote: "He is 6'2\" tall.", speakerId: "sato", speaker: "Mr. Sato" },
     ]);
     expect(parseDialogue('<speech speaker="Mr. Sato">“He is 6\'2"” <speech speaker="Mr. Sato">“We leave.”', match)).toEqual([
@@ -103,6 +106,16 @@ describe("parseDialogue", () => {
       { kind: "text", text: " He nods. " },
       { kind: "dialogue", quote: "Meanwhile", speakerId: "sato", speaker: undefined },
       { kind: "text", text: " Mara watches." },
+    ]);
+    expect(parseDialogue('<speech speaker="Mr. Sato">"The code is 42"</speech> He nods.', match)).toEqual([
+      { kind: "dialogue", quote: "The code is 42", speakerId: "sato", speaker: "Mr. Sato" },
+      { kind: "text", text: " He nods." },
+    ]);
+  });
+
+  it("uses paired speech tags to preserve nested straight quotes", () => {
+    expect(parseDialogue('<speech speaker="Mr. Sato">"He repeats <speech speaker="Mr. Sato">"Run now!"</speech> before running."</speech>', match)).toEqual([
+      { kind: "dialogue", quote: 'He repeats "Run now!" before running.', speakerId: "sato", speaker: "Mr. Sato" },
     ]);
   });
 

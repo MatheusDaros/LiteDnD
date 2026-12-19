@@ -4,9 +4,10 @@ export type DialoguePiece =
 
 type CharacterPart = { text: string; characterId?: string };
 type Matcher = (text: string) => CharacterPart[];
-type SpeechTag = { start: number; end: number; attributes: Record<string, string> };
+type SpeechTag = { start: number; end: number; attributes: Record<string, string>; closeStart?: number; closeEnd?: number };
 
 const speechTagPattern = /<\s*speech\b([^>]*)(?:>|$)/giu;
+const speechCloseTagPattern = /<\s*\/\s*speech\s*>/giu;
 const orphanSpeechTagPattern = /<\/?\s*speech\b[^>]*(?:>|$)/giu;
 const quotePattern = /(?<!\p{N})"([^"]{1,1200})"|“([^”]{1,1200})”/gu;
 
@@ -64,19 +65,42 @@ export function stripDialogueMarkup(text: string): string {
 }
 
 function speechTags(paragraph: string): SpeechTag[] {
-  return [...paragraph.matchAll(speechTagPattern)].map((tag) => ({
+  const tags: SpeechTag[] = [...paragraph.matchAll(speechTagPattern)].map((tag) => ({
     start: tag.index,
     end: tag.index + tag[0].length,
     attributes: speechAttributes(tag[1]),
   }));
+  const events = [
+    ...tags.map((tag, index) => ({ position: tag.start, kind: "open" as const, index })),
+    ...[...paragraph.matchAll(speechCloseTagPattern)].map((tag) => ({
+      position: tag.index, kind: "close" as const, end: tag.index + tag[0].length,
+    })),
+  ].sort((a, b) => a.position - b.position);
+  const open: number[] = [];
+  for (const event of events) {
+    if (event.kind === "open") {
+      open.push(event.index);
+      continue;
+    }
+    const index = open.pop();
+    if (index === undefined) continue;
+    tags[index].closeStart = event.position;
+    tags[index].closeEnd = event.end;
+  }
+  return tags;
 }
 
 function blankSpeechTags(paragraph: string, tags: SpeechTag[]): string {
+  const ranges = tags.flatMap((tag) => [
+    { start: tag.start, end: tag.end },
+    ...(tag.closeStart !== undefined && tag.closeEnd !== undefined ? [{ start: tag.closeStart, end: tag.closeEnd }] : []),
+  ]).sort((a, b) => a.start - b.start);
   let blanked = "";
   let cursor = 0;
-  for (const tag of tags) {
-    blanked += paragraph.slice(cursor, tag.start) + " ".repeat(tag.end - tag.start);
-    cursor = tag.end;
+  for (const range of ranges) {
+    if (range.start < cursor) continue;
+    blanked += paragraph.slice(cursor, range.start) + " ".repeat(range.end - range.start);
+    cursor = range.end;
   }
   return blanked + paragraph.slice(cursor);
 }
@@ -103,7 +127,6 @@ function taggedQuoteMatches(paragraph: string, blanked: string, tags: SpeechTag[
   }
 
   const completed: QuoteMatch[] = [];
-  const open: Anchor[] = [];
   const complete = (anchor: Anchor, close: number) => {
     if (close - anchor.start - 1 > 1200) return;
     const end = close + 1;
@@ -117,13 +140,29 @@ function taggedQuoteMatches(paragraph: string, blanked: string, tags: SpeechTag[
     });
   };
 
-  for (let index = 0; index < blanked.length; index += 1) {
+  const paired = new Set<Anchor>();
+  for (const anchor of anchors.values()) {
+    if (anchor.tag.closeStart === undefined) continue;
+    let close = anchor.tag.closeStart - 1;
+    while (close > anchor.start && /\s/u.test(blanked[close])) close -= 1;
+    if (close <= anchor.start || blanked[close] !== anchor.closer) continue;
+    complete(anchor, close);
+    paired.add(anchor);
+  }
+
+  let scanText = blanked;
+  for (const quote of completed) {
+    scanText = scanText.slice(0, quote.start) + " ".repeat(quote.end - quote.start) + scanText.slice(quote.end);
+  }
+
+  const open: Anchor[] = [];
+  for (let index = 0; index < scanText.length; index += 1) {
     const anchor = anchors.get(index);
     if (anchor) {
-      open.push(anchor);
+      if (!paired.has(anchor) && (scanText[index] === '"' || scanText[index] === "“")) open.push(anchor);
       continue;
     }
-    const character = blanked[index];
+    const character = scanText[index];
     if (character !== '"' && character !== "”") continue;
     const matchIndex = open.findLastIndex(({ closer }) => closer === character);
     if (matchIndex === -1) continue;
@@ -133,10 +172,10 @@ function taggedQuoteMatches(paragraph: string, blanked: string, tags: SpeechTag[
 
   const anchorPositions = [...anchors.keys()].sort((a, b) => a - b);
   for (const anchor of open) {
-    const limit = anchorPositions.find((position) => position > anchor.start) ?? blanked.length;
+    const limit = anchorPositions.find((position) => position > anchor.start) ?? scanText.length;
     let close = -1;
     for (let index = limit - 1; index > anchor.start; index -= 1) {
-      if (blanked[index] === anchor.closer) {
+      if (scanText[index] === anchor.closer) {
         close = index;
         break;
       }

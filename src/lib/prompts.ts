@@ -144,7 +144,7 @@ function itemMentioned(name: string, queryText: string): boolean {
 
 function relevantInventory(session: GameSession, queryText: string): unknown[] {
   const mentioned = new Set(createCharacterMatcher(session.characterFacts)(queryText).flatMap((part) => part.characterId ? [part.characterId] : []));
-  return session.ledger.inventory.flatMap((item) => {
+  const ranked = session.ledger.inventory.flatMap((item) => {
     let priority = itemMentioned(item.name, queryText) ? 1 : -1;
     if (item.holder.type === "player") priority = 0;
     if (item.holder.type === "location" && item.holder.locationId === session.ledger.playerLocationId) priority = 0;
@@ -155,11 +155,12 @@ function relevantInventory(session: GameSession, queryText: string): unknown[] {
       if (holder?.presentInScene === true) priority = 0;
     }
     return priority < 0 ? [] : [{ item, priority }];
-  }).sort((a, b) => a.priority - b.priority || b.item.updatedTurn - a.item.updatedTurn)
-    .slice(0, 80)
-    .map(({ item: { id, name, quantity, holder, state } }) => ({
-      id, name, quantity, state, holder: holderLabel(session, holder),
-    }));
+  }).sort((a, b) => a.priority - b.priority || b.item.updatedTurn - a.item.updatedTurn);
+  const carried = ranked.filter(({ item }) => item.holder.type === "player");
+  const rest = ranked.filter(({ item }) => item.holder.type !== "player");
+  return [...carried, ...rest].slice(0, Math.max(80, carried.length)).map(({ item: { id, name, quantity, holder, state } }) => ({
+    id, name, quantity, state, holder: holderLabel(session, holder),
+  }));
 }
 
 function ledgerNarrationContext(session: GameSession, queryText: string): string {

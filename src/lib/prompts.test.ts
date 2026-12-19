@@ -117,6 +117,19 @@ it("prioritizes carried inventory over unrelated stored items when the prompt bu
 });
 
 
+
+
+it("never truncates player-carried inventory out of the hard-state prompt", () => {
+  const session = fixture();
+  session.ledger.inventory = Array.from({ length: 95 }, (_, index) => ({
+    id: `carried_${index}`, name: `carried token ${index}`, quantity: 1,
+    holder: { type: "player" as const }, firstTurn: 1, updatedTurn: 1,
+  }));
+  const prompt = buildNarrationContext(session, "I wait.", false);
+  expect(prompt).toContain("carried token 0");
+  expect(prompt).toContain("carried token 94");
+});
+
 it("bounds long active transcripts while preserving the latest turn context", async () => {
   const session = fixture();
   session.activeMessages = Array.from({ length: 40 }, (_, index) => ({

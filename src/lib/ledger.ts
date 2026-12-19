@@ -256,6 +256,7 @@ function witnessConflicts(
   const possibleLocations = new Set([initialEstablished, finalEstablished, ...explicitPath].filter((value): value is string => Boolean(value)));
   if (!playerParticipant && eventIncludesPlayer) {
     if (locationOverlap === "partial" || locationOverlap === "throughout") return false;
+    if (locationOverlap !== "none" && playerSceneOverlap === "throughout") return false;
     const overlap = overlapWithPlayerScene(initial, final, playerSceneOverlap, explicitPath, eventLocationId);
     if (locationOverlap !== "none" && playerSceneStable && (overlap === "partial" || overlap === "throughout")) return false;
     if (directPerception) {

@@ -631,6 +631,24 @@ describe("journal provenance and validation", () => {
 
 
 
+
+
+  it("accepts exact travel memories for companions overlapping throughout", () => {
+    const unknownMara = characters().map((character) => character.id === "mara" ? { ...character, locationId: undefined, presentInScene: undefined } : character);
+    const result = apply({
+      playerLocationId: "loc_market",
+      characters: [
+        { id: "pc", pathLocationIds: ["loc_tavern", "loc_market"] },
+        { id: "mara", playerSceneOverlap: "throughout" },
+      ],
+      journal: [{
+        id: "j_travel_companion_warning", kind: "dialogue", text: "While leaving the tavern, Mara warns Rook about the watch.", provenance: "observed",
+        actorIds: ["pc", "mara"], witnessIds: ["pc", "mara"], locationId: "loc_tavern", locationResolution: "exact", importance: 3,
+      }],
+    }, unknownMara);
+    expect(result.ledger.journal.some(({ id }) => id === "j_travel_companion_warning")).toBe(true);
+  });
+
   it("rejects unsupported actors in exact player-scene memories", () => {
     const unknownMara = characters().map((character) => character.id === "mara" ? { ...character, locationId: undefined, presentInScene: undefined } : character);
     const result = apply({

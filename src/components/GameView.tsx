@@ -30,7 +30,7 @@ import { SetupFlow } from "./SetupFlow";
 import { SideDrawer } from "./SideDrawer";
 import { TurnDetails } from "./TurnDetails";
 import { ZoomableSceneImage } from "./ZoomableSceneImage";
-import { compressionProposal, confirmChapter, oocCompression, paintScene, runTurn, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
+import { compressionProposal, confirmChapter, ensureCharacterPortrait, oocCompression, paintScene, runTurn, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
 import { useStoredImage } from "./useStoredImage";
 import { ExpandablePortrait } from "./ExpandablePortrait";
 import { BrandMark } from "./BrandMark";
@@ -728,16 +728,15 @@ export default function GameView() {
     if (sharedOperationState.portraitClaims.current.has(claim)) throw new Error("A portrait for this character is already being saved.");
     sharedOperationState.portraitClaims.current.add(claim);
     try {
-      const saved = await setCharacterPortrait({
-        read: () => read(campaignId), update: update(campaignId), characterId,
-        load: () => file ? readPortraitUpload(file) : generateReferencePortrait({
-          apiKey: settings.apiKey, model: settings.models.imageModel,
-          subject: {
-            name: character.name, role: character.role,
-            ...(anchor ? { visualAnchor: anchor } : scene ? { scene } : {}),
-          },
-        }).catch(() => { throw new Error("Portrait generation failed. Check your image model and API access, or upload a portrait."); }),
-      });
+      const access = { read: () => read(campaignId), update: update(campaignId) };
+      const saved = file
+        ? await setCharacterPortrait({ ...access, characterId, load: () => readPortraitUpload(file) })
+        : await ensureCharacterPortrait(campaignId, character, scene ?? "", {
+          ...access, apiKey: settings.apiKey, models: settings.models,
+        }, {
+          world: read(campaignId)?.worldPrompt,
+          physicalProperties: read(campaignId)?.playerProperties,
+        }, true).catch(() => { throw new Error("Portrait generation failed. Check your image model and API access, or upload a portrait."); });
       if (!saved) throw new Error("The character changed before the portrait could be saved.");
     } finally {
       sharedOperationState.portraitClaims.current.delete(claim);

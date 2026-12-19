@@ -186,14 +186,17 @@ function recentImages(current: GameSession, messages: ChatMessage[]): string[] {
 const characterPortraitJobs = new Map<string, Promise<boolean>>();
 const characterPortraitFailures = new Set<string>();
 
-function ensureCharacterPortrait(sessionId: string, character: CharacterFacts, scene: string, { read, update, apiKey, models }: SessionAccess & Settings, context?: {
+export function ensureCharacterPortrait(sessionId: string, character: CharacterFacts, scene: string, { read, update, apiKey, models }: SessionAccess & Settings, context?: {
   world?: string;
   physicalProperties?: GameSession["playerProperties"];
-}) {
+}, force = false) {
   const key = JSON.stringify([sessionId, character.id]);
   const pending = characterPortraitJobs.get(key);
   if (pending) return pending;
-  if (characterPortraitFailures.has(key)) return Promise.resolve(false);
+  if (characterPortraitFailures.has(key)) {
+    if (!force) return Promise.resolve(false);
+    characterPortraitFailures.delete(key);
+  }
   const job = setCharacterPortrait({
     read, update, characterId: character.id,
     load: () => generateReferencePortrait({
@@ -207,8 +210,9 @@ function ensureCharacterPortrait(sessionId: string, character: CharacterFacts, s
     if (saved) characterPortraitFailures.delete(key);
     else characterPortraitFailures.add(key);
     return saved;
-  }).catch(() => {
+  }).catch((error: unknown) => {
     characterPortraitFailures.add(key);
+    if (force) throw error;
     return false;
   }).finally(() => characterPortraitJobs.delete(key));
   characterPortraitJobs.set(key, job);

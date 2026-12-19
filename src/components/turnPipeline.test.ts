@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
-import { runTurn, confirmChapter, paintScene, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
+import { runTurn, confirmChapter, ensureCharacterPortrait, paintScene, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
 
 const io = vi.hoisted(() => ({
   streamNarration: vi.fn(),
@@ -190,6 +190,22 @@ describe("character portraits", () => {
     }));
     expect(io.generateSceneImage).toHaveBeenCalledWith(expect.objectContaining({ referenceImages: [pcImage, portrait, salImage] }));
     expect(io.loadSceneImage).toHaveBeenCalledWith("past");
+  });
+
+  it("dedupes concurrent automatic and manual portrait generation for one character", async () => {
+    const { read, update } = fixture();
+    const character = { ...mara, id: "dedupe-mara" };
+    update((session) => ({ ...session, characterFacts: [character] }));
+    let finish!: (image: string) => void;
+    io.generateReferencePortrait.mockImplementation(() => new Promise<string>((resolve) => { finish = resolve; }));
+    const access = { ...settings, read, update };
+    const automatic = ensureCharacterPortrait("s", character, "Mara waits", access);
+    const manual = ensureCharacterPortrait("s", character, "Mara waits", access, undefined, true);
+    expect(manual).toBe(automatic);
+    finish(portrait);
+    await expect(automatic).resolves.toBe(true);
+    expect(io.generateReferencePortrait).toHaveBeenCalledTimes(1);
+    expect(read().characterFacts[0].referenceImageId).toEqual(expect.any(String));
   });
 
   it("continues scene art when generating an NPC portrait fails and falls back to scene art", async () => {

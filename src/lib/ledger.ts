@@ -255,11 +255,11 @@ function witnessConflicts(
   const locationOverlap = overlapAtLocation(locationSceneOverlaps, eventLocationId);
   if (!playerParticipant && eventIncludesPlayer) {
     if (locationOverlap === "partial" || locationOverlap === "throughout") return false;
+    const overlap = overlapWithPlayerScene(initial, final, playerSceneOverlap, explicitPath, eventLocationId);
+    if (locationOverlap !== "none" && playerSceneStable && (overlap === "partial" || overlap === "throughout")) return false;
     if (directPerception) {
       if (locationOverlap === "none") return true;
-      const overlap = overlapWithPlayerScene(initial, final, playerSceneOverlap, explicitPath, eventLocationId);
       if (overlap === "none") return true;
-      if (playerSceneStable && (overlap === "partial" || overlap === "throughout")) return false;
     }
   }
   const possibleLocations = new Set([initialEstablished, finalEstablished, ...explicitPath].filter((value): value is string => Boolean(value)));

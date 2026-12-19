@@ -627,6 +627,24 @@ describe("journal provenance and validation", () => {
     expect(result.ledger.journal.some(({ id }) => id === "j_market_public_shove")).toBe(true);
   });
 
+
+
+  it("uses stable-scene overlap as possible participation evidence for adjacent actors", () => {
+    const adjacent = [
+      ...characters(),
+      { id: "cellar_guard", name: "Cellar Guard", knownFacts: [], ignorantOf: [], presentInScene: true, locationId: "loc_cellar" },
+    ];
+    const result = apply({
+      locations: [{ id: "loc_cellar", label: "Tavern Cellar" }],
+      characters: [{ id: "cellar_guard", playerSceneOverlap: "partial" }],
+      journal: [{
+        id: "j_exact_adjacent_actor", kind: "dialogue", text: "Rook and the cellar guard exchange a warning through the open door.", provenance: "observed",
+        actorIds: ["pc", "cellar_guard"], witnessIds: ["pc", "cellar_guard"], locationId: "loc_tavern", locationResolution: "exact", importance: 3,
+      }],
+    }, adjacent);
+    expect(result.ledger.journal.some(({ id }) => id === "j_exact_adjacent_actor")).toBe(true);
+  });
+
   it("does not use perceptual overlap to reject actors in exact-location events", () => {
     const result = apply({
       playerLocationId: "loc_market",

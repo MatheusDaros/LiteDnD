@@ -16,6 +16,11 @@ export interface KnowledgePatch {
   sourceEntryId?: string;
 }
 
+export interface SceneOverlapPatch {
+  locationId: string;
+  overlap: PlayerSceneOverlap;
+}
+
 export interface CharacterLedgerPatch {
   id: string;
   name?: string;
@@ -32,6 +37,8 @@ export interface CharacterLedgerPatch {
   pathLocationIds?: string[];
   /** Turn-local proximity/opportunity overlap with any player-centered scene; use partial for brief participation and none only when overlap was impossible. */
   playerSceneOverlap?: PlayerSceneOverlap;
+  /** Location-specific player-scene overlap during travel; these entries override the coarser turn-wide value for that location. */
+  sceneOverlaps?: SceneOverlapPatch[];
   /** Turn-local proximity/opportunity overlap specifically with the scene where the turn ends. */
   finalSceneOverlap?: PlayerSceneOverlap;
   presence?: PresencePatch;
@@ -189,6 +196,11 @@ function overlapWithPlayerScene(
   return "unknown";
 }
 
+function overlapAtLocation(sceneOverlaps: readonly SceneOverlapPatch[], locationId: string | undefined): PlayerSceneOverlap | undefined {
+  if (!locationId) return undefined;
+  return sceneOverlaps.find((sceneOverlap) => sceneOverlap.locationId === locationId)?.overlap;
+}
+
 function witnessConflicts(
   initial: CharacterFacts | undefined,
   final: CharacterFacts | undefined,
@@ -200,6 +212,7 @@ function witnessConflicts(
   directPerception = true,
   playerSceneOverlap: PlayerSceneOverlap | undefined = undefined,
   finalSceneOverlap: PlayerSceneOverlap | undefined = undefined,
+  locationSceneOverlaps: readonly SceneOverlapPatch[] = [],
   eventIncludesPlayer = false,
   playerSceneStable = false,
 ): boolean {
@@ -213,8 +226,9 @@ function witnessConflicts(
   const explicitPath = uniqueStrings(pathLocationIds);
   if (locationResolution === "final-scene") {
     if (playerParticipant) return false;
-    if (directPerception && finalSceneOverlap === "none") return true;
-    const positiveFinalOverlap = finalSceneOverlap === "partial" || finalSceneOverlap === "throughout" ||
+    const effectiveFinalOverlap = overlapAtLocation(locationSceneOverlaps, finalPlayerLocationId) ?? finalSceneOverlap;
+    if (directPerception && effectiveFinalOverlap === "none") return true;
+    const positiveFinalOverlap = effectiveFinalOverlap === "partial" || effectiveFinalOverlap === "throughout" ||
       (playerSceneStable && (playerSceneOverlap === "partial" || playerSceneOverlap === "throughout"));
     if (positiveFinalOverlap) return false;
     if (!directPerception) {
@@ -237,7 +251,10 @@ function witnessConflicts(
 
   const eventLocationId = locationId;
   if (!eventLocationId) return true;
+  const locationOverlap = overlapAtLocation(locationSceneOverlaps, eventLocationId);
+  if (!playerParticipant && eventIncludesPlayer && (locationOverlap === "partial" || locationOverlap === "throughout")) return false;
   if (!playerParticipant && eventIncludesPlayer && directPerception) {
+    if (locationOverlap === "none") return true;
     const overlap = overlapWithPlayerScene(initial, final, playerSceneOverlap, explicitPath, eventLocationId);
     if (overlap === "none") return true;
     if (playerSceneStable && (overlap === "partial" || overlap === "throughout")) return false;
@@ -309,6 +326,7 @@ export function applyLedgerPatch(
   const pathLocationsById = new Map<string, string[]>();
   const sceneOverlapsById = new Map<string, PlayerSceneOverlap>();
   const finalSceneOverlapsById = new Map<string, PlayerSceneOverlap>();
+  const locationSceneOverlapsById = new Map<string, SceneOverlapPatch[]>();
   for (const [index, characterPatch] of (patch.characters ?? []).entries()) {
     const id = clean(characterPatch.id);
     if (!id) {
@@ -345,11 +363,32 @@ export function applyLedgerPatch(
       rejectionsPush(rejected, "characters", index, "Character final-scene overlap is invalid.");
       continue;
     }
+    const sceneOverlapPatches: SceneOverlapPatch[] = [];
+    const sceneOverlapValues = new Map<string, PlayerSceneOverlap>();
+    let invalidSceneOverlap = false;
+    for (const sceneOverlap of characterPatch.sceneOverlaps ?? []) {
+      const sceneLocationId = clean(sceneOverlap.locationId);
+      if (!sceneLocationId || !locationIds().has(sceneLocationId) || !["throughout", "partial", "none", "unknown"].includes(sceneOverlap.overlap)) {
+        rejectionsPush(rejected, "characters", index, "Character scene overlap references a missing location or invalid overlap.");
+        invalidSceneOverlap = true;
+        break;
+      }
+      const existingOverlap = sceneOverlapValues.get(sceneLocationId);
+      if (existingOverlap && existingOverlap !== sceneOverlap.overlap) {
+        rejectionsPush(rejected, "characters", index, "Character scene overlap is contradictory for the same location.");
+        invalidSceneOverlap = true;
+        break;
+      }
+      sceneOverlapValues.set(sceneLocationId, sceneOverlap.overlap);
+      if (sceneOverlap.overlap !== "unknown") sceneOverlapPatches.push({ locationId: sceneLocationId, overlap: sceneOverlap.overlap });
+    }
+    if (invalidSceneOverlap) continue;
     if (characterPatch.visualAnchor !== undefined && characterPatch.clearVisualAnchor) {
       rejectionsPush(rejected, "characters", index, "Visual anchor cannot be set and cleared together.");
       continue;
     }
-    if (existing?.isPlayer && (characterPatch.locationId !== undefined || characterPatch.clearLocation)) {
+    const redundantPlayerLocation = characterPatch.locationId !== undefined && !characterPatch.clearLocation && clean(characterPatch.locationId) === ledger.playerLocationId;
+    if (existing?.isPlayer && (characterPatch.clearLocation || (characterPatch.locationId !== undefined && !redundantPlayerLocation))) {
       rejectionsPush(rejected, "characters", index, "Use playerLocationId for player movement; character location patches cannot move the player.");
       continue;
     }
@@ -366,6 +405,7 @@ export function applyLedgerPatch(
     if (characterPatch.finalSceneOverlap && characterPatch.finalSceneOverlap !== "unknown") {
       finalSceneOverlapsById.set(id, characterPatch.finalSceneOverlap);
     }
+    if (sceneOverlapPatches.length) locationSceneOverlapsById.set(id, sceneOverlapPatches);
 
     const target = existing ?? {
       id,
@@ -635,6 +675,7 @@ export function applyLedgerPatch(
       directPerception,
       sceneOverlapsById.get(characterId),
       finalSceneOverlapsById.get(characterId),
+      locationSceneOverlapsById.get(characterId) ?? [],
       eventIncludesPlayer,
       playerSceneStable,
     );
@@ -815,6 +856,16 @@ export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
       if (playerSceneOverlap !== undefined && !["throughout", "partial", "none", "unknown"].includes(playerSceneOverlap)) throw new Error("Invalid character player-scene overlap.");
       const finalSceneOverlap = optionalString(character.finalSceneOverlap, `characters.${index}.finalSceneOverlap`);
       if (finalSceneOverlap !== undefined && !["throughout", "partial", "none", "unknown"].includes(finalSceneOverlap)) throw new Error("Invalid character final-scene overlap.");
+      const sceneOverlaps = character.sceneOverlaps === undefined ? undefined : (() => {
+        if (!Array.isArray(character.sceneOverlaps)) throw new Error("Invalid character scene overlaps.");
+        return character.sceneOverlaps.map((sceneOverlapValue, sceneOverlapIndex) => {
+          const sceneOverlap = asRecord(sceneOverlapValue);
+          const locationId = optionalString(sceneOverlap.locationId, `characters.${index}.sceneOverlaps.${sceneOverlapIndex}.locationId`);
+          const overlap = optionalString(sceneOverlap.overlap, `characters.${index}.sceneOverlaps.${sceneOverlapIndex}.overlap`);
+          if (!locationId || !overlap || !["throughout", "partial", "none", "unknown"].includes(overlap)) throw new Error("Invalid character scene overlap.");
+          return { locationId, overlap: overlap as PlayerSceneOverlap };
+        });
+      })();
       return {
         id,
         name: optionalString(character.name, `characters.${index}.name`),
@@ -829,6 +880,7 @@ export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
         clearLocation: optionalBoolean(character.clearLocation, `characters.${index}.clearLocation`),
         pathLocationIds: optionalStringArray(character.pathLocationIds, `characters.${index}.pathLocationIds`),
         playerSceneOverlap: playerSceneOverlap as PlayerSceneOverlap | undefined,
+        sceneOverlaps,
         finalSceneOverlap: finalSceneOverlap as PlayerSceneOverlap | undefined,
         presence: presence as PresencePatch | undefined,
       };

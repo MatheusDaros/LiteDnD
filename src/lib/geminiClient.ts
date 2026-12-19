@@ -698,6 +698,14 @@ const ledgerPatchJsonSchema = {
           clearLocation: { type: "boolean" },
           pathLocationIds: stringArraySchema,
           playerSceneOverlap: stringSchema,
+          sceneOverlaps: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { locationId: stringSchema, overlap: stringSchema },
+              required: ["locationId", "overlap"],
+            },
+          },
           finalSceneOverlap: stringSchema,
           presence: stringSchema,
         },

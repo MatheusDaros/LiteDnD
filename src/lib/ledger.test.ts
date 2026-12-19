@@ -415,6 +415,25 @@ describe("journal provenance and validation", () => {
 
 
 
+
+
+  it("accepts exact origin dialogue heard nearby when location-specific overlap is explicit", () => {
+    const adjacent = [
+      ...characters(),
+      { id: "cellar_guard", name: "Cellar Guard", knownFacts: [], ignorantOf: [], presentInScene: true, locationId: "loc_cellar" },
+    ];
+    const result = apply({
+      locations: [{ id: "loc_cellar", label: "Tavern Cellar" }, { id: "loc_dock", label: "Dock" }],
+      playerLocationId: "loc_dock",
+      characters: [{ id: "cellar_guard", sceneOverlaps: [{ locationId: "loc_tavern", overlap: "partial" }, { locationId: "loc_dock", overlap: "none" }] }],
+      journal: [{
+        id: "j_origin_adjacent_listener", kind: "dialogue", text: "The cellar guard hears Rook before the party leaves.", provenance: "observed",
+        actorIds: ["pc", "cellar_guard"], witnessIds: ["cellar_guard"], locationId: "loc_tavern", locationResolution: "exact", importance: 3,
+      }],
+    }, adjacent);
+    expect(result.ledger.journal.some(({ id }) => id === "j_origin_adjacent_listener")).toBe(true);
+  });
+
   it("rejects exact destination dialogue for a witness whose overlap was only at the origin", () => {
     const presentMara = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: true, locationId: "loc_tavern" } : character);
     const result = apply({
@@ -724,6 +743,32 @@ describe("journal provenance and validation", () => {
     expect(result.ledger.journal.some(({ id }) => id === "j_companion_stop")).toBe(true);
   });
 
+
+
+
+
+  it("treats a redundant player location echo as a no-op instead of dropping the player patch", () => {
+    const result = apply({
+      locations: [{ id: "loc_dock", label: "Dock" }],
+      playerLocationId: "loc_dock",
+      characters: [{ id: "pc", locationId: "loc_dock", pathLocationIds: ["loc_tavern", "loc_dock"] }],
+    });
+    expect(result.rejected).toEqual([]);
+    expect(result.ledger.playerLocationId).toBe("loc_dock");
+  });
+
+  it("rejects contradictory or missing location-specific overlap state", () => {
+    const contradictory = apply({
+      characters: [{ id: "mara", sceneOverlaps: [{ locationId: "loc_tavern", overlap: "partial" }, { locationId: "loc_tavern", overlap: "none" }] }],
+    });
+    expect(contradictory.rejected.some(({ reason }) => reason.includes("contradictory"))).toBe(true);
+
+    const missing = apply({
+      characters: [{ id: "mara", sceneOverlaps: [{ locationId: "loc_missing", overlap: "partial" }] }],
+    });
+    expect(missing.rejected.some(({ reason }) => reason.includes("missing location"))).toBe(true);
+  });
+
   it("rejects actors whose established location is inconsistent throughout the turn", () => {
     const result = apply({
       journal: [{
@@ -826,13 +871,13 @@ describe("journal provenance and validation", () => {
 describe("parseCampaignLedgerPatch", () => {
   it("parses a compact delta while discarding no required meaning", () => {
     expect(parseCampaignLedgerPatch({
-      characters: [{ id: "mara", addKnownFacts: [{ text: "Mara heard the joke.", sourceEntryId: "j1" }], playerSceneOverlap: "throughout", finalSceneOverlap: "throughout", presence: "present" }],
+      characters: [{ id: "mara", addKnownFacts: [{ text: "Mara heard the joke.", sourceEntryId: "j1" }], playerSceneOverlap: "throughout", sceneOverlaps: [{ locationId: "loc_tavern", overlap: "partial" }], finalSceneOverlap: "throughout", presence: "present" }],
       locations: [{ id: "loc_tavern", label: "Tavern" }],
       playerLocationId: "loc_tavern",
       inventory: [{ op: "move", itemId: "item_key", to: { type: "character", characterId: "mara" } }],
       journal: [{ id: "j1", kind: "joke", text: "The spoon joke.", provenance: "observed", importance: 4, witnessIds: ["mara"], locationResolution: "final-scene" }],
     })).toMatchObject({
-      characters: [{ id: "mara", playerSceneOverlap: "throughout", finalSceneOverlap: "throughout", presence: "present" }],
+      characters: [{ id: "mara", playerSceneOverlap: "throughout", sceneOverlaps: [{ locationId: "loc_tavern", overlap: "partial" }], finalSceneOverlap: "throughout", presence: "present" }],
       inventory: [{ op: "move", to: { type: "character", characterId: "mara" } }],
       journal: [{ id: "j1", importance: 4 }],
     });

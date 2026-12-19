@@ -184,7 +184,6 @@ function overlapWithPlayerScene(
   if (explicit && explicit !== "unknown") return explicit;
   if (initial?.presentInScene === true || final?.presentInScene === true) return "partial";
   if (sceneLocationId && pathLocationIds.includes(sceneLocationId)) return "partial";
-  if (initial?.presentInScene === false && final?.presentInScene === false) return "none";
   return "unknown";
 }
 
@@ -214,7 +213,7 @@ function witnessConflicts(
     if (overlap === "none") return true;
     const locationEvidence = new Set([initialEstablished, finalEstablished, ...explicitPath].filter((value): value is string => Boolean(value)));
     if (final?.presentInScene === true) {
-      if (finalPlayerLocationId && locationEvidence.size > 0 && !locationEvidence.has(finalPlayerLocationId)) return true;
+      if (finalPlayerLocationId && finalEstablished && finalEstablished !== finalPlayerLocationId) return true;
       return false;
     }
     if (finalPlayerLocationId && locationEvidence.has(finalPlayerLocationId)) return false;

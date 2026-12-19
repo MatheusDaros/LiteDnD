@@ -360,6 +360,7 @@ describe("journal provenance and validation", () => {
   it("rejects a final-scene participant who remains in the location but out of earshot throughout", () => {
     const outOfEarshot = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: false, locationId: "loc_tavern" } : character);
     const result = apply({
+      characters: [{ id: "mara", playerSceneOverlap: "none" }],
       journal: [{
         id: "j_private_final", kind: "dialogue", text: "Rook whispers the password.", provenance: "observed",
         actorIds: ["pc"], witnessIds: ["mara"], locationResolution: "final-scene", importance: 4,
@@ -369,6 +370,19 @@ describe("journal provenance and validation", () => {
   });
 
 
+
+
+
+  it("does not treat endpoint absence as proof that brief participation was impossible", () => {
+    const ambiguous = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: false, locationId: "loc_tavern" } : character);
+    const result = apply({
+      journal: [{
+        id: "j_ambiguous_brief", kind: "dialogue", text: "Mara may have caught part of the exchange.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["mara"], locationResolution: "final-scene", importance: 3,
+      }],
+    }, ambiguous);
+    expect(result.ledger.journal.some(({ id }) => id === "j_ambiguous_brief")).toBe(true);
+  });
 
   it("accepts a briefly participating stationary NPC when extraction declares partial scene overlap", () => {
     const brief = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: false, locationId: "loc_tavern" } : character);
@@ -385,6 +399,7 @@ describe("journal provenance and validation", () => {
   it("rejects exact player-scene dialogue for an NPC explicitly out of earshot throughout", () => {
     const outOfEarshot = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: false, locationId: "loc_tavern" } : character);
     const result = apply({
+      characters: [{ id: "mara", playerSceneOverlap: "none" }],
       journal: [{
         id: "j_exact_private", kind: "dialogue", text: "Rook whispers the password.", provenance: "observed",
         actorIds: ["pc"], witnessIds: ["mara"], locationId: "loc_tavern", locationResolution: "exact", importance: 4,
@@ -403,6 +418,19 @@ describe("journal provenance and validation", () => {
       }],
     }, brief);
     expect(result.ledger.journal.some(({ id }) => id === "j_exact_brief")).toBe(true);
+  });
+
+
+
+  it("accepts a final-scene witness who joins with their exact destination unknown", () => {
+    const result = apply({
+      characters: [{ id: "mara", clearLocation: true, presence: "present" }],
+      journal: [{
+        id: "j_joined_unknown_destination", kind: "dialogue", text: "Mara arrives and answers Rook.", provenance: "observed",
+        actorIds: ["pc", "mara"], witnessIds: ["mara"], locationResolution: "final-scene", importance: 3,
+      }],
+    });
+    expect(result.ledger.journal.some(({ id }) => id === "j_joined_unknown_destination")).toBe(true);
   });
 
   it("uses final presence as scene evidence when physical location is unknown", () => {

@@ -134,12 +134,19 @@ function taggedQuoteMatches(paragraph: string, blanked: string, tags: SpeechTag[
   };
 
   const anchorPositions = [...anchors.keys()].sort((a, b) => a - b);
-  const anchored = [...anchors.values()];
+  const anchored = anchorPositions.map((position) => anchors.get(position)).filter((anchor) => anchor !== undefined);
   const explicitClosePositions = [...explicitCloses.entries()].map(([position, closer]) => ({ position, closer }));
   const canRemainOpen = (index: number, closer: string, openCount: number) => {
-    const futureAnchors = anchored.filter((anchor) => anchor.start > index && anchor.closer === closer).length;
-    const futureCloses = explicitClosePositions.filter((close) => close.position > index && close.closer === closer).length;
-    return futureCloses - futureAnchors >= openCount;
+    const futureCloses = explicitClosePositions.filter((close) => close.position > index && close.closer === closer);
+    const used = new Set<number>();
+    let reserved = 0;
+    for (const anchor of anchored.filter((item) => item.start > index && item.closer === closer)) {
+      const closeIndex = futureCloses.findIndex((close, closeIndex) => !used.has(closeIndex) && close.position > anchor.start);
+      if (closeIndex === -1) continue;
+      used.add(closeIndex);
+      reserved += 1;
+    }
+    return futureCloses.length - reserved >= openCount;
   };
 
   const open: Anchor[] = [];

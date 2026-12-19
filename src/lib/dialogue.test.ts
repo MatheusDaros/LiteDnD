@@ -131,6 +131,11 @@ describe("parseDialogue", () => {
     ]);
   });
 
+  it("does not let later streaming speech consume an earlier explicit close", () => {
+    const pieces = parseDialogue('<speech speaker="Mr. Sato">"He is 6\'2" tall."</speech>\n<speech speaker="Terry Buster">"Hi', match);
+    expect(pieces[0]).toMatchObject({ kind: "dialogue", quote: "He is 6'2\" tall.", speakerId: "sato" });
+  });
+
   it("does not attribute relational speaker descriptions to the named character", () => {
     const mystery = createCharacterMatcher([{ id: "mara", name: "Mara Vale" }]);
     expect(parseDialogue('<speech speaker="Mara Vale’s brother">"She is not here."', mystery)).toEqual([

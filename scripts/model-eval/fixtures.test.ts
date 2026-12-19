@@ -127,6 +127,15 @@ describe("model evaluation fixtures", () => {
 
     const finalSceneDock = { ...dock, locationResolution: "final-scene" as const, locationId: undefined };
     expect(travel.validate({ patch: { ...patch, journal: [warning, finalSceneDock] }, applied: null, rejected: [] })).toEqual([]);
+
+    const docksideMarket = {
+      locations: [{ id: "loc_dockside_market", label: "Dockside Market" }],
+      playerLocationId: "loc_dockside_market",
+      journal: [warning, { ...dock, locationId: "loc_dockside_market" }],
+    };
+    const marketIssues = travel.validate({ patch: docksideMarket, applied: null, rejected: [] });
+    expect(marketIssues.some(({ code }) => code === "wrong-final-location")).toBe(true);
+    expect(marketIssues.some(({ code }) => code === "missing-destination")).toBe(true);
   });
 
   it("rejects duplicated key quantities in extraction outcomes", () => {

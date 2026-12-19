@@ -216,18 +216,21 @@ function witnessConflicts(
     if (directPerception && finalSceneOverlap === "none") return true;
     const positiveFinalOverlap = finalSceneOverlap === "partial" || finalSceneOverlap === "throughout" ||
       (playerSceneStable && (playerSceneOverlap === "partial" || playerSceneOverlap === "throughout"));
-    if (positiveFinalOverlap) {
-      if (finalSceneOverlap === "throughout" && finalPlayerLocationId && finalEstablished && finalEstablished !== finalPlayerLocationId) return true;
-      return false;
+    if (positiveFinalOverlap) return false;
+    if (!directPerception) {
+      if (final?.presentInScene === true) return false;
+      if (finalPlayerLocationId && finalEstablished === finalPlayerLocationId) return false;
+      if (playerSceneStable && finalPlayerLocationId) {
+        const physicalEvidence = new Set([initialEstablished, finalEstablished, ...explicitPath].filter((value): value is string => Boolean(value)));
+        if (physicalEvidence.has(finalPlayerLocationId)) return false;
+      }
+      return true;
     }
     if (directPerception) {
       const overlap = overlapWithPlayerScene(initial, final, playerSceneOverlap, explicitPath, finalPlayerLocationId);
       if (overlap === "none") return true;
     }
-    if (final?.presentInScene === true) {
-      if (finalPlayerLocationId && finalEstablished && finalEstablished !== finalPlayerLocationId) return true;
-      return false;
-    }
+    if (final?.presentInScene === true) return false;
     if (finalPlayerLocationId && finalEstablished === finalPlayerLocationId) return false;
     return true;
   }
@@ -237,6 +240,7 @@ function witnessConflicts(
   if (!playerParticipant && eventIncludesPlayer && directPerception) {
     const overlap = overlapWithPlayerScene(initial, final, playerSceneOverlap, explicitPath, eventLocationId);
     if (overlap === "none") return true;
+    if (overlap === "partial" || overlap === "throughout") return false;
   }
   const possibleLocations = new Set([initialEstablished, finalEstablished, ...explicitPath].filter((value): value is string => Boolean(value)));
   return possibleLocations.size > 0 && !possibleLocations.has(eventLocationId);

@@ -396,6 +396,23 @@ describe("journal provenance and validation", () => {
     expect(result.ledger.journal.some(({ id }) => id === "j_brief_exchange")).toBe(true);
   });
 
+
+
+  it("accepts exact player-scene dialogue heard from an adjacent distinct location", () => {
+    const adjacent = [
+      ...characters(),
+      { id: "cellar_guard", name: "Cellar Guard", knownFacts: [], ignorantOf: [], presentInScene: true, locationId: "loc_cellar" },
+    ];
+    const result = apply({
+      locations: [{ id: "loc_cellar", label: "Tavern Cellar" }],
+      journal: [{
+        id: "j_exact_adjacent_listener", kind: "dialogue", text: "The cellar guard hears Rook through the open door.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["cellar_guard"], locationId: "loc_tavern", locationResolution: "exact", importance: 3,
+      }],
+    }, adjacent);
+    expect(result.ledger.journal.some(({ id }) => id === "j_exact_adjacent_listener")).toBe(true);
+  });
+
   it("rejects exact player-scene dialogue for an NPC explicitly out of earshot throughout", () => {
     const outOfEarshot = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: false, locationId: "loc_tavern" } : character);
     const result = apply({
@@ -551,10 +568,41 @@ describe("journal provenance and validation", () => {
     expect(entry && !entry.witnessIds.includes("mara") && !entry.informedIds.includes("mara")).toBe(true);
   });
 
-  it("rejects final-scene participation contradicted by a distant established location", () => {
+
+
+
+
+  it("does not drop a stable-scene event when an unaware actor acts before departing", () => {
+    const presentMara = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: true, locationId: "loc_tavern" } : character);
+    const result = apply({
+      characters: [{ id: "mara", locationId: "loc_market", presence: "absent", pathLocationIds: ["loc_tavern", "loc_market"], playerSceneOverlap: "none", finalSceneOverlap: "none" }],
+      journal: [{
+        id: "j_departing_blindfolded_action", kind: "event", text: "Blindfolded Mara knocks over the lantern before leaving.", provenance: "observed",
+        actorIds: ["mara"], witnessIds: ["pc"], locationResolution: "final-scene", importance: 3,
+      }],
+    }, presentMara);
+    expect(result.ledger.journal.some(({ id }) => id === "j_departing_blindfolded_action")).toBe(true);
+  });
+
+  it("accepts final-scene perception from an adjacent but distinct established location", () => {
+    const adjacent = [
+      ...characters(),
+      { id: "cellar_guard", name: "Cellar Guard", knownFacts: [], ignorantOf: [], presentInScene: true, locationId: "loc_cellar" },
+    ];
+    const result = apply({
+      locations: [{ id: "loc_cellar", label: "Tavern Cellar" }],
+      journal: [{
+        id: "j_adjacent_listener", kind: "dialogue", text: "The cellar guard hears Rook through the open door.", provenance: "observed",
+        actorIds: ["pc"], witnessIds: ["cellar_guard"], locationResolution: "final-scene", importance: 3,
+      }],
+    }, adjacent);
+    expect(result.ledger.journal.some(({ id }) => id === "j_adjacent_listener")).toBe(true);
+  });
+
+  it("rejects final-scene participation when extraction says perception was impossible", () => {
     const distantPresent = characters().map((character) => character.id === "mara" ? { ...character, presentInScene: true, locationId: "loc_market" } : character);
     const result = apply({
-      locations: [{ id: "loc_market", label: "Market" }],
+      characters: [{ id: "mara", playerSceneOverlap: "none", finalSceneOverlap: "none" }],
       journal: [{
         id: "j_distant_present", kind: "dialogue", text: "Mara answers Rook in the tavern.", provenance: "observed",
         actorIds: ["pc", "mara"], witnessIds: ["mara"], locationResolution: "final-scene", importance: 3,

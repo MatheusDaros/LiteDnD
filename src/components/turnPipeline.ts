@@ -33,6 +33,18 @@ export function compressionProposal(session: GameSession, reason: string): Pendi
 }
 
 
+
+function withCurrentReferenceImages(characterFacts: CharacterFacts[], currentFacts: readonly CharacterFacts[]): CharacterFacts[] {
+  const currentReferences = new Map(currentFacts.map(({ id, referenceImageId }) => [id, referenceImageId]));
+  return characterFacts.map((character) => {
+    const referenceImageId = currentReferences.get(character.id);
+    const next = { ...character };
+    if (referenceImageId) next.referenceImageId = referenceImageId;
+    else delete next.referenceImageId;
+    return next;
+  });
+}
+
 export function replaceTurnMemorySnapshots(session: GameSession, messageId: string, memoryBefore: TurnMemorySnapshot): GameSession {
   return {
     ...session,
@@ -52,14 +64,7 @@ export function buildEditedTurnSession(
   const latest = current.activeMessages[index];
   if (!latest || latest.id !== messageId) return null;
   const memoryBefore = latest.memoryBefore ?? { characterFacts: current.characterFacts, ledger: current.ledger };
-  const currentReferences = new Map(current.characterFacts.map(({ id, referenceImageId }) => [id, referenceImageId]));
-  const rolledBackFacts = memoryBefore.characterFacts.map((character) => {
-    const referenceImageId = currentReferences.get(character.id);
-    const next = { ...character };
-    if (referenceImageId) next.referenceImageId = referenceImageId;
-    else delete next.referenceImageId;
-    return next;
-  });
+  const rolledBackFacts = withCurrentReferenceImages(memoryBefore.characterFacts, current.characterFacts);
   const edited: ChatMessage = { ...latest, ...replacement, memoryBefore };
   const playerInput = current.activeMessages.slice(0, index).findLast(
     ({ role, turnNumber }) => role === "player" && turnNumber === latest.turnNumber,
@@ -106,7 +111,7 @@ export async function rewriteEditedTurnMemory({
     rejected = ledgerUpdate.rejected;
     return {
       ...rebuilt.session,
-      characterFacts: ledgerUpdate.characterFacts,
+      characterFacts: withCurrentReferenceImages(ledgerUpdate.characterFacts, latestCurrent.characterFacts),
       ledger: ledgerUpdate.ledger,
       currentSceneLabel: latestCurrent.currentSceneLabel === latest.prose ? replacement.prose : latestCurrent.currentSceneLabel,
     };

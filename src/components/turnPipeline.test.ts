@@ -193,6 +193,29 @@ describe("turn pipeline", () => {
 
 describe("turn edit memory rewriting", () => {
 
+  it("restores a portrait when the edited extraction reuses a newly introduced character", async () => {
+    const { read, update } = fixture();
+    const baselineFacts = [{ id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [] }];
+    const baselineLedger = createEmptyCampaignLedger();
+    update((session) => ({
+      ...session,
+      characterFacts: [...baselineFacts, { id: "mara", name: "Mara", knownFacts: [], ignorantOf: [], referenceImageId: "mara-portrait" }],
+      ledger: baselineLedger,
+      activeMessages: [
+        { id: "player", role: "player", turnNumber: 1, rawText: "I call Mara", prose: "I call Mara", createdAt: "" },
+        { id: "gm", role: "gm", turnNumber: 1, rawText: "Mara arrives", prose: "Mara arrives", createdAt: "", memoryBefore: { characterFacts: baselineFacts, ledger: baselineLedger } },
+      ],
+    }));
+    io.extractLedgerUpdate.mockResolvedValueOnce({ characters: [{ id: "mara", name: "Mara" }] });
+    await rewriteEditedTurnMemory({
+      ...settings, read, update, messageId: "gm",
+      replacement: { prose: "Mara steps from the fog", rawText: "Mara steps from the fog", vectors: [] },
+    });
+    expect(read().characterFacts.find(({ id }) => id === "mara")?.referenceImageId).toBe("mara-portrait");
+    expect(io.deleteSceneImages).not.toHaveBeenCalledWith(["mara-portrait"]);
+  });
+
+
   it("re-extracts memory from the edited turn after rolling back the original turn state", async () => {
     const { read, update } = fixture();
     const baselineFacts = [{ id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [] }];

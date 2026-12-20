@@ -797,6 +797,42 @@ describe("generation cost metering", () => {
     }));
   });
 
+  it("reports usage for rejected media payloads before surfacing the failure", async () => {
+    const usage = { total_input_tokens: 100, total_output_tokens: 20, total_thought_tokens: 0, total_tokens: 120 };
+
+    const transcriptionCost = vi.fn();
+    sdk.upload.mockResolvedValueOnce({ uri: "files/audio", name: "files/audio", mimeType: "audio/webm" });
+    sdk.interact.mockResolvedValueOnce({ usage });
+    sdk.deleteFile.mockResolvedValueOnce({});
+    await expect(transcribeAudio({
+      apiKey, model: DEFAULT_MODEL_CONFIG.sttModel, audio: new Blob(["sound"], { type: "audio/webm" }), onGenerationCost: transcriptionCost,
+    })).rejects.toThrow("no transcript");
+    expect(transcriptionCost).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: "transcription", detail: "rejected payload" }));
+
+    const speechCost = vi.fn();
+    sdk.interact.mockResolvedValueOnce({ usage });
+    await expect(synthesizeSpeech({
+      apiKey, model: DEFAULT_MODEL_CONFIG.ttsModel, segments: [{ speaker: "Narrator", text: "Rain falls.", style: "quiet" }], onGenerationCost: speechCost,
+    })).rejects.toThrow("no speech audio");
+    expect(speechCost).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: "speech-audio", detail: "rejected payload" }));
+
+    const imageCost = vi.fn();
+    sdk.interact.mockResolvedValueOnce({ usage });
+    await expect(generateSceneImage({
+      apiKey, model: DEFAULT_MODEL_CONFIG.imageModel, primaryPrompt: "A wide shot.", referenceImages: [], onGenerationCost: imageCost,
+    })).rejects.toThrow("no inline scene image");
+    expect(imageCost).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: "scene-image", detail: "rejected payload" }));
+
+    const musicCost = vi.fn();
+    sdk.interact.mockResolvedValueOnce({ usage });
+    await expect(generateMusicTheme({
+      apiKey, model: "lyria-4", worldPrompt: session.worldPrompt, mood: "calm", onGenerationCost: musicCost,
+    })).rejects.toThrow("no music audio");
+    expect(musicCost).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      kind: "music-theme", costUsd: 0.10, costBasis: "fixed-rate", detail: "calm theme · rejected payload",
+    }));
+  });
+
   it("reports successful music generations at the fixed request rate", async () => {
     const onGenerationCost = vi.fn();
     sdk.interact.mockResolvedValueOnce({ output_audio: { mime_type: "audio/wav", data: "AA==" } });

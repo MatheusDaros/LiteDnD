@@ -476,8 +476,10 @@ export async function synthesizeSpeech(request: ModelRequest & {
       },
     });
     const audio = interaction.output_audio;
+    const rejected = !audio?.data || !audio.mime_type;
+    const detail = chunks.length > 1 ? `chunk ${chunkIndex + 1} of ${chunks.length}` : "";
+    reportMeasuredCost(request, "speech-audio", generationUsageFromInteraction(interaction.usage), [detail, rejected ? "rejected payload" : ""].filter(Boolean).join(" · ") || undefined);
     if (!audio?.data || !audio.mime_type) throw new Error("Google AI returned no speech audio.");
-    reportMeasuredCost(request, "speech-audio", generationUsageFromInteraction(interaction.usage), chunks.length > 1 ? `chunk ${chunkIndex + 1} of ${chunks.length}` : undefined);
     return { data: audio.data, mimeType: audio.mime_type };
   }));
 }
@@ -515,8 +517,8 @@ export async function transcribeAudio(request: ModelRequest & { audio: Blob; voc
       } : Object.keys(fallbackThinking).length ? { generation_config: fallbackThinking } : {}),
     });
     const transcript = interaction.output_text?.trim();
+    reportMeasuredCost(request, "transcription", generationUsageFromInteraction(interaction.usage), transcript ? undefined : "rejected payload");
     if (!transcript) throw new Error("Google AI returned no transcript.");
-    reportMeasuredCost(request, "transcription", generationUsageFromInteraction(interaction.usage));
     return transcript;
   } finally {
     if (uploaded.name) await client.files.delete({ name: uploaded.name }).catch(() => {});
@@ -545,8 +547,9 @@ export async function generateMusicTheme(request: ModelRequest & {
     input: prompt,
   });
   const audio = interaction.output_audio;
+  const rejected = !audio?.data || !audio.mime_type?.startsWith("audio/");
+  reportFixedCost(request, "music-theme", `${mood} theme${rejected ? " · rejected payload" : ""}`);
   if (!audio?.data || !audio.mime_type?.startsWith("audio/")) throw new Error("Google AI returned no music audio.");
-  reportFixedCost(request, "music-theme", `${mood} theme`);
   return { dataUrl: audioDataUrl(audio.mime_type, audio.data), prompt };
 }
 
@@ -918,10 +921,11 @@ export async function generateSceneImage(request: ModelRequest & { primaryPrompt
   });
 
   const image = interaction.output_image;
+  const rejected = !image?.data || !image.mime_type || !imageMime.test(image.mime_type);
+  reportMeasuredCost(request, request.costKind ?? "scene-image", generationUsageFromInteraction(interaction.usage), rejected ? "rejected payload" : undefined);
   if (!image?.data || !image.mime_type || !imageMime.test(image.mime_type)) {
     throw new Error("Google AI returned no inline scene image.");
   }
-  reportMeasuredCost(request, request.costKind ?? "scene-image", generationUsageFromInteraction(interaction.usage));
   return "data:" + image.mime_type + ";base64," + image.data;
 }
 

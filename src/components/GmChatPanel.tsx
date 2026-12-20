@@ -11,6 +11,8 @@ const costKindLabels: Record<GenerationCostKind, string> = {
   "memory-gate": "Memory gate",
   "memory-rank": "Memory recall",
   "turn-decisions": "Turn decisions",
+  "dice-check-assessment": "Dice assessment",
+  "dice-check-plan": "Dice planning",
   "ledger-extraction": "Memory extraction",
   "chapter-compression": "Chapter compression",
   "gm-chat": "GM chat",

@@ -3,7 +3,12 @@ import { parseImageDirectionResponse } from "./parser";
 import { stripDialogueMarkup } from "./dialogue";
 import {
   buildChapterCompressionPrompt,
+  buildChapterGrowthPrompt,
+  buildDiceGateInput,
+  buildDicePlanningPrompt,
   buildLedgerExtractionPrompt,
+  buildSheetDerivationPrompt,
+  DICE_GATE_INSTRUCTIONS,
   buildGmChatPrompt,
   buildImageDirectionPrompt,
   IMAGE_DIRECTION_SYSTEM_PROMPT,
@@ -13,6 +18,10 @@ import {
 } from "./prompts";
 import { CHARACTER_GENDERS, type CharacterGender, type CharacterSetupProperties, type GameSession, type GenerationCostKind, type JournalEntry, type MusicMood, type ThinkingPreference } from "./types";
 import { parseCampaignLedgerPatch, type CampaignLedgerPatch } from "./ledger";
+import {
+  ABILITIES, DICE_OUTCOME_TIERS, clampDifficultyClass, normalizePlayerMechanics, normalizeSkillLabel, powerBudget,
+  type AbilityId, type CharacterSheetProposal, type DiceCheckPlan, type GameDifficulty, type GrowthEntry, type StartingItem,
+} from "./dice";
 import { journalRecallCandidates, retrievePreciseJournal } from "./ledgerRetrieval";
 import {
   fixedGenerationCost,
@@ -284,6 +293,202 @@ async function generateJson(
   } catch {
     throw new Error("Google AI returned malformed JSON.");
   }
+}
+
+
+const abilitySchema = { type: "string", enum: [...ABILITIES] };
+
+export async function deriveCharacterSheet(request: ModelRequest & {
+  worldPrompt: string;
+  characterPrompt: string;
+  properties: Record<string, string | undefined>;
+  difficulty: GameDifficulty;
+  currentSheet?: unknown;
+  tweakRequest?: string;
+}): Promise<CharacterSheetProposal & { adjustments: string[] }> {
+  const budget = powerBudget(request.difficulty);
+  const result = await generateJson({ ...request, costKind: "other" }, buildSheetDerivationPrompt({
+    worldPrompt: request.worldPrompt,
+    characterPrompt: request.characterPrompt,
+    properties: request.properties,
+    difficulty: request.difficulty,
+    currentSheet: request.currentSheet,
+    tweakRequest: request.tweakRequest,
+    inventoryCount: budget.startInventoryItems,
+  }), {
+    type: "object",
+    required: ["abilityScores", "skills", "traits", "proficiencyBonus", "powerSummary", "explanation", "startingInventory"],
+    properties: {
+      abilityScores: {
+        type: "object",
+        required: [...ABILITIES],
+        properties: Object.fromEntries(ABILITIES.map((ability) => [ability, { type: "number" }])),
+      },
+      skills: { type: "array", items: { type: "object", required: ["label", "ability"], properties: { label: stringSchema, ability: abilitySchema } } },
+      traits: stringArraySchema,
+      proficiencyBonus: { type: "number" },
+      powerSummary: stringSchema,
+      explanation: stringSchema,
+      startingInventory: { type: "array", items: { type: "object", required: ["name", "quantity", "description"], properties: { name: stringSchema, quantity: { type: "number" }, description: stringSchema } } },
+    },
+  }, "MEDIUM");
+  if (!object(result)) throw new Error("Google AI returned an invalid character sheet.");
+  const { mechanics, adjustments } = normalizePlayerMechanics(result, request.difficulty);
+  const rawInventory = Array.isArray(result.startingInventory) ? result.startingInventory : [];
+  const seen = new Set<string>();
+  const startingInventory: StartingItem[] = [];
+  for (const entry of rawInventory) {
+    if (!object(entry) || !nonblank(entry.name)) continue;
+    const name = entry.name.replace(/\s+/g, " ").trim().slice(0, 80);
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    startingInventory.push({
+      name,
+      quantity: typeof entry.quantity === "number" && Number.isFinite(entry.quantity) ? Math.max(1, Math.round(entry.quantity)) : 1,
+      description: typeof entry.description === "string" ? entry.description.replace(/\s+/g, " ").trim().slice(0, 200) : "",
+    });
+  }
+  if (startingInventory.length > budget.startInventoryItems) {
+    startingInventory.length = budget.startInventoryItems;
+    adjustments.push(`starting inventory capped at ${budget.startInventoryItems} items`);
+  }
+  const explanation = nonblank(result.explanation) ? result.explanation.trim() : "Sheet generated.";
+  return { mechanics, startingInventory, explanation, adjustments };
+}
+
+export interface DiceGateResult {
+  requiresCheck: boolean;
+  secret: boolean;
+  savingThrow: boolean;
+  passive: boolean;
+}
+
+export async function assessDiceGate(request: ModelRequest & { session: GameSession; playerInput: string }): Promise<DiceGateResult> {
+  const { apiKey, model, session, playerInput } = request;
+  try {
+    const response = await createClient(apiKey).decisions.create({
+      api_version: "v1beta",
+      model,
+      input: buildDiceGateInput(session, playerInput),
+      questions: {
+        requires_check: { type: "noul", instructions: DICE_GATE_INSTRUCTIONS.requires_check },
+        secret_check: { type: "noul", instructions: DICE_GATE_INSTRUCTIONS.secret_check },
+        passive_check: { type: "noul", instructions: DICE_GATE_INSTRUCTIONS.passive_check },
+        saving_throw: { type: "noul", instructions: DICE_GATE_INSTRUCTIONS.saving_throw },
+      },
+    });
+    reportMeasuredCost(request, "dice-check-assessment", generationUsageFromInteraction(response.usage));
+    return {
+      requiresCheck: votedYes(response.answers?.requires_check),
+      secret: votedYes(response.answers?.secret_check),
+      passive: votedYes(response.answers?.passive_check),
+      savingThrow: votedYes(response.answers?.saving_throw),
+    };
+  } catch {
+    return { requiresCheck: false, secret: false, savingThrow: false, passive: false };
+  }
+}
+
+export async function planDiceCheck(request: SessionRequest & {
+  playerInput: string;
+  turnNumber: number;
+  gate: { secret: boolean; savingThrow: boolean; passive: boolean };
+}): Promise<DiceCheckPlan> {
+  const { session, playerInput } = request;
+  const result = await generateJson({ ...request, costKind: "dice-check-plan" }, buildDicePlanningPrompt(session, playerInput, request.gate), {
+    type: "object",
+    required: ["actionSummary", "canonicalIntent", "fingerprint", "ability", "difficultyClass", "situationalModifier", "advantage", "reason", "outcomes"],
+    properties: {
+      actionSummary: stringSchema,
+      canonicalIntent: stringSchema,
+      fingerprint: stringSchema,
+      ability: abilitySchema,
+      skill: stringSchema,
+      difficultyClass: { type: "number" },
+      situationalModifier: { type: "number" },
+      advantage: { type: "string", enum: ["normal", "advantage", "disadvantage"] },
+      reason: stringSchema,
+      outcomes: {
+        type: "object",
+        required: [...DICE_OUTCOME_TIERS],
+        properties: Object.fromEntries(DICE_OUTCOME_TIERS.map((tier) => [tier, {
+          type: "object",
+          required: ["publicSummary", "narrationDetails"],
+          properties: { publicSummary: stringSchema, narrationDetails: stringSchema },
+        }])),
+      },
+    },
+  }, "MEDIUM");
+  if (!object(result) || !nonblank(result.actionSummary) || !nonblank(result.canonicalIntent) || typeof result.ability !== "string" || !ABILITIES.includes(result.ability as AbilityId)) {
+    throw new Error("Google AI returned an invalid dice check plan.");
+  }
+  const outcomesResult = result.outcomes;
+  if (!object(outcomesResult) || !DICE_OUTCOME_TIERS.every((tier) => {
+    const outcome = (outcomesResult as Record<string, unknown>)[tier];
+    return object(outcome) && nonblank(outcome.publicSummary) && nonblank(outcome.narrationDetails);
+  })) throw new Error("Google AI returned incomplete dice outcomes.");
+  const outcomes = Object.fromEntries(DICE_OUTCOME_TIERS.map((tier) => {
+    const outcome = (outcomesResult as Record<string, unknown>)[tier] as { publicSummary: string; narrationDetails: string };
+    return [tier, { publicSummary: outcome.publicSummary.trim(), narrationDetails: outcome.narrationDetails.trim() }];
+  })) as DiceCheckPlan["outcomes"];
+
+  const skill = normalizeSkillLabel(result.skill);
+  const sheetHasSkill = skill && session.playerMechanics?.skills.some((entry) => normalizeSkillLabel(entry.label) === skill);
+  const situationalRaw = typeof result.situationalModifier === "number" && Number.isFinite(result.situationalModifier) ? Math.trunc(result.situationalModifier) : 0;
+  const canonicalIntent = result.canonicalIntent.trim();
+  const fingerprint = nonblank(result.fingerprint) ? result.fingerprint.trim().toLowerCase().slice(0, 160) : canonicalIntent.toLowerCase().slice(0, 160);
+  return {
+    id: crypto.randomUUID(),
+    turnNumber: request.turnNumber,
+    playerInput,
+    actionSummary: result.actionSummary.trim().slice(0, 120),
+    canonicalIntent,
+    fingerprint,
+    checkType: request.gate.savingThrow ? "saving-throw" : "skill",
+    ability: result.ability as AbilityId,
+    skill: sheetHasSkill ? skill : undefined,
+    difficultyClass: clampDifficultyClass(typeof result.difficultyClass === "number" ? result.difficultyClass : 12, session.difficulty),
+    situationalModifier: Math.max(-2, Math.min(2, situationalRaw)),
+    advantage: result.advantage === "advantage" || result.advantage === "disadvantage" ? result.advantage : "normal",
+    visibility: request.gate.secret ? "secret" : "public",
+    reason: nonblank(result.reason) ? result.reason.trim().slice(0, 240) : "risky action",
+    outcomes,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export interface ChapterGrowthAward {
+  kind: GrowthEntry["kind"];
+  target: string;
+  rationale: string;
+}
+
+export async function assessChapterGrowth(request: SessionRequest & { chapterText: string }): Promise<ChapterGrowthAward[]> {
+  const result = await generateJson({ ...request, costKind: "other" }, buildChapterGrowthPrompt(request.session, request.chapterText), {
+    type: "object",
+    required: ["awards"],
+    properties: {
+      awards: {
+        type: "array",
+        items: {
+          type: "object",
+          required: ["kind", "target", "rationale"],
+          properties: {
+            kind: { type: "string", enum: ["ability", "skill", "trait", "proficiency-bonus"] },
+            target: stringSchema,
+            rationale: stringSchema,
+          },
+        },
+      },
+    },
+  }, "LOW");
+  if (!object(result) || !Array.isArray(result.awards)) return [];
+  return result.awards.flatMap((award): ChapterGrowthAward[] => {
+    if (!object(award) || !nonblank(award.target) || !nonblank(award.rationale)) return [];
+    if (!["ability", "skill", "trait", "proficiency-bonus"].includes(String(award.kind))) return [];
+    return [{ kind: award.kind as ChapterGrowthAward["kind"], target: award.target.trim(), rationale: award.rationale.trim() }];
+  }).slice(0, 2);
 }
 
 export async function askGmChat(request: SessionRequest & { question: string }): Promise<{ reply: string; permanentTweaks: string[] }> {

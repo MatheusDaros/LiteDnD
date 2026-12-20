@@ -126,6 +126,16 @@ export function loadUiConfig(): UiConfig {
     if (typeof enabled !== "boolean") throw new Error("Invalid saved interface configuration");
     config[key] = enabled;
   }
+  const mode: unknown = (value as Record<string, unknown>).diceConfirmMode;
+  if (mode !== undefined) {
+    if (mode !== "auto" && mode !== "wait" && mode !== "countdown") throw new Error("Invalid saved interface configuration");
+    config.diceConfirmMode = mode;
+  }
+  const seconds: unknown = (value as Record<string, unknown>).diceConfirmSeconds;
+  if (seconds !== undefined) {
+    if (typeof seconds !== "number" || ![3, 5, 10].includes(seconds)) throw new Error("Invalid saved interface configuration");
+    config.diceConfirmSeconds = seconds;
+  }
   return config;
 }
 
@@ -135,6 +145,8 @@ export function saveUiConfig(config: UiConfig | null): void {
     autoCharacterPortraits: config.autoCharacterPortraits,
     autoSceneImages: config.autoSceneImages,
     autoNarrationSpeech: config.autoNarrationSpeech,
+    diceConfirmMode: config.diceConfirmMode,
+    diceConfirmSeconds: config.diceConfirmSeconds,
   }));
 }
 

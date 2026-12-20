@@ -1,10 +1,10 @@
 "use client";
 
-import { Brain, Cpu, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, RefreshCw, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, Type, UserRound, Volume2, X, type LucideIcon } from "lucide-react";
+import { Brain, Coins, Cpu, Crown, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Sparkles, Type, UserRound, Volume2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { validateApiKey } from "@/lib/geminiClient";
 import { resolveSavedApiKey } from "@/lib/apiKeyDraft";
-import { DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, MODEL_CATALOG, NARRATOR_VOICE_OPTIONS, type ModelConfig, type ThinkingPreference, type UiConfig } from "@/lib/types";
+import { CONFIGURATION_PRESETS, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, MODEL_CATALOG, NARRATOR_VOICE_OPTIONS, type ConfigurationPreset, type ModelConfig, type ThinkingPreference, type UiConfig } from "@/lib/types";
 import { ModelPicker } from "./ModelPicker";
 
 type ModelKey = keyof typeof MODEL_CATALOG;
@@ -52,6 +52,40 @@ function GenerationToggle({ label, description, checked, recommended, icon: Icon
       </span>
       <span className="text-xs leading-relaxed text-stone-500">{description}</span>
     </label>
+  );
+}
+
+
+const presetIcons: Record<ConfigurationPreset["id"], LucideIcon> = {
+  cheapest: Coins,
+  standard: Scale,
+  quality: Crown,
+};
+
+function presetActive(preset: ConfigurationPreset, models: ModelConfig, ui: UiConfig): boolean {
+  return (Object.entries(preset.models) as [keyof ConfigurationPreset["models"], string][]).every(([key, value]) => models[key] === value)
+    && (Object.entries(preset.ui) as [keyof ConfigurationPreset["ui"], boolean][]).every(([key, value]) => ui[key] === value);
+}
+
+function PresetCard({ preset, active, onClick }: {
+  preset: ConfigurationPreset;
+  active: boolean;
+  onClick: () => void;
+}) {
+  const Icon = presetIcons[preset.id];
+  return (
+    <button type="button" aria-pressed={active} onClick={onClick}
+      className={`journal-card grid min-w-0 content-start gap-2 px-3! py-3! text-left transition hover:border-[#796043]! ${active ? "border-[#796043]! bg-[#2b241d]" : ""}`}>
+      <span className="flex items-center justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-2 font-semibold text-stone-100">
+          <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-[#54412c] bg-[#2e2418] accent"><Icon size={15} strokeWidth={1.8} aria-hidden="true" /></span>
+          <span className="truncate">{preset.label}</span>
+        </span>
+        {active && <span className="shrink-0 rounded-full border border-amber-300/30 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-amber-200">Selected</span>}
+      </span>
+      <span className="text-xs font-medium leading-snug text-stone-300">{preset.description}</span>
+      <span className="text-xs leading-relaxed text-stone-500">{preset.details}</span>
+    </button>
   );
 }
 
@@ -162,6 +196,13 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
     }
   }
 
+  function applyPreset(preset: ConfigurationPreset) {
+    setDraft((current) => ({ ...current, ...preset.models }));
+    setDraftUi((current) => ({ ...current, ...preset.ui }));
+    if (draft.mechanicsModel !== preset.models.mechanicsModel) resetKeyCheck();
+    setError("");
+  }
+
   return (
     <dialog ref={dialog} onCancel={onClose} aria-labelledby="settings-title"
       className="modal w-[calc(100%-1.5rem)]! max-w-2xl overflow-visible!">
@@ -217,6 +258,14 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
               Get a key in <a className="accent underline underline-offset-4" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a>.
               {" "}Your browser sends it directly to Google. Nano Banana 3 requires a paid-tier key.
             </p>
+          </section>
+
+          <section aria-label="Configuration presets" className="border-t border-stone-800 pt-4">
+            <h3 className="font-serif text-xl leading-tight">Configuration presets</h3>
+            <p className="mb-3 mt-1 text-xs leading-relaxed text-stone-400">Start from a balanced set, then adjust any model or automatic generation control below. Presets preserve your narrator voice and story text size.</p>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {CONFIGURATION_PRESETS.map((preset) => <PresetCard key={preset.id} preset={preset} active={presetActive(preset, draft, draftUi)} onClick={() => applyPreset(preset)} />)}
+            </div>
           </section>
 
           {driveBackup}

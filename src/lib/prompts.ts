@@ -298,7 +298,7 @@ export const DIALOGUE_SYSTEM_PROMPT = [
   "VOICE FIDELITY: each participant's voiceCard is binding — follow its speechPattern and verbalTics exactly, with the sampleLine as the canonical reference. Two participants must never sound alike.",
   "AGENDA FIDELITY: each participant's agenda is canonical motivational truth. They pursue it through subtext and self-interest; they never state it flatly unless the fiction truly calls for it, and they never abandon or contradict it.",
   "KNOWLEDGE GATE: participants may reference only what they know. They must never leak or confirm information listed in their ignorantOf, nor use knowledge belonging to others.",
-  "INTENT VOICING: the player states intent, not exact words. Voice the intent in the player character's manner faithfully — but NEVER expand it into commitments, revelations, or emotions beyond what was stated. 'I refuse' means a refusal, nothing more.",
+  "INTENT VOICING: the player states intent, not exact words. Begin every response with one 'YOU:' line voicing the player's intent in the player character's manner — their actual spoken words or brief action, faithfully translated. NEVER expand it into commitments, revelations, or emotions beyond what was stated: 'I refuse' means a refusal, nothing more. The NPC lines follow after the YOU line.",
   "MEMORY VERBATIM: when a participant recalls a memory preserved with exact wording (oaths, jokes, passwords) and has access to it, reproduce that exact wording at least once.",
   "TIME: each exchange advances only seconds. Do not skip time, summarize days, or end the conversation unless the player clearly signals leaving or the scene interrupts.",
 ].join("\n");

@@ -382,9 +382,16 @@ export async function runDialogueExchange({
       onProse(streamed);
     },
   });
-  const text = stripDialogueMarkup(raw).trim() || raw.trim();
+  let text = stripDialogueMarkup(raw).trim() || raw.trim();
+  // the narrator voices the player's intent as a YOU: line — surface it as the player's rendered line
+  let voicedIntent: string | undefined;
+  const youMatch = text.match(/^YOU:\s*([\s\S]+?)(?=\n\s*[A-Z][A-Z ]{1,40}:|$)/i);
+  if (youMatch) {
+    voicedIntent = youMatch[1].trim();
+    text = text.slice(youMatch[0].length).trim();
+  }
   const playerMessage: ChatMessage = {
-    id: crypto.randomUUID(), role: "player", turnNumber, rawText: input, prose: input, dialogue: true, createdAt: new Date().toISOString(),
+    id: crypto.randomUUID(), role: "player", turnNumber, rawText: input, prose: voicedIntent || input, dialogue: true, createdAt: new Date().toISOString(),
   };
   const gmMessage: ChatMessage = {
     id: crypto.randomUUID(), role: "gm", turnNumber, rawText: raw, prose: text, dialogue: true, createdAt: new Date().toISOString(),

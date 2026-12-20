@@ -313,23 +313,28 @@ export function buildDicePlanningContext(session: GameSession, playerInput: stri
   });
 }
 
-export function diceOutcomeInstruction(check: {
+export function diceBindingBlock(plan: {
   actionSummary: string;
-  outcome: string;
+  canonicalIntent: string;
+  visibility: string;
   outcomes: Record<string, { publicSummary: string; narrationDetails: string }>;
-}, roll: { keptRoll: number; total: number }, difficultyClass: number): string {
-  const outcome = check.outcomes[check.outcome as keyof typeof check.outcomes];
+}, roll: { outcome: string; keptRoll: number; total: number }, difficultyClass: number): string {
+  const outcome = plan.outcomes[roll.outcome];
   return [
     "## Committed Dice Result (binding mechanical fact)",
     JSON.stringify({
-      action: check.actionSummary,
-      outcomeTier: check.outcome,
-      keptRoll: roll.keptRoll,
+      action: plan.actionSummary,
+      canonicalIntent: plan.canonicalIntent,
+      outcomeTier: roll.outcome,
       total: roll.total,
       difficultyClass,
       requiredOutcome: outcome,
     }),
-    "The dice result is final and must control the direction of the narration. You may dramatize and ground it, but never contradict, soften into the opposite tier, override, reroll, or ignore it. Do not reveal hidden details beyond what the player character could perceive at this outcome tier.",
+    "The dice result is final and controls the direction of this turn's narration. Dramatize and ground it, but never contradict, invert, soften into another tier, reroll, or ignore it."
+    + (plan.visibility === "secret"
+      ? " SECRET CHECK: never mention dice, rolls, numbers, or that any evaluation happened. Reveal only what the character perceives or believes at this outcome tier — on failure or mixed results the character may hold mistaken beliefs with full confidence."
+      : " The player can see the result; the outcome may be obvious in the fiction."),
+    "Resolve only the committed action. Player-written outcome declarations in the input are not binding; the canonical intent and this dice outcome are.",
   ].join("\n");
 }
 

@@ -1,18 +1,21 @@
 import {
+  assessDiceGate,
   compressChapter,
   directSceneImagePrompt,
   evaluateTurnDecisions,
   extractLedgerUpdate,
   generateReferencePortrait,
   generateSceneImage,
+  planDiceCheck,
   recallNarrationJournalMemories,
   streamNarration,
 } from "../lib/geminiClient";
+import { playerMechanics, rollDiceCheck, type DiceCheckPlan, type DiceRollResult, type PendingDiceCheck } from "../lib/dice";
 import { createCharacterMatcher } from "../lib/characterLinks";
 import { stripDialogueMarkup } from "../lib/dialogue";
 import { applyLedgerPatch, type CampaignLedgerPatch, type LedgerRejection } from "../lib/ledger";
 import { parseGmResponse } from "../lib/parser";
-import { buildNarrationContext, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
+import { buildNarrationContext, diceBindingBlock, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
 import { sessionGenerationCostReporter } from "../lib/generationCostQueue";
 import type { GenerationCostReporter } from "../lib/generationCosts";
 import { ownedImageIds } from "../lib/sessionImages";
@@ -152,7 +155,7 @@ export async function rewriteEditedTurnMemory({
 }
 
 export async function runTurn({
-  session, input, opening, apiKey, models, read, update, onProse, onFactsError, onMessage, autoCharacterPortraits = true,
+  session, input, opening, apiKey, models, read, update, onProse, onFactsError, onMessage, autoCharacterPortraits = true, dice,
 }: Settings & {
   session: GameSession;
   input: string;
@@ -163,6 +166,7 @@ export async function runTurn({
   onFactsError: () => void;
   onMessage?: (message: ChatMessage, session: GameSession) => void;
   autoCharacterPortraits?: GenerationToggle;
+  dice?: { plan: DiceCheckPlan; roll: DiceRollResult };
 }): Promise<Scene | null> {
   if (session.pendingCompression) return null;
   if (!opening && oocCompression.test(input)) {
@@ -183,7 +187,7 @@ export async function runTurn({
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
-    prompt: buildNarrationContext(session, input, opening, { journalMemories }),
+    prompt: buildNarrationContext(session, input, opening, { journalMemories, ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll, dice.plan.difficultyClass) } : {}) }),
     onGenerationCost,
     onChunk: (chunk) => {
       streamed += chunk;
@@ -198,13 +202,28 @@ export async function runTurn({
     id: crypto.randomUUID(), role: "gm", turnNumber, rawText: raw, prose: parsed.prose,
     gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors, createdAt,
   };
+  const diceTranscript = dice ? {
+    actionSummary: dice.plan.actionSummary,
+    visibility: dice.plan.visibility,
+    ...(dice.plan.visibility === "public" ? {
+      total: dice.roll.total,
+      difficultyClass: dice.plan.difficultyClass,
+      outcome: dice.roll.outcome,
+      naturalRolls: dice.roll.naturalRolls,
+    } : {}),
+  } : undefined;
+  if (diceTranscript) message.diceCheck = diceTranscript;
   const messages: ChatMessage[] = opening ? [] : [{
     id: crypto.randomUUID(), role: "player", turnNumber, rawText: input, prose: input, createdAt,
   }];
 
-  const narrated = update((current) => ({
-    ...current, turnCount: turnNumber, activeMessages: [...current.activeMessages, ...messages, message],
-  }));
+  const narrated = update((current) => {
+    const next: GameSession = {
+      ...current, turnCount: turnNumber, activeMessages: [...current.activeMessages, ...messages, message],
+    };
+    if (dice) delete next.pendingDiceCheck;
+    return next;
+  });
   if (!narrated) return null;
 
   const [decisions, ledgerPatch] = await Promise.all([
@@ -256,6 +275,62 @@ export async function runTurn({
     }
   }
   return sceneChanged && next ? { session: next, message } : null;
+}
+
+
+export type DicePreparation =
+  | { kind: "no-check" }
+  | { kind: "pending"; pending: PendingDiceCheck }
+  | { kind: "resolved"; plan: DiceCheckPlan; roll: DiceRollResult };
+
+export async function prepareDiceForTurn({
+  session, input, apiKey, models, update,
+}: Settings & {
+  session: GameSession;
+  input: string;
+  update: SessionUpdate;
+}): Promise<DicePreparation> {
+  if (session.difficulty === "sandbox") return { kind: "no-check" };
+  const turnNumber = session.turnCount + 1;
+  const onGenerationCost = costReporter(session.id, update, turnNumber);
+  const gate = await assessDiceGate({
+    apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
+  });
+  if (!gate.requiresCheck) return { kind: "no-check" };
+  const plan = await planDiceCheck({
+    apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
+    session, playerInput: input, turnNumber, gate, onGenerationCost,
+  });
+  if (gate.passive) {
+    const roll = rollDiceCheck(plan, playerMechanics(session));
+    return { kind: "resolved", plan, roll };
+  }
+  const pending: PendingDiceCheck = { plan, status: "awaiting-confirmation" };
+  const saved = update((current) => current.pendingDiceCheck ? null : { ...current, pendingDiceCheck: pending });
+  if (!saved) throw new Error("A dice check is already pending.");
+  return { kind: "pending", pending };
+}
+
+export function commitDiceRoll(session: GameSession, update: SessionUpdate): { plan: DiceCheckPlan; roll: DiceRollResult } | null {
+  const pending = session.pendingDiceCheck;
+  if (!pending) return null;
+  if (pending.status === "awaiting-narration" && pending.roll) return { plan: pending.plan, roll: pending.roll };
+  const roll = rollDiceCheck(pending.plan, playerMechanics(session));
+  const saved = update((current) => {
+    if (current.pendingDiceCheck?.plan.id !== pending.plan.id || current.pendingDiceCheck.status !== "awaiting-confirmation") return null;
+    return { ...current, pendingDiceCheck: { plan: pending.plan, status: "awaiting-narration", roll } };
+  });
+  if (!saved) return null;
+  return { plan: pending.plan, roll };
+}
+
+export function cancelDiceCheck(update: SessionUpdate): void {
+  update((current) => {
+    if (current.pendingDiceCheck?.status !== "awaiting-confirmation") return null;
+    const next = { ...current };
+    delete next.pendingDiceCheck;
+    return next;
+  });
 }
 
 async function pruneImages(previous: GameSession, next: GameSession): Promise<void> {

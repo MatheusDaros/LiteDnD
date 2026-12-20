@@ -1285,3 +1285,13 @@ describe("open-ended provenance vocabulary", () => {
     expect(stacks[0].quantity).toBe(6);
   });
 });
+
+describe("metal forms are not coin", () => {
+  it("keeps dust, nuggets and ingots distinct from coins", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Gold (Coins)", quantity: 5, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Gold (Dust)", quantity: 2, holder: { type: "player" } }],
+    }, 7, now);
+    expect(second.ledger.inventory.filter((item) => /gold/i.test(item.name))).toHaveLength(2);
+  });
+});

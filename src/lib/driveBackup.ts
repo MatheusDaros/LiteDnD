@@ -1,6 +1,7 @@
 import { ownedAudioIds } from "./sessionAudio";
 import { ownedImageIds } from "./sessionImages";
 import {
+  loadSessions,
   deleteAudioAssets,
   deleteSceneImages,
   exportSessionBundle,
@@ -268,8 +269,11 @@ export async function applyDriveBackup(backup: DriveBackup, localSessions: reado
     throw error;
   }
 
-  const keepImages = new Set(sessions.flatMap(ownedImageIds));
-  const keepAudio = new Set(sessions.flatMap(ownedAudioIds));
+  // merge-on-write can preserve local campaigns missing from the backup (edited after the cloud
+  // deletion); their assets must survive cleanup, so compute keep-sets from the final stored state.
+  const surviving = loadSessions();
+  const keepImages = new Set(surviving.flatMap(ownedImageIds));
+  const keepAudio = new Set(surviving.flatMap(ownedAudioIds));
   const staleImages = [...new Set(localSessions.flatMap(ownedImageIds))].filter((id) => !keepImages.has(id));
   const staleAudio = [...new Set(localSessions.flatMap(ownedAudioIds))].filter((id) => !keepAudio.has(id));
   await deleteSceneImages(staleImages).catch(() => {});

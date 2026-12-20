@@ -375,22 +375,16 @@ export async function confirmChapter({ read, update, apiKey, models }: Settings 
   if (!session?.pendingCompression || session.activeMessages.length === 0) return;
   const pending = session.pendingCompression;
   const { title, summary } = await compressChapter({ apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session, onGenerationCost: costReporter(session.id, update, session.turnCount) });
-  let growthCompleted: import("../lib/dice").GrowthEntry[] = [];
+  // awards are computed outside the write but applied inside the guarded archive update:
+  // growth and archiving are atomic, so a rejected archive can never leave growth behind to be awarded twice
+  let awards: import("../lib/geminiClient").ChapterGrowthAward[] = [];
   if (session.difficulty !== "sandbox" && session.playerMechanics) {
     try {
       const chapterText = session.activeMessages.map((message) => `${message.role}: ${stripDialogueMarkup(message.rawText)}`).join("\n\n");
-      const awards = await assessChapterGrowth({
+      awards = await assessChapterGrowth({
         apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
         session, chapterText, onGenerationCost: costReporter(session.id, update, session.turnCount),
       });
-      if (awards.length) {
-        const applied = applyChapterGrowth(playerMechanics(session), awards, session.difficulty, session.turnCount, session.chapters.length + 1);
-        growthCompleted = applied.completed;
-        if (applied.completed.length || applied.mechanics.progress.length !== session.playerMechanics.progress.length
-          || JSON.stringify(applied.mechanics.progress) !== JSON.stringify(session.playerMechanics.progress)) {
-          update((current) => ({ ...current, playerMechanics: applied.mechanics }));
-        }
-      }
     } catch {
       console.warn("Chapter growth assessment failed");
     }
@@ -398,6 +392,13 @@ export async function confirmChapter({ read, update, apiKey, models }: Settings 
   const before = read();
   const next = update((current) => {
     if (current.pendingCompression !== pending || current.turnCount !== session.turnCount) return null;
+    let playerMechanicsNext = current.playerMechanics;
+    let growthCompleted: import("../lib/dice").GrowthEntry[] = [];
+    if (awards.length && current.playerMechanics) {
+      const applied = applyChapterGrowth(playerMechanics(current), awards, current.difficulty, current.turnCount, current.chapters.length + 1);
+      playerMechanicsNext = applied.mechanics;
+      growthCompleted = applied.completed;
+    }
     const growthNote: ChatMessage[] = growthCompleted.length ? [{
       // numbered as the first beat of the new chapter so archived turn ranges never overlap the previous chapter
       id: crypto.randomUUID(), role: "system" as const, turnNumber: current.turnCount + 1,
@@ -414,6 +415,7 @@ export async function confirmChapter({ read, update, apiKey, models }: Settings 
       }],
       activeMessages: growthNote,
       pendingCompression: null,
+      ...(playerMechanicsNext ? { playerMechanics: playerMechanicsNext } : {}),
     };
   });
   if (before && next) await pruneImages(before, next);

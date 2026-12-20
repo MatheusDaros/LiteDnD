@@ -41,7 +41,8 @@ function normalizeAssistantProperties(properties: CharacterSetupProperties, syst
 type MeasurementCanonicals = Record<MeasurementKind, number | undefined>;
 
 function sheetInputKeyFor(worldPrompt: string, characterPrompt: string, properties: Record<string, string | undefined>): string {
-  return JSON.stringify([worldPrompt, characterPrompt, Object.keys(properties).sort().map((key) => [key, properties[key] ?? ""])]);
+  const clean = (value: string) => value.replace(/\s+/g, " ").trim();
+  return JSON.stringify([clean(worldPrompt), clean(characterPrompt), Object.keys(properties).sort().map((key) => [key, clean(properties[key] ?? "")])]);
 }
 
 export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, onImport, onAssistant, onGeneratePortrait, onTweakPortrait, onCharacterSuggestions, onAssessWorldFit }: {

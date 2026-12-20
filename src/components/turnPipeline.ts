@@ -78,6 +78,10 @@ export function buildEditedTurnSession(
   const index = current.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
   const latest = current.activeMessages[index];
   if (!latest || latest.id !== messageId) return null;
+  // a conversation that followed this narration extracted its outcomes at exit — editing
+  // would rewind the ledger past them while the transcript still shows the dialogue.
+  // editing stays available after a silent exit, where nothing was extracted.
+  if (current.activeMessages.slice(index + 1).some(({ dialogue }) => dialogue)) return null;
   const memoryBefore = latest.memoryBefore ?? { characterFacts: current.characterFacts, ledger: current.ledger };
   const rolledBackFacts = withCurrentReferenceImages(memoryBefore.characterFacts, current.characterFacts);
   const edited: ChatMessage = { ...latest, ...replacement, memoryBefore };

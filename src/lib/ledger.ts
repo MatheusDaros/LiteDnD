@@ -177,7 +177,7 @@ function canonicalizeCurrency(name: string, state: string | undefined): { name: 
   // for currency, canonical state is only the recognized condition vocabulary found in the
   // text — extraction often writes provenance or description prose into state, and fungible
   // money must never fragment over flavor. what isn't a physical condition isn't state.
-  const stateParts = new Set(state ? [...state.toLowerCase().matchAll(/\b(cursed|counterfeit|counterfeited|fake|clipped|bent|melted|enchanted|blessed|poisoned|defaced)\b/g)].map((found) => found[1]) : []);
+  const stateParts = new Set(state ? [...state.toLowerCase().matchAll(/\b(cursed|counterfeit|counterfeited|fake|clipped|bent|melted|enchanted|blessed|poisoned|defaced|marked|scratched|worn|tarnished|corroded|rusted|plated|stamped|pierced|holed|notched|split|chipped|bloodied|grimy)\b/g)].map((found) => found[1]) : []);
   const finish = (canonicalName: string) => {
     const sorted = [...stateParts].sort();
     return { name: canonicalName, state: sorted.length ? sorted.join(", ") : undefined };
@@ -192,7 +192,7 @@ function canonicalizeCurrency(name: string, state: string | undefined): { name: 
   for (const note of notes) {
     if (COIN_STATE_WEAK.test(note)) continue;
     for (const part of note.slice(1, -1).split(",")) {
-      const word = part.trim().toLowerCase().match(/^(cursed|counterfeit|counterfeited|fake|clipped|bent|melted|enchanted|blessed|poisoned|defaced)\b/);
+      const word = part.trim().toLowerCase().match(/^(cursed|counterfeit|counterfeited|fake|clipped|bent|melted|enchanted|blessed|poisoned|defaced|marked|scratched|worn|tarnished|corroded|rusted|plated|stamped|pierced|holed|notched|split|chipped|bloodied|grimy)\b/);
       if (word) stateParts.add(word[1]);
     }
   }
@@ -539,30 +539,38 @@ export function applyLedgerPatch(
   const playerId = canonicalPlayer?.id;
   // models sometimes write the character's name where the id belongs ("rowan" for "Rowan");
   // a unique case-insensitive name match is a high-precision repair, not a guess
+  // exact-name aliases (slug/bare of the full name) live in a stronger tier than first-name
+  // aliases: "Bram" the character must resolve even when a "Bram Cole" also exists, while a
+  // bare first name shared by two different characters stays unusable in both tiers
+  const claimAlias = (map: Map<string, string>, ambiguous: Set<string>, key: string, characterId: string) => {
+    if (!key || ambiguous.has(key)) return;
+    if (map.has(key) && map.get(key) !== characterId) {
+      // once ambiguous, always ambiguous — a third same-named character must not re-claim the alias
+      map.delete(key);
+      ambiguous.add(key);
+    } else if (!map.has(key)) {
+      map.set(key, characterId);
+    }
+  };
   const characterIdByNameSlug = new Map<string, string>();
   const ambiguousSlugs = new Set<string>();
+  const characterIdByFirstName = new Map<string, string>();
+  const ambiguousFirstNames = new Set<string>();
   for (const character of characterFacts) {
     const slug = normalized(character.name).replace(/\s+/g, "-");
     const bare = normalized(character.name).replace(/\s+/g, "");
-    // models often write a first name where an id belongs — alias it too, with the same
-    // ambiguity poisoning: two characters sharing a first name make the alias unusable
+    // models often write a first name where an id belongs — alias it in the weaker tier
     const firstName = normalized(character.name).split(/\s+/)[0] ?? "";
-    for (const key of [slug, bare, firstName]) {
-      if (!key || ambiguousSlugs.has(key)) continue;
-      if (characterIdByNameSlug.has(key) && characterIdByNameSlug.get(key) !== character.id) {
-        // once ambiguous, always ambiguous — a third same-named character must not re-claim the alias
-        characterIdByNameSlug.delete(key);
-        ambiguousSlugs.add(key);
-      } else if (!characterIdByNameSlug.has(key)) {
-        characterIdByNameSlug.set(key, character.id);
-      }
-    }
+    for (const key of [slug, bare]) claimAlias(characterIdByNameSlug, ambiguousSlugs, key, character.id);
+    claimAlias(characterIdByFirstName, ambiguousFirstNames, firstName, character.id);
   }
   const normalizeHolder = (holder: InventoryHolder): InventoryHolder => {
     if (holder.type !== "character") return holder;
     if (holder.characterId === playerId) return { type: "player" };
     if (!characterFacts.some(({ id }) => id === holder.characterId)) {
-      const repaired = characterIdByNameSlug.get(normalized(holder.characterId).replace(/\s+/g, "-")) ?? characterIdByNameSlug.get(normalized(holder.characterId).replace(/\s+/g, ""));
+      const key = normalized(holder.characterId);
+      const repaired = characterIdByNameSlug.get(key.replace(/\s+/g, "-")) ?? characterIdByNameSlug.get(key.replace(/\s+/g, ""))
+        ?? characterIdByFirstName.get(key);
       if (repaired) return repaired === playerId ? { type: "player" } : { type: "character", characterId: repaired };
     }
     return holder;

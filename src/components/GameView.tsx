@@ -376,6 +376,11 @@ export default function GameView() {
   // closing beats and dialogue exchanges are not narration turns: vectors and turn editing
   // belong to the last real narration — editing it rewinds past everything that followed
   const latestGm = session?.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
+  // editing is blocked once a conversation followed the narration — rewriting it would erase
+  // the dialogue's extracted outcomes while the transcript still shows them (mirrors the pipeline)
+  const editableLatestGm = !session?.activeMessages.slice(
+    session.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue) + 1,
+  ).some(({ dialogue }) => dialogue);
   const gmMode = Boolean(session && gmModeId === session.id);
   const illustrated = session?.activeMessages.some(({ sceneImageId }) => Boolean(sceneImageId));
   const activeStream = stream?.id === session?.id && stream?.previousTurn === session?.turnCount ? stream : null;
@@ -1245,7 +1250,7 @@ export default function GameView() {
                   speech={narrationSpeech.playback?.messageId === message.id ? narrationSpeech.playback : undefined}
                   speechControls={narrationSpeech}
                   onListen={() => listen(message)}
-                  onEdit={gmMode && !message.closingBeat && latestGm?.id === message.id ? () => setEditTurnId(message.id) : undefined}
+                  onEdit={gmMode && !message.closingBeat && latestGm?.id === message.id && editableLatestGm ? () => setEditTurnId(message.id) : undefined}
                   onPaint={() => settings.apiKey ? void paint(session, message) : setShowSettings(true)} />
               : <div key={message.id} className={message.dialogue ? "player-line max-w-2xl !py-2.5 border-emerald-900/30!" : "player-line max-w-2xl"}>
                   <p className="eyebrow">{message.role === "player" ? "You" : "Story note"}</p>

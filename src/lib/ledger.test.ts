@@ -1463,6 +1463,47 @@ describe("multi-word state qualifiers", () => {
     expect(stack?.holder).toEqual({ type: "player" });
     expect(first.rejected).toEqual([]);
   });
+
+  it("keeps marked coins out of the ordinary stack", () => {
+    const first = apply({ inventory: [
+      { op: "add", name: "Silver Coins", quantity: 10, holder: { type: "player" } },
+    ] });
+    const second = apply({ inventory: [
+      { op: "add", name: "Silver Coins", quantity: 3, holder: { type: "player" }, state: "marked" },
+    ] }, undefined, first.ledger);
+    const silver = second.ledger.inventory.filter((item) => item.name.toLowerCase().includes("silver"));
+    expect(silver).toHaveLength(2);
+    expect(silver.find((item) => item.state === "marked")?.quantity).toBe(3);
+    expect(silver.find((item) => !item.state)?.quantity).toBe(10);
+  });
+
+  it("resolves an exact full name even when a longer name shares the first name", () => {
+    const cast = [
+      { id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [], presentInScene: true },
+      { id: "bram", name: "Bram", knownFacts: [], ignorantOf: [], presentInScene: true },
+      { id: "bram-cole", name: "Bram Cole", knownFacts: [], ignorantOf: [], presentInScene: true },
+    ];
+    const first = apply({ inventory: [
+      { op: "add", name: "Copper Coins", quantity: 5, holder: { type: "character", characterId: "bram" } },
+    ] }, cast as never);
+    // Bram exists with that exact full name — the reference resolves to him, never ambiguous
+    const stack = first.ledger.inventory.find((item) => item.name.toLowerCase().includes("copper"));
+    expect(stack?.holder).toEqual({ type: "character", characterId: "bram" });
+    expect(first.rejected).toEqual([]);
+  });
+
+  it("keeps a shared first name ambiguous when no exact full name matches", () => {
+    const cast = [
+      { id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [], presentInScene: true },
+      { id: "bram-cole", name: "Bram Cole", knownFacts: [], ignorantOf: [], presentInScene: true },
+      { id: "bram-ash", name: "Bram Ash", knownFacts: [], ignorantOf: [], presentInScene: true },
+    ];
+    const first = apply({ inventory: [
+      { op: "add", name: "Copper Coins", quantity: 5, holder: { type: "character", characterId: "bram" } },
+    ] }, cast as never);
+    expect(first.ledger.inventory.filter((item) => item.holder.type === "character")).toHaveLength(0);
+    expect(first.rejected.length).toBeGreaterThan(0);
+  });
   it("keeps social impact targets who experienced the event as actors", () => {
     const present = characters().map((character) => character.id === "mara"
       ? { ...character, presentInScene: true, locationId: "loc_tavern" } : character);

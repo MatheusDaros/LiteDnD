@@ -1,3 +1,4 @@
+import { validPendingDiceCheck } from "./dice";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CampaignLedger, type CharacterFacts, type GameSession, type GenerationCostEntry, type InventoryHolder, type ModelConfig, type MusicTheme, type UiConfig } from "./types";
 import { ownedImageIds } from "./sessionImages";
 import { ownedAudioIds } from "./sessionAudio";
@@ -21,6 +22,7 @@ const keys = {
   models: "litednd:models",
   ui: "litednd:ui",
   sessions: "litednd:sessions",
+  deletedSessions: "litednd:deleted-sessions",
   activeSessionId: "litednd:activeSessionId",
 };
 
@@ -125,6 +127,16 @@ export function loadUiConfig(): UiConfig {
     if (typeof enabled !== "boolean") throw new Error("Invalid saved interface configuration");
     config[key] = enabled;
   }
+  const mode: unknown = (value as Record<string, unknown>).diceConfirmMode;
+  if (mode !== undefined) {
+    if (mode !== "auto" && mode !== "wait" && mode !== "countdown") throw new Error("Invalid saved interface configuration");
+    config.diceConfirmMode = mode;
+  }
+  const seconds: unknown = (value as Record<string, unknown>).diceConfirmSeconds;
+  if (seconds !== undefined) {
+    if (typeof seconds !== "number" || ![3, 5, 10].includes(seconds)) throw new Error("Invalid saved interface configuration");
+    config.diceConfirmSeconds = seconds;
+  }
   return config;
 }
 
@@ -134,6 +146,8 @@ export function saveUiConfig(config: UiConfig | null): void {
     autoCharacterPortraits: config.autoCharacterPortraits,
     autoSceneImages: config.autoSceneImages,
     autoNarrationSpeech: config.autoNarrationSpeech,
+    diceConfirmMode: config.diceConfirmMode,
+    diceConfirmSeconds: config.diceConfirmSeconds,
   }));
 }
 
@@ -145,8 +159,66 @@ export function loadSessions(): GameSession[] {
   return (value as GameSession[]).map(withGmTools);
 }
 
+function readTombstones(): Record<string, number> {
+  try {
+    const raw = read(keys.deletedSessions);
+    if (raw === null) return {};
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, number> : {};
+  } catch {
+    return {};
+  }
+}
+
+export function markSessionDeleted(id: string, asOf?: number): void {
+  write(keys.deletedSessions, JSON.stringify({ ...readTombstones(), [id]: asOf ?? Date.now() }));
+}
+
+// Deleting a campaign must defeat even a future-dated record (clock skew, synced timestamps):
+// the tombstone is clamped just past the record's own updatedAt.
+export function retireSession(id: string, updatedAt: string | undefined): void {
+  markSessionDeleted(id, Math.max(Date.now(), (Date.parse(updatedAt ?? "") || 0) + 1));
+}
+
+export function clearSessionDeleted(id: string): void {
+  const tombstones = { ...readTombstones() };
+  delete tombstones[id];
+  write(keys.deletedSessions, JSON.stringify(tombstones));
+}
+
+// Cross-tab safety: another open tab may hold a stale copy of the sessions array. Merging per
+// session id (newer updatedAt wins, tombstoned deletions drop) instead of blindly overwriting
+// prevents a stale tab from erasing campaigns created or progressed elsewhere.
+function mergeSessionsForWrite(incoming: GameSession[]): GameSession[] {
+  let stored: GameSession[] = [];
+  try {
+    const raw = read(keys.sessions);
+    if (raw !== null) {
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) stored = parsed as GameSession[];
+    }
+  } catch {
+    stored = [];
+  }
+  const tombstones = readTombstones();
+  const byId = new Map<string, GameSession>();
+  for (const session of stored) {
+    if (session && typeof session.id === "string") byId.set(session.id, session);
+  }
+  for (const session of incoming) {
+    const existing = byId.get(session.id);
+    if (!existing || Date.parse(session.updatedAt) >= Date.parse(existing.updatedAt ?? "")) {
+      byId.set(session.id, session);
+    }
+  }
+  return [...byId.values()].filter((session) => {
+    const deletedAt = tombstones[session.id];
+    return typeof deletedAt !== "number" || deletedAt < Date.parse(session.updatedAt ?? "");
+  });
+}
+
 export function saveSessions(sessions: GameSession[]): void {
-  write(keys.sessions, JSON.stringify(sessions));
+  write(keys.sessions, JSON.stringify(mergeSessionsForWrite(sessions)));
 }
 
 export function loadActiveSessionId(): string | null {
@@ -298,6 +370,7 @@ function withGmTools(session: GameSession): GameSession {
     gmChat: session.gmChat ?? [],
     narrationTweaks: session.narrationTweaks ?? [],
     ledger: session.ledger ?? createEmptyCampaignLedger(),
+    difficulty: session.difficulty ?? "normal",
   };
 }
 
@@ -319,7 +392,7 @@ const validMusicThemes = (value: unknown): value is MusicTheme[] =>
 const generationCostKinds = new Set([
   "narration", "memory-gate", "memory-rank", "turn-decisions", "ledger-extraction", "chapter-compression",
   "gm-chat", "speech-script", "speech-audio", "image-direction", "scene-image", "portrait-image", "music-theme",
-  "transcription", "campaign-title", "other",
+  "transcription", "campaign-title", "dice-check-assessment", "dice-check-plan", "dice-outcome-validation", "other",
 ]);
 
 function validGenerationCosts(value: unknown): value is GenerationCostEntry[] {
@@ -414,6 +487,9 @@ export function validBundleSession(value: unknown): value is GameSession {
       [value.playerProperties.name, value.playerProperties.gender, value.playerProperties.age,
         value.playerProperties.height, value.playerProperties.weight].every(optionalText))) &&
     optionalText(value.worldFitNote) &&
+    (value.difficulty === undefined || ["sandbox", "easy", "normal", "hard"].includes(String(value.difficulty))) &&
+    (value.playerMechanics === undefined || record(value.playerMechanics)) &&
+    (value.pendingDiceCheck === undefined || validPendingDiceCheck(value.pendingDiceCheck)) &&
     count(value.turnCount) && strings(value.recentSceneImageIds) &&
     (pendingCompression === null || (record(pendingCompression) && text(pendingCompression.reason) && text(pendingCompression.suggestedTitle))) &&
     records(chapters, (chapter) => [chapter.id, chapter.title, chapter.summary, chapter.compressedAt].every(text) &&
@@ -422,6 +498,7 @@ export function validBundleSession(value: unknown): value is GameSession {
       count(message.turnNumber) && (message.role === "player" || message.role === "gm" || message.role === "system") &&
       [message.gmTick, message.sceneImageId, message.scenePrompt].every(optionalText) &&
       (message.vectors === undefined || strings(message.vectors)) &&
+      (message.diceCheck === undefined || (record(message.diceCheck) && text(message.diceCheck.actionSummary) && ["public", "secret"].includes(String(message.diceCheck.visibility)))) &&
       (message.memoryBefore === undefined || validTurnMemorySnapshot(message.memoryBefore))) &&
     validFacts &&
     (ledger === undefined || validCampaignLedger(ledger, characterIds)) &&

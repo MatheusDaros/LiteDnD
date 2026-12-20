@@ -17,6 +17,9 @@ import {
   saveAudioAsset,
   saveModelConfig,
   saveSceneImage,
+  clearSessionDeleted,
+  markSessionDeleted,
+  retireSession,
   saveSessions,
   saveUiConfig,
 } from "./storage";
@@ -28,7 +31,7 @@ const session: GameSession = {
   createdAt: "2026-12-01T00:00:00Z",
   updatedAt: "2026-12-01T00:00:00Z",
   worldPrompt: "A coastal city.",
-  characterPrompt: "A courier.",
+  characterPrompt: "A courier.", difficulty: "normal",
   chapters: [],
   activeMessages: [],
   characterFacts: [],
@@ -245,8 +248,52 @@ describe("browser storage", () => {
 
     saveModelConfig(null);
     saveSessions([]);
+    // merge semantics: saving an empty array is a no-op, never a wipe — deletion requires a tombstone
     expect(loadModelConfig()).toEqual(DEFAULT_MODEL_CONFIG);
+    expect(loadSessions()).toEqual([{ ...session, title: "New title" }]);
+
+    markSessionDeleted(session.id);
+    saveSessions([]);
     expect(loadSessions()).toEqual([]);
+  });
+
+
+  it("tombstone clamped past the session timestamp defeats future-dated records", () => {
+    const futureDated = { ...session, updatedAt: new Date(Date.now() + 60_000).toISOString() };
+    saveSessions([futureDated]);
+    // mirror what removeSession does: clamp the tombstone beyond the record's own timestamp
+    retireSession(futureDated.id, futureDated.updatedAt);
+    saveSessions([]);
+    expect(loadSessions()).toEqual([]);
+  });
+
+  it("a campaign updated after its deletion time survives the merge", () => {
+    // cloud deletion at t1; a device updates the campaign afterwards (t2) — the update wins
+    saveSessions([session]);
+    markSessionDeleted(session.id, Date.parse("2025-12-01T00:00:00Z"));
+    window.localStorage.setItem("litednd:sessions", JSON.stringify([session]));
+    saveSessions([{ ...session, updatedAt: "2026-12-20T00:00:00Z" }]);
+    expect(loadSessions().map(({ id }) => id)).toEqual(["session-1"]);
+  });
+
+  it("clearSessionDeleted allows re-importing a deleted campaign", () => {
+    saveSessions([session]);
+    markSessionDeleted(session.id);
+    saveSessions([]);
+    expect(loadSessions()).toEqual([]);
+    clearSessionDeleted(session.id);
+    saveSessions([session]);
+    expect(loadSessions()).toEqual([session]);
+  });
+
+  it("merge-on-write preserves sessions written by another tab", () => {
+    saveSessions([session]);
+    // simulate a foreign tab writing a second campaign directly to storage
+    const foreign = { ...session, id: "foreign", title: "Foreign", updatedAt: "2026-12-02T00:00:00Z" };
+    window.localStorage.setItem("litednd:sessions", JSON.stringify([session, foreign]));
+    // this tab saves its stale array (only knows session-1) — the foreign campaign must survive
+    saveSessions([session]);
+    expect(loadSessions().map(({ id }) => id).sort()).toEqual(["foreign", "session-1"]);
   });
 
   it("round-trips interface settings, clamps text size, and defaults legacy generation toggles", () => {

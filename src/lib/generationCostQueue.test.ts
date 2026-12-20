@@ -5,7 +5,7 @@ import { createEmptyCampaignLedger, type GameSession } from "./types";
 
 const session: GameSession = {
   id: "s", title: "Test", createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z",
-  worldPrompt: "World", characterPrompt: "Character", chapters: [], activeMessages: [],
+  worldPrompt: "World", characterPrompt: "Character", difficulty: "normal", chapters: [], activeMessages: [],
   characterFacts: [], ledger: createEmptyCampaignLedger(), visualContinuityLedger: "", currentSceneLabel: "",
   pendingCompression: null, turnCount: 0, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
 };

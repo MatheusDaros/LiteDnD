@@ -1,3 +1,5 @@
+import type { GameDifficulty, PendingDiceCheck, PlayerMechanics } from "./dice";
+
 export type ThinkingPreference = "auto" | "low" | "medium" | "high";
 
 export interface ModelConfig {
@@ -26,11 +28,15 @@ export const DEFAULT_MODEL_CONFIG: Readonly<ModelConfig> = {
   mechanicsThinking: "auto",
 };
 
+export type DiceConfirmMode = "auto" | "wait" | "countdown";
+
 export interface UiConfig {
   storyFontScale: number;
   autoCharacterPortraits: boolean;
   autoSceneImages: boolean;
   autoNarrationSpeech: boolean;
+  diceConfirmMode: DiceConfirmMode;
+  diceConfirmSeconds: number;
 }
 
 export const DEFAULT_UI_CONFIG: Readonly<UiConfig> = {
@@ -38,6 +44,8 @@ export const DEFAULT_UI_CONFIG: Readonly<UiConfig> = {
   autoCharacterPortraits: true,
   autoSceneImages: true,
   autoNarrationSpeech: false,
+  diceConfirmMode: "countdown",
+  diceConfirmSeconds: 5,
 };
 
 export interface ModelOption {
@@ -89,7 +97,7 @@ export const MODEL_CATALOG: Readonly<Record<GenerativeModelKey, readonly ModelOp
 };
 
 export type PresetModelConfig = Omit<ModelConfig, "narratorVoice">;
-export type PresetUiConfig = Omit<UiConfig, "storyFontScale">;
+export type PresetUiConfig = Omit<UiConfig, "storyFontScale" | "diceConfirmMode" | "diceConfirmSeconds">;
 
 export interface ConfigurationPreset {
   id: "cheapest" | "standard" | "quality";
@@ -260,6 +268,15 @@ export interface TurnMemorySnapshot {
   ledger: CampaignLedger;
 }
 
+export interface DiceCheckTranscript {
+  actionSummary: string;
+  visibility: "public" | "secret";
+  total?: number;
+  difficultyClass?: number;
+  outcome?: string;
+  naturalRolls?: number[];
+}
+
 export interface ChatMessage {
   id: string;
   role: "player" | "gm" | "system";
@@ -268,6 +285,7 @@ export interface ChatMessage {
   prose: string;
   gmTick?: string;
   vectors?: string[];
+  diceCheck?: DiceCheckTranscript;
   sceneImageId?: string;
   scenePrompt?: string;
   /** Canonical memory immediately before this turn's extraction; retained only while this is the latest editable turn. */
@@ -304,6 +322,8 @@ export type GenerationCostKind =
   | "memory-gate"
   | "memory-rank"
   | "turn-decisions"
+  | "dice-check-assessment"
+  | "dice-check-plan"
   | "ledger-extraction"
   | "chapter-compression"
   | "gm-chat"
@@ -340,7 +360,10 @@ export interface GameSession {
   updatedAt: string;
   worldPrompt: string;
   characterPrompt: string;
+  difficulty: GameDifficulty;
   playerProperties?: CharacterSetupProperties;
+  playerMechanics?: PlayerMechanics;
+  pendingDiceCheck?: PendingDiceCheck;
   worldFitNote?: string;
   chapters: ChapterSummary[];
   activeMessages: ChatMessage[];

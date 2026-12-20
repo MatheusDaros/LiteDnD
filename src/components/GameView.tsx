@@ -1,18 +1,20 @@
 "use client";
 
-import { ArrowUp, BookOpen, ChevronDown, Download, FastForward, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, Rewind, Settings, Volume2, X } from "lucide-react";
+import { ArrowUp, BookOpen, ChevronDown, Download, FastForward, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, Rewind, Settings, Volume2, X , Dices } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
 import { parseDialogue } from "@/lib/dialogue";
 import {
   deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
-  deleteAudioAssets, loadUiConfig, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSessions, saveUiConfig,
+  clearSessionDeleted, deleteAudioAssets, loadUiConfig, retireSession, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSessions, saveUiConfig,
 } from "@/lib/storage";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type GameSession, type MusicMood } from "@/lib/types";
 import type { GenerationCostReporter } from "@/lib/generationCosts";
 import { flushQueuedGenerationCosts, queuedGenerationCostSessionIds, sessionGenerationCostReporter } from "@/lib/generationCostQueue";
 import { ownedImageIds } from "@/lib/sessionImages";
-import { askGmChat, assessCharacterWorldFit, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
+import { askGmChat, assessCharacterWorldFit, deriveCharacterSheet, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
+import type { CharacterSheetProposal, GameDifficulty } from "@/lib/dice";
+import { DiceCheckDialog } from "./DiceCheckDialog";
 import { ownedAudioIds } from "@/lib/sessionAudio";
 import { updateDriveSyncState } from "@/lib/driveSyncState";
 import { driveSyncBusyStore } from "@/lib/driveSyncBusy";
@@ -32,7 +34,7 @@ import { SetupFlow } from "./SetupFlow";
 import { SideDrawer } from "./SideDrawer";
 import { TurnDetails } from "./TurnDetails";
 import { ZoomableSceneImage } from "./ZoomableSceneImage";
-import { compressionProposal, confirmChapter, ensureCharacterPortrait, oocCompression, paintScene, rewriteEditedTurnMemory, runTurn, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
+import { cancelDiceCheck, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, oocCompression, paintScene, prepareDiceForTurn, rewriteEditedTurnMemory, runTurn, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
 import { useStoredImage } from "./useStoredImage";
 import { ExpandablePortrait } from "./ExpandablePortrait";
 import { BrandMark } from "./BrandMark";
@@ -163,8 +165,24 @@ function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, spe
   const speechLabel = speech?.status === "generating" ? "Cancel voice" : speech?.status === "playing" ? "Pause voice"
     : speech?.status === "paused" ? "Resume voice" : speech?.status === "failed" ? "Retry voice" : "Listen";
 
+  const diceCard = message.diceCheck ? <div className="mb-3 flex max-w-2xl items-center gap-2.5 rounded-xl border border-stone-700/80 bg-stone-900/50 px-3 py-2 text-xs" aria-label="Dice check result">
+    <Dices size={15} aria-hidden="true" className={message.diceCheck.outcome === "criticalSuccess" ? "text-emerald-300" : message.diceCheck.outcome === "criticalFailure" ? "text-red-400" : "text-amber-300"} />
+    {message.diceCheck.visibility === "secret"
+      ? <span className="text-stone-400">A hidden evaluation was made — <span className="text-stone-300">{message.diceCheck.actionSummary}</span></span>
+      : <span className="flex flex-wrap items-center gap-x-2 text-stone-300">
+          <span className="font-medium">{message.diceCheck.actionSummary}</span>
+          <span className="tabular-nums text-stone-400">
+            {message.diceCheck.naturalRolls?.join(" / ")} → {message.diceCheck.total} vs DC {message.diceCheck.difficultyClass}
+          </span>
+          <span className={`font-semibold capitalize ${message.diceCheck.outcome === "criticalSuccess" ? "text-emerald-300" : message.diceCheck.outcome === "success" ? "text-emerald-400/90" : message.diceCheck.outcome === "mixed" ? "text-amber-300" : "text-red-300"}`}>
+            {message.diceCheck.outcome?.replace(/([A-Z])/g, " $1").trim()}
+          </span>
+        </span>}
+  </div> : null;
+
   return (
     <article className={image ? "min-w-0 max-w-[76rem]" : "min-w-0 max-w-5xl"}>
+      {diceCard}
       <div className={image ? "flex flex-col md:flow-root" : "flex max-w-2xl flex-col"}>
         {image && <figure className="order-last mt-4 w-fit max-w-full md:float-right md:mb-5 md:ml-8 md:mt-0 md:max-w-[44%]">
           <div className="relative w-fit max-w-full">
@@ -407,6 +425,27 @@ export default function GameView() {
     setShowMusic(false);
   }
 
+  useEffect(() => {
+    // Cross-tab sync: another tab's writes land in localStorage but not in this tab's memory.
+    // Memory is only ever a mirror of storage (every mutation writes through), so adopting
+    // the stored sessions is always safe and prevents stale snapshots overwriting newer turns.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== "litednd:sessions" && event.key !== "litednd:deleted-sessions") return;
+      if (driveSyncBusyStore.read()) return;
+      try {
+        const sessions = loadSessions();
+        const current = campaignStore.read();
+        if (JSON.stringify(sessions) === JSON.stringify(current.sessions)) return;
+        const activeId = current.activeId && sessions.some(({ id }) => id === current.activeId) ? current.activeId : null;
+        campaignStore.write({ ...current, sessions, activeId });
+      } catch {
+        // malformed external write — ignore
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
   function read(id: string) {
     return campaignStore.read().sessions.find((saved) => saved.id === id) ?? null;
   }
@@ -477,6 +516,7 @@ export default function GameView() {
           delete tombstones[restored.id];
           return { ...current, tombstones };
         });
+        clearSessionDeleted(restored.id);
       } catch {
         showError("The save was imported, but its cloud deletion marker could not be cleared.");
       }
@@ -603,6 +643,7 @@ export default function GameView() {
     if (!target) return;
     setJournal(null);
     try {
+      retireSession(id, target.updatedAt);
       replaceSessions(campaignStore.read().sessions.filter((saved) => saved.id !== id));
     } catch {
       showError("The campaign could not be deleted.");
@@ -777,7 +818,7 @@ export default function GameView() {
   async function send(value: string, opening = false, id = campaignStore.read().activeId) {
     const target = id ? read(id) : null;
     const action = value.trim();
-    if (campaignMutationBusy() || !target || target.pendingCompression || (!opening && !action)) return;
+    if (campaignMutationBusy() || !target || target.pendingCompression || (!opening && !action) || (!opening && target.pendingDiceCheck)) return;
     if (opening && target.turnCount !== 0) return;
     const localRequest = !opening && oocCompression.test(action);
     if (!localRequest && !settings.apiKey) {
@@ -797,10 +838,22 @@ export default function GameView() {
       streamStore.write({ id: target.id, previousTurn: target.turnCount, input: action, prose: "" });
     }
     try {
+      let dice;
+      if (!opening && !localRequest && !target.pendingDiceCheck) {
+        const preparation = await prepareDiceForTurn({
+          session: target, input: action, apiKey: settings.apiKey, models: settings.models, update: update(target.id),
+        });
+        if (preparation.kind === "pending") {
+          setInput("");
+          return;
+        }
+        if (preparation.kind === "resolved") dice = { plan: preparation.plan, roll: preparation.roll };
+      }
       const scene = await runTurn({
         session: target, input: action, opening, apiKey: settings.apiKey, models: settings.models,
         autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
         read: () => read(target.id), update: update(target.id),
+        dice,
         onProse: (prose) => {
           const current = streamStore.read();
           if (current) streamStore.write({ ...current, prose });
@@ -825,7 +878,52 @@ export default function GameView() {
     }
   }
 
-  async function begin(worldPrompt: string, characterPrompt: string, playerProperties: CharacterSetupProperties, portrait: string | undefined, worldFitNote?: string) {
+  async function confirmDice() {
+    const target = session;
+    if (!target?.pendingDiceCheck || campaignMutationBusy()) return;
+    if (!settings.apiKey) {
+      setShowSettings(true);
+      return;
+    }
+    operationStore.write("turn");
+    setNotice("");
+    try {
+      const committed = commitDiceRoll(target, update(target.id));
+      if (!committed) throw new Error("The dice check could not be committed.");
+      streamStore.write({ id: target.id, previousTurn: target.turnCount, input: committed.plan.playerInput, prose: "" });
+      const scene = await runTurn({
+        session: read(target.id) ?? target, input: committed.plan.playerInput, opening: false,
+        apiKey: settings.apiKey, models: settings.models,
+        autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
+        read: () => read(target.id), update: update(target.id),
+        dice: committed,
+        onProse: (prose) => {
+          const current = streamStore.read();
+          if (current) streamStore.write({ ...current, prose });
+        },
+        onFactsError: () => showError("Some campaign memory updates could not be validated. Your story was saved."),
+        onMessage: (message, narratedSession) => {
+          if (settingsRef.current.ui.autoNarrationSpeech) listen(message, narratedSession);
+        },
+      });
+      if (scene && settingsRef.current.ui.autoSceneImages) void paint(scene.session, scene.message, true);
+    } catch {
+      showError("The story could not continue. The dice result is committed — you can retry without rolling again.");
+    } finally {
+      operationStore.write(null);
+      streamStore.write(null);
+    }
+  }
+
+  function cancelDice() {
+    const target = session;
+    if (!target?.pendingDiceCheck || target.pendingDiceCheck.status !== "awaiting-confirmation") return;
+    const playerInput = target.pendingDiceCheck.plan.playerInput;
+    cancelDiceCheck(update(target.id));
+    setInput(playerInput);
+  }
+
+  async function begin(worldPrompt: string, characterPrompt: string, playerProperties: CharacterSetupProperties, portrait: string | undefined, worldFitNote: string | undefined, setup: { difficulty: GameDifficulty; sheet?: CharacterSheetProposal }) {
     if (!setupOpen.current || campaignMutationBusy() || campaignStore.read().unavailable) return;
     operationStore.write("setup");
     setNotice("");
@@ -834,10 +932,18 @@ export default function GameView() {
     const playerName = playerProperties.name || characterPrompt.match(/^\s*(?:name|character name):\s*([^\r\n]+)/im)?.[1].trim().slice(0, 80) || "Player Character";
     const provisionalTitle = fallbackCampaignTitle(worldPrompt);
     const next: GameSession = {
-      id: crypto.randomUUID(), title: provisionalTitle, worldPrompt, characterPrompt,
+      id: crypto.randomUUID(), title: provisionalTitle, worldPrompt, characterPrompt, difficulty: setup.difficulty,
       playerProperties: Object.keys(playerProperties).length ? playerProperties : undefined,
       ...(worldFitNote ? { worldFitNote } : {}),
-      createdAt: now, updatedAt: now, chapters: [], activeMessages: [], ledger: createEmptyCampaignLedger(),
+      createdAt: now, updatedAt: now, chapters: [], activeMessages: [],
+      ledger: {
+        ...createEmptyCampaignLedger(),
+        inventory: (setup.sheet?.startingInventory ?? []).map((item) => ({
+          id: crypto.randomUUID(), name: item.name, quantity: item.quantity,
+          holder: { type: "player" as const }, state: item.description || undefined, firstTurn: 0, updatedTurn: 0,
+        })),
+      },
+      ...(setup.sheet ? { playerMechanics: setup.sheet.mechanics } : {}),
       characterFacts: [{
         id: crypto.randomUUID(), name: playerName, isPlayer: true, role: "Player character",
         knownFacts: [], ignorantOf: [], visualAnchor: characterPrompt, referenceImageId,
@@ -875,6 +981,23 @@ export default function GameView() {
       }).catch(() => {});
     }
     void send("", true, next.id);
+  }
+
+  async function deriveSheet(input: {
+    worldPrompt: string;
+    characterPrompt: string;
+    properties: CharacterSetupProperties;
+    difficulty: GameDifficulty;
+    currentSheet?: unknown;
+    tweakRequest?: string;
+  }): Promise<CharacterSheetProposal & { adjustments: string[] }> {
+    if (!settings.apiKey) throw new Error("A Google AI Studio key is required.");
+    return deriveCharacterSheet({
+      apiKey: settings.apiKey, model: settings.models.mechanicsModel,
+      thinkingLevel: settings.models.mechanicsThinking,
+      progression: "starting",
+      ...input,
+    });
   }
 
   function setCompression(wanted: boolean) {
@@ -968,7 +1091,7 @@ export default function GameView() {
         Saved campaigns could not be read. Check this browser’s storage before starting another story.
       </main> : !session ? <>
         {notice && <p role="alert" className="mx-auto mt-5 px-5 text-sm text-rose-300">{notice}</p>}
-        {showSetup ? <SetupFlow hasKey={Boolean(settings.apiKey)} locked={mutationLocked} onSettings={() => setShowSettings(true)} onBegin={begin} onImport={restoreSave}
+        {showSetup ? <SetupFlow hasKey={Boolean(settings.apiKey)} locked={mutationLocked} onSettings={() => setShowSettings(true)} onBegin={begin} onDeriveSheet={deriveSheet} onImport={restoreSave}
           onGeneratePortrait={(world, visualAnchor, physicalProperties) => generateReferencePortrait({
             apiKey: settings.apiKey, model: settings.models.imageModel,
             subject: { world, visualAnchor, physicalProperties, role: "Player character" },
@@ -1057,7 +1180,7 @@ export default function GameView() {
             <form onSubmit={submit} className="rounded-2xl border border-zinc-800 bg-zinc-900/90 transition focus-within:border-amber-500/50 focus-within:ring-2 focus-within:ring-amber-500/15">
               <textarea className="block w-full resize-none bg-transparent px-4 pb-1 pt-3.5 leading-relaxed placeholder:text-stone-400 focus-visible:outline-none! disabled:opacity-60" rows={2} aria-label="Your action" aria-describedby="composer-shortcuts" placeholder="What do you do?"
                 value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={inputKeyDown}
-                disabled={blocked || session.turnCount === 0} />
+                disabled={blocked || session.turnCount === 0 || Boolean(session.pendingDiceCheck)} />
               <div className="flex items-center justify-between gap-3 pb-2 pl-4 pr-2">
                 <p id="composer-shortcuts" className="text-xs leading-snug text-stone-400">
                   Enter to send <span className="hidden min-[420px]:inline" aria-hidden="true">· </span>
@@ -1072,7 +1195,7 @@ export default function GameView() {
                       showError("");
                     }}
                     onError={showError} onMissingKey={() => setShowSettings(true)} onGenerationCost={generationCostReporter(session.id)} />
-                  <button type="submit" className="button button-primary shrink-0 rounded-xl!" disabled={blocked || session.turnCount === 0 || !input.trim()}>
+                  <button type="submit" className="button button-primary shrink-0 rounded-xl!" disabled={blocked || session.turnCount === 0 || !input.trim() || Boolean(session.pendingDiceCheck)}>
                     <ArrowUp size={16} aria-hidden="true" /> Send
                   </button>
                 </div>
@@ -1090,8 +1213,33 @@ export default function GameView() {
       {journal && <SideDrawer session={session} sessions={campaigns.sessions} focusCharacterId={journal.characterId} locked={mutationLocked || campaigns.unavailable}
         onClose={() => setJournal(null)} onSelect={changeSession} onNew={newStory} onDelete={removeSession} onImport={restoreSave} savePortrait={savePortrait} />}
       {session && showGmChat && <GmChatPanel key={`${session.id}-gm-chat`} session={session} hasKey={Boolean(settings.apiKey)}
-        onClose={() => setShowGmChat(false)} onAsk={sendGmQuestion} onRemoveTweaks={removeGameTweaks} />}
+        onClose={() => setShowGmChat(false)} onAsk={sendGmQuestion} onRemoveTweaks={removeGameTweaks}
+        onChangeDifficulty={(difficulty) => {
+          update(session.id)((current) => ({ ...current, difficulty }));
+        }}
+        onTweakSheet={async (instruction) => {
+          const latest = read(session.id) ?? session;
+          if (!settings.apiKey || !latest.playerMechanics) throw new Error("Sheet revision unavailable.");
+          const proposal = await deriveCharacterSheet({
+            apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking,
+            worldPrompt: latest.worldPrompt, characterPrompt: latest.characterPrompt,
+            properties: latest.playerProperties ?? {}, difficulty: latest.difficulty,
+            currentSheet: { mechanics: latest.playerMechanics }, tweakRequest: instruction,
+            onGenerationCost: generationCostReporter(session.id, session.turnCount),
+          });
+          const updated = update(session.id)((current) => current.playerMechanics ? {
+            ...current,
+            playerMechanics: {
+              ...proposal.mechanics,
+              growthLog: current.playerMechanics.growthLog,
+              progress: current.playerMechanics.progress,
+            },
+          } : null);
+          if (!updated) throw new Error("Campaign no longer exists.");
+        }} />}
       {session && renamingCampaign && <RenameCampaignDialog title={session.title} onSave={renameCampaign} onClose={() => setRenamingCampaign(false)} />}
+      {session?.pendingDiceCheck && <DiceCheckDialog session={session} streaming={Boolean(activeStream?.prose)} ui={settings.ui}
+        busy={operation === "turn"} onConfirm={() => void confirmDice()} onCancel={cancelDice} />}
       {gmMode && latestGm && editTurnId === latestGm.id && <EditTurnDialog key={latestGm.id} message={latestGm}
         onClose={() => setEditTurnId(null)} onSave={(draft) => saveTurnEdit(latestGm, draft)} />}
       {showSettings && <SettingsModal apiKey={settings.apiKey} models={settings.models} ui={settings.ui} onClose={() => setShowSettings(false)}

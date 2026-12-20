@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
-import { buildEditedTurnSession, rewriteEditedTurnMemory, runTurn, confirmChapter, ensureCharacterPortrait, paintScene, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
+import { buildEditedTurnSession, cancelDiceCheck, commitDiceRoll, prepareDiceForTurn, rewriteEditedTurnMemory, runTurn, confirmChapter, ensureCharacterPortrait, paintScene, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
+import { normalizePlayerMechanics, type DiceCheckPlan } from "../lib/dice";
 
 const io = vi.hoisted(() => ({
   streamNarration: vi.fn(),
@@ -12,6 +13,9 @@ const io = vi.hoisted(() => ({
   generateSceneImage: vi.fn(),
   generateReferencePortrait: vi.fn(),
   compressChapter: vi.fn(),
+  assessDiceGate: vi.fn(),
+  planDiceCheck: vi.fn(),
+  assessChapterGrowth: vi.fn(),
   saveSceneImage: vi.fn(),
   loadSceneImage: vi.fn(),
   deleteSceneImages: vi.fn(),
@@ -23,7 +27,7 @@ vi.mock("../lib/storage", () => io);
 function fixture() {
   let current: GameSession = {
     id: "s", title: "Fog", createdAt: "", updatedAt: "", worldPrompt: "Harbor",
-    characterPrompt: "Courier", chapters: [], activeMessages: [], characterFacts: [], ledger: createEmptyCampaignLedger(),
+    characterPrompt: "Courier", difficulty: "normal", chapters: [], activeMessages: [], characterFacts: [], ledger: createEmptyCampaignLedger(),
     visualContinuityLedger: "", currentSceneLabel: "", pendingCompression: null, turnCount: 0, recentSceneImageIds: [],
     gmChat: [], narrationTweaks: [],
   };
@@ -409,6 +413,32 @@ describe("chapter confirmation", () => {
     expect(read().activeMessages).toEqual([]);
     expect(read().turnCount).toBe(1);
   });
+
+  it("seeds growth notes at the next turn so chapter ranges never overlap", async () => {
+    const { read, update } = fixture();
+    update((session) => ({
+      ...session,
+      difficulty: "normal",
+      playerMechanics: normalizePlayerMechanics({
+        abilityScores: { str: 10, dex: 14, con: 12, int: 13, wis: 11, cha: 12 },
+        proficiencyBonus: 2, skills: [], traits: [], growthLog: [], progress: [], powerSummary: "",
+      }, "normal", "progressed").mechanics,
+    }));
+    await runTurn({ ...settings, session: read(), read, update, input: "I train at the gym", opening: false, onProse: vi.fn(), onFactsError: vi.fn() });
+    update((session) => ({ ...session, pendingCompression: { reason: "Manual", suggestedTitle: "Chapter 1" } }));
+    io.assessChapterGrowth.mockResolvedValue([
+      { kind: "ability", target: "str", rationale: "trained hard", amount: 0.5 },
+      { kind: "ability", target: "str", rationale: "relentless labor", amount: 0.5 },
+    ]);
+    io.compressChapter.mockResolvedValue({ title: "Training", summary: "The courier trained." });
+    await confirmChapter({ ...settings, read, update });
+    const note = read().activeMessages[0];
+    expect(note?.role).toBe("system");
+    expect(note?.turnNumber).toBe(read().turnCount + 1);
+    expect(read().chapters[0]?.turnRange[1]).toBe(read().turnCount);
+    // even if compressed again without further play, ranges cannot overlap
+    expect(note!.turnNumber).toBeGreaterThan(read().chapters[0]!.turnRange[1]);
+  });
 });
 
 describe("scene paintings", () => {
@@ -614,5 +644,100 @@ describe("character portraits", () => {
     });
     await expect(setCharacterPortrait({ read, update, characterId: "mara", load: async () => portrait })).resolves.toBe(false);
     expect(io.deleteSceneImages).toHaveBeenLastCalledWith([io.saveSceneImage.mock.calls[1][0]]);
+  });
+});
+
+
+function dicePlanFixture(partial: Partial<DiceCheckPlan> = {}): DiceCheckPlan {
+  const briefs = { publicSummary: "stake", narrationDetails: "detail" };
+  return {
+    id: "check-1", turnNumber: 1, playerInput: "I pick the lock", actionSummary: "pick the lock",
+    canonicalIntent: "pick the lock with picks", fingerprint: "pick lock|picks|cell door",
+    checkType: "skill", ability: "dex", skill: undefined, difficultyClass: 13, situationalModifier: 0,
+    advantage: "normal", visibility: "public", mixedPossible: false, reason: "risky",
+    outcomes: { criticalSuccess: briefs, success: briefs, mixed: briefs, failure: briefs, criticalFailure: briefs },
+    createdAt: "", ...partial,
+  };
+}
+
+describe("dice pipeline", () => {
+  it("skips the gate entirely in sandbox mode", async () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, difficulty: "sandbox" }));
+    const preparation = await prepareDiceForTurn({ ...settings, session: read(), input: "I jump", update });
+    expect(preparation.kind).toBe("no-check");
+    expect(io.assessDiceGate).not.toHaveBeenCalled();
+  });
+
+  it("persists a pending check when the gate requires one", async () => {
+    const { read, update } = fixture();
+    io.assessDiceGate.mockResolvedValue({ requiresCheck: true, secret: false, savingThrow: false, passive: false });
+    io.planDiceCheck.mockResolvedValue(dicePlanFixture());
+    const preparation = await prepareDiceForTurn({ ...settings, session: read(), input: "I pick the lock", update });
+    expect(preparation.kind).toBe("pending");
+    expect(read().pendingDiceCheck?.status).toBe("awaiting-confirmation");
+    expect(read().pendingDiceCheck?.plan.playerInput).toBe("I pick the lock");
+  });
+
+  it("returns no-check when the gate declines", async () => {
+    const { read, update } = fixture();
+    io.assessDiceGate.mockResolvedValue({ requiresCheck: false, secret: false, savingThrow: false, passive: false });
+    const preparation = await prepareDiceForTurn({ ...settings, session: read(), input: "I sit down", update });
+    expect(preparation.kind).toBe("no-check");
+    expect(read().pendingDiceCheck).toBeUndefined();
+    expect(io.planDiceCheck).not.toHaveBeenCalled();
+  });
+
+  it("auto-resolves passive checks without a pending dialog", async () => {
+    const { read, update } = fixture();
+    io.assessDiceGate.mockResolvedValue({ requiresCheck: true, secret: true, savingThrow: false, passive: true });
+    io.planDiceCheck.mockResolvedValue(dicePlanFixture({ visibility: "secret" }));
+    const preparation = await prepareDiceForTurn({ ...settings, session: read(), input: "I walk in", update });
+    expect(preparation.kind).toBe("resolved");
+    expect(read().pendingDiceCheck).toBeUndefined();
+  });
+
+  it("seeded retries reproduce the same roll and awaiting-narration reuses it", () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, pendingDiceCheck: { plan: dicePlanFixture(), status: "awaiting-confirmation" } }));
+    const first = commitDiceRoll(read(), update);
+    expect(first).toBeTruthy();
+    expect(read().pendingDiceCheck?.status).toBe("awaiting-narration");
+    const second = commitDiceRoll(read(), update);
+    expect(second?.roll.keptRoll).toBe(first?.roll.keptRoll);
+    expect(second?.roll.committedAt).toBe(first?.roll.committedAt);
+  });
+
+  it("cancel clears only unconfirmed checks", () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, pendingDiceCheck: { plan: dicePlanFixture(), status: "awaiting-confirmation" } }));
+    cancelDiceCheck(update);
+    expect(read().pendingDiceCheck).toBeUndefined();
+
+    update((session) => ({ ...session, pendingDiceCheck: { plan: dicePlanFixture(), status: "awaiting-narration", roll: { naturalRolls: [10], keptRoll: 10, total: 12, outcome: "failure", seed: 1, committedAt: "" } } }));
+    cancelDiceCheck(update);
+    expect(read().pendingDiceCheck).toBeDefined();
+  });
+
+  it("runTurn clears the pending check atomically and records a public transcript", async () => {
+    const { read, update } = fixture();
+    const plan = dicePlanFixture();
+    update((session) => ({ ...session, turnCount: 0, pendingDiceCheck: { plan, status: "awaiting-narration", roll: { naturalRolls: [15], keptRoll: 15, total: 17, outcome: "success", seed: 1, committedAt: "" } } }));
+    const roll = read().pendingDiceCheck?.roll;
+    if (!roll) throw new Error("roll missing");
+    await runTurn({ ...settings, session: read(), read, update, input: plan.playerInput, opening: false, dice: { plan, roll }, onProse: vi.fn(), onFactsError: vi.fn() });
+    expect(read().pendingDiceCheck).toBeUndefined();
+    const gm = read().activeMessages.findLast((message) => message.role === "gm");
+    expect(gm?.diceCheck).toMatchObject({ actionSummary: "pick the lock", visibility: "public", total: 17, outcome: "success" });
+    expect(io.streamNarration.mock.lastCall?.[0].prompt).toContain("Committed Dice Result");
+  });
+
+  it("secret checks hide the numbers in the transcript", async () => {
+    const { read, update } = fixture();
+    const plan = dicePlanFixture({ visibility: "secret" });
+    const roll = { naturalRolls: [4], keptRoll: 4, total: 6, outcome: "failure" as const, seed: 1, committedAt: "" };
+    await runTurn({ ...settings, session: read(), read, update, input: plan.playerInput, opening: false, dice: { plan, roll }, onProse: vi.fn(), onFactsError: vi.fn() });
+    const gm = read().activeMessages.findLast((message) => message.role === "gm");
+    expect(gm?.diceCheck).toEqual({ actionSummary: "pick the lock", visibility: "secret" });
   });
 });

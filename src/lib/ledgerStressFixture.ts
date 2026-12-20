@@ -45,7 +45,7 @@ export function stressSession(journalSize: number, activeTurns: number, npcCount
   }
   return {
     id: "stress", title: "Stress", createdAt: now, updatedAt: now,
-    worldPrompt: "A port city strained by a dockworkers' strike.", characterPrompt: "Rook is a smuggler.",
+    worldPrompt: "A port city strained by a dockworkers' strike.", characterPrompt: "Rook is a smuggler.", difficulty: "normal",
     chapters: Array.from({ length: Math.max(0, Math.floor(activeTurns / 12)) }, (_, index) => ({
       id: `chapter_${index}`, chapterNumber: index + 1, title: `Chapter ${index + 1}`,
       summary: `Compressed dangers, bargains, strikes, and consequences accumulate in chapter ${index + 1}.`,

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, BookOpen, ChevronDown, Download, FastForward, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, Rewind, Settings, Volume2, X } from "lucide-react";
+import { ArrowUp, BookOpen, ChevronDown, Download, FastForward, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, Rewind, Settings, Volume2, X , Dices } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
 import { parseDialogue } from "@/lib/dialogue";
@@ -165,8 +165,24 @@ function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, spe
   const speechLabel = speech?.status === "generating" ? "Cancel voice" : speech?.status === "playing" ? "Pause voice"
     : speech?.status === "paused" ? "Resume voice" : speech?.status === "failed" ? "Retry voice" : "Listen";
 
+  const diceCard = message.diceCheck ? <div className="mb-3 flex max-w-2xl items-center gap-2.5 rounded-xl border border-stone-700/80 bg-stone-900/50 px-3 py-2 text-xs" aria-label="Dice check result">
+    <Dices size={15} aria-hidden="true" className={message.diceCheck.outcome === "criticalSuccess" ? "text-emerald-300" : message.diceCheck.outcome === "criticalFailure" ? "text-red-400" : "text-amber-300"} />
+    {message.diceCheck.visibility === "secret"
+      ? <span className="text-stone-400">A hidden evaluation was made — <span className="text-stone-300">{message.diceCheck.actionSummary}</span></span>
+      : <span className="flex flex-wrap items-center gap-x-2 text-stone-300">
+          <span className="font-medium">{message.diceCheck.actionSummary}</span>
+          <span className="tabular-nums text-stone-400">
+            {message.diceCheck.naturalRolls?.join(" / ")} → {message.diceCheck.total} vs DC {message.diceCheck.difficultyClass}
+          </span>
+          <span className={`font-semibold capitalize ${message.diceCheck.outcome === "criticalSuccess" ? "text-emerald-300" : message.diceCheck.outcome === "success" ? "text-emerald-400/90" : message.diceCheck.outcome === "mixed" ? "text-amber-300" : "text-red-300"}`}>
+            {message.diceCheck.outcome?.replace(/([A-Z])/g, " $1").trim()}
+          </span>
+        </span>}
+  </div> : null;
+
   return (
     <article className={image ? "min-w-0 max-w-[76rem]" : "min-w-0 max-w-5xl"}>
+      {diceCard}
       <div className={image ? "flex flex-col md:flow-root" : "flex max-w-2xl flex-col"}>
         {image && <figure className="order-last mt-4 w-fit max-w-full md:float-right md:mb-5 md:ml-8 md:mt-0 md:max-w-[44%]">
           <div className="relative w-fit max-w-full">

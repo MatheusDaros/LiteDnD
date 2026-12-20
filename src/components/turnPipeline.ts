@@ -573,17 +573,18 @@ export async function confirmChapter({ read, update, apiKey, models }: Settings 
   if (session.activeDialogue) {
     await extractDialogueBatch({ read, update, apiKey, models }).catch(() => false);
   }
-  const pending = session.pendingCompression;
-  const { title, summary } = await compressChapter({ apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session, onGenerationCost: costReporter(session.id, update, session.turnCount) });
+  const compressible = read() ?? session;
+  const pending = compressible.pendingCompression;
+  const { title, summary } = await compressChapter({ apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: compressible, onGenerationCost: costReporter(compressible.id, update, compressible.turnCount) });
   // awards are computed outside the write but applied inside the guarded archive update:
   // growth and archiving are atomic, so a rejected archive can never leave growth behind to be awarded twice
   let awards: import("../lib/geminiClient").ChapterGrowthAward[] = [];
   if (session.difficulty !== "sandbox" && session.playerMechanics) {
     try {
-      const chapterText = session.activeMessages.map((message) => `${message.role}: ${stripDialogueMarkup(message.rawText)}`).join("\n\n");
+      const chapterText = compressible.activeMessages.map((message) => `${message.role}: ${stripDialogueMarkup(message.rawText)}`).join("\n\n");
       awards = await assessChapterGrowth({
         apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
-        session, chapterText, onGenerationCost: costReporter(session.id, update, session.turnCount),
+        session: compressible, chapterText, onGenerationCost: costReporter(compressible.id, update, compressible.turnCount),
       });
     } catch {
       console.warn("Chapter growth assessment failed");

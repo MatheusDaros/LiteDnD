@@ -160,10 +160,7 @@ const CURRENCY_WORDS = /^(?:(?:bag|pouch|handful|pile|stack|small|large|few|some
 
 // strong state words are never provenance — prefix match even in multi-word notes ("Counterfeit Replicas");
 // weak form words are ambiguous ("ore" the form vs "ore sale" the provenance) — those require exact match
-const COIN_STATE_STRONG = /^\((cursed|counterfeit|counterfeited|fake|clipped|bent|melted|enchanted|blessed|poisoned|defaced)\b[^)]*\)$/i;
 const COIN_STATE_WEAK = /^\((?:scrap|foreign|dust|nugget|nuggets|bar|bars|ingot|ingots|ore|flake|flakes)\)$/i;
-const COIN_STATE_NOTE = (note: string) => COIN_STATE_STRONG.test(note) || COIN_STATE_WEAK.test(note);
-
 /** Money is fungible: provenance belongs in the journal, not in the item name —
  *  "Silver Coins (Loan)" and "Silver Coins" are one stack. Provenance vocabulary is
  *  open-ended, so parentheticals on wholly-denomination names strip by default and only
@@ -171,26 +168,31 @@ const COIN_STATE_NOTE = (note: string) => COIN_STATE_STRONG.test(note) || COIN_S
  *  the same money, "Bronze (Scrap)" is not spendable coin, "Gold Ring" is jewelry. */
 function canonicalizeCurrency(name: string, state: string | undefined): { name: string; state: string | undefined } {
   const trimmed = name.trim();
+  // state canonicalizes as a sorted set of conditions in every path — including names without
+  // parentheticals — so "cursed, counterfeit" and "counterfeit, cursed" are one representation
+  const stateParts = new Set(state ? state.split(",").map((part) => part.trim().toLowerCase()).filter(Boolean) : []);
+  const finish = (canonicalName: string) => {
+    const sorted = [...stateParts].sort();
+    return { name: canonicalName, state: sorted.length ? sorted.join(", ") : undefined };
+  };
   const match = trimmed.match(/^(.*?)(\s*\([^)]*\)\s*)+$/);
-  if (!match) return { name: trimmed, state };
+  if (!match) return finish(trimmed);
   const base = match[1].replace(/\s{2,}/g, " ").trim();
   const notes = trimmed.slice(match[1].length).match(/\([^)]*\)/g) ?? [];
-  if (!notes.length || !base || !CURRENCY_WORDS.test(base)) return { name: trimmed, state };
+  if (!notes.length || !base || !CURRENCY_WORDS.test(base)) return finish(trimmed);
   // strong qualifiers strip into state even when weak form words are present, so a stored
-  // name never carries a condition — otherwise clearing the state could not lift it
+  // name never carries a condition — otherwise clearing the state could not lift it.
+  // multi-condition notes split on commas: "(Cursed, Counterfeit)" carries both.
   const weakNotes = notes.filter((note) => COIN_STATE_WEAK.test(note));
-  const strongStates = notes.map((note) => note.match(COIN_STATE_STRONG)?.[1]?.toLowerCase()).filter((s): s is string => Boolean(s));
-  // compound states merge component-wise: repeating one condition of a compound state must not duplicate it
-  const stateParts = [...new Set([
-    ...(state ? state.split(",").map((part) => part.trim().toLowerCase()).filter(Boolean) : []),
-    ...strongStates,
-  ])].sort();
+  for (const note of notes) {
+    if (COIN_STATE_WEAK.test(note)) continue;
+    for (const part of note.slice(1, -1).split(",")) {
+      const word = part.trim().toLowerCase().match(/^(cursed|counterfeit|counterfeited|fake|clipped|bent|melted|enchanted|blessed|poisoned|defaced)\b/);
+      if (word) stateParts.add(word[1]);
+    }
+  }
   const canonicalName = weakNotes.length ? `${base} ${weakNotes.join(" ")}` : base;
-  return { name: canonicalName, state: stateParts.length ? stateParts.join(", ") : undefined };
-}
-
-function canonicalInventoryName(name: string): string {
-  return canonicalizeCurrency(name, undefined).name;
+  return finish(canonicalName);
 }
 
 function sameStack(item: InventoryItem, name: string, state: string | undefined, holder: InventoryHolder): boolean {

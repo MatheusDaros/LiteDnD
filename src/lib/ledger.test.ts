@@ -1389,4 +1389,29 @@ describe("multi-word state qualifiers", () => {
     expect(compound).toHaveLength(1);
     expect(compound[0].quantity).toBe(8);
   });
+  it("comma-joined conditions inside one note all survive", () => {
+    const first = apply({ inventory: [
+      { op: "add", name: "Gold Coins (Foreign) (Cursed, Counterfeit)", quantity: 5, holder: { type: "player" } },
+    ] });
+    const item = first.ledger.inventory.find((entry) => entry.quantity === 5 && entry.state);
+    expect(item?.state).toBe("counterfeit, cursed");
+    expect(item?.name).toBe("Gold Coins (Foreign)");
+    // genuine cursed foreign coins stay distinct
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Gold Coins (Foreign)", quantity: 4, holder: { type: "player" }, state: "cursed" }],
+    }, 7, now);
+    expect(second.ledger.inventory.filter((entry) => /foreign/i.test(entry.name))).toHaveLength(2);
+  });
+
+  it("state field ordering never splits identical stacks", () => {
+    const first = apply({ inventory: [
+      { op: "add", name: "Gold Coins (Loan)", quantity: 5, holder: { type: "player" }, state: "cursed, counterfeit" },
+    ] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Gold Coins", quantity: 3, holder: { type: "player" }, state: "counterfeit, cursed" }],
+    }, 7, now);
+    const compound = second.ledger.inventory.filter((item) => item.state === "counterfeit, cursed" && /^gold coins$/i.test(item.name));
+    expect(compound).toHaveLength(1);
+    expect(compound[0].quantity).toBe(8);
+  });
 });

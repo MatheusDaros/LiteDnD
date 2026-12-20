@@ -12,7 +12,8 @@ import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, typ
 import type { GenerationCostReporter } from "@/lib/generationCosts";
 import { flushQueuedGenerationCosts, queuedGenerationCostSessionIds, sessionGenerationCostReporter } from "@/lib/generationCostQueue";
 import { ownedImageIds } from "@/lib/sessionImages";
-import { askGmChat, assessCharacterWorldFit, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
+import { askGmChat, assessCharacterWorldFit, deriveCharacterSheet, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
+import type { CharacterSheetProposal, GameDifficulty } from "@/lib/dice";
 import { ownedAudioIds } from "@/lib/sessionAudio";
 import { updateDriveSyncState } from "@/lib/driveSyncState";
 import { driveSyncBusyStore } from "@/lib/driveSyncBusy";
@@ -825,7 +826,7 @@ export default function GameView() {
     }
   }
 
-  async function begin(worldPrompt: string, characterPrompt: string, playerProperties: CharacterSetupProperties, portrait: string | undefined, worldFitNote?: string) {
+  async function begin(worldPrompt: string, characterPrompt: string, playerProperties: CharacterSetupProperties, portrait: string | undefined, worldFitNote: string | undefined, setup: { difficulty: GameDifficulty; sheet?: CharacterSheetProposal }) {
     if (!setupOpen.current || campaignMutationBusy() || campaignStore.read().unavailable) return;
     operationStore.write("setup");
     setNotice("");
@@ -834,7 +835,7 @@ export default function GameView() {
     const playerName = playerProperties.name || characterPrompt.match(/^\s*(?:name|character name):\s*([^\r\n]+)/im)?.[1].trim().slice(0, 80) || "Player Character";
     const provisionalTitle = fallbackCampaignTitle(worldPrompt);
     const next: GameSession = {
-      id: crypto.randomUUID(), title: provisionalTitle, worldPrompt, characterPrompt, difficulty: "normal",
+      id: crypto.randomUUID(), title: provisionalTitle, worldPrompt, characterPrompt, difficulty: setup.difficulty,
       playerProperties: Object.keys(playerProperties).length ? playerProperties : undefined,
       ...(worldFitNote ? { worldFitNote } : {}),
       createdAt: now, updatedAt: now, chapters: [], activeMessages: [], ledger: createEmptyCampaignLedger(),
@@ -875,6 +876,22 @@ export default function GameView() {
       }).catch(() => {});
     }
     void send("", true, next.id);
+  }
+
+  async function deriveSheet(input: {
+    worldPrompt: string;
+    characterPrompt: string;
+    properties: CharacterSetupProperties;
+    difficulty: GameDifficulty;
+    currentSheet?: unknown;
+    tweakRequest?: string;
+  }): Promise<CharacterSheetProposal & { adjustments: string[] }> {
+    if (!settings.apiKey) throw new Error("A Google AI Studio key is required.");
+    return deriveCharacterSheet({
+      apiKey: settings.apiKey, model: settings.models.mechanicsModel,
+      thinkingLevel: settings.models.mechanicsThinking,
+      ...input,
+    });
   }
 
   function setCompression(wanted: boolean) {
@@ -968,7 +985,7 @@ export default function GameView() {
         Saved campaigns could not be read. Check this browser’s storage before starting another story.
       </main> : !session ? <>
         {notice && <p role="alert" className="mx-auto mt-5 px-5 text-sm text-rose-300">{notice}</p>}
-        {showSetup ? <SetupFlow hasKey={Boolean(settings.apiKey)} locked={mutationLocked} onSettings={() => setShowSettings(true)} onBegin={begin} onImport={restoreSave}
+        {showSetup ? <SetupFlow hasKey={Boolean(settings.apiKey)} locked={mutationLocked} onSettings={() => setShowSettings(true)} onBegin={begin} onDeriveSheet={deriveSheet} onImport={restoreSave}
           onGeneratePortrait={(world, visualAnchor, physicalProperties) => generateReferencePortrait({
             apiKey: settings.apiKey, model: settings.models.imageModel,
             subject: { world, visualAnchor, physicalProperties, role: "Player character" },

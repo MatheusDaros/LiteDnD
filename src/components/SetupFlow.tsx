@@ -17,6 +17,9 @@ import type {
 } from "@/lib/geminiClient";
 import { canonicalMeasurementKey, canonicalNumericMeasurementKey, formatMeasurement, normalizeMeasurementValue, parseMeasurement, type MeasurementKind, type MeasurementSystem } from "@/lib/measurements";
 import { CHARACTER_GENDERS, type CharacterSetupProperties } from "@/lib/types";
+import { GAME_DIFFICULTIES, type CharacterSheetProposal, type GameDifficulty } from "@/lib/dice";
+import { DifficultyStep } from "./DifficultyStep";
+import { SheetStep } from "./SheetStep";
 
 const characterFields = [
   ["name", "Name", "Ari Vance"],
@@ -37,11 +40,19 @@ function normalizeAssistantProperties(properties: CharacterSetupProperties, syst
 
 type MeasurementCanonicals = Record<MeasurementKind, number | undefined>;
 
-export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAssistant, onGeneratePortrait, onTweakPortrait, onCharacterSuggestions, onAssessWorldFit }: {
+export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, onImport, onAssistant, onGeneratePortrait, onTweakPortrait, onCharacterSuggestions, onAssessWorldFit }: {
   hasKey: boolean;
   locked: boolean;
   onSettings: () => void;
-  onBegin: (worldPrompt: string, characterPrompt: string, properties: CharacterSetupProperties, portrait: string | undefined, worldFitNote?: string) => Promise<void>;
+  onBegin: (worldPrompt: string, characterPrompt: string, properties: CharacterSetupProperties, portrait: string | undefined, worldFitNote: string | undefined, setup: { difficulty: GameDifficulty; sheet?: CharacterSheetProposal }) => Promise<void>;
+  onDeriveSheet: (input: {
+    worldPrompt: string;
+    characterPrompt: string;
+    properties: CharacterSetupProperties;
+    difficulty: GameDifficulty;
+    currentSheet?: unknown;
+    tweakRequest?: string;
+  }) => Promise<CharacterSheetProposal & { adjustments: string[] }>;
   onGeneratePortrait: (worldPrompt: string, characterPrompt: string, physicalProperties: CharacterSetupProperties) => Promise<string>;
   onTweakPortrait: (worldPrompt: string, characterPrompt: string, physicalProperties: CharacterSetupProperties, portrait: string, instruction: string) => Promise<string>;
   onImport: (file: File) => Promise<void>;
@@ -56,7 +67,11 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
   onCharacterSuggestions: (world: string, previousLabels?: string[]) => Promise<CharacterSuggestion[]>;
   onAssessWorldFit: (world: string, properties: CharacterSetupProperties) => Promise<CharacterWorldFitAssessment>;
 }) {
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [difficulty, setDifficulty] = useState<GameDifficulty>("normal");
+  const [sheet, setSheet] = useState<(CharacterSheetProposal & { adjustments: string[] }) | undefined>();
+  const [sheetDifficulty, setSheetDifficulty] = useState<GameDifficulty>();
+  const [sheetDeriving, setSheetDeriving] = useState(false);
   const [world, setWorld] = useState("");
   const [character, setCharacter] = useState("");
   const [properties, setProperties] = useState<CharacterSetupProperties>({});
@@ -79,6 +94,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
   const autoFitKeys = useRef(new Set<string>());
   const [measurementCanonicals, setMeasurementCanonicals] = useState<MeasurementCanonicals>({ height: undefined, weight: undefined });
   const isWorld = step === 1;
+  const isCharacter = step === 2;
   const kind = isWorld ? "world" : "character";
   const draft = isWorld ? world : character;
   const setDraft = isWorld ? setWorld : setCharacter;
@@ -112,7 +128,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
   const currentSuggestions = suggestions?.world === worldPrompt && hasKey ? suggestions : undefined;
   const busy = locked || assistantBusy || portraitBusy || advanceChecking;
   const actionBusy = busy || checkingFit;
-  const missingRequiredGender = !isWorld && !properties.gender;
+  const missingRequiredGender = step === 2 && !properties.gender;
   const canAdvance = Boolean(isWorld ? worldPrompt : characterPrompt) && !missingRequiredGender;
 
   useEffect(() => {
@@ -177,19 +193,37 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
     }
   }
 
-  async function beginCharacter(assessment?: CharacterWorldFitAssessment | null) {
+  async function deriveSheet(tweakRequest?: string) {
+    if (!hasKey) return;
+    setSheetDeriving(true);
+    try {
+      const proposal = await onDeriveSheet({
+        worldPrompt,
+        characterPrompt,
+        properties: profile,
+        difficulty,
+        ...(tweakRequest && sheet ? { currentSheet: { mechanics: sheet.mechanics, startingInventory: sheet.startingInventory }, tweakRequest } : {}),
+      });
+      setSheet(proposal);
+      setSheetDifficulty(difficulty);
+    } finally {
+      setSheetDeriving(false);
+    }
+  }
+
+  async function finishBegin(assessment?: CharacterWorldFitAssessment | null) {
     const worldFitNote = assessment?.hasConcerns
       ? `${assessment.warning} Possible consequences: ${assessment.consequences}`
       : undefined;
-    await onBegin(worldPrompt, characterPrompt, profile, portrait, worldFitNote);
+    await onBegin(worldPrompt, characterPrompt, profile, portrait, worldFitNote, { difficulty, sheet });
   }
 
   async function advance() {
     if (actionBusy) return;
-    if (isWorld && worldPrompt) {
+    if (step === 1 && worldPrompt) {
       setStep(2);
       void loadSuggestions();
-    } else if (!isWorld && characterPrompt) {
+    } else if (step === 2 && characterPrompt) {
       if (!properties.gender) return;
       if (!hasKey) {
         onSettings();
@@ -199,15 +233,21 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
         setAdvanceChecking(true);
         try {
           const assessment = await runFitCheck(fitKey, worldPrompt, physicalProperties);
-          if (assessment && !assessment.hasConcerns) await beginCharacter(assessment);
+          if (assessment && !assessment.hasConcerns) setStep(3);
         } finally {
           setAdvanceChecking(false);
         }
         return;
       }
-      await beginCharacter(matchedFit.assessment);
+      setStep(3);
+    } else if (step === 3) {
+      setStep(4);
+      if (!sheet || sheetDifficulty !== difficulty) void deriveSheet();
+    } else if (step === 4) {
+      await finishBegin(matchedFit?.assessment);
     }
   }
+
 
   function convertStoredMeasurement(kind: MeasurementKind, value: string, fromSystem: MeasurementSystem, toSystem: MeasurementSystem): string {
     const trimmed = value.trim();
@@ -263,11 +303,40 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onImport, onAss
     }
   }
 
+  if (step === 3 || step === 4) {
+    return (
+      <main className="mx-auto flex w-full max-w-3xl flex-1 items-center px-5 py-8 sm:px-8 lg:py-12">
+        <div className="w-full">
+          <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 4</span></p>
+          <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">{step === 3 ? "Difficulty" : "Character Sheet"}</h1>
+          <p className="mt-4 max-w-2xl leading-relaxed text-stone-300">
+            {step === 3
+              ? "Choose how strictly the world resists you. This shapes the dice, the sheet, and what the narrator allows."
+              : "The adjudicator drafted your sheet from the world and your concept. Reshape it with words; the difficulty decides what is allowed."}
+          </p>
+          <div className="mt-8">
+            {step === 3
+              ? <DifficultyStep value={difficulty} onChange={setDifficulty} disabled={busy} />
+              : <SheetStep proposal={sheetDifficulty === difficulty ? sheet : undefined} explanation={sheetDifficulty === difficulty && sheet ? sheet.explanation : ""}
+                  adjustments={sheetDifficulty === difficulty && sheet ? sheet.adjustments : []} deriving={sheetDeriving} difficulty={difficulty}
+                  onTweak={async (instruction) => { await deriveSheet(instruction); }} />}
+          </div>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-stone-800 pt-4">
+            <button className="button" type="button" disabled={busy || sheetDeriving} onClick={() => setStep(step === 4 ? 3 : 2)}><ArrowLeft size={16} /> Back</button>
+            <button type="button" className="button button-primary ml-auto" disabled={busy || sheetDeriving || (step === 4 && !sheet)} onClick={() => void advance()}>
+              {step === 3 ? "Next" : locked ? "Please wait…" : "Begin Story"} <ArrowRight size={16} />
+            </button>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 items-center px-5 py-8 sm:px-8 lg:py-12">
       <div className="w-full">
         <div className="max-w-3xl">
-          <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 2</span></p>
+          <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 4</span></p>
           <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">{isWorld ? "World Settings" : "Character Setup"}</h1>
           <p id="setup-prompt" className="mt-4 max-w-2xl leading-relaxed text-stone-300">
             {isWorld

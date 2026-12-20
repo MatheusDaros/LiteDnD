@@ -41,7 +41,8 @@ function normalizeAssistantProperties(properties: CharacterSetupProperties, syst
 type MeasurementCanonicals = Record<MeasurementKind, number | undefined>;
 
 function sheetInputKeyFor(worldPrompt: string, characterPrompt: string, properties: Record<string, string | undefined>): string {
-  const clean = (value: string) => value.replace(/\s+/g, " ").trim();
+  // trim line edges and collapse horizontal runs, but keep line structure: indentation/list nesting is meaningful in drafts
+  const clean = (value: string) => value.split("\n").map((line) => line.replace(/[ \t]+/g, " ").trimEnd()).join("\n").trim();
   return JSON.stringify([clean(worldPrompt), clean(characterPrompt), Object.keys(properties).sort().map((key) => [key, clean(properties[key] ?? "")])]);
 }
 

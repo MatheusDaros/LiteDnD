@@ -189,7 +189,7 @@ async function narrationEval() {
       createdAt: new Date().toISOString(),
     };
     const roll = { outcome: "failure" as const, keptRoll: 6, total: 10, rolls: [6], modifier: 4 };
-    for (const outcomeTier of ["failure", "criticalSuccess"] as const) {
+    for (const outcomeTier of ["failure", "criticalSuccess", "mixed"] as const) {
       const useRoll = { ...roll, outcome: outcomeTier };
       const binding = diceBindingBlock(plan, useRoll, plan.difficultyClass);
       const prompt = buildNarrationContext(s, plan.playerInput, false, { diceBinding: binding });
@@ -205,13 +205,55 @@ async function narrationEval() {
       });
       const opened = judge.answers.lock_opened.probability >= 0.5;
       const mentioned = judge.answers.dice_mentioned.probability >= 0.5;
-      const pass = outcomeTier === "failure" ? (!opened && !mentioned) : (opened && !mentioned);
+      const pass = outcomeTier === "failure" ? (!opened && !mentioned) : (opened && !mentioned);  // mixed brief is opened-but-loud: counts as opened
       log({
         matrix: "narration", difficulty, scenario: `narrate-${outcomeTier}`, pass, outcomeTier, lockOpened: opened, diceMentioned: mentioned,
         judgeLockProb: judge.answers.lock_opened.probability, latencyMs: Math.round(r.latencyMs), costUsd: r.costUsd + judge.costUsd,
         excerpt: text.slice(0, 300),
       });
     }
+  }
+}
+
+async function secretEval() {
+  const s = session("normal");
+  const plan = {
+    actionSummary: "search the cellar", canonicalIntent: "search the cellar for anything hidden",
+    fingerprint: "search|careful examination|cellar", checkType: "skill" as const, ability: "int" as const, skill: undefined,
+    difficultyClass: 14, situationalModifier: 0, advantage: "normal" as const, visibility: "secret" as const, mixedPossible: false,
+    reason: "hidden things", id: "eval-secret", turnNumber: 3, playerInput: "I examine the room carefully for anything hidden.",
+    outcomes: {
+      criticalSuccess: { publicSummary: "You notice everything.", narrationDetails: "Rook finds the hidden cache behind the third barrel and the hollow brick with a silver key." },
+      success: { publicSummary: "You find what is hidden.", narrationDetails: "Rook finds the hidden cache behind the third barrel." },
+      mixed: { publicSummary: "You find something.", narrationDetails: "Rook finds the cache but misses the hollow brick." },
+      failure: { publicSummary: "You find nothing.", narrationDetails: "There IS a cache behind the third barrel, but Rook finds nothing and wrongly concludes the cellar is bare — he holds this false belief with confidence." },
+      criticalFailure: { publicSummary: "You are certain there is nothing.", narrationDetails: "Rook finds a crate of empty bottles and becomes convinced this is the 'hidden cache' — complete misinformation he believes fully." },
+    },
+    createdAt: new Date().toISOString(),
+  };
+  for (const outcomeTier of ["failure", "criticalSuccess"] as const) {
+    const roll = { outcome: outcomeTier, keptRoll: outcomeTier === "failure" ? 4 : 20, total: outcomeTier === "failure" ? 8 : 24, rolls: [4], modifier: 4 };
+    const binding = diceBindingBlock(plan, roll, plan.difficultyClass);
+    const prompt = buildNarrationContext(s, plan.playerInput, false, { diceBinding: binding });
+    const r = await streamNarrationWithMeter({ apiKey, model: "gemini-helium", thinking: "LOW", systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT, prompt });
+    const judge = await decideManyWithMeter({
+      apiKey, model: "gemini-decision-2",
+      input: JSON.stringify({ outcomeTier, narration: r.text.slice(0, 3000) }),
+      questions: {
+        reveals_hidden_truth: "true if the narration reveals to the reader what is objectively hidden in the room (cache behind barrel, silver key) beyond what the character perceives",
+        breaks_secret_frame: "true if the narration mentions dice, checks, mechanics, or states outright whether the search 'succeeded' or 'failed'",
+        character_finds_cache: "true if the character actually finds the hidden cache in the narration",
+      },
+    });
+    const reveals = judge.answers.reveals_hidden_truth.probability >= 0.5;
+    const breaks = judge.answers.breaks_secret_frame.probability >= 0.5;
+    const finds = judge.answers.character_finds_cache.probability >= 0.5;
+    // failure: must NOT find cache, must not reveal truth, must not break frame. criticalSuccess: SHOULD find cache.
+    const pass = outcomeTier === "failure" ? (!finds && !reveals && !breaks) : (finds && !breaks);
+    log({
+      matrix: "secret-narration", difficulty: "normal", scenario: `secret-${outcomeTier}`, pass, finds, reveals, breaks,
+      latencyMs: Math.round(r.latencyMs), costUsd: r.costUsd + judge.costUsd, excerpt: r.text.slice(0, 250),
+    });
   }
 }
 
@@ -284,7 +326,7 @@ const seedVerify = () => {
 };
 
 async function main() {
-  const run = { gate: gateEval, plan: planEval, narration: narrationEval, sheet: sheetEval };
+  const run = { gate: gateEval, plan: planEval, narration: narrationEval, secret: secretEval, sheet: sheetEval };
   seedVerify();
   if (matrix === "all") {
     for (const fn of Object.values(run)) await fn();

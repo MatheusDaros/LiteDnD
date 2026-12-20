@@ -65,7 +65,7 @@ describe("turn pipeline", () => {
     expect(io.streamNarration.mock.lastCall?.[0].thinkingLevel).toBe("high");
     expect(io.extractLedgerUpdate.mock.lastCall?.[0].thinkingLevel).toBe("low");
     expect(io.streamNarration.mock.lastCall?.[0].prompt).toMatch(
-      /^## PERMANENT NARRATION TWEAKS \(PLAYER DIRECTIVES\)\n\["Slow the pacing\.","Increase the difficulty\."\]/,
+      /^## PERMANENT NARRATION TWEAKS \(PLAYER DIRECTIVES — BINDING\)[\s\S]*?\["Slow the pacing\.","Increase the difficulty\."\]/,
     );
     expect(read().turnCount).toBe(1);
     expect(read().activeMessages).toMatchObject([{ prose: "Fog rolls in.", gmTick: "private" }]);

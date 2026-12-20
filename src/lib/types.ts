@@ -269,6 +269,8 @@ export interface JournalEntry {
   status: JournalStatus;
   supersedes: string[];
   supersededBy?: string;
+  /** How this event shifts each target character's disposition toward the player — classified at extraction time, accumulated deterministically. */
+  socialImpact?: { targetIds: string[]; trust?: number; warmth?: number; respectFear?: number };
   createdAt: string;
 }
 

@@ -78,6 +78,7 @@ export interface JournalEntryPatch {
   tags?: string[];
   aboutEntryIds?: string[];
   supersedes?: string[];
+  socialImpact?: { targetIds?: string[]; trust?: number; warmth?: number; respectFear?: number };
 }
 
 export interface CampaignLedgerPatch {
@@ -784,6 +785,16 @@ export function applyLedgerPatch(
 
     const duplicate = ledger.journal.some((entry) => entry.turnNumber === turnNumber && entry.kind === entryPatch.kind && normalized(entry.text) === normalized(text));
     if (duplicate) continue;
+    // social impact is auxiliary metadata: sanitize rather than reject the memory over it
+    const impact = entryPatch.socialImpact;
+    const impactTargets = uniqueStrings(impact?.targetIds).filter((characterId) => ids.has(characterId));
+    const impactAxes = (["trust", "warmth", "respectFear"] as const).flatMap((axis) => {
+      const value = impact?.[axis];
+      return typeof value === "number" && Number.isFinite(value) && value !== 0 ? [[axis, Math.max(-3, Math.min(3, value))] as const] : [];
+    });
+    const socialImpact = impactTargets.length && impactAxes.length
+      ? { targetIds: impactTargets, ...Object.fromEntries(impactAxes) as { trust?: number; warmth?: number; respectFear?: number } }
+      : undefined;
     ledger.journal.push({
       id,
       turnNumber,
@@ -800,6 +811,7 @@ export function applyLedgerPatch(
       aboutEntryIds,
       status: "active",
       supersedes,
+      ...(socialImpact ? { socialImpact } : {}),
       createdAt,
     });
     for (const oldId of supersedes) {
@@ -920,6 +932,19 @@ function parseHolder(value: unknown, field: string): InventoryHolder | undefined
   if (holder.type === "character" && typeof holder.characterId === "string") return { type: "character", characterId: holder.characterId };
   if (holder.type === "location" && typeof holder.locationId === "string") return { type: "location", locationId: holder.locationId };
   throw new Error(`Invalid ledger update field: ${field}.`);
+}
+
+function parseSocialImpact(value: unknown): { targetIds?: string[]; trust?: number; warmth?: number; respectFear?: number } | undefined {
+  if (value === undefined) return undefined;
+  const record = asRecord(value);
+  const out: { targetIds?: string[]; trust?: number; warmth?: number; respectFear?: number } = {};
+  const targetIds = optionalStringArray(record.targetIds, "socialImpact.targetIds");
+  if (targetIds) out.targetIds = targetIds;
+  for (const axis of ["trust", "warmth", "respectFear"] as const) {
+    const axisValue = record[axis];
+    if (typeof axisValue === "number" && Number.isFinite(axisValue)) out[axis] = axisValue;
+  }
+  return out.targetIds || out.trust !== undefined || out.warmth !== undefined || out.respectFear !== undefined ? out : undefined;
 }
 
 export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
@@ -1043,6 +1068,7 @@ export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
         locationResolution: locationResolution as JournalLocationResolution,
         tags: optionalStringArray(journal.tags, `journal.${index}.tags`),
         aboutEntryIds: optionalStringArray(journal.aboutEntryIds, `journal.${index}.aboutEntryIds`),
+        socialImpact: parseSocialImpact(journal.socialImpact),
         supersedes: optionalStringArray(journal.supersedes, `journal.${index}.supersedes`),
       };
     });

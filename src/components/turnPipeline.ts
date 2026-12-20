@@ -438,7 +438,7 @@ export async function extractDialogueBatch({ read, update, apiKey, models }: Set
       playerInput: `an extended conversation with ${participantNames}`,
       onGenerationCost: costReporter(session.id, update, turnNumber),
     }, { characterFacts: session.characterFacts, ledger: session.ledger }, turnNumber);
-    update((current) => {
+    const written = update((current) => {
       const ledgerUpdate = applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, ledgerPatch, turnNumber);
       if (ledgerUpdate.rejected.length) console.warn("Rejected invalid ledger operations", ledgerUpdate.rejected);
       return {
@@ -448,6 +448,12 @@ export async function extractDialogueBatch({ read, update, apiKey, models }: Set
         ...(current.activeDialogue ? { activeDialogue: { ...current.activeDialogue, exchangesSinceExtraction: 0 } } : {}),
       };
     });
+    // NPCs first surfacing inside a long conversation still earn their identity cards
+    if (written) {
+      for (const character of written.characterFacts) {
+        if (!character.isPlayer) void ensureIdentityCard(session.id, character, session.currentSceneLabel, { apiKey, models, read, update }, turnNumber).catch(() => undefined);
+      }
+    }
     return true;
   } catch (error) {
     // the watermark survives a failed batch — the exchanges stay pending for a retry instead of being silently lost

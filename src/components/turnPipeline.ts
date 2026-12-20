@@ -448,10 +448,12 @@ export async function extractDialogueBatch({ read, update, apiKey, models }: Set
         ...(current.activeDialogue ? { activeDialogue: { ...current.activeDialogue, exchangesSinceExtraction: 0 } } : {}),
       };
     });
-    // NPCs first surfacing inside a long conversation still earn their identity cards
+    // NPCs in the conversation earn their identity cards — absent, unmentioned characters do not
     if (written) {
       for (const character of written.characterFacts) {
-        if (!character.isPlayer) void ensureIdentityCard(session.id, character, session.currentSceneLabel, { apiKey, models, read, update }, turnNumber).catch(() => undefined);
+        if (!character.isPlayer && dialogue.participantIds.includes(character.id)) {
+          void ensureIdentityCard(session.id, character, session.currentSceneLabel, { apiKey, models, read, update }, turnNumber).catch(() => undefined);
+        }
       }
     }
     return true;

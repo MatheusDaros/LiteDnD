@@ -373,8 +373,9 @@ export default function GameView() {
 
   const session = campaigns.sessions.find(({ id }) => id === campaigns.activeId) ?? null;
   const matchCharacters = createCharacterMatcher(session?.characterFacts ?? []);
-  // closing beats are transitions, not turns: vectors and turn editing belong to the last real narration
-  const latestGm = session?.activeMessages.findLast(({ role, closingBeat }) => role === "gm" && !closingBeat);
+  // closing beats and dialogue exchanges are not narration turns: vectors and turn editing
+  // belong to the last real narration — editing it rewinds past everything that followed
+  const latestGm = session?.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
   const gmMode = Boolean(session && gmModeId === session.id);
   const illustrated = session?.activeMessages.some(({ sceneImageId }) => Boolean(sceneImageId));
   const activeStream = stream?.id === session?.id && stream?.previousTurn === session?.turnCount ? stream : null;

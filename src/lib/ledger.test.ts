@@ -1433,6 +1433,36 @@ describe("multi-word state qualifiers", () => {
     expect(entry?.socialImpact?.warmth).toBe(1.5);
   });
 
+
+  it("merges currency stacks whose states are provenance prose, not conditions", () => {
+    // exact real-play failure: two tip awards whose states were flavor sentences
+    const first = apply({ inventory: [
+      { op: "add", name: "Copper Coins", quantity: 4, holder: { type: "player" }, state: "earned as tips from tavern patrons for playing the lute." },
+    ] });
+    const second = apply({ inventory: [
+      { op: "add", name: "Copper Coins", quantity: 6, holder: { type: "player" }, state: "earned as tips from tavern patrons for playing a second tune." },
+    ] }, undefined, first.ledger);
+    const stacks = second.ledger.inventory.filter((item) => item.name.toLowerCase().includes("copper"));
+    expect(stacks).toHaveLength(1);
+    expect(stacks[0]?.quantity).toBe(10);
+  });
+
+  it("keeps real conditions while dropping provenance prose around them", () => {
+    const first = apply({ inventory: [
+      { op: "add", name: "Silver Coins", quantity: 3, holder: { type: "player" }, state: "won at dice, slightly bent and clipped" },
+    ] });
+    const stack = first.ledger.inventory.find((item) => item.name.toLowerCase().includes("silver"));
+    expect(stack?.state).toBe("bent, clipped");
+  });
+
+  it("repairs a first-name-only holder reference to the player", () => {
+    const first = apply({ inventory: [
+      { op: "add", name: "Silver Coins", quantity: 3, holder: { type: "character", characterId: "rook" } },
+    ] });
+    const stack = first.ledger.inventory.find((item) => item.name.toLowerCase().includes("silver"));
+    expect(stack?.holder).toEqual({ type: "player" });
+    expect(first.rejected).toEqual([]);
+  });
   it("keeps social impact targets who experienced the event as actors", () => {
     const present = characters().map((character) => character.id === "mara"
       ? { ...character, presentInScene: true, locationId: "loc_tavern" } : character);

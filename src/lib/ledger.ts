@@ -174,7 +174,10 @@ function canonicalizeCurrency(name: string, state: string | undefined): { name: 
   // state canonicalizes as a sorted condition set for currency only — arbitrary item
   // states are freeform descriptions where commas and word order carry meaning
   if (!base || !CURRENCY_WORDS.test(base)) return { name: trimmed, state };
-  const stateParts = new Set(state ? state.split(",").map((part) => part.trim().toLowerCase()).filter(Boolean) : []);
+  // for currency, canonical state is only the recognized condition vocabulary found in the
+  // text — extraction often writes provenance or description prose into state, and fungible
+  // money must never fragment over flavor. what isn't a physical condition isn't state.
+  const stateParts = new Set(state ? [...state.toLowerCase().matchAll(/\b(cursed|counterfeit|counterfeited|fake|clipped|bent|melted|enchanted|blessed|poisoned|defaced)\b/g)].map((found) => found[1]) : []);
   const finish = (canonicalName: string) => {
     const sorted = [...stateParts].sort();
     return { name: canonicalName, state: sorted.length ? sorted.join(", ") : undefined };
@@ -541,7 +544,10 @@ export function applyLedgerPatch(
   for (const character of characterFacts) {
     const slug = normalized(character.name).replace(/\s+/g, "-");
     const bare = normalized(character.name).replace(/\s+/g, "");
-    for (const key of [slug, bare]) {
+    // models often write a first name where an id belongs — alias it too, with the same
+    // ambiguity poisoning: two characters sharing a first name make the alias unusable
+    const firstName = normalized(character.name).split(/\s+/)[0] ?? "";
+    for (const key of [slug, bare, firstName]) {
       if (!key || ambiguousSlugs.has(key)) continue;
       if (characterIdByNameSlug.has(key) && characterIdByNameSlug.get(key) !== character.id) {
         // once ambiguous, always ambiguous — a third same-named character must not re-claim the alias

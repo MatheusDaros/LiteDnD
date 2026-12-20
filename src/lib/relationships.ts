@@ -31,27 +31,27 @@ const TRUST_TIERS: TierDef[] = [
   { min: -Infinity, key: "hostile", label: "Hostile" },
   { min: -6, key: "wary", label: "Wary" },
   { min: -1.5, key: "neutral", label: "Neutral" },
-  { min: 5, key: "familiar", label: "Familiar" },
-  { min: 12, key: "trusted", label: "Trusted" },
-  { min: 24, key: "confidant", label: "Confidant" },
+  { min: 2, key: "familiar", label: "Familiar" },
+  { min: 6, key: "trusted", label: "Trusted" },
+  { min: 14, key: "confidant", label: "Confidant" },
 ];
 
 const WARMTH_TIERS: TierDef[] = [
   { min: -Infinity, key: "hateful", label: "Hateful" },
   { min: -6, key: "cold", label: "Cold" },
   { min: -1.5, key: "neutral", label: "Neutral" },
-  { min: 5, key: "warm", label: "Warm" },
-  { min: 12, key: "close", label: "Close" },
-  { min: 24, key: "devoted", label: "Devoted" },
+  { min: 2, key: "warm", label: "Warm" },
+  { min: 6, key: "close", label: "Close" },
+  { min: 14, key: "devoted", label: "Devoted" },
 ];
 
 const RESPECT_FEAR_TIERS: TierDef[] = [
   { min: -Infinity, key: "contemptuous", label: "Contemptuous" },
   { min: -6, key: "dismissive", label: "Dismissive" },
   { min: -1.5, key: "neutral", label: "Neutral" },
-  { min: 5, key: "respectful", label: "Respectful" },
-  { min: 12, key: "deferential", label: "Deferential" },
-  { min: 24, key: "fearing", label: "Fearing" },
+  { min: 2, key: "respectful", label: "Respectful" },
+  { min: 6, key: "deferential", label: "Deferential" },
+  { min: 14, key: "fearing", label: "Fearing" },
 ];
 
 function tierFor(score: number, tiers: TierDef[]): AxisTier {

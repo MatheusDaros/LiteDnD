@@ -75,7 +75,7 @@ export function buildEditedTurnSession(
   messageId: string,
   replacement: Pick<ChatMessage, "prose" | "rawText"> & { gmTick?: string; vectors?: string[] },
 ): { session: GameSession; playerInput: string; assetCharacters: CharacterFacts[] } | null {
-  const index = current.activeMessages.findLastIndex(({ role, closingBeat }) => role === "gm" && !closingBeat);
+  const index = current.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
   const latest = current.activeMessages[index];
   if (!latest || latest.id !== messageId) return null;
   const memoryBefore = latest.memoryBefore ?? { characterFacts: current.characterFacts, ledger: current.ledger };
@@ -163,7 +163,7 @@ export async function rewriteEditedTurnMemory({
   if (!current) throw new Error("This campaign is no longer available.");
   const candidate = buildEditedTurnSession(current, messageId, replacement);
   if (!candidate) throw new Error("This is no longer the latest GM turn.");
-  const turnNumber = candidate.session.activeMessages.findLast(({ role, closingBeat }) => role === "gm" && !closingBeat)?.turnNumber;
+  const turnNumber = candidate.session.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue)?.turnNumber;
   const ledgerPatch = await extractLedgerWithRetry({
     apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
     session: candidate.session, latestGmRaw: replacement.rawText, playerInput: candidate.playerInput, assetCharacters: candidate.assetCharacters,
@@ -173,7 +173,7 @@ export async function rewriteEditedTurnMemory({
   const saved = update((latestCurrent) => {
     const rebuilt = buildEditedTurnSession(latestCurrent, messageId, replacement);
     if (!rebuilt) return null;
-    const latest = latestCurrent.activeMessages.findLast(({ role, closingBeat }) => role === "gm" && !closingBeat);
+    const latest = latestCurrent.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
     if (!latest) return null;
     const ledgerUpdate = applyLedgerPatch(
       { characterFacts: rebuilt.session.characterFacts, ledger: rebuilt.session.ledger },

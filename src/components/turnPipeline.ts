@@ -113,6 +113,41 @@ function completeAssetCharacterPatches(patch: CampaignLedgerPatch, assetCharacte
   };
 }
 
+function describeRejections(rejected: readonly LedgerRejection[]): string {
+  return rejected.map((r) => `- ${r.section}[${r.index}]: ${r.reason}`).join("\n");
+}
+
+function patchOperationCount(patch: CampaignLedgerPatch): number {
+  return (patch.locations?.length ?? 0) + (patch.characters?.length ?? 0) + (patch.inventory?.length ?? 0) + (patch.journal?.length ?? 0) + (patch.retractJournalIds?.length ?? 0)
+    + (patch.playerLocationId ? 1 : 0) + (patch.clearPlayerLocation ? 1 : 0);
+}
+
+async function extractLedgerWithRetry(args: Parameters<typeof extractLedgerUpdate>[0], probeState: { characterFacts: CharacterFacts[]; ledger: GameSession["ledger"] }, turnNumber: number): Promise<CampaignLedgerPatch> {
+  const complete = (patch: CampaignLedgerPatch) => completeAssetCharacterPatches(patch, args.assetCharacters ?? []);
+  const probeRejections = (patch: CampaignLedgerPatch): LedgerRejection[] => {
+    try {
+      return applyLedgerPatch(probeState, complete(patch), turnNumber).rejected;
+    } catch {
+      return [];
+    }
+  };
+  // net applied operations: a correction wins only when it preserves at least as much
+  // valid content as the original — an under-complete or empty retry never discards valid work
+  const netApplied = (patch: CampaignLedgerPatch) => patchOperationCount(complete(patch)) - probeRejections(patch).length;
+  const first = await extractLedgerUpdate(args);
+  const firstRejections = probeRejections(first);
+  if (!firstRejections.length) return first;
+  let corrected: CampaignLedgerPatch;
+  try {
+    corrected = await extractLedgerUpdate({ ...args, correctionFeedback: describeRejections(firstRejections) });
+  } catch {
+    return first;
+  }
+  const firstNet = patchOperationCount(complete(first)) - firstRejections.length;
+  const correctedNet = netApplied(corrected);
+  return correctedNet >= firstNet ? corrected : first;
+}
+
 export type TurnEditReplacement = Pick<ChatMessage, "prose" | "rawText"> & { gmTick?: string; vectors?: string[] };
 
 export async function rewriteEditedTurnMemory({
@@ -126,11 +161,11 @@ export async function rewriteEditedTurnMemory({
   const candidate = buildEditedTurnSession(current, messageId, replacement);
   if (!candidate) throw new Error("This is no longer the latest GM turn.");
   const turnNumber = candidate.session.activeMessages.findLast(({ role }) => role === "gm")?.turnNumber;
-  const ledgerPatch = await extractLedgerUpdate({
+  const ledgerPatch = await extractLedgerWithRetry({
     apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
     session: candidate.session, latestGmRaw: replacement.rawText, playerInput: candidate.playerInput, assetCharacters: candidate.assetCharacters,
     onGenerationCost: costReporter(current.id, update, turnNumber),
-  });
+  }, { characterFacts: candidate.session.characterFacts, ledger: candidate.session.ledger }, turnNumber ?? candidate.session.turnCount);
   let rejected: LedgerRejection[] = [];
   const saved = update((latestCurrent) => {
     const rebuilt = buildEditedTurnSession(latestCurrent, messageId, replacement);
@@ -232,10 +267,10 @@ export async function runTurn({
       apiKey, model: models.decisionModel, playerInput: input, previousScene: session.currentSceneLabel,
       latestProse: parsed.prose, isFirstTurn: opening, onGenerationCost,
     }),
-    extractLedgerUpdate({
+    extractLedgerWithRetry({
       apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: narrated, latestGmRaw: raw, playerInput: input,
       onGenerationCost,
-    }).catch(() => {
+    }, { characterFacts: narrated.characterFacts, ledger: narrated.ledger }, turnNumber).catch(() => {
       onFactsError();
       return null;
     }),

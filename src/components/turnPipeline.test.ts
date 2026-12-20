@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
 import { buildEditedTurnSession, cancelDiceCheck, commitDiceRoll, prepareDiceForTurn, rewriteEditedTurnMemory, runTurn, confirmChapter, ensureCharacterPortrait, paintScene, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
-import type { DiceCheckPlan } from "../lib/dice";
+import { normalizePlayerMechanics, type DiceCheckPlan } from "../lib/dice";
 
 const io = vi.hoisted(() => ({
   streamNarration: vi.fn(),
@@ -412,6 +412,32 @@ describe("chapter confirmation", () => {
     expect(read().pendingCompression).toBeNull();
     expect(read().activeMessages).toEqual([]);
     expect(read().turnCount).toBe(1);
+  });
+
+  it("seeds growth notes at the next turn so chapter ranges never overlap", async () => {
+    const { read, update } = fixture();
+    update((session) => ({
+      ...session,
+      difficulty: "normal",
+      playerMechanics: normalizePlayerMechanics({
+        abilityScores: { str: 10, dex: 14, con: 12, int: 13, wis: 11, cha: 12 },
+        proficiencyBonus: 2, skills: [], traits: [], growthLog: [], progress: [], powerSummary: "",
+      }, "normal", "progressed").mechanics,
+    }));
+    await runTurn({ ...settings, session: read(), read, update, input: "I train at the gym", opening: false, onProse: vi.fn(), onFactsError: vi.fn() });
+    update((session) => ({ ...session, pendingCompression: { reason: "Manual", suggestedTitle: "Chapter 1" } }));
+    io.assessChapterGrowth.mockResolvedValue([
+      { kind: "ability", target: "str", rationale: "trained hard", amount: 0.5 },
+      { kind: "ability", target: "str", rationale: "relentless labor", amount: 0.5 },
+    ]);
+    io.compressChapter.mockResolvedValue({ title: "Training", summary: "The courier trained." });
+    await confirmChapter({ ...settings, read, update });
+    const note = read().activeMessages[0];
+    expect(note?.role).toBe("system");
+    expect(note?.turnNumber).toBe(read().turnCount + 1);
+    expect(read().chapters[0]?.turnRange[1]).toBe(read().turnCount);
+    // even if compressed again without further play, ranges cannot overlap
+    expect(note!.turnNumber).toBeGreaterThan(read().chapters[0]!.turnRange[1]);
   });
 });
 

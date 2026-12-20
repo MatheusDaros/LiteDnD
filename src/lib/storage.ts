@@ -170,8 +170,20 @@ function readTombstones(): Record<string, number> {
   }
 }
 
-export function markSessionDeleted(id: string): void {
-  write(keys.deletedSessions, JSON.stringify({ ...readTombstones(), [id]: Date.now() }));
+export function markSessionDeleted(id: string, asOf?: number): void {
+  write(keys.deletedSessions, JSON.stringify({ ...readTombstones(), [id]: asOf ?? Date.now() }));
+}
+
+// Deleting a campaign must defeat even a future-dated record (clock skew, synced timestamps):
+// the tombstone is clamped just past the record's own updatedAt.
+export function retireSession(id: string, updatedAt: string | undefined): void {
+  markSessionDeleted(id, Math.max(Date.now(), (Date.parse(updatedAt ?? "") || 0) + 1));
+}
+
+export function clearSessionDeleted(id: string): void {
+  const tombstones = { ...readTombstones() };
+  delete tombstones[id];
+  write(keys.deletedSessions, JSON.stringify(tombstones));
 }
 
 // Cross-tab safety: another open tab may hold a stale copy of the sessions array. Merging per

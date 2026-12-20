@@ -305,6 +305,7 @@ export async function deriveCharacterSheet(request: ModelRequest & {
   difficulty: GameDifficulty;
   currentSheet?: unknown;
   tweakRequest?: string;
+  progression?: "starting" | "progressed";
 }): Promise<CharacterSheetProposal & { adjustments: string[] }> {
   const budget = powerBudget(request.difficulty);
   const result = await generateJson({ ...request, costKind: "other" }, buildSheetDerivationPrompt({
@@ -333,7 +334,8 @@ export async function deriveCharacterSheet(request: ModelRequest & {
     },
   }, "MEDIUM");
   if (!object(result)) throw new Error("Google AI returned an invalid character sheet.");
-  const { mechanics, adjustments } = normalizePlayerMechanics(result, request.difficulty, request.currentSheet ? "progressed" : "starting");
+  const progression = request.progression ?? (request.currentSheet ? "progressed" : "starting");
+  const { mechanics, adjustments } = normalizePlayerMechanics(result, request.difficulty, progression);
   const rawInventory = Array.isArray(result.startingInventory) ? result.startingInventory : [];
   const seen = new Set<string>();
   const startingInventory: StartingItem[] = [];

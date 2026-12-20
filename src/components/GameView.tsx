@@ -6,7 +6,7 @@ import { createCharacterMatcher } from "@/lib/characterLinks";
 import { parseDialogue } from "@/lib/dialogue";
 import {
   deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
-  deleteAudioAssets, loadUiConfig, markSessionDeleted, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSessions, saveUiConfig,
+  clearSessionDeleted, deleteAudioAssets, loadUiConfig, retireSession, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSessions, saveUiConfig,
 } from "@/lib/storage";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type GameSession, type MusicMood } from "@/lib/types";
 import type { GenerationCostReporter } from "@/lib/generationCosts";
@@ -425,6 +425,27 @@ export default function GameView() {
     setShowMusic(false);
   }
 
+  useEffect(() => {
+    // Cross-tab sync: another tab's writes land in localStorage but not in this tab's memory.
+    // Memory is only ever a mirror of storage (every mutation writes through), so adopting
+    // the stored sessions is always safe and prevents stale snapshots overwriting newer turns.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== "litednd:sessions" && event.key !== "litednd:deleted-sessions") return;
+      if (driveSyncBusyStore.read()) return;
+      try {
+        const sessions = loadSessions();
+        const current = campaignStore.read();
+        if (JSON.stringify(sessions) === JSON.stringify(current.sessions)) return;
+        const activeId = current.activeId && sessions.some(({ id }) => id === current.activeId) ? current.activeId : null;
+        campaignStore.write({ ...current, sessions, activeId });
+      } catch {
+        // malformed external write — ignore
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
   function read(id: string) {
     return campaignStore.read().sessions.find((saved) => saved.id === id) ?? null;
   }
@@ -495,6 +516,7 @@ export default function GameView() {
           delete tombstones[restored.id];
           return { ...current, tombstones };
         });
+        clearSessionDeleted(restored.id);
       } catch {
         showError("The save was imported, but its cloud deletion marker could not be cleared.");
       }
@@ -621,7 +643,7 @@ export default function GameView() {
     if (!target) return;
     setJournal(null);
     try {
-      markSessionDeleted(id);
+      retireSession(id, target.updatedAt);
       replaceSessions(campaignStore.read().sessions.filter((saved) => saved.id !== id));
     } catch {
       showError("The campaign could not be deleted.");
@@ -858,7 +880,11 @@ export default function GameView() {
 
   async function confirmDice() {
     const target = session;
-    if (!target?.pendingDiceCheck || campaignMutationBusy() || !settings.apiKey) return;
+    if (!target?.pendingDiceCheck || campaignMutationBusy()) return;
+    if (!settings.apiKey) {
+      setShowSettings(true);
+      return;
+    }
     operationStore.write("turn");
     setNotice("");
     try {
@@ -969,6 +995,7 @@ export default function GameView() {
     return deriveCharacterSheet({
       apiKey: settings.apiKey, model: settings.models.mechanicsModel,
       thinkingLevel: settings.models.mechanicsThinking,
+      progression: "starting",
       ...input,
     });
   }
@@ -1191,12 +1218,13 @@ export default function GameView() {
           update(session.id)((current) => ({ ...current, difficulty }));
         }}
         onTweakSheet={async (instruction) => {
-          if (!settings.apiKey || !session.playerMechanics) throw new Error("Sheet revision unavailable.");
+          const latest = read(session.id) ?? session;
+          if (!settings.apiKey || !latest.playerMechanics) throw new Error("Sheet revision unavailable.");
           const proposal = await deriveCharacterSheet({
             apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking,
-            worldPrompt: session.worldPrompt, characterPrompt: session.characterPrompt,
-            properties: session.playerProperties ?? {}, difficulty: session.difficulty,
-            currentSheet: { mechanics: session.playerMechanics }, tweakRequest: instruction,
+            worldPrompt: latest.worldPrompt, characterPrompt: latest.characterPrompt,
+            properties: latest.playerProperties ?? {}, difficulty: latest.difficulty,
+            currentSheet: { mechanics: latest.playerMechanics }, tweakRequest: instruction,
             onGenerationCost: generationCostReporter(session.id, session.turnCount),
           });
           const updated = update(session.id)((current) => current.playerMechanics ? {

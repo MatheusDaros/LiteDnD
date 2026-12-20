@@ -40,6 +40,10 @@ function normalizeAssistantProperties(properties: CharacterSetupProperties, syst
 
 type MeasurementCanonicals = Record<MeasurementKind, number | undefined>;
 
+function sheetInputKeyFor(worldPrompt: string, characterPrompt: string, properties: Record<string, string | undefined>): string {
+  return JSON.stringify([worldPrompt, characterPrompt, Object.keys(properties).sort().map((key) => [key, properties[key] ?? ""])]);
+}
+
 export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, onImport, onAssistant, onGeneratePortrait, onTweakPortrait, onCharacterSuggestions, onAssessWorldFit }: {
   hasKey: boolean;
   locked: boolean;
@@ -73,6 +77,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   const [sheetDifficulty, setSheetDifficulty] = useState<GameDifficulty>();
   const [sheetDeriving, setSheetDeriving] = useState(false);
   const [sheetError, setSheetError] = useState("");
+  const [sheetInputKey, setSheetInputKey] = useState("");
   const [world, setWorld] = useState("");
   const [character, setCharacter] = useState("");
   const [properties, setProperties] = useState<CharacterSetupProperties>({});
@@ -207,6 +212,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
       setSheet(proposal);
       setSheetDifficulty(difficulty);
       setSheetError("");
+      setSheetInputKey(sheetInputKeyFor(worldPrompt, characterPrompt, properties));
     } catch {
       if (!tweakRequest) setSheetError("The sheet could not be drafted. Check your key or model, then try again.");
     } finally {
@@ -245,7 +251,8 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
       setStep(3);
     } else if (step === 3) {
       setStep(4);
-      if (!sheet || sheetDifficulty !== difficulty) void deriveSheet();
+      const inputKey = sheetInputKeyFor(worldPrompt, characterPrompt, properties);
+      if (!sheet || sheetDifficulty !== difficulty || sheetInputKey !== inputKey) void deriveSheet();
     } else if (step === 4) {
       await finishBegin(matchedFit?.assessment);
     }

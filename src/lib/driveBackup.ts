@@ -258,7 +258,9 @@ export async function applyDriveBackup(backup: DriveBackup, localSessions: reado
     }
     const backupIds = new Set(sessions.map(({ id }) => id));
     for (const local of localSessions) {
-      if (!backupIds.has(local.id)) markSessionDeleted(local.id);
+      if (backupIds.has(local.id)) continue;
+      const cloudDeletedAt = backup.tombstones[local.id] ? Date.parse(backup.tombstones[local.id]) : Number.NaN;
+      markSessionDeleted(local.id, Number.isFinite(cloudDeletedAt) ? cloudDeletedAt : Date.now());
     }
     saveSessions(sessions);
   } catch (error) {

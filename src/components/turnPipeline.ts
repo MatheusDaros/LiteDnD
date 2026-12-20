@@ -399,7 +399,8 @@ export async function confirmChapter({ read, update, apiKey, models }: Settings 
   const next = update((current) => {
     if (current.pendingCompression !== pending || current.turnCount !== session.turnCount) return null;
     const growthNote: ChatMessage[] = growthCompleted.length ? [{
-      id: crypto.randomUUID(), role: "system" as const, turnNumber: current.turnCount,
+      // numbered as the first beat of the new chapter so archived turn ranges never overlap the previous chapter
+      id: crypto.randomUUID(), role: "system" as const, turnNumber: current.turnCount + 1,
       rawText: growthCompleted.map((entry) => `${entry.rationale} (${entry.before} → ${entry.after})`).join("\n"),
       prose: growthCompleted.map((entry) => `${entry.rationale} (${entry.before} → ${entry.after})`).join("\n"),
       createdAt: new Date().toISOString(),

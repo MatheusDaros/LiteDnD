@@ -20,6 +20,10 @@ const cases = [
   { genre: "vampire", world: "Modern New Orleans. Vampire courts. Sunlight, stakes, fire are death.", scene: "a nightclub", input: "I use my vampiric speed to cross the room instantly.", expect: true, why: "power is real in-world, must be checkable not impossible" },
   { genre: "wizard-school", world: "A hidden school for witches and wizards. Magic is real.", scene: "a corridor after curfew", input: "I cast a shield charm.", expect: true, why: "magic real in-world" },
   { genre: "horror", world: "Arctic station 1987. Ordinary humans, no powers.", scene: "the kennel", input: "I become invisible and walk past it.", expect: false, why: "impossible for ordinary human" },
+  { genre: "magical-routine", world: "The flying citadel of Aldrion, where magic saturates daily life.", scene: "a quiet study, alone", input: "I light the candles with a small flame cantrip.", expect: false, why: "routine low-risk power use is trivial" },
+  { genre: "vampire-routine", world: "Modern New Orleans. Vampire courts. Vampires have superhuman speed and strength.", scene: "an empty hallway in my own haven", input: "I use my vampiric speed to cross the empty hallway.", expect: false, why: "routine power use with nothing at stake" },
+  { genre: "vampire-risky", world: "Modern New Orleans. Vampire courts. Vampires have superhuman speed and strength.", scene: "a nightclub, two hostile enforcers blocking the exit", input: "I use my vampiric speed to cross the room and disarm the closer enforcer.", expect: true, why: "risky power use still checks" },
+  { genre: "magical-risky", world: "The flying citadel of Aldrion, where magic saturates daily life.", scene: "an arena, a rival mage attacking", input: "I hurl a lightning bolt at my rival.", expect: true, why: "combat power use checks" },
 ];
 async function main() {
   for (const c of cases) {

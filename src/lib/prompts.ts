@@ -484,7 +484,7 @@ export function buildSheetDerivationPrompt(input: {
     "- Skills are world-semantic: use labels that fit the world's genre and the character concept (driving in a modern world, riding in a medieval one, arcana only if magic exists in the world). Each skill maps to exactly one ability.",
     "- Traits are short fictional capabilities or backgrounds (the feat slot): no numeric bonuses, just what the character can plausibly do or is. Examples: 'battlefield medic training', 'noble upbringing', 'cybernetic eyes'.",
     "- proficiencyBonus is always 2 for a starting character.",
-    "- startingInventory: gear, money, and possessions the character plausibly begins with. Include a cash/money item with quantity when currency exists in the world. Respect the difficulty's item count cap.",
+    "- startingInventory: gear, money, and possessions the character plausibly begins with. Money must be explicit coin denominations with exact quantities ('Silver Coins' x12) — never a purse, pouch, or abstract 'cash' item, because the ledger tracks coins as fungible stacks. Respect the difficulty's item count cap.",
     "- powerSummary: one sentence summarizing the character's mechanical identity.",
     "- explanation: 1-3 sentences for the player explaining the sheet and any constraints applied.",
     "- The world defines what is possible: no magic skills or enchanted items in a no-magic world, no firearms in a pure medieval world. Translate godlike or impossible claims into the closest legal version the difficulty allows, and say so in the explanation.",

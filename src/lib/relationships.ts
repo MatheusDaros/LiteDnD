@@ -29,8 +29,8 @@ interface TierDef {
 
 const TRUST_TIERS: TierDef[] = [
   { min: -Infinity, key: "hostile", label: "Hostile" },
-  { min: -2, key: "wary", label: "Wary" },
-  { min: 1, key: "neutral", label: "Neutral" },
+  { min: -6, key: "wary", label: "Wary" },
+  { min: -1.5, key: "neutral", label: "Neutral" },
   { min: 5, key: "familiar", label: "Familiar" },
   { min: 12, key: "trusted", label: "Trusted" },
   { min: 24, key: "confidant", label: "Confidant" },
@@ -38,8 +38,8 @@ const TRUST_TIERS: TierDef[] = [
 
 const WARMTH_TIERS: TierDef[] = [
   { min: -Infinity, key: "hateful", label: "Hateful" },
-  { min: -2, key: "cold", label: "Cold" },
-  { min: 1, key: "neutral", label: "Neutral" },
+  { min: -6, key: "cold", label: "Cold" },
+  { min: -1.5, key: "neutral", label: "Neutral" },
   { min: 5, key: "warm", label: "Warm" },
   { min: 12, key: "close", label: "Close" },
   { min: 24, key: "devoted", label: "Devoted" },
@@ -47,8 +47,8 @@ const WARMTH_TIERS: TierDef[] = [
 
 const RESPECT_FEAR_TIERS: TierDef[] = [
   { min: -Infinity, key: "contemptuous", label: "Contemptuous" },
-  { min: -2, key: "dismissive", label: "Dismissive" },
-  { min: 1, key: "neutral", label: "Neutral" },
+  { min: -6, key: "dismissive", label: "Dismissive" },
+  { min: -1.5, key: "neutral", label: "Neutral" },
   { min: 5, key: "respectful", label: "Respectful" },
   { min: 12, key: "deferential", label: "Deferential" },
   { min: 24, key: "fearing", label: "Fearing" },

@@ -348,8 +348,14 @@ export function buildDicePlanningContext(session: GameSession, playerInput: stri
     location: locationLabel(session, character.locationId),
   }));
   const playerInventory = playerInventorySlice(session);
+  const activeDialogueNames = session.activeDialogue?.participantIds
+    .map((id) => session.characterFacts.find((character) => character.id === id)?.name)
+    .filter(Boolean) ?? [];
   return JSON.stringify({
     difficulty: session.difficulty,
+    ...(activeDialogueNames.length ? {
+      activeConversation: `The player is currently in conversation with ${activeDialogueNames.join(" and ")} — pronouns and unnamed dialogue targets refer to them unless the input explicitly says otherwise.`,
+    } : {}),
     world: session.worldPrompt.slice(0, 1800),
     characterSetup: session.characterPrompt.slice(0, 1400),
     playerMechanics: session.playerMechanics,

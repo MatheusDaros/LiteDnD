@@ -17,7 +17,7 @@ function AxisBar({ report, axis, label, color }: {
 }) {
   const tier = report.tiers[axis];
   const score = report.axes[axis];
-  const negative = score < -1;
+  const negative = score < -1.5;
   const drivers = report.drivers[axis];
   return (
     <div className="group/axis relative">

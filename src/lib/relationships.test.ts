@@ -18,7 +18,7 @@ describe("deriveRelationship", () => {
   it("starts neutral with no history", () => {
     const report = deriveRelationship(sessionWith([]), "greta");
     expect(report.axes).toEqual({ trust: 0, warmth: 0, respectFear: 0 });
-    expect(report.tiers.trust.key).toBe("wary");
+    expect(report.tiers.trust.key).toBe("neutral");
   });
 
   it("accumulates trust from promises and secrets", () => {

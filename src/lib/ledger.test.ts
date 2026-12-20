@@ -1292,6 +1292,7 @@ describe("metal forms are not coin", () => {
     const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
       inventory: [{ op: "add", name: "Gold (Dust)", quantity: 2, holder: { type: "player" } }],
     }, 7, now);
-    expect(second.ledger.inventory.filter((item) => /gold/i.test(item.name))).toHaveLength(2);
+    // dust keeps its own stack rather than being absorbed into coin gold
+    expect(second.ledger.inventory.some((item) => /\(dust\)/i.test(item.name) && item.quantity === 2)).toBe(true);
   });
 });

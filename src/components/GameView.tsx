@@ -128,6 +128,18 @@ function Prose({ text, match, characters, onCharacter }: { text: string } & Char
   </div>)}</div>;
 }
 
+function DialogueProse({ text, match, characters, onCharacter }: { text: string } & CharacterLinks) {
+  // *action beats* render as italics rather than literal asterisks; speech and names still link through Prose
+  const segments = text.split(/(\*[^*\n]+\*)/g).filter(Boolean);
+  return <div className="narrative">
+    {segments.map((segment, index) => {
+      const action = segment.match(/^\*([^*\n]+)\*$/);
+      if (action) return <p key={index} className="italic text-stone-400">{action[1]}</p>;
+      return <Prose key={index} text={segment} match={match} characters={characters} onCharacter={onCharacter} />;
+    })}
+  </div>;
+}
+
 function formatPlaybackTime(seconds = 0): string {
   const whole = Math.max(0, Math.floor(seconds));
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
@@ -1205,7 +1217,7 @@ export default function GameView() {
             {session.activeMessages.map((message) => message.role === "gm"
               ? message.dialogue
                 ? <div key={message.id} className="max-w-2xl rounded-xl border border-emerald-900/40 bg-emerald-950/15 px-4 py-2.5" data-dialogue>
-                    <div className="text-[0.95rem] leading-relaxed whitespace-pre-wrap break-words"><Prose text={message.prose} {...characterLinks} /></div>
+                    <div className="text-[0.95rem] leading-relaxed whitespace-pre-wrap break-words"><DialogueProse text={message.prose} {...characterLinks} /></div>
                     {message.diceCheck && <div className="mt-1.5 flex items-center gap-2 text-xs text-stone-400"><Dices size={12} aria-hidden="true" className="text-amber-300/80" />
                       {message.diceCheck.visibility === "secret"
                         ? <span>A hidden evaluation was made</span>

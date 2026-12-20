@@ -1028,6 +1028,7 @@ export default function GameView() {
     const playerName = playerProperties.name
       || characterPrompt.match(/^\s*(?:name|character name):\s*([^\r\n]+)/im)?.[1].trim().slice(0, 80)
       || characterPrompt.match(/^\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})(?=\s*[,\n\u2014.-])/)?.[1]?.slice(0, 80)
+      || characterPrompt.match(/([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})(?=\s*,\s+(?:a|an|the)\s)/)?.[1]?.slice(0, 80)
       || "Player Character";
     const provisionalTitle = fallbackCampaignTitle(worldPrompt);
     const next: GameSession = {

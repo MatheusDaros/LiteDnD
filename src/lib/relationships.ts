@@ -114,7 +114,9 @@ export function deriveRelationship(session: Pick<GameSession, "ledger">, npcId: 
       seenByAxis[axis].push({ words });
       const weight = value * novelty * access;
       axes[axis] += weight;
-      if (novelty >= 1) {
+      // drivers cite direct interactions only — witness-weak effects are real but reading
+      // them as a relationship's top drivers looks like contamination
+      if (novelty >= 1 && access === 1) {
         driverScores[axis].push({ text: entry.text, weight });
       }
     }

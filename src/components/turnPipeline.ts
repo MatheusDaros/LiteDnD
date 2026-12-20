@@ -362,7 +362,9 @@ export async function runDialogueExchange({
     apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
   }).catch(() => []);
   // volatile scenes: does the world interrupt this exchange?
-  const interrupt = dialogue.volatility === "volatile" && !dice
+  // assessed every exchange, not only in volatile scenes: danger can erupt mid-conversation
+  // in a scene that was calm when the dialogue started — the assessment is near-free
+  const interrupt = !dice
     ? await assessDialogueInterruption({ apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost }).catch(() => false)
     : false;
   let streamed = "";

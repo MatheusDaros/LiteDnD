@@ -1150,6 +1150,49 @@ ${sceneSnippet.slice(0, 800)}`,
   };
 }
 
+export async function assessDialogueInterruption(request: ModelRequest & { session: GameSession; playerInput: string }): Promise<boolean> {
+  const { apiKey, model, session, playerInput } = request;
+  try {
+    const response = await createClient(apiKey).decisions.create({
+      api_version: "v1beta",
+      model,
+      input: JSON.stringify({
+        scene: session.currentSceneLabel.slice(0, 600),
+        recentTranscript: session.activeMessages.slice(-3).map((message) => `${message.role}: ${message.rawText.slice(0, 300)}`),
+        playerInput,
+      }),
+      questions: {
+        interrupt: { type: "noul", instructions: "true if the surrounding scene RIGHT NOW violently or urgently interrupts the conversation — danger arrives, an alarm sounds, a third party intervenes with force, the environment itself shifts. false for anything the conversation can simply continue through: background noise, distant events, minor distractions, ordinary scene activity. When in doubt, false." },
+      },
+    });
+    reportMeasuredCost(request, "turn-decisions", generationUsageFromInteraction(response.usage));
+    return votedYes(response.answers?.interrupt);
+  } catch {
+    return false;
+  }
+}
+
+export async function assessSceneVolatility(request: ModelRequest & { session: GameSession }): Promise<boolean> {
+  const { apiKey, model, session } = request;
+  try {
+    const response = await createClient(apiKey).decisions.create({
+      api_version: "v1beta",
+      model,
+      input: JSON.stringify({
+        scene: session.currentSceneLabel.slice(0, 600),
+        recentTranscript: session.activeMessages.slice(-2).map((message) => `${message.role}: ${message.rawText.slice(0, 300)}`),
+      }),
+      questions: {
+        volatile: { type: "noul", instructions: "true if the immediate scene is fast-moving, dangerous or urgent — combat, pursuit, fire, crisis, a ticking clock — such that a long conversation could be physically interrupted at any moment. false for calm, settled scenes where characters could talk for hours undisturbed: a tavern chat, a walk, a quiet vigil. When in doubt, false." },
+      },
+    });
+    reportMeasuredCost(request, "turn-decisions", generationUsageFromInteraction(response.usage));
+    return votedYes(response.answers?.volatile);
+  } catch {
+    return false;
+  }
+}
+
 export async function directSceneImagePrompt(request: SessionRequest & { latestProse: string }): Promise<ReturnType<typeof parseImageDirectionResponse>> {
   const { apiKey, model, thinkingLevel, session, latestProse } = request;
   const response = await createClient(apiKey).models.generateContent({

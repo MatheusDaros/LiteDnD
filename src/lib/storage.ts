@@ -5,7 +5,7 @@ import { ownedAudioIds } from "./sessionAudio";
 
 const legacyHydrogenModels = new Set(["gemini-4-hydrogen"]);
 const unsupportedPreviewTtsModels = new Set(["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"]);
-const modelKeys = ["narrationModel", "mechanicsModel", "decisionModel", "imageModel", "ttsModel", "sttModel", "musicModel"] as const;
+const modelKeys = ["narrationModel", "mechanicsModel", "dialogueModel", "decisionModel", "imageModel", "ttsModel", "sttModel", "musicModel"] as const;
 const thinkingKeys = ["narrationThinking", "mechanicsThinking"] as const;
 const thinkingPreferences = new Set(["auto", "low", "medium", "high"]);
 
@@ -487,6 +487,11 @@ export function validBundleSession(value: unknown): value is GameSession {
   const characterIds = new Set(validFacts ? characterFacts.map(({ id }) => id) : []);
   return [value.id, value.title, value.createdAt, value.updatedAt, value.worldPrompt, value.characterPrompt,
     value.visualContinuityLedger, value.currentSceneLabel].every(text) &&
+    (value.activeDialogue === undefined || value.activeDialogue === null || (record(value.activeDialogue) &&
+      Array.isArray(value.activeDialogue.participantIds) && value.activeDialogue.participantIds.every((id: unknown) => typeof id === "string") &&
+      typeof value.activeDialogue.startedAtTurn === "number" &&
+      (value.activeDialogue.volatility === "calm" || value.activeDialogue.volatility === "volatile") &&
+      typeof value.activeDialogue.exchangesSinceExtraction === "number")) &&
     (value.playerProperties === undefined || (record(value.playerProperties) &&
       [value.playerProperties.name, value.playerProperties.gender, value.playerProperties.age,
         value.playerProperties.height, value.playerProperties.weight].every(optionalText))) &&

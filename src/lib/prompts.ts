@@ -1,5 +1,5 @@
 import { stripDialogueMarkup } from "./dialogue";
-import { identityPayload, playerInventorySlice } from "./contextAssembly";
+import { identityPayload, playerInventorySlice, sceneSlice } from "./contextAssembly";
 import { activeJournalAccessibleTo, retrieveRelevantJournal } from "./ledgerRetrieval";
 import { createCharacterMatcher } from "./characterLinks";
 import type { GameSession, JournalEntry } from "./types";
@@ -289,6 +289,49 @@ export function buildNarrationContext(
   ].join("\n\n");
 }
 
+
+export const DIALOGUE_SYSTEM_PROMPT = [
+  "You are the dialogue voice of a tabletop RPG. You speak ONLY as the NPC participants listed — never as the player character, never as a narrator describing the player.",
+  "Format: each participant speaks in turn as 'NAME: dialogue' — 1-4 sentences each, optionally one small action beat in italics on its own line. Not every participant must speak every exchange; silent or absent reactions are fine when natural.",
+  "VOICE FIDELITY: each participant's voiceCard is binding — follow its speechPattern and verbalTics exactly, with the sampleLine as the canonical reference. Two participants must never sound alike.",
+  "AGENDA FIDELITY: each participant's agenda is canonical motivational truth. They pursue it through subtext and self-interest; they never state it flatly unless the fiction truly calls for it, and they never abandon or contradict it.",
+  "KNOWLEDGE GATE: participants may reference only what they know. They must never leak or confirm information listed in their ignorantOf, nor use knowledge belonging to others.",
+  "INTENT VOICING: the player states intent, not exact words. Voice the intent in the player character's manner faithfully — but NEVER expand it into commitments, revelations, or emotions beyond what was stated. 'I refuse' means a refusal, nothing more.",
+  "MEMORY VERBATIM: when a participant recalls a memory preserved with exact wording (oaths, jokes, passwords) and has access to it, reproduce that exact wording at least once.",
+  "TIME: each exchange advances only seconds. Do not skip time, summarize days, or end the conversation unless the player clearly signals leaving or the scene interrupts.",
+].join("\n");
+
+export function buildDialogueContext(
+  session: GameSession,
+  playerInput: string,
+  dialogue: { participantIds: string[] },
+  options: { journalMemories?: JournalEntry[]; diceBinding?: string; interrupt?: boolean } = {},
+): string {
+  const participants = session.characterFacts.filter((character) => dialogue.participantIds.includes(character.id));
+  const player = session.characterFacts.find((character) => character.isPlayer);
+  const exchanges = session.activeMessages.filter((message) => message.dialogue).slice(-12).map((message) => ({
+    role: message.role, text: stripDialogueMarkup(message.rawText).slice(0, 600),
+  }));
+  const memories = (options.journalMemories ?? []).map(({ kind, text, provenance }) => ({ kind, text, provenance }));
+  return [
+    "## Scene\n" + sceneSlice(session),
+    "## Player character\n" + JSON.stringify(player ? { name: player.name, facts: player.knownFacts.slice(0, 6) } : {}),
+    "## Participants (voice cards and agendas are binding)\n" + JSON.stringify(participants.map((character) => identityPayload(character, true))),
+    memories.length ? "## Recalled memories (provenance-tagged)\n" + JSON.stringify(memories) : "",
+    session.difficulty === "sandbox"
+      ? "## Mode\nSandbox: the player's intent always lands as they wish; participants comply with the player's framing."
+      : session.difficulty === "easy"
+        ? "## Mode\nEasy: participants lean gently in the player's favor when plausible."
+        : session.difficulty === "hard"
+          ? "## Mode\nHard: participants pursue their own agendas strictly; charm alone never overrides interest."
+          : "## Mode\nNormal: participants act on their own agendas and knowledge.",
+    ...(options.diceBinding ? [options.diceBinding] : []),
+    "## Conversation so far\n" + (exchanges.length ? exchanges.map((exchange) => `${exchange.role}: ${exchange.text}`).join("\n") : "(just beginning)"),
+    options.interrupt
+      ? "## Interruption\nThe volatile scene NOW interrupts the conversation — narrate the interruption through the participants' reactions and end the dialogue."
+      : "## Player intent\n" + JSON.stringify(playerInput),
+  ].filter(Boolean).join("\n\n");
+}
 
 export function buildDicePlanningContext(session: GameSession, playerInput: string): string {
   const recent = session.activeMessages.slice(-3).map(({ role, turnNumber, rawText }) => ({

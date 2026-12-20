@@ -5,6 +5,7 @@ export type ThinkingPreference = "auto" | "low" | "medium" | "high";
 export interface ModelConfig {
   narrationModel: string;
   mechanicsModel: string;
+  dialogueModel: string;
   decisionModel: string;
   imageModel: string;
   ttsModel: string;
@@ -18,6 +19,7 @@ export interface ModelConfig {
 export const DEFAULT_MODEL_CONFIG: Readonly<ModelConfig> = {
   narrationModel: "gemini-helium",
   mechanicsModel: "gemini-helium",
+  dialogueModel: "gemini-3.5-flash-lite",
   decisionModel: "gemini-decision-2",
   imageModel: "gemini-nano-banana-3",
   ttsModel: "gemini-3.8-flash-tts",
@@ -55,7 +57,7 @@ export interface ModelOption {
   note?: string;
 }
 
-type GenerativeModelKey = "narrationModel" | "mechanicsModel" | "decisionModel" | "imageModel" | "ttsModel" | "sttModel" | "musicModel";
+type GenerativeModelKey = "narrationModel" | "mechanicsModel" | "dialogueModel" | "decisionModel" | "imageModel" | "ttsModel" | "sttModel" | "musicModel";
 
 export const MODEL_CATALOG: Readonly<Record<GenerativeModelKey, readonly ModelOption[]>> = {
   narrationModel: [
@@ -69,6 +71,11 @@ export const MODEL_CATALOG: Readonly<Record<GenerativeModelKey, readonly ModelOp
     { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite", note: "Low-cost extraction for simpler turns." },
     { id: "gemini-4-neon", label: "Gemini 4 Neon", note: "More reasoning for tangled continuity." },
     { id: "gemini-4-carbon", label: "Gemini 4 Carbon", note: "Highest-cost continuity reasoning for difficult campaigns." },
+  ],
+  dialogueModel: [
+    { id: DEFAULT_MODEL_CONFIG.dialogueModel, label: "Gemini 3.5 Flash-Lite", recommended: true, note: "Fast, low-cost in-character dialogue; tested voice fidelity with voice cards." },
+    { id: "gemini-helium", label: "Gemini Helium", note: "Sharper multi-NPC voice distinction at higher cost and latency." },
+    { id: "gemini-4-neon", label: "Gemini 4 Neon", note: "Frontier dialogue nuance at much higher cost." },
   ],
   decisionModel: [
     { id: DEFAULT_MODEL_CONFIG.decisionModel, label: "Gemini Decision 2", recommended: true, note: "Zero-output-token checks for scene and chapter changes." },
@@ -111,6 +118,7 @@ export interface ConfigurationPreset {
 const standardPresetModels: PresetModelConfig = {
   narrationModel: DEFAULT_MODEL_CONFIG.narrationModel,
   mechanicsModel: DEFAULT_MODEL_CONFIG.mechanicsModel,
+  dialogueModel: DEFAULT_MODEL_CONFIG.dialogueModel,
   decisionModel: DEFAULT_MODEL_CONFIG.decisionModel,
   imageModel: DEFAULT_MODEL_CONFIG.imageModel,
   ttsModel: DEFAULT_MODEL_CONFIG.ttsModel,
@@ -310,6 +318,8 @@ export interface ChatMessage {
   diceCheck?: DiceCheckTranscript;
   sceneImageId?: string;
   scenePrompt?: string;
+  /** True when this message is a dialogue-mode exchange beat rather than a full narration turn. */
+  dialogue?: boolean;
   /** Canonical memory immediately before this turn's extraction; retained only while this is the latest editable turn. */
   memoryBefore?: TurnMemorySnapshot;
   createdAt: string;
@@ -318,6 +328,17 @@ export interface ChatMessage {
 export interface PendingCompression {
   reason: string;
   suggestedTitle: string;
+}
+
+export interface ActiveDialogue {
+  /** Character ids of NPC participants; never includes the player. */
+  participantIds: string[];
+  /** Turn the dialogue was entered on, for batching extraction on exit. */
+  startedAtTurn: number;
+  /** Scene volatility assessed at entry: volatile scenes may interrupt the conversation. */
+  volatility: "calm" | "volatile";
+  /** Number of exchanges since the last batched extraction. */
+  exchangesSinceExtraction: number;
 }
 
 export interface GmChatMessage {
@@ -395,6 +416,7 @@ export interface GameSession {
   visualContinuityLedger: string;
   currentSceneLabel: string;
   pendingCompression: PendingCompression | null;
+  activeDialogue?: ActiveDialogue;
   turnCount: number;
   recentSceneImageIds: string[];
   gmChat: GmChatMessage[];

@@ -105,6 +105,7 @@ const modelGroups: {
     fields: [
       { key: "narrationModel", label: "Narration", subtitle: "Story & dialogue", icon: Sparkles },
       { key: "mechanicsModel", label: "Mechanics & Memory", subtitle: "Facts & recaps", icon: Cpu },
+      { key: "dialogueModel", label: "Dialogue", subtitle: "In-conversation voices", icon: Cpu },
       { key: "decisionModel", label: "Decisions", subtitle: "Turn & scene cues", icon: GitBranch },
       { key: "imageModel", label: "Scene Images", subtitle: "Visual continuity", icon: ImageIcon },
     ],

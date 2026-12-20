@@ -1,6 +1,8 @@
 import {
   assessDiceGate,
   compressChapter,
+  assessDialogueInterruption,
+  assessSceneVolatility,
   generateIdentityCard,
   directSceneImagePrompt,
   evaluateTurnDecisions,
@@ -17,7 +19,7 @@ import { createCharacterMatcher } from "../lib/characterLinks";
 import { stripDialogueMarkup } from "../lib/dialogue";
 import { applyLedgerPatch, type CampaignLedgerPatch, type LedgerRejection } from "../lib/ledger";
 import { parseGmResponse } from "../lib/parser";
-import { buildNarrationContext, diceBindingBlock, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
+import { buildDialogueContext, buildNarrationContext, diceBindingBlock, DIALOGUE_SYSTEM_PROMPT, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
 import { sessionGenerationCostReporter } from "../lib/generationCostQueue";
 import type { GenerationCostReporter } from "../lib/generationCosts";
 import { ownedImageIds } from "../lib/sessionImages";
@@ -320,6 +322,137 @@ export async function runTurn({
   return sceneChanged && next ? { session: next, message } : null;
 }
 
+
+export async function enterDialogue({
+  read, update, apiKey, models, participantIds,
+}: Settings & SessionAccess & { participantIds: string[] }): Promise<boolean> {
+  const session = read();
+  if (!session || session.activeDialogue || session.pendingDiceCheck) return false;
+  const present = new Set(session.characterFacts.filter((character) => character.presentInScene !== false && !character.isPlayer).map(({ id }) => id));
+  const valid = participantIds.filter((id) => present.has(id));
+  if (!valid.length) return false;
+  // volatility: calm scenes can run for hours, volatile ones can interrupt
+  const volatile = await assessSceneVolatility({
+    apiKey, model: models.decisionModel, session,
+    onGenerationCost: costReporter(session.id, update, session.turnCount),
+  }).catch(() => false);
+  const saved = update((current) => current.activeDialogue || current.pendingDiceCheck ? null : {
+    ...current,
+    // presence in conversation is canonical fact: participants are in the scene while the dialogue lasts
+    characterFacts: current.characterFacts.map((character) =>
+      valid.includes(character.id) && character.presentInScene !== true ? { ...character, presentInScene: true } : character),
+    activeDialogue: { participantIds: valid, startedAtTurn: current.turnCount, volatility: volatile ? "volatile" : "calm", exchangesSinceExtraction: 0 },
+  });
+  return Boolean(saved);
+}
+
+export async function runDialogueExchange({
+  session, input, apiKey, models, read, update, onProse, dice,
+}: Settings & SessionAccess & {
+  session: GameSession;
+  input: string;
+  onProse: (prose: string) => void;
+  dice?: { plan: DiceCheckPlan; roll: DiceRollResult };
+}): Promise<{ interrupted: boolean }> {
+  const dialogue = read()?.activeDialogue;
+  if (!dialogue) throw new Error("No active dialogue.");
+  const turnNumber = session.turnCount + 1;
+  const onGenerationCost = costReporter(session.id, update, turnNumber);
+  const journalMemories = await recallNarrationJournalMemories({
+    apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
+  }).catch(() => []);
+  // volatile scenes: does the world interrupt this exchange?
+  const interrupt = dialogue.volatility === "volatile" && !dice
+    ? await assessDialogueInterruption({ apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost }).catch(() => false)
+    : false;
+  let streamed = "";
+  const raw = await streamNarration({
+    apiKey,
+    model: models.dialogueModel,
+    thinkingLevel: "low",
+    systemInstruction: DIALOGUE_SYSTEM_PROMPT,
+    prompt: buildDialogueContext(session, input, dialogue, {
+      journalMemories,
+      interrupt,
+      ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll, dice.plan.difficultyClass) } : {}),
+    }),
+    onGenerationCost,
+    onChunk: (chunk) => {
+      streamed += chunk;
+      onProse(streamed);
+    },
+  });
+  const text = stripDialogueMarkup(raw).trim() || raw.trim();
+  const playerMessage: ChatMessage = {
+    id: crypto.randomUUID(), role: "player", turnNumber, rawText: input, prose: input, dialogue: true, createdAt: new Date().toISOString(),
+  };
+  const gmMessage: ChatMessage = {
+    id: crypto.randomUUID(), role: "gm", turnNumber, rawText: raw, prose: text, dialogue: true, createdAt: new Date().toISOString(),
+    ...(dice ? { diceCheck: {
+      actionSummary: dice.plan.actionSummary, visibility: dice.plan.visibility,
+      ...(dice.plan.visibility === "public" ? { total: dice.roll.total, difficultyClass: dice.plan.difficultyClass, outcome: dice.roll.outcome, naturalRolls: dice.roll.naturalRolls } : {}),
+    } } : {}),
+  };
+  const next = update((current) => {
+    if (!current.activeDialogue) return null;
+    return {
+      ...current,
+      activeMessages: [...current.activeMessages, playerMessage, gmMessage],
+      turnCount: turnNumber,
+      activeDialogue: { ...current.activeDialogue, exchangesSinceExtraction: current.activeDialogue.exchangesSinceExtraction + 1 },
+    };
+  });
+  if (!next) throw new Error("Dialogue was interrupted.");
+  // long conversations batch-extract every 10 exchanges without leaving dialogue mode
+  if (next.activeDialogue && next.activeDialogue.exchangesSinceExtraction >= 10) {
+    await extractDialogueBatch({ read, update, apiKey, models }).catch(() => {});
+  }
+  return { interrupted: interrupt };
+}
+
+export async function extractDialogueBatch({ read, update, apiKey, models }: Settings & SessionAccess): Promise<void> {
+  const session = read();
+  const dialogue = session?.activeDialogue;
+  if (!session || !dialogue) return;
+  if (!dialogue.exchangesSinceExtraction) return;
+  // only the exchanges since the previous extraction — each exchange appends exactly one player + one gm message
+  const dialogueMessages = session.activeMessages.filter((message) => message.dialogue).slice(-dialogue.exchangesSinceExtraction * 2);
+  if (!dialogueMessages.length) return;
+  const transcript = dialogueMessages.map((message) => `${message.role}: ${stripDialogueMarkup(message.rawText)}`).join("\n");
+  const participantNames = dialogue.participantIds.map((id) => session.characterFacts.find((c) => c.id === id)?.name ?? id).join(", ");
+  const turnNumber = session.turnCount;
+  const ledgerPatch = await extractLedgerWithRetry({
+    apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
+    session, latestGmRaw: `A conversation takes place entirely in the current scene. Present throughout the whole conversation: the player and ${participantNames}. The conversation transcript follows:\n${transcript}`,
+    playerInput: `an extended conversation with ${participantNames}`,
+    onGenerationCost: costReporter(session.id, update, turnNumber),
+  }, { characterFacts: session.characterFacts, ledger: session.ledger }, turnNumber);
+  update((current) => {
+    const ledgerUpdate = applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, ledgerPatch, turnNumber);
+    if (ledgerUpdate.rejected.length) console.warn("Rejected invalid ledger operations", ledgerUpdate.rejected);
+    return {
+      ...current,
+      characterFacts: ledgerUpdate.characterFacts,
+      ledger: ledgerUpdate.ledger,
+      ...(current.activeDialogue ? { activeDialogue: { ...current.activeDialogue, exchangesSinceExtraction: 0 } } : {}),
+    };
+  });
+}
+
+export async function exitDialogue({ read, update, apiKey, models }: Settings & SessionAccess): Promise<boolean> {
+  const session = read();
+  if (!session?.activeDialogue) return false;
+  await extractDialogueBatch({ read, update, apiKey, models }).catch((error) => {
+    console.warn("Dialogue extraction failed", error);
+  });
+  const saved = update((current) => {
+    if (!current.activeDialogue) return null;
+    const next = { ...current };
+    delete next.activeDialogue;
+    return next;
+  });
+  return Boolean(saved);
+}
 
 export type DicePreparation =
   | { kind: "no-check" }

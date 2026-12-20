@@ -706,3 +706,141 @@ describe("generateMusicTheme", () => {
     expect(sent.input).toContain("A coastal city of old magic");
   });
 });
+
+describe("generation cost metering", () => {
+  it("reports structured generation usage even when the returned JSON cannot be used", async () => {
+    const onGenerationCost = vi.fn();
+    sdk.generateContent.mockResolvedValueOnce({
+      text: "not json",
+      usageMetadata: { promptTokenCount: 1_000, responseTokenCount: 20, thoughtsTokenCount: 10, totalTokenCount: 1_030 },
+    });
+    await expect(askGmChat({
+      apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session, question: "Where is Ari?", onGenerationCost,
+    })).rejects.toThrow("malformed JSON");
+    expect(onGenerationCost).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      kind: "gm-chat",
+      model: "gemini-helium",
+      costBasis: "token-usage",
+      usage: expect.objectContaining({ inputTokens: 1_000, outputTokens: 20, thinkingTokens: 10 }),
+    }));
+    expect(onGenerationCost.mock.calls[0][0].costUsd).toBeCloseTo((1000 * 1.5 + 30 * 7.5) / 1_000_000, 10);
+  });
+
+  it("reports streamed narration usage once after a complete stream", async () => {
+    const onGenerationCost = vi.fn();
+    sdk.generateContentStream.mockResolvedValue((async function* () {
+      yield { text: "A" };
+      yield { text: " door", usageMetadata: { promptTokenCount: 500, responseTokenCount: 8, thoughtsTokenCount: 2, totalTokenCount: 510 } };
+    })());
+    await expect(streamNarration({
+      apiKey, model: DEFAULT_MODEL_CONFIG.narrationModel, systemInstruction: "System", prompt: "Open", onChunk: vi.fn(), onGenerationCost,
+    })).resolves.toBe("A door");
+    expect(onGenerationCost).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      kind: "narration",
+      usage: expect.objectContaining({ inputTokens: 500, outputTokens: 8, thinkingTokens: 2 }),
+    }));
+  });
+
+  it("reports decision gate and ranker usage separately", async () => {
+    const entry = {
+      id: "j_key", turnNumber: 2, kind: "event" as const, text: "The iron key opens the blue door.", provenance: "observed" as const,
+      actorIds: [], witnessIds: ["ari"], informedIds: [], importance: 3, tags: ["iron key", "blue door"],
+      aboutEntryIds: [], status: "active" as const, supersedes: [], createdAt: "",
+    };
+    const recallSession = { ...session, ledger: { ...session.ledger, journal: [entry] } };
+    const onGenerationCost = vi.fn();
+    sdk.decide
+      .mockResolvedValueOnce({ answers: { memory_needed: { type: "noul", noul: 0.9 } }, usage: { total_input_tokens: 1_000, total_output_tokens: 0, total_thought_tokens: 0, total_tokens: 1_000 } })
+      .mockResolvedValueOnce({ answers: { relevant_memories: { type: "choice", probabilities: { j_key: 0.8, none: 0.1 } } }, usage: { total_input_tokens: 2_000, total_output_tokens: 0, total_thought_tokens: 0, total_tokens: 2_000 } });
+    await recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I use the key.", onGenerationCost });
+    expect(onGenerationCost.mock.calls.map(([measurement]) => [measurement.kind, measurement.usage.inputTokens, measurement.costUsd]))
+      .toEqual([["memory-gate", 1_000, 0.0001], ["memory-rank", 2_000, 0.0002]]);
+  });
+
+  it("reports image generation as scene or portrait usage according to the caller", async () => {
+    const usage = {
+      total_input_tokens: 2_000,
+      total_output_tokens: 1_120,
+      total_thought_tokens: 0,
+      total_tokens: 3_120,
+      output_tokens_by_modality: [{ modality: "image", tokens: 1_120 }],
+    };
+    sdk.interact.mockResolvedValue({ output_image: { mime_type: "image/webp", data: "AQ==" }, usage });
+    const sceneCost = vi.fn();
+    await generateSceneImage({ apiKey, model: DEFAULT_MODEL_CONFIG.imageModel, primaryPrompt: "A wide shot.", referenceImages: [], onGenerationCost: sceneCost });
+    expect(sceneCost).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: "scene-image", costBasis: "token-usage" }));
+    expect(sceneCost.mock.calls[0][0].costUsd).toBeCloseTo((2000 * 1.5 + 1120 * 30) / 1_000_000, 10);
+
+    const portraitCost = vi.fn();
+    await reviseReferencePortrait({
+      apiKey, model: DEFAULT_MODEL_CONFIG.imageModel, portrait: "data:image/png;base64,AA==", instruction: "dark red cloak",
+      subject: { visualAnchor: "Ochre coat" }, onGenerationCost: portraitCost,
+    });
+    expect(portraitCost).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: "portrait-image" }));
+  });
+
+  it("reports transcription usage after a successful transcript", async () => {
+    const onGenerationCost = vi.fn();
+    sdk.upload.mockResolvedValueOnce({ uri: "files/audio", name: "files/audio", mimeType: "audio/webm" });
+    sdk.interact.mockResolvedValueOnce({
+      output_text: "I open the door.",
+      usage: { total_input_tokens: 500, total_output_tokens: 8, total_thought_tokens: 0, total_tokens: 508 },
+    });
+    sdk.deleteFile.mockResolvedValueOnce({});
+    await expect(transcribeAudio({
+      apiKey, model: DEFAULT_MODEL_CONFIG.sttModel, audio: new Blob(["sound"], { type: "audio/webm" }), onGenerationCost,
+    })).resolves.toBe("I open the door.");
+    expect(onGenerationCost).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      kind: "transcription",
+      costBasis: "token-usage",
+      usage: expect.objectContaining({ inputTokens: 500, outputTokens: 8 }),
+    }));
+  });
+
+  it("reports usage for rejected media payloads before surfacing the failure", async () => {
+    const usage = { total_input_tokens: 100, total_output_tokens: 20, total_thought_tokens: 0, total_tokens: 120 };
+
+    const transcriptionCost = vi.fn();
+    sdk.upload.mockResolvedValueOnce({ uri: "files/audio", name: "files/audio", mimeType: "audio/webm" });
+    sdk.interact.mockResolvedValueOnce({ usage });
+    sdk.deleteFile.mockResolvedValueOnce({});
+    await expect(transcribeAudio({
+      apiKey, model: DEFAULT_MODEL_CONFIG.sttModel, audio: new Blob(["sound"], { type: "audio/webm" }), onGenerationCost: transcriptionCost,
+    })).rejects.toThrow("no transcript");
+    expect(transcriptionCost).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: "transcription", detail: "rejected payload" }));
+
+    const speechCost = vi.fn();
+    sdk.interact.mockResolvedValueOnce({ usage });
+    await expect(synthesizeSpeech({
+      apiKey, model: DEFAULT_MODEL_CONFIG.ttsModel, segments: [{ speaker: "Narrator", text: "Rain falls.", style: "quiet" }], onGenerationCost: speechCost,
+    })).rejects.toThrow("no speech audio");
+    expect(speechCost).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: "speech-audio", detail: "rejected payload" }));
+
+    const imageCost = vi.fn();
+    sdk.interact.mockResolvedValueOnce({ usage });
+    await expect(generateSceneImage({
+      apiKey, model: DEFAULT_MODEL_CONFIG.imageModel, primaryPrompt: "A wide shot.", referenceImages: [], onGenerationCost: imageCost,
+    })).rejects.toThrow("no inline scene image");
+    expect(imageCost).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: "scene-image", detail: "rejected payload" }));
+
+    const musicCost = vi.fn();
+    sdk.interact.mockResolvedValueOnce({ usage });
+    await expect(generateMusicTheme({
+      apiKey, model: "lyria-4", worldPrompt: session.worldPrompt, mood: "calm", onGenerationCost: musicCost,
+    })).rejects.toThrow("no music audio");
+    expect(musicCost).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      kind: "music-theme", costUsd: 0.10, costBasis: "fixed-rate", detail: "calm theme · rejected payload",
+    }));
+  });
+
+  it("reports successful music generations at the fixed request rate", async () => {
+    const onGenerationCost = vi.fn();
+    sdk.interact.mockResolvedValueOnce({ output_audio: { mime_type: "audio/wav", data: "AA==" } });
+    await expect(generateMusicTheme({
+      apiKey, model: "lyria-4", worldPrompt: session.worldPrompt, mood: "calm", onGenerationCost,
+    })).resolves.toMatchObject({ dataUrl: "data:audio/wav;base64,AA==" });
+    expect(onGenerationCost).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      kind: "music-theme", model: "lyria-4", costUsd: 0.10, costBasis: "fixed-rate", detail: "calm theme",
+    }));
+  });
+});

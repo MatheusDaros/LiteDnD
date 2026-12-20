@@ -70,6 +70,38 @@ describe("turn pipeline", () => {
 
 
 
+  it("appends metered generation costs to the active turn and keeps billable costs when narration fails", async () => {
+    const { read, update } = fixture();
+    const measurement = {
+      kind: "narration" as const,
+      model: "gemini-helium",
+      usage: { inputTokens: 100, outputTokens: 10, thinkingTokens: 0, totalTokens: 110 },
+      costUsd: 0.000225,
+      costBasis: "token-usage" as const,
+    };
+    io.streamNarration.mockImplementationOnce(async ({ onChunk, onGenerationCost }) => {
+      onGenerationCost(measurement);
+      onChunk("Fog rolls in.");
+      return "Fog rolls in.";
+    });
+    await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
+    expect(read().generationCosts).toHaveLength(1);
+    expect(read().generationCosts?.[0]).toMatchObject({
+      kind: "narration", model: "gemini-helium", turnNumber: 1, inputTokens: 100,
+      outputTokens: 10, costUsd: 0.000225, costBasis: "token-usage",
+    });
+
+    io.streamNarration.mockImplementationOnce(async ({ onGenerationCost }) => {
+      onGenerationCost({ ...measurement, detail: "partial stream" });
+      throw new Error("stream interrupted");
+    });
+    await expect(runTurn({ ...settings, session: read(), read, update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError: vi.fn() }))
+      .rejects.toThrow("stream interrupted");
+    expect(read().generationCosts).toHaveLength(2);
+    expect(read().generationCosts?.[1]).toMatchObject({ turnNumber: 2, detail: "partial stream" });
+    expect(read().turnCount).toBe(1);
+  });
+
   it("uses decision-ranked journal memories before non-opening narration but not before an opening", async () => {
     const { read, update } = fixture();
     update((session) => ({ ...session, turnCount: 1, activeMessages: [{ id: "gm", role: "gm", turnNumber: 1, rawText: "A door", prose: "A door", createdAt: "" }] }));

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, BookOpen, ChevronDown, Download, FastForward, ImagePlus, LoaderCircle, MessageSquare, MoreHorizontal, Music, Pause, Pencil, Play, Quote, Rewind, Settings, Volume2, X } from "lucide-react";
+import { ArrowUp, BookOpen, ChevronDown, Download, FastForward, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, Rewind, Settings, Volume2, X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
 import { parseDialogue } from "@/lib/dialogue";
@@ -9,6 +9,8 @@ import {
   deleteAudioAssets, loadUiConfig, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSessions, saveUiConfig,
 } from "@/lib/storage";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type GameSession, type MusicMood } from "@/lib/types";
+import type { GenerationCostReporter } from "@/lib/generationCosts";
+import { flushQueuedGenerationCosts, queuedGenerationCostSessionIds, sessionGenerationCostReporter } from "@/lib/generationCostQueue";
 import { ownedImageIds } from "@/lib/sessionImages";
 import { askGmChat, assessCharacterWorldFit, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
 import { ownedAudioIds } from "@/lib/sessionAudio";
@@ -410,17 +412,28 @@ export default function GameView() {
   }
 
   function update(id: string): SessionUpdate {
-    return (transform) => {
+    return (transform, options) => {
       if (driveSyncBusyStore.read()) return null;
       const current = read(id);
       if (!current) return null;
       const value = transform(current);
       if (!value) return null;
-      const next = { ...value, updatedAt: nextTimestampAfter(current.updatedAt) };
+      const next = options?.touchUpdatedAt === false ? value : { ...value, updatedAt: nextTimestampAfter(current.updatedAt) };
       replaceSessions(campaignStore.read().sessions.map((saved) => saved.id === id ? next : saved));
       return next;
     };
   }
+
+  function generationCostReporter(sessionId: string, turnNumber?: number): GenerationCostReporter {
+    return sessionGenerationCostReporter(sessionId, update(sessionId), turnNumber);
+  }
+
+  useEffect(() => {
+    if (driveSyncing) return;
+    for (const sessionId of queuedGenerationCostSessionIds()) {
+      flushQueuedGenerationCosts(sessionId, update(sessionId), Boolean(read(sessionId)));
+    }
+  });
 
   function showError(message: string) {
     setNotice(message);
@@ -544,6 +557,7 @@ export default function GameView() {
     try {
       const { reply, permanentTweaks } = await askGmChat({
         session: target, question, apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking,
+        onGenerationCost: generationCostReporter(target.id, target.turnCount),
       });
       const saved = update(target.id)((current) => {
         const appliedTweaks = permanentTweaks.filter((tweak) => !current.narrationTweaks.includes(tweak));
@@ -632,6 +646,7 @@ export default function GameView() {
       characterNames: voiceSession.characterFacts.map(({ name }) => name),
       playerName: voiceSession.playerProperties?.name || player?.name,
       playerGender,
+      onGenerationCost: generationCostReporter(voiceSession.id, message.turnNumber),
     });
   }
 
@@ -661,6 +676,7 @@ export default function GameView() {
         try {
           const generated = await generateMusicTheme({
             apiKey: settings.apiKey, model: settings.models.musicModel, worldPrompt: target.worldPrompt, mood,
+            onGenerationCost: generationCostReporter(target.id, target.turnCount),
           });
           assetId = crypto.randomUUID();
           const theme = { id: crypto.randomUUID(), mood, assetId, prompt: generated.prompt, createdAt: new Date().toISOString() };
@@ -853,6 +869,7 @@ export default function GameView() {
       void generateCampaignTitle({
         apiKey: settings.apiKey, model: settings.models.mechanicsModel,
         worldPrompt, characterPrompt,
+        onGenerationCost: generationCostReporter(next.id),
       }).then((title) => {
         update(next.id)((current) => current.title === provisionalTitle ? { ...current, title } : current);
       }).catch(() => {});
@@ -932,7 +949,7 @@ export default function GameView() {
                 onClick={() => setShowMusic((open) => !open)}><Music size={14} aria-hidden="true" /> Music</button>
               <button type="button" className="button aria-pressed:border-amber-400/50! aria-pressed:text-amber-200!" aria-pressed={gmMode}
                 onClick={() => setGmModeId(gmMode ? null : session.id)}><Pencil size={14} aria-hidden="true" /> GM Mode</button>
-              <button type="button" className="button" onClick={() => setShowGmChat(true)}><MessageSquare size={14} aria-hidden="true" /> GM Chat</button>
+              <button type="button" className="button" onClick={() => setShowGmChat(true)}><Info size={14} aria-hidden="true" /> Game Info</button>
             </>}
             {session && <button type="button" className="button" onClick={() => setCompression(true)}
               disabled={blocked || !session.activeMessages.length}>End Chapter</button>}
@@ -1054,7 +1071,7 @@ export default function GameView() {
                       setInput((current) => current.trim() ? current.trimEnd() + " " + text : text);
                       showError("");
                     }}
-                    onError={showError} onMissingKey={() => setShowSettings(true)} />
+                    onError={showError} onMissingKey={() => setShowSettings(true)} onGenerationCost={generationCostReporter(session.id)} />
                   <button type="submit" className="button button-primary shrink-0 rounded-xl!" disabled={blocked || session.turnCount === 0 || !input.trim()}>
                     <ArrowUp size={16} aria-hidden="true" /> Send
                   </button>

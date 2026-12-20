@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { bytesFromBase64, type SpeechAudioChunk } from "@/lib/audio";
 import { scriptNarration, synthesizeSpeech } from "@/lib/geminiClient";
 import { waitForPlaybackPermission } from "@/lib/audioPermission";
+import type { GenerationCostReporter } from "@/lib/generationCosts";
 import type { CharacterGender, ChatMessage, ThinkingPreference } from "@/lib/types";
 
 export type NarrationPlayback = {
@@ -23,6 +24,7 @@ type SpeechRequest = {
   characterNames: string[];
   playerName?: string;
   playerGender?: CharacterGender;
+  onGenerationCost?: GenerationCostReporter;
 };
 
 const cacheLimit = 8;
@@ -183,11 +185,13 @@ export function useNarrationSpeech() {
         const segments = await scriptNarration({
           apiKey: request.apiKey, model: request.mechanicsModel, thinkingLevel: request.mechanicsThinking,
           prose: request.message.prose, characterNames: request.characterNames, playerName: request.playerName,
+          onGenerationCost: request.onGenerationCost,
         });
         if (run.current !== runId) return;
         chunks = await synthesizeSpeech({
           apiKey: request.apiKey, model: request.ttsModel, segments,
           playerName: request.playerName, playerGender: request.playerGender, narratorVoice: request.narratorVoice,
+          onGenerationCost: request.onGenerationCost,
         });
         if (!chunks.length) throw new Error("Google AI returned no speech audio.");
         remember(key, chunks);

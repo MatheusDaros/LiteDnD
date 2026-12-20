@@ -122,8 +122,8 @@ export const CONFIGURATION_PRESETS: readonly ConfigurationPreset[] = [
   {
     id: "cheapest",
     label: "Cheapest",
-    description: "Text-first play at the lowest cost.",
-    details: "Flash narration and reliable memory. Manual portraits, scene art, and voice.",
+    description: "Lowest cost, text-first.",
+    details: "Flash · manual media",
     models: {
       ...standardPresetModels,
       narrationModel: "gemini-3.5-flash-lite",
@@ -137,16 +137,16 @@ export const CONFIGURATION_PRESETS: readonly ConfigurationPreset[] = [
   {
     id: "standard",
     label: "Standard",
-    description: "Balanced quality, continuity, speed, and cost.",
-    details: "Helium story and memory. Automatic portraits and scenes. Voice on demand.",
+    description: "Balanced quality and speed.",
+    details: "Helium · automatic scenes",
     models: standardPresetModels,
     ui: standardPresetUi,
   },
   {
     id: "quality",
     label: "Quality",
-    description: "The richest practical story presentation.",
-    details: "Carbon narration and detailed art. Automatic portraits, scenes, and voice; slower turns.",
+    description: "Richest presentation.",
+    details: "Carbon · Pro art · all automatic",
     models: {
       ...standardPresetModels,
       narrationModel: "gemini-4-carbon",
@@ -299,6 +299,40 @@ export interface MusicTheme {
   createdAt: string;
 }
 
+export type GenerationCostKind =
+  | "narration"
+  | "memory-gate"
+  | "memory-rank"
+  | "turn-decisions"
+  | "ledger-extraction"
+  | "chapter-compression"
+  | "gm-chat"
+  | "speech-script"
+  | "speech-audio"
+  | "image-direction"
+  | "scene-image"
+  | "portrait-image"
+  | "music-theme"
+  | "transcription"
+  | "campaign-title"
+  | "other";
+
+export interface GenerationCostEntry {
+  id: string;
+  kind: GenerationCostKind;
+  model: string;
+  turnNumber?: number;
+  inputTokens: number;
+  outputTokens: number;
+  thinkingTokens: number;
+  totalTokens: number;
+  costUsd?: number;
+  /** token-usage means calculated from API-reported usage; fixed-rate means a published per-request price; unpriced means usage was recorded but no price mapping exists; unmetered means the API returned no usable usage metadata. */
+  costBasis: "token-usage" | "fixed-rate" | "unpriced" | "unmetered";
+  detail?: string;
+  createdAt: string;
+}
+
 export interface GameSession {
   id: string;
   title: string;
@@ -319,5 +353,6 @@ export interface GameSession {
   recentSceneImageIds: string[];
   gmChat: GmChatMessage[];
   narrationTweaks: string[];
+  generationCosts?: GenerationCostEntry[];
   musicThemes?: MusicTheme[];
 }

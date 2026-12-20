@@ -204,3 +204,28 @@ it("preserves both ends of an overlong recent message in narration context", () 
   expect(prompt).toContain("ENDING_DETAIL");
   expect(prompt).toContain("middle of this message truncated");
 });
+
+
+describe("dice gate input", () => {
+  it("includes world description and character capabilities so impossible-in-world actions can be refused", async () => {
+    const { buildDiceGateInput } = await import("./prompts");
+    const s = fixture();
+    s.worldPrompt = "Gritty medieval city. No magic exists — none.";
+    s.playerMechanics = {
+      abilityScores: { str: 10, dex: 12, con: 10, int: 10, wis: 10, cha: 10 },
+      proficiencyBonus: 2, skills: [], traits: [], growthLog: [], progress: [],
+      powerSummary: "a capable but ordinary burglar",
+    };
+    const input = JSON.parse(buildDiceGateInput(s, "I cast a fireball."));
+    expect(input.world).toContain("No magic exists");
+    expect(input.characterCapabilities).toContain("ordinary burglar");
+  });
+
+  it("truncates very long world prompts to bound gate cost", async () => {
+    const { buildDiceGateInput } = await import("./prompts");
+    const s = fixture();
+    s.worldPrompt = "x".repeat(5000);
+    const input = JSON.parse(buildDiceGateInput(s, "I wait."));
+    expect(input.world.length).toBeLessThanOrEqual(1200);
+  });
+});

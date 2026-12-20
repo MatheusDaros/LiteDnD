@@ -20,9 +20,13 @@ describe("generation cost queue", () => {
   beforeEach(() => clearQueuedGenerationCosts());
 
   it("writes immediately when the campaign update succeeds", () => {
-    const update = vi.fn((transform: (current: GameSession) => GameSession | null) => transform(session));
+    const update = vi.fn((transform: (current: GameSession) => GameSession | null, _options?: { touchUpdatedAt?: boolean }) => {
+      void _options;
+      return transform(session);
+    });
     sessionGenerationCostReporter("s", update, 3)(measurement());
     expect(update).toHaveBeenCalledTimes(1);
+    expect(update.mock.calls[0][1]).toEqual({ touchUpdatedAt: false });
     expect(queuedGenerationCostSessionIds()).toEqual([]);
   });
 

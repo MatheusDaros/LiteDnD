@@ -21,7 +21,7 @@ import type { CharacterFacts, ChatMessage, GameSession, ModelConfig, PendingComp
 
 type Settings = { apiKey: string; models: ModelConfig };
 type GenerationToggle = boolean | (() => boolean);
-export type SessionUpdate = (transform: (current: GameSession) => GameSession | null) => GameSession | null;
+export type SessionUpdate = (transform: (current: GameSession) => GameSession | null, options?: { touchUpdatedAt?: boolean }) => GameSession | null;
 type SessionAccess = { read: () => GameSession | null; update: SessionUpdate };
 type Scene = { session: GameSession; message: ChatMessage };
 

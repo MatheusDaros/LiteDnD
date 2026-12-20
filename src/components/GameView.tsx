@@ -412,13 +412,13 @@ export default function GameView() {
   }
 
   function update(id: string): SessionUpdate {
-    return (transform) => {
+    return (transform, options) => {
       if (driveSyncBusyStore.read()) return null;
       const current = read(id);
       if (!current) return null;
       const value = transform(current);
       if (!value) return null;
-      const next = { ...value, updatedAt: nextTimestampAfter(current.updatedAt) };
+      const next = options?.touchUpdatedAt === false ? value : { ...value, updatedAt: nextTimestampAfter(current.updatedAt) };
       replaceSessions(campaignStore.read().sessions.map((saved) => saved.id === id ? next : saved));
       return next;
     };

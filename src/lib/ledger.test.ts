@@ -1422,13 +1422,15 @@ describe("multi-word state qualifiers", () => {
   it("drops social impact targets who could not perceive or learn the event", () => {
     const first = apply({ journal: [{
       id: "j1", kind: "event", text: "Rook secretly slipped a gift into Mara's saddlebag across town",
-      provenance: "observed", importance: 2, locationResolution: "exact", locationId: "loc_market",
+      provenance: "observed", importance: 2, locationResolution: "exact", locationId: "loc_tavern",
       actorIds: ["pc"], witnessIds: ["pc"], informedIds: [],
       socialImpact: { targetIds: ["mara"], warmth: 1.5 },
     }] });
     const entry = first.ledger.journal.find((candidate) => candidate.id === "j1");
-    // Mara neither witnessed nor was informed — her disposition cannot shift from it
-    expect(entry?.socialImpact).toBeUndefined();
+    // Mara neither witnessed nor was informed — she drops out of the targets, but the
+    // axes survive so witnesses of the event still derive their reduced-weight reactions
+    expect(entry?.socialImpact?.targetIds).toEqual([]);
+    expect(entry?.socialImpact?.warmth).toBe(1.5);
   });
 
   it("keeps social impact targets who experienced the event as actors", () => {

@@ -163,7 +163,7 @@ export async function rewriteEditedTurnMemory({
   if (!current) throw new Error("This campaign is no longer available.");
   const candidate = buildEditedTurnSession(current, messageId, replacement);
   if (!candidate) throw new Error("This is no longer the latest GM turn.");
-  const turnNumber = candidate.session.activeMessages.findLast(({ role }) => role === "gm")?.turnNumber;
+  const turnNumber = candidate.session.activeMessages.findLast(({ role, closingBeat }) => role === "gm" && !closingBeat)?.turnNumber;
   const ledgerPatch = await extractLedgerWithRetry({
     apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
     session: candidate.session, latestGmRaw: replacement.rawText, playerInput: candidate.playerInput, assetCharacters: candidate.assetCharacters,
@@ -173,7 +173,7 @@ export async function rewriteEditedTurnMemory({
   const saved = update((latestCurrent) => {
     const rebuilt = buildEditedTurnSession(latestCurrent, messageId, replacement);
     if (!rebuilt) return null;
-    const latest = latestCurrent.activeMessages.findLast(({ role }) => role === "gm");
+    const latest = latestCurrent.activeMessages.findLast(({ role, closingBeat }) => role === "gm" && !closingBeat);
     if (!latest) return null;
     const ledgerUpdate = applyLedgerPatch(
       { characterFacts: rebuilt.session.characterFacts, ledger: rebuilt.session.ledger },

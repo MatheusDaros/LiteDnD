@@ -819,7 +819,9 @@ export function applyLedgerPatch(
       const value = impact?.[axis];
       return typeof value === "number" && Number.isFinite(value) && value !== 0 ? [[axis, Math.max(-3, Math.min(3, value))] as const] : [];
     });
-    const socialImpact = impactTargets.length && impactAxes.length
+    // witnesses legitimately perceived the event even when every named target turns out
+    // unaware — keep the axes so their reduced-weight reactions still derive
+    const socialImpact = impactAxes.length
       ? { targetIds: impactTargets, ...Object.fromEntries(impactAxes) as { trust?: number; warmth?: number; respectFear?: number } }
       : undefined;
     ledger.journal.push({

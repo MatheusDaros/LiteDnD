@@ -156,7 +156,7 @@ function holderValid(holder: InventoryHolder, characterIds: Set<string>, locatio
   return locationIds.has(holder.locationId);
 }
 
-const CURRENCY_WORDS = /^(?:(?:bag|pouch|handful|pile|stack|small|large|few|some|of|and|the|a|an|\d+)\s+)*(?:(?:gold|silver|copper|platinum|electrum|bronze)\s+)?(?:coins?|pieces?|shillings?|crowns?|marks?|penn(?:y|ies)|guilders?|ducats?|bits?|gold|silver|copper)$/i;
+const CURRENCY_WORDS = /^(?:(?:bag|pouch|handful|pile|stack|small|large|few|some|of|and|the|a|an|\d+)\s+)*(?:(?:gold|silver|copper|platinum|electrum|bronze)\s+)?(?:coins?|pieces?|shillings?|crowns?|marks?|penn(?:y|ies)|guilders?|ducats?|bits?|gold|silver|copper|platinum|electrum|bronze)$/i;
 
 /** Money is fungible: provenance belongs in the journal, not in the item name —
  *  "Silver Coins (Loan)" and "Silver Coins" are one stack. Only names that are wholly

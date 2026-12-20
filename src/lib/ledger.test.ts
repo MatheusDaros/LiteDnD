@@ -1243,3 +1243,15 @@ describe("currency canonicalization edge cases", () => {
     expect(stacks).toHaveLength(2);
   });
 });
+
+describe("bare metal denominations", () => {
+  it("merges provenance variants of bare metal currency", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Platinum", quantity: 2, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Platinum (Loan)", quantity: 1, holder: { type: "player" } }],
+    }, 7, now);
+    const stacks = second.ledger.inventory.filter((item) => /platinum/i.test(item.name));
+    expect(stacks).toHaveLength(1);
+    expect(stacks[0].quantity).toBe(3);
+  });
+});

@@ -561,8 +561,11 @@ export function applyLedgerPatch(
     const bare = normalized(character.name).replace(/\s+/g, "");
     // models often write a first name where an id belongs — alias it in the weaker tier
     const firstName = normalized(character.name).split(/\s+/)[0] ?? "";
-    for (const key of [slug, bare]) claimAlias(characterIdByNameSlug, ambiguousSlugs, key, character.id);
-    claimAlias(characterIdByFirstName, ambiguousFirstNames, firstName, character.id);
+    // the space-stripped bare form lives in the weak tier with first names: a bare
+    // concatenation colliding with another character's first name is genuinely ambiguous
+    // ("joann" for Jo Ann vs Joann Smith) and must be rejected, never silently misrouted
+    for (const key of [slug]) claimAlias(characterIdByNameSlug, ambiguousSlugs, key, character.id);
+    for (const key of [bare, firstName]) claimAlias(characterIdByFirstName, ambiguousFirstNames, key, character.id);
   }
   const normalizeHolder = (holder: InventoryHolder): InventoryHolder => {
     if (holder.type !== "character") return holder;

@@ -1504,6 +1504,32 @@ describe("multi-word state qualifiers", () => {
     expect(first.ledger.inventory.filter((item) => item.holder.type === "character")).toHaveLength(0);
     expect(first.rejected.length).toBeGreaterThan(0);
   });
+
+  it("rejects a bare form that collides with another character's first name", () => {
+    const cast = [
+      { id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [], presentInScene: true },
+      { id: "jo-ann", name: "Jo Ann", knownFacts: [], ignorantOf: [], presentInScene: true },
+      { id: "joann-smith", name: "Joann Smith", knownFacts: [], ignorantOf: [], presentInScene: true },
+    ];
+    const first = apply({ inventory: [
+      { op: "add", name: "Copper Coins", quantity: 5, holder: { type: "character", characterId: "joann" } },
+    ] }, cast as never);
+    // genuinely ambiguous — Jo Ann's bare form and Joann Smith's first name — reject, never misroute
+    expect(first.ledger.inventory.filter((item) => item.holder.type === "character")).toHaveLength(0);
+    expect(first.rejected.length).toBeGreaterThan(0);
+  });
+
+  it("still resolves a unique bare form", () => {
+    const cast = [
+      { id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [], presentInScene: true },
+      { id: "jo-ann", name: "Jo Ann", knownFacts: [], ignorantOf: [], presentInScene: true },
+    ];
+    const first = apply({ inventory: [
+      { op: "add", name: "Copper Coins", quantity: 5, holder: { type: "character", characterId: "joann" } },
+    ] }, cast as never);
+    const stack = first.ledger.inventory.find((item) => item.name.toLowerCase().includes("copper"));
+    expect(stack?.holder).toEqual({ type: "character", characterId: "jo-ann" });
+  });
   it("keeps social impact targets who experienced the event as actors", () => {
     const present = characters().map((character) => character.id === "mara"
       ? { ...character, presentInScene: true, locationId: "loc_tavern" } : character);

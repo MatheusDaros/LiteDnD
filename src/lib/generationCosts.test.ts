@@ -7,6 +7,8 @@ import {
   formatGenerationCost,
   generationCostDraft,
   generationCostLogLimit,
+  generationCostTokenCount,
+  generationCostUnknownCount,
   generationUsageFromInteraction,
   generationUsageFromMetadata,
   measuredGenerationCost,
@@ -80,6 +82,16 @@ describe("generation cost entries", () => {
     expect(next.generationCosts).toHaveLength(generationCostLogLimit);
     expect(next.generationCosts?.[0].inputTokens).toBe(5);
     expect(next.generationCosts?.at(-1)?.inputTokens).toBe(generationCostLogLimit + 4);
+  });
+
+  it("counts entries whose cost is unknown instead of treating them as zero", () => {
+    expect(generationCostUnknownCount([{ costUsd: 0.1 }, { costUsd: undefined }, { costUsd: undefined }])).toBe(2);
+  });
+
+  it("uses aggregate token totals when the API omits the input/output breakdown", () => {
+    expect(generationCostTokenCount({ inputTokens: 0, outputTokens: 0, thinkingTokens: 0, totalTokens: 900 })).toBe(900);
+    expect(generationCostTokenCount({ inputTokens: 100, outputTokens: 20, thinkingTokens: 5, totalTokens: 125 })).toBe(125);
+    expect(generationCostTokenCount({ inputTokens: 100, outputTokens: 20, thinkingTokens: 5, totalTokens: 0 })).toBe(125);
   });
 
   it("formats small costs without hiding them behind two-decimal rounding", () => {

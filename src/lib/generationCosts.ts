@@ -196,6 +196,14 @@ export function generationCostTotal(entries: readonly GenerationCostEntry[]): nu
   return entries.reduce((sum, entry) => sum + (entry.costUsd ?? 0), 0);
 }
 
+export function generationCostTokenCount(entry: Pick<GenerationCostEntry, "inputTokens" | "outputTokens" | "thinkingTokens" | "totalTokens">): number {
+  return Math.max(entry.inputTokens + entry.outputTokens + entry.thinkingTokens, entry.totalTokens);
+}
+
+export function generationCostUnknownCount(entries: readonly Pick<GenerationCostEntry, "costUsd">[]): number {
+  return entries.filter((entry) => entry.costUsd === undefined).length;
+}
+
 export function formatGenerationCost(value: number | undefined): string {
   if (value === undefined) return "unpriced";
   if (value === 0) return "$0";

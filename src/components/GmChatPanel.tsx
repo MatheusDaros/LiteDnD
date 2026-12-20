@@ -2,7 +2,7 @@
 
 import { ArrowUp, Coins, MessageSquare, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { formatGenerationCost, formatTokenCount, generationCostTotal, generationCostLogLimit } from "@/lib/generationCosts";
+import { formatGenerationCost, formatTokenCount, generationCostTokenCount, generationCostTotal, generationCostUnknownCount, generationCostLogLimit } from "@/lib/generationCosts";
 import type { GameSession, GenerationCostKind } from "@/lib/types";
 
 
@@ -41,13 +41,16 @@ function timeLabel(value: string): string {
 function GenerationCostLog({ session }: { session: GameSession }) {
   const entries = session.generationCosts ?? [];
   const total = generationCostTotal(entries);
-  const tokens = entries.reduce((sum, entry) => sum + entry.inputTokens + entry.outputTokens + entry.thinkingTokens, 0);
+  const unknownCosts = generationCostUnknownCount(entries);
+  const hasPricedEntries = entries.some((entry) => entry.costUsd !== undefined);
+  const tokens = entries.reduce((sum, entry) => sum + generationCostTokenCount(entry), 0);
   const latest = entries.slice().reverse();
   return <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5" aria-label="Generation cost log">
     <div className="grid grid-cols-3 gap-2">
       <div className="rounded-xl border border-stone-800 bg-stone-950/35 p-3">
         <p className="eyebrow">Logged estimate</p>
-        <p className="mt-1 font-serif text-xl text-amber-100">{formatGenerationCost(total)}</p>
+        <p className="mt-1 font-serif text-xl text-amber-100">{hasPricedEntries || !entries.length ? formatGenerationCost(total) : "Unknown"}</p>
+        {unknownCosts > 0 && <p className="mt-0.5 text-[10px] leading-tight text-stone-500">+{unknownCosts} unknown</p>}
       </div>
       <div className="rounded-xl border border-stone-800 bg-stone-950/35 p-3">
         <p className="eyebrow">Entries</p>
@@ -76,8 +79,10 @@ function GenerationCostLog({ session }: { session: GameSession }) {
         </div>
         <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-stone-500">
           <span>{timeLabel(entry.createdAt)}</span>
-          <span>{formatTokenCount(entry.inputTokens)} in</span>
-          <span>{formatTokenCount(entry.outputTokens + entry.thinkingTokens)} out</span>
+          {entry.inputTokens + entry.outputTokens + entry.thinkingTokens > 0 ? <>
+            <span>{formatTokenCount(entry.inputTokens)} in</span>
+            <span>{formatTokenCount(entry.outputTokens + entry.thinkingTokens)} out</span>
+          </> : entry.totalTokens > 0 ? <span>{formatTokenCount(entry.totalTokens)} total</span> : null}
           <span>{costBasisLabels[entry.costBasis]}</span>
         </div>
       </li>)}

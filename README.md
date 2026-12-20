@@ -14,7 +14,7 @@ Open [localhost:3000/play](http://localhost:3000/play), go to **Settings**, and 
 
 | Role | Default model |
 | --- | --- |
-| Narration | `gemini-3.5-flash-lite` |
+| Narration | `gemini-helium` |
 | Mechanics and chapter compression | `gemini-helium` |
 | Turn decisions | `gemini-decision-2` |
 | Scene images | `gemini-nano-banana-3` |

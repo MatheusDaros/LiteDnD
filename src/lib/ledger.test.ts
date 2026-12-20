@@ -1396,6 +1396,14 @@ describe("multi-word state qualifiers", () => {
     const locket = first.ledger.inventory.find((item) => /locket/i.test(item.name));
     expect(locket?.state).toBe('inscribed "Zora, Ada"');
   });
+  it("repairs name-as-id holders to the real character id", () => {
+    const first = apply({ inventory: [
+      { op: "add", name: "Silver Coins", quantity: 3, holder: { type: "character", characterId: "mara-vale" } },
+    ] });
+    const maraStack = first.ledger.inventory.find((item) => item.holder.type === "character");
+    expect(maraStack?.holder).toEqual({ type: "character", characterId: "mara" });
+    expect(first.rejected).toEqual([]);
+  });
   it("comma-joined conditions inside one note all survive", () => {
     const first = apply({ inventory: [
       { op: "add", name: "Gold Coins (Foreign) (Cursed, Counterfeit)", quantity: 5, holder: { type: "player" } },

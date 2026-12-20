@@ -534,9 +534,27 @@ export function applyLedgerPatch(
 
   const characterIds = () => new Set(characterFacts.map(({ id }) => id));
   const playerId = canonicalPlayer?.id;
-  const normalizeHolder = (holder: InventoryHolder): InventoryHolder => (
-    holder.type === "character" && holder.characterId === playerId ? { type: "player" } : holder
-  );
+  // models sometimes write the character's name where the id belongs ("rowan" for "Rowan");
+  // a unique case-insensitive name match is a high-precision repair, not a guess
+  const characterIdByNameSlug = new Map<string, string>();
+  for (const character of characterFacts) {
+    const slug = normalized(character.name).replace(/\s+/g, "-");
+    const bare = normalized(character.name).replace(/\s+/g, "");
+    for (const key of [slug, bare]) {
+      if (!key) continue;
+      if (characterIdByNameSlug.has(key) && characterIdByNameSlug.get(key) !== character.id) characterIdByNameSlug.delete(key);
+      else characterIdByNameSlug.set(key, character.id);
+    }
+  }
+  const normalizeHolder = (holder: InventoryHolder): InventoryHolder => {
+    if (holder.type !== "character") return holder;
+    if (holder.characterId === playerId) return { type: "player" };
+    if (!characterFacts.some(({ id }) => id === holder.characterId)) {
+      const repaired = characterIdByNameSlug.get(normalized(holder.characterId).replace(/\s+/g, "-")) ?? characterIdByNameSlug.get(normalized(holder.characterId).replace(/\s+/g, ""));
+      if (repaired) return repaired === playerId ? { type: "player" } : { type: "character", characterId: repaired };
+    }
+    return holder;
+  };
   const itemById = (id: string | undefined) => ledger.inventory.find((item) => item.id === clean(id));
 
   for (const [index, operation] of (patch.inventory ?? []).entries()) {

@@ -1027,8 +1027,8 @@ export default function GameView() {
     const referenceImageId = portrait ? crypto.randomUUID() : undefined;
     const playerName = playerProperties.name
       || characterPrompt.match(/^\s*(?:name|character name):\s*([^\r\n]+)/im)?.[1].trim().slice(0, 80)
-      || characterPrompt.match(/^\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})(?=\s*[,\n\u2014.-])/)?.[1]?.slice(0, 80)
-      || characterPrompt.match(/([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})(?=\s*,\s+(?:a|an|the)\s)/)?.[1]?.slice(0, 80)
+      || characterPrompt.match(/^[ \t]*([A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+){0,2})(?=[ \t]*[,\n\u2014.-])/m)?.[1]?.slice(0, 80)
+      || characterPrompt.match(/([A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+){0,2})(?=[ \t]*,[ \t]+(?:a|an|the)[ \t])/)?.[1]?.slice(0, 80)
       || "Player Character";
     const provisionalTitle = fallbackCampaignTitle(worldPrompt);
     const next: GameSession = {
@@ -1045,7 +1045,7 @@ export default function GameView() {
       },
       ...(setup.sheet ? { playerMechanics: setup.sheet.mechanics } : {}),
       characterFacts: [{
-        id: crypto.randomUUID(), name: playerName, isPlayer: true, role: "Player character",
+        id: "pc", name: playerName, isPlayer: true, role: "Player character",
         knownFacts: [], ignorantOf: [], visualAnchor: characterPrompt, referenceImageId,
       }],
       visualContinuityLedger: "", currentSceneLabel: "", pendingCompression: null,

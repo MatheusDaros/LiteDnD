@@ -398,7 +398,7 @@ export async function planDiceCheck(request: SessionRequest & {
   const { session, playerInput } = request;
   const result = await generateJson({ ...request, costKind: "dice-check-plan" }, buildDicePlanningPrompt(session, playerInput, request.gate), {
     type: "object",
-    required: ["actionSummary", "canonicalIntent", "fingerprint", "ability", "difficultyClass", "situationalModifier", "advantage", "reason", "outcomes"],
+    required: ["actionSummary", "canonicalIntent", "fingerprint", "ability", "difficultyClass", "situationalModifier", "advantage", "mixedPossible", "reason", "outcomes"],
     properties: {
       actionSummary: stringSchema,
       canonicalIntent: stringSchema,
@@ -408,6 +408,7 @@ export async function planDiceCheck(request: SessionRequest & {
       difficultyClass: { type: "number" },
       situationalModifier: { type: "number" },
       advantage: { type: "string", enum: ["normal", "advantage", "disadvantage"] },
+      mixedPossible: { type: "boolean" },
       reason: stringSchema,
       outcomes: {
         type: "object",
@@ -452,6 +453,7 @@ export async function planDiceCheck(request: SessionRequest & {
     situationalModifier: Math.max(-2, Math.min(2, situationalRaw)),
     advantage: result.advantage === "advantage" || result.advantage === "disadvantage" ? result.advantage : "normal",
     visibility: request.gate.secret ? "secret" : "public",
+    mixedPossible: result.mixedPossible === true,
     reason: nonblank(result.reason) ? result.reason.trim().slice(0, 240) : "risky action",
     outcomes,
     createdAt: new Date().toISOString(),
@@ -462,6 +464,7 @@ export interface ChapterGrowthAward {
   kind: GrowthEntry["kind"];
   target: string;
   rationale: string;
+  amount: number;
 }
 
 export async function assessChapterGrowth(request: SessionRequest & { chapterText: string }): Promise<ChapterGrowthAward[]> {
@@ -478,6 +481,7 @@ export async function assessChapterGrowth(request: SessionRequest & { chapterTex
             kind: { type: "string", enum: ["ability", "skill", "trait", "proficiency-bonus"] },
             target: stringSchema,
             rationale: stringSchema,
+            amount: { type: "number" },
           },
         },
       },
@@ -487,7 +491,8 @@ export async function assessChapterGrowth(request: SessionRequest & { chapterTex
   return result.awards.flatMap((award): ChapterGrowthAward[] => {
     if (!object(award) || !nonblank(award.target) || !nonblank(award.rationale)) return [];
     if (!["ability", "skill", "trait", "proficiency-bonus"].includes(String(award.kind))) return [];
-    return [{ kind: award.kind as ChapterGrowthAward["kind"], target: award.target.trim(), rationale: award.rationale.trim() }];
+    const amount = typeof award.amount === "number" && Number.isFinite(award.amount) ? Math.max(0.05, Math.min(0.5, award.amount)) : 0.2;
+    return [{ kind: award.kind as ChapterGrowthAward["kind"], target: award.target.trim(), rationale: award.rationale.trim(), amount }];
   }).slice(0, 2);
 }
 

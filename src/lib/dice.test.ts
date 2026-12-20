@@ -27,7 +27,7 @@ function plan(partial: Partial<DiceCheckPlan> = {}): DiceCheckPlan {
     id: "check", turnNumber: 3, playerInput: "I pick the lock", actionSummary: "pick the lock",
     canonicalIntent: "pick the lock with hidden picks", fingerprint: "pick the lock|hidden picks|cell door",
     checkType: "skill", ability: "dex", skill: "lockpicking", difficultyClass: 14, situationalModifier: 0,
-    advantage: "normal", visibility: "public", reason: "risky", outcomes: outcomes(), createdAt: "",
+    advantage: "normal", visibility: "public", mixedPossible: true, reason: "risky", outcomes: outcomes(), createdAt: "",
     ...partial,
   };
 }
@@ -39,6 +39,7 @@ function mechanics(): PlayerMechanics {
     skills: [{ label: "lockpicking", ability: "dex" }],
     traits: [],
     growthLog: [],
+    progress: [],
     powerSummary: "nimble",
   };
 }

@@ -54,6 +54,11 @@ export function DiceCheckDialog({ session, streaming, ui, busy, onConfirm, onCan
 }) {
   const pending = session.pendingDiceCheck;
   const [countdown, setCountdown] = useState<number | null>(null);
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(paused);
+  useEffect(() => {
+    pausedRef.current = paused;
+  }, [paused]);
   const autoFired = useRef<string | undefined>(undefined);
   const plan = pending?.plan;
 
@@ -68,15 +73,22 @@ export function DiceCheckDialog({ session, streaming, ui, busy, onConfirm, onCan
     if (ui.diceConfirmMode !== "countdown") return;
     if (autoFired.current === pending.plan.id) return;
     setCountdown(ui.diceConfirmSeconds);
-    const started = Date.now();
+    setPaused(false);
+    let remainingMs = ui.diceConfirmSeconds * 1000;
+    let sliceStarted = Date.now();
     const timer = window.setInterval(() => {
-      const remaining = ui.diceConfirmSeconds - (Date.now() - started) / 1000;
-      if (remaining <= 0) {
+      if (pausedRef.current) {
+        sliceStarted = Date.now();
+        return;
+      }
+      remainingMs -= Date.now() - sliceStarted;
+      sliceStarted = Date.now();
+      if (remainingMs <= 0) {
         window.clearInterval(timer);
         autoFired.current = pending.plan.id;
         onConfirm();
       } else {
-        setCountdown(remaining);
+        setCountdown(remainingMs / 1000);
       }
     }, 100);
     return () => {
@@ -88,6 +100,7 @@ export function DiceCheckDialog({ session, streaming, ui, busy, onConfirm, onCan
   if (!pending || !plan) return null;
   const mechanics = playerMechanics(session);
   const odds = calculateDiceOdds(plan, mechanics);
+  const visibleTiers = DICE_OUTCOME_TIERS.filter((tier) => tier !== "mixed" || plan.mixedPossible);
   const awaitingConfirmation = pending.status === "awaiting-confirmation";
   const rolling = pending.status === "awaiting-narration" && !streaming;
   const interrupted = pending.status === "awaiting-narration" && !busy && !streaming;
@@ -113,7 +126,7 @@ export function DiceCheckDialog({ session, streaming, ui, busy, onConfirm, onCan
           {plan.advantage !== "normal" ? <p className="text-xs text-amber-200/90">Rolled with {plan.advantage}.</p> : null}
 
           <div className="space-y-1.5" aria-label="Outcome odds">
-            {DICE_OUTCOME_TIERS.map((tier) => (
+            {visibleTiers.map((tier) => (
               <div key={tier} className="flex items-center gap-2 text-xs">
                 <span className="w-24 shrink-0 text-stone-400">{TIER_LABELS[tier]}</span>
                 <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-stone-800">
@@ -127,7 +140,7 @@ export function DiceCheckDialog({ session, streaming, ui, busy, onConfirm, onCan
           <div className="space-y-2 border-t border-stone-800 pt-3">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500">What could happen</h3>
             <ul className="space-y-1.5 text-sm leading-snug text-stone-300">
-              {DICE_OUTCOME_TIERS.map((tier) => (
+              {visibleTiers.map((tier) => (
                 <li key={tier} className="flex gap-2">
                   <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${TIER_COLORS[tier]}`} aria-hidden="true" />
                   <span><span className="text-stone-500">{TIER_LABELS[tier]}:</span> {plan.outcomes[tier].publicSummary}</span>
@@ -138,11 +151,14 @@ export function DiceCheckDialog({ session, streaming, ui, busy, onConfirm, onCan
 
           <div className="flex items-center justify-between gap-3 border-t border-stone-800 pt-4">
             <button type="button" className="button" disabled={busy} onClick={onCancel}>Cancel</button>
+            {countdown !== null ? <button type="button" className="button px-3" onClick={() => setPaused((current) => !current)}>
+              {paused ? "Resume" : "Pause"}
+            </button> : null}
             <button type="button" className="button button-primary" disabled={busy} onClick={onConfirm}>
               <Dices size={16} aria-hidden="true" /> Roll the dice{countdown !== null ? ` (${Math.ceil(countdown)})` : ""}
             </button>
           </div>
-          {countdown !== null ? <p className="text-center text-xs text-stone-500">Rolling automatically in {Math.ceil(countdown)}… cancel to reconsider.</p> : null}
+          {countdown !== null ? <p className="text-center text-xs text-stone-500">{paused ? "Countdown paused — resume when ready." : `Rolling automatically in ${Math.ceil(countdown)}… cancel to reconsider.`}</p> : null}
         </div> : null}
 
         {!awaitingConfirmation ? <div className="space-y-4 py-4 text-center">

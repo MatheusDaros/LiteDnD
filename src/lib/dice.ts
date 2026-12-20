@@ -46,12 +46,20 @@ export interface GrowthEntry {
   createdAt: string;
 }
 
+export interface ProgressAccumulator {
+  kind: "ability" | "skill" | "trait" | "proficiency-bonus";
+  target: string;
+  amount: number;
+  updatedAt: string;
+}
+
 export interface PlayerMechanics {
   abilityScores: Record<AbilityId, number>;
   proficiencyBonus: number;
   skills: SkillProficiency[];
   traits: string[];
   growthLog: GrowthEntry[];
+  progress: ProgressAccumulator[];
   powerSummary: string;
 }
 
@@ -92,6 +100,8 @@ export interface DiceCheckPlan {
   situationalModifier: number;
   advantage: DiceAdvantage;
   visibility: DiceVisibility;
+  /** True only when the action has genuinely separable components that can partially succeed; otherwise the check is binary. */
+  mixedPossible: boolean;
   reason: string;
   outcomes: Record<DiceOutcomeTier, DiceOutcomeBrief>;
   createdAt: string;
@@ -119,6 +129,7 @@ export function emptyPlayerMechanics(): PlayerMechanics {
     skills: [],
     traits: [],
     growthLog: [],
+    progress: [],
     powerSummary: "No exceptional training is established.",
   };
 }
@@ -148,12 +159,27 @@ export function totalCheckModifier(mechanics: PlayerMechanics, plan: Pick<DiceCh
 
 const MIXED_MARGIN = 2;
 
-export function outcomeForRoll(natural: number, total: number, difficultyClass: number): DiceOutcomeTier {
+export function outcomeForRoll(natural: number, total: number, difficultyClass: number, mixedPossible = true): DiceOutcomeTier {
   if (natural === 20) return "criticalSuccess";
   if (natural === 1) return "criticalFailure";
+  if (!mixedPossible) return total >= difficultyClass ? "success" : "failure";
   if (total >= difficultyClass + MIXED_MARGIN + 1) return "success";
   if (total <= difficultyClass - MIXED_MARGIN - 1) return "failure";
   return "mixed";
+}
+
+export function canonicalizeFingerprint(value: string): string {
+  return value.toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/^(the|a|an)\s+/, "")
+    .replace(/\s+(the|a|an)\s+/g, " ")
+    .replace(/\s+/g, " ")
+    .slice(0, 160);
+}
+
+export function checkSeed(plan: Pick<DiceCheckPlan, "fingerprint" | "ability" | "skill">): number {
+  return hashFingerprint(`${canonicalizeFingerprint(plan.fingerprint)}|${plan.ability}|${plan.skill ?? ""}`);
 }
 
 export function hashFingerprint(fingerprint: string): number {
@@ -181,7 +207,7 @@ function d20(random: () => number): number {
 }
 
 export function rollDiceCheck(plan: DiceCheckPlan, mechanics: PlayerMechanics, random?: () => number, committedAt = new Date().toISOString()): DiceRollResult {
-  const seed = hashFingerprint(plan.fingerprint);
+  const seed = checkSeed(plan);
   const generator = random ?? mulberry32(seed);
   const first = d20(generator);
   const second = plan.advantage === "normal" ? undefined : d20(generator);
@@ -194,19 +220,19 @@ export function rollDiceCheck(plan: DiceCheckPlan, mechanics: PlayerMechanics, r
     naturalRolls,
     keptRoll,
     total,
-    outcome: outcomeForRoll(keptRoll, total, plan.difficultyClass),
+    outcome: outcomeForRoll(keptRoll, total, plan.difficultyClass, plan.mixedPossible),
     seed,
     committedAt,
   };
 }
 
-export function calculateDiceOdds(plan: Pick<DiceCheckPlan, "difficultyClass" | "advantage" | "ability" | "skill" | "situationalModifier">, mechanics: PlayerMechanics): Record<DiceOutcomeTier, number> {
+export function calculateDiceOdds(plan: Pick<DiceCheckPlan, "difficultyClass" | "advantage" | "ability" | "skill" | "situationalModifier" | "mixedPossible">, mechanics: PlayerMechanics): Record<DiceOutcomeTier, number> {
   const counts = Object.fromEntries(DICE_OUTCOME_TIERS.map((tier) => [tier, 0])) as Record<DiceOutcomeTier, number>;
   const modifier = totalCheckModifier(mechanics, plan);
   for (const first of Array.from({ length: 20 }, (_, index) => index + 1)) {
     for (const second of Array.from({ length: 20 }, (_, index) => index + 1)) {
       const possibilities = plan.advantage === "normal" ? [first] : [plan.advantage === "advantage" ? Math.max(first, second) : Math.min(first, second)];
-      for (const kept of possibilities) counts[outcomeForRoll(kept, kept + modifier, plan.difficultyClass)] += 1;
+      for (const kept of possibilities) counts[outcomeForRoll(kept, kept + modifier, plan.difficultyClass, plan.mixedPossible)] += 1;
     }
   }
   const divisor = 400;
@@ -304,10 +330,26 @@ export function normalizePlayerMechanics(value: unknown, difficulty: GameDifficu
       && typeof (entry as Record<string, unknown>).after === "string")
     : [];
 
+  const progress = Array.isArray(input.progress)
+    ? input.progress.flatMap((entry): ProgressAccumulator[] => {
+        if (entry === null || typeof entry !== "object" || Array.isArray(entry)) return [];
+        const record = entry as Record<string, unknown>;
+        if (!["ability", "skill", "trait", "proficiency-bonus"].includes(String(record.kind)) || typeof record.target !== "string") return [];
+        if (typeof record.amount !== "number" || !Number.isFinite(record.amount) || record.amount <= 0) return [];
+        return [{ kind: record.kind as ProgressAccumulator["kind"], target: record.target, amount: Math.min(0.99, record.amount), updatedAt: typeof record.updatedAt === "string" ? record.updatedAt : "" }];
+      })
+    : [];
+
   const powerSummary = typeof input.powerSummary === "string" && input.powerSummary.trim()
     ? input.powerSummary.replace(/\s+/g, " ").trim().slice(0, 240)
     : emptyPlayerMechanics().powerSummary;
-  return { mechanics: { abilityScores, proficiencyBonus, skills, traits, growthLog, powerSummary }, adjustments };
+  return { mechanics: { abilityScores, proficiencyBonus, skills, traits, growthLog, progress, powerSummary }, adjustments };
+}
+
+export function progressionRate(difficulty: GameDifficulty): number {
+  if (difficulty === "easy") return 1.5;
+  if (difficulty === "hard") return 0.5;
+  return 1;
 }
 
 export function difficultyUsesDice(difficulty: GameDifficulty): boolean {
@@ -336,6 +378,7 @@ export function validDiceCheckPlan(value: unknown): value is DiceCheckPlan {
   if (!Number.isSafeInteger(plan.situationalModifier) || Math.abs(Number(plan.situationalModifier)) > 3) return false;
   if (!["normal", "advantage", "disadvantage"].includes(String(plan.advantage))) return false;
   if (!["public", "secret"].includes(String(plan.visibility))) return false;
+  if (typeof plan.mixedPossible !== "boolean") return false;
   const outcomes = plan.outcomes;
   if (outcomes === null || typeof outcomes !== "object" || Array.isArray(outcomes)) return false;
   return DICE_OUTCOME_TIERS.every((tier) => {

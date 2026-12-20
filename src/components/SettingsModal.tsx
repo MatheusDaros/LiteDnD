@@ -308,6 +308,31 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
             </div>
           </section>
 
+          <section aria-label="Dice checks" className="border-t border-stone-800 pt-4">
+            <h3 className="font-serif text-xl leading-tight">Dice checks</h3>
+            <p className="mb-3 mt-1 text-xs leading-relaxed text-stone-400">Choose how the confirmation dialog behaves when your action requires a dice check.</p>
+            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
+              <label className="space-y-1 text-sm font-medium text-stone-300">
+                <span className="block">Confirmation</span>
+                <select className="field block w-full min-w-0 px-2.5! py-2! text-sm" value={draftUi.diceConfirmMode}
+                  onChange={(event) => setDraftUi((current) => ({ ...current, diceConfirmMode: event.target.value as typeof current.diceConfirmMode }))}>
+                  <option value="auto">Roll immediately</option>
+                  <option value="wait">Wait for me</option>
+                  <option value="countdown">Countdown, then roll</option>
+                </select>
+              </label>
+              {draftUi.diceConfirmMode === "countdown" && <label className="space-y-1 text-sm font-medium text-stone-300">
+                <span className="block">Seconds</span>
+                <select className="field block w-full min-w-0 px-2.5! py-2! text-sm" value={draftUi.diceConfirmSeconds}
+                  onChange={(event) => setDraftUi((current) => ({ ...current, diceConfirmSeconds: Number(event.target.value) }))}>
+                  <option value={3}>3</option>
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                </select>
+              </label>}
+            </div>
+          </section>
+
           {modelGroups.map(({ title, description, fields }) => (
             <section key={title} aria-label={title} className="border-t border-stone-800 pt-4">
               <h3 className="font-serif text-xl leading-tight">{title}</h3>

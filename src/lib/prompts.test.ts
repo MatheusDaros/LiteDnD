@@ -11,7 +11,7 @@ function journal(partial: Partial<JournalEntry> & Pick<JournalEntry, "id" | "tex
 
 function fixture(): GameSession {
   return {
-    id: "s", title: "Fog", createdAt: "", updatedAt: "", worldPrompt: "Harbor", characterPrompt: "Courier",
+    id: "s", title: "Fog", createdAt: "", updatedAt: "", worldPrompt: "Harbor", characterPrompt: "Courier", difficulty: "normal",
     chapters: [], activeMessages: [], visualContinuityLedger: "", currentSceneLabel: "The blue door", pendingCompression: null,
     turnCount: 20, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
     characterFacts: [

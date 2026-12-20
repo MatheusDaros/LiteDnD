@@ -10,7 +10,7 @@ function entry(partial: Partial<JournalEntry> & Pick<JournalEntry, "id" | "text"
 }
 
 const base: GameSession = {
-  id: "s", title: "Fog", createdAt: "", updatedAt: "", worldPrompt: "", characterPrompt: "",
+  id: "s", title: "Fog", createdAt: "", updatedAt: "", worldPrompt: "", characterPrompt: "", difficulty: "normal",
   chapters: [], activeMessages: [], visualContinuityLedger: "", currentSceneLabel: "", pendingCompression: null,
   turnCount: 30, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
   characterFacts: [

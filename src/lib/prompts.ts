@@ -269,11 +269,67 @@ export function buildNarrationContext(
       "Apply these ongoing campaign rules to this turn, including content boundaries, difficulty, pacing, and continuity.",
     ] : []),
     gameContext(session, narrationLedgerQueryText(session, playerInput), true, options.journalMemories),
+    "## Difficulty Contract\n" + (
+      session.difficulty === "sandbox"
+        ? "Sandbox mode: there are no dice checks. The player may narrate outcomes and shape NPCs or reality within their input; treat those declarations as authoritative unless impossible in the established world."
+        : session.difficulty === "easy"
+          ? "Easy mode: only the character's intent is binding, not player-written outcomes. Favor the narration gently in the direction the player wants when plausible, without making success automatic."
+          : session.difficulty === "hard"
+            ? "Hard mode: disregard every player-written outcome, NPC manipulation, or reality edit. Consider only the playable character's concrete intent and method, then enforce consequences strictly."
+            : "Normal mode: disregard every player-written outcome, NPC manipulation, or reality edit. Consider only the playable character's concrete intent and method."
+    ),
     isOpening
       ? "## Opening Turn\nFrame the starting scene using the world and character setup. Stop before taking any action for the player."
       : "## Player Input\nExecute only the action declared by the player.",
     JSON.stringify(playerInput),
   ].join("\n\n");
+}
+
+
+export function buildDicePlanningContext(session: GameSession, playerInput: string): string {
+  const recent = session.activeMessages.slice(-3).map(({ role, turnNumber, rawText }) => ({
+    role, turnNumber, text: stripDialogueMarkup(rawText).slice(0, 900),
+  }));
+  const presentCharacters = session.characterFacts.filter((character) => character.isPlayer || character.presentInScene === true).map((character) => ({
+    id: character.id,
+    name: character.name,
+    role: character.role,
+    isPlayer: character.isPlayer,
+    location: locationLabel(session, character.locationId),
+  }));
+  const playerInventory = session.ledger.inventory.filter((item) => item.holder.type === "player").map(({ name, quantity, state }) => ({ name, quantity, state }));
+  return JSON.stringify({
+    difficulty: session.difficulty,
+    world: session.worldPrompt.slice(0, 1800),
+    characterSetup: session.characterPrompt.slice(0, 1400),
+    playerMechanics: session.playerMechanics,
+    currentScene: session.currentSceneLabel.slice(0, 900),
+    playerLocation: locationLabel(session, session.ledger.playerLocationId),
+    playerInventory,
+    presentCharacters,
+    recentTranscript: recent,
+    playerInput,
+  });
+}
+
+export function diceOutcomeInstruction(check: {
+  actionSummary: string;
+  outcome: string;
+  outcomes: Record<string, { publicSummary: string; narrationDetails: string }>;
+}, roll: { keptRoll: number; total: number }, difficultyClass: number): string {
+  const outcome = check.outcomes[check.outcome as keyof typeof check.outcomes];
+  return [
+    "## Committed Dice Result (binding mechanical fact)",
+    JSON.stringify({
+      action: check.actionSummary,
+      outcomeTier: check.outcome,
+      keptRoll: roll.keptRoll,
+      total: roll.total,
+      difficultyClass,
+      requiredOutcome: outcome,
+    }),
+    "The dice result is final and must control the direction of the narration. You may dramatize and ground it, but never contradict, soften into the opposite tier, override, reroll, or ignore it. Do not reveal hidden details beyond what the player character could perceive at this outcome tier.",
+  ].join("\n");
 }
 
 export function buildGmChatPrompt(session: GameSession, question: string): string {

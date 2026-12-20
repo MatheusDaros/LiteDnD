@@ -1,3 +1,5 @@
+import type { GameDifficulty, PendingDiceCheck, PlayerMechanics } from "./dice";
+
 export type ThinkingPreference = "auto" | "low" | "medium" | "high";
 
 export interface ModelConfig {
@@ -340,7 +342,10 @@ export interface GameSession {
   updatedAt: string;
   worldPrompt: string;
   characterPrompt: string;
+  difficulty: GameDifficulty;
   playerProperties?: CharacterSetupProperties;
+  playerMechanics?: PlayerMechanics;
+  pendingDiceCheck?: PendingDiceCheck;
   worldFitNote?: string;
   chapters: ChapterSummary[];
   activeMessages: ChatMessage[];

@@ -10,7 +10,7 @@ function session(id: string, updatedAt: string): GameSession {
     createdAt: "2026-12-01T00:00:00.000Z",
     updatedAt,
     worldPrompt: "A coastal city.",
-    characterPrompt: "A courier.",
+    characterPrompt: "A courier.", difficulty: "normal",
     chapters: [],
     activeMessages: [],
     characterFacts: [],

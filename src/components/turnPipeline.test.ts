@@ -23,7 +23,7 @@ vi.mock("../lib/storage", () => io);
 function fixture() {
   let current: GameSession = {
     id: "s", title: "Fog", createdAt: "", updatedAt: "", worldPrompt: "Harbor",
-    characterPrompt: "Courier", chapters: [], activeMessages: [], characterFacts: [], ledger: createEmptyCampaignLedger(),
+    characterPrompt: "Courier", difficulty: "normal", chapters: [], activeMessages: [], characterFacts: [], ledger: createEmptyCampaignLedger(),
     visualContinuityLedger: "", currentSceneLabel: "", pendingCompression: null, turnCount: 0, recentSceneImageIds: [],
     gmChat: [], narrationTweaks: [],
   };

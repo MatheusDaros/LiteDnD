@@ -834,7 +834,7 @@ export default function GameView() {
     const playerName = playerProperties.name || characterPrompt.match(/^\s*(?:name|character name):\s*([^\r\n]+)/im)?.[1].trim().slice(0, 80) || "Player Character";
     const provisionalTitle = fallbackCampaignTitle(worldPrompt);
     const next: GameSession = {
-      id: crypto.randomUUID(), title: provisionalTitle, worldPrompt, characterPrompt,
+      id: crypto.randomUUID(), title: provisionalTitle, worldPrompt, characterPrompt, difficulty: "normal",
       playerProperties: Object.keys(playerProperties).length ? playerProperties : undefined,
       ...(worldFitNote ? { worldFitNote } : {}),
       createdAt: now, updatedAt: now, chapters: [], activeMessages: [], ledger: createEmptyCampaignLedger(),

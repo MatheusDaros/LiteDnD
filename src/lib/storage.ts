@@ -1,3 +1,4 @@
+import { validPendingDiceCheck } from "./dice";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CampaignLedger, type CharacterFacts, type GameSession, type GenerationCostEntry, type InventoryHolder, type ModelConfig, type MusicTheme, type UiConfig } from "./types";
 import { ownedImageIds } from "./sessionImages";
 import { ownedAudioIds } from "./sessionAudio";
@@ -298,6 +299,7 @@ function withGmTools(session: GameSession): GameSession {
     gmChat: session.gmChat ?? [],
     narrationTweaks: session.narrationTweaks ?? [],
     ledger: session.ledger ?? createEmptyCampaignLedger(),
+    difficulty: session.difficulty ?? "normal",
   };
 }
 
@@ -319,7 +321,7 @@ const validMusicThemes = (value: unknown): value is MusicTheme[] =>
 const generationCostKinds = new Set([
   "narration", "memory-gate", "memory-rank", "turn-decisions", "ledger-extraction", "chapter-compression",
   "gm-chat", "speech-script", "speech-audio", "image-direction", "scene-image", "portrait-image", "music-theme",
-  "transcription", "campaign-title", "other",
+  "transcription", "campaign-title", "dice-check-assessment", "dice-check-plan", "dice-outcome-validation", "other",
 ]);
 
 function validGenerationCosts(value: unknown): value is GenerationCostEntry[] {
@@ -414,6 +416,9 @@ export function validBundleSession(value: unknown): value is GameSession {
       [value.playerProperties.name, value.playerProperties.gender, value.playerProperties.age,
         value.playerProperties.height, value.playerProperties.weight].every(optionalText))) &&
     optionalText(value.worldFitNote) &&
+    (value.difficulty === undefined || ["sandbox", "easy", "normal", "hard"].includes(String(value.difficulty))) &&
+    (value.playerMechanics === undefined || record(value.playerMechanics)) &&
+    (value.pendingDiceCheck === undefined || validPendingDiceCheck(value.pendingDiceCheck)) &&
     count(value.turnCount) && strings(value.recentSceneImageIds) &&
     (pendingCompression === null || (record(pendingCompression) && text(pendingCompression.reason) && text(pendingCompression.suggestedTitle))) &&
     records(chapters, (chapter) => [chapter.id, chapter.title, chapter.summary, chapter.compressedAt].every(text) &&

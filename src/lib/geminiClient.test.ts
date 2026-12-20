@@ -48,7 +48,7 @@ const session: GameSession = {
   createdAt: "2026-12-01T00:00:00Z",
   updatedAt: "2026-12-01T00:00:00Z",
   worldPrompt: "A coastal city",
-  characterPrompt: "A courier",
+  characterPrompt: "A courier", difficulty: "normal",
   chapters: [{
     id: "c1", chapterNumber: 1, title: "The debt", summary: "Ari owes three coins.",
     compressedAt: "2026-12-01T00:00:00Z", turnRange: [1, 2],

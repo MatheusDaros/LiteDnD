@@ -1296,3 +1296,17 @@ describe("metal forms are not coin", () => {
     expect(second.ledger.inventory.some((item) => /\(dust\)/i.test(item.name) && item.quantity === 2)).toBe(true);
   });
 });
+
+describe("multi-word provenance notes", () => {
+  it("merges coin stacks whose parenthetical is a provenance phrase", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Gold Coins", quantity: 5, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Gold Coins (Ore Sale)", quantity: 8, holder: { type: "player" } }],
+    }, 7, now);
+    // fixture starts with 5 gold coins; +5 more and +8 ore-sale proceeds pool into one stack of 18
+    expect(second.ledger.inventory.some((item) => /\(ore sale\)/i.test(item.name))).toBe(false);
+    const goldStacks = second.ledger.inventory.filter((item) => /gold/i.test(item.name));
+    expect(goldStacks).toHaveLength(1);
+    expect(goldStacks[0].quantity).toBe(18);
+  });
+});

@@ -158,7 +158,7 @@ function holderValid(holder: InventoryHolder, characterIds: Set<string>, locatio
 
 const CURRENCY_WORDS = /^(?:(?:bag|pouch|handful|pile|stack|small|large|few|some|of|and|the|a|an|\d+)\s+)*(?:(?:gold|silver|copper|platinum|electrum|bronze)\s+)?(?:coins?|pieces?|shillings?|crowns?|marks?|penn(?:y|ies)|guilders?|ducats?|bits?|gold|silver|copper|platinum|electrum|bronze)$/i;
 
-const COIN_STATE_NOTE = /^\((?:cursed|counterfeit|counterfeited|fake|clipped|scrap|bent|melted|enchanted|blessed|poisoned|foreign|defaced|dust|nuggets?|bars?|ingots?|ore|flakes?)\b[^)]*\)$/i;
+const COIN_STATE_NOTE = /^\((?:cursed|counterfeit|counterfeited|fake|clipped|scrap|bent|melted|enchanted|blessed|poisoned|foreign|defaced|dust|nugget|nuggets|bar|bars|ingot|ingots|ore|flake|flakes)\)$/i;
 
 /** Money is fungible: provenance belongs in the journal, not in the item name —
  *  "Silver Coins (Loan)" and "Silver Coins" are one stack. Provenance vocabulary is

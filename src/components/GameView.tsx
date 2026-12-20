@@ -134,7 +134,7 @@ function DialogueProse({ text, match, characters, onCharacter }: { text: string 
   return <div className="narrative">
     {segments.map((segment, index) => {
       const action = segment.match(/^\*([^*\n]+)\*$/);
-      if (action) return <p key={index} className="italic text-stone-400">{action[1]}</p>;
+      if (action) return <p key={index} className="italic text-stone-400"><LinkedText text={action[1]} match={match} characters={characters} onCharacter={onCharacter} /></p>;
       return <Prose key={index} text={segment} match={match} characters={characters} onCharacter={onCharacter} />;
     })}
   </div>;

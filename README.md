@@ -14,12 +14,12 @@ Open [localhost:3000/play](http://localhost:3000/play), go to **Settings**, and 
 
 | Role | Default model |
 | --- | --- |
-| Narration | `gemini-3.5-flash-lite` |
+| Narration | `gemini-helium` |
 | Mechanics and chapter compression | `gemini-helium` |
 | Turn decisions | `gemini-decision-2` |
 | Scene images | `gemini-nano-banana-3` |
 
-The model IDs are editable in **Settings**. To verify a change, run `npm test && npm run typecheck && npm run lint && npm run build`. The live model matrix harness is available with `npm run eval:models -- <phase>`; it writes JSONL results under the ignored `eval-results/` directory and requires `GEMINI_API_KEY`.
+The model IDs are editable in **Settings**, which also offers Cheapest, Standard, and Quality presets for the model and automatic-generation balance. To verify a change, run `npm test && npm run typecheck && npm run lint && npm run build`. The live model matrix harness is available with `npm run eval:models -- <phase>`; it writes JSONL results under the ignored `eval-results/` directory and requires `GEMINI_API_KEY`.
 
 ## Google Drive backup
 

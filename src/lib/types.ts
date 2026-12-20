@@ -14,7 +14,7 @@ export interface ModelConfig {
 }
 
 export const DEFAULT_MODEL_CONFIG: Readonly<ModelConfig> = {
-  narrationModel: "gemini-3.5-flash-lite",
+  narrationModel: "gemini-helium",
   mechanicsModel: "gemini-helium",
   decisionModel: "gemini-decision-2",
   imageModel: "gemini-nano-banana-3",
@@ -51,10 +51,10 @@ type GenerativeModelKey = "narrationModel" | "mechanicsModel" | "decisionModel" 
 
 export const MODEL_CATALOG: Readonly<Record<GenerativeModelKey, readonly ModelOption[]>> = {
   narrationModel: [
-    { id: DEFAULT_MODEL_CONFIG.narrationModel, label: "Gemini 3.5 Flash-Lite", recommended: true, note: "Best tested cost/latency balance; low thinking passed the final continuity benchmark." },
-    { id: "gemini-helium", label: "Gemini Helium", note: "Frontier-quality prose at several times the narration cost." },
-    { id: "gemini-4-neon", label: "Gemini 4 Neon", note: "Frontier prose and reactive world simulation at higher cost." },
-    { id: "gemini-4-carbon", label: "Gemini 4 Carbon", note: "Deep reasoning for complex scenes and long campaigns." },
+    { id: DEFAULT_MODEL_CONFIG.narrationModel, label: "Gemini Helium", recommended: true, note: "Best tested narration quality/latency balance; near-frontier prose without frontier latency." },
+    { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite", note: "Lowest-cost narration with noticeably thinner prose." },
+    { id: "gemini-4-neon", label: "Gemini 4 Neon", note: "Frontier prose and reactive world simulation at about triple the latency." },
+    { id: "gemini-4-carbon", label: "Gemini 4 Carbon", note: "Frontier narration for complex scenes at the highest tested cost." },
   ],
   mechanicsModel: [
     { id: DEFAULT_MODEL_CONFIG.mechanicsModel, label: "Gemini Helium", recommended: true, note: "Fast fact extraction and chapter compression." },
@@ -87,6 +87,74 @@ export const MODEL_CATALOG: Readonly<Record<GenerativeModelKey, readonly ModelOp
     { id: "lyria-3-clip-preview", label: "Lyria 3 Clip Preview", note: "30-second instrumental clips with broader key access." },
   ],
 };
+
+export type PresetModelConfig = Omit<ModelConfig, "narratorVoice">;
+export type PresetUiConfig = Omit<UiConfig, "storyFontScale">;
+
+export interface ConfigurationPreset {
+  id: "cheapest" | "standard" | "quality";
+  label: string;
+  description: string;
+  details: string;
+  models: PresetModelConfig;
+  ui: PresetUiConfig;
+}
+
+const standardPresetModels: PresetModelConfig = {
+  narrationModel: DEFAULT_MODEL_CONFIG.narrationModel,
+  mechanicsModel: DEFAULT_MODEL_CONFIG.mechanicsModel,
+  decisionModel: DEFAULT_MODEL_CONFIG.decisionModel,
+  imageModel: DEFAULT_MODEL_CONFIG.imageModel,
+  ttsModel: DEFAULT_MODEL_CONFIG.ttsModel,
+  sttModel: DEFAULT_MODEL_CONFIG.sttModel,
+  musicModel: DEFAULT_MODEL_CONFIG.musicModel,
+  narrationThinking: DEFAULT_MODEL_CONFIG.narrationThinking,
+  mechanicsThinking: DEFAULT_MODEL_CONFIG.mechanicsThinking,
+};
+
+const standardPresetUi: PresetUiConfig = {
+  autoCharacterPortraits: DEFAULT_UI_CONFIG.autoCharacterPortraits,
+  autoSceneImages: DEFAULT_UI_CONFIG.autoSceneImages,
+  autoNarrationSpeech: DEFAULT_UI_CONFIG.autoNarrationSpeech,
+};
+
+export const CONFIGURATION_PRESETS: readonly ConfigurationPreset[] = [
+  {
+    id: "cheapest",
+    label: "Cheapest",
+    description: "Text-first play at the lowest cost.",
+    details: "Flash narration and reliable memory. Manual portraits, scene art, and voice.",
+    models: {
+      ...standardPresetModels,
+      narrationModel: "gemini-3.5-flash-lite",
+      imageModel: "gemini-3.1-flash-lite-image",
+      ttsModel: "gemini-3.8-flash-lite-tts",
+      sttModel: "gemini-3.5-flash-lite",
+      musicModel: "lyria-3.5",
+    },
+    ui: { autoCharacterPortraits: false, autoSceneImages: false, autoNarrationSpeech: false },
+  },
+  {
+    id: "standard",
+    label: "Standard",
+    description: "Balanced quality, continuity, speed, and cost.",
+    details: "Helium story and memory. Automatic portraits and scenes. Voice on demand.",
+    models: standardPresetModels,
+    ui: standardPresetUi,
+  },
+  {
+    id: "quality",
+    label: "Quality",
+    description: "The richest practical story presentation.",
+    details: "Carbon narration and detailed art. Automatic portraits, scenes, and voice; slower turns.",
+    models: {
+      ...standardPresetModels,
+      narrationModel: "gemini-4-carbon",
+      imageModel: "gemini-3-pro-image",
+    },
+    ui: { autoCharacterPortraits: true, autoSceneImages: true, autoNarrationSpeech: true },
+  },
+];
 
 export const NARRATOR_VOICE_OPTIONS = [
   { id: "Charon", label: "Charon — deep and measured" },

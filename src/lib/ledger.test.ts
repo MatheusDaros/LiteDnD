@@ -1389,6 +1389,13 @@ describe("multi-word state qualifiers", () => {
     expect(compound).toHaveLength(1);
     expect(compound[0].quantity).toBe(8);
   });
+  it("never rewrites freeform state descriptions on non-currency items", () => {
+    const first = apply({ inventory: [
+      { op: "add", name: "Zora's Locket", quantity: 1, holder: { type: "player" }, state: 'inscribed "Zora, Ada"' },
+    ] });
+    const locket = first.ledger.inventory.find((item) => /locket/i.test(item.name));
+    expect(locket?.state).toBe('inscribed "Zora, Ada"');
+  });
   it("comma-joined conditions inside one note all survive", () => {
     const first = apply({ inventory: [
       { op: "add", name: "Gold Coins (Foreign) (Cursed, Counterfeit)", quantity: 5, holder: { type: "player" } },

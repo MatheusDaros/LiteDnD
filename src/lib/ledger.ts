@@ -168,18 +168,19 @@ const COIN_STATE_WEAK = /^\((?:scrap|foreign|dust|nugget|nuggets|bar|bars|ingot|
  *  the same money, "Bronze (Scrap)" is not spendable coin, "Gold Ring" is jewelry. */
 function canonicalizeCurrency(name: string, state: string | undefined): { name: string; state: string | undefined } {
   const trimmed = name.trim();
-  // state canonicalizes as a sorted set of conditions in every path — including names without
-  // parentheticals — so "cursed, counterfeit" and "counterfeit, cursed" are one representation
+  const match = trimmed.match(/^(.*?)(\s*\([^)]*\)\s*)+$/);
+  const base = match ? match[1].replace(/\s{2,}/g, " ").trim() : trimmed;
+  // state canonicalizes as a sorted condition set for currency only — arbitrary item
+  // states are freeform descriptions where commas and word order carry meaning
+  if (!base || !CURRENCY_WORDS.test(base)) return { name: trimmed, state };
   const stateParts = new Set(state ? state.split(",").map((part) => part.trim().toLowerCase()).filter(Boolean) : []);
   const finish = (canonicalName: string) => {
     const sorted = [...stateParts].sort();
     return { name: canonicalName, state: sorted.length ? sorted.join(", ") : undefined };
   };
-  const match = trimmed.match(/^(.*?)(\s*\([^)]*\)\s*)+$/);
   if (!match) return finish(trimmed);
-  const base = match[1].replace(/\s{2,}/g, " ").trim();
   const notes = trimmed.slice(match[1].length).match(/\([^)]*\)/g) ?? [];
-  if (!notes.length || !base || !CURRENCY_WORDS.test(base)) return finish(trimmed);
+  if (!notes.length) return finish(trimmed);
   // strong qualifiers strip into state even when weak form words are present, so a stored
   // name never carries a condition — otherwise clearing the state could not lift it.
   // multi-condition notes split on commas: "(Cursed, Counterfeit)" carries both.

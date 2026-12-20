@@ -19,3 +19,8 @@ Check at minimum:
 - **Console cleanliness:** check the browser console for new errors after interacting with the changed UI.
 
 When measurements or screenshots disagree with expectations, use browser layout measurements (`getBoundingClientRect`, `scrollWidth`, `clientWidth`) instead of guessing. Capture the inspected screenshots and include the strongest relevant evidence in the PR or final report.
+
+## Phone-width verification on the test VM
+
+Chrome on the Ubuntu test VM may refuse to resize below roughly 500 CSS px even when wmctrl requests a narrower window. For true phone-width checks around 390-400 CSS px, use temporary browser zoom or CDP device metrics emulation, then reset zoom/emulation before final desktop screenshots. Always verify with innerWidth/scrollWidth rather than trusting the requested window geometry.
+

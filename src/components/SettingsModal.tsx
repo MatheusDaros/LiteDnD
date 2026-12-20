@@ -1,8 +1,9 @@
 "use client";
 
-import { Brain, Coins, Cpu, Crown, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Sparkles, Type, UserRound, Volume2, X, type LucideIcon } from "lucide-react";
+import { Brain, Check, Coins, Cpu, Crown, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Sparkles, Type, UserRound, Volume2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { validateApiKey } from "@/lib/geminiClient";
+import { estimatePresetTurnCost } from "@/lib/generationCosts";
 import { resolveSavedApiKey } from "@/lib/apiKeyDraft";
 import { CONFIGURATION_PRESETS, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, MODEL_CATALOG, NARRATOR_VOICE_OPTIONS, type ConfigurationPreset, type ModelConfig, type ThinkingPreference, type UiConfig } from "@/lib/types";
 import { ModelPicker } from "./ModelPicker";
@@ -73,18 +74,22 @@ function PresetCard({ preset, active, onClick }: {
   onClick: () => void;
 }) {
   const Icon = presetIcons[preset.id];
+  const estimate = estimatePresetTurnCost(preset.models, preset.ui);
   return (
     <button type="button" aria-pressed={active} onClick={onClick}
-      className={`journal-card grid min-w-0 content-start gap-2 px-3! py-3! text-left transition hover:border-[#796043]! ${active ? "border-[#796043]! bg-[#2b241d]" : ""}`}>
-      <span className="flex items-center justify-between gap-2">
-        <span className="flex min-w-0 items-center gap-2 font-semibold text-stone-100">
-          <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-[#54412c] bg-[#2e2418] accent"><Icon size={15} strokeWidth={1.8} aria-hidden="true" /></span>
-          <span className="truncate">{preset.label}</span>
-        </span>
-        {active && <span className="shrink-0 rounded-full border border-amber-300/30 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-amber-200">Selected</span>}
+      className={`relative grid min-w-0 content-start gap-1 overflow-hidden rounded-xl border px-2.5! py-2! text-left transition hover:border-[#796043] hover:bg-[#26211b] ${active ? "border-[#9a7748] bg-[#2d251b] shadow-[inset_0_1px_0_rgba(231,189,120,0.08)]" : "border-[#3e362e] bg-[#211d18]"}`}>
+      {active && <span className="absolute right-2 top-2 grid size-5 place-items-center rounded-full bg-[#e7bd78] text-[#21180f]"><Check size={12} strokeWidth={2.5} aria-hidden="true" /></span>}
+      <span className="flex min-w-0 items-center gap-1.5 pr-6 font-semibold text-stone-100">
+        <Icon size={15} strokeWidth={1.9} className="accent shrink-0" aria-hidden="true" />
+        <span className="truncate text-sm">{preset.label}</span>
       </span>
-      <span className="text-xs font-medium leading-snug text-stone-300">{preset.description}</span>
-      <span className="text-xs leading-relaxed text-stone-500">{preset.details}</span>
+      <span className="text-xs leading-snug">
+        <span className="font-medium text-stone-300">{preset.description}</span> <span className="text-stone-500">{preset.details}</span>
+      </span>
+      <span className="mt-0.5 flex items-baseline justify-between gap-2 border-t border-stone-700/45 pt-1.5 text-[11px] leading-none">
+        <span className="text-stone-500">Est. cost</span>
+        <span className="whitespace-nowrap font-semibold tabular-nums text-amber-100/90">{estimate.label}</span>
+      </span>
     </button>
   );
 }
@@ -262,10 +267,11 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
 
           <section aria-label="Configuration presets" className="border-t border-stone-800 pt-4">
             <h3 className="font-serif text-xl leading-tight">Configuration presets</h3>
-            <p className="mb-3 mt-1 text-xs leading-relaxed text-stone-400">Start from a balanced set, then adjust any model or automatic generation control below. Presets preserve your narrator voice and story text size.</p>
+            <p className="mb-3 mt-1 text-xs leading-relaxed text-stone-400">Apply a starting point, then fine-tune below. Voice and text size are preserved; changing any control creates a custom mix.</p>
             <div className="grid gap-2 sm:grid-cols-3">
               {CONFIGURATION_PRESETS.map((preset) => <PresetCard key={preset.id} preset={preset} active={presetActive(preset, draft, draftUi)} onClick={() => applyPreset(preset)} />)}
             </div>
+            <p className="mt-2 text-[11px] leading-relaxed text-stone-500">Estimates use a medium-context turn at paid-tier list prices; free-tier quota may cost less. Upper ranges include automatic scene art or speech when triggered; occasional portraits and music are additional. Actual measured usage appears in GM Chat → Costs.</p>
           </section>
 
           {driveBackup}

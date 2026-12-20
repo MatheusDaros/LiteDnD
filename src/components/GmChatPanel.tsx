@@ -1,8 +1,89 @@
 "use client";
 
-import { ArrowUp, MessageSquare, X } from "lucide-react";
+import { ArrowUp, Coins, MessageSquare, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { GameSession } from "@/lib/types";
+import { formatGenerationCost, formatTokenCount, generationCostTotal, generationCostLogLimit } from "@/lib/generationCosts";
+import type { GameSession, GenerationCostKind } from "@/lib/types";
+
+
+const costKindLabels: Record<GenerationCostKind, string> = {
+  narration: "Narration",
+  "memory-gate": "Memory gate",
+  "memory-rank": "Memory recall",
+  "turn-decisions": "Turn decisions",
+  "ledger-extraction": "Memory extraction",
+  "chapter-compression": "Chapter compression",
+  "gm-chat": "GM chat",
+  "speech-script": "Speech script",
+  "speech-audio": "Speech audio",
+  "image-direction": "Image direction",
+  "scene-image": "Scene image",
+  "portrait-image": "Portrait image",
+  "music-theme": "Music theme",
+  transcription: "Transcription",
+  "campaign-title": "Campaign title",
+  other: "Other generation",
+};
+
+const costBasisLabels = {
+  "token-usage": "token usage",
+  "fixed-rate": "fixed rate",
+  unpriced: "unpriced",
+  unmetered: "usage unavailable",
+} as const;
+
+function timeLabel(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "unknown time";
+  return new Intl.DateTimeFormat("en", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(date);
+}
+
+function GenerationCostLog({ session }: { session: GameSession }) {
+  const entries = session.generationCosts ?? [];
+  const total = generationCostTotal(entries);
+  const tokens = entries.reduce((sum, entry) => sum + entry.inputTokens + entry.outputTokens + entry.thinkingTokens, 0);
+  const latest = entries.slice().reverse();
+  return <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5" aria-label="Generation cost log">
+    <div className="grid grid-cols-3 gap-2">
+      <div className="rounded-xl border border-stone-800 bg-stone-950/35 p-3">
+        <p className="eyebrow">Logged estimate</p>
+        <p className="mt-1 font-serif text-xl text-amber-100">{formatGenerationCost(total)}</p>
+      </div>
+      <div className="rounded-xl border border-stone-800 bg-stone-950/35 p-3">
+        <p className="eyebrow">Entries</p>
+        <p className="mt-1 font-serif text-xl text-stone-100">{entries.length}</p>
+      </div>
+      <div className="rounded-xl border border-stone-800 bg-stone-950/35 p-3">
+        <p className="eyebrow">Tokens</p>
+        <p className="mt-1 font-serif text-xl text-stone-100">{formatTokenCount(tokens)}</p>
+      </div>
+    </div>
+    <p className="mt-3 text-xs leading-relaxed text-stone-500">
+      Local estimates from API-reported usage or published fixed rates, not an invoice. Retries are separate billable entries; the newest {generationCostLogLimit} entries are kept in this browser.
+    </p>
+    {!entries.length ? <div className="journal-card mt-4 text-sm leading-relaxed text-stone-400">
+      No generation costs are recorded for this campaign yet. Costs appear after narration, memory extraction, speech, images, music, or GM chat generation completes.
+    </div> : <ol className="mt-4 space-y-2">
+      {latest.map((entry) => <li key={entry.id} className="rounded-xl border border-stone-800 bg-stone-950/28 px-3 py-2.5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-stone-100">
+              {costKindLabels[entry.kind]}{entry.turnNumber !== undefined ? <span className="text-stone-500"> · turn {entry.turnNumber}</span> : null}
+            </p>
+            <p className="mt-0.5 truncate text-xs text-stone-500">{entry.model}{entry.detail ? ` · ${entry.detail}` : ""}</p>
+          </div>
+          <p className={`shrink-0 text-sm font-semibold ${entry.costUsd === undefined ? "text-stone-500" : "text-amber-100"}`}>{formatGenerationCost(entry.costUsd)}</p>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-stone-500">
+          <span>{timeLabel(entry.createdAt)}</span>
+          <span>{formatTokenCount(entry.inputTokens)} in</span>
+          <span>{formatTokenCount(entry.outputTokens + entry.thinkingTokens)} out</span>
+          <span>{costBasisLabels[entry.costBasis]}</span>
+        </div>
+      </li>)}
+    </ol>}
+  </div>;
+}
 
 export function GmChatPanel({ session, hasKey, onClose, onAsk, onRemoveTweaks }: {
   session: GameSession;
@@ -16,6 +97,7 @@ export function GmChatPanel({ session, hasKey, onClose, onAsk, onRemoveTweaks }:
   const [question, setQuestion] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [view, setView] = useState<"chat" | "costs">("chat");
 
   useEffect(() => {
     const element = dialog.current;
@@ -57,10 +139,21 @@ export function GmChatPanel({ session, hasKey, onClose, onAsk, onRemoveTweaks }:
           <div>
             <p className="eyebrow"><MessageSquare size={14} aria-hidden="true" /> Out of character</p>
             <h2 id="gm-chat-title" className="mt-1 font-serif text-2xl">GM Chat</h2>
-            <p className="mt-1 text-sm text-stone-400">Ask about the story or tell the GM what to change going forward. This won’t advance the game.</p>
+            <p className="mt-1 text-sm text-stone-400">Ask about the story, tune the narration, or inspect local generation costs. Chat won’t advance the game.</p>
           </div>
           <button type="button" className="icon-button" aria-label="Close GM Chat" onClick={onClose}><X size={17} /></button>
         </header>
+        <nav aria-label="GM tools" className="grid shrink-0 grid-cols-2 gap-1 border-b border-stone-800 bg-stone-950/30 p-2">
+          <button type="button" aria-pressed={view === "chat"} onClick={() => setView("chat")}
+            className={`flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm transition ${view === "chat" ? "bg-amber-400/15 font-medium text-amber-100" : "text-stone-400 hover:bg-stone-800 hover:text-stone-200"}`}>
+            <MessageSquare size={14} aria-hidden="true" /> Chat
+          </button>
+          <button type="button" aria-pressed={view === "costs"} onClick={() => setView("costs")}
+            className={`flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm transition ${view === "costs" ? "bg-amber-400/15 font-medium text-amber-100" : "text-stone-400 hover:bg-stone-800 hover:text-stone-200"}`}>
+            <Coins size={14} aria-hidden="true" /> Costs
+          </button>
+        </nav>
+        {view === "costs" ? <GenerationCostLog session={session} /> : <>
         {session.narrationTweaks.length > 0 && <section aria-label="Active Game Tweaks" className="shrink-0 space-y-2 border-b border-stone-800 bg-stone-950/20 p-4 sm:px-5">
           <h3 className="text-sm font-semibold text-stone-100">Active Game Tweaks</h3>
           <ul className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
@@ -109,6 +202,7 @@ export function GmChatPanel({ session, hasKey, onClose, onAsk, onRemoveTweaks }:
             </div>
           </div>
         </form>
+        </>}
       </div>
     </dialog>
   );

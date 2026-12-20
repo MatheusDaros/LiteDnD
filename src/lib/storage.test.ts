@@ -181,6 +181,30 @@ describe("browser storage", () => {
     expect(loadSessions()).toEqual([restored]);
   });
 
+  it("round-trips valid generation costs and rejects malformed imported cost entries", async () => {
+    const costed: GameSession = {
+      ...session,
+      generationCosts: [{
+        id: "cost-1", kind: "narration", model: "gemini-helium", turnNumber: 1,
+        inputTokens: 100, outputTokens: 20, thinkingTokens: 5, totalTokens: 125,
+        costUsd: 0.0003, costBasis: "token-usage", detail: "opening", createdAt: session.createdAt,
+      }],
+    };
+    const restored = await importSessionBundle(await exportSessionBundle(costed));
+    expect(restored.generationCosts).toEqual(costed.generationCosts);
+
+    for (const mutate of [
+      (entry: Record<string, unknown>) => { entry.kind = "free-generation"; },
+      (entry: Record<string, unknown>) => { entry.costUsd = -0.1; },
+      (entry: Record<string, unknown>) => { entry.inputTokens = 1.5; },
+      (entry: Record<string, unknown>) => { entry.costBasis = "exact-invoice"; },
+    ]) {
+      const bundle = JSON.parse(await exportSessionBundle(costed));
+      mutate(bundle.session.generationCosts[0]);
+      await expect(importSessionBundle(JSON.stringify(bundle))).rejects.toThrow("Invalid LiteDnD save");
+    }
+  });
+
   it("fills an empty campaign ledger into legacy local and imported saves", async () => {
     const legacy = { ...session } as Partial<GameSession>;
     delete legacy.ledger;

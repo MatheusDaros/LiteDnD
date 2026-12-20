@@ -13,6 +13,8 @@ import { stripDialogueMarkup } from "../lib/dialogue";
 import { applyLedgerPatch, type CampaignLedgerPatch, type LedgerRejection } from "../lib/ledger";
 import { parseGmResponse } from "../lib/parser";
 import { buildNarrationContext, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
+import { sessionGenerationCostReporter } from "../lib/generationCostQueue";
+import type { GenerationCostReporter } from "../lib/generationCosts";
 import { ownedImageIds } from "../lib/sessionImages";
 import { deleteSceneImages, loadSceneImage, saveSceneImage } from "../lib/storage";
 import type { CharacterFacts, ChatMessage, GameSession, ModelConfig, PendingCompression, TurnMemorySnapshot } from "../lib/types";
@@ -22,6 +24,10 @@ type GenerationToggle = boolean | (() => boolean);
 export type SessionUpdate = (transform: (current: GameSession) => GameSession | null) => GameSession | null;
 type SessionAccess = { read: () => GameSession | null; update: SessionUpdate };
 type Scene = { session: GameSession; message: ChatMessage };
+
+function costReporter(sessionId: string, update: SessionUpdate, turnNumber?: number): GenerationCostReporter {
+  return sessionGenerationCostReporter(sessionId, update, turnNumber);
+}
 
 function generationEnabled(value: GenerationToggle | undefined): boolean {
   return typeof value === "function" ? value() : value !== false;
@@ -115,9 +121,11 @@ export async function rewriteEditedTurnMemory({
   if (!current) throw new Error("This campaign is no longer available.");
   const candidate = buildEditedTurnSession(current, messageId, replacement);
   if (!candidate) throw new Error("This is no longer the latest GM turn.");
+  const turnNumber = candidate.session.activeMessages.findLast(({ role }) => role === "gm")?.turnNumber;
   const ledgerPatch = await extractLedgerUpdate({
     apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
     session: candidate.session, latestGmRaw: replacement.rawText, playerInput: candidate.playerInput, assetCharacters: candidate.assetCharacters,
+    onGenerationCost: costReporter(current.id, update, turnNumber),
   });
   let rejected: LedgerRejection[] = [];
   const saved = update((latestCurrent) => {
@@ -164,8 +172,10 @@ export async function runTurn({
     return null;
   }
 
+  const turnNumber = session.turnCount + 1;
+  const onGenerationCost = costReporter(session.id, update, turnNumber);
   const journalMemories = opening ? [] : await recallNarrationJournalMemories({
-    apiKey, model: models.decisionModel, session, playerInput: input,
+    apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
   });
   let streamed = "";
   const raw = await streamNarration({
@@ -174,6 +184,7 @@ export async function runTurn({
     thinkingLevel: models.narrationThinking,
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
     prompt: buildNarrationContext(session, input, opening, { journalMemories }),
+    onGenerationCost,
     onChunk: (chunk) => {
       streamed += chunk;
       onProse(parseGmResponse(streamed).prose);
@@ -182,7 +193,6 @@ export async function runTurn({
   const parsed = parseGmResponse(raw);
   if (!parsed.prose) throw new Error("No visible narration");
 
-  const turnNumber = session.turnCount + 1;
   const createdAt = new Date().toISOString();
   const message: ChatMessage = {
     id: crypto.randomUUID(), role: "gm", turnNumber, rawText: raw, prose: parsed.prose,
@@ -200,10 +210,11 @@ export async function runTurn({
   const [decisions, ledgerPatch] = await Promise.all([
     evaluateTurnDecisions({
       apiKey, model: models.decisionModel, playerInput: input, previousScene: session.currentSceneLabel,
-      latestProse: parsed.prose, isFirstTurn: opening,
+      latestProse: parsed.prose, isFirstTurn: opening, onGenerationCost,
     }),
     extractLedgerUpdate({
       apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: narrated, latestGmRaw: raw, playerInput: input,
+      onGenerationCost,
     }).catch(() => {
       onFactsError();
       return null;
@@ -239,7 +250,7 @@ export async function runTurn({
       for (const character of next.characterFacts) {
         if (character.referenceImageId || (!character.isPlayer && !mentioned.has(character.id))) continue;
         void ensureCharacterPortrait(next.id, character, message.prose, { read, update, apiKey, models }, {
-          world: next.worldPrompt, physicalProperties: next.playerProperties,
+          world: next.worldPrompt, physicalProperties: next.playerProperties, turnNumber,
         }).catch(() => false);
       }
     }
@@ -287,7 +298,7 @@ export async function confirmChapter({ read, update, apiKey, models }: Settings 
   const session = read();
   if (!session?.pendingCompression || session.activeMessages.length === 0) return;
   const pending = session.pendingCompression;
-  const { title, summary } = await compressChapter({ apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session });
+  const { title, summary } = await compressChapter({ apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session, onGenerationCost: costReporter(session.id, update, session.turnCount) });
   const before = read();
   const next = update((current) => {
     if (current.pendingCompression !== pending || current.turnCount !== session.turnCount) return null;
@@ -318,6 +329,7 @@ const characterPortraitFailures = new Set<string>();
 export function ensureCharacterPortrait(sessionId: string, character: CharacterFacts, scene: string, { read, update, apiKey, models }: SessionAccess & Settings, context?: {
   world?: string;
   physicalProperties?: GameSession["playerProperties"];
+  turnNumber?: number;
 }, force = false) {
   const key = JSON.stringify([sessionId, character.id]);
   const pending = characterPortraitJobs.get(key);
@@ -330,6 +342,7 @@ export function ensureCharacterPortrait(sessionId: string, character: CharacterF
     read, update, characterId: character.id,
     load: () => generateReferencePortrait({
       apiKey, model: models.imageModel,
+      onGenerationCost: costReporter(sessionId, update, context?.turnNumber ?? read()?.turnCount),
       subject: {
         name: character.name, role: character.role, world: context?.world, physicalProperties: character.isPlayer ? context?.physicalProperties : undefined,
         ...(character.visualAnchor?.trim() ? { visualAnchor: character.visualAnchor } : { scene: stripDialogueMarkup(scene) }),
@@ -355,8 +368,10 @@ export async function paintScene({
   const hasTarget = () => read()?.activeMessages.some(sameTurn);
   if (!hasTarget() || !generationEnabled(autoSceneImages)) return;
 
+  const onGenerationCost = costReporter(session.id, update, message.turnNumber);
   const direction = await directSceneImagePrompt({
     apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session, latestProse: message.prose,
+    onGenerationCost,
   });
   const latest = read();
   if (!latest || !hasTarget() || !generationEnabled(autoSceneImages)) return;
@@ -366,7 +381,7 @@ export async function paintScene({
   if (generationEnabled(autoCharacterPortraits)) {
     await Promise.allSettled(npcs.filter(({ referenceImageId }) => !referenceImageId).map((character) =>
       ensureCharacterPortrait(latest.id, character, message.prose, { read, update, apiKey, models }, {
-        world: latest.worldPrompt, physicalProperties: latest.playerProperties,
+        world: latest.worldPrompt, physicalProperties: latest.playerProperties, turnNumber: message.turnNumber,
       }),
     ));
   }
@@ -406,7 +421,7 @@ export async function paintScene({
   if (!hasTarget() || !generationEnabled(autoSceneImages)) return;
   const dataUrl = await generateSceneImage({
     apiKey, model: models.imageModel, primaryPrompt,
-    referenceImages,
+    referenceImages, onGenerationCost,
   });
   if (!hasTarget()) return;
 

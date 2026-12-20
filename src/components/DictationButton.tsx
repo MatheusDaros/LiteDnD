@@ -4,10 +4,11 @@ import { LoaderCircle, Mic, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { chooseRecorderMimeType } from "@/lib/audio";
 import { transcribeAudio } from "@/lib/geminiClient";
+import type { GenerationCostReporter } from "@/lib/generationCosts";
 
 const maxRecordingMs = 90_000;
 
-export function DictationButton({ apiKey, model, vocabulary = [], disabled, onText, onError, onMissingKey }: {
+export function DictationButton({ apiKey, model, vocabulary = [], disabled, onText, onError, onMissingKey, onGenerationCost }: {
   apiKey: string;
   model: string;
   vocabulary?: string[];
@@ -15,6 +16,7 @@ export function DictationButton({ apiKey, model, vocabulary = [], disabled, onTe
   onText: (text: string) => void;
   onError: (message: string) => void;
   onMissingKey?: () => void;
+  onGenerationCost?: GenerationCostReporter;
 }) {
   const [status, setStatus] = useState<"idle" | "recording" | "transcribing">("idle");
   const recorder = useRef<MediaRecorder | null>(null);
@@ -58,7 +60,7 @@ export function DictationButton({ apiKey, model, vocabulary = [], disabled, onTe
   async function transcribe(blob: Blob, runId: number) {
     setStatus("transcribing");
     try {
-      const transcript = await transcribeAudio({ apiKey, model, audio: blob, vocabulary });
+      const transcript = await transcribeAudio({ apiKey, model, audio: blob, vocabulary, onGenerationCost });
       if (run.current === runId) onText(transcript);
     } catch {
       if (run.current === runId) onError("Speech could not be transcribed. Check the microphone recording and speech-to-text model.");

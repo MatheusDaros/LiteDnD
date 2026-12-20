@@ -9,6 +9,8 @@ import {
   deleteAudioAssets, loadUiConfig, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSessions, saveUiConfig,
 } from "@/lib/storage";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type GameSession, type MusicMood } from "@/lib/types";
+import type { GenerationCostReporter } from "@/lib/generationCosts";
+import { flushQueuedGenerationCosts, queuedGenerationCostSessionIds, sessionGenerationCostReporter } from "@/lib/generationCostQueue";
 import { ownedImageIds } from "@/lib/sessionImages";
 import { askGmChat, assessCharacterWorldFit, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
 import { ownedAudioIds } from "@/lib/sessionAudio";
@@ -422,6 +424,17 @@ export default function GameView() {
     };
   }
 
+  function generationCostReporter(sessionId: string, turnNumber?: number): GenerationCostReporter {
+    return sessionGenerationCostReporter(sessionId, update(sessionId), turnNumber);
+  }
+
+  useEffect(() => {
+    if (driveSyncing) return;
+    for (const sessionId of queuedGenerationCostSessionIds()) {
+      flushQueuedGenerationCosts(sessionId, update(sessionId), Boolean(read(sessionId)));
+    }
+  });
+
   function showError(message: string) {
     setNotice(message);
   }
@@ -544,6 +557,7 @@ export default function GameView() {
     try {
       const { reply, permanentTweaks } = await askGmChat({
         session: target, question, apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking,
+        onGenerationCost: generationCostReporter(target.id, target.turnCount),
       });
       const saved = update(target.id)((current) => {
         const appliedTweaks = permanentTweaks.filter((tweak) => !current.narrationTweaks.includes(tweak));
@@ -632,6 +646,7 @@ export default function GameView() {
       characterNames: voiceSession.characterFacts.map(({ name }) => name),
       playerName: voiceSession.playerProperties?.name || player?.name,
       playerGender,
+      onGenerationCost: generationCostReporter(voiceSession.id, message.turnNumber),
     });
   }
 
@@ -661,6 +676,7 @@ export default function GameView() {
         try {
           const generated = await generateMusicTheme({
             apiKey: settings.apiKey, model: settings.models.musicModel, worldPrompt: target.worldPrompt, mood,
+            onGenerationCost: generationCostReporter(target.id, target.turnCount),
           });
           assetId = crypto.randomUUID();
           const theme = { id: crypto.randomUUID(), mood, assetId, prompt: generated.prompt, createdAt: new Date().toISOString() };
@@ -853,6 +869,7 @@ export default function GameView() {
       void generateCampaignTitle({
         apiKey: settings.apiKey, model: settings.models.mechanicsModel,
         worldPrompt, characterPrompt,
+        onGenerationCost: generationCostReporter(next.id),
       }).then((title) => {
         update(next.id)((current) => current.title === provisionalTitle ? { ...current, title } : current);
       }).catch(() => {});
@@ -1054,7 +1071,7 @@ export default function GameView() {
                       setInput((current) => current.trim() ? current.trimEnd() + " " + text : text);
                       showError("");
                     }}
-                    onError={showError} onMissingKey={() => setShowSettings(true)} />
+                    onError={showError} onMissingKey={() => setShowSettings(true)} onGenerationCost={generationCostReporter(session.id)} />
                   <button type="submit" className="button button-primary shrink-0 rounded-xl!" disabled={blocked || session.turnCount === 0 || !input.trim()}>
                     <ArrowUp size={16} aria-hidden="true" /> Send
                   </button>

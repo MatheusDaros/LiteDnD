@@ -1,4 +1,4 @@
-import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CampaignLedger, type CharacterFacts, type GameSession, type InventoryHolder, type ModelConfig, type MusicTheme, type UiConfig } from "./types";
+import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CampaignLedger, type CharacterFacts, type GameSession, type GenerationCostEntry, type InventoryHolder, type ModelConfig, type MusicTheme, type UiConfig } from "./types";
 import { ownedImageIds } from "./sessionImages";
 import { ownedAudioIds } from "./sessionAudio";
 
@@ -315,6 +315,29 @@ const validMusicThemes = (value: unknown): value is MusicTheme[] =>
     (theme.mood === "calm" || theme.mood === "tension")) &&
   new Set(value.map((theme) => theme.mood)).size === value.length;
 
+
+const generationCostKinds = new Set([
+  "narration", "memory-gate", "memory-rank", "turn-decisions", "ledger-extraction", "chapter-compression",
+  "gm-chat", "speech-script", "speech-audio", "image-direction", "scene-image", "portrait-image", "music-theme",
+  "transcription", "campaign-title", "other",
+]);
+
+function validGenerationCosts(value: unknown): value is GenerationCostEntry[] {
+  if (!Array.isArray(value) || value.length > 300) return false;
+  const ids = new Set<string>();
+  return records(value, (entry) => {
+    if (![entry.id, entry.model, entry.createdAt].every(text) || ids.has(String(entry.id))) return false;
+    if (!text(entry.kind) || !generationCostKinds.has(entry.kind)) return false;
+    if (!text(entry.costBasis) || !["token-usage", "fixed-rate", "unpriced", "unmetered"].includes(entry.costBasis)) return false;
+    if (![entry.inputTokens, entry.outputTokens, entry.thinkingTokens, entry.totalTokens].every(count)) return false;
+    if (entry.turnNumber !== undefined && !count(entry.turnNumber)) return false;
+    if (entry.costUsd !== undefined && !(typeof entry.costUsd === "number" && Number.isFinite(entry.costUsd) && entry.costUsd >= 0)) return false;
+    if (!optionalText(entry.detail)) return false;
+    ids.add(String(entry.id));
+    return true;
+  });
+}
+
 function validInventoryHolder(value: unknown, characterIds: Set<string>, locationIds: Set<string>): value is InventoryHolder {
   if (!record(value) || !text(value.type)) return false;
   if (value.type === "player") return true;
@@ -382,7 +405,7 @@ function validTurnMemorySnapshot(value: unknown): boolean {
 
 export function validBundleSession(value: unknown): value is GameSession {
   if (!record(value)) return false;
-  const { chapters, activeMessages, characterFacts, pendingCompression, gmChat, narrationTweaks, musicThemes, ledger } = value;
+  const { chapters, activeMessages, characterFacts, pendingCompression, gmChat, narrationTweaks, musicThemes, ledger, generationCosts } = value;
   const validFacts = validCharacterFacts(characterFacts);
   const characterIds = new Set(validFacts ? characterFacts.map(({ id }) => id) : []);
   return [value.id, value.title, value.createdAt, value.updatedAt, value.worldPrompt, value.characterPrompt,
@@ -406,6 +429,7 @@ export function validBundleSession(value: unknown): value is GameSession {
       count(message.createdAt) && (message.role === "user" || message.role === "gm") && optionalText(message.appliedTweak) &&
       (message.appliedTweaks === undefined || strings(message.appliedTweaks)))) &&
     (narrationTweaks === undefined || strings(narrationTweaks)) &&
+    (generationCosts === undefined || validGenerationCosts(generationCosts)) &&
     (musicThemes === undefined || validMusicThemes(musicThemes));
 }
 

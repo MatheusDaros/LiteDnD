@@ -284,6 +284,20 @@ describe("ledger extraction rejection retry", () => {
     expect(read().ledger.journal.some((entry) => entry.text === "clean memory")).toBe(true);
   });
 
+  it("never lets an under-complete retry discard valid operations from the first patch", async () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, ledger: { ...session.ledger, journal: [{ id: "dup", kind: "event" as const, text: "existing", provenance: "observed" as const, importance: 3 as const, turn: 1, createdAt: "", tags: [], active: true }] as never[] } }));
+    io.extractLedgerUpdate
+      .mockResolvedValueOnce({ journal: [
+        { id: "dup", kind: "event", text: "colliding memory", provenance: "observed", locationResolution: "unknown", importance: 3 },
+        { id: "valid-turn1", kind: "event", text: "valid memory that must survive", provenance: "observed", locationResolution: "unknown", importance: 3 },
+      ] })
+      .mockResolvedValueOnce({}); // empty retry: zero rejections but loses everything
+    await runTurn({ ...settings, session: read(), read, update, input: "I look around", opening: true, onProse: vi.fn(), onFactsError: vi.fn(), autoCharacterPortraits: false });
+    expect(io.extractLedgerUpdate).toHaveBeenCalledTimes(2);
+    expect(read().ledger.journal.some((entry) => entry.text === "valid memory that must survive")).toBe(true);
+  });
+
   it("keeps the first patch when the retry fails", async () => {
     const { read, update } = fixture();
     update((session) => ({ ...session, ledger: { ...session.ledger, journal: [{ id: "dup", kind: "event" as const, text: "existing", provenance: "observed" as const, importance: 3 as const, turn: 1, createdAt: "", tags: [], active: true }] as never[] } }));

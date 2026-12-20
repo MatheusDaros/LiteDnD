@@ -117,6 +117,11 @@ function describeRejections(rejected: readonly LedgerRejection[]): string {
   return rejected.map((r) => `- ${r.section}[${r.index}]: ${r.reason}`).join("\n");
 }
 
+function patchOperationCount(patch: CampaignLedgerPatch): number {
+  return (patch.locations?.length ?? 0) + (patch.characters?.length ?? 0) + (patch.inventory?.length ?? 0) + (patch.journal?.length ?? 0) + (patch.retractJournalIds?.length ?? 0)
+    + (patch.playerLocationId ? 1 : 0) + (patch.clearPlayerLocation ? 1 : 0);
+}
+
 async function extractLedgerWithRetry(args: Parameters<typeof extractLedgerUpdate>[0], probeState: { characterFacts: CharacterFacts[]; ledger: GameSession["ledger"] }, turnNumber: number): Promise<CampaignLedgerPatch> {
   const complete = (patch: CampaignLedgerPatch) => completeAssetCharacterPatches(patch, args.assetCharacters ?? []);
   const probeRejections = (patch: CampaignLedgerPatch): LedgerRejection[] => {
@@ -126,6 +131,9 @@ async function extractLedgerWithRetry(args: Parameters<typeof extractLedgerUpdat
       return [];
     }
   };
+  // net applied operations: a correction wins only when it preserves at least as much
+  // valid content as the original — an under-complete or empty retry never discards valid work
+  const netApplied = (patch: CampaignLedgerPatch) => patchOperationCount(complete(patch)) - probeRejections(patch).length;
   const first = await extractLedgerUpdate(args);
   const firstRejections = probeRejections(first);
   if (!firstRejections.length) return first;
@@ -135,7 +143,9 @@ async function extractLedgerWithRetry(args: Parameters<typeof extractLedgerUpdat
   } catch {
     return first;
   }
-  return probeRejections(corrected).length <= firstRejections.length ? corrected : first;
+  const firstNet = patchOperationCount(complete(first)) - firstRejections.length;
+  const correctedNet = netApplied(corrected);
+  return correctedNet >= firstNet ? corrected : first;
 }
 
 export type TurnEditReplacement = Pick<ChatMessage, "prose" | "rawText"> & { gmTick?: string; vectors?: string[] };

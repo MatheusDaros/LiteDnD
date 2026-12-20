@@ -1310,3 +1310,13 @@ describe("multi-word provenance notes", () => {
     expect(goldStacks[0].quantity).toBe(18);
   });
 });
+
+describe("multi-word state qualifiers", () => {
+  it("keeps strong-state coin variants distinct even when multi-word", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Gold Coins", quantity: 5, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Gold Coins (Counterfeit Replicas)", quantity: 20, holder: { type: "player" } }],
+    }, 7, now);
+    expect(second.ledger.inventory.some((item) => /counterfeit/i.test(item.name) && item.quantity === 20)).toBe(true);
+  });
+});

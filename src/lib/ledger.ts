@@ -158,7 +158,11 @@ function holderValid(holder: InventoryHolder, characterIds: Set<string>, locatio
 
 const CURRENCY_WORDS = /^(?:(?:bag|pouch|handful|pile|stack|small|large|few|some|of|and|the|a|an|\d+)\s+)*(?:(?:gold|silver|copper|platinum|electrum|bronze)\s+)?(?:coins?|pieces?|shillings?|crowns?|marks?|penn(?:y|ies)|guilders?|ducats?|bits?|gold|silver|copper|platinum|electrum|bronze)$/i;
 
-const COIN_STATE_NOTE = /^\((?:cursed|counterfeit|counterfeited|fake|clipped|scrap|bent|melted|enchanted|blessed|poisoned|foreign|defaced|dust|nugget|nuggets|bar|bars|ingot|ingots|ore|flake|flakes)\)$/i;
+// strong state words are never provenance — prefix match even in multi-word notes ("Counterfeit Replicas");
+// weak form words are ambiguous ("ore" the form vs "ore sale" the provenance) — those require exact match
+const COIN_STATE_STRONG = /^\((?:cursed|counterfeit|counterfeited|fake|clipped|bent|melted|enchanted|blessed|poisoned|defaced)\b[^)]*\)$/i;
+const COIN_STATE_WEAK = /^\((?:scrap|foreign|dust|nugget|nuggets|bar|bars|ingot|ingots|ore|flake|flakes)\)$/i;
+const COIN_STATE_NOTE = (note: string) => COIN_STATE_STRONG.test(note) || COIN_STATE_WEAK.test(note);
 
 /** Money is fungible: provenance belongs in the journal, not in the item name —
  *  "Silver Coins (Loan)" and "Silver Coins" are one stack. Provenance vocabulary is
@@ -171,7 +175,7 @@ function canonicalInventoryName(name: string): string {
   if (!match) return trimmed;
   const base = match[1].replace(/\s{2,}/g, " ").trim();
   const notes = trimmed.slice(match[1].length).match(/\([^)]*\)/g) ?? [];
-  if (!notes.length || notes.some((note) => COIN_STATE_NOTE.test(note))) return trimmed;
+  if (!notes.length || notes.some((note) => COIN_STATE_NOTE(note))) return trimmed;
   if (!base) return trimmed;
   return CURRENCY_WORDS.test(base) ? base : trimmed;
 }

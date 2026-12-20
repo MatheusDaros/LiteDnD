@@ -1209,3 +1209,26 @@ it("does not overwrite the player-chosen canonical name with an alias", () => {
   const result = apply({ characters: [{ id: "pc", name: "Captain Silver" }] });
   expect(result.characterFacts.find(({ id }) => id === "pc")?.name).toBe("Rook");
 });
+
+describe("currency stack canonicalization", () => {
+  it("merges currency provenance variants into one stack", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Silver Coins", quantity: 2, holder: { type: "player" } }] });
+    expect(first.rejected).toEqual([]);
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Silver Coins (Loan)", quantity: 3, holder: { type: "player" } }],
+    }, 7, now);
+    expect(second.rejected).toEqual([]);
+    const stacks = second.ledger.inventory.filter((item) => /silver/i.test(item.name));
+    expect(stacks).toHaveLength(1);
+    expect(stacks[0].quantity).toBe(5);
+  });
+
+  it("does not canonicalize non-currency parentheticals", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Healing Potion", quantity: 1, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Healing Potion (Greater)", quantity: 1, holder: { type: "player" } }],
+    }, 7, now);
+    const stacks = second.ledger.inventory.filter((item) => /healing/i.test(item.name));
+    expect(stacks).toHaveLength(2);
+  });
+});

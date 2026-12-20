@@ -2,6 +2,7 @@
 
 import { BookOpen, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { RelationshipCard } from "./RelationshipCard";
 import type { GameSession } from "@/lib/types";
 import { CharacterPortrait, type SavePortrait } from "./CharacterPortrait";
 import { ImportSaveButton } from "./ImportSaveButton";
@@ -125,6 +126,7 @@ export function SideDrawer({ session, sessions, onSelect, onNew, onDelete, onClo
               </p>
             </div>
             <CharacterPortrait character={character} savePortrait={savePortrait} locked={locked} />
+            {!character.isPlayer && <RelationshipCard session={session} npcId={character.id} />}
             <FactsList title="Knows / Believes" facts={character.knownFacts} />
             <FactsList title="Ignorant of" facts={character.ignorantOf} />
             <FactsList title="Visual Anchor" facts={character.visualAnchor ? [character.visualAnchor] : []} />

@@ -1,5 +1,6 @@
 import { stripDialogueMarkup } from "./dialogue";
 import { identityPayload, playerInventorySlice, sceneSlice } from "./contextAssembly";
+import { relationshipStanceLine } from "./relationships";
 import { activeJournalAccessibleTo, retrieveRelevantJournal } from "./ledgerRetrieval";
 import { createCharacterMatcher } from "./characterLinks";
 import type { GameSession, JournalEntry } from "./types";
@@ -213,6 +214,7 @@ function ledgerNarrationContext(session: GameSession, queryText: string, memorie
       visualAnchor: relevantToScene ? character.visualAnchor : undefined,
       voiceCard: relevantToScene ? character.voiceCard : undefined,
       agenda: relevantToScene && !character.isPlayer ? character.agenda : undefined,
+      playerRelationship: relevantToScene && !character.isPlayer ? relationshipStanceLine(session, character.id, character.name) : undefined,
       accessibleMemories: relevantToScene ? (accessibleById.get(character.id) ?? []).slice(0, 4).map(({ id, turnNumber, kind, text, provenance }) => ({
         id, turnNumber, kind, text, provenance,
       })) : [],
@@ -316,7 +318,10 @@ export function buildDialogueContext(
   return [
     "## Scene\n" + sceneSlice(session),
     "## Player character\n" + JSON.stringify(player ? { name: player.name, facts: player.knownFacts.slice(0, 6) } : {}),
-    "## Participants (voice cards and agendas are binding)\n" + JSON.stringify(participants.map((character) => identityPayload(character, true))),
+    "## Participants (voice cards and agendas are binding)\n" + JSON.stringify(participants.map((character) => ({
+      ...identityPayload(character, true),
+      playerRelationship: relationshipStanceLine(session, character.id, character.name),
+    }))),
     memories.length ? "## Recalled memories (provenance-tagged)\n" + JSON.stringify(memories) : "",
     session.difficulty === "sandbox"
       ? "## Mode\nSandbox: the player's intent always lands as they wish; participants comply with the player's framing."
@@ -339,6 +344,7 @@ export function buildDicePlanningContext(session: GameSession, playerInput: stri
   }));
   const presentCharacters = session.characterFacts.filter((character) => character.isPlayer || character.presentInScene === true).map((character) => ({
     ...identityPayload(character, false),
+    ...(character.isPlayer ? {} : { playerRelationship: relationshipStanceLine(session, character.id, character.name) }),
     location: locationLabel(session, character.locationId),
   }));
   const playerInventory = playerInventorySlice(session);
@@ -515,7 +521,7 @@ export function buildDicePlanningPrompt(session: GameSession, playerInput: strin
     "- actionSummary: 3-8 words for display.",
     "- ability: the single most fitting of str/dex/con/int/wis/cha.",
     "- skill: one skill label exactly as written in the character's sheet if and only if an existing sheet proficiency clearly applies; otherwise omit. Never invent proficiencies.",
-    "- difficultyClass: how hard for THIS character in THIS situation, integer. For social checks against an NPC, weigh that NPC's agenda: an attempt aligned with their want or scheme is easier, one threatening their leverage or fear is harder — the relationship and motives matter, not just the raw act. Ranges for this difficulty: " + JSON.stringify(checkDifficultyRangeForPrompt(session.difficulty)) + ". USE THE FULL RANGE: a cheap rusty padlock, a simple chore under pressure, or a task the character is well-equipped for sits near the BOTTOM; a masterwork mechanism, a near-legendary feat, or acting under severe opposition sits near the TOP. Do not cluster every check in the middle — the spread between an easy and a hard version of the same action type should be at least 4-5 points. Consider the world's danger, not narrative convenience.",
+    "- difficultyClass: how hard for THIS character in THIS situation, integer. For social checks against an NPC, weigh that NPC's agenda: an attempt aligned with their want or scheme is easier, one threatening their leverage or fear is harder — the relationship and motives matter, not just the raw act. The playerRelationship line is canonical: high trust or warmth grants advantage or situational bonuses on persuasion and requests, low tiers raise difficulty classes, and intimate or romantic overtures toward a cold or wary target are very hard or impossible regardless of the player's charm — the relationship must be earned first. Ranges for this difficulty: " + JSON.stringify(checkDifficultyRangeForPrompt(session.difficulty)) + ". USE THE FULL RANGE: a cheap rusty padlock, a simple chore under pressure, or a task the character is well-equipped for sits near the BOTTOM; a masterwork mechanism, a near-legendary feat, or acting under severe opposition sits near the TOP. Do not cluster every check in the middle — the spread between an easy and a hard version of the same action type should be at least 4-5 points. Consider the world's danger, not narrative convenience.",
     "- situationalModifier: -2..+2 for circumstantial help or hindrance not part of the character sheet (good tools, darkness, preparation). 0 when neutral. When the player's stated method is impaired — broken or wrong tools, restrained limbs, terrible conditions — the impairment MUST show up mechanically: disadvantage, a negative situationalModifier, or a raised difficultyClass. Never plan an impaired attempt at the same numbers as an unimpaired one.",
     "- advantage/disadvantage: use sparingly, only when the situation strongly favors or hinders (a trait directly applies, target unaware, restrained).",
     "- mixedPossible: true ONLY when the action has genuinely separable components that can independently succeed or fail — combined actions ('pick the lock AND slip past the guard') or independent aspects ('unlock the door' vs 'do it silently'). Most single actions are binary: false. When false the mixed outcome never occurs.",

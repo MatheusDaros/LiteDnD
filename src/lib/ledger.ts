@@ -156,8 +156,19 @@ function holderValid(holder: InventoryHolder, characterIds: Set<string>, locatio
   return locationIds.has(holder.locationId);
 }
 
+const CURRENCY_BASE = /\b(coins?|silver|gold|copper|platinum|pieces?|shillings?|crowns?|marks?|penn(y|ies)|guilders?|ducats?)\b/i;
+
+/** Money is fungible: provenance belongs in the journal, not in the item name —
+ *  "Silver Coins (Loan)" and "Silver Coins" are one stack. */
+function canonicalInventoryName(name: string): string {
+  const trimmed = name.trim();
+  if (!CURRENCY_BASE.test(trimmed)) return trimmed;
+  const stripped = trimmed.replace(/\s*\((?:[^)]*)\)\s*/g, " ").replace(/\s{2,}/g, " ").trim();
+  return stripped || trimmed;
+}
+
 function sameStack(item: InventoryItem, name: string, state: string | undefined, holder: InventoryHolder): boolean {
-  return normalized(item.name) === normalized(name) && normalized(item.state) === normalized(state) && sameHolder(item.holder, holder);
+  return normalized(canonicalInventoryName(item.name)) === normalized(canonicalInventoryName(name)) && normalized(item.state) === normalized(state) && sameHolder(item.holder, holder);
 }
 
 
@@ -529,7 +540,7 @@ export function applyLedgerPatch(
         existingStack.updatedTurn = turnNumber;
       } else {
         ledger.inventory.push({
-          id: id || newId("item"), name, quantity, holder,
+          id: id || newId("item"), name: canonicalInventoryName(name), quantity, holder,
           ...(state ? { state } : {}), firstTurn: turnNumber, updatedTurn: turnNumber,
         });
       }

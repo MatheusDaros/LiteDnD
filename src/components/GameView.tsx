@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, BookOpen, ChevronDown, Download, FastForward, ImagePlus, LoaderCircle, MessageSquare, MoreHorizontal, Music, Pause, Pencil, Play, Quote, Rewind, Settings, Volume2, X } from "lucide-react";
+import { ArrowUp, BookOpen, ChevronDown, Download, FastForward, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, Rewind, Settings, Volume2, X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
 import { parseDialogue } from "@/lib/dialogue";
@@ -949,7 +949,7 @@ export default function GameView() {
                 onClick={() => setShowMusic((open) => !open)}><Music size={14} aria-hidden="true" /> Music</button>
               <button type="button" className="button aria-pressed:border-amber-400/50! aria-pressed:text-amber-200!" aria-pressed={gmMode}
                 onClick={() => setGmModeId(gmMode ? null : session.id)}><Pencil size={14} aria-hidden="true" /> GM Mode</button>
-              <button type="button" className="button" onClick={() => setShowGmChat(true)}><MessageSquare size={14} aria-hidden="true" /> GM Chat</button>
+              <button type="button" className="button" onClick={() => setShowGmChat(true)}><Info size={14} aria-hidden="true" /> Game Info</button>
             </>}
             {session && <button type="button" className="button" onClick={() => setCompression(true)}
               disabled={blocked || !session.activeMessages.length}>End Chapter</button>}

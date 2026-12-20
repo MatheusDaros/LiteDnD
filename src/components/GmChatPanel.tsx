@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Coins, MessageSquare, X } from "lucide-react";
+import { ArrowUp, Coins, Info, MessageSquare, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { formatGenerationCost, formatTokenCount, generationCostTokenCount, generationCostTotal, generationCostUnknownCount, generationCostLogLimit } from "@/lib/generationCosts";
 import type { GameSession, GenerationCostKind } from "@/lib/types";
@@ -142,16 +142,16 @@ export function GmChatPanel({ session, hasKey, onClose, onAsk, onRemoveTweaks }:
       <div className="flex h-full min-h-0 flex-col">
         <header className="flex shrink-0 items-start justify-between gap-3 border-b border-stone-800 p-4 sm:p-5">
           <div>
-            <p className="eyebrow"><MessageSquare size={14} aria-hidden="true" /> Out of character</p>
-            <h2 id="gm-chat-title" className="mt-1 font-serif text-2xl">GM Chat</h2>
+            <p className="eyebrow"><Info size={14} aria-hidden="true" /> Out of character</p>
+            <h2 id="gm-chat-title" className="mt-1 font-serif text-2xl">Game Info</h2>
             <p className="mt-1 text-sm text-stone-400">Ask about the story, tune the narration, or inspect local generation costs. Chat won’t advance the game.</p>
           </div>
-          <button type="button" className="icon-button" aria-label="Close GM Chat" onClick={onClose}><X size={17} /></button>
+          <button type="button" className="icon-button" aria-label="Close Game Info" onClick={onClose}><X size={17} /></button>
         </header>
         <nav aria-label="GM tools" className="grid shrink-0 grid-cols-2 gap-1 border-b border-stone-800 bg-stone-950/30 p-2">
           <button type="button" aria-pressed={view === "chat"} onClick={() => setView("chat")}
             className={`flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm transition ${view === "chat" ? "bg-amber-400/15 font-medium text-amber-100" : "text-stone-400 hover:bg-stone-800 hover:text-stone-200"}`}>
-            <MessageSquare size={14} aria-hidden="true" /> Chat
+            <MessageSquare size={14} aria-hidden="true" /> GM Chat
           </button>
           <button type="button" aria-pressed={view === "costs"} onClick={() => setView("costs")}
             className={`flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm transition ${view === "costs" ? "bg-amber-400/15 font-medium text-amber-100" : "text-stone-400 hover:bg-stone-800 hover:text-stone-200"}`}>

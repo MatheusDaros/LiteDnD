@@ -271,7 +271,7 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
             <div className="grid gap-2 sm:grid-cols-3">
               {CONFIGURATION_PRESETS.map((preset) => <PresetCard key={preset.id} preset={preset} active={presetActive(preset, draft, draftUi)} onClick={() => applyPreset(preset)} />)}
             </div>
-            <p className="mt-2 text-[11px] leading-relaxed text-stone-500">Estimates use a medium-context turn at paid-tier list prices; free-tier quota may cost less. Upper ranges include automatic scene art or speech when triggered; occasional portraits and music are additional. Actual measured usage appears in GM Chat → Costs.</p>
+            <p className="mt-2 text-[11px] leading-relaxed text-stone-500">Estimates use a medium-context turn at paid-tier list prices; free-tier quota may cost less. Upper ranges include automatic scene art or speech when triggered; occasional portraits and music are additional. Actual measured usage appears in Game Info → Costs.</p>
           </section>
 
           {driveBackup}

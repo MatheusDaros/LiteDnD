@@ -537,13 +537,19 @@ export function applyLedgerPatch(
   // models sometimes write the character's name where the id belongs ("rowan" for "Rowan");
   // a unique case-insensitive name match is a high-precision repair, not a guess
   const characterIdByNameSlug = new Map<string, string>();
+  const ambiguousSlugs = new Set<string>();
   for (const character of characterFacts) {
     const slug = normalized(character.name).replace(/\s+/g, "-");
     const bare = normalized(character.name).replace(/\s+/g, "");
     for (const key of [slug, bare]) {
-      if (!key) continue;
-      if (characterIdByNameSlug.has(key) && characterIdByNameSlug.get(key) !== character.id) characterIdByNameSlug.delete(key);
-      else characterIdByNameSlug.set(key, character.id);
+      if (!key || ambiguousSlugs.has(key)) continue;
+      if (characterIdByNameSlug.has(key) && characterIdByNameSlug.get(key) !== character.id) {
+        // once ambiguous, always ambiguous — a third same-named character must not re-claim the alias
+        characterIdByNameSlug.delete(key);
+        ambiguousSlugs.add(key);
+      } else if (!characterIdByNameSlug.has(key)) {
+        characterIdByNameSlug.set(key, character.id);
+      }
     }
   }
   const normalizeHolder = (holder: InventoryHolder): InventoryHolder => {
@@ -805,7 +811,10 @@ export function applyLedgerPatch(
     if (duplicate) continue;
     // social impact is auxiliary metadata: sanitize rather than reject the memory over it
     const impact = entryPatch.socialImpact;
-    const impactTargets = uniqueStrings(impact?.targetIds).filter((characterId) => ids.has(characterId));
+    // a character's disposition can only shift from what they perceived or learned —
+    // targets without access to the memory are sanitized out, never rejected over
+    const impactAccess = new Set([...actorIds, ...witnessIds, ...informedIds]);
+    const impactTargets = uniqueStrings(impact?.targetIds).filter((characterId) => ids.has(characterId) && impactAccess.has(characterId));
     const impactAxes = (["trust", "warmth", "respectFear"] as const).flatMap((axis) => {
       const value = impact?.[axis];
       return typeof value === "number" && Number.isFinite(value) && value !== 0 ? [[axis, Math.max(-3, Math.min(3, value))] as const] : [];

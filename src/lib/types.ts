@@ -322,6 +322,8 @@ export interface ChatMessage {
   scenePrompt?: string;
   /** True when this message is a dialogue-mode exchange beat rather than a full narration turn. */
   dialogue?: boolean;
+  /** Narrator-generated transition out of dialogue mode — not a player-turn outcome, never editable as one. */
+  closingBeat?: boolean;
   /** Canonical memory immediately before this turn's extraction; retained only while this is the latest editable turn. */
   memoryBefore?: TurnMemorySnapshot;
   createdAt: string;

@@ -1404,6 +1404,45 @@ describe("multi-word state qualifiers", () => {
     expect(maraStack?.holder).toEqual({ type: "character", characterId: "mara" });
     expect(first.rejected).toEqual([]);
   });
+  it("never repairs an alias shared by three same-named characters", () => {
+    const cast = [
+      { id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [] },
+      { id: "mara1", name: "Mara", knownFacts: [], ignorantOf: [] },
+      { id: "mara2", name: "Mara", knownFacts: [], ignorantOf: [] },
+      { id: "mara3", name: "Mara", knownFacts: [], ignorantOf: [] },
+    ];
+    const first = apply({ inventory: [
+      { op: "add", name: "Silver Coins", quantity: 3, holder: { type: "character", characterId: "mara" } },
+    ] }, cast as never);
+    // ambiguous alias must not resolve to anyone — the op is rejected, not misrouted
+    expect(first.ledger.inventory.filter((item) => item.holder.type === "character")).toHaveLength(0);
+    expect(first.rejected.length).toBeGreaterThan(0);
+  });
+
+  it("drops social impact targets who could not perceive or learn the event", () => {
+    const first = apply({ journal: [{
+      id: "j1", kind: "event", text: "Rook secretly slipped a gift into Mara's saddlebag across town",
+      provenance: "observed", importance: 2, locationResolution: "exact", locationId: "loc_market",
+      actorIds: ["pc"], witnessIds: ["pc"], informedIds: [],
+      socialImpact: { targetIds: ["mara"], warmth: 1.5 },
+    }] });
+    const entry = first.ledger.journal.find((candidate) => candidate.id === "j1");
+    // Mara neither witnessed nor was informed — her disposition cannot shift from it
+    expect(entry?.socialImpact).toBeUndefined();
+  });
+
+  it("keeps social impact targets who experienced the event as actors", () => {
+    const present = characters().map((character) => character.id === "mara"
+      ? { ...character, presentInScene: true, locationId: "loc_tavern" } : character);
+    const first = apply({ journal: [{
+      id: "j1", kind: "event", text: "Rook punched Mara in the tavern",
+      provenance: "observed", importance: 2, locationResolution: "exact", locationId: "loc_tavern",
+      actorIds: ["pc", "mara"], witnessIds: ["pc", "mara"], informedIds: [],
+      socialImpact: { targetIds: ["mara"], warmth: -1.5, respectFear: 1 },
+    }] }, present);
+    const entry = first.ledger.journal.find((candidate) => candidate.id === "j1");
+    expect(entry?.socialImpact?.targetIds).toEqual(["mara"]);
+  });
   it("comma-joined conditions inside one note all survive", () => {
     const first = apply({ inventory: [
       { op: "add", name: "Gold Coins (Foreign) (Cursed, Counterfeit)", quantity: 5, holder: { type: "player" } },

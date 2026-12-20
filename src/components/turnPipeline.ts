@@ -75,7 +75,7 @@ export function buildEditedTurnSession(
   messageId: string,
   replacement: Pick<ChatMessage, "prose" | "rawText"> & { gmTick?: string; vectors?: string[] },
 ): { session: GameSession; playerInput: string; assetCharacters: CharacterFacts[] } | null {
-  const index = current.activeMessages.findLastIndex(({ role }) => role === "gm");
+  const index = current.activeMessages.findLastIndex(({ role, closingBeat }) => role === "gm" && !closingBeat);
   const latest = current.activeMessages[index];
   if (!latest || latest.id !== messageId) return null;
   const memoryBefore = latest.memoryBefore ?? { characterFacts: current.characterFacts, ledger: current.ledger };
@@ -498,7 +498,7 @@ export async function exitDialogue({ read, update, apiKey, models }: Settings & 
     if (closingProse) {
       next.activeMessages = [...next.activeMessages, {
         id: crypto.randomUUID(), role: "gm" as const, turnNumber: current.turnCount,
-        rawText: closingProse, prose: closingProse, createdAt: new Date().toISOString(),
+        rawText: closingProse, prose: closingProse, closingBeat: true, createdAt: new Date().toISOString(),
       }];
     }
     return next;

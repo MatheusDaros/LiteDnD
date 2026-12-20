@@ -1232,3 +1232,14 @@ describe("currency stack canonicalization", () => {
     expect(stacks).toHaveLength(2);
   });
 });
+
+describe("currency canonicalization edge cases", () => {
+  it("never strips parentheticals from non-currency items sharing a currency word", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Gold Ring", quantity: 1, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Gold Ring (Cursed)", quantity: 1, holder: { type: "player" } }],
+    }, 7, now);
+    const stacks = second.ledger.inventory.filter((item) => /gold ring/i.test(item.name));
+    expect(stacks).toHaveLength(2);
+  });
+});

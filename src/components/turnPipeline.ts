@@ -402,12 +402,15 @@ export async function runDialogueExchange({
   };
   const next = update((current) => {
     if (!current.activeDialogue) return null;
-    return {
+    const updated: GameSession = {
       ...current,
       activeMessages: [...current.activeMessages, playerMessage, gmMessage],
       turnCount: turnNumber,
       activeDialogue: { ...current.activeDialogue, exchangesSinceExtraction: current.activeDialogue.exchangesSinceExtraction + 1 },
     };
+    // the committed roll is consumed by this exchange — leaving it pending would lock the composer and trap the player
+    if (dice) delete updated.pendingDiceCheck;
+    return updated;
   });
   if (!next) throw new Error("Dialogue was interrupted.");
   // long conversations batch-extract every 10 exchanges without leaving dialogue mode
@@ -417,48 +420,53 @@ export async function runDialogueExchange({
   return { interrupted: interrupt };
 }
 
-export async function extractDialogueBatch({ read, update, apiKey, models }: Settings & SessionAccess): Promise<void> {
+export async function extractDialogueBatch({ read, update, apiKey, models }: Settings & SessionAccess): Promise<boolean> {
   const session = read();
   const dialogue = session?.activeDialogue;
-  if (!session || !dialogue) return;
-  if (!dialogue.exchangesSinceExtraction) return;
+  if (!session || !dialogue) return true;
+  if (!dialogue.exchangesSinceExtraction) return true;
   // only the exchanges since the previous extraction — each exchange appends exactly one player + one gm message
   const dialogueMessages = session.activeMessages.filter((message) => message.dialogue).slice(-dialogue.exchangesSinceExtraction * 2);
-  if (!dialogueMessages.length) return;
+  if (!dialogueMessages.length) return true;
   const transcript = dialogueMessages.map((message) => `${message.role}: ${stripDialogueMarkup(message.rawText)}`).join("\n");
   const participantNames = dialogue.participantIds.map((id) => session.characterFacts.find((c) => c.id === id)?.name ?? id).join(", ");
   const turnNumber = session.turnCount;
-  const ledgerPatch = await extractLedgerWithRetry({
-    apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
-    session, latestGmRaw: `A conversation takes place entirely in the current scene. Present throughout the whole conversation: the player and ${participantNames}. The conversation transcript follows:\n${transcript}`,
-    playerInput: `an extended conversation with ${participantNames}`,
-    onGenerationCost: costReporter(session.id, update, turnNumber),
-  }, { characterFacts: session.characterFacts, ledger: session.ledger }, turnNumber);
-  update((current) => {
-    const ledgerUpdate = applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, ledgerPatch, turnNumber);
-    if (ledgerUpdate.rejected.length) console.warn("Rejected invalid ledger operations", ledgerUpdate.rejected);
-    return {
-      ...current,
-      characterFacts: ledgerUpdate.characterFacts,
-      ledger: ledgerUpdate.ledger,
-      ...(current.activeDialogue ? { activeDialogue: { ...current.activeDialogue, exchangesSinceExtraction: 0 } } : {}),
-    };
-  });
+  try {
+    const ledgerPatch = await extractLedgerWithRetry({
+      apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
+      session, latestGmRaw: `A conversation takes place entirely in the current scene. Present throughout the whole conversation: the player and ${participantNames}. The conversation transcript follows:\n${transcript}`,
+      playerInput: `an extended conversation with ${participantNames}`,
+      onGenerationCost: costReporter(session.id, update, turnNumber),
+    }, { characterFacts: session.characterFacts, ledger: session.ledger }, turnNumber);
+    update((current) => {
+      const ledgerUpdate = applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, ledgerPatch, turnNumber);
+      if (ledgerUpdate.rejected.length) console.warn("Rejected invalid ledger operations", ledgerUpdate.rejected);
+      return {
+        ...current,
+        characterFacts: ledgerUpdate.characterFacts,
+        ledger: ledgerUpdate.ledger,
+        ...(current.activeDialogue ? { activeDialogue: { ...current.activeDialogue, exchangesSinceExtraction: 0 } } : {}),
+      };
+    });
+    return true;
+  } catch (error) {
+    // the watermark survives a failed batch — the exchanges stay pending for a retry instead of being silently lost
+    console.warn("Dialogue extraction batch failed", error);
+    return false;
+  }
 }
 
-export async function exitDialogue({ read, update, apiKey, models }: Settings & SessionAccess): Promise<boolean> {
+export async function exitDialogue({ read, update, apiKey, models }: Settings & SessionAccess): Promise<{ exited: boolean; memoriesPreserved: boolean }> {
   const session = read();
-  if (!session?.activeDialogue) return false;
-  await extractDialogueBatch({ read, update, apiKey, models }).catch((error) => {
-    console.warn("Dialogue extraction failed", error);
-  });
+  if (!session?.activeDialogue) return { exited: false, memoriesPreserved: true };
+  const memoriesPreserved = await extractDialogueBatch({ read, update, apiKey, models }).catch(() => false);
   const saved = update((current) => {
     if (!current.activeDialogue) return null;
     const next = { ...current };
     delete next.activeDialogue;
     return next;
   });
-  return Boolean(saved);
+  return { exited: Boolean(saved), memoriesPreserved };
 }
 
 export type DicePreparation =
@@ -555,6 +563,10 @@ export async function setCharacterPortrait({ read, update, characterId, load }: 
 export async function confirmChapter({ read, update, apiKey, models }: Settings & SessionAccess): Promise<void> {
   const session = read();
   if (!session?.pendingCompression || session.activeMessages.length === 0) return;
+  // an open conversation's unextracted exchanges must reach the ledger before compression clears the transcript
+  if (session.activeDialogue) {
+    await extractDialogueBatch({ read, update, apiKey, models }).catch(() => false);
+  }
   const pending = session.pendingCompression;
   const { title, summary } = await compressChapter({ apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session, onGenerationCost: costReporter(session.id, update, session.turnCount) });
   // awards are computed outside the write but applied inside the guarded archive update:

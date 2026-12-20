@@ -862,8 +862,10 @@ export default function GameView() {
           },
         });
         if (outcome.interrupted) {
-          await exitDialogue({ read: () => read(target.id), update: update(target.id), apiKey: settings.apiKey, models: settings.models });
-          setNotice("The scene interrupts — the conversation is cut short.");
+          const result = await exitDialogue({ read: () => read(target.id), update: update(target.id), apiKey: settings.apiKey, models: settings.models });
+          setNotice(result.memoriesPreserved
+            ? "The scene interrupts — the conversation is cut short."
+            : "The scene interrupts — the conversation is cut short. Some of its memories could not be saved.");
         }
       } else {
         const scene = await runTurn({
@@ -920,8 +922,10 @@ export default function GameView() {
           },
         });
         if (outcome.interrupted) {
-          await exitDialogue({ read: () => read(target.id), update: update(target.id), apiKey: settings.apiKey, models: settings.models });
-          setNotice("The scene interrupts — the conversation is cut short.");
+          const result = await exitDialogue({ read: () => read(target.id), update: update(target.id), apiKey: settings.apiKey, models: settings.models });
+          setNotice(result.memoriesPreserved
+            ? "The scene interrupts — the conversation is cut short."
+            : "The scene interrupts — the conversation is cut short. Some of its memories could not be saved.");
         }
       } else {
         const scene = await runTurn({
@@ -983,10 +987,11 @@ export default function GameView() {
     if (!target?.activeDialogue || campaignMutationBusy()) return;
     operationStore.write("turn");
     try {
-      await exitDialogue({
+      const result = await exitDialogue({
         read: () => read(target.id), update: update(target.id),
         apiKey: settings.apiKey, models: settings.models,
       });
+      if (!result.memoriesPreserved) showError("The conversation ended, but some of its memories could not be saved.");
     } finally {
       operationStore.write(null);
     }

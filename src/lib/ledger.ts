@@ -156,15 +156,16 @@ function holderValid(holder: InventoryHolder, characterIds: Set<string>, locatio
   return locationIds.has(holder.locationId);
 }
 
-const CURRENCY_BASE = /\b(coins?|silver|gold|copper|platinum|pieces?|shillings?|crowns?|marks?|penn(y|ies)|guilders?|ducats?)\b/i;
+const CURRENCY_WORDS = /^(?:(?:bag|pouch|handful|pile|stack|small|large|few|some|of|and|the|a|an|\d+)\s+)*(?:(?:gold|silver|copper|platinum|electrum|bronze)\s+)?(?:coins?|pieces?|shillings?|crowns?|marks?|penn(?:y|ies)|guilders?|ducats?|bits?|gold|silver|copper)$/i;
 
 /** Money is fungible: provenance belongs in the journal, not in the item name —
- *  "Silver Coins (Loan)" and "Silver Coins" are one stack. */
+ *  "Silver Coins (Loan)" and "Silver Coins" are one stack. Only names that are wholly
+ *  currency denominations canonicalize — "Gold Ring (Cursed)" is jewelry, not money. */
 function canonicalInventoryName(name: string): string {
   const trimmed = name.trim();
-  if (!CURRENCY_BASE.test(trimmed)) return trimmed;
-  const stripped = trimmed.replace(/\s*\((?:[^)]*)\)\s*/g, " ").replace(/\s{2,}/g, " ").trim();
-  return stripped || trimmed;
+  const base = trimmed.replace(/\s*\((?:[^)]*)\)\s*/g, " ").replace(/\s{2,}/g, " ").trim();
+  if (!base || base === trimmed) return trimmed;
+  return CURRENCY_WORDS.test(base) ? base : trimmed;
 }
 
 function sameStack(item: InventoryItem, name: string, state: string | undefined, holder: InventoryHolder): boolean {

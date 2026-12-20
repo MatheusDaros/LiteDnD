@@ -392,7 +392,7 @@ const validMusicThemes = (value: unknown): value is MusicTheme[] =>
 const generationCostKinds = new Set([
   "narration", "memory-gate", "memory-rank", "turn-decisions", "ledger-extraction", "chapter-compression",
   "gm-chat", "speech-script", "speech-audio", "image-direction", "scene-image", "portrait-image", "music-theme",
-  "transcription", "campaign-title", "dice-check-assessment", "dice-check-plan", "dice-outcome-validation", "other",
+  "transcription", "campaign-title", "dice-check-assessment", "dice-check-plan", "dice-outcome-validation", "identity-card", "other",
 ]);
 
 function validGenerationCosts(value: unknown): value is GenerationCostEntry[] {

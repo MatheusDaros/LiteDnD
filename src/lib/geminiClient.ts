@@ -1087,11 +1087,11 @@ export const ledgerPatchJsonSchema = {
 };
 
 export async function extractLedgerUpdate(
-  request: SessionRequest & { latestGmRaw: string; playerInput: string; assetCharacters?: GameSession["characterFacts"] },
+  request: SessionRequest & { latestGmRaw: string; playerInput: string; assetCharacters?: GameSession["characterFacts"]; correctionFeedback?: string },
 ): Promise<CampaignLedgerPatch> {
   const result = await generateJson(
     { ...request, costKind: "ledger-extraction" },
-    buildLedgerExtractionPrompt(request.session, request.latestGmRaw, request.playerInput, request.assetCharacters),
+    buildLedgerExtractionPrompt(request.session, request.latestGmRaw, request.playerInput, request.assetCharacters, request.correctionFeedback),
     ledgerPatchJsonSchema,
     "MINIMAL",
   );

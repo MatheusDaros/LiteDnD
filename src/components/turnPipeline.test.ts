@@ -261,6 +261,42 @@ describe("turn pipeline", () => {
 });
 
 
+describe("ledger extraction rejection retry", () => {
+  it("retries extraction once with rejection feedback when the first patch loses operations", async () => {
+    const { read, update } = fixture();
+    io.extractLedgerUpdate
+      .mockResolvedValueOnce({ journal: [{ id: "dup", kind: "event", text: "first", provenance: "observed", locationResolution: "unknown", importance: 3 }] })
+      .mockResolvedValueOnce({ journal: [{ id: "unique-turn1", kind: "event", text: "corrected memory", provenance: "observed", locationResolution: "unknown", importance: 3 }] });
+    // pre-seed a journal entry whose id collides with the first patch
+    update((session) => ({ ...session, ledger: { ...session.ledger, journal: [{ id: "dup", kind: "event" as const, text: "existing", provenance: "observed" as const, importance: 3 as const, turn: 1, createdAt: "", tags: [], active: true }] as never[] } }));
+    await runTurn({ ...settings, session: read(), read, update, input: "I look around", opening: true, onProse: vi.fn(), onFactsError: vi.fn(), autoCharacterPortraits: false });
+    expect(io.extractLedgerUpdate).toHaveBeenCalledTimes(2);
+    const retryArgs = io.extractLedgerUpdate.mock.calls[1][0] as { correctionFeedback?: string };
+    expect(retryArgs.correctionFeedback).toContain("journal");
+    expect(read().ledger.journal.some((entry) => entry.text === "corrected memory")).toBe(true);
+  });
+
+  it("does not retry when the first patch applies cleanly", async () => {
+    const { read, update } = fixture();
+    io.extractLedgerUpdate.mockResolvedValue({ journal: [{ id: "clean-turn1", kind: "event", text: "clean memory", provenance: "observed", locationResolution: "unknown", importance: 3 }] });
+    await runTurn({ ...settings, session: read(), read, update, input: "I look around", opening: true, onProse: vi.fn(), onFactsError: vi.fn(), autoCharacterPortraits: false });
+    expect(io.extractLedgerUpdate).toHaveBeenCalledTimes(1);
+    expect(read().ledger.journal.some((entry) => entry.text === "clean memory")).toBe(true);
+  });
+
+  it("keeps the first patch when the retry fails", async () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, ledger: { ...session.ledger, journal: [{ id: "dup", kind: "event" as const, text: "existing", provenance: "observed" as const, importance: 3 as const, turn: 1, createdAt: "", tags: [], active: true }] as never[] } }));
+    io.extractLedgerUpdate
+      .mockResolvedValueOnce({ journal: [{ id: "dup", kind: "event", text: "first attempt memory", provenance: "observed", locationResolution: "unknown", importance: 3 }] })
+      .mockRejectedValueOnce(new Error("retry failed"));
+    await runTurn({ ...settings, session: read(), read, update, input: "I look around", opening: true, onProse: vi.fn(), onFactsError: vi.fn(), autoCharacterPortraits: false });
+    expect(io.extractLedgerUpdate).toHaveBeenCalledTimes(2);
+    // first patch still applied: its non-colliding operations survive, colliding one rejected
+    expect(read().ledger.journal.some((entry) => entry.id === "dup" && entry.text === "existing")).toBe(true);
+  });
+});
+
 describe("turn edit memory rewriting", () => {
 
   it("restores a portrait when the edited extraction reuses a newly introduced character", async () => {

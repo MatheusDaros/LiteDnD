@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   abilityModifier,
+  applyChapterGrowth,
   calculateDiceOdds,
   hashFingerprint,
   normalizePlayerMechanics,
@@ -159,5 +160,46 @@ describe("fingerprint hashing", () => {
   it("is stable and distinct", () => {
     expect(hashFingerprint("abc")).toBe(hashFingerprint("abc"));
     expect(hashFingerprint("abc")).not.toBe(hashFingerprint("abd"));
+  });
+});
+
+describe("chapter growth", () => {
+  it("accumulates fractional progress and completes at 1.0", () => {
+    const start = mechanics();
+    const first = applyChapterGrowth(start, [{ kind: "ability", target: "str", rationale: "gym", amount: 0.4 }], "normal", 5, 1);
+    expect(first.mechanics.abilityScores.str).toBe(12);
+    expect(first.mechanics.progress).toMatchObject([{ kind: "ability", target: "str", amount: 0.4 }]);
+    expect(first.completed).toHaveLength(0);
+
+    const second = applyChapterGrowth(first.mechanics, [{ kind: "ability", target: "str", rationale: "more gym", amount: 0.4 }], "normal", 9, 2);
+    expect(second.mechanics.progress).toMatchObject([{ amount: 0.8 }]);
+
+    const third = applyChapterGrowth(second.mechanics, [{ kind: "ability", target: "str", rationale: "peak training", amount: 0.4 }], "normal", 12, 3);
+    expect(third.mechanics.abilityScores.str).toBe(13);
+    expect(third.mechanics.progress).toHaveLength(0);
+    expect(third.completed).toMatchObject([{ kind: "ability", target: "str", before: "12", after: "13" }]);
+    expect(third.mechanics.growthLog).toHaveLength(1);
+  });
+
+  it("scales progression rate by difficulty", () => {
+    const easy = applyChapterGrowth(mechanics(), [{ kind: "ability", target: "str", rationale: "gym", amount: 0.4 }], "easy", 5, 1);
+    expect(easy.mechanics.progress[0]?.amount).toBeCloseTo(0.6);
+    const hard = applyChapterGrowth(mechanics(), [{ kind: "ability", target: "str", rationale: "gym", amount: 0.4 }], "hard", 5, 1);
+    expect(hard.mechanics.progress[0]?.amount).toBeCloseTo(0.2);
+  });
+
+  it("enforces difficulty ceilings on completion", () => {
+    const strong = {
+      ...mechanics(), abilityScores: { ...mechanics().abilityScores, str: 16 },
+      progress: [{ kind: "ability" as const, target: "str", amount: 0.9, updatedAt: "" }],
+    };
+    const result = applyChapterGrowth(strong, [{ kind: "ability", target: "str", rationale: "gym", amount: 0.4 }], "hard", 5, 1);
+    expect(result.mechanics.abilityScores.str).toBe(16);
+    expect(result.rejected.length).toBeGreaterThan(0);
+  });
+
+  it("skills complete with world-appropriate labels and abilities", () => {
+    const result = applyChapterGrowth(mechanics(), [{ kind: "skill", target: "Driving", rationale: "lessons", amount: 1, ability: "dex" }], "normal", 5, 1);
+    expect(result.mechanics.skills).toContainEqual({ label: "driving", ability: "dex" });
   });
 });

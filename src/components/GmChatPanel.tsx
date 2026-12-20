@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Coins, Dices, Info, Loader2, MessageSquare, UserRound, X } from "lucide-react";
+import { ArrowUp, Coins, Info, Loader2, MessageSquare, UserRound, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { formatGenerationCost, formatTokenCount, generationCostTokenCount, generationCostTotal, generationCostUnknownCount, generationCostLogLimit } from "@/lib/generationCosts";
 import type { GameSession, GenerationCostKind } from "@/lib/types";
@@ -167,7 +167,7 @@ function CharacterPanel({ session, busy, tweakBusy, onChangeDifficulty, onTweakS
 
       {session.difficulty !== "sandbox" ? <section className="space-y-2 border-t border-stone-800 pt-4">
         <h3 className="text-sm font-semibold text-stone-100">Revise the sheet</h3>
-        <p className="text-xs leading-relaxed text-stone-500">Describe changes in words. The adjudicator applies what the difficulty and the world's fiction allow — nothing more.</p>
+        <p className="text-xs leading-relaxed text-stone-500">Describe changes in words. The adjudicator applies what the difficulty and the world’s fiction allow — nothing more.</p>
         <div className="flex items-end gap-2">
           <textarea rows={2} value={instruction} disabled={tweakBusy} aria-label="Sheet revision request"
             placeholder="“I've been training with the militia”…"

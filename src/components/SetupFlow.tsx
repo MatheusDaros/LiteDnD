@@ -17,7 +17,7 @@ import type {
 } from "@/lib/geminiClient";
 import { canonicalMeasurementKey, canonicalNumericMeasurementKey, formatMeasurement, normalizeMeasurementValue, parseMeasurement, type MeasurementKind, type MeasurementSystem } from "@/lib/measurements";
 import { CHARACTER_GENDERS, type CharacterSetupProperties } from "@/lib/types";
-import { GAME_DIFFICULTIES, type CharacterSheetProposal, type GameDifficulty } from "@/lib/dice";
+import { type CharacterSheetProposal, type GameDifficulty } from "@/lib/dice";
 import { DifficultyStep } from "./DifficultyStep";
 import { SheetStep } from "./SheetStep";
 
@@ -72,6 +72,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   const [sheet, setSheet] = useState<(CharacterSheetProposal & { adjustments: string[] }) | undefined>();
   const [sheetDifficulty, setSheetDifficulty] = useState<GameDifficulty>();
   const [sheetDeriving, setSheetDeriving] = useState(false);
+  const [sheetError, setSheetError] = useState("");
   const [world, setWorld] = useState("");
   const [character, setCharacter] = useState("");
   const [properties, setProperties] = useState<CharacterSetupProperties>({});
@@ -94,7 +95,6 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   const autoFitKeys = useRef(new Set<string>());
   const [measurementCanonicals, setMeasurementCanonicals] = useState<MeasurementCanonicals>({ height: undefined, weight: undefined });
   const isWorld = step === 1;
-  const isCharacter = step === 2;
   const kind = isWorld ? "world" : "character";
   const draft = isWorld ? world : character;
   const setDraft = isWorld ? setWorld : setCharacter;
@@ -206,6 +206,9 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
       });
       setSheet(proposal);
       setSheetDifficulty(difficulty);
+      setSheetError("");
+    } catch {
+      if (!tweakRequest) setSheetError("The sheet could not be drafted. Check your key or model, then try again.");
     } finally {
       setSheetDeriving(false);
     }
@@ -317,9 +320,15 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
           <div className="mt-8">
             {step === 3
               ? <DifficultyStep value={difficulty} onChange={setDifficulty} disabled={busy} />
-              : <SheetStep proposal={sheetDifficulty === difficulty ? sheet : undefined} explanation={sheetDifficulty === difficulty && sheet ? sheet.explanation : ""}
-                  adjustments={sheetDifficulty === difficulty && sheet ? sheet.adjustments : []} deriving={sheetDeriving} difficulty={difficulty}
-                  onTweak={async (instruction) => { await deriveSheet(instruction); }} />}
+              : <>
+                  {sheetError && !sheet ? <div role="alert" className="journal-card mb-4 flex flex-wrap items-center justify-between gap-3 border-red-400/40 text-sm text-red-200">
+                    <span>{sheetError}</span>
+                    <button type="button" className="button px-3 py-1.5" disabled={sheetDeriving} onClick={() => void deriveSheet()}>Retry</button>
+                  </div> : null}
+                  <SheetStep proposal={sheetDifficulty === difficulty ? sheet : undefined} explanation={sheetDifficulty === difficulty && sheet ? sheet.explanation : ""}
+                    adjustments={sheetDifficulty === difficulty && sheet ? sheet.adjustments : []} deriving={sheetDeriving} difficulty={difficulty}
+                    onTweak={async (instruction) => { await deriveSheet(instruction); }} />
+                </>}
           </div>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-stone-800 pt-4">
             <button className="button" type="button" disabled={busy || sheetDeriving} onClick={() => setStep(step === 4 ? 3 : 2)}><ArrowLeft size={16} /> Back</button>

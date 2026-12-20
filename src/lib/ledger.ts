@@ -42,6 +42,8 @@ export interface CharacterLedgerPatch {
   /** Turn-local proximity/opportunity overlap specifically with the scene where the turn ends. */
   finalSceneOverlap?: PlayerSceneOverlap;
   presence?: PresencePatch;
+  /** Durable agenda evolution: partial updates merge into the character's existing agenda; progress moves forward, never sideways. */
+  agenda?: { want?: string; scheme?: string; leverage?: string; progress?: string };
 }
 
 export interface LocationLedgerPatch {
@@ -154,8 +156,50 @@ function holderValid(holder: InventoryHolder, characterIds: Set<string>, locatio
   return locationIds.has(holder.locationId);
 }
 
+const CURRENCY_WORDS = /^(?:(?:bag|pouch|handful|pile|stack|small|large|few|some|of|and|the|a|an|\d+)\s+)*(?:(?:gold|silver|copper|platinum|electrum|bronze)\s+)?(?:coins?|pieces?|shillings?|crowns?|marks?|penn(?:y|ies)|guilders?|ducats?|bits?|gold|silver|copper|platinum|electrum|bronze)$/i;
+
+// strong state words are never provenance — prefix match even in multi-word notes ("Counterfeit Replicas");
+// weak form words are ambiguous ("ore" the form vs "ore sale" the provenance) — those require exact match
+const COIN_STATE_WEAK = /^\((?:scrap|foreign|dust|nugget|nuggets|bar|bars|ingot|ingots|ore|flake|flakes)\)$/i;
+/** Money is fungible: provenance belongs in the journal, not in the item name —
+ *  "Silver Coins (Loan)" and "Silver Coins" are one stack. Provenance vocabulary is
+ *  open-ended, so parentheticals on wholly-denomination names strip by default and only
+ *  a closed set of physical-state qualifiers survives: "Silver Coins (Cursed)" is not
+ *  the same money, "Bronze (Scrap)" is not spendable coin, "Gold Ring" is jewelry. */
+function canonicalizeCurrency(name: string, state: string | undefined): { name: string; state: string | undefined } {
+  const trimmed = name.trim();
+  const match = trimmed.match(/^(.*?)(\s*\([^)]*\)\s*)+$/);
+  const base = match ? match[1].replace(/\s{2,}/g, " ").trim() : trimmed;
+  // state canonicalizes as a sorted condition set for currency only — arbitrary item
+  // states are freeform descriptions where commas and word order carry meaning
+  if (!base || !CURRENCY_WORDS.test(base)) return { name: trimmed, state };
+  const stateParts = new Set(state ? state.split(",").map((part) => part.trim().toLowerCase()).filter(Boolean) : []);
+  const finish = (canonicalName: string) => {
+    const sorted = [...stateParts].sort();
+    return { name: canonicalName, state: sorted.length ? sorted.join(", ") : undefined };
+  };
+  if (!match) return finish(trimmed);
+  const notes = trimmed.slice(match[1].length).match(/\([^)]*\)/g) ?? [];
+  if (!notes.length) return finish(trimmed);
+  // strong qualifiers strip into state even when weak form words are present, so a stored
+  // name never carries a condition — otherwise clearing the state could not lift it.
+  // multi-condition notes split on commas: "(Cursed, Counterfeit)" carries both.
+  const weakNotes = notes.filter((note) => COIN_STATE_WEAK.test(note));
+  for (const note of notes) {
+    if (COIN_STATE_WEAK.test(note)) continue;
+    for (const part of note.slice(1, -1).split(",")) {
+      const word = part.trim().toLowerCase().match(/^(cursed|counterfeit|counterfeited|fake|clipped|bent|melted|enchanted|blessed|poisoned|defaced)\b/);
+      if (word) stateParts.add(word[1]);
+    }
+  }
+  const canonicalName = weakNotes.length ? `${base} ${weakNotes.join(" ")}` : base;
+  return finish(canonicalName);
+}
+
 function sameStack(item: InventoryItem, name: string, state: string | undefined, holder: InventoryHolder): boolean {
-  return normalized(item.name) === normalized(name) && normalized(item.state) === normalized(state) && sameHolder(item.holder, holder);
+  const op = canonicalizeCurrency(name, state);
+  const stored = canonicalizeCurrency(item.name, item.state);
+  return normalized(stored.name) === normalized(op.name) && normalized(stored.state) === normalized(op.state) && sameHolder(item.holder, holder);
 }
 
 
@@ -461,6 +505,16 @@ export function applyLedgerPatch(
     });
     if (characterPatch.clearVisualAnchor) delete target.visualAnchor;
     else if (characterPatch.visualAnchor !== undefined && clean(characterPatch.visualAnchor)) target.visualAnchor = clean(characterPatch.visualAnchor);
+    if (characterPatch.agenda && !target.isPlayer) {
+      const current = target.agenda ?? { want: "", scheme: "", leverage: "", progress: "" };
+      const merged = {
+        want: clean(characterPatch.agenda.want) || current.want,
+        scheme: clean(characterPatch.agenda.scheme) || current.scheme,
+        leverage: clean(characterPatch.agenda.leverage) || current.leverage,
+        progress: clean(characterPatch.agenda.progress) || current.progress,
+      };
+      if (merged.want) target.agenda = merged;
+    }
     const characterLocationChanged = redundantPlayerLocation ? false : characterPatch.clearLocation ? target.locationId !== undefined :
       characterPatch.locationId !== undefined && target.locationId !== clean(characterPatch.locationId);
     if (characterPatch.clearLocation) delete target.locationId;
@@ -511,14 +565,15 @@ export function applyLedgerPatch(
       const quantity = operation.quantity ?? 1;
       const state = clean(operation.state) || undefined;
       const holder = normalizeHolder(operation.holder);
-      const existingStack = ledger.inventory.find((item) => sameStack(item, name, state, holder));
+      const canonical = canonicalizeCurrency(name, state);
+      const existingStack = ledger.inventory.find((item) => sameStack(item, canonical.name, canonical.state, holder));
       if (existingStack) {
         existingStack.quantity += quantity;
         existingStack.updatedTurn = turnNumber;
       } else {
         ledger.inventory.push({
-          id: id || newId("item"), name, quantity, holder,
-          ...(state ? { state } : {}), firstTurn: turnNumber, updatedTurn: turnNumber,
+          id: id || newId("item"), name: canonical.name, quantity, holder,
+          ...(canonical.state ? { state: canonical.state } : {}), firstTurn: turnNumber, updatedTurn: turnNumber,
         });
       }
       continue;
@@ -557,6 +612,12 @@ export function applyLedgerPatch(
         const state = clean(operation.state);
         if (state) item.state = state;
       }
+      // re-canonicalize so name-carried coin qualifiers never persist raw;
+      // otherwise a counterfeit-in-name update would merge into the genuine stack on later adds
+      const canonical = canonicalizeCurrency(item.name, item.state);
+      item.name = canonical.name;
+      if (canonical.state) item.state = canonical.state;
+      else if (operation.clearState) delete item.state;
       if (operation.quantity !== undefined) item.quantity = operation.quantity;
       item.updatedTurn = turnNumber;
       continue;
@@ -918,6 +979,17 @@ export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
         sceneOverlaps,
         finalSceneOverlap: finalSceneOverlap as PlayerSceneOverlap | undefined,
         presence: presence as PresencePatch | undefined,
+        agenda: (() => {
+          if (character.agenda === undefined) return undefined;
+          const raw = asRecord(character.agenda);
+          const agenda = {
+            want: optionalString(raw.want, `characters.${index}.agenda.want`),
+            scheme: optionalString(raw.scheme, `characters.${index}.agenda.scheme`),
+            leverage: optionalString(raw.leverage, `characters.${index}.agenda.leverage`),
+            progress: optionalString(raw.progress, `characters.${index}.agenda.progress`),
+          };
+          return Object.values(agenda).some((value) => value !== undefined) ? agenda : undefined;
+        })(),
       };
     });
   }

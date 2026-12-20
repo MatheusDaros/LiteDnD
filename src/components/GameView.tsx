@@ -34,7 +34,7 @@ import { SetupFlow } from "./SetupFlow";
 import { SideDrawer } from "./SideDrawer";
 import { TurnDetails } from "./TurnDetails";
 import { ZoomableSceneImage } from "./ZoomableSceneImage";
-import { cancelDiceCheck, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, oocCompression, paintScene, prepareDiceForTurn, rewriteEditedTurnMemory, runTurn, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
+import { cancelDiceCheck, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, oocCompression, paintScene, prepareDiceForTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
 import { useStoredImage } from "./useStoredImage";
 import { ExpandablePortrait } from "./ExpandablePortrait";
 import { BrandMark } from "./BrandMark";
@@ -126,6 +126,18 @@ function Prose({ text, match, characters, onCharacter }: { text: string } & Char
       ? <DialogueBubble key={pieceIndex} quote={piece.quote} speakerId={piece.speakerId} speakerName={piece.speaker} match={match} characters={characters} onCharacter={onCharacter} />
       : piece.text.trim() ? <p key={pieceIndex}><LinkedText text={piece.text} match={match} characters={characters} onCharacter={onCharacter} /></p> : null)}
   </div>)}</div>;
+}
+
+function DialogueProse({ text, match, characters, onCharacter }: { text: string } & CharacterLinks) {
+  // *action beats* render as italics rather than literal asterisks; speech and names still link through Prose
+  const segments = text.split(/(\*[^*\n]+\*)/g).filter(Boolean);
+  return <div className="narrative">
+    {segments.map((segment, index) => {
+      const action = segment.match(/^\*([^*\n]+)\*$/);
+      if (action) return <p key={index} className="italic text-stone-400"><LinkedText text={action[1]} match={match} characters={characters} onCharacter={onCharacter} /></p>;
+      return <Prose key={index} text={segment} match={match} characters={characters} onCharacter={onCharacter} />;
+    })}
+  </div>;
 }
 
 function formatPlaybackTime(seconds = 0): string {
@@ -324,6 +336,8 @@ export default function GameView() {
   const [showSettings, setShowSettings] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(true);
+  const [dialoguePickerOpen, setDialoguePickerOpen] = useState(false);
+  const [dialogueSelection, setDialogueSelection] = useState<string[]>([]);
   const [journal, setJournal] = useState<{ characterId?: string } | null>(null);
   const [showGmChat, setShowGmChat] = useState(false);
   const [gmModeId, setGmModeId] = useState<string | null>(null);
@@ -849,21 +863,39 @@ export default function GameView() {
         }
         if (preparation.kind === "resolved") dice = { plan: preparation.plan, roll: preparation.roll };
       }
-      const scene = await runTurn({
-        session: target, input: action, opening, apiKey: settings.apiKey, models: settings.models,
-        autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
-        read: () => read(target.id), update: update(target.id),
-        dice,
-        onProse: (prose) => {
-          const current = streamStore.read();
-          if (current) streamStore.write({ ...current, prose });
-        },
-        onFactsError: () => showError("Some campaign memory updates could not be validated. Your story was saved."),
-        onMessage: (message, narratedSession) => {
-          if (settingsRef.current.ui.autoNarrationSpeech) listen(message, narratedSession);
-        },
-      });
-      if (scene && settingsRef.current.ui.autoSceneImages) void paint(scene.session, scene.message, true);
+      if (!opening && target.activeDialogue) {
+        const outcome = await runDialogueExchange({
+          session: read(target.id) ?? target, input: action, apiKey: settings.apiKey, models: settings.models,
+          read: () => read(target.id), update: update(target.id),
+          dice,
+          onProse: (prose) => {
+            const current = streamStore.read();
+            if (current) streamStore.write({ ...current, prose });
+          },
+        });
+        if (outcome.interrupted) {
+          const result = await exitDialogue({ read: () => read(target.id), update: update(target.id), apiKey: settings.apiKey, models: settings.models });
+          setNotice(result.memoriesPreserved
+            ? "The scene interrupts — the conversation is cut short."
+            : "The scene interrupts — the conversation is cut short. Some of its memories could not be saved.");
+        }
+      } else {
+        const scene = await runTurn({
+          session: target, input: action, opening, apiKey: settings.apiKey, models: settings.models,
+          autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
+          read: () => read(target.id), update: update(target.id),
+          dice,
+          onProse: (prose) => {
+            const current = streamStore.read();
+            if (current) streamStore.write({ ...current, prose });
+          },
+          onFactsError: () => showError("Some campaign memory updates could not be validated. Your story was saved."),
+          onMessage: (message, narratedSession) => {
+            if (settingsRef.current.ui.autoNarrationSpeech) listen(message, narratedSession);
+          },
+        });
+        if (scene && settingsRef.current.ui.autoSceneImages) void paint(scene.session, scene.message, true);
+      }
     } catch {
       const recorded = read(target.id)?.turnCount !== target.turnCount;
       if (!recorded && !localRequest) setInput(action);
@@ -891,22 +923,40 @@ export default function GameView() {
       const committed = commitDiceRoll(target, update(target.id));
       if (!committed) throw new Error("The dice check could not be committed.");
       streamStore.write({ id: target.id, previousTurn: target.turnCount, input: committed.plan.playerInput, prose: "" });
-      const scene = await runTurn({
-        session: read(target.id) ?? target, input: committed.plan.playerInput, opening: false,
-        apiKey: settings.apiKey, models: settings.models,
-        autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
-        read: () => read(target.id), update: update(target.id),
-        dice: committed,
-        onProse: (prose) => {
-          const current = streamStore.read();
-          if (current) streamStore.write({ ...current, prose });
-        },
-        onFactsError: () => showError("Some campaign memory updates could not be validated. Your story was saved."),
-        onMessage: (message, narratedSession) => {
-          if (settingsRef.current.ui.autoNarrationSpeech) listen(message, narratedSession);
-        },
-      });
-      if (scene && settingsRef.current.ui.autoSceneImages) void paint(scene.session, scene.message, true);
+      if (target.activeDialogue) {
+        const outcome = await runDialogueExchange({
+          session: read(target.id) ?? target, input: committed.plan.playerInput, apiKey: settings.apiKey, models: settings.models,
+          read: () => read(target.id), update: update(target.id),
+          dice: committed,
+          onProse: (prose) => {
+            const current = streamStore.read();
+            if (current) streamStore.write({ ...current, prose });
+          },
+        });
+        if (outcome.interrupted) {
+          const result = await exitDialogue({ read: () => read(target.id), update: update(target.id), apiKey: settings.apiKey, models: settings.models });
+          setNotice(result.memoriesPreserved
+            ? "The scene interrupts — the conversation is cut short."
+            : "The scene interrupts — the conversation is cut short. Some of its memories could not be saved.");
+        }
+      } else {
+        const scene = await runTurn({
+          session: read(target.id) ?? target, input: committed.plan.playerInput, opening: false,
+          apiKey: settings.apiKey, models: settings.models,
+          autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
+          read: () => read(target.id), update: update(target.id),
+          dice: committed,
+          onProse: (prose) => {
+            const current = streamStore.read();
+            if (current) streamStore.write({ ...current, prose });
+          },
+          onFactsError: () => showError("Some campaign memory updates could not be validated. Your story was saved."),
+          onMessage: (message, narratedSession) => {
+            if (settingsRef.current.ui.autoNarrationSpeech) listen(message, narratedSession);
+          },
+        });
+        if (scene && settingsRef.current.ui.autoSceneImages) void paint(scene.session, scene.message, true);
+      }
     } catch {
       showError("The story could not continue. The dice result is committed — you can retry without rolling again.");
     } finally {
@@ -921,6 +971,42 @@ export default function GameView() {
     const playerInput = target.pendingDiceCheck.plan.playerInput;
     cancelDiceCheck(update(target.id));
     setInput(playerInput);
+  }
+
+  const presentNpcs = session?.characterFacts.filter((character) => !character.isPlayer && character.presentInScene !== false) ?? [];
+
+  async function startDialogue() {
+    const target = session;
+    if (!target || !dialogueSelection.length || !settings.apiKey || campaignMutationBusy()) return;
+    operationStore.write("turn");
+    try {
+      const entered = await enterDialogue({
+        read: () => read(target.id), update: update(target.id),
+        apiKey: settings.apiKey, models: settings.models, participantIds: dialogueSelection,
+      });
+      if (!entered) showError("The conversation could not start — they may no longer be present.");
+      else {
+        setDialoguePickerOpen(false);
+        setDialogueSelection([]);
+      }
+    } finally {
+      operationStore.write(null);
+    }
+  }
+
+  async function leaveDialogue() {
+    const target = session;
+    if (!target?.activeDialogue || campaignMutationBusy()) return;
+    operationStore.write("turn");
+    try {
+      const result = await exitDialogue({
+        read: () => read(target.id), update: update(target.id),
+        apiKey: settings.apiKey, models: settings.models,
+      });
+      if (!result.memoriesPreserved) showError("The conversation ended, but some of its memories could not be saved.");
+    } finally {
+      operationStore.write(null);
+    }
   }
 
   async function begin(worldPrompt: string, characterPrompt: string, playerProperties: CharacterSetupProperties, portrait: string | undefined, worldFitNote: string | undefined, setup: { difficulty: GameDifficulty; sheet?: CharacterSheetProposal }) {
@@ -1129,14 +1215,23 @@ export default function GameView() {
               {gmMode && <p className="mt-2 inline-flex rounded-full border border-amber-400/25 bg-amber-400/10 px-2 py-1 text-xs text-amber-200">GM Mode active</p>}
             </div>
             {session.activeMessages.map((message) => message.role === "gm"
-              ? <GmMessage key={message.id} message={message} painting={painting[message.id] === "pending"} locked={mutationLocked} {...characterLinks}
+              ? message.dialogue
+                ? <div key={message.id} className="max-w-2xl rounded-xl border border-emerald-900/40 bg-emerald-950/15 px-4 py-2.5" data-dialogue>
+                    <div className="text-[0.95rem] leading-relaxed whitespace-pre-wrap break-words"><DialogueProse text={message.prose} {...characterLinks} /></div>
+                    {message.diceCheck && <div className="mt-1.5 flex items-center gap-2 text-xs text-stone-400"><Dices size={12} aria-hidden="true" className="text-amber-300/80" />
+                      {message.diceCheck.visibility === "secret"
+                        ? <span>A hidden evaluation was made</span>
+                        : <span>{message.diceCheck.actionSummary} — {message.diceCheck.naturalRolls?.join(" / ")} → {message.diceCheck.total} vs DC {message.diceCheck.difficultyClass}: <span className="capitalize">{message.diceCheck.outcome?.replace(/([A-Z])/g, " $1").trim()}</span></span>}
+                    </div>}
+                  </div>
+                : <GmMessage key={message.id} message={message} painting={painting[message.id] === "pending"} locked={mutationLocked} {...characterLinks}
                   imageError={painting[message.id] === "failed" ? "Scene art unavailable. You can try painting again." : undefined}
                   speech={narrationSpeech.playback?.messageId === message.id ? narrationSpeech.playback : undefined}
                   speechControls={narrationSpeech}
                   onListen={() => listen(message)}
                   onEdit={gmMode && latestGm?.id === message.id ? () => setEditTurnId(message.id) : undefined}
                   onPaint={() => settings.apiKey ? void paint(session, message) : setShowSettings(true)} />
-              : <div key={message.id} className="player-line max-w-2xl">
+              : <div key={message.id} className={message.dialogue ? "player-line max-w-2xl !py-2.5 border-emerald-900/30!" : "player-line max-w-2xl"}>
                   <p className="eyebrow">{message.role === "player" ? "You" : "Story note"}</p>
                   <p className="mt-2 whitespace-pre-wrap break-words">{message.prose}</p>
                 </div>)}
@@ -1177,8 +1272,44 @@ export default function GameView() {
                 {latestGm?.vectors?.map((vector, index) => <button key={index} type="button" className="vector max-w-full rounded-full! px-3! py-1.5! text-xs! [overflow-wrap:anywhere] focus-visible:outline-offset-[-2px]!" disabled={blocked} onClick={() => void send(vector)}>{vector}</button>)}
               </div>
             </section>}
+            {session.activeDialogue && <section className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-emerald-800/60 bg-emerald-950/40 px-4 py-2.5" aria-label="Active conversation">
+              <p className="min-w-0 text-sm text-emerald-100/90">
+                <span className="font-medium">In conversation</span>
+                <span className="text-emerald-200/70"> with </span>
+                <span className="[overflow-wrap:anywhere]">{session.activeDialogue.participantIds.map((id) => session.characterFacts.find((character) => character.id === id)?.name ?? id).join(", ")}</span>
+              </p>
+              <button type="button" className="button shrink-0 rounded-xl! px-3! py-1.5! text-xs!" disabled={mutationLocked || Boolean(session.pendingDiceCheck)} onClick={() => void leaveDialogue()}>
+                Leave conversation
+              </button>
+            </section>}
+            {!session.activeDialogue && presentNpcs.length > 0 && session.turnCount > 0 && !session.pendingCompression && <section className="mb-3" aria-label="Start a conversation">
+              {!dialoguePickerOpen
+                ? <button type="button" className="button rounded-full! px-3! py-1.5! text-xs!" disabled={mutationLocked || Boolean(session.pendingDiceCheck)}
+                    onClick={() => { setDialoguePickerOpen(true); setDialogueSelection([]); }}>
+                    Talk to someone…
+                  </button>
+                : <div className="rounded-xl border border-zinc-800 bg-zinc-900/90 px-4 py-3">
+                    <p className="text-xs font-medium text-stone-400">Talk with whom? Quick back-and-forth conversation, seconds per exchange.</p>
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {presentNpcs.map((npc) => {
+                        const selected = dialogueSelection.includes(npc.id);
+                        return <button key={npc.id} type="button" aria-pressed={selected}
+                          className={`max-w-full rounded-full border px-3 py-1.5 text-xs transition [overflow-wrap:anywhere] ${selected ? "border-emerald-500/70 bg-emerald-900/40 text-emerald-100" : "border-zinc-700 bg-zinc-800/60 text-stone-300 hover:border-zinc-500"}`}
+                          onClick={() => setDialogueSelection((current) => selected ? current.filter((id) => id !== npc.id) : [...current, npc.id])}>
+                          {npc.name}
+                        </button>;
+                      })}
+                    </div>
+                    <div className="mt-3 flex gap-2">
+                      <button type="button" className="button button-primary rounded-xl! px-3! py-1.5! text-xs!" disabled={!dialogueSelection.length || mutationLocked} onClick={() => void startDialogue()}>
+                        Start conversation
+                      </button>
+                      <button type="button" className="button rounded-xl! px-3! py-1.5! text-xs!" onClick={() => setDialoguePickerOpen(false)}>Cancel</button>
+                    </div>
+                  </div>}
+            </section>}
             <form onSubmit={submit} className="rounded-2xl border border-zinc-800 bg-zinc-900/90 transition focus-within:border-amber-500/50 focus-within:ring-2 focus-within:ring-amber-500/15">
-              <textarea className="block w-full resize-none bg-transparent px-4 pb-1 pt-3.5 leading-relaxed placeholder:text-stone-400 focus-visible:outline-none! disabled:opacity-60" rows={2} aria-label="Your action" aria-describedby="composer-shortcuts" placeholder="What do you do?"
+              <textarea className="block w-full resize-none bg-transparent px-4 pb-1 pt-3.5 leading-relaxed placeholder:text-stone-400 focus-visible:outline-none! disabled:opacity-60" rows={2} aria-label="Your action" aria-describedby="composer-shortcuts" placeholder={session.activeDialogue ? "What do you say or do?" : "What do you do?"}
                 value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={inputKeyDown}
                 disabled={blocked || session.turnCount === 0 || Boolean(session.pendingDiceCheck)} />
               <div className="flex items-center justify-between gap-3 pb-2 pl-4 pr-2">
@@ -1239,7 +1370,7 @@ export default function GameView() {
         }} />}
       {session && renamingCampaign && <RenameCampaignDialog title={session.title} onSave={renameCampaign} onClose={() => setRenamingCampaign(false)} />}
       {session?.pendingDiceCheck && <DiceCheckDialog session={session} streaming={Boolean(activeStream?.prose)} ui={settings.ui}
-        busy={operation === "turn"} onConfirm={() => void confirmDice()} onCancel={cancelDice} />}
+        busy={operation === "turn"} compact={Boolean(session.activeDialogue)} onConfirm={() => void confirmDice()} onCancel={cancelDice} />}
       {gmMode && latestGm && editTurnId === latestGm.id && <EditTurnDialog key={latestGm.id} message={latestGm}
         onClose={() => setEditTurnId(null)} onSave={(draft) => saveTurnEdit(latestGm, draft)} />}
       {showSettings && <SettingsModal apiKey={settings.apiKey} models={settings.models} ui={settings.ui} onClose={() => setShowSettings(false)}

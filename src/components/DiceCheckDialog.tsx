@@ -44,11 +44,12 @@ function ModifierBreakdown({ session, pending }: { session: GameSession; pending
   );
 }
 
-export function DiceCheckDialog({ session, streaming, ui, busy, onConfirm, onCancel }: {
+export function DiceCheckDialog({ session, streaming, ui, busy, compact = false, onConfirm, onCancel }: {
   session: GameSession;
   streaming: boolean;
   ui: Pick<UiConfig, "diceConfirmMode" | "diceConfirmSeconds">;
   busy: boolean;
+  compact?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -110,7 +111,10 @@ export function DiceCheckDialog({ session, streaming, ui, busy, onConfirm, onCan
   const secret = plan.visibility === "secret";
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/60 p-3 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="Dice check">
+    <div className={compact
+      ? "fixed inset-x-0 bottom-24 z-40 mx-auto max-w-xl px-4"
+      : "fixed inset-0 z-40 flex items-end justify-center bg-black/60 p-3 backdrop-blur-sm sm:items-center sm:p-6"}
+      role="dialog" aria-modal={compact ? undefined : true} aria-label="Dice check">
       <div className="journal-card max-h-[85vh] w-full max-w-lg overflow-y-auto border-stone-600 shadow-2xl">
         {awaitingConfirmation ? <div className="space-y-4">
           <div className="flex items-start justify-between gap-3">

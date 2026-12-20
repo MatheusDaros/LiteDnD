@@ -124,6 +124,42 @@ describe("ledger knowledge transitions", () => {
   });
 });
 
+describe("npc agenda evolution", () => {
+  it("creates and then partially merges agenda progress without resetting other fields", () => {
+    const first = apply({
+      characters: [{ id: "mara", agenda: { want: "own the pawnshop free of debt", scheme: "skimming fenced goods", leverage: "her ledger of secrets", progress: "just starting" } }],
+    });
+    const mara = first.characterFacts.find(({ id }) => id === "mara");
+    expect(mara?.agenda).toMatchObject({ want: "own the pawnshop free of debt", scheme: "skimming fenced goods" });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      characters: [{ id: "mara", agenda: { progress: "half the debt paid off" } }],
+    }, 8, now);
+    const updated = second.characterFacts.find(({ id }) => id === "mara");
+    expect(updated?.agenda).toMatchObject({
+      want: "own the pawnshop free of debt",
+      scheme: "skimming fenced goods",
+      leverage: "her ledger of secrets",
+      progress: "half the debt paid off",
+    });
+    expect(second.rejected).toEqual([]);
+  });
+
+  it("never writes an agenda onto the player character", () => {
+    const result = apply({
+      characters: [{ id: "pc", agenda: { want: "power", scheme: "cheating", leverage: "none", progress: "x" } }],
+    });
+    expect(result.characterFacts.find(({ id }) => id === "pc")?.agenda).toBeUndefined();
+  });
+
+  it("does not create an agenda when only progress is provided for a character without one", () => {
+    const bare = characters().map((c) => c.id === "mara" ? { ...c, agenda: undefined } : c);
+    const result = applyLedgerPatch({ characterFacts: bare, ledger: ledger() }, {
+      characters: [{ id: "mara", agenda: { progress: "orphan progress" } }],
+    }, 7, now);
+    expect(result.characterFacts.find(({ id }) => id === "mara")?.agenda).toBeUndefined();
+  });
+});
+
 describe("inventory ownership transitions", () => {
   it("keeps exactly one holder when a held item moves to a location", () => {
     const result = apply({
@@ -1172,4 +1208,217 @@ it("mirrors canonical player location into the player character and rejects dire
 it("does not overwrite the player-chosen canonical name with an alias", () => {
   const result = apply({ characters: [{ id: "pc", name: "Captain Silver" }] });
   expect(result.characterFacts.find(({ id }) => id === "pc")?.name).toBe("Rook");
+});
+
+describe("currency stack canonicalization", () => {
+  it("merges currency provenance variants into one stack", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Silver Coins", quantity: 2, holder: { type: "player" } }] });
+    expect(first.rejected).toEqual([]);
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Silver Coins (Loan)", quantity: 3, holder: { type: "player" } }],
+    }, 7, now);
+    expect(second.rejected).toEqual([]);
+    const stacks = second.ledger.inventory.filter((item) => /silver/i.test(item.name));
+    expect(stacks).toHaveLength(1);
+    expect(stacks[0].quantity).toBe(5);
+  });
+
+  it("does not canonicalize non-currency parentheticals", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Healing Potion", quantity: 1, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Healing Potion (Greater)", quantity: 1, holder: { type: "player" } }],
+    }, 7, now);
+    const stacks = second.ledger.inventory.filter((item) => /healing/i.test(item.name));
+    expect(stacks).toHaveLength(2);
+  });
+});
+
+describe("currency canonicalization edge cases", () => {
+  it("never strips parentheticals from non-currency items sharing a currency word", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Gold Ring", quantity: 1, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Gold Ring (Cursed)", quantity: 1, holder: { type: "player" } }],
+    }, 7, now);
+    const stacks = second.ledger.inventory.filter((item) => /gold ring/i.test(item.name));
+    expect(stacks).toHaveLength(2);
+  });
+});
+
+describe("bare metal denominations", () => {
+  it("merges provenance variants of bare metal currency", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Platinum", quantity: 2, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Platinum (Loan)", quantity: 1, holder: { type: "player" } }],
+    }, 7, now);
+    const stacks = second.ledger.inventory.filter((item) => /platinum/i.test(item.name));
+    expect(stacks).toHaveLength(1);
+    expect(stacks[0].quantity).toBe(3);
+  });
+});
+
+describe("currency provenance vs state qualifiers", () => {
+  it("keeps state-qualified currency distinct", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Silver Coins", quantity: 2, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Silver Coins (Cursed)", quantity: 1, holder: { type: "player" } }],
+    }, 7, now);
+    expect(second.ledger.inventory.filter((item) => /silver/i.test(item.name))).toHaveLength(2);
+  });
+
+  it("keeps form-qualified metals distinct", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Bronze (Scrap)", quantity: 4, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Bronze (Coins)", quantity: 6, holder: { type: "player" } }],
+    }, 7, now);
+    expect(second.ledger.inventory.filter((item) => /bronze/i.test(item.name))).toHaveLength(2);
+  });
+});
+
+describe("open-ended provenance vocabulary", () => {
+  it("merges reimbursement and other unlisted provenance notes", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Silver Coins", quantity: 2, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Silver Coins (Reimbursement)", quantity: 4, holder: { type: "player" } }],
+    }, 7, now);
+    const stacks = second.ledger.inventory.filter((item) => /silver/i.test(item.name));
+    expect(stacks).toHaveLength(1);
+    expect(stacks[0].quantity).toBe(6);
+  });
+});
+
+describe("metal forms are not coin", () => {
+  it("keeps dust, nuggets and ingots distinct from coins", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Gold (Coins)", quantity: 5, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Gold (Dust)", quantity: 2, holder: { type: "player" } }],
+    }, 7, now);
+    // dust keeps its own stack rather than being absorbed into coin gold
+    expect(second.ledger.inventory.some((item) => /\(dust\)/i.test(item.name) && item.quantity === 2)).toBe(true);
+  });
+});
+
+describe("multi-word provenance notes", () => {
+  it("merges coin stacks whose parenthetical is a provenance phrase", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Gold Coins", quantity: 5, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Gold Coins (Ore Sale)", quantity: 8, holder: { type: "player" } }],
+    }, 7, now);
+    // fixture starts with 5 gold coins; +5 more and +8 ore-sale proceeds pool into one stack of 18
+    expect(second.ledger.inventory.some((item) => /\(ore sale\)/i.test(item.name))).toBe(false);
+    const goldStacks = second.ledger.inventory.filter((item) => /gold/i.test(item.name));
+    expect(goldStacks).toHaveLength(1);
+    expect(goldStacks[0].quantity).toBe(18);
+  });
+});
+
+describe("multi-word state qualifiers", () => {
+  it("keeps strong-state coin variants distinct even when multi-word", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Gold Coins", quantity: 5, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Gold Coins (Counterfeit Replicas)", quantity: 20, holder: { type: "player" } }],
+    }, 7, now);
+    // the qualifier normalizes into the state field: distinct stack, unified with state-qualified representations
+    const counterfeit = second.ledger.inventory.find((item) => item.state === "counterfeit");
+    expect(counterfeit?.quantity).toBe(20);
+    expect(counterfeit?.name).toBe("Gold Coins");
+  });
+  it("unifies name-qualified and state-qualified counterfeit coins", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Gold Coins (Counterfeit)", quantity: 5, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Gold Coins", quantity: 7, holder: { type: "player" }, state: "counterfeit" }],
+    }, 7, now);
+    const fakes = second.ledger.inventory.filter((item) => item.state === "counterfeit");
+    expect(fakes).toHaveLength(1);
+    expect(fakes[0].quantity).toBe(12);
+  });
+  it("counterfeit-in-name updates never merge into the genuine stack", () => {
+    const start = apply({ inventory: [
+      { op: "add", name: "Gold Coins", quantity: 10, holder: { type: "player" } },
+      { op: "add", name: "Gold Coins (Counterfeit)", quantity: 5, holder: { type: "player" } },
+    ] });
+    const fakeId = start.ledger.inventory.find((item) => item.state === "counterfeit")?.id;
+    expect(fakeId).toBeTruthy();
+    const spent = applyLedgerPatch({ characterFacts: start.characterFacts, ledger: start.ledger }, {
+      inventory: [{ op: "remove", itemId: fakeId, quantity: 3 }],
+    }, 7, now);
+    const genuine = spent.ledger.inventory.find((item) => /^gold coins$/i.test(item.name) && !item.state);
+    const fakes = spent.ledger.inventory.find((item) => item.state === "counterfeit");
+    expect(genuine?.quantity).toBe(15);
+    expect(fakes?.quantity).toBe(2);
+    // renaming genuine coins into counterfeit-in-name canonicalizes instead of merging
+    const genuineId = genuine?.id;
+    const renamed = applyLedgerPatch({ characterFacts: spent.characterFacts, ledger: spent.ledger }, {
+      inventory: [{ op: "update", itemId: genuineId, name: "Gold Coins (Counterfeit)" }],
+    }, 8, now);
+    const renamedItem = renamed.ledger.inventory.find((item) => item.id === genuineId);
+    expect(renamedItem?.state).toBe("counterfeit");
+    expect(renamedItem?.name).toBe("Gold Coins");
+  });
+
+  it("keeps cursed counterfeits distinct from uncursed counterfeits", () => {
+    const first = apply({ inventory: [
+      { op: "add", name: "Gold Coins (Cursed) (Counterfeit)", quantity: 5, holder: { type: "player" } },
+      { op: "add", name: "Gold Coins (Counterfeit)", quantity: 5, holder: { type: "player" } },
+    ] });
+    const states = first.ledger.inventory.filter((item) => item.state).map((item) => item.state).sort();
+    expect(states).toEqual(["counterfeit", "counterfeit, cursed"]);
+  });
+  it("clearing a cursed coin's state lifts the condition for good", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Gold Coins (Cursed)", quantity: 5, holder: { type: "player" } }] });
+    const cursed = first.ledger.inventory.find((item) => item.state === "cursed");
+    expect(cursed).toBeTruthy();
+    const lifted = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "update", itemId: cursed?.id, clearState: true }],
+    }, 7, now);
+    const item = lifted.ledger.inventory.find((entry) => entry.id === cursed?.id);
+    expect(item?.state).toBeUndefined();
+    // and the purified coins merge with the genuine stack on the next add
+    const merged = applyLedgerPatch({ characterFacts: lifted.characterFacts, ledger: lifted.ledger }, {
+      inventory: [{ op: "add", name: "Gold Coins", quantity: 5, holder: { type: "player" } }],
+    }, 8, now);
+    const plain = merged.ledger.inventory.filter((entry) => /^gold coins$/i.test(entry.name) && !entry.state);
+    expect(plain.reduce((sum, entry) => sum + entry.quantity, 0)).toBe(15);
+  });
+
+  it("repeating one condition of a compound state does not split the stack", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Gold Coins (Cursed) (Counterfeit)", quantity: 5, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Gold Coins (Counterfeit)", quantity: 3, holder: { type: "player" }, state: "cursed" }],
+    }, 7, now);
+    const compound = second.ledger.inventory.filter((item) => item.state === "counterfeit, cursed");
+    expect(compound).toHaveLength(1);
+    expect(compound[0].quantity).toBe(8);
+  });
+  it("never rewrites freeform state descriptions on non-currency items", () => {
+    const first = apply({ inventory: [
+      { op: "add", name: "Zora's Locket", quantity: 1, holder: { type: "player" }, state: 'inscribed "Zora, Ada"' },
+    ] });
+    const locket = first.ledger.inventory.find((item) => /locket/i.test(item.name));
+    expect(locket?.state).toBe('inscribed "Zora, Ada"');
+  });
+  it("comma-joined conditions inside one note all survive", () => {
+    const first = apply({ inventory: [
+      { op: "add", name: "Gold Coins (Foreign) (Cursed, Counterfeit)", quantity: 5, holder: { type: "player" } },
+    ] });
+    const item = first.ledger.inventory.find((entry) => entry.quantity === 5 && entry.state);
+    expect(item?.state).toBe("counterfeit, cursed");
+    expect(item?.name).toBe("Gold Coins (Foreign)");
+    // genuine cursed foreign coins stay distinct
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Gold Coins (Foreign)", quantity: 4, holder: { type: "player" }, state: "cursed" }],
+    }, 7, now);
+    expect(second.ledger.inventory.filter((entry) => /foreign/i.test(entry.name))).toHaveLength(2);
+  });
+
+  it("state field ordering never splits identical stacks", () => {
+    const first = apply({ inventory: [
+      { op: "add", name: "Gold Coins (Loan)", quantity: 5, holder: { type: "player" }, state: "cursed, counterfeit" },
+    ] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Gold Coins", quantity: 3, holder: { type: "player" }, state: "counterfeit, cursed" }],
+    }, 7, now);
+    const compound = second.ledger.inventory.filter((item) => item.state === "counterfeit, cursed" && /^gold coins$/i.test(item.name));
+    expect(compound).toHaveLength(1);
+    expect(compound[0].quantity).toBe(8);
+  });
 });

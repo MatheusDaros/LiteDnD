@@ -17,6 +17,7 @@ const costKindLabels: Record<GenerationCostKind, string> = {
   "dice-check-plan": "Dice planning",
   "ledger-extraction": "Memory extraction",
   "chapter-compression": "Chapter compression",
+  "identity-card": "Identity card",
   "gm-chat": "GM chat",
   "speech-script": "Speech script",
   "speech-audio": "Speech audio",

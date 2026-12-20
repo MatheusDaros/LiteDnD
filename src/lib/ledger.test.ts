@@ -1363,4 +1363,30 @@ describe("multi-word state qualifiers", () => {
     const states = first.ledger.inventory.filter((item) => item.state).map((item) => item.state).sort();
     expect(states).toEqual(["counterfeit", "counterfeit, cursed"]);
   });
+  it("clearing a cursed coin's state lifts the condition for good", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Gold Coins (Cursed)", quantity: 5, holder: { type: "player" } }] });
+    const cursed = first.ledger.inventory.find((item) => item.state === "cursed");
+    expect(cursed).toBeTruthy();
+    const lifted = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "update", itemId: cursed?.id, clearState: true }],
+    }, 7, now);
+    const item = lifted.ledger.inventory.find((entry) => entry.id === cursed?.id);
+    expect(item?.state).toBeUndefined();
+    // and the purified coins merge with the genuine stack on the next add
+    const merged = applyLedgerPatch({ characterFacts: lifted.characterFacts, ledger: lifted.ledger }, {
+      inventory: [{ op: "add", name: "Gold Coins", quantity: 5, holder: { type: "player" } }],
+    }, 8, now);
+    const plain = merged.ledger.inventory.filter((entry) => /^gold coins$/i.test(entry.name) && !entry.state);
+    expect(plain.reduce((sum, entry) => sum + entry.quantity, 0)).toBe(15);
+  });
+
+  it("repeating one condition of a compound state does not split the stack", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Gold Coins (Cursed) (Counterfeit)", quantity: 5, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Gold Coins (Counterfeit)", quantity: 3, holder: { type: "player" }, state: "cursed" }],
+    }, 7, now);
+    const compound = second.ledger.inventory.filter((item) => item.state === "counterfeit, cursed");
+    expect(compound).toHaveLength(1);
+    expect(compound[0].quantity).toBe(8);
+  });
 });

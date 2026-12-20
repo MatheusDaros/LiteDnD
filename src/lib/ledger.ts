@@ -169,9 +169,6 @@ const COIN_STATE_NOTE = (note: string) => COIN_STATE_STRONG.test(note) || COIN_S
  *  open-ended, so parentheticals on wholly-denomination names strip by default and only
  *  a closed set of physical-state qualifiers survives: "Silver Coins (Cursed)" is not
  *  the same money, "Bronze (Scrap)" is not spendable coin, "Gold Ring" is jewelry. */
-/** Canonicalizes a currency item name into { name, state }: strong-state parentheticals
- *  move into the state field (unifying with extraction's state-qualified form), provenance
- *  notes drop (the journal owns provenance), weak form words stay in the name. */
 function canonicalizeCurrency(name: string, state: string | undefined): { name: string; state: string | undefined } {
   const trimmed = name.trim();
   const match = trimmed.match(/^(.*?)(\s*\([^)]*\)\s*)+$/);
@@ -179,13 +176,17 @@ function canonicalizeCurrency(name: string, state: string | undefined): { name: 
   const base = match[1].replace(/\s{2,}/g, " ").trim();
   const notes = trimmed.slice(match[1].length).match(/\([^)]*\)/g) ?? [];
   if (!notes.length || !base || !CURRENCY_WORDS.test(base)) return { name: trimmed, state };
-  if (notes.some((note) => COIN_STATE_WEAK.test(note))) return { name: trimmed, state };
-  const strongStates = [...new Set(notes.map((note) => note.match(COIN_STATE_STRONG)?.[1]?.toLowerCase()).filter((s): s is string => Boolean(s)))].sort();
-  if (state && strongStates.length) {
-    const merged = [...new Set([state.toLowerCase(), ...strongStates])].sort();
-    return { name: base, state: merged.join(", ") };
-  }
-  return { name: base, state: state ?? (strongStates.length ? strongStates.join(", ") : undefined) };
+  // strong qualifiers strip into state even when weak form words are present, so a stored
+  // name never carries a condition — otherwise clearing the state could not lift it
+  const weakNotes = notes.filter((note) => COIN_STATE_WEAK.test(note));
+  const strongStates = notes.map((note) => note.match(COIN_STATE_STRONG)?.[1]?.toLowerCase()).filter((s): s is string => Boolean(s));
+  // compound states merge component-wise: repeating one condition of a compound state must not duplicate it
+  const stateParts = [...new Set([
+    ...(state ? state.split(",").map((part) => part.trim().toLowerCase()).filter(Boolean) : []),
+    ...strongStates,
+  ])].sort();
+  const canonicalName = weakNotes.length ? `${base} ${weakNotes.join(" ")}` : base;
+  return { name: canonicalName, state: stateParts.length ? stateParts.join(", ") : undefined };
 }
 
 function canonicalInventoryName(name: string): string {

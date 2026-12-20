@@ -158,13 +158,22 @@ function holderValid(holder: InventoryHolder, characterIds: Set<string>, locatio
 
 const CURRENCY_WORDS = /^(?:(?:bag|pouch|handful|pile|stack|small|large|few|some|of|and|the|a|an|\d+)\s+)*(?:(?:gold|silver|copper|platinum|electrum|bronze)\s+)?(?:coins?|pieces?|shillings?|crowns?|marks?|penn(?:y|ies)|guilders?|ducats?|bits?|gold|silver|copper|platinum|electrum|bronze)$/i;
 
+const PROVENANCE_NOTE = /^\s*\((?:loan|loaned|borrowed|gift|gifted|stolen|found|reward|payment|paid|debt|owed|tithe|tax|change)\b[^)]*\)\s*$/i;
+
 /** Money is fungible: provenance belongs in the journal, not in the item name —
- *  "Silver Coins (Loan)" and "Silver Coins" are one stack. Only names that are wholly
- *  currency denominations canonicalize — "Gold Ring (Cursed)" is jewelry, not money. */
+ *  "Silver Coins (Loan)" and "Silver Coins" are one stack. Only provenance-shaped
+ *  parentheticals strip, and only on names that are wholly denominations:
+ *  "Silver Coins (Cursed)" is a state, "Gold Ring" is jewelry, "Bronze (Scrap)" is a form. */
 function canonicalInventoryName(name: string): string {
   const trimmed = name.trim();
-  const base = trimmed.replace(/\s*\((?:[^)]*)\)\s*/g, " ").replace(/\s{2,}/g, " ").trim();
-  if (!base || base === trimmed) return trimmed;
+  const match = trimmed.match(/^(.*?)(\s*\([^)]*\)\s*)+$/);
+  if (!match) return trimmed;
+  const base = match[1].replace(/\s{2,}/g, " ").trim();
+  const parentheticals = trimmed.slice(match[1].length);
+  // every parenthetical must be provenance-shaped; any state/form qualifier keeps the name intact
+  const notes = parentheticals.match(/\([^)]*\)/g) ?? [];
+  if (!notes.length || !notes.every((note) => PROVENANCE_NOTE.test(note))) return trimmed;
+  if (!base) return trimmed;
   return CURRENCY_WORDS.test(base) ? base : trimmed;
 }
 

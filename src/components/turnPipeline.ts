@@ -448,10 +448,11 @@ export async function extractDialogueBatch({ read, update, apiKey, models }: Set
         ...(current.activeDialogue ? { activeDialogue: { ...current.activeDialogue, exchangesSinceExtraction: 0 } } : {}),
       };
     });
-    // NPCs in the conversation earn their identity cards — absent, unmentioned characters do not
+    // NPCs in the conversation — or first introduced by this batch (arrivals mid-dialogue) — earn identity cards
     if (written) {
+      const priorIds = new Set(session.characterFacts.map(({ id }) => id));
       for (const character of written.characterFacts) {
-        if (!character.isPlayer && dialogue.participantIds.includes(character.id)) {
+        if (!character.isPlayer && (dialogue.participantIds.includes(character.id) || !priorIds.has(character.id))) {
           void ensureIdentityCard(session.id, character, session.currentSceneLabel, { apiKey, models, read, update }, turnNumber).catch(() => undefined);
         }
       }
@@ -571,12 +572,13 @@ export async function setCharacterPortrait({ read, update, characterId, load }: 
 export async function confirmChapter({ read, update, apiKey, models }: Settings & SessionAccess): Promise<void> {
   const session = read();
   if (!session?.pendingCompression || session.activeMessages.length === 0) return;
+  // captured before any async work: if the player cancels or the proposal changes mid-flush, the archive guard must abort
+  const pending = session.pendingCompression;
   // an open conversation's unextracted exchanges must reach the ledger before compression clears the transcript
   if (session.activeDialogue) {
     await extractDialogueBatch({ read, update, apiKey, models }).catch(() => false);
   }
   const compressible = read() ?? session;
-  const pending = compressible.pendingCompression;
   const { title, summary } = await compressChapter({ apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: compressible, onGenerationCost: costReporter(compressible.id, update, compressible.turnCount) });
   // awards are computed outside the write but applied inside the guarded archive update:
   // growth and archiving are atomic, so a rejected archive can never leave growth behind to be awarded twice

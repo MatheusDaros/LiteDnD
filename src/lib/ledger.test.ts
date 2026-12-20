@@ -1255,3 +1255,21 @@ describe("bare metal denominations", () => {
     expect(stacks[0].quantity).toBe(3);
   });
 });
+
+describe("currency provenance vs state qualifiers", () => {
+  it("keeps state-qualified currency distinct", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Silver Coins", quantity: 2, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Silver Coins (Cursed)", quantity: 1, holder: { type: "player" } }],
+    }, 7, now);
+    expect(second.ledger.inventory.filter((item) => /silver/i.test(item.name))).toHaveLength(2);
+  });
+
+  it("keeps form-qualified metals distinct", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Bronze (Scrap)", quantity: 4, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Bronze (Coins)", quantity: 6, holder: { type: "player" } }],
+    }, 7, now);
+    expect(second.ledger.inventory.filter((item) => /bronze/i.test(item.name))).toHaveLength(2);
+  });
+});

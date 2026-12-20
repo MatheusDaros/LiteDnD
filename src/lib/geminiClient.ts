@@ -396,7 +396,8 @@ export async function planDiceCheck(request: SessionRequest & {
   gate: { secret: boolean; savingThrow: boolean; passive: boolean };
 }): Promise<DiceCheckPlan> {
   const { session, playerInput } = request;
-  const result = await generateJson({ ...request, costKind: "dice-check-plan" }, buildDicePlanningPrompt(session, playerInput, request.gate), {
+  // Measured equal quality across helium/flash-lite variants (scripts/dice-eval); flash-lite LOW is 3x faster and 5x cheaper, and this latency blocks narration.
+  const result = await generateJson({ ...request, model: "gemini-3.5-flash-lite", costKind: "dice-check-plan" }, buildDicePlanningPrompt(session, playerInput, request.gate), {
     type: "object",
     required: ["actionSummary", "canonicalIntent", "fingerprint", "ability", "difficultyClass", "situationalModifier", "advantage", "mixedPossible", "reason", "outcomes"],
     properties: {
@@ -420,7 +421,7 @@ export async function planDiceCheck(request: SessionRequest & {
         }])),
       },
     },
-  }, "MEDIUM");
+  }, "LOW");
   if (!object(result) || !nonblank(result.actionSummary) || !nonblank(result.canonicalIntent) || typeof result.ability !== "string" || !ABILITIES.includes(result.ability as AbilityId)) {
     throw new Error("Google AI returned an invalid dice check plan.");
   }

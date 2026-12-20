@@ -160,7 +160,7 @@ const CURRENCY_WORDS = /^(?:(?:bag|pouch|handful|pile|stack|small|large|few|some
 
 // strong state words are never provenance — prefix match even in multi-word notes ("Counterfeit Replicas");
 // weak form words are ambiguous ("ore" the form vs "ore sale" the provenance) — those require exact match
-const COIN_STATE_STRONG = /^\((?:cursed|counterfeit|counterfeited|fake|clipped|bent|melted|enchanted|blessed|poisoned|defaced)\b[^)]*\)$/i;
+const COIN_STATE_STRONG = /^\((cursed|counterfeit|counterfeited|fake|clipped|bent|melted|enchanted|blessed|poisoned|defaced)\b[^)]*\)$/i;
 const COIN_STATE_WEAK = /^\((?:scrap|foreign|dust|nugget|nuggets|bar|bars|ingot|ingots|ore|flake|flakes)\)$/i;
 const COIN_STATE_NOTE = (note: string) => COIN_STATE_STRONG.test(note) || COIN_STATE_WEAK.test(note);
 
@@ -169,15 +169,23 @@ const COIN_STATE_NOTE = (note: string) => COIN_STATE_STRONG.test(note) || COIN_S
  *  open-ended, so parentheticals on wholly-denomination names strip by default and only
  *  a closed set of physical-state qualifiers survives: "Silver Coins (Cursed)" is not
  *  the same money, "Bronze (Scrap)" is not spendable coin, "Gold Ring" is jewelry. */
-function canonicalInventoryName(name: string): string {
+/** Canonicalizes a currency item name into { name, state }: strong-state parentheticals
+ *  move into the state field (unifying with extraction's state-qualified form), provenance
+ *  notes drop (the journal owns provenance), weak form words stay in the name. */
+function canonicalizeCurrency(name: string, state: string | undefined): { name: string; state: string | undefined } {
   const trimmed = name.trim();
   const match = trimmed.match(/^(.*?)(\s*\([^)]*\)\s*)+$/);
-  if (!match) return trimmed;
+  if (!match) return { name: trimmed, state };
   const base = match[1].replace(/\s{2,}/g, " ").trim();
   const notes = trimmed.slice(match[1].length).match(/\([^)]*\)/g) ?? [];
-  if (!notes.length || notes.some((note) => COIN_STATE_NOTE(note))) return trimmed;
-  if (!base) return trimmed;
-  return CURRENCY_WORDS.test(base) ? base : trimmed;
+  if (!notes.length || !base || !CURRENCY_WORDS.test(base)) return { name: trimmed, state };
+  if (notes.some((note) => COIN_STATE_WEAK.test(note))) return { name: trimmed, state };
+  const strongState = notes.map((note) => note.match(COIN_STATE_STRONG)?.[1]).find(Boolean);
+  return { name: base, state: state ?? strongState?.toLowerCase() };
+}
+
+function canonicalInventoryName(name: string): string {
+  return canonicalizeCurrency(name, undefined).name;
 }
 
 function sameStack(item: InventoryItem, name: string, state: string | undefined, holder: InventoryHolder): boolean {
@@ -547,14 +555,15 @@ export function applyLedgerPatch(
       const quantity = operation.quantity ?? 1;
       const state = clean(operation.state) || undefined;
       const holder = normalizeHolder(operation.holder);
-      const existingStack = ledger.inventory.find((item) => sameStack(item, name, state, holder));
+      const canonical = canonicalizeCurrency(name, state);
+      const existingStack = ledger.inventory.find((item) => sameStack(item, canonical.name, canonical.state, holder));
       if (existingStack) {
         existingStack.quantity += quantity;
         existingStack.updatedTurn = turnNumber;
       } else {
         ledger.inventory.push({
-          id: id || newId("item"), name: canonicalInventoryName(name), quantity, holder,
-          ...(state ? { state } : {}), firstTurn: turnNumber, updatedTurn: turnNumber,
+          id: id || newId("item"), name: canonical.name, quantity, holder,
+          ...(canonical.state ? { state: canonical.state } : {}), firstTurn: turnNumber, updatedTurn: turnNumber,
         });
       }
       continue;

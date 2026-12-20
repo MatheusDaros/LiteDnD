@@ -1317,6 +1317,18 @@ describe("multi-word state qualifiers", () => {
     const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
       inventory: [{ op: "add", name: "Gold Coins (Counterfeit Replicas)", quantity: 20, holder: { type: "player" } }],
     }, 7, now);
-    expect(second.ledger.inventory.some((item) => /counterfeit/i.test(item.name) && item.quantity === 20)).toBe(true);
+    // the qualifier normalizes into the state field: distinct stack, unified with state-qualified representations
+    const counterfeit = second.ledger.inventory.find((item) => item.state === "counterfeit");
+    expect(counterfeit?.quantity).toBe(20);
+    expect(counterfeit?.name).toBe("Gold Coins");
+  });
+  it("unifies name-qualified and state-qualified counterfeit coins", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Gold Coins (Counterfeit)", quantity: 5, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Gold Coins", quantity: 7, holder: { type: "player" }, state: "counterfeit" }],
+    }, 7, now);
+    const fakes = second.ledger.inventory.filter((item) => item.state === "counterfeit");
+    expect(fakes).toHaveLength(1);
+    expect(fakes[0].quantity).toBe(12);
   });
 });

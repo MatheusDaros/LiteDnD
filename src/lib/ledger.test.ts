@@ -1331,4 +1331,36 @@ describe("multi-word state qualifiers", () => {
     expect(fakes).toHaveLength(1);
     expect(fakes[0].quantity).toBe(12);
   });
+  it("counterfeit-in-name updates never merge into the genuine stack", () => {
+    const start = apply({ inventory: [
+      { op: "add", name: "Gold Coins", quantity: 10, holder: { type: "player" } },
+      { op: "add", name: "Gold Coins (Counterfeit)", quantity: 5, holder: { type: "player" } },
+    ] });
+    const fakeId = start.ledger.inventory.find((item) => item.state === "counterfeit")?.id;
+    expect(fakeId).toBeTruthy();
+    const spent = applyLedgerPatch({ characterFacts: start.characterFacts, ledger: start.ledger }, {
+      inventory: [{ op: "remove", itemId: fakeId, quantity: 3 }],
+    }, 7, now);
+    const genuine = spent.ledger.inventory.find((item) => /^gold coins$/i.test(item.name) && !item.state);
+    const fakes = spent.ledger.inventory.find((item) => item.state === "counterfeit");
+    expect(genuine?.quantity).toBe(15);
+    expect(fakes?.quantity).toBe(2);
+    // renaming genuine coins into counterfeit-in-name canonicalizes instead of merging
+    const genuineId = genuine?.id;
+    const renamed = applyLedgerPatch({ characterFacts: spent.characterFacts, ledger: spent.ledger }, {
+      inventory: [{ op: "update", itemId: genuineId, name: "Gold Coins (Counterfeit)" }],
+    }, 8, now);
+    const renamedItem = renamed.ledger.inventory.find((item) => item.id === genuineId);
+    expect(renamedItem?.state).toBe("counterfeit");
+    expect(renamedItem?.name).toBe("Gold Coins");
+  });
+
+  it("keeps cursed counterfeits distinct from uncursed counterfeits", () => {
+    const first = apply({ inventory: [
+      { op: "add", name: "Gold Coins (Cursed) (Counterfeit)", quantity: 5, holder: { type: "player" } },
+      { op: "add", name: "Gold Coins (Counterfeit)", quantity: 5, holder: { type: "player" } },
+    ] });
+    const states = first.ledger.inventory.filter((item) => item.state).map((item) => item.state).sort();
+    expect(states).toEqual(["counterfeit", "counterfeit, cursed"]);
+  });
 });

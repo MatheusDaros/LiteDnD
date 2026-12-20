@@ -180,8 +180,12 @@ function canonicalizeCurrency(name: string, state: string | undefined): { name: 
   const notes = trimmed.slice(match[1].length).match(/\([^)]*\)/g) ?? [];
   if (!notes.length || !base || !CURRENCY_WORDS.test(base)) return { name: trimmed, state };
   if (notes.some((note) => COIN_STATE_WEAK.test(note))) return { name: trimmed, state };
-  const strongState = notes.map((note) => note.match(COIN_STATE_STRONG)?.[1]).find(Boolean);
-  return { name: base, state: state ?? strongState?.toLowerCase() };
+  const strongStates = [...new Set(notes.map((note) => note.match(COIN_STATE_STRONG)?.[1]?.toLowerCase()).filter((s): s is string => Boolean(s)))].sort();
+  if (state && strongStates.length) {
+    const merged = [...new Set([state.toLowerCase(), ...strongStates])].sort();
+    return { name: base, state: merged.join(", ") };
+  }
+  return { name: base, state: state ?? (strongStates.length ? strongStates.join(", ") : undefined) };
 }
 
 function canonicalInventoryName(name: string): string {
@@ -189,7 +193,9 @@ function canonicalInventoryName(name: string): string {
 }
 
 function sameStack(item: InventoryItem, name: string, state: string | undefined, holder: InventoryHolder): boolean {
-  return normalized(canonicalInventoryName(item.name)) === normalized(canonicalInventoryName(name)) && normalized(item.state) === normalized(state) && sameHolder(item.holder, holder);
+  const op = canonicalizeCurrency(name, state);
+  const stored = canonicalizeCurrency(item.name, item.state);
+  return normalized(stored.name) === normalized(op.name) && normalized(stored.state) === normalized(op.state) && sameHolder(item.holder, holder);
 }
 
 
@@ -602,6 +608,12 @@ export function applyLedgerPatch(
         const state = clean(operation.state);
         if (state) item.state = state;
       }
+      // re-canonicalize so name-carried coin qualifiers never persist raw;
+      // otherwise a counterfeit-in-name update would merge into the genuine stack on later adds
+      const canonical = canonicalizeCurrency(item.name, item.state);
+      item.name = canonical.name;
+      if (canonical.state) item.state = canonical.state;
+      else if (operation.clearState) delete item.state;
       if (operation.quantity !== undefined) item.quantity = operation.quantity;
       item.updatedTurn = turnNumber;
       continue;

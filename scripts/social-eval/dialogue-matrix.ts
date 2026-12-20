@@ -5,7 +5,7 @@ import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { enterDialogue, exitDialogue, runDialogueExchange } from "../../src/components/turnPipeline";
 import { createEmptyCampaignLedger, type GameSession, type ModelConfig } from "../../src/lib/types";
 
-const apiKey = process.env.GEMINI_API_KEY;
+const apiKey = process.env.GEMINI_API_KEY ?? "";
 if (!apiKey) throw new Error("GEMINI_API_KEY required");
 
 const models: ModelConfig = {
@@ -20,7 +20,7 @@ const models: ModelConfig = {
   sttModel: "gemini-3.5-flash-lite",
   speechModel: "gemini-3.5-flash-tts",
   musicModel: "gemini-3.5-music",
-} as ModelConfig;
+} as unknown as ModelConfig;
 
 function makeSession(): GameSession {
   return {

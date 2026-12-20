@@ -112,7 +112,7 @@ export function DiceCheckDialog({ session, streaming, ui, busy, compact = false,
 
   return (
     <div className={compact
-      ? "fixed inset-x-0 bottom-24 z-40 mx-auto max-w-xl px-4"
+      ? "mx-auto w-full max-w-xl"
       : "fixed inset-0 z-40 flex items-end justify-center bg-black/60 p-3 backdrop-blur-sm sm:items-center sm:p-6"}
       role="dialog" aria-modal={compact ? undefined : true} aria-label="Dice check">
       <div className="journal-card max-h-[85vh] w-full max-w-lg overflow-y-auto border-stone-600 shadow-2xl">

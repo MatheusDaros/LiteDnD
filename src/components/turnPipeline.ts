@@ -469,10 +469,36 @@ export async function exitDialogue({ read, update, apiKey, models }: Settings & 
   const session = read();
   if (!session?.activeDialogue) return { exited: false, memoriesPreserved: true };
   const memoriesPreserved = await extractDialogueBatch({ read, update, apiKey, models }).catch(() => false);
+
+  // closing beat: the narrator compresses the conversation into the scene's timeflow so
+  // narration mode resumes from a coherent present instead of the last compact exchange
+  const preExit = read();
+  let closingProse = "";
+  if (preExit) {
+    const transcript = preExit.activeMessages.filter((message) => message.dialogue).slice(-12).map((message) => message.prose).join("\n");
+    try {
+      closingProse = (await streamNarration({
+        apiKey, model: models.narrationModel, thinkingLevel: models.narrationThinking,
+        systemInstruction: "You write the brief closing beat when a conversation ends inside a larger scene. Two or three sentences of narrative prose, past tense: how the exchange winds down, the small movements of the room resuming around the characters, time rejoining its normal flow. Never summarize what was said — render the moment of parting, and end in the present tension of the scene. No lists, no headers, no meta text.",
+        prompt: `Scene: ${preExit.currentSceneLabel}\nDifficulty: ${preExit.difficulty}\nThe conversation just ended. Recent exchanges:\n${transcript.slice(-1800)}`,
+        onChunk: () => {},
+        onGenerationCost: costReporter(preExit.id, update, preExit.turnCount),
+      } as never)).trim();
+    } catch {
+      closingProse = "";
+    }
+  }
+
   const saved = update((current) => {
     if (!current.activeDialogue) return null;
     const next = { ...current };
     delete next.activeDialogue;
+    if (closingProse) {
+      next.activeMessages = [...next.activeMessages, {
+        id: crypto.randomUUID(), role: "gm" as const, turnNumber: current.turnCount,
+        rawText: closingProse, prose: closingProse, createdAt: new Date().toISOString(),
+      }];
+    }
     return next;
   });
   return { exited: Boolean(saved), memoriesPreserved };

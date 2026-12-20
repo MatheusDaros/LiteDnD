@@ -129,13 +129,23 @@ function Prose({ text, match, characters, onCharacter }: { text: string } & Char
 }
 
 function DialogueProse({ text, match, characters, onCharacter }: { text: string } & CharacterLinks) {
-  // *action beats* render as italics rather than literal asterisks; speech and names still link through Prose
+  // *action beats* render as italics rather than literal asterisks; speaker lines render
+  // as compact chat turns with the speaker label inline so name and line never detach
   const segments = text.split(/(\*[^*\n]+\*)/g).filter(Boolean);
-  return <div className="narrative">
-    {segments.map((segment, index) => {
+  return <div className="space-y-1.5">
+    {segments.flatMap((segment, index) => {
       const action = segment.match(/^\*([^*\n]+)\*$/);
-      if (action) return <p key={index} className="italic text-stone-400"><LinkedText text={action[1]} match={match} characters={characters} onCharacter={onCharacter} /></p>;
-      return <Prose key={index} text={segment} match={match} characters={characters} onCharacter={onCharacter} />;
+      if (action) return [<p key={index} className="text-sm italic leading-snug text-stone-500"><LinkedText text={action[1]} match={match} characters={characters} onCharacter={onCharacter} /></p>];
+      return segment.split(/\n+/).filter((line) => line.trim()).map((line, lineIndex) => {
+        const speaker = line.match(/^\s*(YOU|[A-Z][A-Z' -]{1,30}):\s*([\s\S]+)$/);
+        if (speaker) {
+          return <p key={`${index}-${lineIndex}`} className="text-[0.95rem] leading-snug text-stone-200">
+            <span className={`mr-1.5 text-[0.7rem] font-semibold uppercase tracking-wider ${speaker[1] === "YOU" ? "text-sky-300/80" : "text-emerald-300/80"}`}>{speaker[1] === "YOU" ? "You" : speaker[1].toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}</span>
+            <LinkedText text={speaker[2]} match={match} characters={characters} onCharacter={onCharacter} />
+          </p>;
+        }
+        return <p key={`${index}-${lineIndex}`} className="text-[0.95rem] leading-snug text-stone-200"><LinkedText text={line} match={match} characters={characters} onCharacter={onCharacter} /></p>;
+      });
     })}
   </div>;
 }
@@ -1015,7 +1025,10 @@ export default function GameView() {
     setNotice("");
     const now = new Date().toISOString();
     const referenceImageId = portrait ? crypto.randomUUID() : undefined;
-    const playerName = playerProperties.name || characterPrompt.match(/^\s*(?:name|character name):\s*([^\r\n]+)/im)?.[1].trim().slice(0, 80) || "Player Character";
+    const playerName = playerProperties.name
+      || characterPrompt.match(/^\s*(?:name|character name):\s*([^\r\n]+)/im)?.[1].trim().slice(0, 80)
+      || characterPrompt.match(/^\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})(?=\s*[,\n\u2014.-])/)?.[1]?.slice(0, 80)
+      || "Player Character";
     const provisionalTitle = fallbackCampaignTitle(worldPrompt);
     const next: GameSession = {
       id: crypto.randomUUID(), title: provisionalTitle, worldPrompt, characterPrompt, difficulty: setup.difficulty,
@@ -1235,6 +1248,8 @@ export default function GameView() {
                   <p className="eyebrow">{message.role === "player" ? "You" : "Story note"}</p>
                   <p className="mt-2 whitespace-pre-wrap break-words">{message.prose}</p>
                 </div>)}
+            {session.activeDialogue && session.pendingDiceCheck && <DiceCheckDialog session={session} streaming={Boolean(activeStream?.prose)} ui={settings.ui}
+              busy={operation === "turn"} compact onConfirm={() => void confirmDice()} onCancel={cancelDice} />}
             {(activeStream || operation === "turn") && <>
               {activeStream?.input && <div className="player-line max-w-2xl"><p className="eyebrow">You</p><p className="mt-2 whitespace-pre-wrap break-words">{activeStream.input}</p></div>}
               {activeStream?.prose && <div className="max-w-2xl"><Prose text={activeStream.prose} {...characterLinks} /></div>}
@@ -1269,7 +1284,7 @@ export default function GameView() {
             {!activeStream && !session.pendingCompression && Boolean(latestGm?.vectors?.length) && <section className="mb-3" aria-label="Possible vectors">
               <p className="mb-1.5 text-xs font-medium text-stone-400">Suggested actions</p>
               <div className="flex max-h-[6.75rem] flex-wrap gap-1.5 overflow-y-auto">
-                {latestGm?.vectors?.map((vector, index) => <button key={index} type="button" className="vector max-w-full rounded-full! px-3! py-1.5! text-xs! [overflow-wrap:anywhere] focus-visible:outline-offset-[-2px]!" disabled={blocked} onClick={() => void send(vector)}>{vector}</button>)}
+                {latestGm?.vectors?.map((vector, index) => <button key={index} type="button" className="vector max-w-full rounded-full! px-3! py-1.5! text-xs! [overflow-wrap:anywhere] focus-visible:outline-offset-[-2px]!" disabled={blocked} onClick={() => void send(vector)}>{vector.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\*([^*]+)\*/g, "$1")}</button>)}
               </div>
             </section>}
             {session.activeDialogue && <section className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-emerald-800/60 bg-emerald-950/40 px-4 py-2.5" aria-label="Active conversation">
@@ -1369,8 +1384,8 @@ export default function GameView() {
           if (!updated) throw new Error("Campaign no longer exists.");
         }} />}
       {session && renamingCampaign && <RenameCampaignDialog title={session.title} onSave={renameCampaign} onClose={() => setRenamingCampaign(false)} />}
-      {session?.pendingDiceCheck && <DiceCheckDialog session={session} streaming={Boolean(activeStream?.prose)} ui={settings.ui}
-        busy={operation === "turn"} compact={Boolean(session.activeDialogue)} onConfirm={() => void confirmDice()} onCancel={cancelDice} />}
+      {session?.pendingDiceCheck && !session.activeDialogue && <DiceCheckDialog session={session} streaming={Boolean(activeStream?.prose)} ui={settings.ui}
+        busy={operation === "turn"} onConfirm={() => void confirmDice()} onCancel={cancelDice} />}
       {gmMode && latestGm && editTurnId === latestGm.id && <EditTurnDialog key={latestGm.id} message={latestGm}
         onClose={() => setEditTurnId(null)} onSave={(draft) => saveTurnEdit(latestGm, draft)} />}
       {showSettings && <SettingsModal apiKey={settings.apiKey} models={settings.models} ui={settings.ui} onClose={() => setShowSettings(false)}

@@ -1273,3 +1273,15 @@ describe("currency provenance vs state qualifiers", () => {
     expect(second.ledger.inventory.filter((item) => /bronze/i.test(item.name))).toHaveLength(2);
   });
 });
+
+describe("open-ended provenance vocabulary", () => {
+  it("merges reimbursement and other unlisted provenance notes", () => {
+    const first = apply({ inventory: [{ op: "add", name: "Silver Coins", quantity: 2, holder: { type: "player" } }] });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      inventory: [{ op: "add", name: "Silver Coins (Reimbursement)", quantity: 4, holder: { type: "player" } }],
+    }, 7, now);
+    const stacks = second.ledger.inventory.filter((item) => /silver/i.test(item.name));
+    expect(stacks).toHaveLength(1);
+    expect(stacks[0].quantity).toBe(6);
+  });
+});

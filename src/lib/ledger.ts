@@ -158,21 +158,20 @@ function holderValid(holder: InventoryHolder, characterIds: Set<string>, locatio
 
 const CURRENCY_WORDS = /^(?:(?:bag|pouch|handful|pile|stack|small|large|few|some|of|and|the|a|an|\d+)\s+)*(?:(?:gold|silver|copper|platinum|electrum|bronze)\s+)?(?:coins?|pieces?|shillings?|crowns?|marks?|penn(?:y|ies)|guilders?|ducats?|bits?|gold|silver|copper|platinum|electrum|bronze)$/i;
 
-const PROVENANCE_NOTE = /^\s*\((?:loan|loaned|borrowed|gift|gifted|stolen|found|reward|payment|paid|debt|owed|tithe|tax|change)\b[^)]*\)\s*$/i;
+const COIN_STATE_NOTE = /^\((?:cursed|counterfeit|counterfeited|fake|clipped|scrap|bent|melted|enchanted|blessed|poisoned|foreign|defaced)\b[^)]*\)$/i;
 
 /** Money is fungible: provenance belongs in the journal, not in the item name —
- *  "Silver Coins (Loan)" and "Silver Coins" are one stack. Only provenance-shaped
- *  parentheticals strip, and only on names that are wholly denominations:
- *  "Silver Coins (Cursed)" is a state, "Gold Ring" is jewelry, "Bronze (Scrap)" is a form. */
+ *  "Silver Coins (Loan)" and "Silver Coins" are one stack. Provenance vocabulary is
+ *  open-ended, so parentheticals on wholly-denomination names strip by default and only
+ *  a closed set of physical-state qualifiers survives: "Silver Coins (Cursed)" is not
+ *  the same money, "Bronze (Scrap)" is not spendable coin, "Gold Ring" is jewelry. */
 function canonicalInventoryName(name: string): string {
   const trimmed = name.trim();
   const match = trimmed.match(/^(.*?)(\s*\([^)]*\)\s*)+$/);
   if (!match) return trimmed;
   const base = match[1].replace(/\s{2,}/g, " ").trim();
-  const parentheticals = trimmed.slice(match[1].length);
-  // every parenthetical must be provenance-shaped; any state/form qualifier keeps the name intact
-  const notes = parentheticals.match(/\([^)]*\)/g) ?? [];
-  if (!notes.length || !notes.every((note) => PROVENANCE_NOTE.test(note))) return trimmed;
+  const notes = trimmed.slice(match[1].length).match(/\([^)]*\)/g) ?? [];
+  if (!notes.length || notes.some((note) => COIN_STATE_NOTE.test(note))) return trimmed;
   if (!base) return trimmed;
   return CURRENCY_WORDS.test(base) ? base : trimmed;
 }

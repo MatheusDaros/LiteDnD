@@ -6,7 +6,7 @@ import { createCharacterMatcher } from "@/lib/characterLinks";
 import { parseDialogue } from "@/lib/dialogue";
 import {
   deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
-  deleteAudioAssets, loadUiConfig, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSessions, saveUiConfig,
+  deleteAudioAssets, loadUiConfig, markSessionDeleted, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSessions, saveUiConfig,
 } from "@/lib/storage";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type GameSession, type MusicMood } from "@/lib/types";
 import type { GenerationCostReporter } from "@/lib/generationCosts";
@@ -621,6 +621,7 @@ export default function GameView() {
     if (!target) return;
     setJournal(null);
     try {
+      markSessionDeleted(id);
       replaceSessions(campaignStore.read().sessions.filter((saved) => saved.id !== id));
     } catch {
       showError("The campaign could not be deleted.");

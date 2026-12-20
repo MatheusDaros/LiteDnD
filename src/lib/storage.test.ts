@@ -17,6 +17,7 @@ import {
   saveAudioAsset,
   saveModelConfig,
   saveSceneImage,
+  markSessionDeleted,
   saveSessions,
   saveUiConfig,
 } from "./storage";
@@ -245,8 +246,23 @@ describe("browser storage", () => {
 
     saveModelConfig(null);
     saveSessions([]);
+    // merge semantics: saving an empty array is a no-op, never a wipe — deletion requires a tombstone
     expect(loadModelConfig()).toEqual(DEFAULT_MODEL_CONFIG);
+    expect(loadSessions()).toEqual([{ ...session, title: "New title" }]);
+
+    markSessionDeleted(session.id);
+    saveSessions([]);
     expect(loadSessions()).toEqual([]);
+  });
+
+  it("merge-on-write preserves sessions written by another tab", () => {
+    saveSessions([session]);
+    // simulate a foreign tab writing a second campaign directly to storage
+    const foreign = { ...session, id: "foreign", title: "Foreign", updatedAt: "2026-12-02T00:00:00Z" };
+    window.localStorage.setItem("litednd:sessions", JSON.stringify([session, foreign]));
+    // this tab saves its stale array (only knows session-1) — the foreign campaign must survive
+    saveSessions([session]);
+    expect(loadSessions().map(({ id }) => id).sort()).toEqual(["foreign", "session-1"]);
   });
 
   it("round-trips interface settings, clamps text size, and defaults legacy generation toggles", () => {

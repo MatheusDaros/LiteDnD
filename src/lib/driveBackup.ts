@@ -8,6 +8,7 @@ import {
   loadSceneImage,
   saveAudioAsset,
   saveSceneImage,
+  markSessionDeleted,
   saveSessions,
   validBundleSession,
 } from "./storage";
@@ -254,6 +255,10 @@ export async function applyDriveBackup(backup: DriveBackup, localSessions: reado
     }
     for (const [id, data] of audio) {
       if (previousAudio.get(id) !== data) await saveAudioAsset(id, data);
+    }
+    const backupIds = new Set(sessions.map(({ id }) => id));
+    for (const local of localSessions) {
+      if (!backupIds.has(local.id)) markSessionDeleted(local.id);
     }
     saveSessions(sessions);
   } catch (error) {

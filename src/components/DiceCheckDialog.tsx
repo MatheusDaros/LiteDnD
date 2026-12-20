@@ -98,6 +98,9 @@ export function DiceCheckDialog({ session, streaming, ui, busy, onConfirm, onCan
   }, [pending, busy, ui.diceConfirmMode, ui.diceConfirmSeconds, onConfirm]);
 
   if (!pending || !plan) return null;
+  // While narration streams, the transcript carries the story — the modal must not cover it.
+  // If streaming fails the pending check survives and the dialog returns in the interrupted state.
+  if (pending.status === "awaiting-narration" && streaming) return null;
   const mechanics = playerMechanics(session);
   const odds = calculateDiceOdds(plan, mechanics);
   const visibleTiers = DICE_OUTCOME_TIERS.filter((tier) => tier !== "mixed" || plan.mixedPossible);

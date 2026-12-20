@@ -447,7 +447,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
           {!isWorld && <button className="button" type="button" disabled={busy} onClick={() => setStep(1)}><ArrowLeft size={16} /> Back</button>}
           {missingRequiredGender && <span className="ml-auto text-sm text-stone-400">Choose a gender to continue.</span>}
           <button type="button" className="button button-primary ml-auto" disabled={actionBusy || !canAdvance} onClick={() => void advance()}>
-            {isWorld ? "Next" : checkingFit ? "Checking world fit…" : fitWarning ? "Proceed Anyway" : locked ? "Please wait…" : "Begin Story"} <ArrowRight size={16} />
+            {isWorld ? "Next" : checkingFit ? "Checking world fit…" : fitWarning ? "Proceed Anyway" : locked ? "Please wait…" : "Next"} <ArrowRight size={16} />
           </button>
         </div>
         {!hasKey && <p className="mt-6 text-sm text-stone-400">To play, <button type="button" className="accent underline underline-offset-4" onClick={onSettings}>add a Google AI Studio key</button>.</p>}

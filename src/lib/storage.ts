@@ -22,6 +22,7 @@ const keys = {
   models: "litednd:models",
   ui: "litednd:ui",
   sessions: "litednd:sessions",
+  deletedSessions: "litednd:deleted-sessions",
   activeSessionId: "litednd:activeSessionId",
 };
 
@@ -158,8 +159,54 @@ export function loadSessions(): GameSession[] {
   return (value as GameSession[]).map(withGmTools);
 }
 
+function readTombstones(): Record<string, number> {
+  try {
+    const raw = read(keys.deletedSessions);
+    if (raw === null) return {};
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, number> : {};
+  } catch {
+    return {};
+  }
+}
+
+export function markSessionDeleted(id: string): void {
+  write(keys.deletedSessions, JSON.stringify({ ...readTombstones(), [id]: Date.now() }));
+}
+
+// Cross-tab safety: another open tab may hold a stale copy of the sessions array. Merging per
+// session id (newer updatedAt wins, tombstoned deletions drop) instead of blindly overwriting
+// prevents a stale tab from erasing campaigns created or progressed elsewhere.
+function mergeSessionsForWrite(incoming: GameSession[]): GameSession[] {
+  let stored: GameSession[] = [];
+  try {
+    const raw = read(keys.sessions);
+    if (raw !== null) {
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) stored = parsed as GameSession[];
+    }
+  } catch {
+    stored = [];
+  }
+  const tombstones = readTombstones();
+  const byId = new Map<string, GameSession>();
+  for (const session of stored) {
+    if (session && typeof session.id === "string") byId.set(session.id, session);
+  }
+  for (const session of incoming) {
+    const existing = byId.get(session.id);
+    if (!existing || Date.parse(session.updatedAt) >= Date.parse(existing.updatedAt ?? "")) {
+      byId.set(session.id, session);
+    }
+  }
+  return [...byId.values()].filter((session) => {
+    const deletedAt = tombstones[session.id];
+    return typeof deletedAt !== "number" || deletedAt < Date.parse(session.updatedAt ?? "");
+  });
+}
+
 export function saveSessions(sessions: GameSession[]): void {
-  write(keys.sessions, JSON.stringify(sessions));
+  write(keys.sessions, JSON.stringify(mergeSessionsForWrite(sessions)));
 }
 
 export function loadActiveSessionId(): string | null {

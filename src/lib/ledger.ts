@@ -78,6 +78,7 @@ export interface JournalEntryPatch {
   tags?: string[];
   aboutEntryIds?: string[];
   supersedes?: string[];
+  socialImpact?: { targetIds?: string[]; trust?: number; warmth?: number; respectFear?: number };
 }
 
 export interface CampaignLedgerPatch {
@@ -173,7 +174,10 @@ function canonicalizeCurrency(name: string, state: string | undefined): { name: 
   // state canonicalizes as a sorted condition set for currency only — arbitrary item
   // states are freeform descriptions where commas and word order carry meaning
   if (!base || !CURRENCY_WORDS.test(base)) return { name: trimmed, state };
-  const stateParts = new Set(state ? state.split(",").map((part) => part.trim().toLowerCase()).filter(Boolean) : []);
+  // for currency, canonical state is only the recognized condition vocabulary found in the
+  // text — extraction often writes provenance or description prose into state, and fungible
+  // money must never fragment over flavor. what isn't a physical condition isn't state.
+  const stateParts = new Set(state ? [...state.toLowerCase().matchAll(/\b(cursed|counterfeit|counterfeited|fake|clipped|bent|melted|enchanted|blessed|poisoned|defaced|marked|scratched|worn|tarnished|corroded|rusted|plated|stamped|pierced|holed|notched|split|chipped|bloodied|grimy)\b/g)].map((found) => found[1]) : []);
   const finish = (canonicalName: string) => {
     const sorted = [...stateParts].sort();
     return { name: canonicalName, state: sorted.length ? sorted.join(", ") : undefined };
@@ -188,7 +192,7 @@ function canonicalizeCurrency(name: string, state: string | undefined): { name: 
   for (const note of notes) {
     if (COIN_STATE_WEAK.test(note)) continue;
     for (const part of note.slice(1, -1).split(",")) {
-      const word = part.trim().toLowerCase().match(/^(cursed|counterfeit|counterfeited|fake|clipped|bent|melted|enchanted|blessed|poisoned|defaced)\b/);
+      const word = part.trim().toLowerCase().match(/^(cursed|counterfeit|counterfeited|fake|clipped|bent|melted|enchanted|blessed|poisoned|defaced|marked|scratched|worn|tarnished|corroded|rusted|plated|stamped|pierced|holed|notched|split|chipped|bloodied|grimy)\b/);
       if (word) stateParts.add(word[1]);
     }
   }
@@ -533,9 +537,47 @@ export function applyLedgerPatch(
 
   const characterIds = () => new Set(characterFacts.map(({ id }) => id));
   const playerId = canonicalPlayer?.id;
-  const normalizeHolder = (holder: InventoryHolder): InventoryHolder => (
-    holder.type === "character" && holder.characterId === playerId ? { type: "player" } : holder
-  );
+  // models sometimes write the character's name where the id belongs ("rowan" for "Rowan");
+  // a unique case-insensitive name match is a high-precision repair, not a guess
+  // exact-name aliases (slug/bare of the full name) live in a stronger tier than first-name
+  // aliases: "Bram" the character must resolve even when a "Bram Cole" also exists, while a
+  // bare first name shared by two different characters stays unusable in both tiers
+  const claimAlias = (map: Map<string, string>, ambiguous: Set<string>, key: string, characterId: string) => {
+    if (!key || ambiguous.has(key)) return;
+    if (map.has(key) && map.get(key) !== characterId) {
+      // once ambiguous, always ambiguous — a third same-named character must not re-claim the alias
+      map.delete(key);
+      ambiguous.add(key);
+    } else if (!map.has(key)) {
+      map.set(key, characterId);
+    }
+  };
+  const characterIdByNameSlug = new Map<string, string>();
+  const ambiguousSlugs = new Set<string>();
+  const characterIdByFirstName = new Map<string, string>();
+  const ambiguousFirstNames = new Set<string>();
+  for (const character of characterFacts) {
+    const slug = normalized(character.name).replace(/\s+/g, "-");
+    const bare = normalized(character.name).replace(/\s+/g, "");
+    // models often write a first name where an id belongs — alias it in the weaker tier
+    const firstName = normalized(character.name).split(/\s+/)[0] ?? "";
+    // the space-stripped bare form lives in the weak tier with first names: a bare
+    // concatenation colliding with another character's first name is genuinely ambiguous
+    // ("joann" for Jo Ann vs Joann Smith) and must be rejected, never silently misrouted
+    for (const key of [slug]) claimAlias(characterIdByNameSlug, ambiguousSlugs, key, character.id);
+    for (const key of [bare, firstName]) claimAlias(characterIdByFirstName, ambiguousFirstNames, key, character.id);
+  }
+  const normalizeHolder = (holder: InventoryHolder): InventoryHolder => {
+    if (holder.type !== "character") return holder;
+    if (holder.characterId === playerId) return { type: "player" };
+    if (!characterFacts.some(({ id }) => id === holder.characterId)) {
+      const key = normalized(holder.characterId);
+      const repaired = characterIdByNameSlug.get(key.replace(/\s+/g, "-")) ?? characterIdByNameSlug.get(key.replace(/\s+/g, ""))
+        ?? characterIdByFirstName.get(key);
+      if (repaired) return repaired === playerId ? { type: "player" } : { type: "character", characterId: repaired };
+    }
+    return holder;
+  };
   const itemById = (id: string | undefined) => ledger.inventory.find((item) => item.id === clean(id));
 
   for (const [index, operation] of (patch.inventory ?? []).entries()) {
@@ -784,6 +826,21 @@ export function applyLedgerPatch(
 
     const duplicate = ledger.journal.some((entry) => entry.turnNumber === turnNumber && entry.kind === entryPatch.kind && normalized(entry.text) === normalized(text));
     if (duplicate) continue;
+    // social impact is auxiliary metadata: sanitize rather than reject the memory over it
+    const impact = entryPatch.socialImpact;
+    // a character's disposition can only shift from what they perceived or learned —
+    // targets without access to the memory are sanitized out, never rejected over
+    const impactAccess = new Set([...actorIds, ...witnessIds, ...informedIds]);
+    const impactTargets = uniqueStrings(impact?.targetIds).filter((characterId) => ids.has(characterId) && impactAccess.has(characterId));
+    const impactAxes = (["trust", "warmth", "respectFear"] as const).flatMap((axis) => {
+      const value = impact?.[axis];
+      return typeof value === "number" && Number.isFinite(value) && value !== 0 ? [[axis, Math.max(-3, Math.min(3, value))] as const] : [];
+    });
+    // witnesses legitimately perceived the event even when every named target turns out
+    // unaware — keep the axes so their reduced-weight reactions still derive
+    const socialImpact = impactAxes.length
+      ? { targetIds: impactTargets, ...Object.fromEntries(impactAxes) as { trust?: number; warmth?: number; respectFear?: number } }
+      : undefined;
     ledger.journal.push({
       id,
       turnNumber,
@@ -800,6 +857,7 @@ export function applyLedgerPatch(
       aboutEntryIds,
       status: "active",
       supersedes,
+      ...(socialImpact ? { socialImpact } : {}),
       createdAt,
     });
     for (const oldId of supersedes) {
@@ -920,6 +978,19 @@ function parseHolder(value: unknown, field: string): InventoryHolder | undefined
   if (holder.type === "character" && typeof holder.characterId === "string") return { type: "character", characterId: holder.characterId };
   if (holder.type === "location" && typeof holder.locationId === "string") return { type: "location", locationId: holder.locationId };
   throw new Error(`Invalid ledger update field: ${field}.`);
+}
+
+function parseSocialImpact(value: unknown): { targetIds?: string[]; trust?: number; warmth?: number; respectFear?: number } | undefined {
+  if (value === undefined) return undefined;
+  const record = asRecord(value);
+  const out: { targetIds?: string[]; trust?: number; warmth?: number; respectFear?: number } = {};
+  const targetIds = optionalStringArray(record.targetIds, "socialImpact.targetIds");
+  if (targetIds) out.targetIds = targetIds;
+  for (const axis of ["trust", "warmth", "respectFear"] as const) {
+    const axisValue = record[axis];
+    if (typeof axisValue === "number" && Number.isFinite(axisValue)) out[axis] = axisValue;
+  }
+  return out.targetIds || out.trust !== undefined || out.warmth !== undefined || out.respectFear !== undefined ? out : undefined;
 }
 
 export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
@@ -1043,6 +1114,7 @@ export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
         locationResolution: locationResolution as JournalLocationResolution,
         tags: optionalStringArray(journal.tags, `journal.${index}.tags`),
         aboutEntryIds: optionalStringArray(journal.aboutEntryIds, `journal.${index}.aboutEntryIds`),
+        socialImpact: parseSocialImpact(journal.socialImpact),
         supersedes: optionalStringArray(journal.supersedes, `journal.${index}.supersedes`),
       };
     });

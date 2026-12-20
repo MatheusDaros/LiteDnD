@@ -75,9 +75,13 @@ export function buildEditedTurnSession(
   messageId: string,
   replacement: Pick<ChatMessage, "prose" | "rawText"> & { gmTick?: string; vectors?: string[] },
 ): { session: GameSession; playerInput: string; assetCharacters: CharacterFacts[] } | null {
-  const index = current.activeMessages.findLastIndex(({ role }) => role === "gm");
+  const index = current.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
   const latest = current.activeMessages[index];
   if (!latest || latest.id !== messageId) return null;
+  // a conversation that followed this narration extracted its outcomes at exit — editing
+  // would rewind the ledger past them while the transcript still shows the dialogue.
+  // editing stays available after a silent exit, where nothing was extracted.
+  if (current.activeMessages.slice(index + 1).some(({ dialogue }) => dialogue)) return null;
   const memoryBefore = latest.memoryBefore ?? { characterFacts: current.characterFacts, ledger: current.ledger };
   const rolledBackFacts = withCurrentReferenceImages(memoryBefore.characterFacts, current.characterFacts);
   const edited: ChatMessage = { ...latest, ...replacement, memoryBefore };
@@ -163,7 +167,7 @@ export async function rewriteEditedTurnMemory({
   if (!current) throw new Error("This campaign is no longer available.");
   const candidate = buildEditedTurnSession(current, messageId, replacement);
   if (!candidate) throw new Error("This is no longer the latest GM turn.");
-  const turnNumber = candidate.session.activeMessages.findLast(({ role }) => role === "gm")?.turnNumber;
+  const turnNumber = candidate.session.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue)?.turnNumber;
   const ledgerPatch = await extractLedgerWithRetry({
     apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
     session: candidate.session, latestGmRaw: replacement.rawText, playerInput: candidate.playerInput, assetCharacters: candidate.assetCharacters,
@@ -173,7 +177,7 @@ export async function rewriteEditedTurnMemory({
   const saved = update((latestCurrent) => {
     const rebuilt = buildEditedTurnSession(latestCurrent, messageId, replacement);
     if (!rebuilt) return null;
-    const latest = latestCurrent.activeMessages.findLast(({ role }) => role === "gm");
+    const latest = latestCurrent.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
     if (!latest) return null;
     const ledgerUpdate = applyLedgerPatch(
       { characterFacts: rebuilt.session.characterFacts, ledger: rebuilt.session.ledger },
@@ -362,7 +366,9 @@ export async function runDialogueExchange({
     apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
   }).catch(() => []);
   // volatile scenes: does the world interrupt this exchange?
-  const interrupt = dialogue.volatility === "volatile" && !dice
+  // assessed every exchange, not only in volatile scenes: danger can erupt mid-conversation
+  // in a scene that was calm when the dialogue started — the assessment is near-free
+  const interrupt = !dice
     ? await assessDialogueInterruption({ apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost }).catch(() => false)
     : false;
   let streamed = "";
@@ -469,10 +475,36 @@ export async function exitDialogue({ read, update, apiKey, models }: Settings & 
   const session = read();
   if (!session?.activeDialogue) return { exited: false, memoriesPreserved: true };
   const memoriesPreserved = await extractDialogueBatch({ read, update, apiKey, models }).catch(() => false);
+
+  // closing beat: the narrator compresses the conversation into the scene's timeflow so
+  // narration mode resumes from a coherent present instead of the last compact exchange
+  const preExit = read();
+  let closingProse = "";
+  if (preExit) {
+    const transcript = preExit.activeMessages.filter((message) => message.dialogue).slice(-12).map((message) => message.prose).join("\n");
+    try {
+      closingProse = (await streamNarration({
+        apiKey, model: models.narrationModel, thinkingLevel: models.narrationThinking,
+        systemInstruction: "You write the brief closing beat when a conversation ends inside a larger scene. Two or three sentences of narrative prose, past tense: how the exchange winds down, the small movements of the room resuming around the characters, time rejoining its normal flow. Never summarize what was said — render the moment of parting, and end in the present tension of the scene. No lists, no headers, no meta text.",
+        prompt: `Scene: ${preExit.currentSceneLabel}\nDifficulty: ${preExit.difficulty}\nThe conversation just ended. Recent exchanges:\n${transcript.slice(-1800)}`,
+        onChunk: () => {},
+        onGenerationCost: costReporter(preExit.id, update, preExit.turnCount),
+      } as never)).trim();
+    } catch {
+      closingProse = "";
+    }
+  }
+
   const saved = update((current) => {
     if (!current.activeDialogue) return null;
     const next = { ...current };
     delete next.activeDialogue;
+    if (closingProse) {
+      next.activeMessages = [...next.activeMessages, {
+        id: crypto.randomUUID(), role: "gm" as const, turnNumber: current.turnCount,
+        rawText: closingProse, prose: closingProse, closingBeat: true, createdAt: new Date().toISOString(),
+      }];
+    }
     return next;
   });
   return { exited: Boolean(saved), memoriesPreserved };

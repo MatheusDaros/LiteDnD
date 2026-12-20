@@ -1083,6 +1083,15 @@ export const ledgerPatchJsonSchema = {
           tags: stringArraySchema,
           aboutEntryIds: stringArraySchema,
           supersedes: stringArraySchema,
+          socialImpact: {
+            type: "object",
+            properties: {
+              targetIds: stringArraySchema,
+              trust: { type: "number" },
+              warmth: { type: "number" },
+              respectFear: { type: "number" },
+            },
+          },
         },
       },
     },

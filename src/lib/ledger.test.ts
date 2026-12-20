@@ -1396,6 +1396,152 @@ describe("multi-word state qualifiers", () => {
     const locket = first.ledger.inventory.find((item) => /locket/i.test(item.name));
     expect(locket?.state).toBe('inscribed "Zora, Ada"');
   });
+  it("repairs name-as-id holders to the real character id", () => {
+    const first = apply({ inventory: [
+      { op: "add", name: "Silver Coins", quantity: 3, holder: { type: "character", characterId: "mara-vale" } },
+    ] });
+    const maraStack = first.ledger.inventory.find((item) => item.holder.type === "character");
+    expect(maraStack?.holder).toEqual({ type: "character", characterId: "mara" });
+    expect(first.rejected).toEqual([]);
+  });
+  it("never repairs an alias shared by three same-named characters", () => {
+    const cast = [
+      { id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [] },
+      { id: "mara1", name: "Mara", knownFacts: [], ignorantOf: [] },
+      { id: "mara2", name: "Mara", knownFacts: [], ignorantOf: [] },
+      { id: "mara3", name: "Mara", knownFacts: [], ignorantOf: [] },
+    ];
+    const first = apply({ inventory: [
+      { op: "add", name: "Silver Coins", quantity: 3, holder: { type: "character", characterId: "mara" } },
+    ] }, cast as never);
+    // ambiguous alias must not resolve to anyone — the op is rejected, not misrouted
+    expect(first.ledger.inventory.filter((item) => item.holder.type === "character")).toHaveLength(0);
+    expect(first.rejected.length).toBeGreaterThan(0);
+  });
+
+  it("drops social impact targets who could not perceive or learn the event", () => {
+    const first = apply({ journal: [{
+      id: "j1", kind: "event", text: "Rook secretly slipped a gift into Mara's saddlebag across town",
+      provenance: "observed", importance: 2, locationResolution: "exact", locationId: "loc_tavern",
+      actorIds: ["pc"], witnessIds: ["pc"], informedIds: [],
+      socialImpact: { targetIds: ["mara"], warmth: 1.5 },
+    }] });
+    const entry = first.ledger.journal.find((candidate) => candidate.id === "j1");
+    // Mara neither witnessed nor was informed — she drops out of the targets, but the
+    // axes survive so witnesses of the event still derive their reduced-weight reactions
+    expect(entry?.socialImpact?.targetIds).toEqual([]);
+    expect(entry?.socialImpact?.warmth).toBe(1.5);
+  });
+
+
+  it("merges currency stacks whose states are provenance prose, not conditions", () => {
+    // exact real-play failure: two tip awards whose states were flavor sentences
+    const first = apply({ inventory: [
+      { op: "add", name: "Copper Coins", quantity: 4, holder: { type: "player" }, state: "earned as tips from tavern patrons for playing the lute." },
+    ] });
+    const second = apply({ inventory: [
+      { op: "add", name: "Copper Coins", quantity: 6, holder: { type: "player" }, state: "earned as tips from tavern patrons for playing a second tune." },
+    ] }, undefined, first.ledger);
+    const stacks = second.ledger.inventory.filter((item) => item.name.toLowerCase().includes("copper"));
+    expect(stacks).toHaveLength(1);
+    expect(stacks[0]?.quantity).toBe(10);
+  });
+
+  it("keeps real conditions while dropping provenance prose around them", () => {
+    const first = apply({ inventory: [
+      { op: "add", name: "Silver Coins", quantity: 3, holder: { type: "player" }, state: "won at dice, slightly bent and clipped" },
+    ] });
+    const stack = first.ledger.inventory.find((item) => item.name.toLowerCase().includes("silver"));
+    expect(stack?.state).toBe("bent, clipped");
+  });
+
+  it("repairs a first-name-only holder reference to the player", () => {
+    const first = apply({ inventory: [
+      { op: "add", name: "Silver Coins", quantity: 3, holder: { type: "character", characterId: "rook" } },
+    ] });
+    const stack = first.ledger.inventory.find((item) => item.name.toLowerCase().includes("silver"));
+    expect(stack?.holder).toEqual({ type: "player" });
+    expect(first.rejected).toEqual([]);
+  });
+
+  it("keeps marked coins out of the ordinary stack", () => {
+    const first = apply({ inventory: [
+      { op: "add", name: "Silver Coins", quantity: 10, holder: { type: "player" } },
+    ] });
+    const second = apply({ inventory: [
+      { op: "add", name: "Silver Coins", quantity: 3, holder: { type: "player" }, state: "marked" },
+    ] }, undefined, first.ledger);
+    const silver = second.ledger.inventory.filter((item) => item.name.toLowerCase().includes("silver"));
+    expect(silver).toHaveLength(2);
+    expect(silver.find((item) => item.state === "marked")?.quantity).toBe(3);
+    expect(silver.find((item) => !item.state)?.quantity).toBe(10);
+  });
+
+  it("resolves an exact full name even when a longer name shares the first name", () => {
+    const cast = [
+      { id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [], presentInScene: true },
+      { id: "bram", name: "Bram", knownFacts: [], ignorantOf: [], presentInScene: true },
+      { id: "bram-cole", name: "Bram Cole", knownFacts: [], ignorantOf: [], presentInScene: true },
+    ];
+    const first = apply({ inventory: [
+      { op: "add", name: "Copper Coins", quantity: 5, holder: { type: "character", characterId: "bram" } },
+    ] }, cast as never);
+    // Bram exists with that exact full name — the reference resolves to him, never ambiguous
+    const stack = first.ledger.inventory.find((item) => item.name.toLowerCase().includes("copper"));
+    expect(stack?.holder).toEqual({ type: "character", characterId: "bram" });
+    expect(first.rejected).toEqual([]);
+  });
+
+  it("keeps a shared first name ambiguous when no exact full name matches", () => {
+    const cast = [
+      { id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [], presentInScene: true },
+      { id: "bram-cole", name: "Bram Cole", knownFacts: [], ignorantOf: [], presentInScene: true },
+      { id: "bram-ash", name: "Bram Ash", knownFacts: [], ignorantOf: [], presentInScene: true },
+    ];
+    const first = apply({ inventory: [
+      { op: "add", name: "Copper Coins", quantity: 5, holder: { type: "character", characterId: "bram" } },
+    ] }, cast as never);
+    expect(first.ledger.inventory.filter((item) => item.holder.type === "character")).toHaveLength(0);
+    expect(first.rejected.length).toBeGreaterThan(0);
+  });
+
+  it("rejects a bare form that collides with another character's first name", () => {
+    const cast = [
+      { id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [], presentInScene: true },
+      { id: "jo-ann", name: "Jo Ann", knownFacts: [], ignorantOf: [], presentInScene: true },
+      { id: "joann-smith", name: "Joann Smith", knownFacts: [], ignorantOf: [], presentInScene: true },
+    ];
+    const first = apply({ inventory: [
+      { op: "add", name: "Copper Coins", quantity: 5, holder: { type: "character", characterId: "joann" } },
+    ] }, cast as never);
+    // genuinely ambiguous — Jo Ann's bare form and Joann Smith's first name — reject, never misroute
+    expect(first.ledger.inventory.filter((item) => item.holder.type === "character")).toHaveLength(0);
+    expect(first.rejected.length).toBeGreaterThan(0);
+  });
+
+  it("still resolves a unique bare form", () => {
+    const cast = [
+      { id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [], presentInScene: true },
+      { id: "jo-ann", name: "Jo Ann", knownFacts: [], ignorantOf: [], presentInScene: true },
+    ];
+    const first = apply({ inventory: [
+      { op: "add", name: "Copper Coins", quantity: 5, holder: { type: "character", characterId: "joann" } },
+    ] }, cast as never);
+    const stack = first.ledger.inventory.find((item) => item.name.toLowerCase().includes("copper"));
+    expect(stack?.holder).toEqual({ type: "character", characterId: "jo-ann" });
+  });
+  it("keeps social impact targets who experienced the event as actors", () => {
+    const present = characters().map((character) => character.id === "mara"
+      ? { ...character, presentInScene: true, locationId: "loc_tavern" } : character);
+    const first = apply({ journal: [{
+      id: "j1", kind: "event", text: "Rook punched Mara in the tavern",
+      provenance: "observed", importance: 2, locationResolution: "exact", locationId: "loc_tavern",
+      actorIds: ["pc", "mara"], witnessIds: ["pc", "mara"], informedIds: [],
+      socialImpact: { targetIds: ["mara"], warmth: -1.5, respectFear: 1 },
+    }] }, present);
+    const entry = first.ledger.journal.find((candidate) => candidate.id === "j1");
+    expect(entry?.socialImpact?.targetIds).toEqual(["mara"]);
+  });
   it("comma-joined conditions inside one note all survive", () => {
     const first = apply({ inventory: [
       { op: "add", name: "Gold Coins (Foreign) (Cursed, Counterfeit)", quantity: 5, holder: { type: "player" } },

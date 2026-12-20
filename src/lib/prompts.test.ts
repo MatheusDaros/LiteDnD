@@ -96,8 +96,10 @@ it("keeps extraction input compact instead of resending the whole chapter transc
   expect(prompt).toContain("Mara hands over the brass key.");
   expect(prompt).toContain("Current Canonical Ledger");
   expect(prompt).not.toContain("old smuggler cipher");
-  // budget covers ledger instructions + schema + fixture state; agenda fields added ~150 chars of schema
-  expect(prompt.length).toBeLessThan(10500);
+  // budget covers ledger instructions + schema + fixture state incl. the social-impact classification contract; agenda fields added ~150 chars of schema
+  // raised 10500 → 11200 for the social-impact contract → 11500 for the inventory
+  // state/new-money/coinage rules — each sentence there pins a failure observed in live play
+  expect(prompt.length).toBeLessThan(11500);
 });
 
 it("keeps canonical inventory and durable memories available to chapter compression", async () => {

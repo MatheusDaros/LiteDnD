@@ -31,27 +31,27 @@ const TRUST_TIERS: TierDef[] = [
   { min: -Infinity, key: "hostile", label: "Hostile" },
   { min: -6, key: "wary", label: "Wary" },
   { min: -1.5, key: "neutral", label: "Neutral" },
-  { min: 5, key: "familiar", label: "Familiar" },
-  { min: 12, key: "trusted", label: "Trusted" },
-  { min: 24, key: "confidant", label: "Confidant" },
+  { min: 2, key: "familiar", label: "Familiar" },
+  { min: 6, key: "trusted", label: "Trusted" },
+  { min: 14, key: "confidant", label: "Confidant" },
 ];
 
 const WARMTH_TIERS: TierDef[] = [
   { min: -Infinity, key: "hateful", label: "Hateful" },
   { min: -6, key: "cold", label: "Cold" },
   { min: -1.5, key: "neutral", label: "Neutral" },
-  { min: 5, key: "warm", label: "Warm" },
-  { min: 12, key: "close", label: "Close" },
-  { min: 24, key: "devoted", label: "Devoted" },
+  { min: 2, key: "warm", label: "Warm" },
+  { min: 6, key: "close", label: "Close" },
+  { min: 14, key: "devoted", label: "Devoted" },
 ];
 
 const RESPECT_FEAR_TIERS: TierDef[] = [
   { min: -Infinity, key: "contemptuous", label: "Contemptuous" },
   { min: -6, key: "dismissive", label: "Dismissive" },
   { min: -1.5, key: "neutral", label: "Neutral" },
-  { min: 5, key: "respectful", label: "Respectful" },
-  { min: 12, key: "deferential", label: "Deferential" },
-  { min: 24, key: "fearing", label: "Fearing" },
+  { min: 2, key: "respectful", label: "Respectful" },
+  { min: 6, key: "deferential", label: "Deferential" },
+  { min: 14, key: "fearing", label: "Fearing" },
 ];
 
 function tierFor(score: number, tiers: TierDef[]): AxisTier {
@@ -67,33 +67,7 @@ function tierFor(score: number, tiers: TierDef[]): AxisTier {
   return { key: current.key, label: current.label, progress: Math.max(0, Math.min(1, (score - floor) / span)) };
 }
 
-const POSITIVE_WARMTH = /\b(gift|gave|generou|kind|warmth|warm|friend|smiled|laughed|hug|embrace|kiss|affection|charm|flirt|compliment|comfort|help|protect|saved|rescue|loyal|hospitab|invited|shared a drink|toast|flatter)/i;
-const NEGATIVE_WARMTH = /\b(insult|slap|struck|hit|attack|threaten|cruel|mock|humiliat|spat|scorn|rebuff|refus|reject|cold|hostil|angr|furious|scream|hurt)/i;
-const POSITIVE_TRUST = /\b(promise|swore|oath|vow|kept (his|her|their|the) word|honor|truthful|confess|honest|trusted|confid|secret|relia|faithful|upheld|delivered as promised)/i;
-const NEGATIVE_TRUST = /\b(lie|lied|liar|deceiv|betray|broke (his|her|their|the) (word|promise|oath)|cheat|stole from|double-cross|snitch|revealed .{0,20}secret|broken promise|backstab)/i;
-const POSITIVE_RESPECT = /\b(respect|impress|defeat|overpower|intimidat|fear|awe|skill|masterful|deference|bowed|yield|submit|backed down|stood down|prowess|reputation)/i;
-const NEGATIVE_RESPECT = /\b(coward|weak|pathetic|dismissive|contempt|bumbling|incompetent|fool|laughed at|unimpressed|defied|stood up to)/i;
-
 type Axis = "trust" | "warmth" | "respectFear";
-
-function signals(entry: JournalEntry): Array<{ axis: Axis; direction: 1 | -1; weight: number }> {
-  const out: Array<{ axis: Axis; direction: 1 | -1; weight: number }> = [];
-  const text = entry.text;
-  const base = Math.max(1, Math.min(3, entry.importance || 1));
-  if (POSITIVE_TRUST.test(text)) out.push({ axis: "trust", direction: 1, weight: entry.kind === "promise" || entry.kind === "secret" ? base + 1 : base });
-  if (NEGATIVE_TRUST.test(text)) out.push({ axis: "trust", direction: -1, weight: base + 1 });
-  if (POSITIVE_WARMTH.test(text)) out.push({ axis: "warmth", direction: 1, weight: base });
-  if (NEGATIVE_WARMTH.test(text)) out.push({ axis: "warmth", direction: -1, weight: base });
-  if (POSITIVE_RESPECT.test(text)) out.push({ axis: "respectFear", direction: 1, weight: base });
-  if (NEGATIVE_RESPECT.test(text)) out.push({ axis: "respectFear", direction: -1, weight: base });
-  // baseline kind signals even without valence keywords
-  if (!out.length) {
-    if (entry.kind === "joke") out.push({ axis: "warmth", direction: 1, weight: 1 });
-    if (entry.kind === "relationship") out.push({ axis: "warmth", direction: 1, weight: base });
-    if (entry.kind === "promise") out.push({ axis: "trust", direction: 1, weight: 1 });
-  }
-  return out;
-}
 
 const STOPWORDS = new Set(["the", "a", "an", "and", "or", "to", "of", "in", "his", "her", "their", "with", "for", "on", "at", "is", "was"]);
 
@@ -109,18 +83,14 @@ function similarity(a: Set<string>, b: Set<string>): number {
 }
 
 /**
- * Derives the player's relationship with one NPC from the journal.
- * Witnessed events count fully; secondhand testimony counts at half weight.
- * Repeated similar gestures decay geometrically — progress requires new advancements.
+ * Derives the player's relationship with one NPC from extraction-classified social impacts.
+ * Direct targets feel the interaction fully; witnesses of how the player treats others at
+ * quarter weight, secondhand at a tenth. Repeated similar gestures decay geometrically.
  */
 export function deriveRelationship(session: Pick<GameSession, "ledger">, npcId: string): RelationshipReport {
   const relevant = (session.ledger?.journal ?? []).filter((entry) => {
-    if (entry.status !== "active") return false;
-    const involvesNpc = entry.actorIds.includes(npcId) || entry.witnessIds.includes(npcId) || entry.informedIds.includes(npcId);
-    if (!involvesNpc) return false;
-    // the memory must connect the NPC and the player — either directly involving both,
-    // or directly involving the NPC in something the player did (player id may be absent on legacy entries)
-    return true;
+    if (entry.status !== "active" || !entry.socialImpact) return false;
+    return entry.socialImpact.targetIds.includes(npcId) || entry.witnessIds.includes(npcId) || entry.informedIds.includes(npcId);
   }).sort((a, b) => a.turnNumber - b.turnNumber);
 
   const axes: RelationshipAxes = { trust: 0, warmth: 0, respectFear: 0 };
@@ -128,18 +98,26 @@ export function deriveRelationship(session: Pick<GameSession, "ledger">, npcId: 
   const seenByAxis: Record<Axis, Array<{ words: Set<string> }>> = { trust: [], warmth: [], respectFear: [] };
 
   for (const entry of relevant) {
-    const secondhand = !entry.witnessIds.includes(npcId) && entry.informedIds.includes(npcId);
+    const impact = entry.socialImpact;
+    if (!impact) continue;
+    // direct targets feel the interaction fully; watching how the player treats others
+    // still shapes opinion, but much more weakly — and secondhand weaker still
+    const access = impact.targetIds.includes(npcId) ? 1 : entry.witnessIds.includes(npcId) ? 0.25 : 0.1;
     const words = shingles(entry.text);
-    for (const signal of signals(entry)) {
+    for (const axis of ["trust", "warmth", "respectFear"] as const) {
+      const value = impact[axis];
+      if (typeof value !== "number" || value === 0) continue;
       let novelty = 1;
-      for (const prior of seenByAxis[signal.axis]) {
+      for (const prior of seenByAxis[axis]) {
         if (similarity(words, prior.words) > 0.55) novelty *= 0.3;
       }
-      seenByAxis[signal.axis].push({ words });
-      const weight = signal.weight * novelty * (secondhand ? 0.5 : 1);
-      axes[signal.axis] += signal.direction * weight;
-      if (novelty >= 1) {
-        driverScores[signal.axis].push({ text: entry.text, weight: weight * signal.direction });
+      seenByAxis[axis].push({ words });
+      const weight = value * novelty * access;
+      axes[axis] += weight;
+      // drivers cite direct interactions only — witness-weak effects are real but reading
+      // them as a relationship's top drivers looks like contamination
+      if (novelty >= 1 && access === 1) {
+        driverScores[axis].push({ text: entry.text, weight });
       }
     }
   }

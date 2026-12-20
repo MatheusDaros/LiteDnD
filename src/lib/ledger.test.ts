@@ -124,6 +124,42 @@ describe("ledger knowledge transitions", () => {
   });
 });
 
+describe("npc agenda evolution", () => {
+  it("creates and then partially merges agenda progress without resetting other fields", () => {
+    const first = apply({
+      characters: [{ id: "mara", agenda: { want: "own the pawnshop free of debt", scheme: "skimming fenced goods", leverage: "her ledger of secrets", progress: "just starting" } }],
+    });
+    const mara = first.characterFacts.find(({ id }) => id === "mara");
+    expect(mara?.agenda).toMatchObject({ want: "own the pawnshop free of debt", scheme: "skimming fenced goods" });
+    const second = applyLedgerPatch({ characterFacts: first.characterFacts, ledger: first.ledger }, {
+      characters: [{ id: "mara", agenda: { progress: "half the debt paid off" } }],
+    }, 8, now);
+    const updated = second.characterFacts.find(({ id }) => id === "mara");
+    expect(updated?.agenda).toMatchObject({
+      want: "own the pawnshop free of debt",
+      scheme: "skimming fenced goods",
+      leverage: "her ledger of secrets",
+      progress: "half the debt paid off",
+    });
+    expect(second.rejected).toEqual([]);
+  });
+
+  it("never writes an agenda onto the player character", () => {
+    const result = apply({
+      characters: [{ id: "pc", agenda: { want: "power", scheme: "cheating", leverage: "none", progress: "x" } }],
+    });
+    expect(result.characterFacts.find(({ id }) => id === "pc")?.agenda).toBeUndefined();
+  });
+
+  it("does not create an agenda when only progress is provided for a character without one", () => {
+    const bare = characters().map((c) => c.id === "mara" ? { ...c, agenda: undefined } : c);
+    const result = applyLedgerPatch({ characterFacts: bare, ledger: ledger() }, {
+      characters: [{ id: "mara", agenda: { progress: "orphan progress" } }],
+    }, 7, now);
+    expect(result.characterFacts.find(({ id }) => id === "mara")?.agenda).toBeUndefined();
+  });
+});
+
 describe("inventory ownership transitions", () => {
   it("keeps exactly one holder when a held item moves to a location", () => {
     const result = apply({

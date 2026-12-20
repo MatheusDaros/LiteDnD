@@ -1,6 +1,7 @@
 import {
   assessDiceGate,
   compressChapter,
+  generateIdentityCard,
   directSceneImagePrompt,
   evaluateTurnDecisions,
   extractLedgerUpdate,
@@ -299,9 +300,15 @@ export async function runTurn({
   if (next) {
     await pruneImages(narrated, next);
     onMessage?.(message, next);
+    const match = createCharacterMatcher(next.characterFacts);
+    const mentioned = new Set(match(message.prose).flatMap(({ characterId }) => characterId ? [characterId] : []));
+    // identity cards are cheap mechanics text, independent of the portrait media toggle:
+    // every NPC mentioned in the narration gets a canonical voice and agenda exactly once
+    for (const character of next.characterFacts) {
+      if (character.isPlayer || character.voiceCard || !mentioned.has(character.id)) continue;
+      void ensureIdentityCard(next.id, character, message.prose, { read, update, apiKey, models }, turnNumber).catch(() => false);
+    }
     if (generationEnabled(autoCharacterPortraits)) {
-      const match = createCharacterMatcher(next.characterFacts);
-      const mentioned = new Set(match(message.prose).flatMap(({ characterId }) => characterId ? [characterId] : []));
       for (const character of next.characterFacts) {
         if (character.referenceImageId || (!character.isPlayer && !mentioned.has(character.id))) continue;
         void ensureCharacterPortrait(next.id, character, message.prose, { read, update, apiKey, models }, {
@@ -465,6 +472,45 @@ function recentImages(current: GameSession, messages: ChatMessage[]): string[] {
 
 const characterPortraitJobs = new Map<string, Promise<boolean>>();
 const characterPortraitFailures = new Set<string>();
+
+const identityCardJobs = new Map<string, Promise<boolean>>();
+const identityCardFailures = new Set<string>();
+
+export function ensureIdentityCard(sessionId: string, character: CharacterFacts, scene: string, { read, update, apiKey, models }: SessionAccess & Settings, turnNumber?: number) {
+  if (character.isPlayer || character.voiceCard) return Promise.resolve(false);
+  const key = JSON.stringify([sessionId, character.id]);
+  const pending = identityCardJobs.get(key);
+  if (pending) return pending;
+  if (identityCardFailures.has(key)) return Promise.resolve(false);
+  const job = (async () => {
+    const session = read();
+    if (!session) return false;
+    const latest = session.characterFacts.find(({ id }) => id === character.id);
+    if (!latest || latest.voiceCard) return false;
+    try {
+      const card = await generateIdentityCard({
+        apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session,
+        characterName: latest.name, characterRole: latest.role, characterFacts: latest.knownFacts,
+        sceneSnippet: stripDialogueMarkup(scene).slice(0, 800),
+        onGenerationCost: costReporter(sessionId, update, turnNumber ?? session.turnCount),
+      });
+      const saved = update((current) => {
+        const facts = current.characterFacts.find(({ id }) => id === character.id);
+        if (!facts || facts.voiceCard) return current;
+        return {
+          ...current,
+          characterFacts: current.characterFacts.map((entry) => entry.id === character.id ? { ...entry, voiceCard: card.voiceCard, agenda: entry.agenda ?? card.agenda } : entry),
+        };
+      });
+      return Boolean(saved);
+    } catch {
+      return false;
+    }
+  })();
+  job.then((saved) => { if (!saved) identityCardFailures.add(key); }).finally(() => identityCardJobs.delete(key));
+  identityCardJobs.set(key, job);
+  return job;
+}
 
 export function ensureCharacterPortrait(sessionId: string, character: CharacterFacts, scene: string, { read, update, apiKey, models }: SessionAccess & Settings, context?: {
   world?: string;

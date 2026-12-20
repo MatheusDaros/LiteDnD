@@ -178,11 +178,33 @@ export type CharacterGender = (typeof CHARACTER_GENDERS)[number];
 
 export type CharacterSetupProperties = Partial<Record<"name" | "gender" | "age" | "height" | "weight", string>>;
 
+export interface NpcVoiceCard {
+  /** How they construct speech: length, rhythm, formality. */
+  speechPattern: string;
+  /** Endearments, pet phrases, verbal habits — or their notable absence. */
+  verbalTics: string;
+  /** One canonical line in their voice, used as the reference sample everywhere they speak. */
+  sampleLine: string;
+}
+
+export interface NpcAgenda {
+  /** The durable core want driving this character. */
+  want: string;
+  /** Their current scheme or approach toward the want. */
+  scheme: string;
+  /** Leverage they hold or what they fear losing. */
+  leverage: string;
+  /** Evolving progress state, updated only when fiction genuinely advances it. */
+  progress: string;
+}
+
 export interface CharacterFacts {
   id: string;
   name: string;
   isPlayer?: boolean;
   role?: string;
+  voiceCard?: NpcVoiceCard;
+  agenda?: NpcAgenda;
   knownFacts: string[];
   ignorantOf: string[];
   visualAnchor?: string;
@@ -326,6 +348,7 @@ export type GenerationCostKind =
   | "dice-check-plan"
   | "ledger-extraction"
   | "chapter-compression"
+  | "identity-card"
   | "gm-chat"
   | "speech-script"
   | "speech-audio"

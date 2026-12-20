@@ -42,6 +42,8 @@ export interface CharacterLedgerPatch {
   /** Turn-local proximity/opportunity overlap specifically with the scene where the turn ends. */
   finalSceneOverlap?: PlayerSceneOverlap;
   presence?: PresencePatch;
+  /** Durable agenda evolution: partial updates merge into the character's existing agenda; progress moves forward, never sideways. */
+  agenda?: { want?: string; scheme?: string; leverage?: string; progress?: string };
 }
 
 export interface LocationLedgerPatch {
@@ -461,6 +463,16 @@ export function applyLedgerPatch(
     });
     if (characterPatch.clearVisualAnchor) delete target.visualAnchor;
     else if (characterPatch.visualAnchor !== undefined && clean(characterPatch.visualAnchor)) target.visualAnchor = clean(characterPatch.visualAnchor);
+    if (characterPatch.agenda && !target.isPlayer) {
+      const current = target.agenda ?? { want: "", scheme: "", leverage: "", progress: "" };
+      const merged = {
+        want: clean(characterPatch.agenda.want) || current.want,
+        scheme: clean(characterPatch.agenda.scheme) || current.scheme,
+        leverage: clean(characterPatch.agenda.leverage) || current.leverage,
+        progress: clean(characterPatch.agenda.progress) || current.progress,
+      };
+      if (merged.want) target.agenda = merged;
+    }
     const characterLocationChanged = redundantPlayerLocation ? false : characterPatch.clearLocation ? target.locationId !== undefined :
       characterPatch.locationId !== undefined && target.locationId !== clean(characterPatch.locationId);
     if (characterPatch.clearLocation) delete target.locationId;
@@ -918,6 +930,17 @@ export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
         sceneOverlaps,
         finalSceneOverlap: finalSceneOverlap as PlayerSceneOverlap | undefined,
         presence: presence as PresencePatch | undefined,
+        agenda: (() => {
+          if (character.agenda === undefined) return undefined;
+          const raw = asRecord(character.agenda);
+          const agenda = {
+            want: optionalString(raw.want, `characters.${index}.agenda.want`),
+            scheme: optionalString(raw.scheme, `characters.${index}.agenda.scheme`),
+            leverage: optionalString(raw.leverage, `characters.${index}.agenda.leverage`),
+            progress: optionalString(raw.progress, `characters.${index}.agenda.progress`),
+          };
+          return Object.values(agenda).some((value) => value !== undefined) ? agenda : undefined;
+        })(),
       };
     });
   }

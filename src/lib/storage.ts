@@ -464,6 +464,10 @@ function validCharacterFacts(value: unknown): value is CharacterFacts[] {
       (character.isPlayer !== undefined && typeof character.isPlayer !== "boolean") ||
       ![character.role, character.visualAnchor, character.referenceImageId, character.locationId].every(optionalText) ||
       (character.presentInScene !== undefined && typeof character.presentInScene !== "boolean") ||
+      (character.voiceCard !== undefined && (!record(character.voiceCard) ||
+        ![character.voiceCard.speechPattern, character.voiceCard.verbalTics, character.voiceCard.sampleLine].every(text))) ||
+      (character.agenda !== undefined && (!record(character.agenda) ||
+        ![character.agenda.want, character.agenda.scheme, character.agenda.leverage, character.agenda.progress].every(text))) ||
       !strings(character.knownFacts) || !strings(character.ignorantOf)) return false;
     ids.add(character.id);
   }

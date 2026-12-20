@@ -1039,6 +1039,10 @@ export const ledgerPatchJsonSchema = {
           },
           finalSceneOverlap: stringSchema,
           presence: stringSchema,
+          agenda: {
+            type: "object",
+            properties: { want: stringSchema, scheme: stringSchema, leverage: stringSchema, progress: stringSchema },
+          },
         },
       },
     },
@@ -1100,6 +1104,50 @@ export async function extractLedgerUpdate(
   } catch {
     throw new Error("Google AI returned an invalid ledger update.");
   }
+}
+
+export interface NpcIdentityCardResult {
+  voiceCard: { speechPattern: string; verbalTics: string; sampleLine: string };
+  agenda: { want: string; scheme: string; leverage: string; progress: string };
+}
+
+export async function generateIdentityCard(
+  request: SessionRequest & { characterName: string; characterRole?: string; characterFacts: string[]; sceneSnippet: string },
+): Promise<NpcIdentityCardResult> {
+  const { session, characterName, characterRole, characterFacts, sceneSnippet } = request;
+  const prompt = [
+    `Create the durable identity card for the NPC "${characterName}"${characterRole ? ` (${characterRole})` : ""} in this world. This card is canonical: every future line they speak and every choice they make will be shaped by it, so make it specific, vivid, and consistent with everything known.`,
+    "Voice card rules: speechPattern describes sentence length/rhythm/formality concretely; verbalTics lists endearments, pet phrases, habits or their notable absence; sampleLine is ONE canonical line in their exact voice — the reference sample for how they speak.",
+    "Agenda rules: want is their durable core goal; scheme is their current approach; leverage is what they hold or fear losing; progress is where the scheme currently stands. The agenda must be self-interested and specific — never generic like 'survive' or 'be happy'.",
+    "Return exactly one JSON object: { voiceCard: {speechPattern, verbalTics, sampleLine}, agenda: {want, scheme, leverage, progress} }.",
+    `## World
+${session.worldPrompt.slice(0, 2000)}`,
+    `## What is known about ${characterName}
+${characterFacts.length ? characterFacts.map((fact) => "- " + fact).join("\n") : "(nothing yet)"}`,
+    `## Scene where they appear
+${sceneSnippet.slice(0, 800)}`,
+  ].join("\n\n");
+  const result = await generateJson(
+    { ...request, costKind: "identity-card" },
+    prompt,
+    {
+      type: "object",
+      required: ["voiceCard", "agenda"],
+      properties: {
+        voiceCard: { type: "object", required: ["speechPattern", "verbalTics", "sampleLine"], properties: { speechPattern: stringSchema, verbalTics: stringSchema, sampleLine: stringSchema } },
+        agenda: { type: "object", required: ["want", "scheme", "leverage", "progress"], properties: { want: stringSchema, scheme: stringSchema, leverage: stringSchema, progress: stringSchema } },
+      },
+    },
+    "LOW",
+  );
+  const value = result as { voiceCard?: Record<string, unknown>; agenda?: Record<string, unknown> };
+  if (!value.voiceCard || !value.agenda || ![value.voiceCard.speechPattern, value.voiceCard.verbalTics, value.voiceCard.sampleLine, value.agenda.want, value.agenda.scheme, value.agenda.leverage, value.agenda.progress].every((field) => typeof field === "string" && (field as string).trim())) {
+    throw new Error("Google AI returned an invalid identity card.");
+  }
+  return {
+    voiceCard: { speechPattern: (value.voiceCard.speechPattern as string).trim(), verbalTics: (value.voiceCard.verbalTics as string).trim(), sampleLine: (value.voiceCard.sampleLine as string).trim() },
+    agenda: { want: (value.agenda.want as string).trim(), scheme: (value.agenda.scheme as string).trim(), leverage: (value.agenda.leverage as string).trim(), progress: (value.agenda.progress as string).trim() },
+  };
 }
 
 export async function directSceneImagePrompt(request: SessionRequest & { latestProse: string }): Promise<ReturnType<typeof parseImageDirectionResponse>> {

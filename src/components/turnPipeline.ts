@@ -10,7 +10,8 @@ import {
   recallNarrationJournalMemories,
   streamNarration,
 } from "../lib/geminiClient";
-import { playerMechanics, rollDiceCheck, type DiceCheckPlan, type DiceRollResult, type PendingDiceCheck } from "../lib/dice";
+import { applyChapterGrowth, playerMechanics, rollDiceCheck, type DiceCheckPlan, type DiceRollResult, type PendingDiceCheck } from "../lib/dice";
+import { assessChapterGrowth } from "../lib/geminiClient";
 import { createCharacterMatcher } from "../lib/characterLinks";
 import { stripDialogueMarkup } from "../lib/dialogue";
 import { applyLedgerPatch, type CampaignLedgerPatch, type LedgerRejection } from "../lib/ledger";
@@ -374,9 +375,35 @@ export async function confirmChapter({ read, update, apiKey, models }: Settings 
   if (!session?.pendingCompression || session.activeMessages.length === 0) return;
   const pending = session.pendingCompression;
   const { title, summary } = await compressChapter({ apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session, onGenerationCost: costReporter(session.id, update, session.turnCount) });
+  let growthCompleted: import("../lib/dice").GrowthEntry[] = [];
+  if (session.difficulty !== "sandbox" && session.playerMechanics) {
+    try {
+      const chapterText = session.activeMessages.map((message) => `${message.role}: ${stripDialogueMarkup(message.rawText)}`).join("\n\n");
+      const awards = await assessChapterGrowth({
+        apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
+        session, chapterText, onGenerationCost: costReporter(session.id, update, session.turnCount),
+      });
+      if (awards.length) {
+        const applied = applyChapterGrowth(playerMechanics(session), awards, session.difficulty, session.turnCount, session.chapters.length + 1);
+        growthCompleted = applied.completed;
+        if (applied.completed.length || applied.mechanics.progress.length !== session.playerMechanics.progress.length
+          || JSON.stringify(applied.mechanics.progress) !== JSON.stringify(session.playerMechanics.progress)) {
+          update((current) => ({ ...current, playerMechanics: applied.mechanics }));
+        }
+      }
+    } catch {
+      console.warn("Chapter growth assessment failed");
+    }
+  }
   const before = read();
   const next = update((current) => {
     if (current.pendingCompression !== pending || current.turnCount !== session.turnCount) return null;
+    const growthNote: ChatMessage[] = growthCompleted.length ? [{
+      id: crypto.randomUUID(), role: "system" as const, turnNumber: current.turnCount,
+      rawText: growthCompleted.map((entry) => `${entry.rationale} (${entry.before} → ${entry.after})`).join("\n"),
+      prose: growthCompleted.map((entry) => `${entry.rationale} (${entry.before} → ${entry.after})`).join("\n"),
+      createdAt: new Date().toISOString(),
+    }] : [];
     return {
       ...current,
       chapters: [...current.chapters, {
@@ -384,7 +411,7 @@ export async function confirmChapter({ read, update, apiKey, models }: Settings 
         compressedAt: new Date().toISOString(),
         turnRange: [current.activeMessages[0].turnNumber, current.turnCount],
       }],
-      activeMessages: [],
+      activeMessages: growthNote,
       pendingCompression: null,
     };
   });

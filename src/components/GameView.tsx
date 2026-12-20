@@ -1185,7 +1185,29 @@ export default function GameView() {
       {journal && <SideDrawer session={session} sessions={campaigns.sessions} focusCharacterId={journal.characterId} locked={mutationLocked || campaigns.unavailable}
         onClose={() => setJournal(null)} onSelect={changeSession} onNew={newStory} onDelete={removeSession} onImport={restoreSave} savePortrait={savePortrait} />}
       {session && showGmChat && <GmChatPanel key={`${session.id}-gm-chat`} session={session} hasKey={Boolean(settings.apiKey)}
-        onClose={() => setShowGmChat(false)} onAsk={sendGmQuestion} onRemoveTweaks={removeGameTweaks} />}
+        onClose={() => setShowGmChat(false)} onAsk={sendGmQuestion} onRemoveTweaks={removeGameTweaks}
+        onChangeDifficulty={(difficulty) => {
+          update(session.id)((current) => ({ ...current, difficulty }));
+        }}
+        onTweakSheet={async (instruction) => {
+          if (!settings.apiKey || !session.playerMechanics) throw new Error("Sheet revision unavailable.");
+          const proposal = await deriveCharacterSheet({
+            apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking,
+            worldPrompt: session.worldPrompt, characterPrompt: session.characterPrompt,
+            properties: session.playerProperties ?? {}, difficulty: session.difficulty,
+            currentSheet: { mechanics: session.playerMechanics }, tweakRequest: instruction,
+            onGenerationCost: generationCostReporter(session.id, session.turnCount),
+          });
+          const updated = update(session.id)((current) => current.playerMechanics ? {
+            ...current,
+            playerMechanics: {
+              ...proposal.mechanics,
+              growthLog: current.playerMechanics.growthLog,
+              progress: current.playerMechanics.progress,
+            },
+          } : null);
+          if (!updated) throw new Error("Campaign no longer exists.");
+        }} />}
       {session && renamingCampaign && <RenameCampaignDialog title={session.title} onSave={renameCampaign} onClose={() => setRenamingCampaign(false)} />}
       {session?.pendingDiceCheck && <DiceCheckDialog session={session} streaming={Boolean(activeStream?.prose)} ui={settings.ui}
         busy={operation === "turn"} onConfirm={() => void confirmDice()} onCancel={cancelDice} />}

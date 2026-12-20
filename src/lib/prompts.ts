@@ -496,7 +496,7 @@ export function buildChapterGrowthPrompt(session: GameSession, chapterText: stri
     "- Award fractional progress (0-2 entries). Most quiet chapters award nothing. Never award progress for things that did not happen in this chapter.",
     "- Each award has an amount between 0.1 and 0.5: a single gym session is about 0.2 progress toward str; a full chapter of relentless physical labor might be 0.4. Progress accumulates across chapters; completing 1.0 applies the improvement.",
     "- ability: progress toward +1 in one ability score that was repeatedly and meaningfully exercised. target is the ability id (str/dex/con/int/wis/cha).",
-    "- skill: progress toward a new proficiency the character deliberately practiced or was trained in. target is the skill label, fitting the world.",
+    "- skill: progress toward a new proficiency the character deliberately practiced or was trained in. target is the skill label, fitting the world; include the ability it maps to.",
     "- trait: progress toward a new trait when the fiction is fundamentally changing who the character is (rare).",
     "- proficiency-bonus: progress toward +1 only after sustained excellence across a long arc (very rare).",
     "- For each award give a one-sentence rationale citing specific chapter events.",

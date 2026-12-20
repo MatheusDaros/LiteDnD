@@ -262,7 +262,7 @@ export function totalPositiveModifiers(scores: Record<AbilityId, number>): numbe
   return ABILITIES.reduce((sum, ability) => sum + Math.max(0, abilityModifier(scores[ability])), 0);
 }
 
-export function normalizePlayerMechanics(value: unknown, difficulty: GameDifficulty): { mechanics: PlayerMechanics; adjustments: string[] } {
+export function normalizePlayerMechanics(value: unknown, difficulty: GameDifficulty, progression = "starting" as "starting" | "progressed"): { mechanics: PlayerMechanics; adjustments: string[] } {
   const input = value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
   const budget = powerBudget(difficulty);
   const adjustments: string[] = [];
@@ -272,13 +272,14 @@ export function normalizePlayerMechanics(value: unknown, difficulty: GameDifficu
   const abilityScores = Object.fromEntries(ABILITIES.map((ability) => {
     const raw = rawScores[ability];
     const parsed = typeof raw === "number" && Number.isFinite(raw) ? Math.trunc(raw) : 10;
-    const clamped = Math.max(3, Math.min(budget.startMaxScore, parsed));
+    const scoreCap = progression === "starting" ? budget.startMaxScore : budget.maxScore;
+    const clamped = Math.max(3, Math.min(scoreCap, parsed));
     if (clamped !== parsed) adjustments.push(`${ABILITY_LABELS[ability]} capped at ${clamped}`);
     return [ability, clamped];
   })) as Record<AbilityId, number>;
 
   let positiveTotal = totalPositiveModifiers(abilityScores);
-  if (positiveTotal > budget.startModTotalCap) {
+  if (progression === "starting" && positiveTotal > budget.startModTotalCap) {
     const ordered = [...ABILITIES].sort((a, b) => abilityScores[b] - abilityScores[a]);
     for (const ability of ordered) {
       while (positiveTotal > budget.startModTotalCap && abilityModifier(abilityScores[ability]) > 0 && abilityScores[ability] > 10) {
@@ -308,16 +309,18 @@ export function normalizePlayerMechanics(value: unknown, difficulty: GameDifficu
     seenSkills.add(label);
     skills.push({ label, ability: ability as AbilityId });
   }
-  if (skills.length > budget.startSkills) {
-    skills.length = budget.startSkills;
-    adjustments.push(`proficient skills capped at ${budget.startSkills}`);
+  const skillCap = progression === "starting" ? budget.startSkills : budget.maxSkills;
+  if (skills.length > skillCap) {
+    skills.length = skillCap;
+    adjustments.push(`proficient skills capped at ${skillCap}`);
   }
 
   const rawTraits = Array.isArray(input.traits) ? input.traits : [];
   const traits = [...new Set(rawTraits.map(normalizeTrait).filter((trait): trait is string => Boolean(trait)))];
-  if (traits.length > budget.startTraits) {
-    traits.length = budget.startTraits;
-    adjustments.push(`traits capped at ${budget.startTraits}`);
+  const traitCap = progression === "starting" ? budget.startTraits : budget.maxTraits;
+  if (traits.length > traitCap) {
+    traits.length = traitCap;
+    adjustments.push(`traits capped at ${traitCap}`);
   }
 
   const proficiencyBonus = typeof input.proficiencyBonus === "number" && Number.isSafeInteger(input.proficiencyBonus)
@@ -350,6 +353,95 @@ export function progressionRate(difficulty: GameDifficulty): number {
   if (difficulty === "easy") return 1.5;
   if (difficulty === "hard") return 0.5;
   return 1;
+}
+
+export interface GrowthApplication {
+  mechanics: PlayerMechanics;
+  completed: GrowthEntry[];
+  rejected: string[];
+}
+
+export function applyChapterGrowth(
+  mechanics: PlayerMechanics,
+  awards: { kind: ProgressAccumulator["kind"]; target: string; rationale: string; amount: number; ability?: AbilityId }[],
+  difficulty: GameDifficulty,
+  turnNumber: number,
+  chapterIndex: number | null,
+  now = new Date().toISOString(),
+): GrowthApplication {
+  const budget = powerBudget(difficulty);
+  const rate = progressionRate(difficulty);
+  const next: PlayerMechanics = {
+    ...mechanics,
+    abilityScores: { ...mechanics.abilityScores },
+    skills: [...mechanics.skills],
+    traits: [...mechanics.traits],
+    growthLog: [...mechanics.growthLog],
+    progress: mechanics.progress.map((entry) => ({ ...entry })),
+  };
+  const completed: GrowthEntry[] = [];
+  const rejected: string[] = [];
+
+  for (const award of awards.slice(0, 2)) {
+    const scaled = Math.round(award.amount * rate * 100) / 100;
+    if (scaled <= 0) continue;
+    const target = award.kind === "ability" ? award.target.toLowerCase().trim() : award.kind === "skill" ? normalizeSkillLabel(award.target) ?? "" : award.target.trim().slice(0, 120);
+    if (!target) continue;
+    if (award.kind === "ability" && !ABILITIES.includes(target as AbilityId)) {
+      rejected.push(`${award.target} is not an ability`);
+      continue;
+    }
+    const key = `${award.kind}:${target}`;
+    const existing = next.progress.find((entry) => `${entry.kind}:${entry.target}` === key);
+    const amount = (existing?.amount ?? 0) + scaled;
+    if (amount < 1) {
+      if (existing) {
+        existing.amount = Math.min(0.99, amount);
+        existing.updatedAt = now;
+      } else {
+        next.progress.push({ kind: award.kind, target, amount: Math.min(0.99, amount), updatedAt: now });
+      }
+      continue;
+    }
+    next.progress = next.progress.filter((entry) => `${entry.kind}:${entry.target}` !== key);
+
+    if (award.kind === "ability") {
+      const ability = target as AbilityId;
+      if (next.abilityScores[ability] >= budget.maxScore) {
+        rejected.push(`${ABILITY_LABELS[ability]} is already at the ceiling for this difficulty`);
+        continue;
+      }
+      const before = String(next.abilityScores[ability]);
+      next.abilityScores[ability] += 1;
+      completed.push({ id: crypto.randomUUID(), turnNumber, chapterIndex, kind: "ability", target, before, after: String(next.abilityScores[ability]), rationale: award.rationale, createdAt: now });
+    } else if (award.kind === "skill") {
+      if (next.skills.some((skill) => normalizeSkillLabel(skill.label) === target)) continue;
+      if (next.skills.length >= budget.maxSkills) {
+        rejected.push("skill ceiling reached for this difficulty");
+        continue;
+      }
+      next.skills.push({ label: target, ability: award.ability ?? "wis" });
+      completed.push({ id: crypto.randomUUID(), turnNumber, chapterIndex, kind: "skill", target, before: "untrained", after: "proficient", rationale: award.rationale, createdAt: now });
+    } else if (award.kind === "trait") {
+      if (next.traits.includes(target)) continue;
+      if (next.traits.length >= budget.maxTraits) {
+        rejected.push("trait ceiling reached for this difficulty");
+        continue;
+      }
+      next.traits.push(target);
+      completed.push({ id: crypto.randomUUID(), turnNumber, chapterIndex, kind: "trait", target, before: "—", after: target, rationale: award.rationale, createdAt: now });
+    } else {
+      if (next.proficiencyBonus >= budget.maxProficiencyBonus) {
+        rejected.push("proficiency bonus ceiling reached for this difficulty");
+        continue;
+      }
+      const before = `+${next.proficiencyBonus}`;
+      next.proficiencyBonus += 1;
+      completed.push({ id: crypto.randomUUID(), turnNumber, chapterIndex, kind: "proficiency-bonus", target, before, after: `+${next.proficiencyBonus}`, rationale: award.rationale, createdAt: now });
+    }
+  }
+  next.growthLog.push(...completed);
+  return { mechanics: next, completed, rejected };
 }
 
 export function difficultyUsesDice(difficulty: GameDifficulty): boolean {

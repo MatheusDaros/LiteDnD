@@ -333,7 +333,7 @@ export async function deriveCharacterSheet(request: ModelRequest & {
     },
   }, "MEDIUM");
   if (!object(result)) throw new Error("Google AI returned an invalid character sheet.");
-  const { mechanics, adjustments } = normalizePlayerMechanics(result, request.difficulty);
+  const { mechanics, adjustments } = normalizePlayerMechanics(result, request.difficulty, request.currentSheet ? "progressed" : "starting");
   const rawInventory = Array.isArray(result.startingInventory) ? result.startingInventory : [];
   const seen = new Set<string>();
   const startingInventory: StartingItem[] = [];
@@ -465,6 +465,7 @@ export interface ChapterGrowthAward {
   target: string;
   rationale: string;
   amount: number;
+  ability?: AbilityId;
 }
 
 export async function assessChapterGrowth(request: SessionRequest & { chapterText: string }): Promise<ChapterGrowthAward[]> {
@@ -482,6 +483,7 @@ export async function assessChapterGrowth(request: SessionRequest & { chapterTex
             target: stringSchema,
             rationale: stringSchema,
             amount: { type: "number" },
+            ability: abilitySchema,
           },
         },
       },
@@ -492,7 +494,8 @@ export async function assessChapterGrowth(request: SessionRequest & { chapterTex
     if (!object(award) || !nonblank(award.target) || !nonblank(award.rationale)) return [];
     if (!["ability", "skill", "trait", "proficiency-bonus"].includes(String(award.kind))) return [];
     const amount = typeof award.amount === "number" && Number.isFinite(award.amount) ? Math.max(0.05, Math.min(0.5, award.amount)) : 0.2;
-    return [{ kind: award.kind as ChapterGrowthAward["kind"], target: award.target.trim(), rationale: award.rationale.trim(), amount }];
+    const ability = typeof award.ability === "string" && ABILITIES.includes(award.ability as AbilityId) ? award.ability as AbilityId : undefined;
+    return [{ kind: award.kind as ChapterGrowthAward["kind"], target: award.target.trim(), rationale: award.rationale.trim(), amount, ...(ability ? { ability } : {}) }];
   }).slice(0, 2);
 }
 

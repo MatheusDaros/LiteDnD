@@ -116,7 +116,7 @@ it("answers GM questions separately and accepts only well-formed permanent tweak
   await expect(askGmChat(request)).rejects.toThrow("invalid GM chat response");
   expect(sdk.generateContentStream).not.toHaveBeenCalled();
   expect(buildNarrationContext({ ...session, narrationTweaks: ["Use shorter paragraphs."] }, "I wait.", false))
-    .toMatch(/^## PERMANENT NARRATION TWEAKS \(PLAYER DIRECTIVES\)\n\["Use shorter paragraphs\."\]/);
+    .toMatch(/^## PERMANENT NARRATION TWEAKS \(PLAYER DIRECTIVES — BINDING\)[\s\S]*?\["Use shorter paragraphs\."\]/);
   expect(buildNarrationContext(session, "I wait.", false)).not.toContain("PERMANENT NARRATION TWEAKS");
 });
 

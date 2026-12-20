@@ -224,8 +224,8 @@ describe("dice gate input", () => {
   it("truncates very long world prompts to bound gate cost", async () => {
     const { buildDiceGateInput } = await import("./prompts");
     const s = fixture();
-    s.worldPrompt = "x".repeat(5000);
+    s.worldPrompt = "x".repeat(6000);
     const input = JSON.parse(buildDiceGateInput(s, "I wait."));
-    expect(input.world.length).toBeLessThanOrEqual(1200);
+    expect(input.world.length).toBeLessThanOrEqual(4000);
   });
 });

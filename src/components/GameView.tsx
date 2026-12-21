@@ -26,6 +26,7 @@ import { DictationButton } from "./DictationButton";
 import { DriveBackupPanel } from "./DriveBackupPanel";
 import { DriveBackupSuggestion } from "./DriveBackupSuggestion";
 import { useNarrationSpeech, type NarrationPlayback } from "./useNarrationSpeech";
+import { useCoarsePointer } from "./useCoarsePointer";
 import { WorldMusicPanel } from "./WorldMusicPanel";
 import { EditTurnDialog, type TurnDraft } from "./EditTurnDialog";
 import { GmChatPanel } from "./GmChatPanel";
@@ -236,7 +237,7 @@ function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, spe
 
   const speechActive = speech?.status === "playing" || speech?.status === "paused";
   const speechLabel = speech?.status === "generating" ? "Cancel voice" : speech?.status === "playing" ? "Pause voice"
-    : speech?.status === "paused" ? "Resume voice" : speech?.status === "failed" ? "Retry voice" : "Listen";
+    : speech?.status === "paused" ? "Resume voice" : speech?.status === "failed" ? "Retry voice" : "Read aloud";
 
   const diceCard = message.diceCheck ? <div className="mb-3 flex max-w-2xl items-center gap-2.5 rounded-xl border border-stone-700/80 bg-stone-900/50 px-3 py-2 text-xs" aria-label="Dice check result">
     <Dices size={15} aria-hidden="true" className={message.diceCheck.outcome === "criticalSuccess" ? "text-emerald-300" : message.diceCheck.outcome === "criticalFailure" ? "text-red-400" : "text-amber-300"} />
@@ -289,7 +290,7 @@ function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, spe
       <div className="mt-3 flex max-w-2xl flex-wrap items-start gap-x-4 gap-y-2 text-xs text-stone-400">
         {painting ? <span role="status" className="subtle-button"><LoaderCircle className="motion-safe:animate-spin" size={14} /> Painting scene…</span>
           : !image && <button className="subtle-button" type="button" onClick={onPaint} disabled={locked}>
-            <ImagePlus size={14} aria-hidden="true" /> Paint
+            <ImagePlus size={14} aria-hidden="true" /> Paint scene
           </button>}
         {!speechActive && <button className="subtle-button text-amber-100!" type="button" onClick={onListen} aria-pressed={speech?.status === "playing"}>
           {speech?.status === "generating" ? <LoaderCircle className="motion-safe:animate-spin" size={14} aria-hidden="true" />
@@ -473,8 +474,11 @@ export default function GameView() {
     error: string;
   } | null>(null);
   const narrationSpeech = useNarrationSpeech();
+  const coarsePointer = useCoarsePointer();
   const setupOpen = useRef(false);
   const thread = useRef<HTMLDivElement>(null);
+  const composerInput = useRef<HTMLTextAreaElement>(null);
+  const topbarMenu = useRef<HTMLDetailsElement>(null);
   const atBottom = useRef(true);
 
   const session = campaigns.sessions.find(({ id }) => id === campaigns.activeId) ?? null;
@@ -507,6 +511,13 @@ export default function GameView() {
     const timeout = window.setTimeout(() => setDownload(null), 2400);
     return () => window.clearTimeout(timeout);
   }, [download]);
+
+  useEffect(() => {
+    const element = composerInput.current;
+    if (!element) return;
+    element.style.height = "auto";
+    element.style.height = `${Math.min(element.scrollHeight, 176)}px`;
+  }, [input, session?.id]);
 
   function showError(message: string) {
     setNotice(message);
@@ -1290,15 +1301,24 @@ export default function GameView() {
   }
 
   function inputKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+    if (event.key === "Enter" && !event.shiftKey && !coarsePointer && !event.nativeEvent.isComposing) {
       event.preventDefault();
       void send(input);
     }
   }
 
+  function closeTopbarMenu() {
+    if (topbarMenu.current) topbarMenu.current.open = false;
+  }
+
   const blocked = Boolean(operation || driveSyncing || session?.pendingCompression);
   const mutationLocked = Boolean(operation) || driveSyncing || campaigns.loading || campaigns.unavailable;
   const chapter = (session?.chapters.length ?? 0) + 1;
+  const hasActionDeck = Boolean(session && (
+    (!activeStream && !session.pendingCompression && Boolean(latestGm?.vectors?.length))
+    || session.activeDialogue
+    || (!session.activeDialogue && presentNpcs.length > 0 && session.turnCount > 0 && !session.pendingCompression)
+  ));
   const characterLinks = { match: matchCharacters, characters: session?.characterFacts ?? [], onCharacter: (characterId: string) => setJournal({ characterId }) };
 
   return (
@@ -1314,26 +1334,52 @@ export default function GameView() {
             </button>
             {session && <span className="chapter-badge max-[420px]:hidden">Chapter {chapter}</span>}
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            {session && <button type="button" className="button" onClick={() => void downloadSave()} disabled={download === "saving"}>
-              <Download size={15} aria-hidden="true" /> <span aria-live="polite">{download === "saved" ? "Saved" : download === "saving" ? "Saving…" : "Save"}</span>
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            {session && <button type="button" className="button max-lg:hidden! lg:inline-flex" title="Download a portable save file" onClick={() => void downloadSave()} disabled={download === "saving"}>
+              <Download size={15} aria-hidden="true" /> <span aria-live="polite">{download === "saved" ? "Exported" : download === "saving" ? "Exporting…" : "Export"}</span>
             </button>}
             {session && <>
-              <button type="button" className="button aria-pressed:border-amber-400/50! aria-pressed:text-amber-200!" aria-pressed={showMusic}
+              <button type="button" className="button max-lg:hidden! aria-pressed:border-amber-400/50! aria-pressed:text-amber-200! lg:inline-flex" aria-pressed={showMusic}
                 onClick={() => setShowMusic((open) => !open)}><Music size={14} aria-hidden="true" /> Music</button>
-              <button type="button" className="button aria-pressed:border-amber-400/50! aria-pressed:text-amber-200!" aria-pressed={gmMode}
+              <button type="button" className="button max-lg:hidden! aria-pressed:border-amber-400/50! aria-pressed:text-amber-200! lg:inline-flex" aria-pressed={gmMode}
+                title="Inspect hidden truth and edit the latest turn"
                 onClick={() => setGmModeId(gmMode ? null : session.id)}><Pencil size={14} aria-hidden="true" /> GM Mode</button>
-              <button type="button" className="button" onClick={() => setShowGmChat(true)}><Info size={14} aria-hidden="true" /> Game Info</button>
+              <button type="button" className="button max-lg:hidden! lg:inline-flex" onClick={() => setShowGmChat(true)}><Info size={14} aria-hidden="true" /> GM Tools</button>
             </>}
-            {session && <button type="button" className="button" onClick={() => setCompression(true)}
+            {session && <button type="button" className="button max-lg:hidden! lg:inline-flex" onClick={() => setCompression(true)}
               disabled={blocked || !session.activeMessages.length}>End Chapter</button>}
-            {(session || showSetup) && <button type="button" className="button" disabled={Boolean(operation)} onClick={() => changeSession(null)}>Main Menu</button>}
+            {(session || showSetup) && <button type="button" className="button max-lg:hidden! lg:inline-flex" disabled={Boolean(operation)} onClick={() => changeSession(null)}>Main Menu</button>}
             {session && <button type="button" className="button" onClick={() => setJournal({})} aria-label="Open story journal">
               <BookOpen size={16} /><span className="hidden sm:inline">Journal</span>
             </button>}
             <button type="button" className="button" onClick={() => setShowSettings(true)} aria-label="Settings">
               <Settings size={16} /><span className="hidden sm:inline">Settings</span>
             </button>
+            {(session || showSetup) && <details ref={topbarMenu} className="relative lg:hidden"
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) closeTopbarMenu();
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") closeTopbarMenu();
+              }}>
+              <summary aria-label="More game actions" className="button grid size-9 cursor-pointer list-none place-items-center px-0! [&::-webkit-details-marker]:hidden">
+                <MoreHorizontal size={17} aria-hidden="true" />
+              </summary>
+              <div className="absolute right-0 top-full z-40 mt-2 grid w-52 gap-1 rounded-xl border border-stone-700 bg-stone-950/98 p-1.5 shadow-xl shadow-black/40">
+                {session && <button type="button" className="button justify-start" disabled={download === "saving"} onClick={() => { closeTopbarMenu(); void downloadSave(); }}>
+                  <Download size={15} aria-hidden="true" /> {download === "saved" ? "Exported" : download === "saving" ? "Exporting…" : "Export save"}
+                </button>}
+                {session && <button type="button" className="button justify-start aria-pressed:border-amber-400/50! aria-pressed:text-amber-200!" aria-pressed={showMusic}
+                  onClick={() => { closeTopbarMenu(); setShowMusic((open) => !open); }}><Music size={14} aria-hidden="true" /> Music</button>}
+                {session && <button type="button" className="button justify-start aria-pressed:border-amber-400/50! aria-pressed:text-amber-200!" aria-pressed={gmMode}
+                  onClick={() => { closeTopbarMenu(); setGmModeId(gmMode ? null : session.id); }}><Pencil size={14} aria-hidden="true" /> GM Mode</button>}
+                {session && <button type="button" className="button justify-start" onClick={() => { closeTopbarMenu(); setShowGmChat(true); }}><Info size={14} aria-hidden="true" /> GM Tools</button>}
+                {session && <button type="button" className="button justify-start" disabled={blocked || !session.activeMessages.length}
+                  onClick={() => { closeTopbarMenu(); setCompression(true); }}>End Chapter</button>}
+                <button type="button" className="button justify-start" disabled={Boolean(operation)}
+                  onClick={() => { closeTopbarMenu(); changeSession(null); }}>Main Menu</button>
+              </div>
+            </details>}
           </div>
         </div>
       </header>
@@ -1363,6 +1409,7 @@ export default function GameView() {
             apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking, worldPrompt, characterProperties,
           })} />
           : <MainMenu sessions={campaigns.sessions} locked={Boolean(operation) || driveSyncing} onNew={newStory}
+              apiKeyNeeded={!settings.apiKey} onOpenSettings={() => setShowSettings(true)}
               cloudBackup={<DriveBackupSuggestion onOpenSettings={() => setShowSettings(true)} />}
               onResume={changeSession} onDelete={removeSession} onImport={restoreSave} onRename={renameCampaignById} />}
       </> : <>
@@ -1379,7 +1426,7 @@ export default function GameView() {
                   <Pencil size={14} aria-hidden="true" />
                 </button>
               </div>
-              {gmMode && <p className="mt-2 inline-flex rounded-full border border-amber-400/25 bg-amber-400/10 px-2 py-1 text-xs text-amber-200">GM Mode active</p>}
+              {gmMode && <p className="mt-2 inline-flex rounded-full border border-amber-400/25 bg-amber-400/10 px-2 py-1 text-xs text-amber-200">GM Mode: hidden knowledge and turn editing visible</p>}
             </div>
             {session.activeMessages.map((message) => message.role === "gm"
               ? message.dialogue
@@ -1418,18 +1465,16 @@ export default function GameView() {
 
         <footer className="composer">
           <div className="mx-auto max-w-3xl px-5 sm:px-9">
-            <div className="flex justify-center py-2">
-              <button type="button" className="button rounded-full!" aria-expanded={actionsOpen} aria-controls="action-drawer"
+            {hasActionDeck && <div className="flex justify-end py-1.5">
+              <button type="button" className="subtle-button rounded-full px-3 py-1.5" aria-expanded={actionsOpen} aria-controls="action-drawer"
                 onClick={() => setActionsOpen(!actionsOpen)}>
                 <ChevronDown className={actionsOpen ? "" : "rotate-180"} size={15} aria-hidden="true" />
-                {actionsOpen ? "Hide actions" : "Take action"}
-                {!actionsOpen && session.pendingCompression && <span className="text-xs text-amber-200">· Chapter decision</span>}
+                {actionsOpen ? "Hide suggestions" : "Show suggestions"}
               </button>
-            </div>
+            </div>}
             {notice && <p role="status" className="mb-3 text-sm text-rose-300">{notice}</p>}
             {pipelineWarnings["memory-recall"] && <p role="status" className="mb-3 text-sm text-amber-300">Memory recall degraded: this turn used only exact story references. Recall retries automatically next turn.</p>}
             {pipelineWarnings["turn-decisions"] && <p role="status" className="mb-3 text-sm text-amber-300">Scene and chapter checks degraded: conservative defaults were used for this turn. They retry automatically next turn.</p>}
-            <div id="action-drawer" className="max-h-[48dvh] overflow-y-auto pb-4" hidden={!actionsOpen}>
             {session.pendingCompression && <section className="compression-banner mb-3" aria-label="Chapter compression">
               <p className="text-sm"><strong>{session.pendingCompression.reason}</strong> — Compress Chapter {chapter} into permanent memory?</p>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -1439,6 +1484,30 @@ export default function GameView() {
                 <button type="button" className="button" disabled={mutationLocked} onClick={() => setCompression(false)}>Keep Playing</button>
               </div>
             </section>}
+            <form onSubmit={submit} className="mb-3 rounded-2xl border border-zinc-800 bg-zinc-900/90 transition focus-within:border-amber-500/50 focus-within:ring-2 focus-within:ring-amber-500/15">
+              <textarea ref={composerInput} className="block max-h-44 min-h-[4.15rem] w-full resize-none overflow-y-auto bg-transparent px-4 pb-1 pt-3.5 leading-relaxed placeholder:text-stone-400 focus-visible:outline-none! disabled:opacity-60" rows={2} aria-label="Your action" aria-describedby="composer-shortcuts" placeholder={session.activeDialogue ? "What do you say or do?" : "What do you do?"}
+                value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={inputKeyDown}
+                disabled={blocked || session.turnCount === 0 || Boolean(session.pendingDiceCheck)} />
+              <div className="flex items-center justify-between gap-3 pb-2 pl-4 pr-2">
+                <p id="composer-shortcuts" className="text-xs leading-snug text-stone-400">
+                  {coarsePointer ? "Enter adds a new line · Send submits" : "Enter to send · Shift+Enter for a new line"}
+                </p>
+                <div className="flex shrink-0 items-center gap-2">
+                  <DictationButton key={session.id} apiKey={settings.apiKey} model={settings.models.sttModel}
+                    vocabulary={[...new Set([session.playerProperties?.name, ...session.characterFacts.map(({ name }) => name)].filter((name): name is string => Boolean(name?.trim())))]}
+                    disabled={blocked || session.turnCount === 0}
+                    onText={(text) => {
+                      setInput((current) => current.trim() ? current.trimEnd() + " " + text : text);
+                      showError("");
+                    }}
+                    onError={showError} onMissingKey={() => setShowSettings(true)} onGenerationCost={generationCostReporter(session.id)} />
+                  <button type="submit" className="button button-primary min-h-10 shrink-0 rounded-xl!" disabled={blocked || session.turnCount === 0 || !input.trim() || Boolean(session.pendingDiceCheck)}>
+                    <ArrowUp size={16} aria-hidden="true" /> Send
+                  </button>
+                </div>
+              </div>
+            </form>
+            <div id="action-drawer" className="max-h-[42dvh] overflow-y-auto pb-4" hidden={!actionsOpen}>
             {!activeStream && !session.pendingCompression && Boolean(latestGm?.vectors?.length) && <section className="mb-3" aria-label="Possible vectors">
               <p className="mb-1.5 text-xs font-medium text-stone-400">Suggested actions</p>
               <div className="flex max-h-[6.75rem] flex-wrap gap-1.5 overflow-y-auto">
@@ -1481,30 +1550,6 @@ export default function GameView() {
                     </div>
                   </div>}
             </section>}
-            <form onSubmit={submit} className="rounded-2xl border border-zinc-800 bg-zinc-900/90 transition focus-within:border-amber-500/50 focus-within:ring-2 focus-within:ring-amber-500/15">
-              <textarea className="block w-full resize-none bg-transparent px-4 pb-1 pt-3.5 leading-relaxed placeholder:text-stone-400 focus-visible:outline-none! disabled:opacity-60" rows={2} aria-label="Your action" aria-describedby="composer-shortcuts" placeholder={session.activeDialogue ? "What do you say or do?" : "What do you do?"}
-                value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={inputKeyDown}
-                disabled={blocked || session.turnCount === 0 || Boolean(session.pendingDiceCheck)} />
-              <div className="flex items-center justify-between gap-3 pb-2 pl-4 pr-2">
-                <p id="composer-shortcuts" className="text-xs leading-snug text-stone-400">
-                  Enter to send <span className="hidden min-[420px]:inline" aria-hidden="true">· </span>
-                  <span className="block min-[420px]:inline">Shift+Enter for a new line</span>
-                </p>
-                <div className="flex shrink-0 items-center gap-2">
-                  <DictationButton key={session.id} apiKey={settings.apiKey} model={settings.models.sttModel}
-                    vocabulary={[...new Set([session.playerProperties?.name, ...session.characterFacts.map(({ name }) => name)].filter((name): name is string => Boolean(name?.trim())))]}
-                    disabled={blocked || session.turnCount === 0}
-                    onText={(text) => {
-                      setInput((current) => current.trim() ? current.trimEnd() + " " + text : text);
-                      showError("");
-                    }}
-                    onError={showError} onMissingKey={() => setShowSettings(true)} onGenerationCost={generationCostReporter(session.id)} />
-                  <button type="submit" className="button button-primary shrink-0 rounded-xl!" disabled={blocked || session.turnCount === 0 || !input.trim() || Boolean(session.pendingDiceCheck)}>
-                    <ArrowUp size={16} aria-hidden="true" /> Send
-                  </button>
-                </div>
-              </div>
-            </form>
             </div>
           </div>
         </footer>
@@ -1514,8 +1559,8 @@ export default function GameView() {
         generating={activeMusicStatus?.generating ?? {}} error={activeMusicStatus?.error} musicModel={settings.models.musicModel}
         onGenerate={() => void generateWorldThemes()} onMissingAsset={removeMissingMusicTheme}
         onClose={() => setShowMusic(false)} />}
-      {journal && <SideDrawer session={session} sessions={campaigns.sessions} focusCharacterId={journal.characterId} locked={mutationLocked || campaigns.unavailable}
-        onClose={() => setJournal(null)} onSelect={changeSession} onNew={newStory} onDelete={removeSession} onImport={restoreSave} savePortrait={savePortrait} />}
+      {journal && <SideDrawer session={session} focusCharacterId={journal.characterId} locked={mutationLocked || campaigns.unavailable} showHiddenTruth={gmMode}
+        onClose={() => setJournal(null)} savePortrait={savePortrait} />}
       {session && showGmChat && <GmChatPanel key={`${session.id}-gm-chat`} session={session} hasKey={Boolean(settings.apiKey)}
         onClose={() => setShowGmChat(false)} onAsk={sendGmQuestion} onRemoveTweaks={removeGameTweaks}
         onChangeDifficulty={(difficulty) => {

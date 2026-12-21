@@ -153,7 +153,7 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
   }
 
   return (
-    <section className="journal-card flex h-[32rem] flex-col overflow-hidden p-0 lg:h-[36rem]" aria-label={kind === "world" ? "World setup assistant" : "Character setup assistant"}>
+    <section className="journal-card flex h-[24rem] flex-col overflow-hidden p-0 lg:h-[28rem]" aria-label={kind === "world" ? "World setup assistant" : "Character setup assistant"}>
       <div className="border-b border-stone-700 px-4 py-3">
         <p className="eyebrow"><Sparkles size={13} aria-hidden="true" /> Setup assistant</p>
         <p className="mt-1 text-xs leading-relaxed text-stone-400">

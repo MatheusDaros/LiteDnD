@@ -5,9 +5,11 @@ import { useState } from "react";
 import { ABILITIES, abilityModifier, type CharacterSheetProposal } from "@/lib/dice";
 import type { GameDifficulty } from "@/lib/dice";
 
-export function SheetDisplay({ proposal, compact = false }: {
+export function SheetDisplay({ proposal, compact = false, inventoryTitle = "Starting inventory", emptyInventoryLabel = "Nothing but the clothes on their back." }: {
   proposal: Pick<CharacterSheetProposal, "mechanics" | "startingInventory">;
   compact?: boolean;
+  inventoryTitle?: string;
+  emptyInventoryLabel?: string;
 }) {
   const { mechanics, startingInventory } = proposal;
   return (
@@ -44,7 +46,7 @@ export function SheetDisplay({ proposal, compact = false }: {
         </div>
       </div>
       <div className="space-y-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500">Starting inventory</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500">{inventoryTitle}</h3>
         {startingInventory.length ? <ul className="space-y-1.5">
           {startingInventory.map((item) => (
             <li key={item.name} className="flex items-baseline justify-between gap-3 text-sm">
@@ -52,7 +54,7 @@ export function SheetDisplay({ proposal, compact = false }: {
               {item.description && !compact ? <span className="text-right text-xs text-stone-500">{item.description}</span> : null}
             </li>
           ))}
-        </ul> : <p className="text-sm text-stone-500">Nothing but the clothes on their back.</p>}
+        </ul> : <p className="text-sm text-stone-500">{emptyInventoryLabel}</p>}
       </div>
       {mechanics.powerSummary ? <p className="border-t border-stone-800 pt-3 text-sm italic leading-relaxed text-stone-400">{mechanics.powerSummary}</p> : null}
     </div>

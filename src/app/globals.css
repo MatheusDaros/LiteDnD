@@ -381,11 +381,36 @@ body {
   }
 }
 
-@media (max-height: 480px) {
-  .world-music-panel {
-    bottom: 0.75rem;
-    max-height: calc(100dvh - 1.5rem);
-    overflow-y: auto;
+.music-dialog {
+  overflow-y: auto;
+  width: min(22rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  margin: auto 0.75rem 0.75rem auto;
+  border: 1px solid #51463b;
+  border-radius: 0.9rem;
+  padding: 0.9rem;
+  background: #211d18f7;
+  color: var(--foreground);
+  box-shadow: 0 1.5rem 5rem #0009;
+  backdrop-filter: blur(10px);
+}
+
+.music-dialog::backdrop {
+  background: #0908078f;
+}
+
+@media (max-width: 639px) {
+  .music-dialog {
+    width: calc(100vw - 1.5rem);
+    margin: auto 0.75rem 0.75rem;
+  }
+
+  .button, .icon-button, .vector, .subtle-button {
+    min-height: 2.5rem;
+  }
+
+  .subtle-button {
+    padding: 0.35rem 0.45rem;
   }
 }
 

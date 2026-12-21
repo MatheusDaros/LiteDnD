@@ -61,6 +61,7 @@ export function DiceCheckDialog({ session, streaming, ui, busy, compact = false,
     pausedRef.current = paused;
   }, [paused]);
   const autoFired = useRef<string | undefined>(undefined);
+  const overlay = useRef<HTMLDivElement>(null);
   const plan = pending?.plan;
 
   useEffect(() => {
@@ -98,6 +99,10 @@ export function DiceCheckDialog({ session, streaming, ui, busy, compact = false,
     };
   }, [pending, busy, ui.diceConfirmMode, ui.diceConfirmSeconds, onConfirm]);
 
+  useEffect(() => {
+    if (!compact && pending?.status === "awaiting-confirmation") overlay.current?.focus({ preventScroll: true });
+  }, [compact, pending?.status, pending?.plan.id]);
+
   if (!pending || !plan) return null;
   // While the turn stream is active, progress and then the transcript carry the story — the modal must not cover them.
   // If streaming fails the pending check survives and the dialog returns in the interrupted state.
@@ -114,7 +119,13 @@ export function DiceCheckDialog({ session, streaming, ui, busy, compact = false,
     <div className={compact
       ? "mx-auto w-full max-w-xl"
       : "fixed inset-0 z-40 flex items-end justify-center bg-black/60 p-3 backdrop-blur-sm sm:items-center sm:p-6"}
-      role="dialog" aria-modal={compact ? undefined : true} aria-label="Dice check">
+      role="dialog" aria-modal={compact ? undefined : true} aria-label="Dice check" ref={overlay} tabIndex={compact ? undefined : -1}
+      onKeyDown={(event) => {
+        if (!compact && event.key === "Escape" && awaitingConfirmation) {
+          event.preventDefault();
+          onCancel();
+        }
+      }}>
       <div className="journal-card max-h-[85vh] w-full max-w-lg overflow-y-auto border-stone-600 shadow-2xl">
         {awaitingConfirmation ? <div className="space-y-4">
           <div className="flex items-start justify-between gap-3">

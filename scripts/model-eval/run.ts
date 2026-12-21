@@ -1,3 +1,6 @@
+/* Live model-matrix evaluation for memory recall, ledger extraction, and narration hallucination.
+   Usage: GEMINI_API_KEY=... npm run eval:models -- [pilot|selection|extraction|narration|summarize]
+   Useful options: --sizes small,medium,large --models gemini-helium:LOW --reps 1 --out eval-results/model-eval.jsonl */
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { applyLedgerPatch, parseCampaignLedgerPatch, type CampaignLedgerPatch } from "../../src/lib/ledger";

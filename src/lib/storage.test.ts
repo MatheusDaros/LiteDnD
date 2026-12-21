@@ -211,6 +211,29 @@ describe("browser storage", () => {
     expect(await loadSessions()).toEqual([restored]);
   });
 
+  it("re-scopes an imported pending dice check to the restored campaign", async () => {
+    const outcome = { publicSummary: "result", narrationDetails: "result detail" };
+    const pendingCampaign: GameSession = {
+      ...session,
+      pendingDiceCheck: {
+        status: "awaiting-confirmation",
+        plan: {
+          id: "check-1", campaignId: session.id, turnNumber: 1, playerInput: "I pick the lock.",
+          actionSummary: "pick the lock", canonicalIntent: "pick the lock", fingerprint: "pick|lockpicks|cellar door",
+          targetKey: "target:cellar door", checkType: "skill", ability: "dex", difficultyClass: 12,
+          situationalModifier: 0, advantage: "normal", visibility: "public", mixedPossible: false,
+          reason: "locked door", createdAt: session.createdAt,
+          outcomes: { criticalSuccess: outcome, success: outcome, mixed: outcome, failure: outcome, criticalFailure: outcome },
+        },
+      },
+    };
+
+    const restored = await importSessionBundle(await exportSessionBundle(pendingCampaign));
+
+    expect(restored.id).not.toBe(session.id);
+    expect(restored.pendingDiceCheck?.plan.campaignId).toBe(restored.id);
+  });
+
   it("round-trips valid generation costs and rejects malformed imported cost entries", async () => {
     const costed: GameSession = {
       ...session,

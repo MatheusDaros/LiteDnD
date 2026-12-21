@@ -1,7 +1,7 @@
 // Dialogue-mode eval: runs the real dialogue pipeline end-to-end against live models.
 // Verifies voice distinctness, knowledge gating, verbatim-promise extraction, and recall.
-// Usage: GEMINI_API_KEY=... npx tsx scripts/social-eval/dialogue-matrix.ts
-import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+// Usage: GEMINI_API_KEY=... npm run eval:dialogue
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { enterDialogue, exitDialogue, runDialogueExchange } from "../../src/components/turnPipeline";
 import { createEmptyCampaignLedger, type GameSession, type ModelConfig } from "../../src/lib/types";
 
@@ -118,9 +118,9 @@ async function main() {
   // dialogue state cleared
   results.push({ id: "state-cleaned", pass: !session.activeDialogue, detail: `activeDialogue=${Boolean(session.activeDialogue)}` });
 
-  mkdirSync("scripts/social-eval/results", { recursive: true });
+  mkdirSync("eval-results/social", { recursive: true });
   const row = { ts: new Date().toISOString(), matrix: "dialogue", results, responses };
-  const path = "scripts/social-eval/results/dialogue.jsonl";
+  const path = "eval-results/social/dialogue.jsonl";
   writeFileSync(path, "");
   appendFileSync(path, JSON.stringify(row) + "\n");
 

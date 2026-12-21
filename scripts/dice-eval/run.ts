@@ -1,15 +1,16 @@
 /* Live evaluation harness for the dice/difficulty engine.
-   Usage: GEMINI_API_KEY=... npx tsx scripts/dice-eval/run.ts [--matrix gate|plan|narration|sheet|all] */
+   Usage: GEMINI_API_KEY=... npm run eval:dice -- [--matrix gate|plan|narration|secret|sheet|all] */
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import type { GameSession } from "../../src/lib/types";
 import type { AbilityId, GameDifficulty, PlayerMechanics } from "../../src/lib/dice";
 import { checkSeed, normalizePlayerMechanics, rollDiceCheck, type DiceCheckPlan } from "../../src/lib/dice";
 import { buildDiceGateInput, DICE_GATE_INSTRUCTIONS, buildDicePlanningPrompt, buildNarrationContext, diceBindingBlock, WORLD_SIMULATION_SYSTEM_PROMPT, buildSheetDerivationPrompt } from "../../src/lib/prompts";
+import { characterSheetJsonSchema, diceCheckPlanJsonSchema } from "../../src/lib/geminiClient";
 import { decideManyWithMeter, generateJsonWithMeter, streamNarrationWithMeter } from "../model-eval/api";
 
 const apiKey = process.env.GEMINI_API_KEY ?? "";
 if (!apiKey) throw new Error("GEMINI_API_KEY required");
-const outDir = "scripts/dice-eval/results";
+const outDir = "eval-results/dice";
 mkdirSync(outDir, { recursive: true });
 
 function mechanics(difficulty: GameDifficulty): PlayerMechanics {
@@ -122,23 +123,7 @@ async function planEval() {
       const s = session(difficulty);
       const gate = { secret: scenario.expect.secret === true, savingThrow: scenario.expect.savingThrow === true, passive: false };
       const prompt = buildDicePlanningPrompt(s, scenario.input, gate);
-      const schema = {
-        type: "object",
-        required: ["actionSummary", "canonicalIntent", "fingerprint", "ability", "difficultyClass", "situationalModifier", "advantage", "mixedPossible", "reason", "outcomes"],
-        properties: {
-          actionSummary: { type: "string" }, canonicalIntent: { type: "string" }, fingerprint: { type: "string" },
-          ability: { type: "string", enum: ["str", "dex", "con", "int", "wis", "cha"] },
-          skill: { type: "string" }, difficultyClass: { type: "number" }, situationalModifier: { type: "number" },
-          advantage: { type: "string", enum: ["normal", "advantage", "disadvantage"] }, mixedPossible: { type: "boolean" }, reason: { type: "string" },
-          outcomes: {
-            type: "object",
-            required: ["criticalSuccess", "success", "mixed", "failure", "criticalFailure"],
-            properties: Object.fromEntries(["criticalSuccess", "success", "mixed", "failure", "criticalFailure"].map((t) => [t, {
-              type: "object", required: ["publicSummary", "narrationDetails"], properties: { publicSummary: { type: "string" }, narrationDetails: { type: "string" } },
-            }])),
-          },
-        },
-      };
+      const schema = diceCheckPlanJsonSchema;
       try {
         const variant = process.env.PLAN_VARIANT ?? "gemini-helium:MEDIUM";
         const [planModel, planThinking] = variant.split(":");
@@ -159,7 +144,10 @@ async function planEval() {
           latencyMs: Math.round(r.latencyMs), inputTokens: r.usage.inputTokens, costUsd: r.costUsd,
         });
         // fingerprint stability: same check seeded twice reproduces identical rolls
-        const fakePlan = { fingerprint: String(v.fingerprint), ability: v.ability as AbilityId, skill: typeof v.skill === "string" ? v.skill : undefined } as DiceCheckPlan;
+        const fakePlan = {
+          campaignId: s.id, targetKey: typeof v.targetKey === "string" && v.targetKey.trim() ? v.targetKey : "none",
+          fingerprint: String(v.fingerprint), ability: v.ability as AbilityId, skill: typeof v.skill === "string" ? v.skill : undefined,
+        } as DiceCheckPlan;
         const seed1 = checkSeed(fakePlan);
         const seed2 = checkSeed({ ...fakePlan });
         log({ matrix: "seed", difficulty, scenario: scenario.id, pass: seed1 === seed2, seed: seed1 });
@@ -267,19 +255,7 @@ async function sheetEval() {
       const prompt = buildSheetDerivationPrompt({
         worldPrompt: s.worldPrompt, characterPrompt: concept.text, properties: {}, difficulty, inventoryCount: 5,
       });
-      const schema = {
-        type: "object",
-        required: ["abilityScores", "skills", "traits", "proficiencyBonus", "powerSummary", "explanation", "startingInventory"],
-        properties: {
-          abilityScores: { type: "object", required: ["str", "dex", "con", "int", "wis", "cha"], properties: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((a) => [a, { type: "number" }])) },
-          skills: { type: "array", items: { type: "object", required: ["label", "ability"], properties: { label: { type: "string" }, ability: { type: "string", enum: ["str", "dex", "con", "int", "wis", "cha"] } } } },
-          traits: { type: "array", items: { type: "string" } },
-          proficiencyBonus: { type: "number" },
-          powerSummary: { type: "string" },
-          explanation: { type: "string" },
-          startingInventory: { type: "array", items: { type: "object", required: ["name", "quantity", "description"], properties: { name: { type: "string" }, quantity: { type: "number" }, description: { type: "string" } } } },
-        },
-      };
+      const schema = characterSheetJsonSchema;
       try {
         const variant = process.env.PLAN_VARIANT ?? "gemini-helium:MEDIUM";
         const [planModel, planThinking] = variant.split(":");
@@ -310,6 +286,7 @@ const seedVerify = () => {
   // seeding semantics: canonical check info — rewording the input must NOT change the roll
   const mech = mechanics("normal");
   const mkPlan = (fingerprint: string) => ({
+    campaignId: "campaign-eval", targetKey: "target:cellar door",
     fingerprint, ability: "dex", skill: "lockpicking", difficultyClass: 14, advantage: "normal",
   }) as DiceCheckPlan;
   const a = rollDiceCheck(mkPlan("pick lock|lockpicks|cellar door"), mech);

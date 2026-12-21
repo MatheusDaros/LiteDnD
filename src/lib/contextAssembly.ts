@@ -45,7 +45,7 @@ export function transcriptSlice(session: GameSession, count: number, capPerMessa
 export function playerInventorySlice(session: GameSession) {
   return session.ledger.inventory
     .filter((item) => item.holder.type === "player")
-    .map(({ name, quantity, state }) => ({ name, quantity, state }));
+    .map(({ id, name, quantity, state }) => ({ id, name, quantity, state }));
 }
 
 export function recentJournalTopicsSlice(session: GameSession, count = 4, cap = 160): string[] {

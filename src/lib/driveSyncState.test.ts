@@ -36,6 +36,18 @@ describe("drive sync state", () => {
     expect(loadDriveSyncState()).toBeNull();
   });
 
+  it("persists the explicit API key sync choice and rejects malformed values", () => {
+    const consent = { enabled: true, updatedAt: "2026-12-20T10:00:00.000Z" };
+    browserWith(JSON.stringify({ deviceId: "device-1", tombstones: {}, apiKeySyncConsent: consent }));
+    expect(loadDriveSyncState()?.apiKeySyncConsent).toEqual(consent);
+
+    browserWith(JSON.stringify({ deviceId: "device-1", tombstones: {}, apiKeySyncConsent: { enabled: "yes", updatedAt: consent.updatedAt } }));
+    expect(loadDriveSyncState()).toBeNull();
+
+    browserWith(JSON.stringify({ deviceId: "device-1", tombstones: {}, apiKeySyncConsent: { enabled: true, updatedAt: "not-a-date" } }));
+    expect(loadDriveSyncState()).toBeNull();
+  });
+
   it("creates a stable device ID only when no valid state exists", () => {
     const storage = browserWith(null);
     const first = ensureDriveSyncState();

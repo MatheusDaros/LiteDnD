@@ -88,11 +88,15 @@ export interface DiceOutcomeBrief {
 
 export interface DiceCheckPlan {
   id: string;
+  /** Campaign scope for the deterministic seed; stored in the plan because rolling does not receive the session. */
+  campaignId: string;
   turnNumber: number;
   playerInput: string;
   actionSummary: string;
   canonicalIntent: string;
   fingerprint: string;
+  /** Stable machine identity of the action target, preferably an established character/item/location id. */
+  targetKey: string;
   checkType: DiceCheckType;
   ability: AbilityId;
   skill?: string;
@@ -178,8 +182,23 @@ export function canonicalizeFingerprint(value: string): string {
     .slice(0, 160);
 }
 
-export function checkSeed(plan: Pick<DiceCheckPlan, "fingerprint" | "ability" | "skill">): number {
-  return hashFingerprint(`${canonicalizeFingerprint(plan.fingerprint)}|${plan.ability}|${plan.skill ?? ""}`);
+function seedScopeText(value: string | undefined): string {
+  return value?.toLowerCase().replace(/\s+/g, " ").trim().slice(0, 160) ?? "";
+}
+
+export function fingerprintTarget(fingerprint: string): string {
+  const parts = fingerprint.split("|").map((part) => part.trim()).filter(Boolean);
+  return parts.length > 2 ? parts.slice(2).join(" ") : "";
+}
+
+export function checkSeed(plan: Pick<DiceCheckPlan, "campaignId" | "targetKey" | "fingerprint" | "ability" | "skill">): number {
+  return hashFingerprint(JSON.stringify([
+    seedScopeText(plan.campaignId),
+    seedScopeText(plan.targetKey) || seedScopeText(fingerprintTarget(plan.fingerprint)),
+    canonicalizeFingerprint(plan.fingerprint),
+    plan.ability,
+    plan.skill ?? "",
+  ]));
 }
 
 export function hashFingerprint(fingerprint: string): number {
@@ -462,7 +481,8 @@ export function clampDifficultyClass(value: number, difficulty: GameDifficulty):
 export function validDiceCheckPlan(value: unknown): value is DiceCheckPlan {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
   const plan = value as Record<string, unknown>;
-  if (![plan.id, plan.playerInput, plan.actionSummary, plan.canonicalIntent, plan.fingerprint, plan.reason, plan.createdAt].every((entry) => typeof entry === "string")) return false;
+  if (![plan.id, plan.campaignId, plan.playerInput, plan.actionSummary, plan.canonicalIntent, plan.fingerprint, plan.targetKey, plan.reason, plan.createdAt].every((entry) => typeof entry === "string" && entry.trim())) return false;
+  if (String(plan.targetKey).length > 160) return false;
   if (!Number.isSafeInteger(plan.turnNumber) || !Number.isSafeInteger(plan.difficultyClass)) return false;
   if (plan.checkType !== "skill" && plan.checkType !== "saving-throw") return false;
   if (typeof plan.ability !== "string" || !ABILITIES.includes(plan.ability as AbilityId)) return false;

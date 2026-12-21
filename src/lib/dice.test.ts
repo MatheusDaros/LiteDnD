@@ -25,10 +25,10 @@ function outcomes() {
 
 function plan(partial: Partial<DiceCheckPlan> = {}): DiceCheckPlan {
   return {
-    id: "check", turnNumber: 3, playerInput: "I pick the lock", actionSummary: "pick the lock",
-    canonicalIntent: "pick the lock with hidden picks", fingerprint: "pick the lock|hidden picks|cell door",
+    id: "check", campaignId: "campaign-a", turnNumber: 3, playerInput: "I pick the lock", actionSummary: "pick the lock",
+    canonicalIntent: "pick the lock with hidden picks", fingerprint: "pick the lock|hidden picks|cell door", targetKey: "target:cell door",
     checkType: "skill", ability: "dex", skill: "lockpicking", difficultyClass: 14, situationalModifier: 0,
-    advantage: "normal", visibility: "public", mixedPossible: true, reason: "risky", outcomes: outcomes(), createdAt: "",
+    advantage: "normal", visibility: "public", mixedPossible: true, reason: "risky", outcomes: outcomes(), createdAt: new Date().toISOString(),
     ...partial,
   };
 }
@@ -77,6 +77,16 @@ describe("dice resolution", () => {
     const second = rollDiceCheck(plan(), mechanics());
     expect(second.keptRoll).toBe(first.keptRoll);
     expect(second.outcome).toBe(first.outcome);
+  });
+
+  it("campaign and target identity scope the deterministic seed", () => {
+    const base = rollDiceCheck(plan(), mechanics()).keptRoll;
+    const sameScope = rollDiceCheck(plan({ campaignId: "campaign-a", targetKey: "target:cell door" }), mechanics()).keptRoll;
+    const otherCampaign = rollDiceCheck(plan({ campaignId: "campaign-b" }), mechanics()).keptRoll;
+    const otherTarget = rollDiceCheck(plan({ targetKey: "target:inn cellar door" }), mechanics()).keptRoll;
+    expect(sameScope).toBe(base);
+    expect(otherCampaign).not.toBe(base);
+    expect(otherTarget).not.toBe(base);
   });
 
   it("different fingerprint produces independent rolls", () => {
@@ -153,6 +163,8 @@ describe("pending check validation", () => {
     expect(validPendingDiceCheck(pending)).toBe(true);
     expect(validPendingDiceCheck({ ...pending, status: "awaiting-narration" })).toBe(false);
     expect(validPendingDiceCheck({ plan: { ...plan(), skill: "Not Normalized!" }, status: "awaiting-confirmation" })).toBe(false);
+    expect(validPendingDiceCheck({ plan: { ...plan(), campaignId: "" }, status: "awaiting-confirmation" })).toBe(false);
+    expect(validPendingDiceCheck({ plan: { ...plan(), targetKey: "" }, status: "awaiting-confirmation" })).toBe(false);
   });
 });
 

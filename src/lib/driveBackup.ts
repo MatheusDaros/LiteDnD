@@ -29,6 +29,11 @@ export interface SyncedApiKey {
   updatedAt: string;
 }
 
+export interface ApiKeySyncConsent {
+  enabled: boolean;
+  updatedAt: string;
+}
+
 export interface DriveBackup {
   format: typeof backupFormat;
   version: typeof backupVersion;
@@ -38,6 +43,7 @@ export interface DriveBackup {
   sessions: SessionBackup[];
   tombstones: Record<string, string>;
   syncedApiKey?: SyncedApiKey;
+  apiKeySyncConsent?: ApiKeySyncConsent;
   keyVault?: Record<string, unknown>;
 }
 
@@ -59,6 +65,10 @@ function validSyncedApiKey(value: unknown): value is SyncedApiKey {
     (value.value === null || (text(value.value) && value.value.length <= 1024 && /^\S+$/u.test(value.value)));
 }
 
+function validApiKeySyncConsent(value: unknown): value is ApiKeySyncConsent {
+  return record(value) && typeof value.enabled === "boolean" && text(value.updatedAt) && validTimestamp(value.updatedAt);
+}
+
 function validSessionBackup(value: unknown): value is SessionBackup {
   return record(value) && validBundleSession(value.session) && assetMap(value.images) && assetMap(value.audio);
 }
@@ -76,6 +86,7 @@ export function validDriveBackup(value: unknown): value is DriveBackup {
     typeof value.revision === "number" && Number.isSafeInteger(value.revision) && value.revision >= 0 &&
     Object.values(value.tombstones).every(text) &&
     (value.syncedApiKey === undefined || validSyncedApiKey(value.syncedApiKey)) &&
+    (value.apiKeySyncConsent === undefined || validApiKeySyncConsent(value.apiKeySyncConsent)) &&
     (value.keyVault === undefined || record(value.keyVault));
 }
 
@@ -94,6 +105,7 @@ export function parseDriveBackupDetails(jsonText: string): { backup: DriveBackup
       sessions: value.sessions,
       tombstones: { ...value.tombstones },
       ...(value.syncedApiKey ? { syncedApiKey: { ...value.syncedApiKey } } : {}),
+      ...(value.apiKeySyncConsent ? { apiKeySyncConsent: { ...value.apiKeySyncConsent } } : {}),
       ...(record(value.keyVault) ? { keyVault: value.keyVault } : {}),
     },
     hasLegacyKeyVault,
@@ -118,6 +130,7 @@ export async function createLocalBackup(
   deviceId: string,
   tombstones: Record<string, string>,
   syncedApiKey?: SyncedApiKey,
+  apiKeySyncConsent?: ApiKeySyncConsent,
 ): Promise<DriveBackup> {
   return {
     format: backupFormat,
@@ -128,6 +141,7 @@ export async function createLocalBackup(
     sessions: await Promise.all(sessions.map(backupSession)),
     tombstones: { ...tombstones },
     ...(syncedApiKey ? { syncedApiKey } : {}),
+    ...(apiKeySyncConsent ? { apiKeySyncConsent } : {}),
   };
 }
 
@@ -155,11 +169,13 @@ export function sameDriveBackupContent(first: DriveBackup, second: DriveBackup):
     sessions: first.sessions,
     tombstones: first.tombstones,
     syncedApiKey: first.syncedApiKey,
+    apiKeySyncConsent: first.apiKeySyncConsent,
     keyVault: first.keyVault,
   })) === JSON.stringify(canonicalValue({
     sessions: second.sessions,
     tombstones: second.tombstones,
     syncedApiKey: second.syncedApiKey,
+    apiKeySyncConsent: second.apiKeySyncConsent,
     keyVault: second.keyVault,
   }));
 }
@@ -172,6 +188,15 @@ export function mergeSyncedApiKeys(first: SyncedApiKey | undefined, second: Sync
   if (first.value === null) return first;
   if (second.value === null) return second;
   return first.value >= second.value ? first : second;
+}
+
+export function mergeApiKeySyncConsents(first: ApiKeySyncConsent | undefined, second: ApiKeySyncConsent | undefined): ApiKeySyncConsent | undefined {
+  if (!first) return second;
+  if (!second) return first;
+  if (first.updatedAt !== second.updatedAt) return first.updatedAt > second.updatedAt ? first : second;
+  if (first.enabled === second.enabled) return first;
+  // Equal-time conflicting writes prefer the privacy-preserving choice.
+  return first.enabled ? second : first;
 }
 
 function legacyKeyVaultSecretUpdatedAt(value: Record<string, unknown> | undefined): string {
@@ -190,9 +215,19 @@ function mergeLegacyKeyVaults(
   return legacyKeyVaultSecretUpdatedAt(second) > legacyKeyVaultSecretUpdatedAt(first) ? second : first;
 }
 
+function enforceApiKeySyncConsent(backup: DriveBackup): DriveBackup {
+  if (backup.apiKeySyncConsent?.enabled || !backup.syncedApiKey) return backup;
+  const next = { ...backup };
+  delete next.syncedApiKey;
+  return next;
+}
+
 export function mergeRemoteDriveBackups(backups: readonly DriveBackup[]): DriveBackup | null {
   let merged: DriveBackup | null = null;
-  for (const backup of backups) merged = merged ? mergeDriveBackups(merged, backup) : backup;
+  for (const original of backups) {
+    const backup = enforceApiKeySyncConsent(original);
+    merged = merged ? mergeDriveBackups(merged, backup) : backup;
+  }
   return merged;
 }
 
@@ -205,7 +240,8 @@ export function mergeDriveBackups(local: DriveBackup, remote: DriveBackup | null
     if (!existing || entry.session.updatedAt > existing.session.updatedAt) merged.set(entry.session.id, entry);
   }
   const sessions = [...merged.values()].filter(({ session }) => !deleted(tombstones, session));
-  const syncedApiKey = mergeSyncedApiKeys(local.syncedApiKey, remote?.syncedApiKey);
+  const apiKeySyncConsent = mergeApiKeySyncConsents(local.apiKeySyncConsent, remote?.apiKeySyncConsent);
+  const syncedApiKey = apiKeySyncConsent?.enabled ? mergeSyncedApiKeys(local.syncedApiKey, remote?.syncedApiKey) : undefined;
   const keyVault = syncedApiKey ? undefined : mergeLegacyKeyVaults(local.keyVault, remote?.keyVault);
   return {
     format: backupFormat,
@@ -216,6 +252,7 @@ export function mergeDriveBackups(local: DriveBackup, remote: DriveBackup | null
     sessions,
     tombstones,
     ...(syncedApiKey ? { syncedApiKey } : {}),
+    ...(apiKeySyncConsent ? { apiKeySyncConsent } : {}),
     ...(keyVault ? { keyVault } : {}),
   };
 }

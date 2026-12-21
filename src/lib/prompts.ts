@@ -1,5 +1,13 @@
 import { stripDialogueMarkup } from "./dialogue";
-import { identityPayload, playerInventorySlice, sceneSlice } from "./contextAssembly";
+import {
+  characterSetupSlice,
+  identityPayload,
+  playerInventorySlice,
+  recentJournalTopicsSlice,
+  sceneSlice,
+  transcriptSlice,
+  worldSlice,
+} from "./contextAssembly";
 import { relationshipStanceLine } from "./relationships";
 import { activeJournalAccessibleTo, retrieveRelevantJournal } from "./ledgerRetrieval";
 import { createCharacterMatcher } from "./characterLinks";
@@ -340,9 +348,7 @@ export function buildDialogueContext(
 }
 
 export function buildDicePlanningContext(session: GameSession, playerInput: string): string {
-  const recent = session.activeMessages.slice(-3).map(({ role, turnNumber, rawText }) => ({
-    role, turnNumber, text: stripDialogueMarkup(rawText).slice(0, 900),
-  }));
+  const recent = transcriptSlice(session, 3, 900);
   const presentCharacters = session.characterFacts.filter((character) => character.isPlayer || character.presentInScene === true).map((character) => ({
     ...identityPayload(character, false),
     ...(character.isPlayer ? {} : { playerRelationship: relationshipStanceLine(session, character.id, character.name) }),
@@ -357,10 +363,10 @@ export function buildDicePlanningContext(session: GameSession, playerInput: stri
     ...(activeDialogueNames.length ? {
       activeConversation: `The player is currently in conversation with ${activeDialogueNames.join(" and ")} — pronouns and unnamed dialogue targets refer to them unless the input explicitly says otherwise.`,
     } : {}),
-    world: session.worldPrompt.slice(0, 1800),
-    characterSetup: session.characterPrompt.slice(0, 1400),
+    world: worldSlice(session, 1800),
+    characterSetup: characterSetupSlice(session),
     playerMechanics: session.playerMechanics,
-    currentScene: session.currentSceneLabel.slice(0, 900),
+    currentScene: sceneSlice(session),
     playerLocation: locationLabel(session, session.ledger.playerLocationId),
     playerInventory,
     presentCharacters,
@@ -502,14 +508,14 @@ export function buildDiceGateInput(session: GameSession, playerInput: string): s
   const recent = session.activeMessages.slice(-2).map(({ role, rawText }) => `${role}: ${stripDialogueMarkup(rawText).slice(0, 500)}`);
   return JSON.stringify({
     difficulty: session.difficulty,
-    world: session.worldPrompt.slice(0, 4000),
+    world: worldSlice(session),
     characterCapabilities: session.playerMechanics?.powerSummary ?? "",
     playerInput,
-    currentScene: session.currentSceneLabel.slice(0, 600),
+    currentScene: sceneSlice(session, 600),
     ...(session.activeDialogue ? { conversationContext: "The player is inside an ongoing rapid-fire conversation. Speech acts here are ordinary casual speech UNLESS they carry concrete stakes: a specific request or negotiation, a threat, a seduction or manipulation attempt, a deception that matters, or information the target might refuse to give. Compliments, apologies, greetings, reassurances, and promises of future behavior in themselves are conversational — false." } : {}),
     recentTranscript: recent,
     playerSkills: session.playerMechanics?.skills ?? [],
-    recentJournalTopics: session.ledger.journal.slice(-4).map((entry) => entry.text.slice(0, 160)),
+    recentJournalTopics: recentJournalTopicsSlice(session),
   });
 }
 

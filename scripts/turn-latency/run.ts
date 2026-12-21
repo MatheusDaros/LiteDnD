@@ -614,9 +614,11 @@ async function runPipeline() {
   const mechanicsModel = argValue("mechanics-model", "gemini-helium");
   const mechanicsThinking = argValue("mechanics-thinking", "MINIMAL") as EvalThinking;
   const layouts = argList("layouts", ["sequential", "parallel", "fused-parallel"]) as Layout[];
-  for (const layout of layouts) {
-    for (let rep = 0; rep < reps; rep += 1) {
-      const key = ["pipeline", benchmarkVersion, benchmarkSize, workload, layout, narrationModel, narrationThinking, mechanicsModel, mechanicsThinking, rep].join("|");
+  const seed = argNumber("seed", 42180);
+  const layoutOrder = seededShuffle(layouts, seed);
+  for (let rep = 0; rep < reps; rep += 1) {
+    for (const layout of layoutOrder.map((_, index) => layoutOrder[(index + rep) % layoutOrder.length])) {
+      const key = ["pipeline", benchmarkVersion, benchmarkSize, workload, layout, narrationModel, narrationThinking, mechanicsModel, mechanicsThinking, `s${seed}`, rep].join("|");
       if (done.has(key)) continue;
       const session = benchmarkSession(benchmarkSize);
       const turnNumber = session.turnCount + 1;

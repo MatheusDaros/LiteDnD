@@ -146,18 +146,21 @@ async function extractLedgerWithRetry(args: Parameters<typeof extractLedgerUpdat
   // net applied operations: a correction wins only when it preserves at least as much
   // valid content as the original — an under-complete or empty retry never discards valid work
   const netApplied = (patch: CampaignLedgerPatch) => patchOperationCount(complete(patch)) - probeRejections(patch).length;
+  // callers apply the returned patch verbatim, so the completion must be part of the
+  // return value — an id-only reference to an asset character validates fine once the
+  // name is filled in, but applying the raw patch drops the character entirely
   const first = await extractLedgerUpdate(args);
   const firstRejections = probeRejections(first);
-  if (!firstRejections.length) return first;
+  if (!firstRejections.length) return complete(first);
   let corrected: CampaignLedgerPatch;
   try {
     corrected = await extractLedgerUpdate({ ...args, correctionFeedback: describeRejections(firstRejections) });
   } catch {
-    return first;
+    return complete(first);
   }
   const firstNet = patchOperationCount(complete(first)) - firstRejections.length;
   const correctedNet = netApplied(corrected);
-  return correctedNet >= firstNet ? corrected : first;
+  return complete(correctedNet >= firstNet ? corrected : first);
 }
 
 export type TurnEditReplacement = Pick<ChatMessage, "prose" | "rawText"> & { gmTick?: string; vectors?: string[] };
@@ -469,16 +472,16 @@ export async function regenerateTurn({
     console.warn("Rejected invalid ledger operations", ledgerUpdate.rejected);
     onFactsError();
   }
-  // portraits survive regeneration: characters re-extracted under the same id keep the
-  // reference image they already had, so no portrait is dropped or wastefully regenerated
-  const preRegenerationFacts = session.characterFacts;
-  const finalFacts = withCurrentReferenceImages(ledgerUpdate?.characterFacts ?? rolledBackFacts, preRegenerationFacts);
   const finalLedger = ledgerUpdate?.ledger ?? memoryBefore.ledger;
 
   const next = update((current) => {
     const currentIndex = current.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
     const currentLatest = current.activeMessages[currentIndex];
     if (!currentLatest || currentLatest.id !== latest.id) return null;
+    // portraits survive regeneration: characters re-extracted under the same id keep their
+    // reference image. the carry-forward reads the CURRENT facts inside the atomic updater —
+    // a portrait that finished saving while extraction was in flight must not be clobbered
+    const finalFacts = withCurrentReferenceImages(ledgerUpdate?.characterFacts ?? rolledBackFacts, current.characterFacts);
     return {
       ...current,
       characterFacts: finalFacts,

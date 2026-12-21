@@ -151,6 +151,27 @@ function roundMs(value: number): number {
   return Math.round(value);
 }
 
+function seededShuffle<T>(items: T[], seed: number): T[] {
+  const copy = [...items];
+  let state = seed >>> 0;
+  const random = () => {
+    state = (state + 0x6D2B79F5) >>> 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let index = copy.length - 1; index > 0; index -= 1) {
+    const swap = Math.floor(random() * (index + 1));
+    [copy[index], copy[swap]] = [copy[swap], copy[index]];
+  }
+  return copy;
+}
+
+function shuffledJobs<T>(items: T[]): T[] {
+  return seededShuffle(items, argNumber("seed", 42180));
+}
+
 function size(): BenchmarkSize {
   const value = argValue("size", "medium");
   return value === "small" || value === "large" ? value : "medium";
@@ -441,7 +462,7 @@ async function runPlans() {
     { model: "gemini-helium", thinking: "MEDIUM" },
     { model: "gemini-4-neon", thinking: "LOW" },
   ]);
-  const jobs = configs.flatMap((config) => Array.from({ length: reps }, (_, rep) => ({ config, rep })));
+  const jobs = shuffledJobs(configs.flatMap((config) => Array.from({ length: reps }, (_, rep) => ({ config, rep }))));
   await mapLimit(jobs, argNumber("concurrency", 3), async ({ config, rep }) => {
     const key = ["plan", benchmarkVersion, benchmarkSize, workload, config.model, config.thinking, rep].join("|");
     if (done.has(key)) return;
@@ -507,7 +528,7 @@ async function runNarration() {
     { model: "gemini-4-neon", thinking: "LOW" },
     { model: "gemini-4-carbon", thinking: "LOW" },
   ]);
-  const jobs = scenarios.flatMap((scenario) => configs.flatMap((config) => Array.from({ length: reps }, (_, rep) => ({ scenario, config, rep }))));
+  const jobs = shuffledJobs(scenarios.flatMap((scenario) => configs.flatMap((config) => Array.from({ length: reps }, (_, rep) => ({ scenario, config, rep })))));
   await mapLimit(jobs, argNumber("concurrency", 4), async ({ scenario, config, rep }) => {
     const key = ["narration", benchmarkVersion, benchmarkSize, scenario.id, config.model, config.thinking, rep].join("|");
     if (done.has(key)) return;
@@ -560,7 +581,7 @@ async function runExtraction() {
     { model: "gemini-4-neon", thinking: "LOW" },
     { model: "gemini-4-carbon", thinking: "LOW" },
   ]);
-  const jobs = scenarios.flatMap((scenario) => configs.flatMap((config) => Array.from({ length: reps }, (_, rep) => ({ scenario, config, rep }))));
+  const jobs = shuffledJobs(scenarios.flatMap((scenario) => configs.flatMap((config) => Array.from({ length: reps }, (_, rep) => ({ scenario, config, rep })))));
   await mapLimit(jobs, argNumber("concurrency", 4), async ({ scenario, config, rep }) => {
     const key = ["extraction", benchmarkVersion, benchmarkSize, scenario.id, config.model, config.thinking, rep].join("|");
     if (done.has(key)) return;

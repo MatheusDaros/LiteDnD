@@ -221,6 +221,7 @@ async function rankMemories(session: GameSession, input: string, model = "gemini
     .map((entry) => ({ entry, probability: response.probabilities[entry.id] ?? 0 }))
     .filter(({ probability }) => probability >= 0.05)
     .sort((a, b) => b.probability - a.probability || b.entry.turnNumber - a.entry.turnNumber)
+    .slice(0, 12)
     .map(({ entry }) => entry);
   for (const entry of [...ranked, ...precise]) if (!merged.has(entry.id)) merged.set(entry.id, entry);
   return {

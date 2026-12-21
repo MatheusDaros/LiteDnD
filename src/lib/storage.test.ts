@@ -1,3 +1,4 @@
+import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   deleteAudioAssets,
@@ -17,6 +18,7 @@ import {
   saveAudioAsset,
   saveModelConfig,
   saveSceneImage,
+  saveSession,
   clearSessionDeleted,
   markSessionDeleted,
   retireSession,
@@ -45,6 +47,31 @@ const session: GameSession = {
   narrationTweaks: [],
 };
 
+function rawCampaignRecords(): Promise<GameSession[]> {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("litednd-campaigns", 1);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const finish = (records: GameSession[]) => {
+        db.close();
+        resolve(records);
+      };
+      if (!db.objectStoreNames.contains("campaigns")) {
+        finish([]);
+        return;
+      }
+      const transaction = db.transaction("campaigns", "readonly");
+      const request = transaction.objectStore("campaigns").getAll();
+      request.onsuccess = () => finish(request.result as GameSession[]);
+      transaction.onerror = () => {
+        db.close();
+        reject(transaction.error);
+      };
+    };
+  });
+}
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe("browser storage", () => {
@@ -59,7 +86,7 @@ describe("browser storage", () => {
         removeItem: (key: string) => items.delete(key),
       },
     });
-    vi.stubGlobal("indexedDB", undefined);
+    vi.stubGlobal("indexedDB", new IDBFactory());
   });
 
   it("does not create deletion state when an untouched empty key is saved", () => {
@@ -116,7 +143,7 @@ describe("browser storage", () => {
       ],
       musicThemes: [{ id: "theme", mood: "calm", assetId: "theme-audio", prompt: "Harbor theme", createdAt: session.createdAt }],
     };
-    saveSessions([campaign]);
+    await saveSessions([campaign]);
     const json = await exportSessionBundle(campaign);
     expect(json).not.toContain("fixture-not-a-real-key");
     const restored = await importSessionBundle(json);
@@ -139,7 +166,7 @@ describe("browser storage", () => {
     badTweaks.session.gmChat[1].appliedTweaks = ["Slow the pacing.", 2];
     await expect(importSessionBundle(JSON.stringify(badTweaks))).rejects.toThrow("Invalid LiteDnD save");
     expect(loadActiveSessionId()).toBe(restored.id);
-    expect(loadSessions().map(({ id }) => id)).toEqual([restored.id, campaign.id]);
+    expect((await loadSessions()).map(({ id }) => id).sort()).toEqual([restored.id, campaign.id].sort());
   });
 
 
@@ -181,7 +208,7 @@ describe("browser storage", () => {
     bad.session.activeMessages = [{ prose: "Missing fields." }];
     await expect(importSessionBundle(JSON.stringify(bad))).rejects.toThrow("Invalid LiteDnD save");
     expect(loadActiveSessionId()).toBe(restored.id);
-    expect(loadSessions()).toEqual([restored]);
+    expect(await loadSessions()).toEqual([restored]);
   });
 
   it("re-scopes an imported pending dice check to the restored campaign", async () => {
@@ -234,8 +261,8 @@ describe("browser storage", () => {
   it("fills an empty campaign ledger into legacy local and imported saves", async () => {
     const legacy = { ...session } as Partial<GameSession>;
     delete legacy.ledger;
-    saveSessions([legacy as GameSession]);
-    expect(loadSessions()[0].ledger).toEqual(createEmptyCampaignLedger());
+    await saveSessions([legacy as GameSession]);
+    expect((await loadSessions())[0].ledger).toEqual(createEmptyCampaignLedger());
 
     const bundle = JSON.parse(await exportSessionBundle(session));
     delete bundle.session.ledger;
@@ -254,69 +281,138 @@ describe("browser storage", () => {
     await expect(importSessionBundle(JSON.stringify(bundle))).rejects.toThrow("Invalid LiteDnD save");
   });
 
-  it("round-trips and replaces models and session snapshots", () => {
+  it("round-trips and replaces models and session snapshots", async () => {
     expect(loadModelConfig()).toEqual(DEFAULT_MODEL_CONFIG);
-    expect(loadSessions()).toEqual([]);
+    expect(await loadSessions()).toEqual([]);
 
     const models = { ...DEFAULT_MODEL_CONFIG, narrationModel: "alternate-model" };
     saveModelConfig(models);
-    saveSessions([session]);
+    await saveSessions([session]);
     expect(loadModelConfig()).toEqual(models);
-    expect(loadSessions()).toEqual([session]);
+    expect(await loadSessions()).toEqual([session]);
     expect(items.has("litednd:models")).toBe(true);
-    expect(items.has("litednd:sessions")).toBe(true);
+    expect(items.has("litednd:sessions")).toBe(false);
 
-    saveSessions([{ ...session, title: "New title" }]);
-    expect(loadSessions()).toEqual([{ ...session, title: "New title" }]);
+    await saveSessions([{ ...session, title: "New title" }]);
+    expect(await loadSessions()).toEqual([{ ...session, title: "New title" }]);
 
     saveModelConfig(null);
-    saveSessions([]);
+    await saveSessions([]);
     // merge semantics: saving an empty array is a no-op, never a wipe — deletion requires a tombstone
     expect(loadModelConfig()).toEqual(DEFAULT_MODEL_CONFIG);
-    expect(loadSessions()).toEqual([{ ...session, title: "New title" }]);
+    expect(await loadSessions()).toEqual([{ ...session, title: "New title" }]);
 
     markSessionDeleted(session.id);
-    saveSessions([]);
-    expect(loadSessions()).toEqual([]);
+    await saveSessions([]);
+    expect(await loadSessions()).toEqual([]);
   });
 
+  it("migrates the legacy localStorage array into keyed per-campaign records", async () => {
+    const other = { ...session, id: "session-2", title: "Second campaign", updatedAt: "2026-12-02T00:00:00Z" };
+    items.set("litednd:sessions", JSON.stringify([session, other]));
 
-  it("tombstone clamped past the session timestamp defeats future-dated records", () => {
+    expect((await loadSessions()).map(({ id }) => id).sort()).toEqual(["session-1", "session-2"]);
+    expect(items.has("litednd:sessions")).toBe(false);
+
+    let records = await rawCampaignRecords();
+    expect(records.map(({ id }) => id).sort()).toEqual(["session-1", "session-2"]);
+
+    await saveSession({ ...session, title: "Only the first campaign changed", updatedAt: "2026-12-03T00:00:00Z" });
+    records = await rawCampaignRecords();
+    expect(records).toHaveLength(2);
+    expect(records.find(({ id }) => id === "session-1")?.title).toBe("Only the first campaign changed");
+    expect(records.find(({ id }) => id === "session-2")?.title).toBe("Second campaign");
+  });
+
+  it("does not let a stale tombstoned copy delete a newer campaign record", async () => {
+    const newer = { ...session, title: "Newer copy", updatedAt: "2026-12-20T00:00:00Z" };
+    await saveSession(newer);
+    markSessionDeleted(session.id, Date.parse("2026-12-15T00:00:00Z"));
+
+    await saveSession({ ...session, updatedAt: "2026-12-10T00:00:00Z" });
+
+    expect(await loadSessions()).toEqual([newer]);
+  });
+
+  it("does not overwrite a newer IndexedDB campaign while migrating a stale legacy array", async () => {
+    const newer = { ...session, title: "Newer IndexedDB copy", updatedAt: "2026-12-20T00:00:00Z" };
+    await saveSession(newer);
+    items.set("litednd:sessions", JSON.stringify([{ ...session, title: "Stale legacy copy", updatedAt: "2026-12-10T00:00:00Z" }]));
+
+    expect(await loadSessions()).toEqual([newer]);
+    expect(items.has("litednd:sessions")).toBe(false);
+  });
+
+  it("migrates a legacy save written while migration is in progress", async () => {
+    const migratedDuringWrite = { ...session, title: "Written during migration", updatedAt: "2026-12-20T00:00:00Z" };
+    items.set("litednd:sessions", JSON.stringify([{ ...session, title: "Original legacy copy", updatedAt: "2026-12-10T00:00:00Z" }]));
+
+    const loading = loadSessions();
+    await Promise.resolve();
+    items.set("litednd:sessions", JSON.stringify([migratedDuringWrite]));
+
+    expect(await loading).toEqual([migratedDuringWrite]);
+    expect(items.has("litednd:sessions")).toBe(false);
+    expect(await rawCampaignRecords()).toEqual([migratedDuringWrite]);
+  });
+
+  it("keeps a record updated after the deletion timestamp when enforcing tombstones", async () => {
+    const newer = { ...session, title: "Updated after deletion", updatedAt: "2026-12-20T00:00:00Z" };
+    await saveSession(newer);
+    markSessionDeleted(session.id, Date.parse("2026-12-15T00:00:00Z"));
+
+    await saveSessions([]);
+
+    expect(await loadSessions()).toEqual([newer]);
+  });
+
+  it("does not sweep a restored record newer than its tombstone", async () => {
+    await saveSession({ ...session, title: "Older copy", updatedAt: "2026-12-10T00:00:00Z" });
+    markSessionDeleted(session.id, Date.parse("2026-12-15T00:00:00Z"));
+    const restored = { ...session, title: "Restored copy", updatedAt: "2026-12-20T00:00:00Z" };
+
+    await saveSessions([restored]);
+
+    expect(await loadSessions()).toEqual([restored]);
+    expect(await rawCampaignRecords()).toEqual([restored]);
+  });
+
+  it("tombstone clamped past the session timestamp defeats future-dated records", async () => {
     const futureDated = { ...session, updatedAt: new Date(Date.now() + 60_000).toISOString() };
-    saveSessions([futureDated]);
+    await saveSessions([futureDated]);
     // mirror what removeSession does: clamp the tombstone beyond the record's own timestamp
     retireSession(futureDated.id, futureDated.updatedAt);
-    saveSessions([]);
-    expect(loadSessions()).toEqual([]);
+    await saveSessions([]);
+    expect(await loadSessions()).toEqual([]);
   });
 
-  it("a campaign updated after its deletion time survives the merge", () => {
+  it("a campaign updated after its deletion time survives the merge", async () => {
     // cloud deletion at t1; a device updates the campaign afterwards (t2) — the update wins
-    saveSessions([session]);
+    await saveSessions([session]);
     markSessionDeleted(session.id, Date.parse("2025-12-01T00:00:00Z"));
     window.localStorage.setItem("litednd:sessions", JSON.stringify([session]));
-    saveSessions([{ ...session, updatedAt: "2026-12-20T00:00:00Z" }]);
-    expect(loadSessions().map(({ id }) => id)).toEqual(["session-1"]);
+    await saveSessions([{ ...session, updatedAt: "2026-12-20T00:00:00Z" }]);
+    expect((await loadSessions()).map(({ id }) => id)).toEqual(["session-1"]);
   });
 
-  it("clearSessionDeleted allows re-importing a deleted campaign", () => {
-    saveSessions([session]);
+  it("clearSessionDeleted allows re-importing a deleted campaign", async () => {
+    await saveSessions([session]);
     markSessionDeleted(session.id);
-    saveSessions([]);
-    expect(loadSessions()).toEqual([]);
+    await saveSessions([]);
+    expect(await loadSessions()).toEqual([]);
     clearSessionDeleted(session.id);
-    saveSessions([session]);
-    expect(loadSessions()).toEqual([session]);
+    await saveSessions([session]);
+    expect(await loadSessions()).toEqual([session]);
   });
 
-  it("merge-on-write preserves sessions written by another tab", () => {
-    saveSessions([session]);
-    // simulate a foreign tab writing a second campaign directly to storage
+  it("merge-on-write preserves sessions written by another tab", async () => {
+    await saveSessions([session]);
+    // simulate a foreign tab writing a second campaign directly to IndexedDB
     const foreign = { ...session, id: "foreign", title: "Foreign", updatedAt: "2026-12-02T00:00:00Z" };
-    window.localStorage.setItem("litednd:sessions", JSON.stringify([session, foreign]));
+    await saveSession(foreign);
     // this tab saves its stale array (only knows session-1) — the foreign campaign must survive
-    saveSessions([session]);
-    expect(loadSessions().map(({ id }) => id).sort()).toEqual(["foreign", "session-1"]);
+    await saveSessions([session]);
+    expect((await loadSessions()).map(({ id }) => id).sort()).toEqual(["foreign", "session-1"]);
   });
 
   it("round-trips interface settings, clamps text size, and defaults legacy generation toggles", () => {
@@ -334,15 +430,15 @@ describe("browser storage", () => {
     expect(() => loadUiConfig()).toThrow("Invalid saved interface configuration");
   });
 
-  it("distinguishes corrupt or inaccessible storage from an empty session list", () => {
+  it("distinguishes corrupt or inaccessible storage from an empty session list", async () => {
     items.set("litednd:sessions", "[");
-    expect(() => loadSessions()).toThrow();
+    await expect(loadSessions()).rejects.toThrow();
     items.set("litednd:sessions", "{}");
-    expect(() => loadSessions()).toThrow("Invalid saved sessions");
+    await expect(loadSessions()).rejects.toThrow("Invalid saved sessions");
     vi.stubGlobal("window", {
       get localStorage() { throw new Error("Storage denied"); },
     });
-    expect(() => saveSessions([session])).toThrow("Storage denied");
+    await expect(saveSessions([session])).rejects.toThrow("Storage denied");
   });
 
   it("upgrades saved Hydrogen model IDs to Helium without touching custom IDs", () => {
@@ -418,6 +514,37 @@ describe("browser storage", () => {
     await deleteSceneImages(["other"]);
   });
 
+  it("waits for a pending campaign write before pruning images", async () => {
+    await saveSceneImage("old-scene", "data:image/png;base64,AA==");
+
+    const write = saveSession(session);
+    await deleteSceneImages(["old-scene"]);
+
+    await write;
+    expect(await loadSceneImage("old-scene")).toBeNull();
+  });
+
+  it("keeps images when the campaign write they depend on fails", async () => {
+    await saveSceneImage("old-scene", "data:image/png;base64,AA==");
+    const indexedDbBacking = indexedDB;
+    vi.stubGlobal("indexedDB", {
+      open(name: string, version?: number) {
+        if (name !== "litednd-campaigns") return indexedDbBacking.open(name, version);
+        const request = {
+          error: new Error("campaign storage denied"),
+          onerror: undefined as undefined | (() => void),
+        };
+        queueMicrotask(() => request.onerror?.());
+        return request;
+      },
+    });
+
+    const write = saveSession(session);
+    await expect(deleteSceneImages(["old-scene"])).rejects.toThrow("Campaign changes could not be saved");
+    await expect(write).rejects.toThrow("campaign storage denied");
+    expect(await loadSceneImage("old-scene")).toBe("data:image/png;base64,AA==");
+  });
+
   it("rejects duplicate inventory or character IDs in imported ledgers", async () => {
     const bundle = JSON.parse(await exportSessionBundle(session));
     bundle.session.characterFacts = [session.characterFacts[0], session.characterFacts[0]];
@@ -451,7 +578,7 @@ it("does not access browser storage or retain images on the server", async () =>
   saveApiKey("fixture-not-a-real-key");
   saveModelConfig({ ...DEFAULT_MODEL_CONFIG, narrationModel: "alternate-model" });
   saveUiConfig({ ...DEFAULT_UI_CONFIG, storyFontScale: 90 });
-  saveSessions([session]);
+  await saveSessions([session]);
   saveActiveSessionId(session.id);
   await saveSceneImage("scene", "data:image/png;base64,AA==");
   await deleteSceneImages(["scene"]);
@@ -459,7 +586,7 @@ it("does not access browser storage or retain images on the server", async () =>
   expect(loadApiKey()).toBeNull();
   expect(loadModelConfig()).toEqual(DEFAULT_MODEL_CONFIG);
   expect(loadUiConfig()).toEqual(DEFAULT_UI_CONFIG);
-  expect(loadSessions()).toEqual([]);
+  expect(await loadSessions()).toEqual([]);
   expect(loadActiveSessionId()).toBeNull();
   expect(await loadSceneImage("scene")).toBeNull();
   expect(open).not.toHaveBeenCalled();

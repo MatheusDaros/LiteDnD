@@ -24,6 +24,7 @@ const keys = {
   sessions: "litednd:sessions",
   deletedSessions: "litednd:deleted-sessions",
   activeSessionId: "litednd:activeSessionId",
+  campaignSync: "litednd:campaign-sync",
 };
 
 function read(key: string): string | null {
@@ -151,14 +152,6 @@ export function saveUiConfig(config: UiConfig | null): void {
   }));
 }
 
-export function loadSessions(): GameSession[] {
-  const raw = read(keys.sessions);
-  if (raw === null) return [];
-  const value: unknown = JSON.parse(raw);
-  if (!Array.isArray(value)) throw new Error("Invalid saved sessions");
-  return (value as GameSession[]).map(withGmTools);
-}
-
 function readTombstones(): Record<string, number> {
   try {
     const raw = read(keys.deletedSessions);
@@ -186,39 +179,265 @@ export function clearSessionDeleted(id: string): void {
   write(keys.deletedSessions, JSON.stringify(tombstones));
 }
 
-// Cross-tab safety: another open tab may hold a stale copy of the sessions array. Merging per
-// session id (newer updatedAt wins, tombstoned deletions drop) instead of blindly overwriting
-// prevents a stale tab from erasing campaigns created or progressed elsewhere.
-function mergeSessionsForWrite(incoming: GameSession[]): GameSession[] {
-  let stored: GameSession[] = [];
-  try {
-    const raw = read(keys.sessions);
-    if (raw !== null) {
-      const parsed: unknown = JSON.parse(raw);
-      if (Array.isArray(parsed)) stored = parsed as GameSession[];
-    }
-  } catch {
-    stored = [];
-  }
-  const tombstones = readTombstones();
-  const byId = new Map<string, GameSession>();
-  for (const session of stored) {
-    if (session && typeof session.id === "string") byId.set(session.id, session);
-  }
-  for (const session of incoming) {
-    const existing = byId.get(session.id);
-    if (!existing || Date.parse(session.updatedAt) >= Date.parse(existing.updatedAt ?? "")) {
-      byId.set(session.id, session);
-    }
-  }
-  return [...byId.values()].filter((session) => {
-    const deletedAt = tombstones[session.id];
-    return typeof deletedAt !== "number" || deletedAt < Date.parse(session.updatedAt ?? "");
+const campaignDatabase = "litednd-campaigns";
+const campaignObjectStore = "campaigns";
+const campaignChannelName = "litednd:campaigns";
+const browserTabId = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+  ? crypto.randomUUID()
+  : `${Date.now()}-${Math.random()}`;
+
+let campaignMigration: Promise<void> | null = null;
+let campaignWriteQueue: Promise<void> = Promise.resolve();
+const activeCampaignWrites = new Set<Promise<void>>();
+let campaignBroadcastChannel: BroadcastChannel | null | undefined;
+let campaignNotificationSequence = 0;
+
+function openCampaignDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(campaignDatabase, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(campaignObjectStore)) db.createObjectStore(campaignObjectStore, { keyPath: "id" });
+    };
+    request.onerror = () => reject(request.error ?? new Error("Campaign IndexedDB could not be opened"));
+    request.onsuccess = () => resolve(request.result);
   });
 }
 
-export function saveSessions(sessions: GameSession[]): void {
-  write(keys.sessions, JSON.stringify(mergeSessionsForWrite(sessions)));
+async function campaignTransaction(mode: IDBTransactionMode, operate: (store: IDBObjectStore) => void): Promise<void> {
+  const db = await openCampaignDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(campaignObjectStore, mode);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error ?? new Error("Campaign IndexedDB transaction failed"));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Campaign IndexedDB transaction aborted"));
+      try {
+        operate(transaction.objectStore(campaignObjectStore));
+      } catch (error) {
+        try {
+          transaction.abort();
+        } catch {
+          // already finished
+        }
+        reject(error);
+      }
+    });
+  } finally {
+    db.close();
+  }
+}
+
+function campaignTimestamp(session: GameSession): number {
+  const time = Date.parse(session.updatedAt ?? "");
+  return Number.isFinite(time) ? time : 0;
+}
+
+function tombstoneDrops(session: GameSession, tombstones: Record<string, number>): boolean {
+  const deletedAt = tombstones[session.id];
+  return typeof deletedAt === "number" && deletedAt >= campaignTimestamp(session);
+}
+
+function mergeCampaignRecord(store: IDBObjectStore, incoming: GameSession, existing: GameSession | undefined, tombstones: Record<string, number>): void {
+  const existingIsNewer = existing !== undefined && campaignTimestamp(existing) > campaignTimestamp(incoming);
+  const winner = existingIsNewer ? existing : incoming;
+  if (tombstoneDrops(winner, tombstones)) {
+    if (existing) store.delete(incoming.id);
+    return;
+  }
+  if (!existingIsNewer) store.put(incoming);
+}
+
+async function migrateLegacySessions(initialRaw: string): Promise<void> {
+  let raw = initialRaw;
+  for (;;) {
+    const value: unknown = JSON.parse(raw);
+    if (!Array.isArray(value)) throw new Error("Invalid saved sessions");
+    const legacySessions = value as GameSession[];
+    const tombstones = readTombstones();
+    await campaignTransaction("readwrite", (store) => {
+      for (const session of legacySessions) {
+        if (!session || typeof session.id !== "string" || !session.id) continue;
+        const request = store.get(session.id);
+        request.onsuccess = () => {
+          mergeCampaignRecord(store, session, request.result as GameSession | undefined, tombstones);
+        };
+      }
+    });
+
+    // An older tab can keep writing the legacy array while IndexedDB work is in flight.
+    // Only remove the key when it is byte-for-byte the snapshot just migrated.
+    const current = read(keys.sessions);
+    if (current === raw) {
+      write(keys.sessions, null);
+      return;
+    }
+    if (current === null) return;
+    raw = current;
+  }
+}
+
+function ensureCampaignMigration(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  if (typeof indexedDB === "undefined") return Promise.reject(new Error("IndexedDB is required to store campaigns"));
+  if (!campaignMigration) {
+    const initialRaw = read(keys.sessions);
+    if (initialRaw === null) return Promise.resolve();
+    const migrating = migrateLegacySessions(initialRaw);
+    campaignMigration = migrating;
+    void migrating.then(
+      () => {
+        if (campaignMigration === migrating) campaignMigration = null;
+      },
+      () => {
+        if (campaignMigration === migrating) campaignMigration = null;
+      },
+    );
+  }
+  return campaignMigration;
+}
+
+async function writeCampaignRecords(sessions: readonly GameSession[], enforceTombstones = false): Promise<void> {
+  await ensureCampaignMigration();
+  const tombstones = readTombstones();
+  await campaignTransaction("readwrite", (store) => {
+    const validSessions = sessions.filter((session) => session && typeof session.id === "string" && session.id);
+    const sweepTombstones = () => {
+      if (!enforceTombstones || Object.keys(tombstones).length === 0) return;
+      const cursorRequest = store.openCursor();
+      cursorRequest.onsuccess = () => {
+        const cursor = cursorRequest.result;
+        if (!cursor) return;
+        const existing = cursor.value as GameSession;
+        if (existing && typeof existing.id === "string" && tombstoneDrops(existing, tombstones)) cursor.delete();
+        cursor.continue();
+      };
+    };
+
+    // Open the sweep only after every merge has queued its replacement. Keeping both in one
+    // transaction preserves rollback atomicity while preventing the cursor from reading stale rows.
+    let pendingMerges = validSessions.length;
+    if (!pendingMerges) {
+      sweepTombstones();
+      return;
+    }
+    for (const session of validSessions) {
+      const request = store.get(session.id);
+      request.onsuccess = () => {
+        mergeCampaignRecord(store, session, request.result as GameSession | undefined, tombstones);
+        pendingMerges -= 1;
+        if (pendingMerges === 0) sweepTombstones();
+      };
+    }
+  });
+}
+
+function campaignBroadcast(): BroadcastChannel | null {
+  if (typeof BroadcastChannel === "undefined") return null;
+  if (campaignBroadcastChannel === undefined) {
+    try {
+      campaignBroadcastChannel = new BroadcastChannel(campaignChannelName);
+    } catch {
+      campaignBroadcastChannel = null;
+    }
+  }
+  return campaignBroadcastChannel;
+}
+
+function notifyCampaignsChanged(): void {
+  if (typeof window === "undefined") return;
+  const message = { source: browserTabId, at: Date.now(), sequence: ++campaignNotificationSequence };
+  const channel = campaignBroadcast();
+  if (channel) {
+    try {
+      channel.postMessage(message);
+      return;
+    } catch {
+      // fall through to the storage-event pulse
+    }
+  }
+  try {
+    write(keys.campaignSync, JSON.stringify(message));
+  } catch {
+    // the campaign write itself already succeeded; cross-tab notification is best-effort here
+  }
+}
+
+export function subscribeCampaignChanges(listener: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const channel = campaignBroadcast();
+  const onMessage = () => listener();
+  channel?.addEventListener("message", onMessage);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== null && event.key !== keys.campaignSync && event.key !== keys.deletedSessions && event.key !== keys.sessions) return;
+    listener();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    channel?.removeEventListener("message", onMessage);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+// Writes are serialized so every mutation merges against the newest stored record while
+// the synchronous turn pipeline can keep updating memory optimistically.
+function enqueueCampaignWrite(operation: () => Promise<void>): Promise<void> {
+  const run = async () => {
+    await operation();
+    notifyCampaignsChanged();
+  };
+  const result = campaignWriteQueue.then(run, run);
+  activeCampaignWrites.add(result);
+  const forgetWrite = () => activeCampaignWrites.delete(result);
+  void result.then(forgetWrite, forgetWrite);
+  campaignWriteQueue = result.then(() => undefined, () => undefined);
+  return result;
+}
+
+export function saveSession(session: GameSession): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  return enqueueCampaignWrite(() => writeCampaignRecords([session]));
+}
+
+export function saveSessions(sessions: GameSession[]): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  return enqueueCampaignWrite(() => writeCampaignRecords(sessions, true));
+}
+
+function deleteStoredSession(id: string): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  return enqueueCampaignWrite(async () => {
+    await ensureCampaignMigration();
+    await campaignTransaction("readwrite", (store) => {
+      store.delete(id);
+    });
+  });
+}
+
+function compareSessions(first: GameSession, second: GameSession): number {
+  const updated = campaignTimestamp(second) - campaignTimestamp(first);
+  if (updated) return updated;
+  const created = Date.parse(second.createdAt ?? "") - Date.parse(first.createdAt ?? "");
+  if (Number.isFinite(created) && created) return created;
+  return first.id.localeCompare(second.id);
+}
+
+export async function loadSessions(): Promise<GameSession[]> {
+  if (typeof window === "undefined") return [];
+  await campaignWriteQueue;
+  await ensureCampaignMigration();
+  let stored: GameSession[] = [];
+  await campaignTransaction("readonly", (store) => {
+    const request = store.getAll();
+    request.onsuccess = () => {
+      stored = Array.isArray(request.result) ? request.result as GameSession[] : [];
+    };
+  });
+  const tombstones = readTombstones();
+  return stored
+    .filter((session) => session && typeof session.id === "string" && !tombstoneDrops(session, tombstones))
+    .map(withGmTools)
+    .sort(compareSessions);
 }
 
 export function loadActiveSessionId(): string | null {
@@ -287,6 +506,15 @@ export async function loadSceneImage(id: string): Promise<string | null> {
 
 export async function deleteSceneImages(ids: readonly string[]): Promise<void> {
   if (typeof window === "undefined" || ids.length === 0) return;
+  // Compression and portrait replacement prune assets immediately after an optimistic campaign
+  // write. Wait for writes already in flight; if one fails, durable state may still reference these.
+  const pendingWrites = [...activeCampaignWrites];
+  if (pendingWrites.length) {
+    const results = await Promise.allSettled(pendingWrites);
+    if (results.some((result) => result.status === "rejected")) {
+      throw new Error("Campaign changes could not be saved; images were kept");
+    }
+  }
   if (typeof indexedDB === "undefined") {
     for (const id of ids) memoryImages.delete(id);
     return;
@@ -589,7 +817,7 @@ export async function importSessionBundle(jsonText: string): Promise<GameSession
       return assetId ? [{ ...theme, id: crypto.randomUUID(), assetId }] : [];
     }),
   };
-  let persisted = false;
+  let sessionWritten = false;
   const written: string[] = [];
   const writtenAudio: string[] = [];
   try {
@@ -601,22 +829,14 @@ export async function importSessionBundle(jsonText: string): Promise<GameSession
       await saveAudioAsset(id, data);
       writtenAudio.push(id);
     }
-    const current = loadSessions();
-    const previous = read(keys.sessions);
-    write(keys.sessions, JSON.stringify([restored, ...current]));
-    persisted = true;
-    try {
-      saveActiveSessionId(restored.id);
-    } catch (error) {
-      write(keys.sessions, previous);
-      persisted = false;
-      throw error;
-    }
+    await saveSession(restored);
+    sessionWritten = true;
+    saveActiveSessionId(restored.id);
     return restored;
-  } finally {
-    if (!persisted) {
-      await deleteSceneImages(written).catch(() => {});
-      await deleteAudioAssets(writtenAudio).catch(() => {});
-    }
+  } catch (error) {
+    if (sessionWritten) await deleteStoredSession(restored.id).catch(() => {});
+    await deleteSceneImages(written).catch(() => {});
+    await deleteAudioAssets(writtenAudio).catch(() => {});
+    throw error;
   }
 }

@@ -300,7 +300,7 @@ export async function applyDriveBackup(backup: DriveBackup, localSessions: reado
       const cloudDeletedAt = backup.tombstones[local.id] ? Date.parse(backup.tombstones[local.id]) : Number.NaN;
       markSessionDeleted(local.id, Number.isFinite(cloudDeletedAt) ? cloudDeletedAt : Date.now());
     }
-    saveSessions(sessions);
+    await saveSessions(sessions);
   } catch (error) {
     await rollbackAssets(previousImages, previousAudio);
     throw error;
@@ -308,7 +308,7 @@ export async function applyDriveBackup(backup: DriveBackup, localSessions: reado
 
   // merge-on-write can preserve local campaigns missing from the backup (edited after the cloud
   // deletion); their assets must survive cleanup, so compute keep-sets from the final stored state.
-  const surviving = loadSessions();
+  const surviving = await loadSessions();
   const keepImages = new Set(surviving.flatMap(ownedImageIds));
   const keepAudio = new Set(surviving.flatMap(ownedAudioIds));
   const staleImages = [...new Set(localSessions.flatMap(ownedImageIds))].filter((id) => !keepImages.has(id));

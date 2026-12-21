@@ -384,6 +384,7 @@ body {
 .music-dialog {
   overflow-y: auto;
   width: min(22rem, calc(100vw - 1.5rem));
+  max-width: calc(100vw - 1.5rem);
   max-height: calc(100dvh - 1.5rem);
   margin: auto 0.75rem 0.75rem auto;
   border: 1px solid #51463b;

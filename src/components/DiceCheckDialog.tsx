@@ -99,7 +99,7 @@ export function DiceCheckDialog({ session, streaming, ui, busy, compact = false,
   }, [pending, busy, ui.diceConfirmMode, ui.diceConfirmSeconds, onConfirm]);
 
   if (!pending || !plan) return null;
-  // While narration streams, the transcript carries the story — the modal must not cover it.
+  // While the turn stream is active, progress and then the transcript carry the story — the modal must not cover them.
   // If streaming fails the pending check survives and the dialog returns in the interrupted state.
   if (pending.status === "awaiting-narration" && streaming) return null;
   const mechanics = playerMechanics(session);

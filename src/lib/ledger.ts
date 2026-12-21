@@ -580,6 +580,9 @@ export function applyLedgerPatch(
   };
   const itemById = (id: string | undefined) => ledger.inventory.find((item) => item.id === clean(id));
 
+  // update ops that make a stack identical to another queue here and fold after the patch
+  const pendingFolds: string[] = [];
+
   for (const [index, operation] of (patch.inventory ?? []).entries()) {
     const reject = (reason: string) => rejectionsPush(rejected, "inventory", index, reason);
     if (!validQuantity(operation.quantity)) {
@@ -671,15 +674,10 @@ export function applyLedgerPatch(
       else if (operation.clearState) delete item.state;
       if (operation.quantity !== undefined) item.quantity = operation.quantity;
       item.updatedTurn = turnNumber;
-      // canonical uniqueness holds at every write: an update can make this stack identical
-      // to another (clearing a coin condition, renaming) — fold rather than coexist, or the
-      // duplicate survivor confuses id-based moves and add-merge lookups ever after
-      const twin = ledger.inventory.find((candidate) => candidate.id !== item.id && sameStack(candidate, item.name, item.state, item.holder));
-      if (twin) {
-        twin.quantity += item.quantity;
-        twin.updatedTurn = turnNumber;
-        ledger.inventory = ledger.inventory.filter((entry) => entry.id !== item.id);
-      }
+      // canonical uniqueness holds at every write — but folding immediately would destroy
+      // an id later operations in this same patch may still reference: extraction wrote the
+      // whole patch against the pre-patch state. defer the fold to the end of the patch.
+      pendingFolds.push(item.id);
       continue;
     }
 
@@ -731,6 +729,18 @@ export function applyLedgerPatch(
         if (item.quantity === 0) ledger.inventory = ledger.inventory.filter((entry) => entry.id !== item.id);
       }
     }
+  }
+
+  // deferred canonical-uniqueness fold: applied only after every operation in the patch
+  // has run against the pre-patch reference frame, so intra-patch id references stay valid
+  for (const foldedId of pendingFolds) {
+    const folded = ledger.inventory.find((entry) => entry.id === foldedId);
+    if (!folded) continue;
+    const twin = ledger.inventory.find((candidate) => candidate.id !== folded.id && sameStack(candidate, folded.name, folded.state, folded.holder));
+    if (!twin) continue;
+    twin.quantity += folded.quantity;
+    twin.updatedTurn = turnNumber;
+    ledger.inventory = ledger.inventory.filter((entry) => entry.id !== folded.id);
   }
 
   const patchJournalIds = new Set<string>();

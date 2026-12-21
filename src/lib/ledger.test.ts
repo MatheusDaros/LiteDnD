@@ -632,6 +632,27 @@ describe("inventory canonicalization and holder repair", () => {
     expect(silver[0]?.quantity).toBe(5);
   });
 
+  it("keeps intra-patch id references valid when an update triggers a fold", () => {
+    const first = apply({ inventory: [
+      { op: "add", id: "silver-plain", name: "Silver Coins", quantity: 3, holder: { type: "player" } },
+      { op: "add", id: "silver-bent", name: "Silver Coins", quantity: 2, holder: { type: "player" }, state: "bent" },
+    ] });
+    // one patch: clear the bent state (creating twins) then move the bent stack away —
+    // extraction wrote both operations against the pre-patch state, so the move must land
+    const cast = characters().concat([{ id: "mara", name: "Mara Vale", knownFacts: [], ignorantOf: [], presentInScene: true, locationId: "loc_tavern" }]) as never;
+    const second = apply({ inventory: [
+      { op: "update", itemId: "silver-bent", clearState: true },
+      { op: "move", itemId: "silver-bent", to: { type: "character", characterId: "mara" } },
+    ] }, cast, first.ledger);
+    expect(second.rejected).toEqual([]);
+    const maraStack = second.ledger.inventory.find((item) => item.holder.type === "character");
+    expect(maraStack?.quantity).toBe(2);
+    // the fold still happens after the patch: exactly one plain silver stack with the player
+    const playerSilver = second.ledger.inventory.filter((item) => item.holder.type === "player" && item.name.toLowerCase().includes("silver"));
+    expect(playerSilver).toHaveLength(1);
+    expect(playerSilver[0]?.quantity).toBe(3);
+  });
+
   it("rejects when the colliding id belongs to a different stack than the merge target", () => {
     // add of copper naming silver's id: merging silently would let a later move of that
     // id drain the silver stack the model believes is copper

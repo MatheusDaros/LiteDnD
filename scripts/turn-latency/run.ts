@@ -465,7 +465,7 @@ async function runPlans() {
   const jobs = shuffledJobs(configs.flatMap((config) => Array.from({ length: reps }, (_, rep) => ({ config, rep }))));
   const concurrency = argNumber("concurrency", 3);
   await mapLimit(jobs, concurrency, async ({ config, rep }) => {
-    const key = ["plan", benchmarkVersion, benchmarkSize, workload, config.model, config.thinking, rep].join("|");
+    const key = ["plan", benchmarkVersion, benchmarkSize, workload, config.model, config.thinking, `c${concurrency}`, `s${argNumber("seed", 42180)}`, rep].join("|");
     if (done.has(key)) return;
     const session = benchmarkSession(benchmarkSize);
     let error = "";
@@ -533,7 +533,7 @@ async function runNarration() {
   const jobs = shuffledJobs(scenarios.flatMap((scenario) => configs.flatMap((config) => Array.from({ length: reps }, (_, rep) => ({ scenario, config, rep })))));
   const concurrency = argNumber("concurrency", 4);
   await mapLimit(jobs, concurrency, async ({ scenario, config, rep }) => {
-    const key = ["narration", benchmarkVersion, benchmarkSize, scenario.id, config.model, config.thinking, rep].join("|");
+    const key = ["narration", benchmarkVersion, benchmarkSize, scenario.id, config.model, config.thinking, `c${concurrency}`, `s${argNumber("seed", 42180)}`, rep].join("|");
     if (done.has(key)) return;
     const session = benchmarkSession(benchmarkSize);
     const memories = scenarioMemories(session, scenario.requiredMemoryIds);
@@ -588,7 +588,7 @@ async function runExtraction() {
   const jobs = shuffledJobs(scenarios.flatMap((scenario) => configs.flatMap((config) => Array.from({ length: reps }, (_, rep) => ({ scenario, config, rep })))));
   const concurrency = argNumber("concurrency", 4);
   await mapLimit(jobs, concurrency, async ({ scenario, config, rep }) => {
-    const key = ["extraction", benchmarkVersion, benchmarkSize, scenario.id, config.model, config.thinking, rep].join("|");
+    const key = ["extraction", benchmarkVersion, benchmarkSize, scenario.id, config.model, config.thinking, `c${concurrency}`, `s${argNumber("seed", 42180)}`, rep].join("|");
     if (done.has(key)) return;
     const session = benchmarkSession(benchmarkSize);
     let patch: CampaignLedgerPatch | null = null;

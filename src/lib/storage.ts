@@ -298,7 +298,11 @@ async function writeCampaignRecords(sessions: readonly GameSession[], enforceTom
         mergeCampaignRecord(store, session, request.result as GameSession | undefined, tombstones);
       };
     }
-    if (!enforceTombstones || Object.keys(tombstones).length === 0) return;
+  });
+  if (!enforceTombstones || Object.keys(tombstones).length === 0) return;
+  // The sweep must observe the merged records above: a cursor opened in the same transaction can
+  // read the pre-merge row and queue its delete after the newer replacement write.
+  await campaignTransaction("readwrite", (store) => {
     const cursorRequest = store.openCursor();
     cursorRequest.onsuccess = () => {
       const cursor = cursorRequest.result;

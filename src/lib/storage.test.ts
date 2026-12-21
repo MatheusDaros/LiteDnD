@@ -353,6 +353,17 @@ describe("browser storage", () => {
     expect(await loadSessions()).toEqual([newer]);
   });
 
+  it("does not sweep a restored record newer than its tombstone", async () => {
+    await saveSession({ ...session, title: "Older copy", updatedAt: "2026-12-10T00:00:00Z" });
+    markSessionDeleted(session.id, Date.parse("2026-12-15T00:00:00Z"));
+    const restored = { ...session, title: "Restored copy", updatedAt: "2026-12-20T00:00:00Z" };
+
+    await saveSessions([restored]);
+
+    expect(await loadSessions()).toEqual([restored]);
+    expect(await rawCampaignRecords()).toEqual([restored]);
+  });
+
   it("tombstone clamped past the session timestamp defeats future-dated records", async () => {
     const futureDated = { ...session, updatedAt: new Date(Date.now() + 60_000).toISOString() };
     await saveSessions([futureDated]);

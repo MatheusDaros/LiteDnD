@@ -746,6 +746,8 @@ export default function GameView() {
       });
       if (scene === "dice-unavailable") {
         showError("This turn's dice outcome predates regeneration support — it cannot be re-narrated faithfully.");
+      } else if (scene === "snapshot-unavailable") {
+        showError("This turn predates memory snapshots — regenerating it would duplicate its consequences, so it is not eligible.");
       } else if (!scene) {
         showError("The turn could not be regenerated — it is no longer the latest narration.");
       } else if (scene.sceneChanged && settingsRef.current.ui.autoSceneImages) {

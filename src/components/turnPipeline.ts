@@ -370,14 +370,18 @@ export async function regenerateTurn({
   onProgress?: TurnProgressHandler;
   onMessage?: (message: ChatMessage, session: GameSession) => void;
   autoCharacterPortraits?: GenerationToggle;
-}): Promise<(Scene & { sceneChanged: boolean }) | null | "dice-unavailable"> {
+}): Promise<(Scene & { sceneChanged: boolean }) | null | "dice-unavailable" | "snapshot-unavailable"> {
   if (session.pendingCompression || session.activeDialogue || session.pendingDiceCheck) return null;
   const index = session.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
   const latest = session.activeMessages[index];
   if (!latest || latest.id !== messageId) return null;
   if (session.activeMessages.slice(index + 1).some(({ dialogue }) => dialogue)) return null;
 
-  const memoryBefore = latest.memoryBefore ?? { characterFacts: session.characterFacts, ledger: session.ledger };
+  // regeneration rewinds to the exact pre-turn snapshot. without it there is no faithful
+  // rollback — re-extracting onto post-turn memory would duplicate every consequence the
+  // original turn extracted (inventory gains applied twice, journals duplicated).
+  if (!latest.memoryBefore) return "snapshot-unavailable";
+  const memoryBefore = latest.memoryBefore;
   const rolledBackFacts = withCurrentReferenceImages(memoryBefore.characterFacts, session.characterFacts);
   const playerInput = session.activeMessages.slice(0, index).findLast(
     ({ role, turnNumber }) => role === "player" && turnNumber === latest.turnNumber,
@@ -434,72 +438,76 @@ export async function regenerateTurn({
     ...latest,
     rawText: raw, prose: parsed.prose,
     gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors, createdAt,
+    memoryBefore,
   };
-  const narrated = update((current) => {
+
+  // nothing is committed before extraction: the patch is authored against the rolled-back
+  // probe state, then narration + ledger land in a single atomic write. a crash mid-pipeline
+  // leaves the original turn completely intact rather than a narration without consequences.
+  onProgress?.("saving");
+  const probeSession: GameSession = {
+    ...rollbackBase,
+    activeMessages: rollbackBase.activeMessages.map((entry) => entry.id === latest.id ? message : entry),
+  };
+  const [decisions, ledgerPatch] = await Promise.all([
+    evaluateTurnDecisions({
+      apiKey, model: models.decisionModel, playerInput, previousScene: session.currentSceneLabel,
+      latestProse: parsed.prose, isFirstTurn: false, onGenerationCost,
+    }),
+    extractLedgerWithRetry({
+      apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: probeSession, latestGmRaw: raw, playerInput,
+      onGenerationCost, assetCharacters,
+    }, { characterFacts: rolledBackFacts, ledger: memoryBefore.ledger }, turnNumber).catch(() => {
+      onFactsError();
+      return null;
+    }),
+  ]);
+  if (decisions.degraded) onPipelineWarning?.("turn-decisions");
+
+  const ledgerUpdate = ledgerPatch ? applyLedgerPatch({ characterFacts: rolledBackFacts, ledger: memoryBefore.ledger }, ledgerPatch, turnNumber) : null;
+  if (ledgerUpdate?.rejected.length) {
+    console.warn("Rejected invalid ledger operations", ledgerUpdate.rejected);
+    onFactsError();
+  }
+  // portraits survive regeneration: characters re-extracted under the same id keep the
+  // reference image they already had, so no portrait is dropped or wastefully regenerated
+  const preRegenerationFacts = session.characterFacts;
+  const finalFacts = withCurrentReferenceImages(ledgerUpdate?.characterFacts ?? rolledBackFacts, preRegenerationFacts);
+  const finalLedger = ledgerUpdate?.ledger ?? memoryBefore.ledger;
+
+  const next = update((current) => {
     const currentIndex = current.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
     const currentLatest = current.activeMessages[currentIndex];
     if (!currentLatest || currentLatest.id !== latest.id) return null;
     return {
       ...current,
-      characterFacts: rolledBackFacts,
-      ledger: memoryBefore.ledger,
+      characterFacts: finalFacts,
+      ledger: finalLedger,
       activeMessages: current.activeMessages.map((entry) => entry.id === latest.id ? message : entry),
-    };
-  });
-  if (!narrated) return null;
-
-  onProgress?.("saving");
-  const [decisions, ledgerPatch] = await Promise.all([
-    evaluateTurnDecisions({
-      apiKey, model: models.decisionModel, playerInput, previousScene: memoryBefore.ledger ? session.currentSceneLabel : session.currentSceneLabel,
-      latestProse: parsed.prose, isFirstTurn: false, onGenerationCost,
-    }),
-    extractLedgerWithRetry({
-      apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: narrated, latestGmRaw: raw, playerInput,
-      onGenerationCost,
-    }, { characterFacts: narrated.characterFacts, ledger: narrated.ledger }, turnNumber).catch(() => {
-      onFactsError();
-      return null;
-    }),
-  ]);
-
-  if (decisions.degraded) onPipelineWarning?.("turn-decisions");
-  const next = update((current) => {
-    const ledgerUpdate = ledgerPatch ? applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, ledgerPatch, turnNumber) : null;
-    if (ledgerUpdate?.rejected.length) {
-      console.warn("Rejected invalid ledger operations", ledgerUpdate.rejected);
-      onFactsError();
-    }
-    const snapshot = { characterFacts: current.characterFacts, ledger: current.ledger };
-    const withMemorySnapshot = replaceTurnMemorySnapshots(current, message.id, snapshot);
-    return {
-      ...withMemorySnapshot,
-      characterFacts: ledgerUpdate?.characterFacts ?? current.characterFacts,
-      ledger: ledgerUpdate?.ledger ?? current.ledger,
       currentSceneLabel: decisions.sceneChanged ? message.prose : current.currentSceneLabel,
     };
   });
-  if (next) {
-    await pruneImages(narrated, next);
-    onMessage?.(message, next);
-    const match = createCharacterMatcher(next.characterFacts);
-    const mentioned = new Set(match(message.prose).flatMap(({ characterId }) => characterId ? [characterId] : []));
+  if (!next) return null;
+
+  await pruneImages(session, next);
+  onMessage?.(message, next);
+  const match = createCharacterMatcher(next.characterFacts);
+  const mentioned = new Set(match(message.prose).flatMap(({ characterId }) => characterId ? [characterId] : []));
+  for (const character of next.characterFacts) {
+    if (character.isPlayer || character.voiceCard || !mentioned.has(character.id)) continue;
+    void ensureIdentityCard(next.id, character, message.prose, { read, update, apiKey, models }, turnNumber).catch(() => false);
+  }
+  if (generationEnabled(autoCharacterPortraits)) {
     for (const character of next.characterFacts) {
-      if (character.isPlayer || character.voiceCard || !mentioned.has(character.id)) continue;
-      void ensureIdentityCard(next.id, character, message.prose, { read, update, apiKey, models }, turnNumber).catch(() => false);
-    }
-    if (generationEnabled(autoCharacterPortraits)) {
-      for (const character of next.characterFacts) {
-        if (character.referenceImageId || (!character.isPlayer && !mentioned.has(character.id))) continue;
-        void ensureCharacterPortrait(next.id, character, message.prose, { read, update, apiKey, models }, {
-          world: next.worldPrompt, physicalProperties: next.playerProperties, turnNumber,
-        }).catch(() => false);
-      }
+      if (character.referenceImageId || (!character.isPlayer && !mentioned.has(character.id))) continue;
+      void ensureCharacterPortrait(next.id, character, message.prose, { read, update, apiKey, models }, {
+        world: next.worldPrompt, physicalProperties: next.playerProperties, turnNumber,
+      }).catch(() => false);
     }
   }
   // success is reported whenever the message was replaced — sceneChanged only decides
   // whether the caller should repaint the scene image, not whether the turn regenerated
-  return next ? { session: next, message, sceneChanged: decisions.sceneChanged } as Scene & { sceneChanged: boolean } : null;
+  return { session: next, message, sceneChanged: decisions.sceneChanged } as Scene & { sceneChanged: boolean };
 }
 
 

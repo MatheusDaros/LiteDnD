@@ -34,7 +34,7 @@ type ModelThinking = { model: string; thinking: EvalThinking };
 
 const outputFile = argValue("out", "eval-results/turn-latency/results.jsonl");
 const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "";
-const benchmarkVersion = "turn-latency-v1";
+const benchmarkVersion = "turn-latency-v2";
 
 const memoryGateInstructions = "Does resolving this player input well require episodic journal memory from before the recent transcript: a prior event, promise, joke, secret, rumor, testimony, relationship, correction, or NPC knowledge boundary? Current inventory ownership, current location, current scene presence, and immediate perception are hard state and do not count by themselves. Answer yes even when the input indirectly or semantically references the past, but answer no for ordinary atmosphere, immediate perception, or inventory actions fully specified in the input.";
 

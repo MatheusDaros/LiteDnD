@@ -343,6 +343,19 @@ describe("browser storage", () => {
     expect(items.has("litednd:sessions")).toBe(false);
   });
 
+  it("migrates a legacy save written while migration is in progress", async () => {
+    const migratedDuringWrite = { ...session, title: "Written during migration", updatedAt: "2026-12-20T00:00:00Z" };
+    items.set("litednd:sessions", JSON.stringify([{ ...session, title: "Original legacy copy", updatedAt: "2026-12-10T00:00:00Z" }]));
+
+    const loading = loadSessions();
+    await Promise.resolve();
+    items.set("litednd:sessions", JSON.stringify([migratedDuringWrite]));
+
+    expect(await loading).toEqual([migratedDuringWrite]);
+    expect(items.has("litednd:sessions")).toBe(false);
+    expect(await rawCampaignRecords()).toEqual([migratedDuringWrite]);
+  });
+
   it("keeps a record updated after the deletion timestamp when enforcing tombstones", async () => {
     const newer = { ...session, title: "Updated after deletion", updatedAt: "2026-12-20T00:00:00Z" };
     await saveSession(newer);

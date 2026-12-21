@@ -248,32 +248,42 @@ function mergeCampaignRecord(store: IDBObjectStore, incoming: GameSession, exist
   if (!existingIsNewer) store.put(incoming);
 }
 
-async function migrateLegacySessions(legacySessions: GameSession[]): Promise<void> {
-  const tombstones = readTombstones();
-  await campaignTransaction("readwrite", (store) => {
-    for (const session of legacySessions) {
-      if (!session || typeof session.id !== "string" || !session.id) continue;
-      const request = store.get(session.id);
-      request.onsuccess = () => {
-        mergeCampaignRecord(store, session, request.result as GameSession | undefined, tombstones);
-      };
+async function migrateLegacySessions(initialRaw: string): Promise<void> {
+  let raw = initialRaw;
+  for (;;) {
+    const value: unknown = JSON.parse(raw);
+    if (!Array.isArray(value)) throw new Error("Invalid saved sessions");
+    const legacySessions = value as GameSession[];
+    const tombstones = readTombstones();
+    await campaignTransaction("readwrite", (store) => {
+      for (const session of legacySessions) {
+        if (!session || typeof session.id !== "string" || !session.id) continue;
+        const request = store.get(session.id);
+        request.onsuccess = () => {
+          mergeCampaignRecord(store, session, request.result as GameSession | undefined, tombstones);
+        };
+      }
+    });
+
+    // An older tab can keep writing the legacy array while IndexedDB work is in flight.
+    // Only remove the key when it is byte-for-byte the snapshot just migrated.
+    const current = read(keys.sessions);
+    if (current === raw) {
+      write(keys.sessions, null);
+      return;
     }
-  });
-  write(keys.sessions, null);
+    if (current === null) return;
+    raw = current;
+  }
 }
 
 function ensureCampaignMigration(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
   if (typeof indexedDB === "undefined") return Promise.reject(new Error("IndexedDB is required to store campaigns"));
-  if (read(keys.sessions) === null) return Promise.resolve();
   if (!campaignMigration) {
-    const migrating = (async () => {
-      const raw = read(keys.sessions);
-      if (raw === null) return;
-      const value: unknown = JSON.parse(raw);
-      if (!Array.isArray(value)) throw new Error("Invalid saved sessions");
-      await migrateLegacySessions(value as GameSession[]);
-    })();
+    const initialRaw = read(keys.sessions);
+    if (initialRaw === null) return Promise.resolve();
+    const migrating = migrateLegacySessions(initialRaw);
     campaignMigration = migrating;
     void migrating.then(
       () => {

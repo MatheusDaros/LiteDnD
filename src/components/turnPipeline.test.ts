@@ -744,7 +744,7 @@ function dicePlanFixture(partial: Partial<DiceCheckPlan> = {}): DiceCheckPlan {
   const briefs = { publicSummary: "stake", narrationDetails: "detail" };
   return {
     id: "check-1", campaignId: "campaign-test", turnNumber: 1, playerInput: "I pick the lock", actionSummary: "pick the lock",
-    canonicalIntent: "pick the lock with picks", fingerprint: "pick lock|picks|cell door", targetKey: "target:cell door",
+    canonicalIntent: "pick the lock with picks",
     checkType: "skill", ability: "dex", skill: undefined, difficultyClass: 13, situationalModifier: 0,
     advantage: "normal", visibility: "public", mixedPossible: false, reason: "risky",
     outcomes: { criticalSuccess: briefs, success: briefs, mixed: briefs, failure: briefs, criticalFailure: briefs },

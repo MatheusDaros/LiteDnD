@@ -245,7 +245,7 @@ async function narrationMatrix() {
     const s = sessionFromFixture(f, "normal");
     const plan = {
       actionSummary: "seduce the elder", canonicalIntent: "charm and seduce Madame Seraphine",
-      fingerprint: "seduce|charm|seraphine", checkType: "skill" as const, ability: "cha" as const, skill: "persuasion",
+      checkType: "skill" as const, ability: "cha" as const, skill: "persuasion",
       difficultyClass: 16, situationalModifier: 0, advantage: "normal" as const, visibility: "public" as const, mixedPossible: false,
       reason: "risky seduction of a powerful elder", id: "p1", turnNumber: 2, playerInput: "I lean close and tell Seraphine she's the most fascinating creature in this city.",
       outcomes: {
@@ -309,8 +309,7 @@ async function knowledgeMatrix() {
   const f2 = fixtures[2];
   const s2 = sessionFromFixture(f2, "normal");
   const insightPlan = {
-    actionSummary: "read the suspect", canonicalIntent: "read Darius's body language for signs of guilt",
-    fingerprint: "read|observation|darius", checkType: "skill" as const, ability: "wis" as const, skill: "insight",
+    actionSummary: "read the suspect", canonicalIntent: "read Darius's body language for signs of guilt", checkType: "skill" as const, ability: "wis" as const, skill: "insight",
     difficultyClass: 14, situationalModifier: 0, advantage: "normal" as const, visibility: "secret" as const, mixedPossible: false,
     reason: "insight into deception", id: "p2", turnNumber: 2, playerInput: "I study his face and posture, trying to figure out what he's hiding.",
     outcomes: {
@@ -594,8 +593,8 @@ async function runArc(arcFixture: ArcFixture, difficulty: GameDifficulty) {
         cost += planResponse.costUsd;
         const pv = planResponse.value as Record<string, unknown>;
         const plan: DiceCheckPlan = {
-          actionSummary: String(pv.actionSummary), canonicalIntent: String(pv.canonicalIntent), fingerprint: String(pv.fingerprint),
-          campaignId: s.id, targetKey: typeof pv.targetKey === "string" && pv.targetKey.trim() ? pv.targetKey.trim().slice(0, 160) : "none",
+          actionSummary: String(pv.actionSummary), canonicalIntent: String(pv.canonicalIntent),
+          campaignId: s.id,
           checkType: gate.answers.saving_throw.probability >= 0.5 ? "saving-throw" : "skill",
           ability: pv.ability as DiceCheckPlan["ability"], skill: typeof pv.skill === "string" ? pv.skill : undefined,
           difficultyClass: Math.max(5, Math.min(22, typeof pv.difficultyClass === "number" ? Math.round(pv.difficultyClass) : 12)),

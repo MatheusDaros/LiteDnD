@@ -502,61 +502,9 @@ describe("dice check planning", () => {
     });
   }
 
-  it("stores campaign scope and resolves stable target identities without trusting model-invented ids", async () => {
-    const byName = await planWith(plannerResult({
-      fingerprint: "persuade|friendly lie|guard",
-      targetKey: "character:guard",
-    }));
-    expect(byName).toMatchObject({ campaignId: "s", targetKey: "character:npc_guard" });
 
-    const byItem = await planWith(plannerResult({
-      fingerprint: "tie|quick knot|hemp rope",
-      targetKey: "item:hemp-rope-invented",
-    }), "I tie the rope into a quick knot");
-    expect(byItem.targetKey).toBe("item:item_rope");
 
-    const schemaCall = sdk.generateContent.mock.calls.at(-1)?.[0];
-    expect(schemaCall.contents).toContain('"id":"npc_guard"');
-    expect(schemaCall.contents).toContain('"id":"item_rope"');
-    expect(schemaCall.config.responseJsonSchema.required).toContain("targetKey");
-  });
 
-  it("honors the declared target type when names collide across entity types", async () => {
-    const ambiguous = plannerSession();
-    ambiguous.ledger.inventory = [{ id: "item_guard", name: "Guard", quantity: 1, holder: { type: "player" }, firstTurn: 1, updatedTurn: 1 }];
-    const result = plannerResult({ fingerprint: "persuade|friendly lie|guard" });
-
-    const asCharacter = await planWith({ ...result, targetKey: "character:guard" }, "I persuade the guard", ambiguous);
-    const asItem = await planWith({ ...result, targetKey: "item:guard" }, "I use the guard", ambiguous);
-    expect(asCharacter.targetKey).toBe("character:npc_guard");
-    expect(asItem.targetKey).toBe("item:item_guard");
-
-    const mistyped = plannerSession();
-    mistyped.characterFacts = [];
-    mistyped.ledger.inventory = ambiguous.ledger.inventory;
-    const wrongType = await planWith({ ...result, targetKey: "character:guard" }, "I use the guard", mistyped);
-    expect(wrongType.targetKey).toBe("target:guard");
-  });
-
-  it("uses a bare target name only when it identifies one entity overall", async () => {
-    const result = plannerResult({ fingerprint: "persuade|friendly lie|guard", targetKey: "guard" });
-    const unique = await planWith(result);
-    expect(unique.targetKey).toBe("character:npc_guard");
-
-    const crowded = plannerSession();
-    crowded.characterFacts = [
-      { id: "npc_guard", name: "Guard", knownFacts: [], ignorantOf: [], presentInScene: true },
-      { id: "npc_guard_captain", name: "Guard", knownFacts: [], ignorantOf: [], presentInScene: true },
-    ];
-    crowded.ledger.inventory = [{ id: "item_guard", name: "Guard", quantity: 1, holder: { type: "player" }, firstTurn: 1, updatedTurn: 1 }];
-    const ambiguous = await planWith(result, "I persuade the guard", crowded);
-    expect(ambiguous.targetKey).toBe("target:guard");
-  });
-
-  it("normalizes missing or unusable target keys to the canonical fingerprint target", async () => {
-    const planned = await planWith(plannerResult({ targetKey: "" }));
-    expect(planned.targetKey).toBe("target:cellar door");
-  });
 });
 
 describe("mechanics and scene direction", () => {

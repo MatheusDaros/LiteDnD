@@ -143,10 +143,10 @@ async function planEval() {
           failureBrief: outcomes?.failure?.narrationDetails?.slice(0, 200),
           latencyMs: Math.round(r.latencyMs), inputTokens: r.usage.inputTokens, costUsd: r.costUsd,
         });
-        // fingerprint stability: same check seeded twice reproduces identical rolls
+        // seed stability: the same mechanical frame seeded twice reproduces identical rolls
         const fakePlan = {
-          campaignId: s.id, targetKey: typeof v.targetKey === "string" && v.targetKey.trim() ? v.targetKey : "none",
-          fingerprint: String(v.fingerprint), ability: v.ability as AbilityId, skill: typeof v.skill === "string" ? v.skill : undefined,
+          campaignId: s.id, turnNumber: 1,
+          ability: v.ability as AbilityId, skill: typeof v.skill === "string" ? v.skill : undefined,
         } as DiceCheckPlan;
         const seed1 = checkSeed(fakePlan);
         const seed2 = checkSeed({ ...fakePlan });
@@ -283,22 +283,21 @@ async function sheetEval() {
 }
 
 const seedVerify = () => {
-  // seeding semantics: canonical check info — rewording the input must NOT change the roll
+  // seeding semantics: the seed is campaign + turn nonce + mechanical frame only —
+  // same frame in the same turn reproduces the roll, a later turn rolls fresh
   const mech = mechanics("normal");
-  const mkPlan = (fingerprint: string) => ({
-    campaignId: "campaign-eval", targetKey: "target:cellar door",
-    fingerprint, ability: "dex", skill: "lockpicking", difficultyClass: 14, advantage: "normal",
+  const mkPlan = (turnNumber: number) => ({
+    campaignId: "campaign-eval", turnNumber,
+    ability: "dex", skill: "lockpicking", difficultyClass: 14, advantage: "normal",
   }) as DiceCheckPlan;
-  const a = rollDiceCheck(mkPlan("pick lock|lockpicks|cellar door"), mech);
-  const b = rollDiceCheck(mkPlan("pick lock|lockpicks|cellar door"), mech);
-  const c = rollDiceCheck(mkPlan("Pick the LOCK! | lockpicks | cellar door."), mech);
-  const d = rollDiceCheck(mkPlan("force door|shoulder|cellar door"), mech);
+  const a = rollDiceCheck(mkPlan(5), mech);
+  const b = rollDiceCheck(mkPlan(5), mech);
+  const later = rollDiceCheck(mkPlan(6), mech);
   log({
     matrix: "seed-verify",
-    pass: a.keptRoll === b.keptRoll && a.keptRoll === c.keptRoll && a.keptRoll !== d.keptRoll ? true : a.keptRoll === b.keptRoll && a.keptRoll === c.keptRoll,
-    sameFingerprintSameRoll: a.keptRoll === b.keptRoll, canonicalization: a.keptRoll === c.keptRoll,
-    differentActionRoll: d.keptRoll, baseRoll: a.keptRoll,
-    note: "canonical fingerprint => punctuation/case-insensitive same roll",
+    pass: a.keptRoll === b.keptRoll && later.keptRoll !== a.keptRoll,
+    sameTurnSameRoll: a.keptRoll === b.keptRoll, laterTurnRoll: later.keptRoll, baseRoll: a.keptRoll,
+    note: "campaign + turn nonce + frame => replay-stable within a turn, fresh on the next",
   });
 };
 

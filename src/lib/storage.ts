@@ -301,26 +301,34 @@ async function writeCampaignRecords(sessions: readonly GameSession[], enforceTom
   await ensureCampaignMigration();
   const tombstones = readTombstones();
   await campaignTransaction("readwrite", (store) => {
-    for (const session of sessions) {
-      if (!session || typeof session.id !== "string" || !session.id) continue;
+    const validSessions = sessions.filter((session) => session && typeof session.id === "string" && session.id);
+    const sweepTombstones = () => {
+      if (!enforceTombstones || Object.keys(tombstones).length === 0) return;
+      const cursorRequest = store.openCursor();
+      cursorRequest.onsuccess = () => {
+        const cursor = cursorRequest.result;
+        if (!cursor) return;
+        const existing = cursor.value as GameSession;
+        if (existing && typeof existing.id === "string" && tombstoneDrops(existing, tombstones)) cursor.delete();
+        cursor.continue();
+      };
+    };
+
+    // Open the sweep only after every merge has queued its replacement. Keeping both in one
+    // transaction preserves rollback atomicity while preventing the cursor from reading stale rows.
+    let pendingMerges = validSessions.length;
+    if (!pendingMerges) {
+      sweepTombstones();
+      return;
+    }
+    for (const session of validSessions) {
       const request = store.get(session.id);
       request.onsuccess = () => {
         mergeCampaignRecord(store, session, request.result as GameSession | undefined, tombstones);
+        pendingMerges -= 1;
+        if (pendingMerges === 0) sweepTombstones();
       };
     }
-  });
-  if (!enforceTombstones || Object.keys(tombstones).length === 0) return;
-  // The sweep must observe the merged records above: a cursor opened in the same transaction can
-  // read the pre-merge row and queue its delete after the newer replacement write.
-  await campaignTransaction("readwrite", (store) => {
-    const cursorRequest = store.openCursor();
-    cursorRequest.onsuccess = () => {
-      const cursor = cursorRequest.result;
-      if (!cursor) return;
-      const existing = cursor.value as GameSession;
-      if (existing && typeof existing.id === "string" && tombstoneDrops(existing, tombstones)) cursor.delete();
-      cursor.continue();
-    };
   });
 }
 

@@ -456,20 +456,33 @@ function canonicalTargetText(value: string): string {
   return canonicalizeFingerprint(value).slice(0, 140);
 }
 
-function establishedTargetKey(candidate: string, session: GameSession): string | undefined {
+type EstablishedTargetKind = "character" | "item" | "location";
+
+function establishedTargetKeyOfKind(kind: EstablishedTargetKind, candidate: string, session: GameSession): string | undefined {
   const canonical = canonicalTargetText(candidate);
   if (!canonical) return undefined;
   const keys = new Set<string>();
-  for (const character of session.characterFacts) {
-    if ([character.id, character.name].some((alias) => canonicalTargetText(alias) === canonical)) keys.add(`character:${character.id}`);
-  }
-  for (const item of session.ledger.inventory) {
-    if ([item.id, item.name].some((alias) => canonicalTargetText(alias) === canonical)) keys.add(`item:${item.id}`);
-  }
-  for (const location of session.ledger.locations) {
-    if ([location.id, location.label].some((alias) => canonicalTargetText(alias) === canonical)) keys.add(`location:${location.id}`);
+  if (kind === "character") {
+    for (const character of session.characterFacts) {
+      if ([character.id, character.name].some((alias) => canonicalTargetText(alias) === canonical)) keys.add(`character:${character.id}`);
+    }
+  } else if (kind === "item") {
+    for (const item of session.ledger.inventory) {
+      if ([item.id, item.name].some((alias) => canonicalTargetText(alias) === canonical)) keys.add(`item:${item.id}`);
+    }
+  } else {
+    for (const location of session.ledger.locations) {
+      if ([location.id, location.label].some((alias) => canonicalTargetText(alias) === canonical)) keys.add(`location:${location.id}`);
+    }
   }
   return keys.size === 1 ? [...keys][0] : undefined;
+}
+
+function establishedTargetKey(candidate: string, session: GameSession): string | undefined {
+  const keys = (["character", "item", "location"] as const)
+    .map((kind) => establishedTargetKeyOfKind(kind, candidate, session))
+    .filter((key): key is string => Boolean(key));
+  return keys.length === 1 ? keys[0] : undefined;
 }
 
 function genericTargetKey(candidate: string): string | undefined {
@@ -486,7 +499,12 @@ function resolveDiceTargetKey(rawValue: unknown, fingerprint: string, session: G
   const unprefixed = (prefixed?.[2] ?? raw).trim();
   const candidates = [...new Set([unprefixed, fallback].filter(Boolean))];
 
-  if (prefix !== "target") {
+  if (prefix === "character" || prefix === "item" || prefix === "location") {
+    for (const candidate of candidates) {
+      const established = establishedTargetKeyOfKind(prefix, candidate, session);
+      if (established) return established;
+    }
+  } else if (prefix !== "target") {
     for (const candidate of candidates) {
       const established = establishedTargetKey(candidate, session);
       if (established) return established;

@@ -494,10 +494,10 @@ describe("dice check planning", () => {
     };
   }
 
-  async function planWith(result: Record<string, unknown>, playerInput = "I persuade the guard") {
+  async function planWith(result: Record<string, unknown>, playerInput = "I persuade the guard", gameSession = plannerSession()) {
     sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify(result) });
     return planDiceCheck({
-      apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session: plannerSession(), playerInput, turnNumber: 4,
+      apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session: gameSession, playerInput, turnNumber: 4,
       gate: { secret: false, savingThrow: false, passive: false },
     });
   }
@@ -519,6 +519,23 @@ describe("dice check planning", () => {
     expect(schemaCall.contents).toContain('"id":"npc_guard"');
     expect(schemaCall.contents).toContain('"id":"item_rope"');
     expect(schemaCall.config.responseJsonSchema.required).toContain("targetKey");
+  });
+
+  it("honors the declared target type when names collide across entity types", async () => {
+    const ambiguous = plannerSession();
+    ambiguous.ledger.inventory = [{ id: "item_guard", name: "Guard", quantity: 1, holder: { type: "player" }, firstTurn: 1, updatedTurn: 1 }];
+    const result = plannerResult({ fingerprint: "persuade|friendly lie|guard" });
+
+    const asCharacter = await planWith({ ...result, targetKey: "character:guard" }, "I persuade the guard", ambiguous);
+    const asItem = await planWith({ ...result, targetKey: "item:guard" }, "I use the guard", ambiguous);
+    expect(asCharacter.targetKey).toBe("character:npc_guard");
+    expect(asItem.targetKey).toBe("item:item_guard");
+
+    const mistyped = plannerSession();
+    mistyped.characterFacts = [];
+    mistyped.ledger.inventory = ambiguous.ledger.inventory;
+    const wrongType = await planWith({ ...result, targetKey: "character:guard" }, "I use the guard", mistyped);
+    expect(wrongType.targetKey).toBe("target:guard");
   });
 
   it("normalizes missing or unusable target keys to the canonical fingerprint target", async () => {

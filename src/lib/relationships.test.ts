@@ -36,18 +36,16 @@ describe("deriveRelationship", () => {
     expect(report.axes.trust).toBeLessThan(0);
   });
 
-  it("decays repeated similar gestures — anti-grind", () => {
-    const first = deriveRelationship(sessionWith([
-      entry({ id: "1", turnNumber: 1, text: "Rook gave Greta a gift of rare wine", importance: 1, socialImpact: { targetIds: ["greta"], warmth: 1 } }),
-    ]), "greta");
+  it("accumulates exactly what extraction judged — the reducer is neutral on repetition", () => {
+    // repetition dilution is extraction's contextual judgment (it sees the history and
+    // magnitudes down repeated hollow gestures itself); the reducer must not second-guess
+    // with fixed decay, or context-rich judgments get flattened by a rule with no context
     const repeated = deriveRelationship(sessionWith([
       entry({ id: "1", turnNumber: 1, text: "Rook gave Greta a gift of rare wine", importance: 1, socialImpact: { targetIds: ["greta"], warmth: 1 } }),
-      entry({ id: "2", turnNumber: 2, text: "Rook gave Greta a gift of rare wine again", importance: 1, socialImpact: { targetIds: ["greta"], warmth: 1 } }),
-      entry({ id: "3", turnNumber: 3, text: "Rook gave Greta another gift of rare wine", importance: 1, socialImpact: { targetIds: ["greta"], warmth: 1 } }),
+      entry({ id: "2", turnNumber: 2, text: "Rook gave Greta a gift of rare wine again", importance: 1, socialImpact: { targetIds: ["greta"], warmth: 0.2 } }),
+      entry({ id: "3", turnNumber: 3, text: "Rook gave Greta another gift of rare wine", importance: 1, socialImpact: { targetIds: ["greta"], warmth: 0 } }),
     ]), "greta");
-    // three repetitions must be worth far less than 3x a single one
-    expect(repeated.axes.warmth).toBeLessThan(first.axes.warmth * 2);
-    expect(repeated.axes.warmth).toBeGreaterThan(first.axes.warmth);
+    expect(repeated.axes.warmth).toBeCloseTo(1.2);
   });
 
   it("is deterministic — same journal, same scores", () => {
@@ -107,15 +105,18 @@ describe("deriveRelationship", () => {
     expect(odile.axes).toEqual({ trust: 0, warmth: 0, respectFear: 0 });
   });
 
-  it("witnessing treatment of others shapes opinion only weakly", () => {
-    const targeted = deriveRelationship(sessionWith([
-      entry({ id: "1", turnNumber: 1, text: "Rook broke his oath to the guildmaster", witnessIds: ["pc", "greta"], importance: 2, socialImpact: { targetIds: ["greta"], trust: -2 } }),
-    ]), "greta");
+  it("witnesses are unmoved unless extraction explicitly targets them", () => {
+    // how much witnessing an act shapes a bystander's opinion is contextual judgment —
+    // extraction includes the witness in targetIds with a magnitude when it judges the
+    // witness was moved; mere presence in witnessIds means perception, not impact
     const watcher = deriveRelationship(sessionWith([
       entry({ id: "1", turnNumber: 1, text: "Rook broke his oath to the guildmaster while Odile watched", witnessIds: ["pc", "odile"], importance: 2, socialImpact: { targetIds: ["greta"], trust: -2 } }),
     ]), "odile");
-    expect(watcher.axes.trust).toBeLessThan(0);
-    expect(Math.abs(watcher.axes.trust)).toBeLessThan(Math.abs(targeted.axes.trust) / 2);
+    expect(watcher.axes.trust).toBe(0);
+    const movedWatcher = deriveRelationship(sessionWith([
+      entry({ id: "1", turnNumber: 1, text: "Rook broke his oath to the guildmaster while Odile watched", witnessIds: ["pc", "odile"], importance: 2, socialImpact: { targetIds: ["greta", "odile"], trust: -2 } }),
+    ]), "odile");
+    expect(movedWatcher.axes.trust).toBe(-2);
   });
 
   it("hostile extraction semantics: weaponizing a secret is negative, never positive", () => {

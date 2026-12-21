@@ -487,11 +487,21 @@ export async function regenerateTurn({
     // carry-forward reads the CURRENT facts inside the atomic updater — a portrait or voice
     // card that finished saving while extraction was in flight must not be clobbered
     const carriedFacts = withCurrentReferenceImages(ledgerUpdate?.characterFacts ?? rolledBackFacts, current.characterFacts);
-    const currentVoices = new Map(current.characterFacts.flatMap(({ id, voiceCard }) => voiceCard ? [[id, voiceCard] as const] : []));
+    const currentIdentity = new Map(current.characterFacts.flatMap(({ id, voiceCard, agenda }) => (voiceCard || agenda) ? [[id, { voiceCard, agenda }] as const] : []));
     const finalFacts = carriedFacts.map((character) => {
-      if (character.voiceCard || character.isPlayer) return character;
-      const voiceCard = currentVoices.get(character.id);
-      return voiceCard ? { ...character, voiceCard } : character;
+      if (character.isPlayer) return character;
+      const carried = currentIdentity.get(character.id);
+      if (!carried) return character;
+      // voice cards are stable identity; agenda carries forward as the pre-regeneration
+      // baseline — extraction still overwrites it whenever the regenerated fiction advances
+      // it, so nothing freezes. without the carry, an NPC introduced in this turn whose
+      // re-extraction omits agenda would lose it permanently: identity-card generation
+      // skips characters that already have a voice card
+      return {
+        ...character,
+        ...(character.voiceCard || !carried.voiceCard ? {} : { voiceCard: carried.voiceCard }),
+        ...(character.agenda || !carried.agenda ? {} : { agenda: carried.agenda }),
+      };
     });
     return {
       ...current,

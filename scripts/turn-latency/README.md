@@ -39,7 +39,7 @@ Measurement sets used in the headline tables:
 
 | measurement | design |
 | --- | --- |
-| Decision gates | repeated same-workload probes, n=5 per workload/layout measurement |
+| Decision gates | seeded rotating layout order, n=5 per workload/layout measurement |
 | Dice planning | randomized order, concurrency 3, seed 42400; n=3 per config |
 | Controlled narration latency | randomized order, concurrency 1, seed 42180; 3 core scenarios x 3 reps, n=9 per config |
 | Broad narration quality | randomized order, concurrency 4, seed 42200; 11 scenarios x 1 rep, n=11 per config |
@@ -60,12 +60,12 @@ Caveats:
 
 | workload | layout | n | mean ms | median ms | classification agreement |
 | --- | --- | ---: | ---: | ---: | --- |
-| risky-memory | sequential separate calls | 5 | 293 | 281 | baseline |
-| risky-memory | parallel separate calls | 5 | 172 | 160 | same calls |
-| risky-memory | one fused Decision 2 call | 5 | 157 | 167 | 5/5 memory, 5/5 dice |
-| simple-action | sequential separate calls | 5 | 346 | 297 | baseline |
-| simple-action | parallel separate calls | 5 | 174 | 144 | same calls |
-| simple-action | one fused Decision 2 call | 5 | 166 | 170 | 5/5 memory, 5/5 dice |
+| risky-memory | sequential separate calls | 5 | 297 | 292 | baseline |
+| risky-memory | parallel separate calls | 5 | 237 | 283 | same calls |
+| risky-memory | one fused Decision 2 call | 5 | 205 | 200 | 5/5 memory, 5/5 dice |
+| simple-action | sequential separate calls | 5 | 291 | 294 | baseline |
+| simple-action | parallel separate calls | 5 | 187 | 165 | same calls |
+| simple-action | one fused Decision 2 call | 5 | 156 | 161 | 5/5 memory, 5/5 dice |
 
 Decision 2 memory ranking after a positive gate cost 418ms mean / 404ms median over n=3, about `$0.00063` per call. Decision gates themselves are cheap; the layout matters because they sit before narration.
 

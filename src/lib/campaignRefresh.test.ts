@@ -25,6 +25,23 @@ function campaign(id: string, title: string, updatedAt: string): GameSession {
   };
 }
 
+function withCostEntry(session: GameSession): GameSession {
+  return {
+    ...session,
+    generationCosts: [{
+      id: "cost-1",
+      kind: "speech-audio",
+      model: "voice-model",
+      inputTokens: 1,
+      outputTokens: 1,
+      thinkingTokens: 0,
+      totalTokens: 2,
+      costBasis: "unmetered",
+      createdAt: "2026-12-01T00:01:00Z",
+    }],
+  };
+}
+
 describe("mergeRefreshedCampaigns", () => {
   it("keeps a campaign that changed in memory while storage was read", () => {
     const before = campaign("one", "Before", "2026-12-01T00:00:00Z");
@@ -53,5 +70,30 @@ describe("mergeRefreshedCampaigns", () => {
     const created = campaign("new", "Created", "2026-12-01T00:01:00Z");
 
     expect(mergeRefreshedCampaigns([], [created], new Map())).toEqual([created]);
+  });
+
+  it("keeps cost-only local additions when storage holds the same revision", () => {
+    const before = campaign("one", "Before", "2026-12-01T00:00:00Z");
+    const withCost = withCostEntry(before);
+    const baseline = new Map([[before.id, before]]);
+
+    expect(mergeRefreshedCampaigns([before], [withCost], baseline)).toEqual([withCost]);
+  });
+
+  it("adopts a newer stored revision over a stale cost-only update", () => {
+    const before = campaign("one", "Before", "2026-12-01T00:00:00Z");
+    const withCost = withCostEntry(before);
+    const remote = { ...before, title: "Remote turn", turnCount: 2, updatedAt: "2026-12-01T00:02:00Z" };
+    const baseline = new Map([[before.id, before]]);
+
+    expect(mergeRefreshedCampaigns([remote], [withCost], baseline)).toEqual([{ ...remote, generationCosts: withCost.generationCosts }]);
+  });
+
+  it("does not preserve a cost-only local object when its record is missing remotely", () => {
+    const before = campaign("one", "Before", "2026-12-01T00:00:00Z");
+    const withCost = withCostEntry(before);
+    const baseline = new Map([[before.id, before]]);
+
+    expect(mergeRefreshedCampaigns([], [withCost], baseline)).toEqual([]);
   });
 });

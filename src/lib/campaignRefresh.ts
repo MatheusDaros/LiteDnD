@@ -1,8 +1,32 @@
+import { generationCostLogLimit } from "./generationCosts";
 import type { GameSession } from "./types";
 
+function campaignTime(session: GameSession): number {
+  const time = Date.parse(session.updatedAt ?? "");
+  return Number.isFinite(time) ? time : 0;
+}
+
+function withAdditiveGenerationCosts(stored: GameSession, current: GameSession): GameSession {
+  const localEntries = current.generationCosts ?? [];
+  if (!localEntries.length) return stored;
+  const entries = [...stored.generationCosts ?? []];
+  const known = new Set(entries.map(({ id }) => id));
+  for (const entry of localEntries) {
+    if (!known.has(entry.id)) entries.push(entry);
+  }
+  return entries.length === (stored.generationCosts?.length ?? 0)
+    ? stored
+    : {
+      ...stored,
+      generationCosts: entries
+        .sort((first, second) => Date.parse(first.createdAt) - Date.parse(second.createdAt))
+        .slice(-generationCostLogLimit),
+    };
+}
+
 // A refresh can overlap an optimistic local mutation: object identity marks which
-// in-memory records changed while IndexedDB was being read. Those local versions win
-// in memory; the serialized IndexedDB merge still decides the durable winner by time.
+// in-memory records changed while IndexedDB was being read, and updatedAt decides
+// whether that local change or the stored row represents the newer campaign revision.
 export function mergeRefreshedCampaigns(
   storedSessions: readonly GameSession[],
   currentSessions: readonly GameSession[],
@@ -21,11 +45,15 @@ export function mergeRefreshedCampaigns(
       if (!before) merged.push(stored);
       continue;
     }
-    merged.push(before === current ? stored : current);
+    if (before === current) merged.push(stored);
+    else if (campaignTime(stored) > campaignTime(current)) merged.push(withAdditiveGenerationCosts(stored, current));
+    else merged.push(current);
   }
 
   for (const current of currentSessions) {
-    if (!storedIds.has(current.id) && refreshBaseline.get(current.id) !== current) merged.push(current);
+    if (storedIds.has(current.id)) continue;
+    const before = refreshBaseline.get(current.id);
+    if (!before || (before !== current && campaignTime(current) > campaignTime(before))) merged.push(current);
   }
   return merged;
 }

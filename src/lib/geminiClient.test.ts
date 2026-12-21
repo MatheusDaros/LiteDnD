@@ -431,11 +431,11 @@ describe("narration journal recall", () => {
     };
   }
 
-  it("uses the decision ranker for semantic recall after a positive memory gate", async () => {
+  it("uses the decision ranker for semantic recall at the positive memory gate threshold", async () => {
     const semantic = memory("j_joke", "Ari called the spoon a very small ladle.", ["spoon"]);
     const recallSession = { ...session, ledger: { ...session.ledger, journal: [semantic] } };
     sdk.decide
-      .mockResolvedValueOnce({ answers: { memory_needed: { type: "noul", noul: 0.9 } } })
+      .mockResolvedValueOnce({ answers: { memory_needed: { type: "noul", noul: 0.5 } } })
       .mockResolvedValueOnce({ answers: { relevant_memories: { type: "choice", choice: "j_joke", confidence: 0.9, probabilities: { j_joke: 0.8, none: 0.1 } } } });
     await expect(recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I mention our old kitchenware gag." })).resolves.toEqual({ memories: [semantic] });
     expect(sdk.decide).toHaveBeenCalledTimes(2);

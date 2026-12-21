@@ -249,7 +249,7 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
 
   const needed = gate.answers?.memory_needed;
   if (!usableNoul(needed)) return { memories: precise, degraded: true, failureStage: "memory-gate" };
-  if (!votedYes(needed)) return { memories: precise };
+  if (needed.noul < 0.5) return { memories: precise };
 
   let response: Decisions.CreateDecisionResponse;
   try {

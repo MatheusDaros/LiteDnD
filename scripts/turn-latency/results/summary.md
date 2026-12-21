@@ -21,10 +21,10 @@ Production uses the Google GenAI Decisions API (`client.decisions.create`, `api_
 
 - turn scene/chapter/OOC decisions (`src/lib/geminiClient.ts:155-191`)
 - journal-memory need and memory ranking (`src/lib/geminiClient.ts:201-257`)
-- dice-check gating (`src/lib/geminiClient.ts:369-393`)
-- dialogue interruption and scene volatility (`src/lib/geminiClient.ts:1162-1203`)
+- dice-check gating (`src/lib/geminiClient.ts:397-421`)
+- dialogue interruption and scene volatility (`src/lib/geminiClient.ts:1166-1207`)
 
-The flash-lite call visible in the turn path is dice planning, not gating: `planDiceCheck` is hardcoded to `gemini-3.5-flash-lite` at `src/lib/geminiClient.ts:401-426`. Ledger extraction still uses the configured mechanics model, defaulting to Helium (`src/lib/types.ts:19-31`).
+The flash-lite call visible in the turn path is dice planning, not gating: `planDiceCheck` is hardcoded to `gemini-3.5-flash-lite` at `src/lib/geminiClient.ts:423-468`. Ledger extraction still uses the configured mechanics model, defaulting to Helium (`src/lib/types.ts:19-31`).
 
 ## Method and caveats
 

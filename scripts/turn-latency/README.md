@@ -123,7 +123,7 @@ Interpretation:
 
 ## Production-shaped pipeline
 
-Positive path = risky action plus episodic memory recall. Simple path = inventory action with both gates negative. `pre` and cost are means; the timing columns after it are medians. These rows use the current production automatic extraction behavior, Helium MINIMAL.
+Positive path = risky public action plus episodic memory recall. Simple path = inventory action with both gates negative. The pipeline intentionally forces a positive public dice gate and treats confirmation as instant: it isolates model-call orchestration and excludes the production countdown. `pre` and cost are means; the timing columns after it are medians. These rows use the current production automatic extraction behavior, Helium MINIMAL.
 
 | workload / layout | pre-narration mean | first visible median | narration complete median | post-narration median | composer-unlock total median | cost/turn mean |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -136,7 +136,7 @@ Positive path = risky action plus episodic memory recall. Simple path = inventor
 
 Interpretation:
 
-- The direct pre-narration result is clear: parallel chains save 638ms on the positive path and 125ms on the simple path.
+- The direct compute-only pre-narration result is clear: parallel chains save 638ms on the positive path and 125ms on the simple path. In production's public-check flow the 5s confirmation countdown sits between dice planning and narration, so prefetching memory during that countdown can hide even more of the memory chain; the table's 638ms is the no-countdown compute overlap.
 - Fusing the gates does not improve on parallel chains: it was 90ms slower on the positive path and 49ms slower on the simple path. A plausible reason is structural, not noise-directional: separate parallel chains let dice planning start as soon as the dice gate returns, while the fused gate makes planning wait for the memory question too.
 - Do not overread the ordering of total medians: n=3, narration latency varies by seconds (one simple-turn stream exceeded 30s), extraction varies independently, and dice outcomes influence the generated fiction. The pre-narration rows are the reliable layout measurement.
 - Post-narration ledger extraction is the remaining blocking stage before the composer unlocks. Decisions and extraction already run in parallel (`src/components/turnPipeline.ts:281-293`), so more fan-out there does nothing; a faster accurate extraction path is the bottleneck.
@@ -144,8 +144,8 @@ Interpretation:
 ## Recommendations
 
 1. **Keep Decision 2 for all gates.** The owner's mental model is correct, and fused/separate classifications agreed in these probes.
-2. **Parallelize the independent pre-narration chains.** Run dice gate -> dice planning and memory gate -> memory ranking as independent chains. Expected direct win: about 0.64s on risky turns and 0.13s even when both gates are negative.
-3. **Prefetch memory recall during dice confirmation.** Default confirmation is a 5s countdown (`src/lib/types.ts:33-50`). Memory retrieval depends on the input/session, not the dice result, so the roughly 0.3-0.5s memory gate+rank chain can be hidden entirely while the player confirms.
+2. **Start memory recall in parallel with dice gate -> planning.** Memory retrieval depends on the input/session, not the dice result. Expected compute win: about 0.64s on risky turns and 0.13s even when both gates are negative. For public checks, the same prefetch uses otherwise idle time in the 5s confirmation countdown (`src/lib/types.ts:33-50`) and can hide the roughly 0.3-0.5s memory gate+rank chain entirely.
+3. **Do not fuse the two Decision gates.** In the isolated gate probe, one fused call was slightly faster than parallel separate calls, but in the production-shaped pipeline it made the critical path slower because dice planning then waited for the memory answer too.
 4. **Keep dice planning on flash-lite LOW.** It is already hardcoded, effectively tied with flash-lite MINIMAL here, markedly faster and cheaper than Helium, and produced structurally valid plans in every rep.
 5. **Experiment with flash-lite MINIMAL narration, but do not silently declare it quality-equivalent.** It is the only measured change with a multi-second win: about 4.3s faster to first visible prose and 4.7s faster to completion versus Helium LOW. It passed the targeted continuity suite here, but its prose was materially shorter. Run a real-play sample or owner review before making it the default.
 6. **If flash-lite narration is rejected on style, test Helium MINIMAL as the compromise.** It was about 2.3s faster to first visible prose and 2.2s faster to completion than Helium LOW by controlled means and passed the same probes, but still cost nearly as much and produced somewhat shorter prose.

@@ -13,7 +13,7 @@ import {
   narrationLedgerQueryText,
   WORLD_SIMULATION_SYSTEM_PROMPT,
 } from "../../src/lib/prompts";
-import { ledgerPatchJsonSchema, planDiceCheck } from "../../src/lib/geminiClient";
+import { diceCheckPlanJsonSchema, ledgerPatchJsonSchema, planDiceCheck } from "../../src/lib/geminiClient";
 import { ABILITIES, DICE_OUTCOME_TIERS, playerMechanics, rollDiceCheck, type DiceCheckPlan } from "../../src/lib/dice";
 import type { ChatMessage, GameSession, JournalEntry } from "../../src/lib/types";
 import {
@@ -56,34 +56,6 @@ const workloads = {
 } as const;
 
 type WorkloadId = keyof typeof workloads;
-
-const stringSchema = { type: "string" };
-const abilitySchema = { type: "string", enum: [...ABILITIES] };
-const dicePlanSchema = {
-  type: "object",
-  required: ["actionSummary", "canonicalIntent", "fingerprint", "ability", "difficultyClass", "situationalModifier", "advantage", "mixedPossible", "reason", "outcomes"],
-  properties: {
-    actionSummary: stringSchema,
-    canonicalIntent: stringSchema,
-    fingerprint: stringSchema,
-    ability: abilitySchema,
-    skill: stringSchema,
-    difficultyClass: { type: "number" },
-    situationalModifier: { type: "number" },
-    advantage: { type: "string", enum: ["normal", "advantage", "disadvantage"] },
-    mixedPossible: { type: "boolean" },
-    reason: stringSchema,
-    outcomes: {
-      type: "object",
-      required: [...DICE_OUTCOME_TIERS],
-      properties: Object.fromEntries(DICE_OUTCOME_TIERS.map((tier) => [tier, {
-        type: "object",
-        required: ["publicSummary", "narrationDetails"],
-        properties: { publicSummary: stringSchema, narrationDetails: stringSchema },
-      }])),
-    },
-  },
-};
 
 function argValue(name: string, fallback: string): string {
   const index = process.argv.indexOf(`--${name}`);
@@ -277,7 +249,7 @@ function positiveMemoryGate(probability: number | undefined): boolean {
 }
 
 function validDicePlan(value: unknown): boolean {
-  if (!isRecord(value) || !nonblank(value.actionSummary) || !nonblank(value.canonicalIntent)) return false;
+  if (!isRecord(value) || !nonblank(value.actionSummary) || !nonblank(value.canonicalIntent) || !nonblank(value.targetKey)) return false;
   if (typeof value.fingerprint !== "string" || typeof value.difficultyClass !== "number") return false;
   if (typeof value.ability !== "string" || !ABILITIES.includes(value.ability as (typeof ABILITIES)[number])) return false;
   const outcomes = value.outcomes;
@@ -291,7 +263,7 @@ async function measureDicePlan(session: GameSession, input: string, config: Mode
   return generateJsonWithMeter({
     apiKey: requireKey(), model: config.model, thinking: config.thinking,
     contents: buildDicePlanningPrompt(session, input, { secret: false, savingThrow: false, passive: false }),
-    schema: dicePlanSchema,
+    schema: diceCheckPlanJsonSchema,
   });
 }
 

@@ -94,9 +94,7 @@ export interface DiceCheckPlan {
   playerInput: string;
   actionSummary: string;
   canonicalIntent: string;
-  fingerprint: string;
   /** Stable machine identity of the action target, preferably an established character/item/location id. */
-  targetKey: string;
   checkType: DiceCheckType;
   ability: AbilityId;
   skill?: string;
@@ -172,23 +170,8 @@ export function outcomeForRoll(natural: number, total: number, difficultyClass: 
   return "mixed";
 }
 
-export function canonicalizeFingerprint(value: string): string {
-  return value.toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim()
-    .replace(/^(the|a|an)\s+/, "")
-    .replace(/\s+(the|a|an)\s+/g, " ")
-    .replace(/\s+/g, " ")
-    .slice(0, 160);
-}
-
 function seedScopeText(value: string | undefined): string {
   return value?.toLowerCase().replace(/\s+/g, " ").trim().slice(0, 160) ?? "";
-}
-
-export function fingerprintTarget(fingerprint: string): string {
-  const parts = fingerprint.split("|").map((part) => part.trim()).filter(Boolean);
-  return parts.length > 2 ? parts.slice(2).join(" ") : "";
 }
 
 // the seed is just campaign + turn nonce + the check's mechanical frame. a turn carries at
@@ -484,7 +467,7 @@ export function clampDifficultyClass(value: number, difficulty: GameDifficulty):
 export function validDiceCheckPlan(value: unknown): value is DiceCheckPlan {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
   const plan = value as Record<string, unknown>;
-  if (![plan.id, plan.campaignId, plan.playerInput, plan.actionSummary, plan.canonicalIntent, plan.fingerprint, plan.targetKey, plan.reason, plan.createdAt].every((entry) => typeof entry === "string" && entry.trim())) return false;
+  if (![plan.id, plan.campaignId, plan.playerInput, plan.actionSummary, plan.canonicalIntent, plan.reason, plan.createdAt].every((entry) => typeof entry === "string" && entry.trim())) return false;
   if (String(plan.targetKey).length > 160) return false;
   if (!Number.isSafeInteger(plan.turnNumber) || !Number.isSafeInteger(plan.difficultyClass)) return false;
   if (plan.checkType !== "skill" && plan.checkType !== "saving-throw") return false;

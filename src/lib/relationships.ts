@@ -1,9 +1,11 @@
 // Deterministic relationship derivation: the three axes (trust, warmth, respect-fear) are
 // computed purely from journal entries — never stored, never incremented by the LLM.
-// The same ledger always produces the same scores, so relationships survive compression,
-// cannot drift, and cannot be gamed by repetition: novelty-weighted decay means the tenth
-// identical compliment counts for almost nothing while the first genuine gesture lands.
-import type { GameSession, JournalEntry } from "./types";
+// the same ledger always produces the same scores, so relationships survive compression
+// and cannot drift. magnitude judgment is extraction's job, not this reducer's: the model
+// weighs each impact against the target's full context (history, frequency, elapsed time,
+// personality, agenda, manner) when it records it — fixed replay rules here would only
+// second-guess that judgment with none of the context.
+import type { GameSession } from "./types";
 
 export type RelationshipAxes = { trust: number; warmth: number; respectFear: number };
 
@@ -69,18 +71,6 @@ function tierFor(score: number, tiers: TierDef[]): AxisTier {
 
 type Axis = "trust" | "warmth" | "respectFear";
 
-const STOPWORDS = new Set(["the", "a", "an", "and", "or", "to", "of", "in", "his", "her", "their", "with", "for", "on", "at", "is", "was"]);
-
-function shingles(text: string): Set<string> {
-  return new Set(text.toLowerCase().replace(/[^a-z0-9\s]/g, "").split(/\s+/).filter((word) => word.length > 3 && !STOPWORDS.has(word)));
-}
-
-function similarity(a: Set<string>, b: Set<string>): number {
-  if (!a.size || !b.size) return 0;
-  let shared = 0;
-  for (const word of a) if (b.has(word)) shared += 1;
-  return shared / Math.min(a.size, b.size);
-}
 
 /**
  * Derives the player's relationship with one NPC from extraction-classified social impacts.
@@ -88,37 +78,25 @@ function similarity(a: Set<string>, b: Set<string>): number {
  * quarter weight, secondhand at a tenth. Repeated similar gestures decay geometrically.
  */
 export function deriveRelationship(session: Pick<GameSession, "ledger">, npcId: string): RelationshipReport {
+  // only explicit targets accumulate: when extraction judges that witnessing or hearing
+  // about an act moves a bystander, it includes that character in targetIds with the
+  // magnitude it judges right for them — the reducer applies no access attenuation of its own
   const relevant = (session.ledger?.journal ?? []).filter((entry) => {
     if (entry.status !== "active" || !entry.socialImpact) return false;
-    return entry.socialImpact.targetIds.includes(npcId) || entry.witnessIds.includes(npcId) || entry.informedIds.includes(npcId);
+    return (entry.socialImpact.targets ?? []).some((target) => target.id === npcId);
   }).sort((a, b) => a.turnNumber - b.turnNumber);
 
   const axes: RelationshipAxes = { trust: 0, warmth: 0, respectFear: 0 };
   const driverScores: Record<Axis, Array<{ text: string; weight: number }>> = { trust: [], warmth: [], respectFear: [] };
-  const seenByAxis: Record<Axis, Array<{ words: Set<string> }>> = { trust: [], warmth: [], respectFear: [] };
 
   for (const entry of relevant) {
-    const impact = entry.socialImpact;
-    if (!impact) continue;
-    // direct targets feel the interaction fully; watching how the player treats others
-    // still shapes opinion, but much more weakly — and secondhand weaker still
-    const access = impact.targetIds.includes(npcId) ? 1 : entry.witnessIds.includes(npcId) ? 0.25 : 0.1;
-    const words = shingles(entry.text);
+    const target = (entry.socialImpact?.targets ?? []).find((candidate) => candidate.id === npcId);
+    if (!target) continue;
     for (const axis of ["trust", "warmth", "respectFear"] as const) {
-      const value = impact[axis];
+      const value = target[axis];
       if (typeof value !== "number" || value === 0) continue;
-      let novelty = 1;
-      for (const prior of seenByAxis[axis]) {
-        if (similarity(words, prior.words) > 0.55) novelty *= 0.3;
-      }
-      seenByAxis[axis].push({ words });
-      const weight = value * novelty * access;
-      axes[axis] += weight;
-      // drivers cite direct interactions only — witness-weak effects are real but reading
-      // them as a relationship's top drivers looks like contamination
-      if (novelty >= 1 && access === 1) {
-        driverScores[axis].push({ text: entry.text, weight });
-      }
+      axes[axis] += value;
+      driverScores[axis].push({ text: entry.text, weight: value });
     }
   }
 

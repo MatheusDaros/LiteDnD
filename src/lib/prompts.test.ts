@@ -99,7 +99,9 @@ it("keeps extraction input compact instead of resending the whole chapter transc
   // budget covers ledger instructions + schema + fixture state incl. the social-impact classification contract; agenda fields added ~150 chars of schema
   // raised 10500 → 11200 for the social-impact contract → 11500 for the inventory
   // state/new-money/coinage rules — each sentence there pins a failure observed in live play
-  expect(prompt.length).toBeLessThan(11500);
+  // → 12100 for contextual magnitude judgment guidance + socialImpact visibility in the
+  // journal slice — the model cannot judge repetition against history it cannot see
+  expect(prompt.length).toBeLessThan(12100);
 });
 
 it("keeps canonical inventory and durable memories available to chapter compression", async () => {

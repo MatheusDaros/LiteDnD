@@ -1,4 +1,4 @@
-import type { GameDifficulty, PendingDiceCheck, PlayerMechanics } from "./dice";
+import type { DiceCheckPlan, DiceRollResult, GameDifficulty, PendingDiceCheck, PlayerMechanics } from "./dice";
 
 export type ThinkingPreference = "auto" | "low" | "medium" | "high";
 
@@ -270,7 +270,12 @@ export interface JournalEntry {
   supersedes: string[];
   supersededBy?: string;
   /** How this event shifts each target character's disposition toward the player — classified at extraction time, accumulated deterministically. */
-  socialImpact?: { targetIds: string[]; trust?: number; warmth?: number; respectFear?: number };
+  socialImpact?: {
+    /** per-target magnitudes: each character extraction judges moved by this memory,
+     *  with the magnitude it judged right FOR THEM — one event can land differently
+     *  on the target, a moved witness, and a secondhand hearer */
+    targets: Array<{ id: string; trust?: number; warmth?: number; respectFear?: number }>;
+  };
   createdAt: string;
 }
 
@@ -307,6 +312,11 @@ export interface DiceCheckTranscript {
   difficultyClass?: number;
   outcome?: string;
   naturalRolls?: number[];
+  /** Full committed payload, stored regardless of visibility so a regenerated turn can
+   *  reproduce the exact mechanical frame. never rendered for secret checks — spoiler
+   *  safety is a display concern; the data is local to the player's own browser anyway. */
+  plan?: DiceCheckPlan;
+  roll?: DiceRollResult;
 }
 
 export interface ChatMessage {

@@ -219,8 +219,8 @@ describe("browser storage", () => {
         status: "awaiting-confirmation",
         plan: {
           id: "check-1", campaignId: session.id, turnNumber: 1, playerInput: "I pick the lock.",
-          actionSummary: "pick the lock", canonicalIntent: "pick the lock", fingerprint: "pick|lockpicks|cellar door",
-          targetKey: "target:cellar door", checkType: "skill", ability: "dex", difficultyClass: 12,
+          actionSummary: "pick the lock", canonicalIntent: "pick the lock",
+          checkType: "skill", ability: "dex", difficultyClass: 12,
           situationalModifier: 0, advantage: "normal", visibility: "public", mixedPossible: false,
           reason: "locked door", createdAt: session.createdAt,
           outcomes: { criticalSuccess: outcome, success: outcome, mixed: outcome, failure: outcome, criticalFailure: outcome },

@@ -27,7 +27,7 @@ function outcomes() {
 function plan(partial: Partial<DiceCheckPlan> = {}): DiceCheckPlan {
   return {
     id: "check", campaignId: "campaign-a", turnNumber: 3, playerInput: "I pick the lock", actionSummary: "pick the lock",
-    canonicalIntent: "pick the lock with hidden picks", fingerprint: "pick the lock|hidden picks|cell door", targetKey: "target:cell door",
+    canonicalIntent: "pick the lock with hidden picks",
     checkType: "skill", ability: "dex", skill: "lockpicking", difficultyClass: 14, situationalModifier: 0,
     advantage: "normal", visibility: "public", mixedPossible: true, reason: "risky", outcomes: outcomes(), createdAt: new Date().toISOString(),
     ...partial,
@@ -73,7 +73,7 @@ describe("dice resolution", () => {
     expect(outcomeForRoll(1, 30, 5)).toBe("criticalFailure");
   });
 
-  it("same fingerprint always produces the same roll", () => {
+  it("the same plan always produces the same roll", () => {
     const first = rollDiceCheck(plan(), mechanics());
     const second = rollDiceCheck(plan(), mechanics());
     expect(second.keptRoll).toBe(first.keptRoll);
@@ -84,9 +84,7 @@ describe("dice resolution", () => {
     // the seed is campaign + turn nonce + mechanical frame only: rewording or retargeting
     // must never produce a different roll — that surface only ever enabled seed-shopping
     const base = rollDiceCheck(plan(), mechanics()).keptRoll;
-    expect(rollDiceCheck(plan({ campaignId: "campaign-a", targetKey: "target:cell door" }), mechanics()).keptRoll).toBe(base);
-    expect(rollDiceCheck(plan({ targetKey: "target:inn cellar door" }), mechanics()).keptRoll).toBe(base);
-    expect(rollDiceCheck(plan({ fingerprint: "carefully pick the lock" }), mechanics()).keptRoll).toBe(base);
+    expect(rollDiceCheck(plan({ campaignId: "campaign-a" }), mechanics()).keptRoll).toBe(base);
     expect(rollDiceCheck(plan({ campaignId: "campaign-b" }), mechanics()).keptRoll).not.toBe(base);
   });
 
@@ -167,11 +165,10 @@ describe("pending check validation", () => {
     expect(validPendingDiceCheck({ ...pending, status: "awaiting-narration" })).toBe(false);
     expect(validPendingDiceCheck({ plan: { ...plan(), skill: "Not Normalized!" }, status: "awaiting-confirmation" })).toBe(false);
     expect(validPendingDiceCheck({ plan: { ...plan(), campaignId: "" }, status: "awaiting-confirmation" })).toBe(false);
-    expect(validPendingDiceCheck({ plan: { ...plan(), targetKey: "" }, status: "awaiting-confirmation" })).toBe(false);
   });
 });
 
-describe("fingerprint hashing", () => {
+describe("seed hashing", () => {
   it("is stable and distinct", () => {
     expect(hashFingerprint("abc")).toBe(hashFingerprint("abc"));
     expect(hashFingerprint("abc")).not.toBe(hashFingerprint("abd"));

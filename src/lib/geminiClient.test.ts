@@ -10,7 +10,6 @@ import {
   generateCharacterSuggestions,
   generateMusicTheme,
   generateSceneImage,
-  planDiceCheck,
   scriptNarration,
   synthesizeSpeech,
   transcribeAudio,
@@ -457,105 +456,6 @@ describe("narration journal recall", () => {
       .mockResolvedValueOnce({ answers: { memory_needed: { type: "noul", noul: 0.9 } } })
       .mockRejectedValueOnce(new Error("ranker unavailable"));
     await expect(recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I unlock the blue door." })).resolves.toEqual({ memories: [exact], degraded: true, failureStage: "memory-rank" });
-  });
-});
-
-describe("dice check planning", () => {
-  const outcome = { publicSummary: "result", narrationDetails: "result detail" };
-  const outcomes = { criticalSuccess: outcome, success: outcome, mixed: outcome, failure: outcome, criticalFailure: outcome };
-
-  function plannerResult(fields: Record<string, unknown>) {
-    return {
-      actionSummary: "try the risky thing",
-      canonicalIntent: "try the risky thing carefully",
-      fingerprint: "try|careful method|cellar door",
-      targetKey: "target:cellar door",
-      ability: "dex",
-      difficultyClass: 13,
-      situationalModifier: 0,
-      advantage: "normal",
-      mixedPossible: false,
-      reason: "risky",
-      outcomes,
-      ...fields,
-    };
-  }
-
-  function plannerSession(): GameSession {
-    return {
-      ...session,
-      characterFacts: [{ id: "npc_guard", name: "Guard", knownFacts: [], ignorantOf: [], presentInScene: true }],
-      ledger: {
-        locations: [{ id: "loc_cellar", label: "Cellar", firstTurn: 1, updatedTurn: 1 }],
-        playerLocationId: "loc_cellar",
-        inventory: [{ id: "item_rope", name: "Hemp rope", quantity: 1, holder: { type: "player" }, firstTurn: 1, updatedTurn: 1 }],
-        journal: [],
-      },
-    };
-  }
-
-  async function planWith(result: Record<string, unknown>, playerInput = "I persuade the guard", gameSession = plannerSession()) {
-    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify(result) });
-    return planDiceCheck({
-      apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session: gameSession, playerInput, turnNumber: 4,
-      gate: { secret: false, savingThrow: false, passive: false },
-    });
-  }
-
-  it("stores campaign scope and resolves stable target identities without trusting model-invented ids", async () => {
-    const byName = await planWith(plannerResult({
-      fingerprint: "persuade|friendly lie|guard",
-      targetKey: "character:guard",
-    }));
-    expect(byName).toMatchObject({ campaignId: "s", targetKey: "character:npc_guard" });
-
-    const byItem = await planWith(plannerResult({
-      fingerprint: "tie|quick knot|hemp rope",
-      targetKey: "item:hemp-rope-invented",
-    }), "I tie the rope into a quick knot");
-    expect(byItem.targetKey).toBe("item:item_rope");
-
-    const schemaCall = sdk.generateContent.mock.calls.at(-1)?.[0];
-    expect(schemaCall.contents).toContain('"id":"npc_guard"');
-    expect(schemaCall.contents).toContain('"id":"item_rope"');
-    expect(schemaCall.config.responseJsonSchema.required).toContain("targetKey");
-  });
-
-  it("honors the declared target type when names collide across entity types", async () => {
-    const ambiguous = plannerSession();
-    ambiguous.ledger.inventory = [{ id: "item_guard", name: "Guard", quantity: 1, holder: { type: "player" }, firstTurn: 1, updatedTurn: 1 }];
-    const result = plannerResult({ fingerprint: "persuade|friendly lie|guard" });
-
-    const asCharacter = await planWith({ ...result, targetKey: "character:guard" }, "I persuade the guard", ambiguous);
-    const asItem = await planWith({ ...result, targetKey: "item:guard" }, "I use the guard", ambiguous);
-    expect(asCharacter.targetKey).toBe("character:npc_guard");
-    expect(asItem.targetKey).toBe("item:item_guard");
-
-    const mistyped = plannerSession();
-    mistyped.characterFacts = [];
-    mistyped.ledger.inventory = ambiguous.ledger.inventory;
-    const wrongType = await planWith({ ...result, targetKey: "character:guard" }, "I use the guard", mistyped);
-    expect(wrongType.targetKey).toBe("target:guard");
-  });
-
-  it("uses a bare target name only when it identifies one entity overall", async () => {
-    const result = plannerResult({ fingerprint: "persuade|friendly lie|guard", targetKey: "guard" });
-    const unique = await planWith(result);
-    expect(unique.targetKey).toBe("character:npc_guard");
-
-    const crowded = plannerSession();
-    crowded.characterFacts = [
-      { id: "npc_guard", name: "Guard", knownFacts: [], ignorantOf: [], presentInScene: true },
-      { id: "npc_guard_captain", name: "Guard", knownFacts: [], ignorantOf: [], presentInScene: true },
-    ];
-    crowded.ledger.inventory = [{ id: "item_guard", name: "Guard", quantity: 1, holder: { type: "player" }, firstTurn: 1, updatedTurn: 1 }];
-    const ambiguous = await planWith(result, "I persuade the guard", crowded);
-    expect(ambiguous.targetKey).toBe("target:guard");
-  });
-
-  it("normalizes missing or unusable target keys to the canonical fingerprint target", async () => {
-    const planned = await planWith(plannerResult({ targetKey: "" }));
-    expect(planned.targetKey).toBe("target:cellar door");
   });
 });
 

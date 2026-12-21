@@ -744,7 +744,7 @@ function dicePlanFixture(partial: Partial<DiceCheckPlan> = {}): DiceCheckPlan {
   const briefs = { publicSummary: "stake", narrationDetails: "detail" };
   return {
     id: "check-1", campaignId: "campaign-test", turnNumber: 1, playerInput: "I pick the lock", actionSummary: "pick the lock",
-    canonicalIntent: "pick the lock with picks", fingerprint: "pick lock|picks|cell door", targetKey: "target:cell door",
+    canonicalIntent: "pick the lock with picks",
     checkType: "skill", ability: "dex", skill: undefined, difficultyClass: 13, situationalModifier: 0,
     advantage: "normal", visibility: "public", mixedPossible: false, reason: "risky",
     outcomes: { criticalSuccess: briefs, success: briefs, mixed: briefs, failure: briefs, criticalFailure: briefs },
@@ -830,6 +830,12 @@ describe("dice pipeline", () => {
     const roll = { naturalRolls: [4], keptRoll: 4, total: 6, outcome: "failure" as const, seed: 1, committedAt: "" };
     await runTurn({ ...settings, session: read(), read, update, input: plan.playerInput, opening: false, dice: { plan, roll }, onProse: vi.fn(), onFactsError: vi.fn() });
     const gm = read().activeMessages.findLast((message) => message.role === "gm");
-    expect(gm?.diceCheck).toEqual({ actionSummary: "pick the lock", visibility: "secret" });
+    // spoiler-facing fields stay absent, but the committed payload is stored regardless of
+    // visibility so regeneration can reproduce the exact mechanical frame
+    expect(gm?.diceCheck).toMatchObject({ actionSummary: "pick the lock", visibility: "secret" });
+    expect(gm?.diceCheck?.total).toBeUndefined();
+    expect(gm?.diceCheck?.outcome).toBeUndefined();
+    expect(gm?.diceCheck?.plan).toBeDefined();
+    expect(gm?.diceCheck?.roll).toBeDefined();
   });
 });

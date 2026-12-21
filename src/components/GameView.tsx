@@ -3,6 +3,7 @@
 import { ArrowUp, BookOpen, ChevronDown, Download, FastForward, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, Rewind, Settings, Volume2, X , Dices } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
+import { mergeRefreshedCampaigns } from "@/lib/campaignRefresh";
 import { parseDialogue } from "@/lib/dialogue";
 import {
   deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
@@ -96,8 +97,10 @@ function refreshCampaignsFromStorage(): Promise<void> {
     do {
       campaignRefreshAgain = false;
       try {
-        const sessions = await loadSessions();
+        const refreshBaseline = new Map(campaignStore.read().sessions.map((session) => [session.id, session]));
+        const storedSessions = await loadSessions();
         const current = campaignStore.read();
+        const sessions = mergeRefreshedCampaigns(storedSessions, current.sessions, refreshBaseline);
         const activeId = current.activeId && sessions.some(({ id }) => id === current.activeId) ? current.activeId : null;
         campaignStore.write({ ...current, sessions, activeId, unavailable: false, loading: false });
       } catch {

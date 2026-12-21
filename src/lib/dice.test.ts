@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  checkSeed,
   abilityModifier,
   applyChapterGrowth,
   calculateDiceOdds,
@@ -87,6 +88,14 @@ describe("dice resolution", () => {
     expect(sameScope).toBe(base);
     expect(otherCampaign).not.toBe(base);
     expect(otherTarget).not.toBe(base);
+  });
+
+  it("repeating the same action on a later turn rolls fresh", () => {
+    // crash-replay within a turn reproduces the committed roll, but a new attempt turns
+    // later must be independent — otherwise failures are permanent for exact wordings
+    expect(checkSeed(plan({ turnNumber: 3 }))).toBe(checkSeed(plan({ turnNumber: 3 })));
+    expect(checkSeed(plan({ turnNumber: 4 }))).not.toBe(checkSeed(plan({ turnNumber: 3 })));
+    expect(checkSeed(plan({ turnNumber: 12 }))).not.toBe(checkSeed(plan({ turnNumber: 3 })));
   });
 
   it("different fingerprint produces independent rolls", () => {

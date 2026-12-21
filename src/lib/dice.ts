@@ -191,13 +191,18 @@ export function fingerprintTarget(fingerprint: string): string {
   return parts.length > 2 ? parts.slice(2).join(" ") : "";
 }
 
-export function checkSeed(plan: Pick<DiceCheckPlan, "campaignId" | "targetKey" | "fingerprint" | "ability" | "skill">): number {
+// turnNumber belongs in the seed: crash/reload replay within a turn must reproduce the
+// committed roll, but re-attempting the same action on a later turn is a genuinely new
+// attempt and must roll fresh — otherwise a failure becomes permanent for exact wordings
+// and rewording becomes seed-shopping for a better outcome.
+export function checkSeed(plan: Pick<DiceCheckPlan, "campaignId" | "targetKey" | "fingerprint" | "ability" | "skill" | "turnNumber">): number {
   return hashFingerprint(JSON.stringify([
     seedScopeText(plan.campaignId),
     seedScopeText(plan.targetKey) || seedScopeText(fingerprintTarget(plan.fingerprint)),
     canonicalizeFingerprint(plan.fingerprint),
     plan.ability,
     plan.skill ?? "",
+    Number.isSafeInteger(plan.turnNumber) ? plan.turnNumber : 0,
   ]));
 }
 

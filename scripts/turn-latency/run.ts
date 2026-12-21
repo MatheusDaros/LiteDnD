@@ -268,6 +268,10 @@ function nonblank(value: unknown): value is string {
   return typeof value === "string" && Boolean(value.trim());
 }
 
+function positiveDecision(probability: number | undefined): boolean {
+  return probability !== undefined && probability > 0.5 && probability <= 1;
+}
+
 function validDicePlan(value: unknown): boolean {
   if (!isRecord(value) || !nonblank(value.actionSummary) || !nonblank(value.canonicalIntent)) return false;
   if (typeof value.fingerprint !== "string" || typeof value.difficultyClass !== "number") return false;
@@ -432,8 +436,8 @@ async function runGates() {
       sequentialMs: roundMs(sequentialMs), parallelMs: roundMs(parallelMs), fusedMs: roundMs(fused.latencyMs),
       diceGateMs: roundMs(separateDice.latencyMs), memoryGateMs: roundMs(separateMemory.latencyMs),
       separateDiceProbability, fusedDiceProbability, separateMemoryProbability, fusedMemoryProbability,
-      diceClassificationAgree: (separateDiceProbability >= 0.5) === (fusedDiceProbability >= 0.5),
-      memoryClassificationAgree: (separateMemoryProbability >= 0.5) === (fusedMemoryProbability >= 0.5),
+      diceClassificationAgree: positiveDecision(separateDiceProbability) === positiveDecision(fusedDiceProbability),
+      memoryClassificationAgree: positiveDecision(separateMemoryProbability) === positiveDecision(fusedMemoryProbability),
       usage: {
         sequential: addUsage(separateDice.usage, separateMemory.usage),
         parallel: addUsage(parallelDice.usage, parallelMemory.usage),
@@ -659,7 +663,7 @@ async function runPipeline() {
           diceMs = dice.latencyMs;
           gateCost += dice.costUsd;
           usageParts.push(dice.usage);
-          if ((dice.answers.requires_check?.probability ?? 0) >= 0.5) {
+          if (positiveDecision(dice.answers.requires_check?.probability)) {
             const plan = await measureProductionDicePlan(session, input, turnNumber);
             dicePlan = plan.plan;
             planMs = plan.latencyMs;
@@ -670,7 +674,7 @@ async function runPipeline() {
           memoryGateMs = memory.latencyMs;
           gateCost += memory.costUsd;
           usageParts.push(memory.usage);
-          if (memory.probability >= 0.5) {
+          if (positiveDecision(memory.probability)) {
             const ranked = await rankMemories(session, input);
             rankMs = ranked.latencyMs;
             rankCost += ranked.costUsd;
@@ -682,7 +686,7 @@ async function runPipeline() {
             diceMs = dice.latencyMs;
             gateCost += dice.costUsd;
             usageParts.push(dice.usage);
-            if ((dice.answers.requires_check?.probability ?? 0) < 0.5) return;
+            if (!positiveDecision(dice.answers.requires_check?.probability)) return;
             const plan = await measureProductionDicePlan(session, input, turnNumber);
             dicePlan = plan.plan;
             planMs = plan.latencyMs;
@@ -693,7 +697,7 @@ async function runPipeline() {
             memoryGateMs = memory.latencyMs;
             gateCost += memory.costUsd;
             usageParts.push(memory.usage);
-            if (memory.probability < 0.5) return;
+            if (!positiveDecision(memory.probability)) return;
             const ranked = await rankMemories(session, input);
             rankMs = ranked.latencyMs;
             rankCost += ranked.costUsd;
@@ -707,8 +711,8 @@ async function runPipeline() {
           memoryGateMs = 0;
           gateCost += fused.costUsd;
           usageParts.push(fused.usage);
-          const dicePositive = (fused.answers.dice_requires_check?.probability ?? 0) >= 0.5;
-          const memoryPositive = (fused.answers.memory_needed?.probability ?? 0) >= 0.5;
+          const dicePositive = positiveDecision(fused.answers.dice_requires_check?.probability);
+          const memoryPositive = positiveDecision(fused.answers.memory_needed?.probability);
           const [plan, ranked] = await Promise.all([
             dicePositive ? measureProductionDicePlan(session, input, turnNumber) : null,
             memoryPositive ? rankMemories(session, input) : null,

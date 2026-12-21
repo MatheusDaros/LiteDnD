@@ -88,7 +88,7 @@ export interface DiceOutcomeBrief {
 
 export interface DiceCheckPlan {
   id: string;
-  /** Campaign the check belongs to; stored in the plan so export/import preserves already-committed checks. */
+  /** Campaign scope for the deterministic seed; stored in the plan because rolling does not receive the session. */
   campaignId: string;
   turnNumber: number;
   playerInput: string;

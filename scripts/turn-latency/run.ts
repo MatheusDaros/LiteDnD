@@ -268,8 +268,12 @@ function nonblank(value: unknown): value is string {
   return typeof value === "string" && Boolean(value.trim());
 }
 
-function positiveDecision(probability: number | undefined): boolean {
+function positiveVote(probability: number | undefined): boolean {
   return probability !== undefined && probability > 0.5 && probability <= 1;
+}
+
+function positiveMemoryGate(probability: number | undefined): boolean {
+  return probability !== undefined && probability >= 0.5 && probability <= 1;
 }
 
 function validDicePlan(value: unknown): boolean {
@@ -436,8 +440,8 @@ async function runGates() {
       sequentialMs: roundMs(sequentialMs), parallelMs: roundMs(parallelMs), fusedMs: roundMs(fused.latencyMs),
       diceGateMs: roundMs(separateDice.latencyMs), memoryGateMs: roundMs(separateMemory.latencyMs),
       separateDiceProbability, fusedDiceProbability, separateMemoryProbability, fusedMemoryProbability,
-      diceClassificationAgree: positiveDecision(separateDiceProbability) === positiveDecision(fusedDiceProbability),
-      memoryClassificationAgree: positiveDecision(separateMemoryProbability) === positiveDecision(fusedMemoryProbability),
+      diceClassificationAgree: positiveVote(separateDiceProbability) === positiveVote(fusedDiceProbability),
+      memoryClassificationAgree: positiveMemoryGate(separateMemoryProbability) === positiveMemoryGate(fusedMemoryProbability),
       usage: {
         sequential: addUsage(separateDice.usage, separateMemory.usage),
         parallel: addUsage(parallelDice.usage, parallelMemory.usage),
@@ -663,7 +667,7 @@ async function runPipeline() {
           diceMs = dice.latencyMs;
           gateCost += dice.costUsd;
           usageParts.push(dice.usage);
-          if (positiveDecision(dice.answers.requires_check?.probability)) {
+          if (positiveVote(dice.answers.requires_check?.probability)) {
             const plan = await measureProductionDicePlan(session, input, turnNumber);
             dicePlan = plan.plan;
             planMs = plan.latencyMs;
@@ -674,7 +678,7 @@ async function runPipeline() {
           memoryGateMs = memory.latencyMs;
           gateCost += memory.costUsd;
           usageParts.push(memory.usage);
-          if (positiveDecision(memory.probability)) {
+          if (positiveMemoryGate(memory.probability)) {
             const ranked = await rankMemories(session, input);
             rankMs = ranked.latencyMs;
             rankCost += ranked.costUsd;
@@ -686,7 +690,7 @@ async function runPipeline() {
             diceMs = dice.latencyMs;
             gateCost += dice.costUsd;
             usageParts.push(dice.usage);
-            if (!positiveDecision(dice.answers.requires_check?.probability)) return;
+            if (!positiveVote(dice.answers.requires_check?.probability)) return;
             const plan = await measureProductionDicePlan(session, input, turnNumber);
             dicePlan = plan.plan;
             planMs = plan.latencyMs;
@@ -697,7 +701,7 @@ async function runPipeline() {
             memoryGateMs = memory.latencyMs;
             gateCost += memory.costUsd;
             usageParts.push(memory.usage);
-            if (!positiveDecision(memory.probability)) return;
+            if (!positiveMemoryGate(memory.probability)) return;
             const ranked = await rankMemories(session, input);
             rankMs = ranked.latencyMs;
             rankCost += ranked.costUsd;
@@ -711,8 +715,8 @@ async function runPipeline() {
           memoryGateMs = 0;
           gateCost += fused.costUsd;
           usageParts.push(fused.usage);
-          const dicePositive = positiveDecision(fused.answers.dice_requires_check?.probability);
-          const memoryPositive = positiveDecision(fused.answers.memory_needed?.probability);
+          const dicePositive = positiveVote(fused.answers.dice_requires_check?.probability);
+          const memoryPositive = positiveMemoryGate(fused.answers.memory_needed?.probability);
           const [plan, ranked] = await Promise.all([
             dicePositive ? measureProductionDicePlan(session, input, turnNumber) : null,
             memoryPositive ? rankMemories(session, input) : null,

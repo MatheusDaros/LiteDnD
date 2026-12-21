@@ -463,7 +463,8 @@ async function runPlans() {
     { model: "gemini-4-neon", thinking: "LOW" },
   ]);
   const jobs = shuffledJobs(configs.flatMap((config) => Array.from({ length: reps }, (_, rep) => ({ config, rep }))));
-  await mapLimit(jobs, argNumber("concurrency", 3), async ({ config, rep }) => {
+  const concurrency = argNumber("concurrency", 3);
+  await mapLimit(jobs, concurrency, async ({ config, rep }) => {
     const key = ["plan", benchmarkVersion, benchmarkSize, workload, config.model, config.thinking, rep].join("|");
     if (done.has(key)) return;
     const session = benchmarkSession(benchmarkSize);
@@ -479,6 +480,7 @@ async function runPlans() {
       key, kind: "dice-plan", benchmarkVersion, size: benchmarkSize, workload, input, model: config.model, thinking: config.thinking, rep,
       error: error || undefined,
       valid: Boolean(!error && validDicePlan(value)),
+      runConcurrency: concurrency, jobSeed: argNumber("seed", 42180),
       fingerprint: typeof value?.fingerprint === "string" ? value.fingerprint : undefined,
       difficultyClass: typeof value?.difficultyClass === "number" ? value.difficultyClass : undefined,
       canonicalIntent: typeof value?.canonicalIntent === "string" ? value.canonicalIntent : undefined,
@@ -529,7 +531,8 @@ async function runNarration() {
     { model: "gemini-4-carbon", thinking: "LOW" },
   ]);
   const jobs = shuffledJobs(scenarios.flatMap((scenario) => configs.flatMap((config) => Array.from({ length: reps }, (_, rep) => ({ scenario, config, rep })))));
-  await mapLimit(jobs, argNumber("concurrency", 4), async ({ scenario, config, rep }) => {
+  const concurrency = argNumber("concurrency", 4);
+  await mapLimit(jobs, concurrency, async ({ scenario, config, rep }) => {
     const key = ["narration", benchmarkVersion, benchmarkSize, scenario.id, config.model, config.thinking, rep].join("|");
     if (done.has(key)) return;
     const session = benchmarkSession(benchmarkSize);
@@ -552,6 +555,7 @@ async function runNarration() {
       key, kind: "narration-model", benchmarkVersion, size: benchmarkSize, scenarioId: scenario.id, input: scenario.input,
       model: config.model, thinking: config.thinking, rep,
       issues, ...issueCounts(issues), issueCount: issues.length,
+      runConcurrency: concurrency, jobSeed: argNumber("seed", 42180),
       hallucinated: issues.some(({ severity }) => severity === "hallucination"),
       recallMissed: issues.some(({ severity }) => severity === "recall_miss"),
       structurallyInvalid: issues.some(({ severity }) => severity === "structural"),
@@ -582,7 +586,8 @@ async function runExtraction() {
     { model: "gemini-4-carbon", thinking: "LOW" },
   ]);
   const jobs = shuffledJobs(scenarios.flatMap((scenario) => configs.flatMap((config) => Array.from({ length: reps }, (_, rep) => ({ scenario, config, rep })))));
-  await mapLimit(jobs, argNumber("concurrency", 4), async ({ scenario, config, rep }) => {
+  const concurrency = argNumber("concurrency", 4);
+  await mapLimit(jobs, concurrency, async ({ scenario, config, rep }) => {
     const key = ["extraction", benchmarkVersion, benchmarkSize, scenario.id, config.model, config.thinking, rep].join("|");
     if (done.has(key)) return;
     const session = benchmarkSession(benchmarkSize);
@@ -607,6 +612,7 @@ async function runExtraction() {
       key, kind: "extraction-model", benchmarkVersion, size: benchmarkSize, scenarioId: scenario.id, input: scenario.input,
       model: config.model, thinking: config.thinking, rep,
       issues, ...issueCounts(issues), issueCount: issues.length,
+      runConcurrency: concurrency, jobSeed: argNumber("seed", 42180),
       hallucinated: issues.some(({ severity }) => severity === "hallucination"),
       recallMissed: issues.some(({ severity }) => severity === "recall_miss"),
       structurallyInvalid: issues.some(({ severity }) => severity === "structural"),
@@ -895,6 +901,7 @@ function summarize() {
       ...(kind === "memory-rank" || kind === "dice-plan" ? [row.workload ?? "unknown"] : []),
       row.model ?? "gemini-decision-2",
       row.thinking ?? "decision",
+      ...(kind === "memory-rank" ? [] : [`c${String(row.runConcurrency ?? "unrecorded")}`]),
     ].join("/"));
     if (kind === "memory-rank") {
       printTable(title, ["config", "n", "mean ms", "median ms", "cost/call"], [...groups.entries()].map(([config, group]) => [

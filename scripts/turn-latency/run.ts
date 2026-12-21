@@ -884,6 +884,10 @@ function presentValues<T>(rows: T[], select: (row: T) => number | null | undefin
   return rows.map(select).filter((value): value is number => typeof value === "number");
 }
 
+function meanMsText(values: number[]): string {
+  return values.length ? mean(values).toFixed(0) : "—";
+}
+
 function percent(value: number): string {
   return `${(value * 100).toFixed(0)}%`;
 }
@@ -951,7 +955,7 @@ function summarize() {
         percent(mean(group.map((row) => row.hallucinated ? 1 : 0))), percent(mean(group.map((row) => row.recallMissed ? 1 : 0))),
         percent(mean(group.map((row) => row.structurallyInvalid || (row.rejectedCount ?? 0) > 0 ? 1 : 0))),
         kind === "narration-model" ? mean(group.map((row) => row.timeToFirstTokenMs ?? 0)).toFixed(0) : "—",
-        kind === "narration-model" ? mean(presentValues(group, (row) => row.timeToVisibleProseMs)).toFixed(0) : "—",
+        kind === "narration-model" ? meanMsText(presentValues(group, (row) => row.timeToVisibleProseMs)) : "—",
         mean(group.map((row) => row.latencyMs ?? 0)).toFixed(0), median(group.map((row) => row.latencyMs ?? 0)).toFixed(0), `$${mean(group.map((row) => row.costUsd ?? 0)).toFixed(5)}`,
       ]));
     }

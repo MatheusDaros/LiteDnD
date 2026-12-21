@@ -23,6 +23,7 @@ import { parseGmResponse } from "../lib/parser";
 import { buildDialogueContext, buildNarrationContext, diceBindingBlock, DIALOGUE_SYSTEM_PROMPT, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
 import { sessionGenerationCostReporter } from "../lib/generationCostQueue";
 import type { GenerationCostReporter } from "../lib/generationCosts";
+import type { TurnProgressPhase } from "../lib/turnProgress";
 import { ownedImageIds } from "../lib/sessionImages";
 import { deleteSceneImages, loadSceneImage, saveSceneImage } from "../lib/storage";
 import type { CharacterFacts, ChatMessage, GameSession, ModelConfig, PendingCompression, TurnMemorySnapshot } from "../lib/types";
@@ -34,6 +35,7 @@ type SessionAccess = { read: () => GameSession | null; update: SessionUpdate };
 type Scene = { session: GameSession; message: ChatMessage };
 export type PipelineWarningKind = "memory-recall" | "turn-decisions";
 export type PipelineWarningHandler = (kind: PipelineWarningKind) => void;
+export type TurnProgressHandler = (phase: TurnProgressPhase) => void;
 
 function costReporter(sessionId: string, update: SessionUpdate, turnNumber?: number): GenerationCostReporter {
   return sessionGenerationCostReporter(sessionId, update, turnNumber);
@@ -201,7 +203,7 @@ export async function rewriteEditedTurnMemory({
 }
 
 export async function runTurn({
-  session, input, opening, apiKey, models, read, update, onProse, onFactsError, onPipelineWarning, onMessage, autoCharacterPortraits = true, dice,
+  session, input, opening, apiKey, models, read, update, onProse, onFactsError, onPipelineWarning, onProgress, onMessage, autoCharacterPortraits = true, dice,
 }: Settings & {
   session: GameSession;
   input: string;
@@ -211,6 +213,7 @@ export async function runTurn({
   onProse: (text: string) => void;
   onFactsError: () => void;
   onPipelineWarning?: PipelineWarningHandler;
+  onProgress?: TurnProgressHandler;
   onMessage?: (message: ChatMessage, session: GameSession) => void;
   autoCharacterPortraits?: GenerationToggle;
   dice?: { plan: DiceCheckPlan; roll: DiceRollResult };
@@ -225,6 +228,7 @@ export async function runTurn({
 
   const turnNumber = session.turnCount + 1;
   const onGenerationCost = costReporter(session.id, update, turnNumber);
+  if (!opening) onProgress?.("remembering");
   const recall = opening ? { memories: [] } : await recallNarrationJournalMemories({
     apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
   }).catch((error) => {
@@ -234,6 +238,8 @@ export async function runTurn({
   if (recall.degraded) onPipelineWarning?.("memory-recall");
   const journalMemories = recall.memories;
   let streamed = "";
+  let writingAnnounced = false;
+  onProgress?.("planning");
   const raw = await streamNarration({
     apiKey,
     model: models.narrationModel,
@@ -243,7 +249,12 @@ export async function runTurn({
     onGenerationCost,
     onChunk: (chunk) => {
       streamed += chunk;
-      onProse(parseGmResponse(streamed).prose);
+      const partial = parseGmResponse(streamed);
+      if (!writingAnnounced && (partial.gmTick !== null || partial.prose)) {
+        writingAnnounced = true;
+        onProgress?.("writing");
+      }
+      onProse(partial.prose);
     },
   });
   const parsed = parseGmResponse(raw);
@@ -278,6 +289,7 @@ export async function runTurn({
   });
   if (!narrated) return null;
 
+  onProgress?.("saving");
   const [decisions, ledgerPatch] = await Promise.all([
     evaluateTurnDecisions({
       apiKey, model: models.decisionModel, playerInput: input, previousScene: session.currentSceneLabel,
@@ -361,18 +373,20 @@ export async function enterDialogue({
 }
 
 export async function runDialogueExchange({
-  session, input, apiKey, models, read, update, onProse, onPipelineWarning, dice,
+  session, input, apiKey, models, read, update, onProse, onPipelineWarning, onProgress, dice,
 }: Settings & SessionAccess & {
   session: GameSession;
   input: string;
   onProse: (prose: string) => void;
   onPipelineWarning?: PipelineWarningHandler;
+  onProgress?: TurnProgressHandler;
   dice?: { plan: DiceCheckPlan; roll: DiceRollResult };
 }): Promise<{ interrupted: boolean }> {
   const dialogue = read()?.activeDialogue;
   if (!dialogue) throw new Error("No active dialogue.");
   const turnNumber = session.turnCount + 1;
   const onGenerationCost = costReporter(session.id, update, turnNumber);
+  onProgress?.("remembering");
   const recall = await recallNarrationJournalMemories({
     apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
   }).catch((error) => {
@@ -381,6 +395,7 @@ export async function runDialogueExchange({
   });
   if (recall.degraded) onPipelineWarning?.("memory-recall");
   const journalMemories = recall.memories;
+  onProgress?.("planning");
   // volatile scenes: does the world interrupt this exchange?
   // assessed every exchange, not only in volatile scenes: danger can erupt mid-conversation
   // in a scene that was calm when the dialogue started — the assessment is near-free
@@ -388,6 +403,7 @@ export async function runDialogueExchange({
     ? await assessDialogueInterruption({ apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost }).catch(() => false)
     : false;
   let streamed = "";
+  let writingAnnounced = false;
   const raw = await streamNarration({
     apiKey,
     model: models.dialogueModel,
@@ -401,6 +417,10 @@ export async function runDialogueExchange({
     onGenerationCost,
     onChunk: (chunk) => {
       streamed += chunk;
+      if (!writingAnnounced && streamed.trim()) {
+        writingAnnounced = true;
+        onProgress?.("writing");
+      }
       onProse(streamed);
     },
   });
@@ -437,6 +457,7 @@ export async function runDialogueExchange({
   if (!next) throw new Error("Dialogue was interrupted.");
   // long conversations batch-extract every 10 exchanges without leaving dialogue mode
   if (next.activeDialogue && next.activeDialogue.exchangesSinceExtraction >= 10) {
+    onProgress?.("saving");
     await extractDialogueBatch({ read, update, apiKey, models }).catch(() => {});
   }
   return { interrupted: interrupt };
@@ -532,13 +553,15 @@ export type DicePreparation =
   | { kind: "resolved"; plan: DiceCheckPlan; roll: DiceRollResult };
 
 export async function prepareDiceForTurn({
-  session, input, apiKey, models, update,
+  session, input, apiKey, models, update, onProgress,
 }: Settings & {
   session: GameSession;
   input: string;
   update: SessionUpdate;
+  onProgress?: TurnProgressHandler;
 }): Promise<DicePreparation> {
   if (session.difficulty === "sandbox") return { kind: "no-check" };
+  onProgress?.("reading");
   const turnNumber = session.turnCount + 1;
   const onGenerationCost = costReporter(session.id, update, turnNumber);
   const gate = await assessDiceGate({

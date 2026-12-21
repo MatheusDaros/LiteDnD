@@ -64,9 +64,18 @@ describe("turn pipeline", () => {
     const { read, update } = fixture();
     update((session) => ({ ...session, narrationTweaks: ["Slow the pacing.", "Increase the difficulty."] }));
     const onProse = vi.fn();
+    const onProgress = vi.fn();
     const thinkingModels = { ...DEFAULT_MODEL_CONFIG, narrationThinking: "high" as const, mechanicsThinking: "low" as const };
-    const scene = await runTurn({ ...settings, models: thinkingModels, session: read(), read, update, input: "", opening: true, onProse, onFactsError: vi.fn() });
+    io.streamNarration.mockImplementationOnce(async ({ onChunk }) => {
+      onChunk("<gm_tick>private");
+      expect(onProgress.mock.calls).toEqual([["planning"]]);
+      onChunk("</gm_tick>Fog rolls in.");
+      expect(onProgress.mock.calls).toEqual([["planning"], ["writing"]]);
+      return "<gm_tick>private</gm_tick>Fog rolls in.";
+    });
+    const scene = await runTurn({ ...settings, models: thinkingModels, session: read(), read, update, input: "", opening: true, onProse, onFactsError: vi.fn(), onProgress });
     expect(onProse.mock.calls).toEqual([[""], ["Fog rolls in."]]);
+    expect(onProgress.mock.calls).toEqual([["planning"], ["writing"], ["saving"]]);
     expect(io.streamNarration.mock.lastCall?.[0].thinkingLevel).toBe("high");
     expect(io.extractLedgerUpdate.mock.lastCall?.[0].thinkingLevel).toBe("low");
     expect(io.streamNarration.mock.lastCall?.[0].prompt).toMatch(
@@ -134,12 +143,14 @@ describe("turn pipeline", () => {
     io.recallNarrationJournalMemories.mockRejectedValueOnce(new Error("recall unavailable"));
     io.evaluateTurnDecisions.mockResolvedValueOnce({ sceneChanged: false, chapterBoundary: false, isOocCompress: false, degraded: true });
     const onPipelineWarning = vi.fn();
+    const onProgress = vi.fn();
     const scene = await runTurn({
       ...settings, session: read(), read, update, input: "I wait", opening: false,
-      onProse: vi.fn(), onFactsError: vi.fn(), onPipelineWarning,
+      onProse: vi.fn(), onFactsError: vi.fn(), onPipelineWarning, onProgress,
     });
     expect(scene).toBeNull();
     expect(read().turnCount).toBe(2);
+    expect(onProgress.mock.calls).toEqual([["remembering"], ["planning"], ["writing"], ["saving"]]);
     expect(onPipelineWarning.mock.calls.map(([kind]) => kind)).toEqual(["memory-recall", "turn-decisions"]);
   });
 

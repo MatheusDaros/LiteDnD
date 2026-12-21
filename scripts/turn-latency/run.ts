@@ -914,7 +914,7 @@ function summarize() {
 
   const gates = rows.filter((row) => row.kind === "gate-layout");
   if (gates.length) {
-    const gateGroups = groupBy(gates, (row) => `${row.size ?? "unknown"}/${row.workload ?? "unknown"}`);
+    const gateGroups = groupBy(gates, (row) => `${row.size ?? "unknown"}/${row.workload ?? "unknown"}/s${String(row.jobSeed ?? "unrecorded")}`);
     const tableRows: string[][] = [];
     for (const [config, group] of gateGroups.entries()) {
       const wall = (layout: "sequentialMs" | "parallelMs" | "fusedMs") => group.map((row) => Number(row[layout] ?? 0)).filter(Boolean);

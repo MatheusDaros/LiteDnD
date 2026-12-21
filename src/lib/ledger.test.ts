@@ -600,6 +600,32 @@ describe("inventory canonicalization and holder repair", () => {
     expect(ambiguous.ledger.inventory.filter((item) => item.holder.type === "character")).toHaveLength(0);
     expect(ambiguous.rejected.length).toBeGreaterThan(0);
   });
+
+  it("merges a colliding currency add instead of rejecting it", () => {
+    // models repeat natural ids across turns — the second 'copper-coins' add must merge
+    // into the stack with that id, not vanish as an id collision
+    const first = apply({ inventory: [
+      { op: "add", id: "copper-coins", name: "Copper Coins", quantity: 4, holder: { type: "player" } },
+    ] });
+    const second = apply({ inventory: [
+      { op: "add", id: "copper-coins", name: "Copper Coins", quantity: 5, holder: { type: "player" } },
+    ] }, undefined, first.ledger);
+    const stacks = second.ledger.inventory.filter((item) => item.name.toLowerCase().includes("copper"));
+    expect(stacks).toHaveLength(1);
+    expect(stacks[0]?.quantity).toBe(9);
+    expect(second.rejected).toEqual([]);
+  });
+
+  it("still rejects a colliding id for a genuinely different item", () => {
+    const first = apply({ inventory: [
+      { op: "add", id: "item-1", name: "Copper Coins", quantity: 4, holder: { type: "player" } },
+    ] });
+    const second = apply({ inventory: [
+      { op: "add", id: "item-1", name: "Healing Potion", quantity: 1, holder: { type: "player" } },
+    ] }, undefined, first.ledger);
+    expect(second.rejected.length).toBeGreaterThan(0);
+    expect(second.ledger.inventory.some((item) => item.name === "Healing Potion")).toBe(false);
+  });
 });
 
 describe("journal social impact validation", () => {

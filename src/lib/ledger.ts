@@ -600,19 +600,22 @@ export function applyLedgerPatch(
         continue;
       }
       const id = clean(operation.id);
-      if (id && itemById(id)) {
-        reject("Inventory item id already exists.");
-        continue;
-      }
       const quantity = operation.quantity ?? 1;
       const state = clean(operation.state) || undefined;
       const holder = normalizeHolder(operation.holder);
       const canonical = canonicalizeCurrency(name, state);
       const existingStack = ledger.inventory.find((item) => sameStack(item, canonical.name, canonical.state, holder));
+      // merge before the id-collision check: models repeat natural ids like "copper-coins"
+      // across turns, and a colliding add of the same canonical stack is a merge, not a
+      // conflict — rejecting it silently vanishes money the fiction says the player received
       if (existingStack) {
         existingStack.quantity += quantity;
         existingStack.updatedTurn = turnNumber;
       } else {
+        if (id && itemById(id)) {
+          reject("Inventory item id already exists.");
+          continue;
+        }
         ledger.inventory.push({
           id: id || newId("item"), name: canonical.name, quantity, holder,
           ...(canonical.state ? { state: canonical.state } : {}), firstTurn: turnNumber, updatedTurn: turnNumber,

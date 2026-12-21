@@ -124,9 +124,9 @@ async function planEval() {
       const prompt = buildDicePlanningPrompt(s, scenario.input, gate);
       const schema = {
         type: "object",
-        required: ["actionSummary", "canonicalIntent", "fingerprint", "ability", "difficultyClass", "situationalModifier", "advantage", "mixedPossible", "reason", "outcomes"],
+        required: ["actionSummary", "canonicalIntent", "fingerprint", "targetKey", "ability", "difficultyClass", "situationalModifier", "advantage", "mixedPossible", "reason", "outcomes"],
         properties: {
-          actionSummary: { type: "string" }, canonicalIntent: { type: "string" }, fingerprint: { type: "string" },
+          actionSummary: { type: "string" }, canonicalIntent: { type: "string" }, fingerprint: { type: "string" }, targetKey: { type: "string" },
           ability: { type: "string", enum: ["str", "dex", "con", "int", "wis", "cha"] },
           skill: { type: "string" }, difficultyClass: { type: "number" }, situationalModifier: { type: "number" },
           advantage: { type: "string", enum: ["normal", "advantage", "disadvantage"] }, mixedPossible: { type: "boolean" }, reason: { type: "string" },
@@ -159,7 +159,10 @@ async function planEval() {
           latencyMs: Math.round(r.latencyMs), inputTokens: r.usage.inputTokens, costUsd: r.costUsd,
         });
         // fingerprint stability: same check seeded twice reproduces identical rolls
-        const fakePlan = { fingerprint: String(v.fingerprint), ability: v.ability as AbilityId, skill: typeof v.skill === "string" ? v.skill : undefined } as DiceCheckPlan;
+        const fakePlan = {
+          campaignId: s.id, targetKey: typeof v.targetKey === "string" && v.targetKey.trim() ? v.targetKey : "none",
+          fingerprint: String(v.fingerprint), ability: v.ability as AbilityId, skill: typeof v.skill === "string" ? v.skill : undefined,
+        } as DiceCheckPlan;
         const seed1 = checkSeed(fakePlan);
         const seed2 = checkSeed({ ...fakePlan });
         log({ matrix: "seed", difficulty, scenario: scenario.id, pass: seed1 === seed2, seed: seed1 });
@@ -310,6 +313,7 @@ const seedVerify = () => {
   // seeding semantics: canonical check info — rewording the input must NOT change the roll
   const mech = mechanics("normal");
   const mkPlan = (fingerprint: string) => ({
+    campaignId: "campaign-eval", targetKey: "target:cellar door",
     fingerprint, ability: "dex", skill: "lockpicking", difficultyClass: 14, advantage: "normal",
   }) as DiceCheckPlan;
   const a = rollDiceCheck(mkPlan("pick lock|lockpicks|cellar door"), mech);

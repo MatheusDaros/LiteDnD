@@ -167,9 +167,9 @@ async function gateMatrix() {
 // ---------------------------------------------------------------------------
 const planSchema = {
   type: "object",
-  required: ["actionSummary", "canonicalIntent", "fingerprint", "ability", "difficultyClass", "situationalModifier", "advantage", "mixedPossible", "reason", "outcomes"],
+  required: ["actionSummary", "canonicalIntent", "fingerprint", "targetKey", "ability", "difficultyClass", "situationalModifier", "advantage", "mixedPossible", "reason", "outcomes"],
   properties: {
-    actionSummary: { type: "string" }, canonicalIntent: { type: "string" }, fingerprint: { type: "string" },
+    actionSummary: { type: "string" }, canonicalIntent: { type: "string" }, fingerprint: { type: "string" }, targetKey: { type: "string" },
     ability: { type: "string", enum: ["str", "dex", "con", "int", "wis", "cha"] },
     skill: { type: "string" }, difficultyClass: { type: "number" }, situationalModifier: { type: "number" },
     advantage: { type: "string", enum: ["normal", "advantage", "disadvantage"] }, mixedPossible: { type: "boolean" }, reason: { type: "string" },

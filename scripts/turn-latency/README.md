@@ -11,7 +11,7 @@ GEMINI_API_KEY=... npm run eval:turn-latency -- all
 - The owner is right: the gates use the Decisions API with `gemini-decision-2`. They are not flash-lite LLM calls.
 - The flash-lite call in the turn path is dice planning, and flash-lite LOW is already the right choice there: 1.76s mean versus 4.60s for Helium LOW and 13.77s for Neon LOW in this probe.
 - The biggest measured latency win is narration model choice. Flash-lite MINIMAL produced first visible prose in 1.18s mean versus 4.27s for Helium LOW, completed in 1.96s versus 5.59s, cost 5.2x less, and passed every targeted continuity probe in this run. The catch: its visible prose was about 35% shorter, so this is a strong experiment candidate, not yet proof that literary quality is unchanged.
-- Do not use flash-lite for ledger extraction. It is about 2.2x faster and 6x cheaper, but broad extraction probes failed corrections, rumor handling, memory audience, and inventory cases much more often than Helium.
+- Do not use flash-lite for ledger extraction. It is about 2.2x faster and 6x cheaper, but broad extraction probes failed corrections, rumor handling, memory audience, and inventory cases much more often than Helium. The current automatic extraction default is already Helium MINIMAL, not LOW.
 - Parallelizing the independent pre-narration dice/memory chains saves about 0.49s on a risky positive-path turn and about 0.17s even on a simple negative-path turn. Fusing the two Decision gate calls adds little once those chains are parallel.
 - The hidden `gm_tick` prefix costs roughly 0.7-1.0s before the player sees any prose in the pipeline runs. Reordering or shrinking that output is a significant perceived-latency opportunity, but it needs quality testing because the tick may be helping the model plan the scene.
 
@@ -24,7 +24,7 @@ Production uses the Google GenAI Decisions API (`client.decisions.create`, `api_
 - dice-check gating (`src/lib/geminiClient.ts:397-421`)
 - dialogue interruption and scene volatility (`src/lib/geminiClient.ts:1166-1207`)
 
-The flash-lite call visible in the turn path is dice planning, not gating: `planDiceCheck` is hardcoded to `gemini-3.5-flash-lite` at `src/lib/geminiClient.ts:423-468`. Ledger extraction still uses the configured mechanics model, defaulting to Helium (`src/lib/types.ts:19-31`).
+The flash-lite call visible in the turn path is dice planning, not gating: `planDiceCheck` is hardcoded to `gemini-3.5-flash-lite` at `src/lib/geminiClient.ts:423-468`. Ledger extraction uses the configured mechanics model, defaulting to Helium (`src/lib/types.ts:19-31`). Its thinking depth matters: the default `mechanicsThinking: "auto"` resolves to MINIMAL inside extraction (`src/lib/geminiClient.ts:1106-1114`), so the standard preset already uses Helium MINIMAL extraction. Narration `auto` instead resolves to LOW.
 
 ## Method and caveats
 
@@ -115,12 +115,12 @@ Interpretation:
 
 - Flash-lite extraction is consistently fast, but not accurate enough. Broad failures included unsuperseded corrections, malformed rumor journal entries, missing memory audiences, missing travel memories, and an inventory transfer failure.
 - The independent controlled extraction reps showed the same pattern even more sharply: flash-lite rows had issues on 50-75% of that small sample versus 0-13% for Helium rows.
-- Helium MINIMAL and LOW have essentially the same median extraction latency. MINIMAL was slightly cleaner in this small sample, but not enough to claim a quality improvement. Neither flash-lite configuration is a quality-equivalent latency win.
+- Helium MINIMAL and LOW have essentially the same median extraction latency. MINIMAL was slightly cleaner in this small sample and is already what production's automatic default resolves to; there is no measured reason to override it to LOW. Neither flash-lite configuration is a quality-equivalent latency win.
 - Neon and Carbon were clean in the smaller exploratory extraction matrix but cost about $0.03/call and were 2-3x slower than Helium. They are not justified for routine extraction.
 
 ## Production-shaped pipeline
 
-Positive path = risky action plus episodic memory recall. Simple path = inventory action with both gates negative. `first visible` and `unlock` are medians; `pre` is mean because it is the direct stage being compared.
+Positive path = risky action plus episodic memory recall. Simple path = inventory action with both gates negative. `first visible` and `unlock` are medians; `pre` is mean because it is the direct stage being compared. These rows used Helium LOW extraction before the harness audit identified MINIMAL as the production automatic default; pre-narration and first-visible measurements are unaffected, and the controlled extraction medians differ by only 75ms, so the unlock scale remains representative. New pipeline runs now default to Helium MINIMAL extraction.
 
 | workload / layout | pre-narration mean | first visible median | narration complete median | post-narration median | composer-unlock total median | cost/turn mean |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -146,7 +146,7 @@ Interpretation:
 4. **Keep dice planning on flash-lite LOW.** It is already hardcoded, fastest, cheapest, and produced valid plans in this probe.
 5. **Experiment with flash-lite MINIMAL narration, but do not silently declare it quality-equivalent.** It is the only measured change with a multi-second win: about 3.1s faster to first visible prose and 3.6s faster to completion versus Helium LOW. It passed the targeted continuity suite here, but its prose was materially shorter. Run a real-play sample or owner review before making it the default.
 6. **If flash-lite narration is rejected on style, test Helium MINIMAL as the compromise.** It was about 1.4s faster than Helium LOW by mean completion and passed the same probes, but still cost nearly as much and produced somewhat shorter prose.
-7. **Keep Helium for extraction.** Do not switch extraction to flash-lite unless a future regression run fixes its correction, rumor, memory-audience, and inventory failures. Helium MINIMAL can be evaluated further, but this run shows no meaningful median latency win over Helium LOW.
+7. **Keep Helium MINIMAL for extraction.** That is already what the production automatic default resolves to. Do not switch extraction to flash-lite unless a future regression run fixes its correction, rumor, memory-audience, and inventory failures; do not override Helium to LOW either, because this run shows no meaningful median latency or quality advantage.
 8. **Measure a prose-before-tick or smaller-tick narration format.** Hidden tick output costs about 0.7-1.0s of perceived latency in pipeline runs. This may be a cheap perceived-latency win, but only if quality does not regress when the model no longer plans before writing.
 9. **Consider composer UX separately from model latency.** The player can read streamed prose while extraction runs, but the composer remains disabled until the whole operation ends. Allowing typing while disabling send, or queueing the next action optimistically, would reduce perceived lockout without weakening ledger authority.
 10. **Do not chase Neon/Carbon for routine turns.** They are slower and much more expensive without a measured continuity advantage in these probes.

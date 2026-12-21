@@ -1464,8 +1464,8 @@ export default function GameView() {
         </main>
 
         <footer className="composer">
-          <div className="mx-auto max-w-3xl px-5 sm:px-9">
-            {hasActionDeck && <div className="flex justify-end py-1.5">
+          <div className="mx-auto flex max-h-[62dvh] max-w-3xl flex-col px-5 sm:px-9">
+            {hasActionDeck && <div className="flex shrink-0 justify-end py-1.5">
               <button type="button" className="subtle-button rounded-full px-3 py-1.5" aria-expanded={actionsOpen} aria-controls="action-drawer"
                 onClick={() => setActionsOpen(!actionsOpen)}>
                 <ChevronDown className={actionsOpen ? "" : "rotate-180"} size={15} aria-hidden="true" />
@@ -1484,7 +1484,7 @@ export default function GameView() {
                 <button type="button" className="button" disabled={mutationLocked} onClick={() => setCompression(false)}>Keep Playing</button>
               </div>
             </section>}
-            <form onSubmit={submit} className="mb-3 rounded-2xl border border-zinc-800 bg-zinc-900/90 transition focus-within:border-amber-500/50 focus-within:ring-2 focus-within:ring-amber-500/15">
+            <form onSubmit={submit} className="mb-3 shrink-0 rounded-2xl border border-zinc-800 bg-zinc-900/90 transition focus-within:border-amber-500/50 focus-within:ring-2 focus-within:ring-amber-500/15">
               <textarea ref={composerInput} className="block max-h-44 min-h-[4.15rem] w-full resize-none overflow-y-auto bg-transparent px-4 pb-1 pt-3.5 leading-relaxed placeholder:text-stone-400 focus-visible:outline-none! disabled:opacity-60" rows={2} aria-label="Your action" aria-describedby="composer-shortcuts" placeholder={session.activeDialogue ? "What do you say or do?" : "What do you do?"}
                 value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={inputKeyDown}
                 disabled={blocked || session.turnCount === 0 || Boolean(session.pendingDiceCheck)} />
@@ -1507,7 +1507,7 @@ export default function GameView() {
                 </div>
               </div>
             </form>
-            <div id="action-drawer" className="max-h-[42dvh] overflow-y-auto pb-4" hidden={!actionsOpen}>
+            <div id="action-drawer" className="min-h-0 flex-1 overflow-y-auto pb-4" hidden={!actionsOpen}>
             {!activeStream && !session.pendingCompression && Boolean(latestGm?.vectors?.length) && <section className="mb-3" aria-label="Possible vectors">
               <p className="mb-1.5 text-xs font-medium text-stone-400">Suggested actions</p>
               <div className="flex max-h-[6.75rem] flex-wrap gap-1.5 overflow-y-auto">

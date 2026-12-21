@@ -80,14 +80,14 @@ describe("dice resolution", () => {
     expect(second.outcome).toBe(first.outcome);
   });
 
-  it("campaign and target identity scope the deterministic seed", () => {
+  it("campaign identity scopes the deterministic seed, target and wording do not", () => {
+    // the seed is campaign + turn nonce + mechanical frame only: rewording or retargeting
+    // must never produce a different roll — that surface only ever enabled seed-shopping
     const base = rollDiceCheck(plan(), mechanics()).keptRoll;
-    const sameScope = rollDiceCheck(plan({ campaignId: "campaign-a", targetKey: "target:cell door" }), mechanics()).keptRoll;
-    const otherCampaign = rollDiceCheck(plan({ campaignId: "campaign-b" }), mechanics()).keptRoll;
-    const otherTarget = rollDiceCheck(plan({ targetKey: "target:inn cellar door" }), mechanics()).keptRoll;
-    expect(sameScope).toBe(base);
-    expect(otherCampaign).not.toBe(base);
-    expect(otherTarget).not.toBe(base);
+    expect(rollDiceCheck(plan({ campaignId: "campaign-a", targetKey: "target:cell door" }), mechanics()).keptRoll).toBe(base);
+    expect(rollDiceCheck(plan({ targetKey: "target:inn cellar door" }), mechanics()).keptRoll).toBe(base);
+    expect(rollDiceCheck(plan({ fingerprint: "carefully pick the lock" }), mechanics()).keptRoll).toBe(base);
+    expect(rollDiceCheck(plan({ campaignId: "campaign-b" }), mechanics()).keptRoll).not.toBe(base);
   });
 
   it("repeating the same action on a later turn rolls fresh", () => {
@@ -96,12 +96,6 @@ describe("dice resolution", () => {
     expect(checkSeed(plan({ turnNumber: 3 }))).toBe(checkSeed(plan({ turnNumber: 3 })));
     expect(checkSeed(plan({ turnNumber: 4 }))).not.toBe(checkSeed(plan({ turnNumber: 3 })));
     expect(checkSeed(plan({ turnNumber: 12 }))).not.toBe(checkSeed(plan({ turnNumber: 3 })));
-  });
-
-  it("different fingerprint produces independent rolls", () => {
-    const base = rollDiceCheck(plan(), mechanics());
-    const others = Array.from({ length: 12 }, (_, index) => rollDiceCheck(plan({ fingerprint: `other-${index}` }), mechanics()).keptRoll);
-    expect(others.some((roll) => roll !== base.keptRoll)).toBe(true);
   });
 
   it("advantage keeps the higher roll and disadvantage the lower", () => {

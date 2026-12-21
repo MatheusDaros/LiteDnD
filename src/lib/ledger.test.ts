@@ -600,6 +600,83 @@ describe("inventory canonicalization and holder repair", () => {
     expect(ambiguous.ledger.inventory.filter((item) => item.holder.type === "character")).toHaveLength(0);
     expect(ambiguous.rejected.length).toBeGreaterThan(0);
   });
+
+  it("merges a colliding currency add instead of rejecting it", () => {
+    // models repeat natural ids across turns — the second 'copper-coins' add must merge
+    // into the stack with that id, not vanish as an id collision
+    const first = apply({ inventory: [
+      { op: "add", id: "copper-coins", name: "Copper Coins", quantity: 4, holder: { type: "player" } },
+    ] });
+    const second = apply({ inventory: [
+      { op: "add", id: "copper-coins", name: "Copper Coins", quantity: 5, holder: { type: "player" } },
+    ] }, undefined, first.ledger);
+    const stacks = second.ledger.inventory.filter((item) => item.name.toLowerCase().includes("copper"));
+    expect(stacks).toHaveLength(1);
+    expect(stacks[0]?.quantity).toBe(9);
+    expect(second.rejected).toEqual([]);
+  });
+
+  it("folds a stack made identical by update instead of coexisting", () => {
+    // clearing the bent condition makes two silver stacks canonical twins — they must
+    // merge or the survivor pair confuses every later id-based move and add lookup
+    const first = apply({ inventory: [
+      { op: "add", id: "silver-plain", name: "Silver Coins", quantity: 3, holder: { type: "player" } },
+      { op: "add", id: "silver-bent", name: "Silver Coins", quantity: 2, holder: { type: "player" }, state: "bent" },
+    ] });
+    expect(first.ledger.inventory.filter((item) => item.name.toLowerCase().includes("silver"))).toHaveLength(2);
+    const second = apply({ inventory: [
+      { op: "update", itemId: "silver-bent", clearState: true },
+    ] }, undefined, first.ledger);
+    const silver = second.ledger.inventory.filter((item) => item.name.toLowerCase().includes("silver"));
+    expect(silver).toHaveLength(1);
+    expect(silver[0]?.quantity).toBe(5);
+  });
+
+  it("keeps intra-patch id references valid when an update triggers a fold", () => {
+    const first = apply({ inventory: [
+      { op: "add", id: "silver-plain", name: "Silver Coins", quantity: 3, holder: { type: "player" } },
+      { op: "add", id: "silver-bent", name: "Silver Coins", quantity: 2, holder: { type: "player" }, state: "bent" },
+    ] });
+    // one patch: clear the bent state (creating twins) then move the bent stack away —
+    // extraction wrote both operations against the pre-patch state, so the move must land
+    const cast = characters().concat([{ id: "mara", name: "Mara Vale", knownFacts: [], ignorantOf: [], presentInScene: true, locationId: "loc_tavern" }]) as never;
+    const second = apply({ inventory: [
+      { op: "update", itemId: "silver-bent", clearState: true },
+      { op: "move", itemId: "silver-bent", to: { type: "character", characterId: "mara" } },
+    ] }, cast, first.ledger);
+    expect(second.rejected).toEqual([]);
+    const maraStack = second.ledger.inventory.find((item) => item.holder.type === "character");
+    expect(maraStack?.quantity).toBe(2);
+    // the fold still happens after the patch: exactly one plain silver stack with the player
+    const playerSilver = second.ledger.inventory.filter((item) => item.holder.type === "player" && item.name.toLowerCase().includes("silver"));
+    expect(playerSilver).toHaveLength(1);
+    expect(playerSilver[0]?.quantity).toBe(3);
+  });
+
+  it("rejects when the colliding id belongs to a different stack than the merge target", () => {
+    // add of copper naming silver's id: merging silently would let a later move of that
+    // id drain the silver stack the model believes is copper
+    const first = apply({ inventory: [
+      { op: "add", id: "silver-coins", name: "Silver Coins", quantity: 3, holder: { type: "player" } },
+      { op: "add", id: "copper-coins", name: "Copper Coins", quantity: 4, holder: { type: "player" } },
+    ] });
+    const second = apply({ inventory: [
+      { op: "add", id: "silver-coins", name: "Copper Coins", quantity: 5, holder: { type: "player" } },
+    ] }, undefined, first.ledger);
+    expect(second.rejected.length).toBeGreaterThan(0);
+    expect(second.ledger.inventory.find((item) => item.id === "copper-coins")?.quantity).toBe(4);
+  });
+
+  it("still rejects a colliding id for a genuinely different item", () => {
+    const first = apply({ inventory: [
+      { op: "add", id: "item-1", name: "Copper Coins", quantity: 4, holder: { type: "player" } },
+    ] });
+    const second = apply({ inventory: [
+      { op: "add", id: "item-1", name: "Healing Potion", quantity: 1, holder: { type: "player" } },
+    ] }, undefined, first.ledger);
+    expect(second.rejected.length).toBeGreaterThan(0);
+    expect(second.ledger.inventory.some((item) => item.name === "Healing Potion")).toBe(false);
+  });
 });
 
 describe("journal social impact validation", () => {

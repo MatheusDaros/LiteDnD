@@ -580,6 +580,9 @@ export function applyLedgerPatch(
   };
   const itemById = (id: string | undefined) => ledger.inventory.find((item) => item.id === clean(id));
 
+  // update ops that make a stack identical to another queue here and fold after the patch
+  const pendingFolds: string[] = [];
+
   for (const [index, operation] of (patch.inventory ?? []).entries()) {
     const reject = (reason: string) => rejectionsPush(rejected, "inventory", index, reason);
     if (!validQuantity(operation.quantity)) {
@@ -600,19 +603,28 @@ export function applyLedgerPatch(
         continue;
       }
       const id = clean(operation.id);
-      if (id && itemById(id)) {
-        reject("Inventory item id already exists.");
-        continue;
-      }
       const quantity = operation.quantity ?? 1;
       const state = clean(operation.state) || undefined;
       const holder = normalizeHolder(operation.holder);
       const canonical = canonicalizeCurrency(name, state);
       const existingStack = ledger.inventory.find((item) => sameStack(item, canonical.name, canonical.state, holder));
-      if (existingStack) {
+      // merge before the id-collision check: models repeat natural ids like "copper-coins"
+      // across turns, and a colliding add of the same canonical stack is a merge, not a
+      // conflict — rejecting it silently vanishes money the fiction says the player received
+      // merging is only safe when the supplied id is absent or names this very stack —
+      // an id belonging to a different stack means the model's reference frame is wrong,
+      // and silently merging would let a follow-up move of that id drain the wrong stack
+      if (existingStack && (!id || id === existingStack.id || !itemById(id))) {
         existingStack.quantity += quantity;
         existingStack.updatedTurn = turnNumber;
+      } else if (existingStack) {
+        reject("Inventory item id already exists.");
+        continue;
       } else {
+        if (id && itemById(id)) {
+          reject("Inventory item id already exists.");
+          continue;
+        }
         ledger.inventory.push({
           id: id || newId("item"), name: canonical.name, quantity, holder,
           ...(canonical.state ? { state: canonical.state } : {}), firstTurn: turnNumber, updatedTurn: turnNumber,
@@ -662,6 +674,10 @@ export function applyLedgerPatch(
       else if (operation.clearState) delete item.state;
       if (operation.quantity !== undefined) item.quantity = operation.quantity;
       item.updatedTurn = turnNumber;
+      // canonical uniqueness holds at every write — but folding immediately would destroy
+      // an id later operations in this same patch may still reference: extraction wrote the
+      // whole patch against the pre-patch state. defer the fold to the end of the patch.
+      pendingFolds.push(item.id);
       continue;
     }
 
@@ -713,6 +729,18 @@ export function applyLedgerPatch(
         if (item.quantity === 0) ledger.inventory = ledger.inventory.filter((entry) => entry.id !== item.id);
       }
     }
+  }
+
+  // deferred canonical-uniqueness fold: applied only after every operation in the patch
+  // has run against the pre-patch reference frame, so intra-patch id references stay valid
+  for (const foldedId of pendingFolds) {
+    const folded = ledger.inventory.find((entry) => entry.id === foldedId);
+    if (!folded) continue;
+    const twin = ledger.inventory.find((candidate) => candidate.id !== folded.id && sameStack(candidate, folded.name, folded.state, folded.holder));
+    if (!twin) continue;
+    twin.quantity += folded.quantity;
+    twin.updatedTurn = turnNumber;
+    ledger.inventory = ledger.inventory.filter((entry) => entry.id !== folded.id);
   }
 
   const patchJournalIds = new Set<string>();

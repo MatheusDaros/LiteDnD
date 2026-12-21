@@ -191,13 +191,16 @@ export function fingerprintTarget(fingerprint: string): string {
   return parts.length > 2 ? parts.slice(2).join(" ") : "";
 }
 
-export function checkSeed(plan: Pick<DiceCheckPlan, "campaignId" | "targetKey" | "fingerprint" | "ability" | "skill">): number {
+// the seed is just campaign + turn nonce + the check's mechanical frame. a turn carries at
+// most one check, so nothing else is needed: replay within a turn reproduces the committed
+// roll, a later turn rolls fresh, and the action's wording or target deliberately play no
+// part — hashing input text only ever invented seed-shopping surface without buying anything.
+export function checkSeed(plan: Pick<DiceCheckPlan, "campaignId" | "ability" | "skill" | "turnNumber">): number {
   return hashFingerprint(JSON.stringify([
     seedScopeText(plan.campaignId),
-    seedScopeText(plan.targetKey) || seedScopeText(fingerprintTarget(plan.fingerprint)),
-    canonicalizeFingerprint(plan.fingerprint),
     plan.ability,
     plan.skill ?? "",
+    Number.isSafeInteger(plan.turnNumber) ? plan.turnNumber : 0,
   ]));
 }
 

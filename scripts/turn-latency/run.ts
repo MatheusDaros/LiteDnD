@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { applyLedgerPatch, parseCampaignLedgerPatch, type CampaignLedgerPatch } from "../../src/lib/ledger";
+import { applyLedgerPatch, parseCampaignLedgerPatch, type CampaignLedgerPatch, type LedgerRejection } from "../../src/lib/ledger";
 import { journalRecallCandidates, retrievePreciseJournal } from "../../src/lib/ledgerRetrieval";
 import { parseGmResponse } from "../../src/lib/parser";
 import {
@@ -8,12 +8,13 @@ import {
   buildDicePlanningPrompt,
   buildLedgerExtractionPrompt,
   buildNarrationContext,
+  diceBindingBlock,
   DICE_GATE_INSTRUCTIONS,
   narrationLedgerQueryText,
   WORLD_SIMULATION_SYSTEM_PROMPT,
 } from "../../src/lib/prompts";
-import { ledgerPatchJsonSchema } from "../../src/lib/geminiClient";
-import { ABILITIES, DICE_OUTCOME_TIERS } from "../../src/lib/dice";
+import { ledgerPatchJsonSchema, planDiceCheck } from "../../src/lib/geminiClient";
+import { ABILITIES, DICE_OUTCOME_TIERS, playerMechanics, rollDiceCheck, type DiceCheckPlan } from "../../src/lib/dice";
 import type { ChatMessage, GameSession, JournalEntry } from "../../src/lib/types";
 import {
   decideChoiceWithMeter,
@@ -238,6 +239,25 @@ async function rankMemories(session: GameSession, input: string, model = "gemini
   };
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function nonblank(value: unknown): value is string {
+  return typeof value === "string" && Boolean(value.trim());
+}
+
+function validDicePlan(value: unknown): boolean {
+  if (!isRecord(value) || !nonblank(value.actionSummary) || !nonblank(value.canonicalIntent)) return false;
+  if (typeof value.fingerprint !== "string" || typeof value.difficultyClass !== "number") return false;
+  if (typeof value.ability !== "string" || !ABILITIES.includes(value.ability as (typeof ABILITIES)[number])) return false;
+  const outcomes = value.outcomes;
+  return isRecord(outcomes) && DICE_OUTCOME_TIERS.every((tier) => {
+    const outcome = outcomes[tier];
+    return isRecord(outcome) && nonblank(outcome.publicSummary) && nonblank(outcome.narrationDetails);
+  });
+}
+
 async function measureDicePlan(session: GameSession, input: string, config: ModelThinking) {
   return generateJsonWithMeter({
     apiKey: requireKey(), model: config.model, thinking: config.thinking,
@@ -246,10 +266,46 @@ async function measureDicePlan(session: GameSession, input: string, config: Mode
   });
 }
 
-async function measureExtraction(session: GameSession, gmRaw: string, input: string, config: ModelThinking) {
+async function measureProductionDicePlan(session: GameSession, input: string, turnNumber: number) {
+  let usage = zeroUsage();
+  let costUsd = 0;
+  const started = performance.now();
+  const plan = await planDiceCheck({
+    apiKey: requireKey(), model: "gemini-3.5-flash-lite", thinkingLevel: "low",
+    session, playerInput: input, turnNumber,
+    gate: { secret: false, savingThrow: false, passive: false },
+    onGenerationCost: (entry) => {
+      usage = {
+        inputTokens: entry.usage.inputTokens,
+        outputTokens: entry.usage.outputTokens,
+        thinkingTokens: entry.usage.thinkingTokens,
+        totalTokens: entry.usage.totalTokens,
+      };
+      costUsd = entry.costUsd ?? 0;
+    },
+  });
+  return { plan, usage, latencyMs: performance.now() - started, costUsd };
+}
+
+async function streamBenchmarkNarration(model: string, thinking: EvalThinking, prompt: string) {
+  const started = performance.now();
+  let timeToVisibleProseMs: number | null = null;
+  const meter = await streamNarrationWithMeter({
+    apiKey: requireKey(), model, thinking,
+    systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT, prompt,
+    onRawUpdate: (raw) => {
+      if (timeToVisibleProseMs === null && parseGmResponse(raw).prose.trim()) {
+        timeToVisibleProseMs = performance.now() - started;
+      }
+    },
+  });
+  return { ...meter, timeToVisibleProseMs: timeToVisibleProseMs ?? meter.latencyMs };
+}
+
+async function measureExtraction(session: GameSession, gmRaw: string, input: string, config: ModelThinking, correctionFeedback?: string) {
   return generateJsonWithMeter({
     apiKey: requireKey(), model: config.model, thinking: config.thinking,
-    contents: buildLedgerExtractionPrompt(session, gmRaw, input),
+    contents: buildLedgerExtractionPrompt(session, gmRaw, input, [], correctionFeedback),
     schema: ledgerPatchJsonSchema,
   });
 }
@@ -267,6 +323,61 @@ function issueCounts(issues: ValidationIssue[]) {
     hallucinationCount: issues.filter(({ severity }) => severity === "hallucination").length,
     recallMissCount: issues.filter(({ severity }) => severity === "recall_miss").length,
     structuralCount: issues.filter(({ severity }) => severity === "structural").length,
+  };
+}
+
+function describeRejections(rejected: readonly LedgerRejection[]): string {
+  return rejected.map((rejection) => `- ${rejection.section}[${rejection.index}]: ${rejection.reason}`).join("\n");
+}
+
+function patchOperationCount(patch: CampaignLedgerPatch): number {
+  return (patch.locations?.length ?? 0) + (patch.characters?.length ?? 0) + (patch.inventory?.length ?? 0) + (patch.journal?.length ?? 0) + (patch.retractJournalIds?.length ?? 0)
+    + (patch.playerLocationId ? 1 : 0) + (patch.clearPlayerLocation ? 1 : 0);
+}
+
+async function measureExtractionWithRetry(session: GameSession, gmRaw: string, input: string, config: ModelThinking) {
+  const started = performance.now();
+  const probeState = { characterFacts: session.characterFacts, ledger: session.ledger };
+  const probeRejections = (patch: CampaignLedgerPatch): LedgerRejection[] => {
+    try {
+      return applyLedgerPatch(probeState, patch, session.turnCount).rejected;
+    } catch {
+      return [];
+    }
+  };
+  const firstMeter = await measureExtraction(session, gmRaw, input, config);
+  const firstPatch = parseCampaignLedgerPatch(firstMeter.value);
+  const firstRejections = probeRejections(firstPatch);
+  const usageParts = [firstMeter.usage];
+  let costUsd = firstMeter.costUsd;
+  let patch = firstPatch;
+  let rejected = firstRejections;
+  let correctionAttempted = false;
+  if (firstRejections.length) {
+    correctionAttempted = true;
+    try {
+      const correctedMeter = await measureExtraction(session, gmRaw, input, config, describeRejections(firstRejections));
+      usageParts.push(correctedMeter.usage);
+      costUsd += correctedMeter.costUsd;
+      const correctedPatch = parseCampaignLedgerPatch(correctedMeter.value);
+      const correctedRejections = probeRejections(correctedPatch);
+      const firstNet = patchOperationCount(firstPatch) - firstRejections.length;
+      const correctedNet = patchOperationCount(correctedPatch) - correctedRejections.length;
+      if (correctedNet >= firstNet) {
+        patch = correctedPatch;
+        rejected = correctedRejections;
+      }
+    } catch {
+      // Production keeps the first extraction when the correction call fails.
+    }
+  }
+  return {
+    patch,
+    rejected,
+    correctionAttempted,
+    usage: addUsage(...usageParts),
+    latencyMs: performance.now() - started,
+    costUsd,
   };
 }
 
@@ -346,7 +457,7 @@ async function runPlans() {
     appendResult({
       key, kind: "dice-plan", benchmarkVersion, size: benchmarkSize, workload, input, model: config.model, thinking: config.thinking, rep,
       error: error || undefined,
-      valid: Boolean(!error && value && typeof value.fingerprint === "string" && typeof value.difficultyClass === "number"),
+      valid: Boolean(!error && validDicePlan(value)),
       fingerprint: typeof value?.fingerprint === "string" ? value.fingerprint : undefined,
       difficultyClass: typeof value?.difficultyClass === "number" ? value.difficultyClass : undefined,
       canonicalIntent: typeof value?.canonicalIntent === "string" ? value.canonicalIntent : undefined,
@@ -404,12 +515,9 @@ async function runNarration() {
     const memories = scenarioMemories(session, scenario.requiredMemoryIds);
     const prompt = buildNarrationContext(session, scenario.input, false, { journalMemories: memories });
     let error = "";
-    let meter: Awaited<ReturnType<typeof streamNarrationWithMeter>> | null = null;
+    let meter: Awaited<ReturnType<typeof streamBenchmarkNarration>> | null = null;
     try {
-      meter = await streamNarrationWithMeter({
-        apiKey: requireKey(), model: config.model, thinking: config.thinking,
-        systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT, prompt,
-      });
+      meter = await streamBenchmarkNarration(config.model, config.thinking, prompt);
     } catch (caught) {
       error = caught instanceof Error ? caught.message : String(caught);
     }
@@ -429,6 +537,7 @@ async function runNarration() {
       proseChars: parsed.prose.length,
       usage: meter?.usage ?? zeroUsage(),
       timeToFirstTokenMs: roundMs(meter?.timeToFirstTokenMs ?? 0),
+      timeToVisibleProseMs: roundMs(meter?.timeToVisibleProseMs ?? 0),
       latencyMs: roundMs(meter?.latencyMs ?? 0),
       costUsd: meter?.costUsd ?? 0,
       error: error || undefined,
@@ -503,8 +612,10 @@ async function runPipeline() {
       const key = ["pipeline", benchmarkVersion, benchmarkSize, workload, layout, narrationModel, narrationThinking, mechanicsModel, mechanicsThinking, rep].join("|");
       if (done.has(key)) continue;
       const session = benchmarkSession(benchmarkSize);
+      const turnNumber = session.turnCount + 1;
       const started = performance.now();
       const preStarted = performance.now();
+      let dicePlan: DiceCheckPlan | null = null;
       let diceMs = 0;
       let memoryGateMs = 0;
       let rankMs = 0;
@@ -521,7 +632,8 @@ async function runPipeline() {
           diceMs = dice.latencyMs;
           gateCost += dice.costUsd;
           usageParts.push(dice.usage);
-          const plan = await measureDicePlan(session, input, { model: "gemini-3.5-flash-lite", thinking: "LOW" });
+          const plan = await measureProductionDicePlan(session, input, turnNumber);
+          dicePlan = plan.plan;
           planMs = plan.latencyMs;
           planCost += plan.costUsd;
           usageParts.push(plan.usage);
@@ -539,7 +651,8 @@ async function runPipeline() {
             diceMs = dice.latencyMs;
             gateCost += dice.costUsd;
             usageParts.push(dice.usage);
-            const plan = await measureDicePlan(session, input, { model: "gemini-3.5-flash-lite", thinking: "LOW" });
+            const plan = await measureProductionDicePlan(session, input, turnNumber);
+            dicePlan = plan.plan;
             planMs = plan.latencyMs;
             planCost += plan.costUsd;
             usageParts.push(plan.usage);
@@ -562,9 +675,10 @@ async function runPipeline() {
           gateCost += fused.costUsd;
           usageParts.push(fused.usage);
           const [plan, ranked] = await Promise.all([
-            measureDicePlan(session, input, { model: "gemini-3.5-flash-lite", thinking: "LOW" }),
+            measureProductionDicePlan(session, input, turnNumber),
             rankMemories(session, input),
           ]);
+          dicePlan = plan.plan;
           planMs = plan.latencyMs;
           rankMs = ranked.latencyMs;
           planCost += plan.costUsd;
@@ -581,13 +695,15 @@ async function runPipeline() {
         continue;
       }
 
-      let narration: Awaited<ReturnType<typeof streamNarrationWithMeter>> | null = null;
+      const diceRoll = dicePlan ? rollDiceCheck(dicePlan, playerMechanics(session)) : null;
+      const diceBinding = dicePlan && diceRoll ? diceBindingBlock(dicePlan, diceRoll, dicePlan.difficultyClass) : undefined;
+      let narration: Awaited<ReturnType<typeof streamBenchmarkNarration>> | null = null;
       try {
-        narration = await streamNarrationWithMeter({
-          apiKey: requireKey(), model: narrationModel, thinking: narrationThinking,
-          systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
-          prompt: buildNarrationContext(session, input, false, { journalMemories: memories }),
-        });
+        narration = await streamBenchmarkNarration(
+          narrationModel,
+          narrationThinking,
+          buildNarrationContext(session, input, false, { journalMemories: memories, ...(diceBinding ? { diceBinding } : {}) }),
+        );
       } catch (caught) {
         error = caught instanceof Error ? caught.message : String(caught);
       }
@@ -597,22 +713,33 @@ async function runPipeline() {
       }
       const parsed = parseGmResponse(narration.text);
       const createdAt = new Date().toISOString();
-      const turnNumber = session.turnCount + 1;
       const playerMessage: ChatMessage = { id: `bench-player-${rep}`, role: "player", turnNumber, rawText: input, prose: input, createdAt };
       const gmMessage: ChatMessage = { id: `bench-gm-${rep}`, role: "gm", turnNumber, rawText: narration.text, prose: parsed.prose, gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors, createdAt };
       const narratedSession: GameSession = { ...session, turnCount: turnNumber, activeMessages: [...session.activeMessages, playerMessage, gmMessage] };
       const postStarted = performance.now();
-      let extraction: Awaited<ReturnType<typeof measureExtraction>> | null = null;
+      let extraction: Awaited<ReturnType<typeof measureExtractionWithRetry>> | null = null;
       let decisions: Awaited<ReturnType<typeof measureTurnDecisions>> | null = null;
       let postError = "";
       const [extractionResult, decisionsResult] = await Promise.allSettled([
-        measureExtraction(narratedSession, narration.text, input, { model: mechanicsModel, thinking: mechanicsThinking }),
+        measureExtractionWithRetry(narratedSession, narration.text, input, { model: mechanicsModel, thinking: mechanicsThinking }),
         measureTurnDecisions(input, session.currentSceneLabel, parsed.prose),
       ]);
       if (extractionResult.status === "fulfilled") extraction = extractionResult.value;
       else postError += extractionResult.reason instanceof Error ? extractionResult.reason.message : String(extractionResult.reason);
       if (decisionsResult.status === "fulfilled") decisions = decisionsResult.value;
       else postError += decisionsResult.reason instanceof Error ? decisionsResult.reason.message : String(decisionsResult.reason);
+      let ledgerApplyMs = 0;
+      let ledgerRejectedCount = extraction?.rejected.length ?? 0;
+      if (extraction) {
+        const applyStarted = performance.now();
+        try {
+          const applied = applyLedgerPatch({ characterFacts: narratedSession.characterFacts, ledger: narratedSession.ledger }, extraction.patch, turnNumber);
+          ledgerRejectedCount = applied.rejected.length;
+        } catch (caught) {
+          postError += caught instanceof Error ? caught.message : String(caught);
+        }
+        ledgerApplyMs = performance.now() - applyStarted;
+      }
       const postNarrationMs = performance.now() - postStarted;
       const totalMs = performance.now() - started;
       usageParts.push(narration.usage, extraction?.usage ?? zeroUsage(), decisions?.usage ?? zeroUsage());
@@ -621,12 +748,16 @@ async function runPipeline() {
         narrationModel, narrationThinking, mechanicsModel, mechanicsThinking,
         diceGateMs: roundMs(diceMs), memoryGateMs: roundMs(memoryGateMs), memoryRankMs: roundMs(rankMs), dicePlanMs: roundMs(planMs),
         preNarrationMs: roundMs(preNarrationMs),
-        timeToFirstTokenMs: roundMs(narration.timeToFirstTokenMs), narrationLatencyMs: roundMs(narration.latencyMs),
-        firstVisibleMs: roundMs(preNarrationMs + narration.timeToFirstTokenMs),
+        timeToFirstTokenMs: roundMs(narration.timeToFirstTokenMs), timeToVisibleProseMs: roundMs(narration.timeToVisibleProseMs),
+        narrationLatencyMs: roundMs(narration.latencyMs),
+        firstVisibleMs: roundMs(preNarrationMs + narration.timeToVisibleProseMs),
         narrationCompleteMs: roundMs(preNarrationMs + narration.latencyMs),
-        extractionMs: roundMs(extraction?.latencyMs ?? 0), turnDecisionsMs: roundMs(decisions?.latencyMs ?? 0), postNarrationMs: roundMs(postNarrationMs),
+        extractionMs: roundMs(extraction?.latencyMs ?? 0), extractionCorrectionAttempted: extraction?.correctionAttempted ?? false,
+        extractionRejectedCount: extraction?.rejected.length ?? 0, ledgerRejectedCount, ledgerApplyMs: roundMs(ledgerApplyMs),
+        turnDecisionsMs: roundMs(decisions?.latencyMs ?? 0), postNarrationMs: roundMs(postNarrationMs),
         totalMs: roundMs(totalMs),
         memoryIds: memories.map(({ id }) => id),
+        diceOutcome: diceRoll?.outcome, diceBindingIncluded: Boolean(diceBinding),
         gmTickPresent: Boolean(parsed.gmTick), vectorsPresent: Boolean(parsed.vectors?.length), proseChars: parsed.prose.length,
         usage: addUsage(...usageParts),
         costUsd: gateCost + rankCost + planCost + narration.costUsd + (extraction?.costUsd ?? 0) + (decisions?.costUsd ?? 0),
@@ -638,10 +769,17 @@ async function runPipeline() {
 
 type Row = Record<string, unknown> & {
   kind?: string;
+  size?: string;
+  workload?: string;
   model?: string;
   thinking?: string;
   latencyMs?: number;
   timeToFirstTokenMs?: number;
+  timeToVisibleProseMs?: number;
+  narrationModel?: string;
+  narrationThinking?: string;
+  mechanicsModel?: string;
+  mechanicsThinking?: string;
   costUsd?: number;
   issueCount?: number;
   hallucinated?: boolean;
@@ -710,12 +848,17 @@ function summarize() {
 
   const gates = rows.filter((row) => row.kind === "gate-layout");
   if (gates.length) {
-    const wall = (layout: "sequentialMs" | "parallelMs" | "fusedMs") => gates.map((row) => Number(row[layout] ?? 0)).filter(Boolean);
-    printTable("Decision-gate layouts", ["layout", "n", "mean ms", "median ms", "memory agree", "dice agree"], [
-      ["sequential separate calls", String(gates.length), mean(wall("sequentialMs")).toFixed(0), median(wall("sequentialMs")).toFixed(0), percent(mean(gates.map((row) => row.memoryClassificationAgree ? 1 : 0))), percent(mean(gates.map((row) => row.diceClassificationAgree ? 1 : 0)))],
-      ["parallel separate calls", String(gates.length), mean(wall("parallelMs")).toFixed(0), median(wall("parallelMs")).toFixed(0), "", ""],
-      ["one fused decision call", String(gates.length), mean(wall("fusedMs")).toFixed(0), median(wall("fusedMs")).toFixed(0), percent(mean(gates.map((row) => row.memoryClassificationAgree ? 1 : 0))), percent(mean(gates.map((row) => row.diceClassificationAgree ? 1 : 0)))],
-    ]);
+    const gateGroups = groupBy(gates, (row) => `${row.size ?? "unknown"}/${row.workload ?? "unknown"}`);
+    const tableRows: string[][] = [];
+    for (const [config, group] of gateGroups.entries()) {
+      const wall = (layout: "sequentialMs" | "parallelMs" | "fusedMs") => group.map((row) => Number(row[layout] ?? 0)).filter(Boolean);
+      tableRows.push(
+        [config, "sequential separate calls", String(group.length), mean(wall("sequentialMs")).toFixed(0), median(wall("sequentialMs")).toFixed(0), percent(mean(group.map((row) => row.memoryClassificationAgree ? 1 : 0))), percent(mean(group.map((row) => row.diceClassificationAgree ? 1 : 0)))],
+        [config, "parallel separate calls", String(group.length), mean(wall("parallelMs")).toFixed(0), median(wall("parallelMs")).toFixed(0), "", ""],
+        [config, "one fused decision call", String(group.length), mean(wall("fusedMs")).toFixed(0), median(wall("fusedMs")).toFixed(0), percent(mean(group.map((row) => row.memoryClassificationAgree ? 1 : 0))), percent(mean(group.map((row) => row.diceClassificationAgree ? 1 : 0)))],
+      );
+    }
+    printTable("Decision-gate layouts", ["fixture", "layout", "n", "mean ms", "median ms", "memory agree", "dice agree"], tableRows);
   }
 
   for (const [kind, title] of [
@@ -726,7 +869,12 @@ function summarize() {
   ] as const) {
     const matching = rows.filter((row) => row.kind === kind);
     if (!matching.length) continue;
-    const groups = groupBy(matching, (row) => `${row.model ?? "gemini-decision-2"}:${row.thinking ?? "decision"}`);
+    const groups = groupBy(matching, (row) => [
+      row.size ?? "unknown",
+      ...(kind === "memory-rank" || kind === "dice-plan" ? [row.workload ?? "unknown"] : []),
+      row.model ?? "gemini-decision-2",
+      row.thinking ?? "decision",
+    ].join("/"));
     if (kind === "memory-rank") {
       printTable(title, ["config", "n", "mean ms", "median ms", "cost/call"], [...groups.entries()].map(([config, group]) => [
         config, String(group.length), mean(group.map((row) => row.latencyMs ?? 0)).toFixed(0), median(group.map((row) => row.latencyMs ?? 0)).toFixed(0), `$${mean(group.map((row) => row.costUsd ?? 0)).toFixed(5)}`,
@@ -736,21 +884,28 @@ function summarize() {
         config, String(group.length), percent(mean(group.map((row) => row.valid ? 1 : 0))), mean(group.map((row) => row.latencyMs ?? 0)).toFixed(0), median(group.map((row) => row.latencyMs ?? 0)).toFixed(0), `$${mean(group.map((row) => row.costUsd ?? 0)).toFixed(5)}`,
       ]));
     } else {
-      printTable(title, ["config", "n", "any issue", "hallucination", "recall miss", "structural/rejected", "TTFT mean", "mean ms", "median ms", "cost/call"], [...groups.entries()].map(([config, group]) => [
+      printTable(title, ["config", "n", "any issue", "hallucination", "recall miss", "structural/rejected", "raw TTFT mean", "visible prose mean", "mean ms", "median ms", "cost/call"], [...groups.entries()].map(([config, group]) => [
         config, String(group.length), percent(mean(group.map((row) => (row.issueCount ?? 0) > 0 ? 1 : 0))),
         percent(mean(group.map((row) => row.hallucinated ? 1 : 0))), percent(mean(group.map((row) => row.recallMissed ? 1 : 0))),
         percent(mean(group.map((row) => row.structurallyInvalid || (row.rejectedCount ?? 0) > 0 ? 1 : 0))),
         kind === "narration-model" ? mean(group.map((row) => row.timeToFirstTokenMs ?? 0)).toFixed(0) : "—",
+        kind === "narration-model" ? mean(group.map((row) => row.timeToVisibleProseMs ?? 0)).toFixed(0) : "—",
         mean(group.map((row) => row.latencyMs ?? 0)).toFixed(0), median(group.map((row) => row.latencyMs ?? 0)).toFixed(0), `$${mean(group.map((row) => row.costUsd ?? 0)).toFixed(5)}`,
       ]));
     }
   }
 
   const pipelines = rows.filter((row) => row.kind === "pipeline" && row.totalMs);
-  const pipelineGroups = groupBy(pipelines, (row) => row.layout ?? "unknown");
+  const pipelineGroups = groupBy(pipelines, (row) => [
+    row.size ?? "unknown",
+    row.workload ?? "unknown",
+    row.layout ?? "unknown",
+    `${row.narrationModel ?? "unknown"}:${row.narrationThinking ?? "unknown"}`,
+    `${row.mechanicsModel ?? "unknown"}:${row.mechanicsThinking ?? "unknown"}`,
+  ].join("/"));
   if (pipelineGroups.size) {
-    printTable("Forced positive-path turn pipeline", ["layout", "n", "pre mean", "first visible mean", "narration complete mean", "post mean", "total mean", "total median", "cost/turn"], [...pipelineGroups.entries()].map(([layout, group]) => [
-      layout, String(group.length),
+    printTable("Forced positive-path turn pipeline", ["configuration", "n", "pre mean", "first visible mean", "narration complete mean", "post mean", "total mean", "total median", "cost/turn"], [...pipelineGroups.entries()].map(([configuration, group]) => [
+      configuration, String(group.length),
       mean(group.map((row) => row.preNarrationMs ?? 0)).toFixed(0),
       mean(group.map((row) => row.firstVisibleMs ?? 0)).toFixed(0), mean(group.map((row) => row.narrationCompleteMs ?? 0)).toFixed(0),
       mean(group.map((row) => row.postNarrationMs ?? 0)).toFixed(0), mean(group.map((row) => row.totalMs ?? 0)).toFixed(0), median(group.map((row) => row.totalMs ?? 0)).toFixed(0),

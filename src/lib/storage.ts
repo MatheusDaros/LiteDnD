@@ -188,6 +188,7 @@ const browserTabId = typeof crypto !== "undefined" && typeof crypto.randomUUID =
 
 let campaignMigration: Promise<void> | null = null;
 let campaignWriteQueue: Promise<void> = Promise.resolve();
+const activeCampaignWrites = new Set<Promise<void>>();
 let campaignBroadcastChannel: BroadcastChannel | null | undefined;
 let campaignNotificationSequence = 0;
 
@@ -364,6 +365,9 @@ function enqueueCampaignWrite(operation: () => Promise<void>): Promise<void> {
     notifyCampaignsChanged();
   };
   const result = campaignWriteQueue.then(run, run);
+  activeCampaignWrites.add(result);
+  const forgetWrite = () => activeCampaignWrites.delete(result);
+  void result.then(forgetWrite, forgetWrite);
   campaignWriteQueue = result.then(() => undefined, () => undefined);
   return result;
 }
@@ -480,6 +484,15 @@ export async function loadSceneImage(id: string): Promise<string | null> {
 
 export async function deleteSceneImages(ids: readonly string[]): Promise<void> {
   if (typeof window === "undefined" || ids.length === 0) return;
+  // Compression and portrait replacement prune assets immediately after an optimistic campaign
+  // write. Wait for writes already in flight; if one fails, durable state may still reference these.
+  const pendingWrites = [...activeCampaignWrites];
+  if (pendingWrites.length) {
+    const results = await Promise.allSettled(pendingWrites);
+    if (results.some((result) => result.status === "rejected")) {
+      throw new Error("Campaign changes could not be saved; images were kept");
+    }
+  }
   if (typeof indexedDB === "undefined") {
     for (const id of ids) memoryImages.delete(id);
     return;

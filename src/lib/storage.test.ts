@@ -490,6 +490,37 @@ describe("browser storage", () => {
     await deleteSceneImages(["other"]);
   });
 
+  it("waits for a pending campaign write before pruning images", async () => {
+    await saveSceneImage("old-scene", "data:image/png;base64,AA==");
+
+    const write = saveSession(session);
+    await deleteSceneImages(["old-scene"]);
+
+    await write;
+    expect(await loadSceneImage("old-scene")).toBeNull();
+  });
+
+  it("keeps images when the campaign write they depend on fails", async () => {
+    await saveSceneImage("old-scene", "data:image/png;base64,AA==");
+    const indexedDbBacking = indexedDB;
+    vi.stubGlobal("indexedDB", {
+      open(name: string, version?: number) {
+        if (name !== "litednd-campaigns") return indexedDbBacking.open(name, version);
+        const request = {
+          error: new Error("campaign storage denied"),
+          onerror: undefined as undefined | (() => void),
+        };
+        queueMicrotask(() => request.onerror?.());
+        return request;
+      },
+    });
+
+    const write = saveSession(session);
+    await expect(deleteSceneImages(["old-scene"])).rejects.toThrow("Campaign changes could not be saved");
+    await expect(write).rejects.toThrow("campaign storage denied");
+    expect(await loadSceneImage("old-scene")).toBe("data:image/png;base64,AA==");
+  });
+
   it("rejects duplicate inventory or character IDs in imported ledgers", async () => {
     const bundle = JSON.parse(await exportSessionBundle(session));
     bundle.session.characterFacts = [session.characterFacts[0], session.characterFacts[0]];

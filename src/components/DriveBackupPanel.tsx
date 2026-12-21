@@ -14,7 +14,7 @@ function errorText(error: unknown, fallback: string): string {
 }
 
 export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onApiKey, onSyncBusyChange, syncBlockReason }: {
-  readSessions: () => GameSession[];
+  readSessions: () => Promise<GameSession[]>;
   apiKey: string;
   disabled: boolean;
   onSynced: (sessions: GameSession[]) => void;
@@ -45,7 +45,7 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
 
   async function runSync(state: DriveSyncState, auth: GoogleDriveConnection, prefix = "", retryLocalKeyChange = true) {
     const beforeKey = readLocalApiKeyForSync();
-    const result = await synchronizeDrive(auth.accessToken, state, readSessions(), beforeKey);
+    const result = await synchronizeDrive(auth.accessToken, state, await readSessions(), beforeKey);
     const next: DriveSyncState = {
       ...state,
       accountEmail: auth.email ?? state.accountEmail,

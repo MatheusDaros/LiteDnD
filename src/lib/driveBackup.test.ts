@@ -1,3 +1,4 @@
+import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it, vi, afterEach } from "vitest";
 import { applyDriveBackup, createLocalBackup, mergeDriveBackups, parseDriveBackup, parseDriveBackupDetails, type DriveBackup } from "./driveBackup";
 import { loadAudioAsset, loadSceneImage, loadSessions, saveAudioAsset, saveSceneImage, saveSessions } from "./storage";
@@ -152,6 +153,7 @@ describe("Google Drive backup merge", () => {
 
 describe("applying a Google Drive backup", () => {
   const items = new Map<string, string>();
+  let indexedDbBacking: IDBFactory;
 
   beforeEach(() => {
     items.clear();
@@ -162,7 +164,8 @@ describe("applying a Google Drive backup", () => {
         removeItem: (key: string) => items.delete(key),
       },
     });
-    vi.stubGlobal("indexedDB", undefined);
+    indexedDbBacking = new IDBFactory();
+    vi.stubGlobal("indexedDB", indexedDbBacking);
   });
 
   it("restores assets with stable IDs and removes assets for deleted campaigns", async () => {
@@ -170,11 +173,11 @@ describe("applying a Google Drive backup", () => {
       ...session("removed", "2026-12-17T10:00:00.000Z"),
       activeMessages: [{ id: "m", role: "gm" as const, turnNumber: 1, rawText: "Old", prose: "Old", sceneImageId: "removed-image", createdAt: "2026-12-17T10:00:00.000Z" }],
     };
-    saveSessions([removed]);
+    await saveSessions([removed]);
     await saveSceneImage("removed-image", "data:image/png;base64,AA==");
     await saveAudioAsset("removed-audio", "data:audio/mpeg;base64,AA==");
     removed.musicThemes = [{ id: "theme", mood: "calm", assetId: "removed-audio", prompt: "Theme", createdAt: "2026-12-17T10:00:00.000Z" }];
-    saveSessions([removed]);
+    await saveSessions([removed]);
 
     const kept = {
       ...session("kept", "2026-12-17T11:00:00.000Z"),
@@ -187,7 +190,7 @@ describe("applying a Google Drive backup", () => {
     )]);
     await applyDriveBackup(cloud, [removed]);
 
-    expect(loadSessions().map(({ id }) => id)).toEqual(["kept"]);
+    expect((await loadSessions()).map(({ id }) => id)).toEqual(["kept"]);
     expect(await loadSceneImage("kept-image")).toBe("data:image/png;base64,AQ==");
     expect(await loadAudioAsset("kept-audio")).toBe("data:audio/mpeg;base64,AQ==");
     expect(await loadSceneImage("removed-image")).toBeNull();
@@ -200,15 +203,21 @@ describe("applying a Google Drive backup", () => {
       activeMessages: [{ id: "m", role: "gm" as const, turnNumber: 1, rawText: "New", prose: "New", sceneImageId: "shared-image", createdAt: "2026-12-17T11:00:00.000Z" }],
     };
     await saveSceneImage("shared-image", "data:image/png;base64,AA==");
-    vi.stubGlobal("window", {
-      localStorage: {
-        getItem: (key: string) => items.get(key) ?? null,
-        setItem: () => { throw new Error("quota"); },
-        removeItem: (key: string) => items.delete(key),
+    vi.stubGlobal("indexedDB", {
+      open(name: string, version?: number) {
+        if (name !== "litednd-campaigns") return indexedDbBacking.open(name, version);
+        const request = {
+          error: new Error("campaign storage denied"),
+          onerror: undefined as undefined | (() => void),
+          onsuccess: undefined as undefined | (() => void),
+          onupgradeneeded: undefined as undefined | (() => void),
+        };
+        queueMicrotask(() => request.onerror?.());
+        return request;
       },
     });
     const cloud = backup([entry(game, { "shared-image": "data:image/png;base64,AQ==" })]);
-    await expect(applyDriveBackup(cloud, [])).rejects.toThrow("quota");
+    await expect(applyDriveBackup(cloud, [])).rejects.toThrow("campaign storage denied");
     expect(await loadSceneImage("shared-image")).toBe("data:image/png;base64,AA==");
   });
 });

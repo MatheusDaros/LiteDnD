@@ -1,5 +1,7 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { IDBFactory } from "fake-indexeddb";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { synchronizeDrive } from "./driveSync";
+import { loadSessions } from "./storage";
 import { createEmptyCampaignLedger, type GameSession } from "./types";
 
 function session(id: string, updatedAt = "2026-12-17T10:00:00.000Z"): GameSession {
@@ -50,6 +52,7 @@ function uploadResponses(fileName: string) {
 
 const state = { deviceId: "device", tombstones: {} };
 
+beforeEach(() => vi.stubGlobal("indexedDB", new IDBFactory()));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("synchronizeDrive", () => {
@@ -125,7 +128,6 @@ describe("synchronizeDrive", () => {
         removeItem: (key: string) => items.delete(key),
       },
     });
-    vi.stubGlobal("indexedDB", undefined);
     const remoteGame = session("remote", "2026-12-17T10:30:00.000Z");
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse({ files: [{ id: "file-a", name: "litednd-backup-device-a.json" }] }))
@@ -143,7 +145,8 @@ describe("synchronizeDrive", () => {
       updatedAt: "2026-12-17T10:45:00.000Z",
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(items.get("litednd:sessions")).toContain("remote");
+    expect((await loadSessions()).map(({ id }) => id)).toEqual(["remote"]);
+    expect(items.get("litednd:sessions")).toBeUndefined();
   });
 
   it("does not save merged campaigns locally when the Drive upload fails", async () => {
@@ -155,7 +158,6 @@ describe("synchronizeDrive", () => {
         removeItem: (key: string) => items.delete(key),
       },
     });
-    vi.stubGlobal("indexedDB", undefined);
     const localGame = session("local", "2026-12-17T10:00:00.000Z");
     const remoteGame = session("remote", "2026-12-17T10:30:00.000Z");
     const fetchMock = vi.fn()
@@ -165,6 +167,6 @@ describe("synchronizeDrive", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(synchronizeDrive("token", state, [localGame])).rejects.toThrow("network failure");
-    expect(items.get("litednd:sessions")).toBeUndefined();
+    expect(await loadSessions()).toEqual([]);
   });
 });

@@ -6,7 +6,7 @@ import { createCharacterMatcher } from "@/lib/characterLinks";
 import { parseDialogue } from "@/lib/dialogue";
 import {
   deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
-  clearSessionDeleted, deleteAudioAssets, loadUiConfig, retireSession, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSessions, saveUiConfig,
+  clearSessionDeleted, deleteAudioAssets, loadUiConfig, retireSession, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSession, saveSessions, saveUiConfig, subscribeCampaignChanges,
 } from "@/lib/storage";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type GameSession, type MusicMood } from "@/lib/types";
 import type { GenerationCostReporter } from "@/lib/generationCosts";
@@ -45,14 +45,70 @@ function nextTimestampAfter(previous: string): string {
   return new Date(nextMs).toISOString();
 }
 
-function readCampaigns() {
-  try {
-    const sessions = loadSessions();
-    const savedId = loadActiveSessionId();
-    return { sessions, activeId: sessions.find(({ id }) => id === savedId)?.id ?? null, unavailable: false };
-  } catch {
-    return { sessions: [], activeId: null, unavailable: true };
+type CampaignsState = {
+  sessions: GameSession[];
+  activeId: string | null;
+  unavailable: boolean;
+  loading: boolean;
+};
+
+async function readInitialCampaigns(): Promise<CampaignsState> {
+  const sessions = await loadSessions();
+  const savedId = loadActiveSessionId();
+  return {
+    sessions,
+    activeId: sessions.find(({ id }) => id === savedId)?.id ?? null,
+    unavailable: false,
+    loading: false,
+  };
+}
+
+const unloadedCampaigns: CampaignsState = { sessions: [], activeId: null, unavailable: false, loading: true };
+const campaignStore = createSharedStore<CampaignsState>(() => ({ ...unloadedCampaigns }));
+const serverCampaigns: CampaignsState = { ...unloadedCampaigns };
+
+function readServerCampaigns(): CampaignsState {
+  return serverCampaigns;
+}
+
+let initialCampaignLoad: Promise<void> | null = null;
+
+function ensureCampaignsLoaded(): Promise<void> {
+  if (!initialCampaignLoad) {
+    initialCampaignLoad = readInitialCampaigns().then(
+      (state) => campaignStore.write(state),
+      () => campaignStore.write({ sessions: [], activeId: null, unavailable: true, loading: false }),
+    );
   }
+  return initialCampaignLoad;
+}
+
+let campaignRefresh: Promise<void> | null = null;
+let campaignRefreshAgain = false;
+let refreshAfterDriveSync = false;
+
+function refreshCampaignsFromStorage(): Promise<void> {
+  if (campaignRefresh) {
+    campaignRefreshAgain = true;
+    return campaignRefresh;
+  }
+  campaignRefresh = (async () => {
+    do {
+      campaignRefreshAgain = false;
+      try {
+        const sessions = await loadSessions();
+        const current = campaignStore.read();
+        const activeId = current.activeId && sessions.some(({ id }) => id === current.activeId) ? current.activeId : null;
+        campaignStore.write({ ...current, sessions, activeId, unavailable: false, loading: false });
+      } catch {
+        const current = campaignStore.read();
+        campaignStore.write({ ...current, unavailable: true, loading: false });
+      }
+    } while (campaignRefreshAgain);
+  })().finally(() => {
+    campaignRefresh = null;
+  });
+  return campaignRefresh;
 }
 
 function readSettings() {
@@ -63,15 +119,6 @@ function readSettings() {
   } catch {
     return { apiKey, models: { ...DEFAULT_MODEL_CONFIG }, ui: { ...DEFAULT_UI_CONFIG }, unavailable: true };
   }
-}
-
-type CampaignsState = ReturnType<typeof readCampaigns>;
-
-const campaignStore = createSharedStore(readCampaigns);
-const serverCampaigns: CampaignsState = { sessions: [], activeId: null, unavailable: false };
-
-function readServerCampaigns(): CampaignsState {
-  return serverCampaigns;
 }
 
 type CharacterLinks = {
@@ -336,7 +383,8 @@ function sharedOperationBusy(): boolean {
 }
 
 function campaignMutationBusy(): boolean {
-  return sharedOperationBusy() || driveSyncBusyStore.read();
+  const campaigns = campaignStore.read();
+  return sharedOperationBusy() || driveSyncBusyStore.read() || campaigns.loading || campaigns.unavailable;
 }
 
 export default function GameView() {
@@ -401,14 +449,33 @@ export default function GameView() {
     return () => window.clearTimeout(timeout);
   }, [download]);
 
-  function replaceSessions(sessions: GameSession[]) {
-    saveSessions(sessions);
-    const next = { ...campaignStore.read(), sessions };
-    campaignStore.write(next);
+  function showError(message: string) {
+    setNotice(message);
+  }
+
+  function reportPersistenceError(error: unknown) {
+    console.error("Campaign change could not be saved", error);
+    showError("The campaign change could not be saved in this browser.");
+  }
+
+  function trackCampaignWrite(write: Promise<void>) {
+    void write.catch((error) => {
+      reportPersistenceError(error);
+      void refreshCampaignsFromStorage();
+    });
+  }
+
+  function writeSessionOptimistically(sessionToWrite: GameSession) {
+    trackCampaignWrite(saveSession(sessionToWrite));
+    const current = campaignStore.read();
+    const exists = current.sessions.some(({ id }) => id === sessionToWrite.id);
+    const sessions = exists
+      ? current.sessions.map((saved) => saved.id === sessionToWrite.id ? sessionToWrite : saved)
+      : [sessionToWrite, ...current.sessions];
+    campaignStore.write({ ...current, sessions });
   }
 
   function applySyncedSessions(sessions: GameSession[]) {
-    saveSessions(sessions);
     const activeId = campaignStore.read().activeId;
     const nextActiveId = activeId && sessions.some(({ id }) => id === activeId) ? activeId : null;
     if (nextActiveId !== activeId) saveActiveSessionId(null);
@@ -457,24 +524,23 @@ export default function GameView() {
   }
 
   useEffect(() => {
-    // Cross-tab sync: another tab's writes land in localStorage but not in this tab's memory.
-    // Memory is only ever a mirror of storage (every mutation writes through), so adopting
-    // the stored sessions is always safe and prevents stale snapshots overwriting newer turns.
-    const onStorage = (event: StorageEvent) => {
-      if (event.key !== null && event.key !== "litednd:sessions" && event.key !== "litednd:deleted-sessions") return;
-      if (driveSyncBusyStore.read()) return;
-      try {
-        const sessions = loadSessions();
-        const current = campaignStore.read();
-        if (JSON.stringify(sessions) === JSON.stringify(current.sessions)) return;
-        const activeId = current.activeId && sessions.some(({ id }) => id === current.activeId) ? current.activeId : null;
-        campaignStore.write({ ...current, sessions, activeId });
-      } catch {
-        // malformed external write — ignore
+    void ensureCampaignsLoaded();
+    const unsubscribeCampaigns = subscribeCampaignChanges(() => {
+      if (driveSyncBusyStore.read()) {
+        refreshAfterDriveSync = true;
+        return;
       }
+      void refreshCampaignsFromStorage();
+    });
+    const unsubscribeDriveSync = driveSyncBusyStore.subscribe(() => {
+      if (driveSyncBusyStore.read() || !refreshAfterDriveSync) return;
+      refreshAfterDriveSync = false;
+      void refreshCampaignsFromStorage();
+    });
+    return () => {
+      unsubscribeCampaigns();
+      unsubscribeDriveSync();
     };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
   function read(id: string) {
@@ -489,7 +555,7 @@ export default function GameView() {
       const value = transform(current);
       if (!value) return null;
       const next = options?.touchUpdatedAt === false ? value : { ...value, updatedAt: nextTimestampAfter(current.updatedAt) };
-      replaceSessions(campaignStore.read().sessions.map((saved) => saved.id === id ? next : saved));
+      writeSessionOptimistically(next);
       return next;
     };
   }
@@ -504,10 +570,6 @@ export default function GameView() {
       flushQueuedGenerationCosts(sessionId, update(sessionId), Boolean(read(sessionId)));
     }
   });
-
-  function showError(message: string) {
-    setNotice(message);
-  }
 
   function renameCampaignById(id: string, title: string) {
     const saved = update(id)((current) => ({ ...current, title }));
@@ -551,11 +613,12 @@ export default function GameView() {
       } catch {
         showError("The save was imported, but its cloud deletion marker could not be cleared.");
       }
-      const sessions = loadSessions();
+      const sessions = await loadSessions();
       const next = {
         sessions,
         activeId: restored.id,
         unavailable: false,
+        loading: false,
       };
       campaignStore.write(next);
       atBottom.current = true;
@@ -675,7 +738,9 @@ export default function GameView() {
     setJournal(null);
     try {
       retireSession(id, target.updatedAt);
-      replaceSessions(campaignStore.read().sessions.filter((saved) => saved.id !== id));
+      trackCampaignWrite(saveSessions([]));
+      const current = campaignStore.read();
+      campaignStore.write({ ...current, sessions: current.sessions.filter((saved) => saved.id !== id) });
     } catch {
       showError("The campaign could not be deleted.");
       return;
@@ -1066,7 +1131,12 @@ export default function GameView() {
         await saveSceneImage(referenceImageId, portrait);
         imageSaved = true;
       }
-      replaceSessions([next, ...campaignStore.read().sessions]);
+      await saveSession(next);
+      const current = campaignStore.read();
+      const sessions = current.sessions.some(({ id }) => id === next.id)
+        ? current.sessions.map((saved) => saved.id === next.id ? next : saved)
+        : [next, ...current.sessions];
+      campaignStore.write({ ...current, sessions });
       campaignSaved = true;
       selectSession(next.id);
     } catch {
@@ -1153,7 +1223,7 @@ export default function GameView() {
   }
 
   const blocked = Boolean(operation || driveSyncing || session?.pendingCompression);
-  const mutationLocked = Boolean(operation) || driveSyncing;
+  const mutationLocked = Boolean(operation) || driveSyncing || campaigns.loading || campaigns.unavailable;
   const chapter = (session?.chapters.length ?? 0) + 1;
   const characterLinks = { match: matchCharacters, characters: session?.characterFacts ?? [], onCharacter: (characterId: string) => setJournal({ characterId }) };
 
@@ -1194,7 +1264,9 @@ export default function GameView() {
         </div>
       </header>
 
-      {campaigns.unavailable ? <main className="mx-auto max-w-2xl px-6 py-16" role="alert">
+      {campaigns.loading ? <main className="mx-auto flex max-w-2xl items-center gap-3 px-6 py-16 text-stone-300" role="status">
+        <LoaderCircle className="motion-safe:animate-spin" size={17} aria-hidden="true" /> Loading saved campaigns…
+      </main> : campaigns.unavailable ? <main className="mx-auto max-w-2xl px-6 py-16" role="alert">
         Saved campaigns could not be read. Check this browser’s storage before starting another story.
       </main> : !session ? <>
         {notice && <p role="alert" className="mx-auto mt-5 px-5 text-sm text-rose-300">{notice}</p>}

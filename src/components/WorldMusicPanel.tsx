@@ -143,7 +143,7 @@ export function WorldMusicPanel({ session, open, generating, error, musicModel, 
           <p className="eyebrow flex items-center gap-1.5"><Music size={13} aria-hidden="true" /> World score</p>
           <h2 id="world-music-title" className="mt-1 font-serif text-xl leading-tight">Themes for this world</h2>
         </div>
-        <button type="button" className="icon-button size-8" aria-label="Close music panel" autoFocus onClick={onClose}><X size={15} aria-hidden="true" /></button>
+        <button type="button" className="icon-button size-8 max-sm:size-10" aria-label="Close music panel" autoFocus onClick={onClose}><X size={15} aria-hidden="true" /></button>
       </div>
 
       {themes.length ? <div className="mt-3 space-y-3">

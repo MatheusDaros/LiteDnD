@@ -538,6 +538,21 @@ describe("dice check planning", () => {
     expect(wrongType.targetKey).toBe("target:guard");
   });
 
+  it("uses a bare target name only when it identifies one entity overall", async () => {
+    const result = plannerResult({ fingerprint: "persuade|friendly lie|guard", targetKey: "guard" });
+    const unique = await planWith(result);
+    expect(unique.targetKey).toBe("character:npc_guard");
+
+    const crowded = plannerSession();
+    crowded.characterFacts = [
+      { id: "npc_guard", name: "Guard", knownFacts: [], ignorantOf: [], presentInScene: true },
+      { id: "npc_guard_captain", name: "Guard", knownFacts: [], ignorantOf: [], presentInScene: true },
+    ];
+    crowded.ledger.inventory = [{ id: "item_guard", name: "Guard", quantity: 1, holder: { type: "player" }, firstTurn: 1, updatedTurn: 1 }];
+    const ambiguous = await planWith(result, "I persuade the guard", crowded);
+    expect(ambiguous.targetKey).toBe("target:guard");
+  });
+
   it("normalizes missing or unusable target keys to the canonical fingerprint target", async () => {
     const planned = await planWith(plannerResult({ targetKey: "" }));
     expect(planned.targetKey).toBe("target:cellar door");

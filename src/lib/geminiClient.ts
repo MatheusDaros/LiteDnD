@@ -458,9 +458,9 @@ function canonicalTargetText(value: string): string {
 
 type EstablishedTargetKind = "character" | "item" | "location";
 
-function establishedTargetKeyOfKind(kind: EstablishedTargetKind, candidate: string, session: GameSession): string | undefined {
+function establishedTargetKeysOfKind(kind: EstablishedTargetKind, candidate: string, session: GameSession): string[] {
   const canonical = canonicalTargetText(candidate);
-  if (!canonical) return undefined;
+  if (!canonical) return [];
   const keys = new Set<string>();
   if (kind === "character") {
     for (const character of session.characterFacts) {
@@ -475,13 +475,17 @@ function establishedTargetKeyOfKind(kind: EstablishedTargetKind, candidate: stri
       if ([location.id, location.label].some((alias) => canonicalTargetText(alias) === canonical)) keys.add(`location:${location.id}`);
     }
   }
-  return keys.size === 1 ? [...keys][0] : undefined;
+  return [...keys];
+}
+
+function establishedTargetKeyOfKind(kind: EstablishedTargetKind, candidate: string, session: GameSession): string | undefined {
+  const keys = establishedTargetKeysOfKind(kind, candidate, session);
+  return keys.length === 1 ? keys[0] : undefined;
 }
 
 function establishedTargetKey(candidate: string, session: GameSession): string | undefined {
   const keys = (["character", "item", "location"] as const)
-    .map((kind) => establishedTargetKeyOfKind(kind, candidate, session))
-    .filter((key): key is string => Boolean(key));
+    .flatMap((kind) => establishedTargetKeysOfKind(kind, candidate, session));
   return keys.length === 1 ? keys[0] : undefined;
 }
 

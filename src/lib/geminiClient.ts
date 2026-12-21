@@ -1119,10 +1119,19 @@ export const ledgerPatchJsonSchema = {
           socialImpact: {
             type: "object",
             properties: {
-              targetIds: stringArraySchema,
-              trust: { type: "number" },
-              warmth: { type: "number" },
-              respectFear: { type: "number" },
+              targets: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    id: stringSchema,
+                    trust: { type: "number" },
+                    warmth: { type: "number" },
+                    respectFear: { type: "number" },
+                  },
+                  required: ["id"],
+                },
+              },
             },
           },
         },

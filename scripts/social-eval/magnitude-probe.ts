@@ -16,8 +16,8 @@ function complimentEntry(n: number, turn: number, warmth: number): JournalEntry 
     id: `j${n}`, kind: "dialogue", turnNumber: turn, importance: 1,
     text: `Rook told Greta her bread is the best in the valley`,
     provenance: "observed", actorIds: ["pc"], witnessIds: ["pc", "greta"], informedIds: [],
-    status: "active", tags: ["compliment", "greta", "bread"],
-    socialImpact: { targetIds: ["greta"], warmth },
+    status: "active", tags: ["compliment", "greta", "bread"], aboutEntryIds: [], supersedes: [], createdAt: "",
+    socialImpact: { targets: [{ id: "greta", warmth }] },
   } as JournalEntry;
 }
 
@@ -46,12 +46,12 @@ const gmTurn = "<gm_tick>\nScene: bakery interior\n</gm_tick>\n\nGreta wipes her
 
 async function main() {
 const result = await extractLedgerUpdate({
-  apiKey, model: "gemini-3.5-flash-lite", session: baseSession, latestGmRaw: gmTurn, playerInput: input,
+  apiKey: apiKey as string, model: "gemini-3.5-flash-lite", session: baseSession, latestGmRaw: gmTurn, playerInput: input,
 });
 
 const impacts = (result.journal ?? []).filter((j) => j.socialImpact);
 console.log("journal entries:", JSON.stringify(result.journal?.map((j) => ({ kind: j.kind, text: j.text?.slice(0, 80), socialImpact: j.socialImpact })), null, 1));
-const greta = impacts.flatMap((j) => j.socialImpact?.targetIds.includes("greta") ? [j.socialImpact] : []);
+const greta = impacts.flatMap((j) => j.socialImpact?.targets?.filter((target) => target.id === "greta") ?? []);
 const warmth = greta[0]?.warmth ?? 0;
 console.log(`\n6th-identical-compliment warmth: ${warmth}`);
 console.log(warmth <= 0.5 ? "PASS — repetition judged as diluted" : "FAIL — hollow repetition still scored full");

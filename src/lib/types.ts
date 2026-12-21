@@ -270,7 +270,12 @@ export interface JournalEntry {
   supersedes: string[];
   supersededBy?: string;
   /** How this event shifts each target character's disposition toward the player — classified at extraction time, accumulated deterministically. */
-  socialImpact?: { targetIds: string[]; trust?: number; warmth?: number; respectFear?: number };
+  socialImpact?: {
+    /** per-target magnitudes: each character extraction judges moved by this memory,
+     *  with the magnitude it judged right FOR THEM — one event can land differently
+     *  on the target, a moved witness, and a secondhand hearer */
+    targets: Array<{ id: string; trust?: number; warmth?: number; respectFear?: number }>;
+  };
   createdAt: string;
 }
 

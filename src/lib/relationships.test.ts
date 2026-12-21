@@ -23,15 +23,15 @@ describe("deriveRelationship", () => {
 
   it("accumulates trust from promises and secrets", () => {
     const report = deriveRelationship(sessionWith([
-      entry({ id: "1", turnNumber: 1, kind: "promise", text: "Rook kept his promise to cover Greta's payment", importance: 2, socialImpact: { targetIds: ["greta"], trust: 1.5 } }),
-      entry({ id: "2", turnNumber: 2, kind: "secret", text: "Rook confessed his secret guilt to Greta in confidence", importance: 3, socialImpact: { targetIds: ["greta"], trust: 2, warmth: 1 } }),
+      entry({ id: "1", turnNumber: 1, kind: "promise", text: "Rook kept his promise to cover Greta's payment", importance: 2, socialImpact: { targets: [{ id: "greta", trust: 1.5 }] } }),
+      entry({ id: "2", turnNumber: 2, kind: "secret", text: "Rook confessed his secret guilt to Greta in confidence", importance: 3, socialImpact: { targets: [{ id: "greta", trust: 2, warmth: 1 }] } }),
     ]), "greta");
     expect(report.axes.trust).toBeGreaterThan(3);
   });
 
   it("drops trust on betrayal", () => {
     const report = deriveRelationship(sessionWith([
-      entry({ id: "1", turnNumber: 1, text: "Rook lied to Greta about the stolen silver", importance: 2, socialImpact: { targetIds: ["greta"], trust: -1.5, warmth: -1 } }),
+      entry({ id: "1", turnNumber: 1, text: "Rook lied to Greta about the stolen silver", importance: 2, socialImpact: { targets: [{ id: "greta", trust: -1.5, warmth: -1 }] } }),
     ]), "greta");
     expect(report.axes.trust).toBeLessThan(0);
   });
@@ -41,24 +41,24 @@ describe("deriveRelationship", () => {
     // magnitudes down repeated hollow gestures itself); the reducer must not second-guess
     // with fixed decay, or context-rich judgments get flattened by a rule with no context
     const repeated = deriveRelationship(sessionWith([
-      entry({ id: "1", turnNumber: 1, text: "Rook gave Greta a gift of rare wine", importance: 1, socialImpact: { targetIds: ["greta"], warmth: 1 } }),
-      entry({ id: "2", turnNumber: 2, text: "Rook gave Greta a gift of rare wine again", importance: 1, socialImpact: { targetIds: ["greta"], warmth: 0.2 } }),
-      entry({ id: "3", turnNumber: 3, text: "Rook gave Greta another gift of rare wine", importance: 1, socialImpact: { targetIds: ["greta"], warmth: 0 } }),
+      entry({ id: "1", turnNumber: 1, text: "Rook gave Greta a gift of rare wine", importance: 1, socialImpact: { targets: [{ id: "greta", warmth: 1 }] } }),
+      entry({ id: "2", turnNumber: 2, text: "Rook gave Greta a gift of rare wine again", importance: 1, socialImpact: { targets: [{ id: "greta", warmth: 0.2 }] } }),
+      entry({ id: "3", turnNumber: 3, text: "Rook gave Greta another gift of rare wine", importance: 1, socialImpact: { targets: [{ id: "greta", warmth: 0 }] } }),
     ]), "greta");
     expect(repeated.axes.warmth).toBeCloseTo(1.2);
   });
 
   it("is deterministic — same journal, same scores", () => {
     const entries = [
-      entry({ id: "1", turnNumber: 1, text: "Rook swore an oath to protect Greta's ledger", kind: "promise", importance: 2, socialImpact: { targetIds: ["greta"], trust: 1 } }),
-      entry({ id: "2", turnNumber: 2, text: "Greta laughed at Rook's joke over a shared drink", kind: "joke", socialImpact: { targetIds: ["greta"], warmth: 0.5 } }),
+      entry({ id: "1", turnNumber: 1, text: "Rook swore an oath to protect Greta's ledger", kind: "promise", importance: 2, socialImpact: { targets: [{ id: "greta", trust: 1 }] } }),
+      entry({ id: "2", turnNumber: 2, text: "Greta laughed at Rook's joke over a shared drink", kind: "joke", socialImpact: { targets: [{ id: "greta", warmth: 0.5 }] } }),
     ];
     expect(deriveRelationship(sessionWith(entries), "greta")).toEqual(deriveRelationship(sessionWith(entries), "greta"));
   });
 
   it("ignores superseded entries", () => {
     const report = deriveRelationship(sessionWith([
-      entry({ id: "1", turnNumber: 1, text: "Rook gave Greta a generous gift", status: "superseded", importance: 3, socialImpact: { targetIds: ["greta"], warmth: 2 } }),
+      entry({ id: "1", turnNumber: 1, text: "Rook gave Greta a generous gift", status: "superseded", importance: 3, socialImpact: { targets: [{ id: "greta", warmth: 2 }] } }),
     ]), "greta");
     expect(report.axes.warmth).toBe(0);
   });
@@ -74,7 +74,7 @@ describe("deriveRelationship", () => {
         "Rook trusted Greta with the location of the hidden cache in secret",
         "Rook upheld his vow and testified truthfully for Greta",
       ][index],
-      socialImpact: { targetIds: ["greta"], trust: 1.5 },
+      socialImpact: { targets: [{ id: "greta", trust: 1.5 }] },
     }));
     const report = deriveRelationship(sessionWith(entries), "greta");
     expect(["trusted", "confidant", "familiar"]).toContain(report.tiers.trust.key);
@@ -84,22 +84,22 @@ describe("deriveRelationship", () => {
 
   it("respect/fear rises on intimidation and defeat", () => {
     const report = deriveRelationship(sessionWith([
-      entry({ id: "1", turnNumber: 1, text: "Rook overpowered the thug and Odile watched in fear and awe", witnessIds: ["pc", "odile"], importance: 2, socialImpact: { targetIds: ["odile"], respectFear: 1.5 } }),
+      entry({ id: "1", turnNumber: 1, text: "Rook overpowered the thug and Odile watched in fear and awe", witnessIds: ["pc", "odile"], importance: 2, socialImpact: { targets: [{ id: "odile", respectFear: 1.5 }] } }),
     ]), "odile");
     expect(report.axes.respectFear).toBeGreaterThan(0);
   });
 
   it("exposes driving memories", () => {
     const report = deriveRelationship(sessionWith([
-      entry({ id: "1", turnNumber: 1, text: "Rook swore an oath to protect Greta", kind: "promise", importance: 2, socialImpact: { targetIds: ["greta"], trust: 1.5 } }),
+      entry({ id: "1", turnNumber: 1, text: "Rook swore an oath to protect Greta", kind: "promise", importance: 2, socialImpact: { targets: [{ id: "greta", trust: 1.5 }] } }),
     ]), "greta");
     expect(report.drivers.trust.length).toBeGreaterThan(0);
   });
 
   it("never moves uninvolved characters — events targeting one NPC do not contaminate another", () => {
     const entries = [
-      entry({ id: "1", turnNumber: 1, text: "Rook gave Greta a generous gift", witnessIds: ["pc", "greta"], importance: 2, socialImpact: { targetIds: ["greta"], warmth: 2 } }),
-      entry({ id: "2", turnNumber: 2, text: "Rook confessed his guilt to Greta", witnessIds: ["pc", "greta"], importance: 2, socialImpact: { targetIds: ["greta"], trust: 2 } }),
+      entry({ id: "1", turnNumber: 1, text: "Rook gave Greta a generous gift", witnessIds: ["pc", "greta"], importance: 2, socialImpact: { targets: [{ id: "greta", warmth: 2 }] } }),
+      entry({ id: "2", turnNumber: 2, text: "Rook confessed his guilt to Greta", witnessIds: ["pc", "greta"], importance: 2, socialImpact: { targets: [{ id: "greta", trust: 2 }] } }),
     ];
     const odile = deriveRelationship(sessionWith(entries), "odile");
     expect(odile.axes).toEqual({ trust: 0, warmth: 0, respectFear: 0 });
@@ -110,18 +110,18 @@ describe("deriveRelationship", () => {
     // extraction includes the witness in targetIds with a magnitude when it judges the
     // witness was moved; mere presence in witnessIds means perception, not impact
     const watcher = deriveRelationship(sessionWith([
-      entry({ id: "1", turnNumber: 1, text: "Rook broke his oath to the guildmaster while Odile watched", witnessIds: ["pc", "odile"], importance: 2, socialImpact: { targetIds: ["greta"], trust: -2 } }),
+      entry({ id: "1", turnNumber: 1, text: "Rook broke his oath to the guildmaster while Odile watched", witnessIds: ["pc", "odile"], importance: 2, socialImpact: { targets: [{ id: "greta", trust: -2 }] } }),
     ]), "odile");
     expect(watcher.axes.trust).toBe(0);
     const movedWatcher = deriveRelationship(sessionWith([
-      entry({ id: "1", turnNumber: 1, text: "Rook broke his oath to the guildmaster while Odile watched", witnessIds: ["pc", "odile"], importance: 2, socialImpact: { targetIds: ["greta", "odile"], trust: -2 } }),
+      entry({ id: "1", turnNumber: 1, text: "Rook broke his oath to the guildmaster while Odile watched", witnessIds: ["pc", "odile"], importance: 2, socialImpact: { targets: [{ id: "greta", trust: -2 }, { id: "odile", trust: -2 }] } }),
     ]), "odile");
     expect(movedWatcher.axes.trust).toBe(-2);
   });
 
   it("hostile extraction semantics: weaponizing a secret is negative, never positive", () => {
     const report = deriveRelationship(sessionWith([
-      entry({ id: "1", turnNumber: 1, text: "Mira rejected Rowan's request for secrecy, weaponizing his confession to demand payment in honest coin", importance: 3, socialImpact: { targetIds: ["mira"], warmth: -1.5, trust: -1 } }),
+      entry({ id: "1", turnNumber: 1, text: "Mira rejected Rowan's request for secrecy, weaponizing his confession to demand payment in honest coin", importance: 3, socialImpact: { targets: [{ id: "mira", warmth: -1.5, trust: -1 }] } }),
     ]), "mira");
     expect(report.axes.warmth).toBeLessThan(0);
     expect(report.axes.trust).toBeLessThan(0);

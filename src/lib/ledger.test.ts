@@ -685,11 +685,13 @@ describe("journal social impact validation", () => {
       id: "j_hidden_gift", kind: "event", text: "Rook secretly slipped a gift into Mara's saddlebag across town",
       provenance: "observed", importance: 2, locationResolution: "exact", locationId: "loc_tavern",
       actorIds: ["pc"], witnessIds: ["pc"], informedIds: [],
-      socialImpact: { targetIds: ["mara"], warmth: 1.5 },
+      socialImpact: { targets: [{ id: "mara", warmth: 1.5 }] },
     }] });
+    // a target who could not perceive the event is sanitized out entirely — their
+    // disposition cannot shift over something they never learned. witness reactions are
+    // extraction's judgment: it targets moved witnesses explicitly with their own magnitudes
     const entry = result.ledger.journal.find(({ id }) => id === "j_hidden_gift");
-    expect(entry?.socialImpact?.targetIds).toEqual([]);
-    expect(entry?.socialImpact?.warmth).toBe(1.5);
+    expect(entry?.socialImpact).toBeUndefined();
   });
 
   it("keeps social impact targets who experienced the event as actors", () => {
@@ -697,8 +699,8 @@ describe("journal social impact validation", () => {
       id: "j_punch", kind: "event", text: "Rook punched Mara in the tavern",
       provenance: "observed", importance: 2, locationResolution: "exact", locationId: "loc_tavern",
       actorIds: ["pc", "mara"], witnessIds: ["pc", "mara"], informedIds: [],
-      socialImpact: { targetIds: ["mara"], warmth: -1.5, respectFear: 1 },
+      socialImpact: { targets: [{ id: "mara", warmth: -1.5, respectFear: 1 }] },
     }] }, maraAt("loc_tavern", true));
-    expect(result.ledger.journal.find(({ id }) => id === "j_punch")?.socialImpact?.targetIds).toEqual(["mara"]);
+    expect(result.ledger.journal.find(({ id }) => id === "j_punch")?.socialImpact?.targets).toEqual([{ id: "mara", warmth: -1.5, respectFear: 1 }]);
   });
 });

@@ -78,7 +78,7 @@ export interface JournalEntryPatch {
   tags?: string[];
   aboutEntryIds?: string[];
   supersedes?: string[];
-  socialImpact?: { targetIds?: string[]; trust?: number; warmth?: number; respectFear?: number };
+  socialImpact?: { targets?: Array<{ id?: string; trust?: number; warmth?: number; respectFear?: number }> };
 }
 
 export interface CampaignLedgerPatch {
@@ -859,16 +859,17 @@ export function applyLedgerPatch(
     // a character's disposition can only shift from what they perceived or learned —
     // targets without access to the memory are sanitized out, never rejected over
     const impactAccess = new Set([...actorIds, ...witnessIds, ...informedIds]);
-    const impactTargets = uniqueStrings(impact?.targetIds).filter((characterId) => ids.has(characterId) && impactAccess.has(characterId));
-    const impactAxes = (["trust", "warmth", "respectFear"] as const).flatMap((axis) => {
-      const value = impact?.[axis];
-      return typeof value === "number" && Number.isFinite(value) && value !== 0 ? [[axis, Math.max(-3, Math.min(3, value))] as const] : [];
+    const clampAxis = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value !== 0 ? Math.max(-3, Math.min(3, value)) : undefined;
+    const impactTargets = (impact?.targets ?? []).flatMap((target) => {
+      if (!target.id || !ids.has(target.id) || !impactAccess.has(target.id)) return [];
+      const axes = {
+        ...(clampAxis(target.trust) !== undefined ? { trust: clampAxis(target.trust) } : {}),
+        ...(clampAxis(target.warmth) !== undefined ? { warmth: clampAxis(target.warmth) } : {}),
+        ...(clampAxis(target.respectFear) !== undefined ? { respectFear: clampAxis(target.respectFear) } : {}),
+      };
+      return Object.keys(axes).length ? [{ id: target.id, ...axes }] : [];
     });
-    // witnesses legitimately perceived the event even when every named target turns out
-    // unaware — keep the axes so their reduced-weight reactions still derive
-    const socialImpact = impactAxes.length
-      ? { targetIds: impactTargets, ...Object.fromEntries(impactAxes) as { trust?: number; warmth?: number; respectFear?: number } }
-      : undefined;
+    const socialImpact = impactTargets.length ? { targets: impactTargets } : undefined;
     ledger.journal.push({
       id,
       turnNumber,
@@ -1008,17 +1009,22 @@ function parseHolder(value: unknown, field: string): InventoryHolder | undefined
   throw new Error(`Invalid ledger update field: ${field}.`);
 }
 
-function parseSocialImpact(value: unknown): { targetIds?: string[]; trust?: number; warmth?: number; respectFear?: number } | undefined {
+function parseSocialImpact(value: unknown): { targets?: Array<{ id: string; trust?: number; warmth?: number; respectFear?: number }> } | undefined {
   if (value === undefined) return undefined;
   const record = asRecord(value);
-  const out: { targetIds?: string[]; trust?: number; warmth?: number; respectFear?: number } = {};
-  const targetIds = optionalStringArray(record.targetIds, "socialImpact.targetIds");
-  if (targetIds) out.targetIds = targetIds;
-  for (const axis of ["trust", "warmth", "respectFear"] as const) {
-    const axisValue = record[axis];
-    if (typeof axisValue === "number" && Number.isFinite(axisValue)) out[axis] = axisValue;
-  }
-  return out.targetIds || out.trust !== undefined || out.warmth !== undefined || out.respectFear !== undefined ? out : undefined;
+  if (!Array.isArray(record.targets)) return undefined;
+  const targets = record.targets.flatMap((entry) => {
+    const target = asRecord(entry);
+    const id = optionalString(target.id, "socialImpact.targets.id");
+    if (!id) return [];
+    const out: { id: string; trust?: number; warmth?: number; respectFear?: number } = { id };
+    for (const axis of ["trust", "warmth", "respectFear"] as const) {
+      const axisValue = target[axis];
+      if (typeof axisValue === "number" && Number.isFinite(axisValue)) out[axis] = axisValue;
+    }
+    return [out];
+  });
+  return targets.length ? { targets } : undefined;
 }
 
 export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {

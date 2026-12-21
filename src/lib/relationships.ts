@@ -5,7 +5,7 @@
 // weighs each impact against the target's full context (history, frequency, elapsed time,
 // personality, agenda, manner) when it records it — fixed replay rules here would only
 // second-guess that judgment with none of the context.
-import type { GameSession, JournalEntry } from "./types";
+import type { GameSession } from "./types";
 
 export type RelationshipAxes = { trust: number; warmth: number; respectFear: number };
 
@@ -71,8 +71,6 @@ function tierFor(score: number, tiers: TierDef[]): AxisTier {
 
 type Axis = "trust" | "warmth" | "respectFear";
 
-const STOPWORDS = new Set(["the", "a", "an", "and", "or", "to", "of", "in", "his", "her", "their", "with", "for", "on", "at", "is", "was"]);
-
 
 /**
  * Derives the player's relationship with one NPC from extraction-classified social impacts.
@@ -85,17 +83,17 @@ export function deriveRelationship(session: Pick<GameSession, "ledger">, npcId: 
   // magnitude it judges right for them — the reducer applies no access attenuation of its own
   const relevant = (session.ledger?.journal ?? []).filter((entry) => {
     if (entry.status !== "active" || !entry.socialImpact) return false;
-    return entry.socialImpact.targetIds.includes(npcId);
+    return entry.socialImpact.targets.some((target) => target.id === npcId);
   }).sort((a, b) => a.turnNumber - b.turnNumber);
 
   const axes: RelationshipAxes = { trust: 0, warmth: 0, respectFear: 0 };
   const driverScores: Record<Axis, Array<{ text: string; weight: number }>> = { trust: [], warmth: [], respectFear: [] };
 
   for (const entry of relevant) {
-    const impact = entry.socialImpact;
-    if (!impact) continue;
+    const target = entry.socialImpact?.targets.find((candidate) => candidate.id === npcId);
+    if (!target) continue;
     for (const axis of ["trust", "warmth", "respectFear"] as const) {
-      const value = impact[axis];
+      const value = target[axis];
       if (typeof value !== "number" || value === 0) continue;
       axes[axis] += value;
       driverScores[axis].push({ text: entry.text, weight: value });

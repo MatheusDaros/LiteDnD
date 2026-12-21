@@ -10,7 +10,6 @@ import {
   generateCharacterSuggestions,
   generateMusicTheme,
   generateSceneImage,
-  planDiceCheck,
   scriptNarration,
   synthesizeSpeech,
   transcribeAudio,
@@ -458,53 +457,6 @@ describe("narration journal recall", () => {
       .mockRejectedValueOnce(new Error("ranker unavailable"));
     await expect(recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I unlock the blue door." })).resolves.toEqual({ memories: [exact], degraded: true, failureStage: "memory-rank" });
   });
-});
-
-describe("dice check planning", () => {
-  const outcome = { publicSummary: "result", narrationDetails: "result detail" };
-  const outcomes = { criticalSuccess: outcome, success: outcome, mixed: outcome, failure: outcome, criticalFailure: outcome };
-
-  function plannerResult(fields: Record<string, unknown>) {
-    return {
-      actionSummary: "try the risky thing",
-      canonicalIntent: "try the risky thing carefully",
-      fingerprint: "try|careful method|cellar door",
-      targetKey: "target:cellar door",
-      ability: "dex",
-      difficultyClass: 13,
-      situationalModifier: 0,
-      advantage: "normal",
-      mixedPossible: false,
-      reason: "risky",
-      outcomes,
-      ...fields,
-    };
-  }
-
-  function plannerSession(): GameSession {
-    return {
-      ...session,
-      characterFacts: [{ id: "npc_guard", name: "Guard", knownFacts: [], ignorantOf: [], presentInScene: true }],
-      ledger: {
-        locations: [{ id: "loc_cellar", label: "Cellar", firstTurn: 1, updatedTurn: 1 }],
-        playerLocationId: "loc_cellar",
-        inventory: [{ id: "item_rope", name: "Hemp rope", quantity: 1, holder: { type: "player" }, firstTurn: 1, updatedTurn: 1 }],
-        journal: [],
-      },
-    };
-  }
-
-  async function planWith(result: Record<string, unknown>, playerInput = "I persuade the guard", gameSession = plannerSession()) {
-    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify(result) });
-    return planDiceCheck({
-      apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session: gameSession, playerInput, turnNumber: 4,
-      gate: { secret: false, savingThrow: false, passive: false },
-    });
-  }
-
-
-
-
 });
 
 describe("mechanics and scene direction", () => {

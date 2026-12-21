@@ -500,7 +500,6 @@ export async function regenerateTurn({
       return {
         ...character,
         ...(character.voiceCard || !carried.voiceCard ? {} : { voiceCard: carried.voiceCard }),
-        ...(character.agenda || !carried.agenda ? {} : { agenda: carried.agenda }),
       };
     });
     return {
@@ -897,7 +896,7 @@ const characterPortraitFailures = new Set<string>();
 const identityCardJobs = new Map<string, Promise<boolean>>();
 
 export function ensureIdentityCard(sessionId: string, character: CharacterFacts, scene: string, { read, update, apiKey, models }: SessionAccess & Settings, turnNumber?: number) {
-  if (character.isPlayer || character.voiceCard) return Promise.resolve(false);
+  if (character.isPlayer || (character.voiceCard && character.agenda)) return Promise.resolve(false);
   const key = JSON.stringify([sessionId, character.id]);
   const pending = identityCardJobs.get(key);
   if (pending) return pending;
@@ -905,7 +904,7 @@ export function ensureIdentityCard(sessionId: string, character: CharacterFacts,
     const session = read();
     if (!session) return false;
     const latest = session.characterFacts.find(({ id }) => id === character.id);
-    if (!latest || latest.voiceCard) return false;
+    if (!latest || (latest.voiceCard && latest.agenda)) return false;
     try {
       const card = await generateIdentityCard({
         apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session,
@@ -915,10 +914,10 @@ export function ensureIdentityCard(sessionId: string, character: CharacterFacts,
       });
       const saved = update((current) => {
         const facts = current.characterFacts.find(({ id }) => id === character.id);
-        if (!facts || facts.voiceCard) return current;
+        if (!facts || (facts.voiceCard && facts.agenda)) return current;
         return {
           ...current,
-          characterFacts: current.characterFacts.map((entry) => entry.id === character.id ? { ...entry, voiceCard: card.voiceCard, agenda: entry.agenda ?? card.agenda } : entry),
+          characterFacts: current.characterFacts.map((entry) => entry.id === character.id ? { ...entry, voiceCard: entry.voiceCard ?? card.voiceCard, agenda: entry.agenda ?? card.agenda } : entry),
         };
       });
       return Boolean(saved);

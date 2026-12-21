@@ -1508,7 +1508,7 @@ export default function GameView() {
                 </div>
               </div>
             </form>
-            <div id="action-drawer" className="min-h-[5.5rem] flex-1 overflow-y-auto pb-4" hidden={!actionsOpen}>
+            <div id="action-drawer" className="min-h-[5.5rem] flex-1 overflow-y-auto pb-4" hidden={!actionsOpen || !hasActionDeck}>
             {!activeStream && !session.pendingCompression && Boolean(latestGm?.vectors?.length) && <section className="mb-3" aria-label="Possible vectors">
               <p className="mb-1.5 text-xs font-medium text-stone-400">Suggested actions</p>
               <div className="flex max-h-[6.75rem] flex-wrap gap-1.5 overflow-y-auto">

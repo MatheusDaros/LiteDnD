@@ -24,3 +24,6 @@ When measurements or screenshots disagree with expectations, use browser layout 
 
 Chrome on the Ubuntu test VM may refuse to resize below roughly 500 CSS px even when wmctrl requests a narrower window. For true phone-width checks around 390-400 CSS px, use temporary browser zoom or CDP device metrics emulation, then reset zoom/emulation before final desktop screenshots. Always verify with innerWidth/scrollWidth rather than trusting the requested window geometry.
 
+## Transcript scrolling in captures
+
+LiteDnD's transcript scrolls inside `main.story-thread`, not the window. When using CDP or screenshots, scroll that container (or `scrollIntoView()` the target control) before capturing; `window.scrollBy` and element viewport coordinates can otherwise leave the target outside the captured frame.

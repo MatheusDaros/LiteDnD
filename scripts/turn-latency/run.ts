@@ -860,6 +860,19 @@ function meanMsText(values: number[]): string {
   return values.length ? mean(values).toFixed(0) : "—";
 }
 
+function medianMsText(values: number[]): string {
+  return values.length ? median(values).toFixed(0) : "—";
+}
+
+function positiveMeasurements<T>(rows: T[], select: (row: T) => number | null | undefined): number[] {
+  return presentValues(rows, select).filter((value) => value > 0);
+}
+
+function costText<T>(rows: T[], selectLatency: (row: T) => number | null | undefined, selectCost: (row: T) => number | null | undefined, digits = 5): string {
+  const costs = rows.flatMap((row) => ((selectLatency(row) ?? 0) > 0 && typeof selectCost(row) === "number" ? [selectCost(row) as number] : []));
+  return costs.length ? `$${mean(costs).toFixed(digits)}` : "—";
+}
+
 function percent(value: number): string {
   return `${(value * 100).toFixed(0)}%`;
 }
@@ -915,20 +928,20 @@ function summarize() {
     ].join("/"));
     if (kind === "memory-rank") {
       printTable(title, ["config", "n", "mean ms", "median ms", "cost/call"], [...groups.entries()].map(([config, group]) => [
-        config, String(group.length), mean(group.map((row) => row.latencyMs ?? 0)).toFixed(0), median(group.map((row) => row.latencyMs ?? 0)).toFixed(0), `$${mean(group.map((row) => row.costUsd ?? 0)).toFixed(5)}`,
+        config, String(group.length), meanMsText(positiveMeasurements(group, (row) => row.latencyMs)), medianMsText(positiveMeasurements(group, (row) => row.latencyMs)), costText(group, (row) => row.latencyMs, (row) => row.costUsd),
       ]));
     } else if (kind === "dice-plan") {
       printTable(title, ["config", "n", "valid", "mean ms", "median ms", "cost/call"], [...groups.entries()].map(([config, group]) => [
-        config, String(group.length), percent(mean(group.map((row) => row.valid ? 1 : 0))), mean(group.map((row) => row.latencyMs ?? 0)).toFixed(0), median(group.map((row) => row.latencyMs ?? 0)).toFixed(0), `$${mean(group.map((row) => row.costUsd ?? 0)).toFixed(5)}`,
+        config, String(group.length), percent(mean(group.map((row) => row.valid ? 1 : 0))), meanMsText(positiveMeasurements(group, (row) => row.latencyMs)), medianMsText(positiveMeasurements(group, (row) => row.latencyMs)), costText(group, (row) => row.latencyMs, (row) => row.costUsd),
       ]));
     } else {
       printTable(title, ["config", "n", "any issue", "hallucination", "recall miss", "structural/rejected", "raw TTFT mean", "visible prose mean", "mean ms", "median ms", "cost/call"], [...groups.entries()].map(([config, group]) => [
         config, String(group.length), percent(mean(group.map((row) => (row.issueCount ?? 0) > 0 ? 1 : 0))),
         percent(mean(group.map((row) => row.hallucinated ? 1 : 0))), percent(mean(group.map((row) => row.recallMissed ? 1 : 0))),
         percent(mean(group.map((row) => row.structurallyInvalid || (row.rejectedCount ?? 0) > 0 ? 1 : 0))),
-        kind === "narration-model" ? mean(group.map((row) => row.timeToFirstTokenMs ?? 0)).toFixed(0) : "—",
-        kind === "narration-model" ? meanMsText(presentValues(group, (row) => row.timeToVisibleProseMs)) : "—",
-        mean(group.map((row) => row.latencyMs ?? 0)).toFixed(0), median(group.map((row) => row.latencyMs ?? 0)).toFixed(0), `$${mean(group.map((row) => row.costUsd ?? 0)).toFixed(5)}`,
+        kind === "narration-model" ? meanMsText(positiveMeasurements(group, (row) => row.timeToFirstTokenMs)) : "—",
+        kind === "narration-model" ? meanMsText(positiveMeasurements(group, (row) => row.timeToVisibleProseMs)) : "—",
+        meanMsText(positiveMeasurements(group, (row) => row.latencyMs)), medianMsText(positiveMeasurements(group, (row) => row.latencyMs)), costText(group, (row) => row.latencyMs, (row) => row.costUsd),
       ]));
     }
   }

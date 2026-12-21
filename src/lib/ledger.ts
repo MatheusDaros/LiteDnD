@@ -671,6 +671,15 @@ export function applyLedgerPatch(
       else if (operation.clearState) delete item.state;
       if (operation.quantity !== undefined) item.quantity = operation.quantity;
       item.updatedTurn = turnNumber;
+      // canonical uniqueness holds at every write: an update can make this stack identical
+      // to another (clearing a coin condition, renaming) — fold rather than coexist, or the
+      // duplicate survivor confuses id-based moves and add-merge lookups ever after
+      const twin = ledger.inventory.find((candidate) => candidate.id !== item.id && sameStack(candidate, item.name, item.state, item.holder));
+      if (twin) {
+        twin.quantity += item.quantity;
+        twin.updatedTurn = turnNumber;
+        ledger.inventory = ledger.inventory.filter((entry) => entry.id !== item.id);
+      }
       continue;
     }
 

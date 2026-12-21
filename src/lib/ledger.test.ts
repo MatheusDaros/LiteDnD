@@ -616,6 +616,22 @@ describe("inventory canonicalization and holder repair", () => {
     expect(second.rejected).toEqual([]);
   });
 
+  it("folds a stack made identical by update instead of coexisting", () => {
+    // clearing the bent condition makes two silver stacks canonical twins — they must
+    // merge or the survivor pair confuses every later id-based move and add lookup
+    const first = apply({ inventory: [
+      { op: "add", id: "silver-plain", name: "Silver Coins", quantity: 3, holder: { type: "player" } },
+      { op: "add", id: "silver-bent", name: "Silver Coins", quantity: 2, holder: { type: "player" }, state: "bent" },
+    ] });
+    expect(first.ledger.inventory.filter((item) => item.name.toLowerCase().includes("silver"))).toHaveLength(2);
+    const second = apply({ inventory: [
+      { op: "update", itemId: "silver-bent", clearState: true },
+    ] }, undefined, first.ledger);
+    const silver = second.ledger.inventory.filter((item) => item.name.toLowerCase().includes("silver"));
+    expect(silver).toHaveLength(1);
+    expect(silver[0]?.quantity).toBe(5);
+  });
+
   it("rejects when the colliding id belongs to a different stack than the merge target", () => {
     // add of copper naming silver's id: merging silently would let a later move of that
     // id drain the silver stack the model believes is copper

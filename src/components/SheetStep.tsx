@@ -48,9 +48,11 @@ export function SheetDisplay({ proposal, compact = false, inventoryTitle = "Star
       <div className="space-y-2">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500">{inventoryTitle}</h3>
         {startingInventory.length ? <ul className="space-y-1.5">
-          {startingInventory.map((item) => (
-            <li key={item.name} className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="text-stone-200">{item.name}{item.quantity > 1 ? <span className="text-stone-500"> ×{item.quantity}</span> : null}</span>
+          {startingInventory.map((item, index) => (
+            <li key={`${item.name}-${index}`} className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="min-w-0 text-stone-200">{item.name}{item.quantity > 1 ? <span className="text-stone-500"> ×{item.quantity}</span> : null}
+                {item.description && compact ? <span className="block text-xs text-stone-500">{item.description}</span> : null}
+              </span>
               {item.description && !compact ? <span className="text-right text-xs text-stone-500">{item.description}</span> : null}
             </li>
           ))}

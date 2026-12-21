@@ -111,16 +111,20 @@ export function buildEditedTurnSession(
 
 function completeAssetCharacterPatches(patch: CampaignLedgerPatch, assetCharacters: readonly CharacterFacts[]): CampaignLedgerPatch {
   if (!patch.characters?.length || !assetCharacters.length) return patch;
-  const assetsById = new Map(assetCharacters.map((character) => [character.id, character]));
+  // fill missing names with the character's CURRENT name as of that point in the patch,
+  // not their pre-turn one: a rename earlier in the same patch must not be undone by a
+  // later nameless update, which the application layer would read as a second rename back
+  const namesById = new Map(assetCharacters.map((character) => [character.id, character.name]));
   return {
     ...patch,
     characters: patch.characters.map((characterPatch) => {
-      const asset = assetsById.get(characterPatch.id);
-      if (!asset) return characterPatch;
-      return {
-        ...characterPatch,
-        name: characterPatch.name ?? asset.name,
-      };
+      const known = namesById.get(characterPatch.id);
+      if (!known) return characterPatch;
+      if (characterPatch.name) {
+        namesById.set(characterPatch.id, characterPatch.name);
+        return characterPatch;
+      }
+      return { ...characterPatch, name: known };
     }),
   };
 }

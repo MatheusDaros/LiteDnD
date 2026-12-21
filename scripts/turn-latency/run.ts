@@ -776,7 +776,7 @@ async function runPipeline() {
       usageParts.push(narration.usage, extraction?.usage ?? zeroUsage(), decisions?.usage ?? zeroUsage());
       appendResult({
         key, kind: "pipeline", benchmarkVersion, size: benchmarkSize, workload, layout, rep, input,
-        narrationModel, narrationThinking, mechanicsModel, mechanicsThinking,
+        narrationModel, narrationThinking, mechanicsModel, mechanicsThinking, jobSeed: seed,
         diceGateMs: roundMs(diceMs), memoryGateMs: roundMs(memoryGateMs), memoryRankMs: roundMs(rankMs), dicePlanMs: roundMs(planMs),
         preNarrationMs: roundMs(preNarrationMs),
         timeToFirstTokenMs: roundMs(narration.timeToFirstTokenMs), timeToVisibleProseMs: roundMs(visibleProseMs),
@@ -926,7 +926,7 @@ function summarize() {
       ...(kind === "memory-rank" || kind === "dice-plan" ? [row.workload ?? "unknown"] : []),
       row.model ?? "gemini-decision-2",
       row.thinking ?? "decision",
-      ...(kind === "memory-rank" ? [] : [`c${String(row.runConcurrency ?? "unrecorded")}`]),
+      ...(kind === "memory-rank" ? [] : [`c${String(row.runConcurrency ?? "unrecorded")}`, `s${String(row.jobSeed ?? "unrecorded")}`]),
     ].join("/"));
     if (kind === "memory-rank") {
       printTable(title, ["config", "n", "mean ms", "median ms", "cost/call"], [...groups.entries()].map(([config, group]) => [
@@ -955,13 +955,14 @@ function summarize() {
     row.layout ?? "unknown",
     `${row.narrationModel ?? "unknown"}:${row.narrationThinking ?? "unknown"}`,
     `${row.mechanicsModel ?? "unknown"}:${row.mechanicsThinking ?? "unknown"}`,
+    `s${String(row.jobSeed ?? "unrecorded")}`,
   ].join("/"));
   if (pipelineGroups.size) {
-    printTable("Forced positive-path turn pipeline", ["configuration", "n", "pre mean", "first visible mean", "narration complete mean", "post mean", "total mean", "total median", "cost/turn"], [...pipelineGroups.entries()].map(([configuration, group]) => [
+    printTable("Forced positive-path turn pipeline", ["configuration", "n", "pre mean", "first visible median", "narration complete median", "post median", "total mean", "total median", "cost/turn"], [...pipelineGroups.entries()].map(([configuration, group]) => [
       configuration, String(group.length),
       mean(group.map((row) => row.preNarrationMs ?? 0)).toFixed(0),
-      mean(group.map((row) => row.firstVisibleMs ?? 0)).toFixed(0), mean(group.map((row) => row.narrationCompleteMs ?? 0)).toFixed(0),
-      mean(group.map((row) => row.postNarrationMs ?? 0)).toFixed(0), mean(group.map((row) => row.totalMs ?? 0)).toFixed(0), median(group.map((row) => row.totalMs ?? 0)).toFixed(0),
+      median(group.map((row) => row.firstVisibleMs ?? 0)).toFixed(0), median(group.map((row) => row.narrationCompleteMs ?? 0)).toFixed(0),
+      median(group.map((row) => row.postNarrationMs ?? 0)).toFixed(0), mean(group.map((row) => row.totalMs ?? 0)).toFixed(0), median(group.map((row) => row.totalMs ?? 0)).toFixed(0),
       `$${mean(group.map((row) => row.costUsd ?? 0)).toFixed(4)}`,
     ]));
   }

@@ -595,6 +595,7 @@ async function runArc(arcFixture: ArcFixture, difficulty: GameDifficulty) {
         const pv = planResponse.value as Record<string, unknown>;
         const plan: DiceCheckPlan = {
           actionSummary: String(pv.actionSummary), canonicalIntent: String(pv.canonicalIntent), fingerprint: String(pv.fingerprint),
+          campaignId: s.id, targetKey: typeof pv.targetKey === "string" && pv.targetKey.trim() ? pv.targetKey.trim().slice(0, 160) : "none",
           checkType: gate.answers.saving_throw.probability >= 0.5 ? "saving-throw" : "skill",
           ability: pv.ability as DiceCheckPlan["ability"], skill: typeof pv.skill === "string" ? pv.skill : undefined,
           difficultyClass: Math.max(5, Math.min(22, typeof pv.difficultyClass === "number" ? Math.round(pv.difficultyClass) : 12)),

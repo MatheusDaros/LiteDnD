@@ -561,9 +561,16 @@ export async function importSessionBundle(jsonText: string): Promise<GameSession
   }
   const remap = (id: string | undefined) => id ? images.get(id)?.id : undefined;
   const remapAudio = (id: string) => audioAssets.get(id)?.id;
+  const restoredId = crypto.randomUUID();
   const restored: GameSession = {
     ...session,
-    id: crypto.randomUUID(),
+    id: restoredId,
+    ...(session.pendingDiceCheck ? {
+      pendingDiceCheck: {
+        ...session.pendingDiceCheck,
+        plan: { ...session.pendingDiceCheck.plan, campaignId: restoredId },
+      },
+    } : {}),
     chapters: session.chapters.map((chapter) => ({ ...chapter, id: crypto.randomUUID() })),
     activeMessages: session.activeMessages.map((message) => ({
       ...message,

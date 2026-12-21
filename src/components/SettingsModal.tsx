@@ -1,6 +1,6 @@
 "use client";
 
-import { Brain, Check, Coins, Cpu, Crown, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Sparkles, Type, UserRound, Volume2, X, type LucideIcon } from "lucide-react";
+import { Brain, Check, ChevronDown, Coins, Cpu, Crown, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Sparkles, Type, UserRound, Volume2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { validateApiKey } from "@/lib/geminiClient";
 import { estimatePresetTurnCost } from "@/lib/generationCosts";
@@ -9,6 +9,11 @@ import { CONFIGURATION_PRESETS, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, MODEL_C
 import { ModelPicker } from "./ModelPicker";
 
 type ModelKey = keyof typeof MODEL_CATALOG;
+
+function sameSettingsObject<T extends object>(left: T, right: T): boolean {
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  return [...keys].every((key) => left[key as keyof T] === right[key as keyof T]);
+}
 
 const thinkingOptions: readonly { value: ThinkingPreference; label: string }[] = [
   { value: "auto", label: "Auto — recommended" },
@@ -142,6 +147,8 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
   const [validatedKey, setValidatedKey] = useState<string | null>(null);
 
   const visibleKey = keyEdited ? key : apiKey;
+  const dirty = visibleKey !== apiKey || !sameSettingsObject(draft, models) || !sameSettingsObject(draftUi, ui);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   useEffect(() => {
     const element = dialog.current;
@@ -209,8 +216,19 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
     setError("");
   }
 
+  function requestClose() {
+    if (!dirty) {
+      onClose();
+      return;
+    }
+    setConfirmDiscard(true);
+  }
+
   return (
-    <dialog ref={dialog} onCancel={onClose} aria-labelledby="settings-title"
+    <dialog ref={dialog} onCancel={(event) => {
+      event.preventDefault();
+      requestClose();
+    }} aria-labelledby="settings-title"
       className="modal w-[calc(100%-1.5rem)]! max-w-2xl overflow-visible!">
       <div className="flex max-h-[calc(100dvh-1.75rem)] flex-col overflow-hidden rounded-xl">
         <header className="flex shrink-0 items-start gap-3 border-b border-stone-800 px-4 py-4 sm:gap-4 sm:px-6 sm:py-5">
@@ -222,7 +240,7 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
             <h2 id="settings-title" className="mt-1 font-serif text-3xl leading-none">Settings</h2>
             <p className="mt-2 text-sm text-stone-400">Choose how the world sounds, looks, and tells its story.</p>
           </div>
-          <button type="button" onClick={onClose} className="icon-button" aria-label="Close settings"><X size={17} aria-hidden="true" /></button>
+          <button type="button" onClick={requestClose} className="icon-button" aria-label="Close settings"><X size={17} aria-hidden="true" /></button>
         </header>
 
         <div data-settings-scroll className="min-h-0 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
@@ -262,7 +280,7 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
             </div>
             <p className="mt-2 text-xs leading-relaxed text-stone-400">
               Get a key in <a className="accent underline underline-offset-4" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a>.
-              {" "}Your browser sends it directly to Google. Nano Banana 3 requires a paid-tier key.
+              {" "}Your browser sends it directly to Google. Higher-quality image and music models may require a paid-tier key.
             </p>
           </section>
 
@@ -272,7 +290,7 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
             <div className="grid gap-2 sm:grid-cols-3">
               {CONFIGURATION_PRESETS.map((preset) => <PresetCard key={preset.id} preset={preset} active={presetActive(preset, draft, draftUi)} onClick={() => applyPreset(preset)} />)}
             </div>
-            <p className="mt-2 text-[11px] leading-relaxed text-stone-500">Estimates use a medium-context turn at paid-tier list prices; free-tier quota may cost less. Upper ranges include automatic scene art or speech when triggered; occasional portraits and music are additional. Actual measured usage appears in Game Info → Costs.</p>
+            <p className="mt-2 text-[11px] leading-relaxed text-stone-500">Estimates use a medium-context turn at paid-tier list prices; free-tier quota may cost less. Upper ranges include automatic scene art or speech when triggered; occasional portraits and music are additional. Actual measured usage appears in GM Tools → Costs.</p>
           </section>
 
           {driveBackup}
@@ -290,6 +308,14 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
                 style={{ "--progress": `${((draftUi.storyFontScale - 85) / 40) * 100}%` } as CSSProperties}
                 onChange={(event) => setDraftUi((current) => ({ ...current, storyFontScale: Number(event.target.value) }))} />
               <span className="flex justify-between text-[11px] text-stone-500" aria-hidden="true"><span>Compact</span><span>Comfortable</span><span>Large</span></span>
+            </label>
+            <label className="journal-card mt-2 grid content-start gap-2 px-3! py-2.5! text-sm">
+              <span className="flex items-center gap-2 font-semibold text-stone-100"><Volume2 size={15} className="accent" aria-hidden="true" /> Narrator voice</span>
+              <select className="field w-full min-w-0 px-2.5! py-2! text-sm" value={draft.narratorVoice}
+                onChange={(event) => setDraft((current) => ({ ...current, narratorVoice: event.target.value }))}>
+                {NARRATOR_VOICE_OPTIONS.map((voice) => <option key={voice.id} value={voice.id}>{voice.label}</option>)}
+                {!NARRATOR_VOICE_OPTIONS.some((voice) => voice.id === draft.narratorVoice) && <option value={draft.narratorVoice}>{draft.narratorVoice} — custom</option>}
+              </select>
             </label>
           </section>
 
@@ -334,6 +360,14 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
             </div>
           </section>
 
+          <details className="group border-t border-stone-800 pt-4">
+            <summary className="flex cursor-pointer list-none items-start justify-between gap-3 font-serif text-xl leading-tight text-stone-100 marker:hidden [&::-webkit-details-marker]:hidden">
+              <span>Advanced model controls
+                <span className="mt-1 block text-xs font-normal leading-relaxed text-stone-400">Only change these when the presets are not enough. Model and thinking overrides can increase cost and latency.</span>
+              </span>
+              <ChevronDown size={18} aria-hidden="true" className="mt-1 shrink-0 transition group-open:rotate-180" />
+            </summary>
+            <div className="mt-4 space-y-5">
           {modelGroups.map(({ title, description, fields }) => (
             <section key={title} aria-label={title} className="border-t border-stone-800 pt-4">
               <h3 className="font-serif text-xl leading-tight">{title}</h3>
@@ -348,14 +382,6 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
                       setError("");
                     }} />
                 ))}
-                {title === "Audio & Music" && <label className="journal-card grid content-start gap-2 px-3! py-2.5! text-sm">
-                  <span className="flex items-center gap-2 font-semibold text-stone-100"><Volume2 size={15} className="accent" aria-hidden="true" /> Narrator voice</span>
-                  <select className="field w-full min-w-0 px-2.5! py-2! text-sm" value={draft.narratorVoice}
-                    onChange={(event) => setDraft((current) => ({ ...current, narratorVoice: event.target.value }))}>
-                    {NARRATOR_VOICE_OPTIONS.map((voice) => <option key={voice.id} value={voice.id}>{voice.label}</option>)}
-                    {!NARRATOR_VOICE_OPTIONS.some((voice) => voice.id === draft.narratorVoice) && <option value={draft.narratorVoice}>{draft.narratorVoice} — custom</option>}
-                  </select>
-                </label>}
                 {title === "Core Gameplay" && <>
                   <div className="mt-1 grid gap-2 sm:grid-cols-2">
                     <ThinkingSelect label="Narration thinking" value={draft.narrationThinking}
@@ -370,10 +396,19 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
               </div>
             </section>
           ))}
+            </div>
+          </details>
         </div>
 
         <footer className="shrink-0 space-y-3 border-t border-stone-800 bg-[#191715] px-4 py-3 sm:px-6">
           {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+          {confirmDiscard && dirty ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/30 bg-amber-950/20 px-3 py-2 text-sm text-amber-100">
+            <span>Discard unsaved settings changes?</span>
+            <span className="flex gap-2">
+              <button type="button" className="button px-3 py-1.5 text-rose-200" onClick={onClose}>Discard</button>
+              <button type="button" className="button px-3 py-1.5" onClick={() => setConfirmDiscard(false)}>Keep editing</button>
+            </span>
+          </div> : dirty ? <p className="text-xs text-amber-200/90" role="status">Unsaved changes</p> : null}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <button type="button" className="button" onClick={() => {
               setDraft({ ...DEFAULT_MODEL_CONFIG });

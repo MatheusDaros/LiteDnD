@@ -20,6 +20,7 @@ export function WorldMusicPanel({ session, open, generating, error, musicModel, 
   onMissingAsset: (themeId: string) => void;
 }) {
   const audio = useRef<HTMLAudioElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   const sources = useRef(new Map<string, string>());
   const [ready, setReady] = useState<Record<string, boolean>>({});
   const [playing, setPlaying] = useState(false);
@@ -61,6 +62,11 @@ export function WorldMusicPanel({ session, open, generating, error, musicModel, 
     const element = audio.current;
     if (element) element.volume = volume;
   }, [volume]);
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (open && element && !element.open) element.showModal();
+  }, [open]);
 
   useEffect(() => {
     const element = audio.current;
@@ -127,13 +133,17 @@ export function WorldMusicPanel({ session, open, generating, error, musicModel, 
       setPlaying(false);
       setPlaybackError("This theme could not be played in the browser.");
     }} />
-    {open && <aside className="world-music-panel fixed bottom-44 right-3 z-40 w-[min(22rem,calc(100vw-1.5rem))] sm:bottom-24 rounded-xl border border-stone-700 bg-[#211d18]/97 p-3.5 shadow-2xl shadow-black/50 backdrop-blur sm:right-6" aria-label="World music">
+    {open && <dialog ref={dialog} className="music-dialog" aria-labelledby="world-music-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="eyebrow flex items-center gap-1.5"><Music size={13} aria-hidden="true" /> World score</p>
-          <h2 className="mt-1 font-serif text-xl leading-tight">Themes for this world</h2>
+          <h2 id="world-music-title" className="mt-1 font-serif text-xl leading-tight">Themes for this world</h2>
         </div>
-        <button type="button" className="icon-button size-8" aria-label="Close music panel" onClick={onClose}><X size={15} aria-hidden="true" /></button>
+        <button type="button" className="icon-button size-8" aria-label="Close music panel" autoFocus onClick={onClose}><X size={15} aria-hidden="true" /></button>
       </div>
 
       {themes.length ? <div className="mt-3 space-y-3">
@@ -155,7 +165,7 @@ export function WorldMusicPanel({ session, open, generating, error, musicModel, 
           {(["auto", ...moods] as const).map((mood) => {
             const unavailable = mood !== "auto" && !themes.some((theme) => theme.mood === mood);
             return <button key={mood} type="button" disabled={unavailable}
-              className={`rounded-md px-2 py-1.5 capitalize transition disabled:opacity-35 ${selection === mood ? "bg-amber-400/15 text-amber-200" : "text-stone-400 hover:bg-stone-800 hover:text-stone-200"}`}
+              className={`min-h-10 rounded-md px-2 py-1.5 capitalize transition disabled:opacity-35 ${selection === mood ? "bg-amber-400/15 text-amber-200" : "text-stone-400 hover:bg-stone-800 hover:text-stone-200"}`}
               onClick={() => setSelection(mood)}>
               {mood === "auto" ? "Auto" : moodLabels[mood].split(" ")[0]}
             </button>;
@@ -165,7 +175,7 @@ export function WorldMusicPanel({ session, open, generating, error, musicModel, 
         <label className="flex items-center gap-2 text-xs text-stone-400">
           <Volume2 size={14} aria-hidden="true" />
           <input type="range" min="0" max="1" step="0.01" value={volume} aria-label="Music volume"
-            className="h-1 flex-1 accent-amber-300" onChange={(event) => setVolume(Number(event.target.value))} />
+            className="h-10 flex-1 accent-amber-300" onChange={(event) => setVolume(Number(event.target.value))} />
         </label>
       </div> : <p className="mt-3 text-sm leading-relaxed text-stone-400">
         Generate two reusable instrumental themes shaped by this world: one for exploration and one for tension. They are stored in this browser and can follow the story mood.
@@ -179,6 +189,6 @@ export function WorldMusicPanel({ session, open, generating, error, musicModel, 
         <p className="mt-2 text-xs leading-relaxed text-stone-500">{costNote}</p>
       </div>}
       {(error || playbackError) && <p role="alert" className="mt-3 text-xs leading-relaxed text-rose-300">{error || playbackError}</p>}
-    </aside>}
+    </dialog>}
   </>;
 }

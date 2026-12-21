@@ -6,6 +6,7 @@ import { formatGenerationCost, formatTokenCount, generationCostTokenCount, gener
 import type { GameSession, GenerationCostKind } from "@/lib/types";
 import { GAME_DIFFICULTIES, type GameDifficulty } from "@/lib/dice";
 import { SheetDisplay } from "./SheetStep";
+import { useCoarsePointer } from "./useCoarsePointer";
 
 
 const costKindLabels: Record<GenerationCostKind, string> = {
@@ -105,7 +106,17 @@ function CharacterPanel({ session, busy, tweakBusy, onChangeDifficulty, onTweakS
 }) {
   const [instruction, setInstruction] = useState("");
   const [error, setError] = useState("");
+  const difficultyButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const mechanics = session.playerMechanics;
+  const carriedInventory = session.ledger.inventory
+    .filter((item) => item.holder.type === "player")
+    .map((item) => ({ name: item.name, quantity: item.quantity, description: item.state ?? "" }));
+
+  function moveDifficulty(index: number, delta: number) {
+    const nextIndex = (index + delta + GAME_DIFFICULTIES.length) % GAME_DIFFICULTIES.length;
+    onChangeDifficulty(GAME_DIFFICULTIES[nextIndex]);
+    window.requestAnimationFrame(() => difficultyButtons.current[nextIndex]?.focus());
+  }
 
   async function submitTweak() {
     const text = instruction.trim();
@@ -124,11 +135,21 @@ function CharacterPanel({ session, busy, tweakBusy, onChangeDifficulty, onTweakS
       <h3 className="text-sm font-semibold text-stone-100">Difficulty</h3>
       <p className="text-xs leading-relaxed text-stone-500">Applies to future turns. The existing sheet is never rewritten retroactively.</p>
       <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Game difficulty">
-        {GAME_DIFFICULTIES.map((difficulty) => {
+        {GAME_DIFFICULTIES.map((difficulty, index) => {
           const active = session.difficulty === difficulty;
-          return <button key={difficulty} type="button" role="radio" aria-checked={active} disabled={busy}
+          return <button key={difficulty} type="button" role="radio" aria-checked={active} tabIndex={active ? 0 : -1} disabled={busy}
+            ref={(element) => { difficultyButtons.current[index] = element; }}
             onClick={() => onChangeDifficulty(difficulty)}
-            className={`rounded-lg border px-2 py-1.5 text-sm capitalize transition disabled:opacity-50 ${active ? "border-amber-400/60 bg-amber-400/10 font-medium text-amber-100" : "border-stone-700 text-stone-400 hover:border-stone-500 hover:text-stone-200"}`}>
+            onKeyDown={(event) => {
+              if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+                event.preventDefault();
+                moveDifficulty(index, 1);
+              } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+                event.preventDefault();
+                moveDifficulty(index, -1);
+              }
+            }}
+            className={`rounded-lg border px-2 py-2 text-sm capitalize transition disabled:opacity-50 ${active ? "border-amber-400/60 bg-amber-400/10 font-medium text-amber-100" : "border-stone-700 text-stone-400 hover:border-stone-500 hover:text-stone-200"}`}>
             {difficulty}
           </button>;
         })}
@@ -138,7 +159,7 @@ function CharacterPanel({ session, busy, tweakBusy, onChangeDifficulty, onTweakS
     {mechanics ? <>
       <section className="space-y-3 border-t border-stone-800 pt-4">
         <h3 className="text-sm font-semibold text-stone-100">Sheet</h3>
-        <SheetDisplay proposal={{ mechanics, startingInventory: [] }} compact />
+        <SheetDisplay proposal={{ mechanics, startingInventory: carriedInventory }} compact inventoryTitle="Carried inventory" emptyInventoryLabel="No tracked items carried right now." />
       </section>
 
       {mechanics.progress.length ? <section className="space-y-2 border-t border-stone-800 pt-4">
@@ -200,6 +221,7 @@ export function GmChatPanel({ session, hasKey, onClose, onAsk, onRemoveTweaks, o
   const [error, setError] = useState("");
   const [view, setView] = useState<"chat" | "character" | "costs">("chat");
   const [tweakBusy, setTweakBusy] = useState(false);
+  const coarsePointer = useCoarsePointer();
 
   useEffect(() => {
     const element = dialog.current;
@@ -240,10 +262,10 @@ export function GmChatPanel({ session, hasKey, onClose, onAsk, onRemoveTweaks, o
         <header className="flex shrink-0 items-start justify-between gap-3 border-b border-stone-800 p-4 sm:p-5">
           <div>
             <p className="eyebrow"><Info size={14} aria-hidden="true" /> Out of character</p>
-            <h2 id="gm-chat-title" className="mt-1 font-serif text-2xl">Game Info</h2>
-            <p className="mt-1 text-sm text-stone-400">Ask about the story, tune the narration, or inspect local generation costs. Chat won’t advance the game.</p>
+            <h2 id="gm-chat-title" className="mt-1 font-serif text-2xl">GM Tools</h2>
+            <p className="mt-1 text-sm text-stone-400">Ask out-of-character questions, tune narration, or inspect costs. Chat won’t advance the game, but answers can spoil hidden truths.</p>
           </div>
-          <button type="button" className="icon-button" aria-label="Close Game Info" onClick={onClose}><X size={17} /></button>
+          <button type="button" className="icon-button" aria-label="Close GM Tools" onClick={onClose}><X size={17} /></button>
         </header>
         <nav aria-label="GM tools" className="grid shrink-0 grid-cols-3 gap-1 border-b border-stone-800 bg-stone-950/30 p-2">
           <button type="button" aria-pressed={view === "chat"} onClick={() => setView("chat")}
@@ -275,7 +297,10 @@ export function GmChatPanel({ session, hasKey, onClose, onAsk, onRemoveTweaks, o
           </ul>
         </section>}
         <div ref={feed} aria-label="GM Chat messages" role="log" className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
-          {!session.gmChat.length && !pending && <p className="journal-card text-sm text-stone-400">Try asking “What do we know about the harbor?” or “From now on, write in shorter paragraphs.”</p>}
+          {!session.gmChat.length && !pending && <div className="journal-card space-y-2 text-sm text-stone-400">
+            <p>Try asking “What do we know about the harbor?” or “From now on, write in shorter paragraphs.”</p>
+            <p className="text-xs text-amber-200/80">Out-of-character answers may reveal hidden motives, secrets, or off-screen events.</p>
+          </div>}
           {session.gmChat.map((message) => {
             const applied = (message.appliedTweaks ?? (message.appliedTweak ? [message.appliedTweak] : []))
               .filter((rule) => session.narrationTweaks.includes(rule));
@@ -297,15 +322,14 @@ export function GmChatPanel({ session, hasKey, onClose, onAsk, onRemoveTweaks, o
             <textarea className="block w-full resize-none bg-transparent px-3.5 pb-1 pt-3 text-sm leading-relaxed placeholder:text-stone-400 focus-visible:outline-none! disabled:opacity-60" rows={2} aria-label="Ask the GM" placeholder="Ask the GM a question…" disabled={pending}
               value={question} onChange={(event) => setQuestion(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                if (event.key === "Enter" && !event.shiftKey && !coarsePointer && !event.nativeEvent.isComposing) {
                   event.preventDefault();
                   void ask(Date.now());
                 }
               }} />
             <div className="flex items-center justify-between gap-3 pb-2 pl-3.5 pr-2">
               <p className="text-xs leading-snug text-stone-500">
-                Enter to send <span className="hidden min-[420px]:inline" aria-hidden="true">· </span>
-                <span className="block min-[420px]:inline">Shift+Enter for a new line</span>
+                {coarsePointer ? "Enter adds a new line · Ask GM submits" : "Enter to send · Shift+Enter for a new line"}
               </p>
               <button type="submit" className="button button-primary shrink-0 rounded-xl!" disabled={!hasKey || pending || !question.trim()}>
                 <ArrowUp size={16} aria-hidden="true" /> Ask GM

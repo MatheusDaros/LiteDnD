@@ -317,7 +317,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
 
   if (step === 3 || step === 4) {
     return (
-      <main className="mx-auto flex w-full max-w-3xl flex-1 items-center px-5 py-8 sm:px-8 lg:py-12">
+      <main className="mx-auto flex w-full max-w-3xl flex-1 items-center px-5 pb-24 pt-8 sm:px-8 lg:pt-12">
         <div className="w-full">
           <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 4</span></p>
           <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">{step === 3 ? "Difficulty" : "Character Sheet"}</h1>
@@ -330,20 +330,26 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
             {step === 3
               ? <DifficultyStep value={difficulty} onChange={setDifficulty} disabled={busy} />
               : <>
-                  {sheetError && !sheet ? <div role="alert" className="journal-card mb-4 flex flex-wrap items-center justify-between gap-3 border-red-400/40 text-sm text-red-200">
-                    <span>{sheetError}</span>
-                    <button type="button" className="button px-3 py-1.5" disabled={sheetDeriving} onClick={() => void deriveSheet()}>Retry</button>
-                  </div> : null}
-                  <SheetStep proposal={sheetDifficulty === difficulty ? sheet : undefined} explanation={sheetDifficulty === difficulty && sheet ? sheet.explanation : ""}
+                  {sheetError && !sheet ? <div role="alert" className="journal-card mb-4 space-y-3 border-red-400/40 text-sm text-red-200">
+                    <p>{sheetError}</p>
+                    <p className="text-stone-300">Retry, check AI settings, or go back and simplify the character concept.</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" className="button button-primary px-3 py-1.5" disabled={sheetDeriving} onClick={() => void deriveSheet()}>Retry sheet</button>
+                      <button type="button" className="button px-3 py-1.5" onClick={onSettings}>Open settings</button>
+                      <button type="button" className="button px-3 py-1.5" disabled={busy} onClick={() => setStep(2)}>Revise character</button>
+                    </div>
+                  </div> : <SheetStep proposal={sheetDifficulty === difficulty ? sheet : undefined} explanation={sheetDifficulty === difficulty && sheet ? sheet.explanation : ""}
                     adjustments={sheetDifficulty === difficulty && sheet ? sheet.adjustments : []} deriving={sheetDeriving} difficulty={difficulty}
-                    onTweak={async (instruction) => { await deriveSheet(instruction); }} />
+                    onTweak={async (instruction) => { await deriveSheet(instruction); }} />}
                 </>}
           </div>
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-stone-800 pt-4">
-            <button className="button" type="button" disabled={busy || sheetDeriving} onClick={() => setStep(step === 4 ? 3 : 2)}><ArrowLeft size={16} /> Back</button>
-            <button type="button" className="button button-primary ml-auto" disabled={busy || sheetDeriving || (step === 4 && !sheet)} onClick={() => void advance()}>
-              {step === 3 ? "Next" : locked ? "Please wait…" : "Begin Story"} <ArrowRight size={16} />
-            </button>
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8">
+            <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3">
+              <button className="button" type="button" disabled={busy || sheetDeriving} onClick={() => setStep(step === 4 ? 3 : 2)}><ArrowLeft size={16} /> Back</button>
+              <button type="button" className="button button-primary ml-auto" disabled={busy || sheetDeriving || (step === 4 && !sheet)} onClick={() => void advance()}>
+                {step === 3 ? "Next" : locked ? "Please wait…" : "Begin Story"} <ArrowRight size={16} />
+              </button>
+            </div>
           </div>
         </div>
       </main>
@@ -351,7 +357,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 items-center px-5 py-8 sm:px-8 lg:py-12">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 items-center px-5 pb-24 pt-8 sm:px-8 lg:pt-12">
       <div className="w-full">
         <div className="max-w-3xl">
           <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 4</span></p>
@@ -373,7 +379,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
                     onChange={(event) => setProperties({ ...properties, name: event.target.value })} />
                 </label>
                 <label className="space-y-1 text-sm font-medium text-stone-300">
-                  <span className="block">Gender</span>
+                  <span className="block">Gender <span className="text-amber-300" aria-hidden="true">*</span><span className="sr-only"> required</span></span>
                   <select required className="field block w-full min-w-0 px-2.5! py-2! text-sm" value={properties.gender ?? ""} disabled={busy}
                     onChange={(event) => setProperties({ ...properties, gender: event.target.value })}>
                     <option value="" disabled>Select</option>
@@ -410,13 +416,16 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
               <p className="mt-1 text-xs text-amber-100/70">You can still proceed; the world may treat this as unnatural.</p>
               <button type="button" className="button button-primary mt-3 px-3 py-1.5 text-sm" disabled={busy} onClick={() => void advance()}>Proceed Anyway <ArrowRight size={14} /></button>
             </div>}
-            {!isWorld && fitCheckFailed && <p role="alert" className="rounded-lg border border-stone-700 px-3 py-2 text-sm text-stone-300">The world-fit check could not complete. You can still proceed without it.</p>}
+            {!isWorld && fitCheckFailed && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-700 px-3 py-2 text-sm text-stone-300">
+              <span>The world-fit check could not complete.</span>
+              <button type="button" className="subtle-button text-amber-200" disabled={busy} onClick={() => void advance()}>Proceed without it</button>
+            </div>}
             <div className="flex flex-wrap items-end justify-between gap-2">
               <label htmlFor="setup-draft" className="block text-sm font-medium text-stone-300">{isWorld ? "World description" : "Character description"}</label>
               <span className="text-xs text-stone-500">Editable manually — AI changes appear here</span>
             </div>
-            <textarea key={step} id="setup-draft" aria-describedby="setup-prompt" rows={isWorld ? 10 : 8}
-              className="field block min-h-48 w-full flex-1 resize-none leading-relaxed placeholder:text-stone-500 disabled:opacity-70 sm:min-h-64"
+            <textarea key={step} id="setup-draft" aria-describedby="setup-prompt" rows={isWorld ? 7 : 6}
+              className="field block min-h-36 w-full resize-none leading-relaxed placeholder:text-stone-500 disabled:opacity-70 sm:min-h-44"
               placeholder={isWorld ? "A harbor city where the bells ring only at low tide…" : "A courier returning home with a letter they never opened…"}
               value={draft} disabled={busy} onChange={(event) => setDraft(event.target.value)} />
             <SetupPromptTools key={kind} kind={kind} draft={draft} setDraft={setDraft} disabled={busy}
@@ -451,13 +460,15 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
             }} />
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-stone-800 pt-4">
-          {isWorld && <p className="mr-auto text-xs leading-relaxed text-stone-500">Review the world draft or refine it with the assistant, then continue to character setup.</p>}
-          {!isWorld && <button className="button" type="button" disabled={busy} onClick={() => setStep(1)}><ArrowLeft size={16} /> Back</button>}
-          {missingRequiredGender && <span className="ml-auto text-sm text-stone-400">Choose a gender to continue.</span>}
-          <button type="button" className="button button-primary ml-auto" disabled={actionBusy || !canAdvance} onClick={() => void advance()}>
-            {isWorld ? "Next" : checkingFit ? "Checking world fit…" : fitWarning ? "Proceed Anyway" : locked ? "Please wait…" : "Next"} <ArrowRight size={16} />
-          </button>
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+            {isWorld && <p className="mr-auto hidden text-xs leading-relaxed text-stone-500 sm:block">Review the world draft or refine it with the assistant, then continue to character setup.</p>}
+            {!isWorld && <button className="button" type="button" disabled={busy} onClick={() => setStep(1)}><ArrowLeft size={16} /> Back</button>}
+            {missingRequiredGender && <span className="ml-auto text-sm text-stone-400">Choose a gender to continue.</span>}
+            <button type="button" className="button button-primary ml-auto" disabled={actionBusy || !canAdvance} onClick={() => void advance()}>
+              {isWorld ? "Next" : checkingFit ? "Checking world fit…" : fitWarning ? "Proceed Anyway" : fitCheckFailed ? "Proceed without fit check" : locked ? "Please wait…" : "Next"} <ArrowRight size={16} />
+            </button>
+          </div>
         </div>
         {!hasKey && <p className="mt-6 text-sm text-stone-400">To play, <button type="button" className="accent underline underline-offset-4" onClick={onSettings}>add a Google AI Studio key</button>.</p>}
         <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-stone-800 pt-4 text-sm text-stone-400">

@@ -1,6 +1,7 @@
 "use client";
 
 import { Dices, Feather, Scale, Skull } from "lucide-react";
+import { useRef } from "react";
 import type { GameDifficulty } from "@/lib/dice";
 
 const DIFFICULTY_CARDS: {
@@ -61,14 +62,32 @@ export function DifficultyStep({ value, onChange, disabled }: {
   onChange: (difficulty: GameDifficulty) => void;
   disabled: boolean;
 }) {
+  const cards = useRef<(HTMLButtonElement | null)[]>([]);
+
+  function move(index: number, delta: number) {
+    const nextIndex = (index + delta + DIFFICULTY_CARDS.length) % DIFFICULTY_CARDS.length;
+    onChange(DIFFICULTY_CARDS[nextIndex].id);
+    window.requestAnimationFrame(() => cards.current[nextIndex]?.focus());
+  }
+
   return (
     <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Game difficulty">
-      {DIFFICULTY_CARDS.map((card) => {
+      {DIFFICULTY_CARDS.map((card, index) => {
         const Icon = card.icon;
         const selected = value === card.id;
         return (
-          <button key={card.id} type="button" role="radio" aria-checked={selected} disabled={disabled}
+          <button key={card.id} type="button" role="radio" aria-checked={selected} tabIndex={selected ? 0 : -1} disabled={disabled}
+            ref={(element) => { cards.current[index] = element; }}
             onClick={() => onChange(card.id)}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+                event.preventDefault();
+                move(index, 1);
+              } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+                event.preventDefault();
+                move(index, -1);
+              }
+            }}
             className={`journal-card group space-y-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 disabled:opacity-60 ${selected ? "border-amber-400/70 ring-1 ring-amber-400/40" : "hover:border-stone-600"}`}>
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-2 font-serif text-xl"><Icon size={18} aria-hidden="true" className={selected ? "text-amber-300" : "text-stone-400"} /> {card.label}</span>

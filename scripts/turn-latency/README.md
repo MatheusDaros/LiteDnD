@@ -1,9 +1,9 @@
 # LiteDnD turn-latency benchmark
 
-Live benchmark run: 2026-12-21, using the medium synthetic campaign fixture (80 journal entries, 16 active turns, 20 NPCs). Raw rows are in `results.jsonl`; rerun with:
+Live benchmark run: 2026-12-21, using the medium synthetic campaign fixture (80 journal entries, 16 active turns, 20 NPCs). Raw rows are ephemeral measurement data under `eval-results/turn-latency/results.jsonl` and are not committed; rerun with:
 
 ```sh
-GEMINI_API_KEY=... node_modules/.bin/tsx scripts/turn-latency/run.ts all
+GEMINI_API_KEY=... npm run eval:turn-latency -- all
 ```
 
 ## Bottom line
@@ -49,7 +49,7 @@ Caveats:
 
 - Samples are still small and Gemini latency is noisy. Treat differences under ~300ms as noise unless they are direct stage measurements.
 - Validators test targeted continuity, memory-audience, inventory, and structural rules. They do not judge literary quality.
-- `results.jsonl` also retains exploratory ordered/concurrent rows for Neon, Carbon, and Helium MEDIUM. Those rows are useful context but are not the headline controlled latency measurements.
+- The ephemeral `results.jsonl` measurement log also retains exploratory ordered/concurrent rows for Neon, Carbon, and Helium MEDIUM. Those rows are useful context but are not the headline controlled latency measurements.
 - No extraction correction retry occurred in the 18 pipeline samples. A rejection in production can add another extraction call beyond the post-narration times shown here.
 - Pipeline turns omit image, portrait, music, transcription, and speech generation. `total` is best read as a proxy for when the composer unlocks, since the UI operation remains active until extraction and ledger commit finish.
 

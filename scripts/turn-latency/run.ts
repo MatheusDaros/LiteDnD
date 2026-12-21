@@ -32,7 +32,7 @@ type Layout = "sequential" | "parallel" | "fused-parallel";
 
 type ModelThinking = { model: string; thinking: EvalThinking };
 
-const outputFile = argValue("out", "scripts/turn-latency/results/results.jsonl");
+const outputFile = argValue("out", "eval-results/turn-latency/results.jsonl");
 const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "";
 const benchmarkVersion = "turn-latency-v1";
 

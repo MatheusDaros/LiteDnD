@@ -482,10 +482,17 @@ export async function regenerateTurn({
     const currentIndex = current.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
     const currentLatest = current.activeMessages[currentIndex];
     if (!currentLatest || currentLatest.id !== latest.id) return null;
-    // portraits survive regeneration: characters re-extracted under the same id keep their
-    // reference image. the carry-forward reads the CURRENT facts inside the atomic updater —
-    // a portrait that finished saving while extraction was in flight must not be clobbered
-    const finalFacts = withCurrentReferenceImages(ledgerUpdate?.characterFacts ?? rolledBackFacts, current.characterFacts);
+    // stable identity survives regeneration: characters re-extracted under the same id keep
+    // their reference image AND voice card — both are identity, not turn outcomes. the
+    // carry-forward reads the CURRENT facts inside the atomic updater — a portrait or voice
+    // card that finished saving while extraction was in flight must not be clobbered
+    const carriedFacts = withCurrentReferenceImages(ledgerUpdate?.characterFacts ?? rolledBackFacts, current.characterFacts);
+    const currentVoices = new Map(current.characterFacts.flatMap(({ id, voiceCard }) => voiceCard ? [[id, voiceCard] as const] : []));
+    const finalFacts = carriedFacts.map((character) => {
+      if (character.voiceCard || character.isPlayer) return character;
+      const voiceCard = currentVoices.get(character.id);
+      return voiceCard ? { ...character, voiceCard } : character;
+    });
     return {
       ...current,
       characterFacts: finalFacts,

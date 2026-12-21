@@ -96,12 +96,13 @@ export async function generateJsonWithMeter({ apiKey, model, thinking, contents,
   return { value: JSON.parse(rawText), rawText, usage, latencyMs, costUsd: generationCostUsd(model, usage) };
 }
 
-export async function streamNarrationWithMeter({ apiKey, model, thinking, systemInstruction, prompt }: {
+export async function streamNarrationWithMeter({ apiKey, model, thinking, systemInstruction, prompt, onRawUpdate }: {
   apiKey: string;
   model: string;
   thinking: EvalThinking;
   systemInstruction: string;
   prompt: string;
+  onRawUpdate?: (text: string) => void;
 }): Promise<TimedUsage & { text: string; timeToFirstTokenMs: number }> {
   const started = performance.now();
   const stream = await retrying(`${model} narration stream-open`, () => client(apiKey).models.generateContentStream({
@@ -115,6 +116,7 @@ export async function streamNarrationWithMeter({ apiKey, model, thinking, system
   for await (const response of stream) {
     if (first === null && response.text) first = performance.now() - started;
     text += response.text ?? "";
+    if (response.text) onRawUpdate?.(text);
     if (response.usageMetadata) usage = usageFromGenerate(response.usageMetadata);
   }
   const latencyMs = performance.now() - started;

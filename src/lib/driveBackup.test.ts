@@ -29,7 +29,16 @@ function syncedKey(value: string | null, updatedAt: string) {
   return { value, updatedAt };
 }
 
-function backup(entries: DriveBackup["sessions"], tombstones: Record<string, string> = {}, syncedApiKey?: DriveBackup["syncedApiKey"]): DriveBackup {
+function syncConsent(enabled: boolean, updatedAt = "2026-12-17T09:00:00.000Z") {
+  return { enabled, updatedAt };
+}
+
+function backup(
+  entries: DriveBackup["sessions"],
+  tombstones: Record<string, string> = {},
+  syncedApiKey?: DriveBackup["syncedApiKey"],
+  apiKeySyncConsent?: DriveBackup["apiKeySyncConsent"],
+): DriveBackup {
   return {
     format: "litednd-drive-backup",
     version: 1,
@@ -39,6 +48,7 @@ function backup(entries: DriveBackup["sessions"], tombstones: Record<string, str
     sessions: entries,
     tombstones,
     ...(syncedApiKey ? { syncedApiKey } : {}),
+    ...(apiKeySyncConsent ? { apiKeySyncConsent } : {}),
   };
 }
 
@@ -54,8 +64,8 @@ describe("Google Drive backup merge", () => {
     const remoteGame = { ...session("shared", "2026-12-17T11:00:00.000Z"), title: "Remote newer" };
     const localOnly = session("local", "2026-12-17T10:00:00.000Z");
     const remoteOnly = session("remote", "2026-12-17T10:30:00.000Z");
-    const local = await createLocalBackup([localGame, localOnly], "local-device", {}, syncedKey("local-key", "2026-12-17T10:00:00.000Z"));
-    const remote = backup([entry(remoteGame), entry(remoteOnly)], {}, syncedKey("remote-key", "2026-12-17T11:00:00.000Z"));
+    const local = await createLocalBackup([localGame, localOnly], "local-device", {}, syncedKey("local-key", "2026-12-17T10:00:00.000Z"), syncConsent(true));
+    const remote = backup([entry(remoteGame), entry(remoteOnly)], {}, syncedKey("remote-key", "2026-12-17T11:00:00.000Z"), syncConsent(true));
 
     const merged = mergeDriveBackups(local, remote);
     expect(merged.sessions.find(({ session: game }) => game.id === "shared")?.session.title).toBe("Remote newer");
@@ -64,14 +74,39 @@ describe("Google Drive backup merge", () => {
     expect(merged.revision).toBe(2);
   });
 
-  it("uses the newest API key write and propagates key removal", () => {
-    const older = backup([], {}, syncedKey("old-key", "2026-12-17T10:00:00.000Z"));
-    const newer = backup([], {}, syncedKey("new-key", "2026-12-17T11:00:00.000Z"));
+  it("uses the newest API key write and propagates key removal while sync is enabled", () => {
+    const older = backup([], {}, syncedKey("old-key", "2026-12-17T10:00:00.000Z"), syncConsent(true));
+    const newer = backup([], {}, syncedKey("new-key", "2026-12-17T11:00:00.000Z"), syncConsent(true));
     expect(mergeDriveBackups(older, newer).syncedApiKey?.value).toBe("new-key");
     expect(mergeDriveBackups(newer, older).syncedApiKey?.value).toBe("new-key");
 
-    const removed = backup([], {}, syncedKey(null, "2026-12-17T12:00:00.000Z"));
+    const removed = backup([], {}, syncedKey(null, "2026-12-17T12:00:00.000Z"), syncConsent(true));
     expect(mergeDriveBackups(newer, removed).syncedApiKey?.value).toBeNull();
+  });
+
+  it("requires explicit consent before merging plaintext keys", () => {
+    const local = backup([], {}, syncedKey("local-key", "2026-12-17T10:00:00.000Z"));
+    const remote = backup([], {}, syncedKey("remote-key", "2026-12-17T11:00:00.000Z"));
+
+    expect(mergeDriveBackups(local, remote).syncedApiKey).toBeUndefined();
+  });
+
+  it("uses the newest sync consent and strips keys when consent is withdrawn", () => {
+    const enabledKey = syncedKey("synced-key", "2026-12-17T11:00:00.000Z");
+    const enabled = backup([], {}, enabledKey, syncConsent(true, "2026-12-17T11:00:00.000Z"));
+    const disabled = backup([], {}, undefined, syncConsent(false, "2026-12-17T12:00:00.000Z"));
+
+    const withdrawn = mergeDriveBackups(enabled, disabled);
+    expect(withdrawn.apiKeySyncConsent).toEqual(syncConsent(false, "2026-12-17T12:00:00.000Z"));
+    expect(withdrawn.syncedApiKey).toBeUndefined();
+
+    const reenabled = backup([], {}, undefined, syncConsent(true, "2026-12-17T13:00:00.000Z"));
+    expect(mergeDriveBackups(withdrawn, reenabled).apiKeySyncConsent?.enabled).toBe(true);
+
+    const tiedEnabled = backup([], {}, undefined, syncConsent(true, "2026-12-17T14:00:00.000Z"));
+    const tiedDisabled = backup([], {}, undefined, syncConsent(false, "2026-12-17T14:00:00.000Z"));
+    expect(mergeDriveBackups(tiedEnabled, tiedDisabled).apiKeySyncConsent?.enabled).toBe(false);
+    expect(mergeDriveBackups(tiedDisabled, tiedEnabled).apiKeySyncConsent?.enabled).toBe(false);
   });
 
   it("uses deletion tombstones unless the campaign was recreated later", async () => {
@@ -88,10 +123,16 @@ describe("Google Drive backup merge", () => {
   });
 
   it("parses a valid backup and rejects malformed or duplicate data", async () => {
-    const valid = backup([entry(session("one", "2026-12-17T10:00:00.000Z"))], {}, syncedKey("synced-key", "2026-12-17T10:30:00.000Z"));
+    const valid = backup(
+      [entry(session("one", "2026-12-17T10:00:00.000Z"))],
+      {},
+      syncedKey("synced-key", "2026-12-17T10:30:00.000Z"),
+      syncConsent(true),
+    );
     const parsed = parseDriveBackup(JSON.stringify(valid));
     expect(parsed.sessions).toHaveLength(1);
     expect(parsed.syncedApiKey?.value).toBe("synced-key");
+    expect(parsed.apiKeySyncConsent?.enabled).toBe(true);
     expect(() => parseDriveBackup("not json")).toThrow("not valid JSON");
     const duplicate = backup([entry(session("one", "2026-12-17T10:00:00.000Z")), entry(session("one", "2026-12-17T11:00:00.000Z"))]);
     expect(() => parseDriveBackup(JSON.stringify(duplicate))).toThrow("damaged");
@@ -102,6 +143,14 @@ describe("Google Drive backup merge", () => {
     expect(() => parseDriveBackup(JSON.stringify({
       ...valid,
       syncedApiKey: { value: "synced-key", updatedAt: "not-a-date" },
+    }))).toThrow("damaged");
+    expect(() => parseDriveBackup(JSON.stringify({
+      ...valid,
+      apiKeySyncConsent: { enabled: "yes", updatedAt: "2026-12-17T10:30:00.000Z" },
+    }))).toThrow("damaged");
+    expect(() => parseDriveBackup(JSON.stringify({
+      ...valid,
+      apiKeySyncConsent: { enabled: true, updatedAt: "not-a-date" },
     }))).toThrow("damaged");
   });
 
@@ -142,7 +191,7 @@ describe("Google Drive backup merge", () => {
     expect(mergeDriveBackups(newerSecretBackup, olderSecretBackup).keyVault).toEqual(newerSecret);
 
     const withPlaintextKey = mergeDriveBackups(
-      backup([], {}, syncedKey("synced-key", "2026-12-17T12:00:00.000Z")),
+      backup([], {}, syncedKey("synced-key", "2026-12-17T12:00:00.000Z"), syncConsent(true)),
       newer,
     );
     expect(withPlaintextKey.syncedApiKey?.value).toBe("synced-key");

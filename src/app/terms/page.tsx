@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 export default function TermsOfService() {
-  return <LegalPage eyebrow="Terms" title="Terms of Service" updated="December 18, 2026">
+  return <LegalPage eyebrow="Terms" title="Terms of Service" updated="December 21, 2026">
     <LegalSection title="Agreement">
       <p>These Terms govern your use of LiteDnD. By using LiteDnD, you agree to them. If you do not agree, do not use the service.</p>
     </LegalSection>
@@ -38,7 +38,7 @@ export default function TermsOfService() {
     </LegalSection>
 
     <LegalSection title="Saves, backups, and synced keys">
-      <p>You are responsible for keeping your own backups, protecting your browser data and Google account, and controlling access to Drive app data. If you enable Google Drive sync, your API key may be stored as readable plaintext in that hidden app-data area so other devices can restore it. Set appropriate usage or spending limits for synced keys. Browser clearing, device loss, synchronization conflicts, provider failures, unauthorized account access, or software defects can cause data loss or key exposure.</p>
+      <p>You are responsible for keeping your own backups, protecting your browser data and Google account, and controlling access to Drive app data. If you explicitly enable plaintext API-key sync, your API key is stored as readable plaintext in that hidden app-data area so your other devices can restore it after Google sign-in. Set appropriate usage or spending limits for synced keys. Browser clearing, device loss, synchronization conflicts, provider failures, unauthorized account access, or software defects can cause data loss or key exposure.</p>
     </LegalSection>
 
     <LegalSection title="Privacy">

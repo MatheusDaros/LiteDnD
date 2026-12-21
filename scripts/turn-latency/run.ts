@@ -387,28 +387,41 @@ async function runGates() {
   const reps = argNumber("reps", 5);
   const benchmarkSize = size();
   const jobs = (Object.keys(workloads) as WorkloadId[]).flatMap((workload) => Array.from({ length: reps }, (_, rep) => ({ workload, rep })));
+  const seed = argNumber("seed", 42180);
+  const layoutOrder = seededShuffle(["sequential", "parallel", "fused"], seed);
   for (const { workload, rep } of jobs) {
-    const key = ["gates", benchmarkVersion, benchmarkSize, workload, rep].join("|");
+    const key = ["gates", benchmarkVersion, benchmarkSize, workload, `s${seed}`, rep].join("|");
     if (done.has(key)) continue;
     const session = benchmarkSession(benchmarkSize);
     const input = workloads[workload].input;
 
-    const sequentialStarted = performance.now();
-    const separateDice = await diceGate(session, input);
-    const separateMemory = await memoryGate(session, input);
-    const sequentialMs = performance.now() - sequentialStarted;
+    let sequential: { ms: number; dice: Awaited<ReturnType<typeof diceGate>>; memory: Awaited<ReturnType<typeof memoryGate>> } | null = null;
+    let parallel: { ms: number; dice: Awaited<ReturnType<typeof diceGate>>; memory: Awaited<ReturnType<typeof memoryGate>> } | null = null;
+    let fused: Awaited<ReturnType<typeof fusedGate>> | null = null;
+    for (const layout of layoutOrder.map((_, index) => layoutOrder[(index + rep) % layoutOrder.length])) {
+      if (layout === "sequential") {
+        const started = performance.now();
+        const dice = await diceGate(session, input);
+        const memory = await memoryGate(session, input);
+        sequential = { ms: performance.now() - started, dice, memory };
+      } else if (layout === "parallel") {
+        const started = performance.now();
+        const [dice, memory] = await Promise.all([diceGate(session, input), memoryGate(session, input)]);
+        parallel = { ms: performance.now() - started, dice, memory };
+      } else {
+        fused = await fusedGate(session, input);
+      }
+    }
+    if (!sequential || !parallel || !fused) throw new Error("Gate layout measurement did not complete.");
 
-    const parallelStarted = performance.now();
-    const [parallelDice, parallelMemory] = await Promise.all([diceGate(session, input), memoryGate(session, input)]);
-    const parallelMs = performance.now() - parallelStarted;
-
-    const fused = await fusedGate(session, input);
+    const { dice: separateDice, memory: separateMemory, ms: sequentialMs } = sequential;
+    const { dice: parallelDice, memory: parallelMemory, ms: parallelMs } = parallel;
     const separateMemoryProbability = separateMemory.probability;
     const fusedMemoryProbability = fused.answers.memory_needed?.probability ?? 0;
     const separateDiceProbability = separateDice.answers.requires_check?.probability ?? 0;
     const fusedDiceProbability = fused.answers.dice_requires_check?.probability ?? 0;
     appendResult({
-      key, kind: "gate-layout", benchmarkVersion, size: benchmarkSize, workload, rep, input,
+      key, kind: "gate-layout", benchmarkVersion, size: benchmarkSize, workload, rep, input, jobSeed: seed,
       sequentialMs: roundMs(sequentialMs), parallelMs: roundMs(parallelMs), fusedMs: roundMs(fused.latencyMs),
       diceGateMs: roundMs(separateDice.latencyMs), memoryGateMs: roundMs(separateMemory.latencyMs),
       separateDiceProbability, fusedDiceProbability, separateMemoryProbability, fusedMemoryProbability,

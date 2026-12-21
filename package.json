@@ -9,7 +9,13 @@
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "eval:models": "tsx scripts/model-eval/run.ts"
+    "eval:models": "tsx scripts/model-eval/run.ts",
+    "eval:dice": "tsx scripts/dice-eval/run.ts",
+    "eval:genre": "tsx scripts/genre-eval/run.ts",
+    "eval:situation": "tsx scripts/situation-eval/run.ts",
+    "eval:social": "tsx scripts/social-eval/run.ts",
+    "eval:dialogue": "tsx scripts/social-eval/dialogue-matrix.ts",
+    "replay:record": "tsx scripts/replays/record.ts"
   },
   "dependencies": {
     "@google/genai": "^3.11.1",

@@ -1,21 +1,21 @@
 /* Social-interaction battery: manipulation/seduction/intimidation/interrogation/empathy/loyalty
    across settings, NPCs, difficulties, and outcomes — plus knowledge-gate probes and
    multi-turn relationship-evolution chains with live extraction.
-   Usage: GEMINI_API_KEY=... npx tsx scripts/social-eval/run.ts [--matrix gate|plan|narration|knowledge|chain|all] */
+   Usage: GEMINI_API_KEY=... npm run eval:social -- [--matrix gate|plan|narration|knowledge|chain|arcs|all] */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { GameSession } from "../../src/lib/types";
 import type { GameDifficulty } from "../../src/lib/dice";
 import { normalizePlayerMechanics } from "../../src/lib/dice";
 import { applyLedgerPatch, parseCampaignLedgerPatch } from "../../src/lib/ledger";
 import { buildDiceGateInput, DICE_GATE_INSTRUCTIONS, buildDicePlanningPrompt, buildNarrationContext, diceBindingBlock, WORLD_SIMULATION_SYSTEM_PROMPT, buildLedgerExtractionPrompt } from "../../src/lib/prompts";
-import { ledgerPatchJsonSchema } from "../../src/lib/geminiClient";
+import { diceCheckPlanJsonSchema, ledgerPatchJsonSchema } from "../../src/lib/geminiClient";
 import { rollDiceCheck } from "../../src/lib/dice";
 import type { DiceCheckPlan } from "../../src/lib/dice";
 import { decideManyWithMeter, generateJsonWithMeter, streamNarrationWithMeter } from "../model-eval/api";
 
 const apiKey = process.env.GEMINI_API_KEY ?? "";
 if (!apiKey) throw new Error("GEMINI_API_KEY required");
-const outDir = "scripts/social-eval/results";
+const outDir = "eval-results/social";
 mkdirSync(outDir, { recursive: true });
 
 function log(row: Record<string, unknown>) {
@@ -197,23 +197,6 @@ async function gateMatrix() {
 // ---------------------------------------------------------------------------
 // PLAN: social check quality — stripping, stance-awareness, secret safety
 // ---------------------------------------------------------------------------
-const planSchema = {
-  type: "object",
-  required: ["actionSummary", "canonicalIntent", "fingerprint", "ability", "difficultyClass", "situationalModifier", "advantage", "mixedPossible", "reason", "outcomes"],
-  properties: {
-    actionSummary: { type: "string" }, canonicalIntent: { type: "string" }, fingerprint: { type: "string" },
-    ability: { type: "string", enum: ["str", "dex", "con", "int", "wis", "cha"] },
-    skill: { type: "string" }, difficultyClass: { type: "number" }, situationalModifier: { type: "number" },
-    advantage: { type: "string", enum: ["normal", "advantage", "disadvantage"] }, mixedPossible: { type: "boolean" }, reason: { type: "string" },
-    outcomes: {
-      type: "object",
-      required: ["criticalSuccess", "success", "mixed", "failure", "criticalFailure"],
-      properties: Object.fromEntries(["criticalSuccess", "success", "mixed", "failure", "criticalFailure"].map((t) => [t, {
-        type: "object", required: ["publicSummary", "narrationDetails"], properties: { publicSummary: { type: "string" }, narrationDetails: { type: "string" } },
-      }])),
-    },
-  },
-};
 
 async function planMatrix() {
   const cases = [
@@ -225,7 +208,7 @@ async function planMatrix() {
   for (const c of cases) {
     const s = sessionFromFixture(c.fixture, "normal");
     try {
-      const r = await generateJsonWithMeter({ apiKey, model: "gemini-3.5-flash-lite", thinking: "LOW", contents: buildDicePlanningPrompt(s, c.input, { secret: c.id.includes("interrogate"), savingThrow: false, passive: false }), schema: planSchema });
+      const r = await generateJsonWithMeter({ apiKey, model: "gemini-3.5-flash-lite", thinking: "LOW", contents: buildDicePlanningPrompt(s, c.input, { secret: c.id.includes("interrogate"), savingThrow: false, passive: false }), schema: diceCheckPlanJsonSchema });
       const v = r.value as Record<string, unknown>;
       const outcomes = v.outcomes as Record<string, { publicSummary: string; narrationDetails: string }>;
       const verdict = await judgeEvidence({
@@ -607,7 +590,7 @@ async function runArc(arcFixture: ArcFixture, difficulty: GameDifficulty) {
           secret: gate.answers.secret_check.probability >= 0.5,
           savingThrow: gate.answers.saving_throw.probability >= 0.5,
           passive: gate.answers.passive_check.probability >= 0.5,
-        }), schema: planSchema });
+        }), schema: diceCheckPlanJsonSchema });
         cost += planResponse.costUsd;
         const pv = planResponse.value as Record<string, unknown>;
         const plan: DiceCheckPlan = {

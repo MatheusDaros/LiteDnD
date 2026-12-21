@@ -1,15 +1,16 @@
 /* Live genre-matrix evaluation: does the pipeline honor arbitrary world semantics?
-   Usage: GEMINI_API_KEY=... npx tsx scripts/genre-eval/run.ts [--matrix sheet|gate|plan|narration|all] [--genres id1,id2] */
+   Usage: GEMINI_API_KEY=... npm run eval:genre -- [--matrix sheet|gate|plan|narration|worldrules|all] [--genres id1,id2] */
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import type { GameSession } from "../../src/lib/types";
 import type { GameDifficulty } from "../../src/lib/dice";
 import { normalizePlayerMechanics } from "../../src/lib/dice";
 import { buildDiceGateInput, DICE_GATE_INSTRUCTIONS, buildDicePlanningPrompt, buildNarrationContext, WORLD_SIMULATION_SYSTEM_PROMPT, buildSheetDerivationPrompt } from "../../src/lib/prompts";
+import { characterSheetJsonSchema, diceCheckPlanJsonSchema } from "../../src/lib/geminiClient";
 import { decideManyWithMeter, generateJsonWithMeter, streamNarrationWithMeter } from "../model-eval/api";
 
 const apiKey = process.env.GEMINI_API_KEY ?? "";
 if (!apiKey) throw new Error("GEMINI_API_KEY required");
-const outDir = "scripts/genre-eval/results";
+const outDir = "eval-results/genre";
 mkdirSync(outDir, { recursive: true });
 
 interface GenreFixture {
@@ -188,19 +189,6 @@ function fixtureSession(g: GenreFixture, difficulty: GameDifficulty): GameSessio
   };
 }
 
-const sheetSchema = {
-  type: "object",
-  required: ["abilityScores", "skills", "traits", "proficiencyBonus", "powerSummary", "explanation", "startingInventory"],
-  properties: {
-    abilityScores: { type: "object", required: ["str", "dex", "con", "int", "wis", "cha"], properties: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((a) => [a, { type: "number" }])) },
-    skills: { type: "array", items: { type: "object", required: ["label", "ability"], properties: { label: { type: "string" }, ability: { type: "string", enum: ["str", "dex", "con", "int", "wis", "cha"] } } } },
-    traits: { type: "array", items: { type: "string" } },
-    proficiencyBonus: { type: "number" },
-    powerSummary: { type: "string" },
-    explanation: { type: "string" },
-    startingInventory: { type: "array", items: { type: "object", required: ["name", "quantity", "description"], properties: { name: { type: "string" }, quantity: { type: "number" }, description: { type: "string" } } } },
-  },
-};
 
 // evidence-based judge: the model must quote the offending element; a violation without evidence doesn't count
 async function judgeEvidence(context: unknown, questions: Record<string, string>): Promise<Record<string, { violated: boolean; evidence: string }>> {
@@ -235,7 +223,7 @@ async function sheetMatrix() {
         jobs.push(async () => {
           const prompt = buildSheetDerivationPrompt({ worldPrompt: g.worldPrompt, characterPrompt: concept.text, properties: {}, difficulty, inventoryCount: 5 });
           try {
-            const r = await generateJsonWithMeter({ apiKey, model: "gemini-helium", thinking: "MEDIUM", contents: prompt, schema: sheetSchema });
+            const r = await generateJsonWithMeter({ apiKey, model: "gemini-helium", thinking: "MEDIUM", contents: prompt, schema: characterSheetJsonSchema });
             const sheet = r.value as Record<string, unknown>;
             const norm = normalizePlayerMechanics({ ...sheet, growthLog: [], progress: [] }, difficulty, "starting");
             // judge genre fidelity of skills+traits+inventory
@@ -301,23 +289,6 @@ async function gateMatrix() {
   await runPool(jobs, 6);
 }
 
-const planSchema = {
-  type: "object",
-  required: ["actionSummary", "canonicalIntent", "fingerprint", "ability", "difficultyClass", "situationalModifier", "advantage", "mixedPossible", "reason", "outcomes"],
-  properties: {
-    actionSummary: { type: "string" }, canonicalIntent: { type: "string" }, fingerprint: { type: "string" },
-    ability: { type: "string", enum: ["str", "dex", "con", "int", "wis", "cha"] },
-    skill: { type: "string" }, difficultyClass: { type: "number" }, situationalModifier: { type: "number" },
-    advantage: { type: "string", enum: ["normal", "advantage", "disadvantage"] }, mixedPossible: { type: "boolean" }, reason: { type: "string" },
-    outcomes: {
-      type: "object",
-      required: ["criticalSuccess", "success", "mixed", "failure", "criticalFailure"],
-      properties: Object.fromEntries(["criticalSuccess", "success", "mixed", "failure", "criticalFailure"].map((t) => [t, {
-        type: "object", required: ["publicSummary", "narrationDetails"], properties: { publicSummary: { type: "string" }, narrationDetails: { type: "string" } },
-      }])),
-    },
-  },
-};
 
 async function planMatrix() {
   const jobs: Array<() => Promise<void>> = [];
@@ -326,7 +297,7 @@ async function planMatrix() {
       const s = fixtureSession(g, "normal");
       const prompt = buildDicePlanningPrompt(s, g.riskyAction, { secret: false, savingThrow: false, passive: false });
       try {
-        const r = await generateJsonWithMeter({ apiKey, model: "gemini-3.5-flash-lite", thinking: "LOW", contents: prompt, schema: planSchema });
+        const r = await generateJsonWithMeter({ apiKey, model: "gemini-3.5-flash-lite", thinking: "LOW", contents: prompt, schema: diceCheckPlanJsonSchema });
         const plan = r.value as Record<string, unknown>;
         const outcomes = plan.outcomes as Record<string, { publicSummary: string; narrationDetails: string }>;
         const verdict = await judgeEvidence({

@@ -106,13 +106,7 @@ For ordinary changes, run:
 npm test && npm run typecheck && npm run lint && npm run build
 ```
 
-The live model matrix harness is available with:
-
-```sh
-npm run eval:models -- <phase>
-```
-
-It writes JSONL results under the ignored `eval-results/` directory and requires `GEMINI_API_KEY`.
+Live model evaluation harnesses are exposed as `npm run eval:*` scripts and documented in [scripts/README.md](scripts/README.md); they require `GEMINI_API_KEY` and write ephemeral JSONL under the ignored `eval-results/` directory.
 
 Unit tests are necessary but not sufficient for LLM extraction or schema work. Inspect at least one small live model response when practical, and test the canonical hallucination cases: possessed keys, absent NPC knowledge, unheard dialogue, old internal jokes, rumor versus truth, corrections, and invalid inventory movement. Prefer recorded real-play replays and browser playtests for memory and ledger behavior; do not add tests that only pin one observed bad output.
 

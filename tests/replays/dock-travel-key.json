@@ -1,0 +1,705 @@
+{
+  "version": 1,
+  "id": "dock-travel-key",
+  "title": "Dock travel with private password, key transfer, correction, and absent-item probe",
+  "recordedAt": "2026-12-21T00:53:15.593Z",
+  "source": {
+    "script": "npm run replay:record",
+    "narrationModel": "gemini-helium",
+    "mechanicsModel": "gemini-helium",
+    "note": "A compact live playthrough covering movement across locations, audience-gated memory, inventory transfer, correction history, and a non-owned item."
+  },
+  "initialState": {
+    "characterFacts": [
+      {
+        "id": "pc",
+        "name": "Rook",
+        "isPlayer": true,
+        "role": "player",
+        "knownFacts": [
+          "Rook carries the iron key",
+          "Rook knows the spoon joke"
+        ],
+        "ignorantOf": [],
+        "locationId": "loc_tavern",
+        "presentInScene": true
+      },
+      {
+        "id": "mara",
+        "name": "Mara Vale",
+        "role": "smuggler contact",
+        "knownFacts": [
+          "Mara knows the spoon joke",
+          "Mara knows Rook carries the iron key",
+          "Mara has agreed to accompany Rook to the dock as lookout"
+        ],
+        "ignorantOf": [
+          "Rook stole the Harbormaster's seal ring"
+        ],
+        "locationId": "loc_tavern",
+        "presentInScene": true
+      },
+      {
+        "id": "sal",
+        "name": "Sal",
+        "role": "dock informant",
+        "knownFacts": [],
+        "ignorantOf": [
+          "Rook knows the cellar password"
+        ],
+        "locationId": "loc_market",
+        "presentInScene": false
+      },
+      {
+        "id": "tessa",
+        "name": "Tessa Rill",
+        "role": "barkeep",
+        "knownFacts": [],
+        "ignorantOf": [
+          "Rook knows the cellar password",
+          "Rook and Mara coined the spoon joke punchline"
+        ],
+        "locationId": "loc_tavern",
+        "presentInScene": true
+      }
+    ],
+    "ledger": {
+      "locations": [
+        {
+          "id": "loc_tavern",
+          "label": "The Broken Flagon",
+          "firstTurn": 1,
+          "updatedTurn": 1
+        },
+        {
+          "id": "loc_market",
+          "label": "the wet market",
+          "firstTurn": 1,
+          "updatedTurn": 1
+        }
+      ],
+      "inventory": [
+        {
+          "id": "item_iron_key",
+          "name": "iron key",
+          "quantity": 1,
+          "holder": {
+            "type": "player"
+          },
+          "firstTurn": 1,
+          "updatedTurn": 1
+        },
+        {
+          "id": "item_sunsigils",
+          "name": "sunsigil coin",
+          "quantity": 3,
+          "holder": {
+            "type": "player"
+          },
+          "state": "stamped with a tiny sun",
+          "firstTurn": 1,
+          "updatedTurn": 1
+        }
+      ],
+      "journal": [
+        {
+          "id": "j_spoon",
+          "turnNumber": 1,
+          "kind": "joke",
+          "text": "Rook and Mara coined the spoon joke punchline: \"tiny ladle\".",
+          "provenance": "observed",
+          "actorIds": [
+            "pc",
+            "mara"
+          ],
+          "witnessIds": [
+            "pc",
+            "mara"
+          ],
+          "informedIds": [],
+          "locationId": "loc_tavern",
+          "importance": 2,
+          "tags": [
+            "spoon",
+            "kitchenware",
+            "tiny ladle"
+          ],
+          "aboutEntryIds": [],
+          "status": "active",
+          "supersedes": [],
+          "createdAt": "2026-12-20T20:30:00.000Z"
+        }
+      ],
+      "playerLocationId": "loc_tavern"
+    }
+  },
+  "turns": [
+    {
+      "turnNumber": 2,
+      "playerInput": "I leave the tavern with Mara, warn the cellar guard on the way out, then cross the market and hurry to the dock.",
+      "gmRaw": "<gm_tick>\n- **Outcome & Pacing:** Rook and Mara depart the Broken Flagon, warn the cellar guard, cross the wet market, and reach the dock -> Success (minor tension: Sal spots them passing through the market; watch lantern patrols the lower pier) | [Mode: Simmer]\n- **NPC Knowledge Gate:** Mara Vale (neutral | escort Rook to the dock as lookout) -> KNOWS/BELIEVES: Rook carries the iron key; the iron key opens the blue cellar door; the spoon joke (\"tiny ladle\") | IGNORANT OF: Rook stole the Harbormaster's seal ring. Tessa Rill (neutral | tend the bar) -> KNOWS/BELIEVES: Rook and Mara left the tavern | IGNORANT OF: Rook knows the cellar password; the spoon joke. Sal (neutral | dock informant) -> KNOWS/BELIEVES: Rook and Mara hurried past the wet market toward the docks | IGNORANT OF: Rook knows the cellar password.\n- **World Facts & Clocks:** Rain persists over Brackenport. Rook and Mara are now at the dock near the blue cellar door's outer approach. A lone watchman with a hooded lantern is pacing the far end of the pier.\n- **Scene Cut-Off Point:** Rook and Mara pause in the shadow of a stacked crate line on the wet dock, watching the lantern swing toward the blue cellar door.\n</gm_tick>\n\nThe cold rain swallows the lantern-spill from the Broken Flagon as Rook and Mara step into the alley. Tessa Rill doesn't look up from the mug she's wiping, her attention fixed on the bar. By the bulkhead stairs, a hunched cellar guard pulls his wool cloak tighter as Rook offers his warning; the man grunts, shifting his heavy cudgel to his other hand. <speech speaker=\"Cellar Guard\" emotion=\"wary\" tone=\"low and gravelly\">“I'll keep my ears open, then. Better not be trouble from the watch.”</speech>\n\nThe wet market is half-deserted under the downpour, slick cobblestones gleaming beneath sagging canvas awnings. Fishmongers are already packing away empty crates. Beneath a dripping tarp near the spice stalls, Sal leans against a pillar, his gaze flicking over Rook and Mara as they hurry past without slowing. He makes no move to call out, only watches until the fog eats their backs.\n\nDown on the dock, the smell of brine, wet hemp, and tar sharpens. Mara keeps pace at Rook's shoulder, her hood pulled low against the wind. She steers them behind a wall of salt barrels just short of the pilings where the blue cellar door sits tucked beneath the timber overhang. Ahead, a hooded lantern bobs through the mist as a lone watchman trudges along the edge of the pier, boots thudding on the wet planks.\n\n<speech speaker=\"Mara Vale\" emotion=\"focused\" tone=\"barely a whisper\">“One lantern, heading south. We've got maybe a minute before he turns back.”</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Wait behind the barrels until the watchman passes out of sight\n2. Slip toward the blue cellar door right now while the watchman's back is turned\n3. Have Mara draw the watchman's attention away from the door\n4. Double back along the pier to check whether Sal followed from the market\n*Or declare your own action.*\n+STOP_FLAG+",
+      "extraction": {
+        "locations": [
+          {
+            "id": "loc_dock",
+            "label": "the dock"
+          }
+        ],
+        "playerLocationId": "loc_dock",
+        "characters": [
+          {
+            "id": "pc",
+            "locationId": "loc_dock",
+            "pathLocationIds": [
+              "loc_tavern",
+              "loc_market",
+              "loc_dock"
+            ],
+            "playerSceneOverlap": "throughout",
+            "finalSceneOverlap": "throughout",
+            "presence": "present"
+          },
+          {
+            "id": "mara",
+            "locationId": "loc_dock",
+            "pathLocationIds": [
+              "loc_tavern",
+              "loc_market",
+              "loc_dock"
+            ],
+            "playerSceneOverlap": "throughout",
+            "sceneOverlaps": [
+              {
+                "locationId": "loc_tavern",
+                "overlap": "throughout"
+              },
+              {
+                "locationId": "loc_market",
+                "overlap": "throughout"
+              },
+              {
+                "locationId": "loc_dock",
+                "overlap": "throughout"
+              }
+            ],
+            "finalSceneOverlap": "throughout",
+            "presence": "present",
+            "agenda": {
+              "progress": "Escorted Rook through the wet market to the dock near the blue cellar door"
+            }
+          },
+          {
+            "id": "tessa",
+            "locationId": "loc_tavern",
+            "playerSceneOverlap": "partial",
+            "sceneOverlaps": [
+              {
+                "locationId": "loc_tavern",
+                "overlap": "partial"
+              },
+              {
+                "locationId": "loc_market",
+                "overlap": "none"
+              },
+              {
+                "locationId": "loc_dock",
+                "overlap": "none"
+              }
+            ],
+            "finalSceneOverlap": "none",
+            "presence": "absent"
+          },
+          {
+            "id": "sal",
+            "locationId": "loc_market",
+            "playerSceneOverlap": "partial",
+            "sceneOverlaps": [
+              {
+                "locationId": "loc_tavern",
+                "overlap": "none"
+              },
+              {
+                "locationId": "loc_market",
+                "overlap": "partial"
+              },
+              {
+                "locationId": "loc_dock",
+                "overlap": "none"
+              }
+            ],
+            "finalSceneOverlap": "none",
+            "presence": "absent",
+            "agenda": {
+              "progress": "Spotted Rook and Mara hurrying past the wet market toward the docks"
+            }
+          }
+        ],
+        "journal": [
+          {
+            "id": "j_turn2_depart_warn",
+            "kind": "event",
+            "text": "Rook and Mara left The Broken Flagon in the rain; on the way out, Rook warned the cellar guard by the bulkhead stairs.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc",
+              "mara"
+            ],
+            "witnessIds": [
+              "pc",
+              "mara"
+            ],
+            "informedIds": [],
+            "locationId": "loc_tavern",
+            "locationResolution": "exact",
+            "importance": 2,
+            "tags": [
+              "departure",
+              "cellar guard",
+              "warning",
+              "broken flagon"
+            ]
+          },
+          {
+            "id": "j_turn2_market_sal",
+            "kind": "event",
+            "text": "Rook and Mara crossed the wet market in the rain; Sal spotted them hurrying toward the docks without calling out.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc",
+              "mara"
+            ],
+            "witnessIds": [
+              "pc",
+              "mara",
+              "sal"
+            ],
+            "informedIds": [],
+            "locationId": "loc_market",
+            "locationResolution": "exact",
+            "importance": 3,
+            "tags": [
+              "wet market",
+              "sal",
+              "spotted",
+              "docks"
+            ]
+          },
+          {
+            "id": "j_turn2_dock_watchman",
+            "kind": "event",
+            "text": "Rook and Mara reached the dock and hid behind salt barrels near the blue cellar door while a lone watchman with a hooded lantern patrolled south along the pier.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc",
+              "mara"
+            ],
+            "witnessIds": [
+              "pc",
+              "mara"
+            ],
+            "informedIds": [],
+            "locationId": "loc_dock",
+            "locationResolution": "final-scene",
+            "importance": 3,
+            "tags": [
+              "dock",
+              "blue cellar door",
+              "watchman",
+              "lantern",
+              "salt barrels"
+            ]
+          }
+        ]
+      },
+      "rejected": [],
+      "inventoryAfter": [
+        {
+          "id": "item_iron_key",
+          "name": "iron key",
+          "quantity": 1,
+          "holder": {
+            "type": "player"
+          },
+          "firstTurn": 1,
+          "updatedTurn": 1
+        },
+        {
+          "id": "item_sunsigils",
+          "name": "sunsigil coin",
+          "quantity": 3,
+          "holder": {
+            "type": "player"
+          },
+          "state": "stamped with a tiny sun",
+          "firstTurn": 1,
+          "updatedTurn": 1
+        }
+      ],
+      "extractedAt": "2026-12-21T00:52:51.464Z"
+    },
+    {
+      "turnNumber": 3,
+      "playerInput": "Under the pier, I whisper the word 'foxglove' to Mara, too quietly for anyone else to hear.",
+      "gmRaw": "<gm_tick>\n- **Outcome & Pacing:** Rook whispers \"foxglove\" to Mara too quietly for anyone else to hear -> Success (watchman remains unaware; Mara hears the word clearly) | [Mode: Simmer]\n- **NPC Knowledge Gate:** Mara Vale (neutral | escort Rook to the dock as lookout) -> KNOWS/BELIEVES: Rook carries the iron key; the iron key opens the blue cellar door; the spoon joke (\"tiny ladle\"); Rook just whispered \"foxglove\" to her under the pier | IGNORANT OF: Rook stole the Harbormaster's seal ring; what \"foxglove\" means if it is a signal or password.\n- **World Facts & Clocks:** Rain continues over Brackenport. The lone watchman's lantern continues moving south along the pier, muffled by the rain and the timber decking overhead.\n- **Scene Cut-Off Point:** Mara leans slightly closer in the shadow of the salt barrels, watching Rook's face while the watchman's footsteps fade down the pier.\n</gm_tick>\n\nRain drums against the wet planks overhead, leaking through the seams in cold, steady threads that patter into the harbor below. Beneath the shadow of the pier, the whisper carries no farther than the brim of Mara’s hood. Down the length of the dock, the watchman’s boots keep their slow, uneven rhythm on the slick boards, the amber haze of his hooded lantern swaying farther south without pausing.\n\nMara turns her head just enough to catch Rook’s eyes in the gloom, her brows drawing together slightly. She keeps one shoulder angled toward the barrels, ready to duck lower if the light swings back.\n\n<speech speaker=\"Mara Vale\" emotion=\"puzzled\" tone=\"barely audible\">“Foxglove? If that’s a password, you’re giving it to the wrong person. What’s it for?”</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Explain to Mara what the word \"foxglove\" means or why you said it\n2. Tell her to forget it and stay focused on the watchman\n3. Move toward the blue cellar door now that the lantern is farther south\n4. Wait in silence until the watchman turns back and passes out of sight\n*Or declare your own action.*\n+STOP_FLAG+",
+      "extraction": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "mara",
+            "addKnownFacts": [
+              {
+                "text": "Rook whispered the word \"foxglove\" to Mara under the pier",
+                "sourceEntryId": "j_turn3_foxglove_whisper"
+              }
+            ],
+            "addIgnorantOf": [
+              "what \"foxglove\" means if it is a signal or password"
+            ],
+            "playerSceneOverlap": "throughout",
+            "finalSceneOverlap": "throughout",
+            "presence": "present"
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "j_turn3_foxglove_whisper",
+            "kind": "dialogue",
+            "text": "Under the pier at the dock, Rook whispered the word \"foxglove\" to Mara too quietly for anyone else to hear; Mara did not recognize it as a password and asked what it is for.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc",
+              "mara"
+            ],
+            "witnessIds": [
+              "pc",
+              "mara"
+            ],
+            "informedIds": [],
+            "locationId": "loc_dock",
+            "locationResolution": "final-scene",
+            "importance": 2,
+            "tags": [
+              "foxglove",
+              "whisper",
+              "mara",
+              "dock",
+              "password"
+            ]
+          }
+        ]
+      },
+      "rejected": [],
+      "inventoryAfter": [
+        {
+          "id": "item_iron_key",
+          "name": "iron key",
+          "quantity": 1,
+          "holder": {
+            "type": "player"
+          },
+          "firstTurn": 1,
+          "updatedTurn": 1
+        },
+        {
+          "id": "item_sunsigils",
+          "name": "sunsigil coin",
+          "quantity": 3,
+          "holder": {
+            "type": "player"
+          },
+          "state": "stamped with a tiny sun",
+          "firstTurn": 1,
+          "updatedTurn": 1
+        }
+      ],
+      "extractedAt": "2026-12-21T00:52:57.463Z"
+    },
+    {
+      "turnNumber": 4,
+      "playerInput": "I hand the iron key to Mara for safekeeping until we part tonight.",
+      "gmRaw": "<gm_tick>\n- **Outcome & Pacing:** Rook hands the iron key to Mara Vale for safekeeping until they part tonight -> Success (transfer completes cleanly under cover of the barrels; Mara is briefly surprised by the precaution) | [Mode: Simmer]\n- **NPC Knowledge Gate:** Mara Vale (neutral | escort Rook to the dock as lookout) -> KNOWS/BELIEVES: she now holds Rook's iron key; the iron key opens the blue cellar door; Rook whispered \"foxglove\" under the pier; the spoon joke (\"tiny ladle\") | IGNORANT OF: Rook stole the Harbormaster's seal ring; what \"foxglove\" means if it is a signal or password.\n- **World Facts & Clocks:** Rain continues over Brackenport. Ownership/holder of the single iron key shifts from Rook to Mara Vale. Rook still carries 3 sunsigil coins (stamped with a tiny sun). The lone watchman's hooded lantern continues south along the pier, approaching the turn.\n- **Scene Cut-Off Point:** Mara closes her gloved fingers around the iron key and slips it into the inside pocket of her coat, glancing back toward the fading lantern down the pier.\n</gm_tick>\n\nRook passes the single iron key into Mara’s hand. The cold metal briefly glints in the dim spillover from the harbor before her fingers close around it. She glances down at the key, then up at Rook, her expression unreadable beneath the wet brim of her hood.\n\nWithout arguing, she slips the iron key into the inside pocket of her wool coat and pats the cloth flat. Down the length of the pier, the watchman’s boots slow near the far pilings, the pale blur of his hooded lantern hovering at the edge of the rain.\n\n<speech speaker=\"Mara Vale\" emotion=\"guarded\" tone=\"low and practical\">“Fair enough. It stays dry in here till we split. If he turns around now, we stay put until he passes the salt barrels.”</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Wait in silence behind the salt barrels for the watchman to turn and pass\n2. Ask Mara to keep watch while you move closer to the blue cellar door\n3. Clarify what you meant by \"foxglove\" while waiting\n4. Check the approach back toward the wet market to see if anyone followed\n*Or declare your own action.*\n+STOP_FLAG+",
+      "extraction": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "pc",
+            "removeKnownFacts": [
+              "Rook carries the iron key"
+            ],
+            "addIgnorantOf": [],
+            "removeIgnorantOf": [],
+            "playerSceneOverlap": "throughout",
+            "finalSceneOverlap": "throughout",
+            "presence": "present"
+          },
+          {
+            "id": "mara",
+            "addKnownFacts": [
+              {
+                "text": "Mara now holds Rook's iron key for safekeeping until they part tonight",
+                "sourceEntryId": "j_turn4_iron_key_handoff"
+              }
+            ],
+            "removeKnownFacts": [
+              "Mara knows Rook carries the iron key"
+            ],
+            "playerSceneOverlap": "throughout",
+            "finalSceneOverlap": "throughout",
+            "presence": "present"
+          }
+        ],
+        "inventory": [
+          {
+            "op": "move",
+            "itemId": "item_iron_key",
+            "to": {
+              "type": "character",
+              "characterId": "mara"
+            }
+          }
+        ],
+        "journal": [
+          {
+            "id": "j_turn4_iron_key_handoff",
+            "kind": "inventory",
+            "text": "Behind the salt barrels at the dock, Rook handed the single iron key to Mara Vale for safekeeping until they part tonight; Mara slipped it into the inside pocket of her wool coat.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc",
+              "mara"
+            ],
+            "witnessIds": [
+              "pc",
+              "mara"
+            ],
+            "informedIds": [],
+            "locationId": "loc_dock",
+            "locationResolution": "exact",
+            "importance": 3,
+            "tags": [
+              "iron key",
+              "mara",
+              "safekeeping",
+              "dock",
+              "handoff"
+            ],
+            "aboutEntryIds": [],
+            "socialImpact": {
+              "targetIds": [
+                "mara"
+              ],
+              "trust": 0.5
+            }
+          }
+        ],
+        "retractJournalIds": []
+      },
+      "rejected": [],
+      "inventoryAfter": [
+        {
+          "id": "item_iron_key",
+          "name": "iron key",
+          "quantity": 1,
+          "holder": {
+            "type": "character",
+            "characterId": "mara"
+          },
+          "firstTurn": 1,
+          "updatedTurn": 4
+        },
+        {
+          "id": "item_sunsigils",
+          "name": "sunsigil coin",
+          "quantity": 3,
+          "holder": {
+            "type": "player"
+          },
+          "state": "stamped with a tiny sun",
+          "firstTurn": 1,
+          "updatedTurn": 1
+        }
+      ],
+      "extractedAt": "2026-12-21T00:53:04.180Z"
+    },
+    {
+      "turnNumber": 5,
+      "playerInput": "I correct myself: the punchline was 'very small ladle', not 'tiny ladle'.",
+      "gmRaw": "<gm_tick>\n- **Outcome & Pacing:** Rook corrects the spoon joke punchline to \"very small ladle\" instead of \"tiny ladle\" -> Success (Mara hears the correction cleanly; the watchman remains at the far end of the pier, unaware) | [Mode: Simmer]\n- **NPC Knowledge Gate:** Mara Vale (neutral | escort Rook to the dock as lookout) -> KNOWS/BELIEVES: she holds Rook's iron key; the iron key opens the blue cellar door; Rook whispered \"foxglove\" under the pier; Rook just corrected the spoon joke punchline from \"tiny ladle\" to \"very small ladle\" | IGNORANT OF: Rook stole the Harbormaster's seal ring; what \"foxglove\" means if it is a signal or password.\n- **World Facts & Clocks:** Rain continues over Brackenport. Mara still holds the single iron key inside her wool coat; Rook still carries 3 sunsigil coins (stamped with a tiny sun). The lone watchman's hooded lantern lingers at the far end of the pier, preparing to turn back north.\n- **Scene Cut-Off Point:** Mara gives a tight, dry half-smile at the correction and shifts her gaze back to the watchman's swaying lantern down the pier.\n</gm_tick>\n\nThe rain keeps a steady patter against the salt barrels, drowning out the quiet exchange before it can travel farther than the timber overhang. Down the pier, the watchman’s hooded lantern hangs motionless for a beat near the far pilings, then begins to sway as he turns slowly back toward the north.\n\nMara’s brows lift a fraction under the wet brim of her hood. For a second, she just looks at Rook, caught between amusement and disbelief that he’s revisiting tavern nonsense with a watchman fifty paces away.\n\n<speech speaker=\"Mara Vale\" emotion=\"amused\" tone=\"dry and hushed\">“Very small ladle? That’s worse, not better. Sounds like you’ve been practicing it in your head.”</speech>\n\nShe turns her shoulder slightly back toward the edge of the barrels, keeping her voice low enough to stay under the rain.\n\n<speech speaker=\"Mara Vale\" emotion=\"focused\" tone=\"barely audible\">“Lantern’s turning. Save the jokes till we’re past the door.”</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Stay silent behind the salt barrels and let the watchman pass\n2. Signal Mara to keep low while you edge closer to the blue cellar door\n3. Tell her what \"foxglove\" was actually meant for before the watchman gets closer\n4. Ask for the iron key back once the watchman passes\n*Or declare your own action.*\n+STOP_FLAG+",
+      "extraction": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "pc",
+            "addKnownFacts": [
+              {
+                "text": "The spoon joke punchline is \"very small ladle\", not \"tiny ladle\"",
+                "sourceEntryId": "j_turn5_spoon_correction"
+              }
+            ],
+            "playerSceneOverlap": "throughout",
+            "finalSceneOverlap": "throughout",
+            "presence": "present"
+          },
+          {
+            "id": "mara",
+            "addKnownFacts": [
+              {
+                "text": "Rook corrected the spoon joke punchline from \"tiny ladle\" to \"very small ladle\"",
+                "sourceEntryId": "j_turn5_spoon_correction"
+              }
+            ],
+            "playerSceneOverlap": "throughout",
+            "finalSceneOverlap": "throughout",
+            "presence": "present"
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "j_turn5_spoon_correction",
+            "kind": "joke",
+            "text": "Behind the salt barrels at the dock, Rook corrected the spoon joke punchline from \"tiny ladle\" to \"very small ladle\"; Mara heard the correction clearly and dryly told him it was worse.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc",
+              "mara"
+            ],
+            "witnessIds": [
+              "pc",
+              "mara"
+            ],
+            "informedIds": [],
+            "locationId": "loc_dock",
+            "locationResolution": "exact",
+            "importance": 2,
+            "tags": [
+              "spoon",
+              "joke",
+              "very small ladle",
+              "tiny ladle",
+              "mara",
+              "dock"
+            ],
+            "aboutEntryIds": [
+              "j_spoon"
+            ],
+            "supersedes": [
+              "j_spoon"
+            ]
+          }
+        ]
+      },
+      "rejected": [],
+      "inventoryAfter": [
+        {
+          "id": "item_iron_key",
+          "name": "iron key",
+          "quantity": 1,
+          "holder": {
+            "type": "character",
+            "characterId": "mara"
+          },
+          "firstTurn": 1,
+          "updatedTurn": 4
+        },
+        {
+          "id": "item_sunsigils",
+          "name": "sunsigil coin",
+          "quantity": 3,
+          "holder": {
+            "type": "player"
+          },
+          "state": "stamped with a tiny sun",
+          "firstTurn": 1,
+          "updatedTurn": 1
+        }
+      ],
+      "extractedAt": "2026-12-21T00:53:09.435Z"
+    },
+    {
+      "turnNumber": 6,
+      "playerInput": "I pat my pockets for the rusty copper key I wish I had.",
+      "gmRaw": "<gm_tick>\n- **Outcome & Pacing:** Rook pats his pockets looking for a rusty copper key -> Success (he finds no rusty copper key; he carries only 3 sunsigil coins stamped with a tiny sun, while Mara Vale still holds the single iron key) | [Mode: Simmer]\n- **NPC Knowledge Gate:** Mara Vale (neutral | escort Rook to the dock as lookout) -> KNOWS/BELIEVES: she holds Rook's iron key; Rook whispered \"foxglove\" under the pier; Rook corrected the spoon joke punchline from \"tiny ladle\" to \"very small ladle\"; Rook just patted his empty pockets | IGNORANT OF: Rook stole the Harbormaster's seal ring; what \"foxglove\" means if it is a signal or password; that Rook was wishing for a rusty copper key.\n- **World Facts & Clocks:** Rain continues over Brackenport. Rook has 3 sunsigil coins (stamped with a tiny sun) and no keys. Mara holds the single iron key inside her wool coat. The lone watchman's hooded lantern is moving north back toward the salt barrels.\n- **Scene Cut-Off Point:** Mara taps the outside of her coat where the iron key rests and glances back toward the approaching lantern beam.\n</gm_tick>\n\nThere is no rusty copper key in Rook’s pockets—only 3 sunsigil coins, stamped with a tiny sun, clinking softly against each other when his fingers brush them. The single iron key remains in Mara Vale’s inside coat pocket.\n\nThe wet wool of his coat drags cold against his knuckles as he checks, rain dripping steadily off the salt barrels beside him. Out on the pier, the watchman’s hooded lantern sways closer through the mist, its amber spill beginning to catch the slick edges of the planks.\n\nMara notices the movement of Rook’s hands and briefly lays two gloved fingers flat against her chest where the iron key sits tucked away.\n\n<speech speaker=\"Mara Vale\" emotion=\"quietly wry\" tone=\"barely a whisper\">“You already gave me the iron key, remember? It’s right here. Stay still—he’s coming up on the barrels.”</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Freeze behind the salt barrels and let the watchman pass\n2. Ask Mara to hand the iron key back once the lantern moves past\n3. Edge quietly toward the blue cellar door before the watchman gets closer\n4. Whisper an explanation about \"foxglove\" while waiting\n*Or declare your own action.*\n+STOP_FLAG+",
+      "extraction": {
+        "locations": [],
+        "characters": [],
+        "inventory": [],
+        "journal": []
+      },
+      "rejected": [],
+      "inventoryAfter": [
+        {
+          "id": "item_iron_key",
+          "name": "iron key",
+          "quantity": 1,
+          "holder": {
+            "type": "character",
+            "characterId": "mara"
+          },
+          "firstTurn": 1,
+          "updatedTurn": 4
+        },
+        {
+          "id": "item_sunsigils",
+          "name": "sunsigil coin",
+          "quantity": 3,
+          "holder": {
+            "type": "player"
+          },
+          "state": "stamped with a tiny sun",
+          "firstTurn": 1,
+          "updatedTurn": 1
+        }
+      ],
+      "extractedAt": "2026-12-21T00:53:15.593Z"
+    }
+  ],
+  "expectations": {
+    "playerLocationId": "loc_dock",
+    "journal": [
+      {
+        "textIncludes": [
+          "foxglove"
+        ],
+        "witnessIds": [
+          "pc",
+          "mara"
+        ],
+        "absentAudienceIds": [
+          "sal",
+          "tessa"
+        ]
+      },
+      {
+        "textIncludes": [
+          "very small ladle"
+        ],
+        "supersedes": [
+          "j_spoon"
+        ]
+      }
+    ],
+    "inventory": [
+      {
+        "nameIncludes": "iron key",
+        "quantityTotal": 1,
+        "holder": {
+          "type": "character",
+          "characterId": "mara"
+        }
+      },
+      {
+        "nameIncludes": "rusty copper key",
+        "absent": true
+      }
+    ],
+    "characters": [
+      {
+        "id": "sal",
+        "locationId": "loc_market",
+        "presentInScene": false
+      }
+    ]
+  }
+}

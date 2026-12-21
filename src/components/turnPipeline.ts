@@ -342,7 +342,7 @@ export async function runTurn({
     // identity cards are cheap mechanics text, independent of the portrait media toggle:
     // every NPC mentioned in the narration gets a canonical voice and agenda exactly once
     for (const character of next.characterFacts) {
-      if (character.isPlayer || character.voiceCard || !mentioned.has(character.id)) continue;
+      if (character.isPlayer || (character.voiceCard && character.agenda) || !mentioned.has(character.id)) continue;
       void ensureIdentityCard(next.id, character, message.prose, { read, update, apiKey, models }, turnNumber).catch(() => false);
     }
     if (generationEnabled(autoCharacterPortraits)) {
@@ -517,7 +517,7 @@ export async function regenerateTurn({
   const match = createCharacterMatcher(next.characterFacts);
   const mentioned = new Set(match(message.prose).flatMap(({ characterId }) => characterId ? [characterId] : []));
   for (const character of next.characterFacts) {
-    if (character.isPlayer || character.voiceCard || !mentioned.has(character.id)) continue;
+    if (character.isPlayer || (character.voiceCard && character.agenda) || !mentioned.has(character.id)) continue;
     void ensureIdentityCard(next.id, character, message.prose, { read, update, apiKey, models }, turnNumber).catch(() => false);
   }
   if (generationEnabled(autoCharacterPortraits)) {

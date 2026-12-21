@@ -83,14 +83,14 @@ export function deriveRelationship(session: Pick<GameSession, "ledger">, npcId: 
   // magnitude it judges right for them — the reducer applies no access attenuation of its own
   const relevant = (session.ledger?.journal ?? []).filter((entry) => {
     if (entry.status !== "active" || !entry.socialImpact) return false;
-    return entry.socialImpact.targets.some((target) => target.id === npcId);
+    return (entry.socialImpact.targets ?? []).some((target) => target.id === npcId);
   }).sort((a, b) => a.turnNumber - b.turnNumber);
 
   const axes: RelationshipAxes = { trust: 0, warmth: 0, respectFear: 0 };
   const driverScores: Record<Axis, Array<{ text: string; weight: number }>> = { trust: [], warmth: [], respectFear: [] };
 
   for (const entry of relevant) {
-    const target = entry.socialImpact?.targets.find((candidate) => candidate.id === npcId);
+    const target = (entry.socialImpact?.targets ?? []).find((candidate) => candidate.id === npcId);
     if (!target) continue;
     for (const axis of ["trust", "warmth", "respectFear"] as const) {
       const value = target[axis];

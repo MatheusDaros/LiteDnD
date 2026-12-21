@@ -861,13 +861,14 @@ export function applyLedgerPatch(
     const impactAccess = new Set([...actorIds, ...witnessIds, ...informedIds]);
     const clampAxis = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value !== 0 ? Math.max(-3, Math.min(3, value)) : undefined;
     const impactTargets = (impact?.targets ?? []).flatMap((target) => {
-      if (!target.id || !ids.has(target.id) || !impactAccess.has(target.id)) return [];
+      const targetId = target.id?.trim();
+      if (!targetId || !ids.has(targetId) || !impactAccess.has(targetId)) return [];
       const axes = {
         ...(clampAxis(target.trust) !== undefined ? { trust: clampAxis(target.trust) } : {}),
         ...(clampAxis(target.warmth) !== undefined ? { warmth: clampAxis(target.warmth) } : {}),
         ...(clampAxis(target.respectFear) !== undefined ? { respectFear: clampAxis(target.respectFear) } : {}),
       };
-      return Object.keys(axes).length ? [{ id: target.id, ...axes }] : [];
+      return Object.keys(axes).length ? [{ id: targetId, ...axes }] : [];
     });
     const socialImpact = impactTargets.length ? { targets: impactTargets } : undefined;
     ledger.journal.push({

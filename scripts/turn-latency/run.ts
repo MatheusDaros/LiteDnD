@@ -632,7 +632,7 @@ async function runPipeline() {
   const narrationModel = argValue("narration-model", "gemini-helium");
   const narrationThinking = argValue("narration-thinking", "LOW") as EvalThinking;
   const mechanicsModel = argValue("mechanics-model", "gemini-helium");
-  const mechanicsThinking = argValue("mechanics-thinking", "LOW") as EvalThinking;
+  const mechanicsThinking = argValue("mechanics-thinking", "MINIMAL") as EvalThinking;
   const layouts = argList("layouts", ["sequential", "parallel", "fused-parallel"]) as Layout[];
   for (const layout of layouts) {
     for (let rep = 0; rep < reps; rep += 1) {

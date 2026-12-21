@@ -18,6 +18,7 @@ import { assessChapterGrowth } from "../lib/geminiClient";
 import { createCharacterMatcher } from "../lib/characterLinks";
 import { stripDialogueMarkup } from "../lib/dialogue";
 import { applyLedgerPatch, type CampaignLedgerPatch, type LedgerRejection } from "../lib/ledger";
+import { retrievePreciseJournal } from "../lib/ledgerRetrieval";
 import { parseGmResponse } from "../lib/parser";
 import { buildDialogueContext, buildNarrationContext, diceBindingBlock, DIALOGUE_SYSTEM_PROMPT, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
 import { sessionGenerationCostReporter } from "../lib/generationCostQueue";
@@ -31,6 +32,8 @@ type GenerationToggle = boolean | (() => boolean);
 export type SessionUpdate = (transform: (current: GameSession) => GameSession | null, options?: { touchUpdatedAt?: boolean }) => GameSession | null;
 type SessionAccess = { read: () => GameSession | null; update: SessionUpdate };
 type Scene = { session: GameSession; message: ChatMessage };
+export type PipelineWarningKind = "memory-recall" | "turn-decisions";
+export type PipelineWarningHandler = (kind: PipelineWarningKind) => void;
 
 function costReporter(sessionId: string, update: SessionUpdate, turnNumber?: number): GenerationCostReporter {
   return sessionGenerationCostReporter(sessionId, update, turnNumber);
@@ -198,7 +201,7 @@ export async function rewriteEditedTurnMemory({
 }
 
 export async function runTurn({
-  session, input, opening, apiKey, models, read, update, onProse, onFactsError, onMessage, autoCharacterPortraits = true, dice,
+  session, input, opening, apiKey, models, read, update, onProse, onFactsError, onPipelineWarning, onMessage, autoCharacterPortraits = true, dice,
 }: Settings & {
   session: GameSession;
   input: string;
@@ -207,6 +210,7 @@ export async function runTurn({
   update: SessionUpdate;
   onProse: (text: string) => void;
   onFactsError: () => void;
+  onPipelineWarning?: PipelineWarningHandler;
   onMessage?: (message: ChatMessage, session: GameSession) => void;
   autoCharacterPortraits?: GenerationToggle;
   dice?: { plan: DiceCheckPlan; roll: DiceRollResult };
@@ -221,9 +225,14 @@ export async function runTurn({
 
   const turnNumber = session.turnCount + 1;
   const onGenerationCost = costReporter(session.id, update, turnNumber);
-  const journalMemories = opening ? [] : await recallNarrationJournalMemories({
+  const recall = opening ? { memories: [] } : await recallNarrationJournalMemories({
     apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
+  }).catch((error) => {
+    console.warn("Journal memory recall failed; using precise deterministic recall", error);
+    return { memories: retrievePreciseJournal(session, input, 12), degraded: true as const };
   });
+  if (recall.degraded) onPipelineWarning?.("memory-recall");
+  const journalMemories = recall.memories;
   let streamed = "";
   const raw = await streamNarration({
     apiKey,
@@ -283,6 +292,7 @@ export async function runTurn({
     }),
   ]);
 
+  if (decisions.degraded) onPipelineWarning?.("turn-decisions");
   const sceneChanged = opening || decisions.sceneChanged;
   const reason = decisions.isOocCompress
     ? "Chapter compression requested"
@@ -351,20 +361,26 @@ export async function enterDialogue({
 }
 
 export async function runDialogueExchange({
-  session, input, apiKey, models, read, update, onProse, dice,
+  session, input, apiKey, models, read, update, onProse, onPipelineWarning, dice,
 }: Settings & SessionAccess & {
   session: GameSession;
   input: string;
   onProse: (prose: string) => void;
+  onPipelineWarning?: PipelineWarningHandler;
   dice?: { plan: DiceCheckPlan; roll: DiceRollResult };
 }): Promise<{ interrupted: boolean }> {
   const dialogue = read()?.activeDialogue;
   if (!dialogue) throw new Error("No active dialogue.");
   const turnNumber = session.turnCount + 1;
   const onGenerationCost = costReporter(session.id, update, turnNumber);
-  const journalMemories = await recallNarrationJournalMemories({
+  const recall = await recallNarrationJournalMemories({
     apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
-  }).catch(() => []);
+  }).catch((error) => {
+    console.warn("Dialogue journal memory recall failed", error);
+    return { memories: retrievePreciseJournal(session, input, 12), degraded: true as const };
+  });
+  if (recall.degraded) onPipelineWarning?.("memory-recall");
+  const journalMemories = recall.memories;
   // volatile scenes: does the world interrupt this exchange?
   // assessed every exchange, not only in volatile scenes: danger can erupt mid-conversation
   // in a scene that was calm when the dialogue started — the assessment is near-free
@@ -669,14 +685,12 @@ const characterPortraitJobs = new Map<string, Promise<boolean>>();
 const characterPortraitFailures = new Set<string>();
 
 const identityCardJobs = new Map<string, Promise<boolean>>();
-const identityCardFailures = new Set<string>();
 
 export function ensureIdentityCard(sessionId: string, character: CharacterFacts, scene: string, { read, update, apiKey, models }: SessionAccess & Settings, turnNumber?: number) {
   if (character.isPlayer || character.voiceCard) return Promise.resolve(false);
   const key = JSON.stringify([sessionId, character.id]);
   const pending = identityCardJobs.get(key);
   if (pending) return pending;
-  if (identityCardFailures.has(key)) return Promise.resolve(false);
   const job = (async () => {
     const session = read();
     if (!session) return false;
@@ -702,7 +716,7 @@ export function ensureIdentityCard(sessionId: string, character: CharacterFacts,
       return false;
     }
   })();
-  job.then((saved) => { if (!saved) identityCardFailures.add(key); }).finally(() => identityCardJobs.delete(key));
+  job.finally(() => identityCardJobs.delete(key));
   identityCardJobs.set(key, job);
   return job;
 }

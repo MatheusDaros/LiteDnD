@@ -10,6 +10,7 @@ import {
   generateCharacterSuggestions,
   generateMusicTheme,
   generateSceneImage,
+  planDiceCheck,
   scriptNarration,
   synthesizeSpeech,
   transcribeAudio,
@@ -412,10 +413,10 @@ describe("evaluateTurnDecisions", () => {
   it("keeps an opening scene on failure and does not infer a boundary from missing answers", async () => {
     sdk.decide.mockRejectedValueOnce(new Error("Unavailable")).mockResolvedValueOnce({});
     await expect(evaluateTurnDecisions({ ...params, isFirstTurn: true })).resolves.toEqual({
-      isOocCompress: false, sceneChanged: true, chapterBoundary: false,
+      isOocCompress: false, sceneChanged: true, chapterBoundary: false, degraded: true,
     });
     await expect(evaluateTurnDecisions(params)).resolves.toEqual({
-      isOocCompress: false, sceneChanged: false, chapterBoundary: false,
+      isOocCompress: false, sceneChanged: false, chapterBoundary: false, degraded: true,
     });
   });
 });
@@ -430,13 +431,13 @@ describe("narration journal recall", () => {
     };
   }
 
-  it("uses the decision ranker for semantic recall after a positive memory gate", async () => {
+  it("uses the decision ranker for semantic recall at the positive memory gate threshold", async () => {
     const semantic = memory("j_joke", "Ari called the spoon a very small ladle.", ["spoon"]);
     const recallSession = { ...session, ledger: { ...session.ledger, journal: [semantic] } };
     sdk.decide
-      .mockResolvedValueOnce({ answers: { memory_needed: { type: "noul", noul: 0.9 } } })
+      .mockResolvedValueOnce({ answers: { memory_needed: { type: "noul", noul: 0.5 } } })
       .mockResolvedValueOnce({ answers: { relevant_memories: { type: "choice", choice: "j_joke", confidence: 0.9, probabilities: { j_joke: 0.8, none: 0.1 } } } });
-    await expect(recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I mention our old kitchenware gag." })).resolves.toEqual([semantic]);
+    await expect(recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I mention our old kitchenware gag." })).resolves.toEqual({ memories: [semantic] });
     expect(sdk.decide).toHaveBeenCalledTimes(2);
     expect(sdk.decide.mock.calls[1][0].input).toContain("very small ladle");
   });
@@ -445,7 +446,7 @@ describe("narration journal recall", () => {
     const exact = memory("j_key", "The iron key opens the blue door.", ["iron key", "blue door"]);
     const recallSession = { ...session, ledger: { ...session.ledger, journal: [exact] } };
     sdk.decide.mockResolvedValueOnce({ answers: { memory_needed: { type: "noul", noul: 0.1 } } });
-    await expect(recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I unlock the blue door." })).resolves.toEqual([exact]);
+    await expect(recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I unlock the blue door." })).resolves.toEqual({ memories: [exact] });
     expect(sdk.decide).toHaveBeenCalledTimes(1);
   });
 
@@ -455,7 +456,106 @@ describe("narration journal recall", () => {
     sdk.decide
       .mockResolvedValueOnce({ answers: { memory_needed: { type: "noul", noul: 0.9 } } })
       .mockRejectedValueOnce(new Error("ranker unavailable"));
-    await expect(recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I unlock the blue door." })).resolves.toEqual([exact]);
+    await expect(recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I unlock the blue door." })).resolves.toEqual({ memories: [exact], degraded: true, failureStage: "memory-rank" });
+  });
+});
+
+describe("dice check planning", () => {
+  const outcome = { publicSummary: "result", narrationDetails: "result detail" };
+  const outcomes = { criticalSuccess: outcome, success: outcome, mixed: outcome, failure: outcome, criticalFailure: outcome };
+
+  function plannerResult(fields: Record<string, unknown>) {
+    return {
+      actionSummary: "try the risky thing",
+      canonicalIntent: "try the risky thing carefully",
+      fingerprint: "try|careful method|cellar door",
+      targetKey: "target:cellar door",
+      ability: "dex",
+      difficultyClass: 13,
+      situationalModifier: 0,
+      advantage: "normal",
+      mixedPossible: false,
+      reason: "risky",
+      outcomes,
+      ...fields,
+    };
+  }
+
+  function plannerSession(): GameSession {
+    return {
+      ...session,
+      characterFacts: [{ id: "npc_guard", name: "Guard", knownFacts: [], ignorantOf: [], presentInScene: true }],
+      ledger: {
+        locations: [{ id: "loc_cellar", label: "Cellar", firstTurn: 1, updatedTurn: 1 }],
+        playerLocationId: "loc_cellar",
+        inventory: [{ id: "item_rope", name: "Hemp rope", quantity: 1, holder: { type: "player" }, firstTurn: 1, updatedTurn: 1 }],
+        journal: [],
+      },
+    };
+  }
+
+  async function planWith(result: Record<string, unknown>, playerInput = "I persuade the guard", gameSession = plannerSession()) {
+    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify(result) });
+    return planDiceCheck({
+      apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session: gameSession, playerInput, turnNumber: 4,
+      gate: { secret: false, savingThrow: false, passive: false },
+    });
+  }
+
+  it("stores campaign scope and resolves stable target identities without trusting model-invented ids", async () => {
+    const byName = await planWith(plannerResult({
+      fingerprint: "persuade|friendly lie|guard",
+      targetKey: "character:guard",
+    }));
+    expect(byName).toMatchObject({ campaignId: "s", targetKey: "character:npc_guard" });
+
+    const byItem = await planWith(plannerResult({
+      fingerprint: "tie|quick knot|hemp rope",
+      targetKey: "item:hemp-rope-invented",
+    }), "I tie the rope into a quick knot");
+    expect(byItem.targetKey).toBe("item:item_rope");
+
+    const schemaCall = sdk.generateContent.mock.calls.at(-1)?.[0];
+    expect(schemaCall.contents).toContain('"id":"npc_guard"');
+    expect(schemaCall.contents).toContain('"id":"item_rope"');
+    expect(schemaCall.config.responseJsonSchema.required).toContain("targetKey");
+  });
+
+  it("honors the declared target type when names collide across entity types", async () => {
+    const ambiguous = plannerSession();
+    ambiguous.ledger.inventory = [{ id: "item_guard", name: "Guard", quantity: 1, holder: { type: "player" }, firstTurn: 1, updatedTurn: 1 }];
+    const result = plannerResult({ fingerprint: "persuade|friendly lie|guard" });
+
+    const asCharacter = await planWith({ ...result, targetKey: "character:guard" }, "I persuade the guard", ambiguous);
+    const asItem = await planWith({ ...result, targetKey: "item:guard" }, "I use the guard", ambiguous);
+    expect(asCharacter.targetKey).toBe("character:npc_guard");
+    expect(asItem.targetKey).toBe("item:item_guard");
+
+    const mistyped = plannerSession();
+    mistyped.characterFacts = [];
+    mistyped.ledger.inventory = ambiguous.ledger.inventory;
+    const wrongType = await planWith({ ...result, targetKey: "character:guard" }, "I use the guard", mistyped);
+    expect(wrongType.targetKey).toBe("target:guard");
+  });
+
+  it("uses a bare target name only when it identifies one entity overall", async () => {
+    const result = plannerResult({ fingerprint: "persuade|friendly lie|guard", targetKey: "guard" });
+    const unique = await planWith(result);
+    expect(unique.targetKey).toBe("character:npc_guard");
+
+    const crowded = plannerSession();
+    crowded.characterFacts = [
+      { id: "npc_guard", name: "Guard", knownFacts: [], ignorantOf: [], presentInScene: true },
+      { id: "npc_guard_captain", name: "Guard", knownFacts: [], ignorantOf: [], presentInScene: true },
+    ];
+    crowded.ledger.inventory = [{ id: "item_guard", name: "Guard", quantity: 1, holder: { type: "player" }, firstTurn: 1, updatedTurn: 1 }];
+    const ambiguous = await planWith(result, "I persuade the guard", crowded);
+    expect(ambiguous.targetKey).toBe("target:guard");
+  });
+
+  it("normalizes missing or unusable target keys to the canonical fingerprint target", async () => {
+    const planned = await planWith(plannerResult({ targetKey: "" }));
+    expect(planned.targetKey).toBe("target:cellar door");
   });
 });
 

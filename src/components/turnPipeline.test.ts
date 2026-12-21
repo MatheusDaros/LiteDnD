@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
-import { buildEditedTurnSession, cancelDiceCheck, commitDiceRoll, prepareDiceForTurn, rewriteEditedTurnMemory, runTurn, confirmChapter, ensureCharacterPortrait, paintScene, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
+import { buildEditedTurnSession, cancelDiceCheck, commitDiceRoll, ensureIdentityCard, prepareDiceForTurn, rewriteEditedTurnMemory, runTurn, confirmChapter, ensureCharacterPortrait, paintScene, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
 import { normalizePlayerMechanics, type DiceCheckPlan } from "../lib/dice";
 
 const io = vi.hoisted(() => ({
@@ -9,6 +9,7 @@ const io = vi.hoisted(() => ({
   recallNarrationJournalMemories: vi.fn(),
   evaluateTurnDecisions: vi.fn(),
   extractLedgerUpdate: vi.fn(),
+  generateIdentityCard: vi.fn(),
   directSceneImagePrompt: vi.fn(),
   generateSceneImage: vi.fn(),
   generateReferencePortrait: vi.fn(),
@@ -48,9 +49,13 @@ beforeEach(() => {
     onChunk("</gm_tick>Fog rolls in.");
     return "<gm_tick>private</gm_tick>Fog rolls in.";
   });
-  io.recallNarrationJournalMemories.mockResolvedValue([]);
+  io.recallNarrationJournalMemories.mockResolvedValue({ memories: [] });
   io.evaluateTurnDecisions.mockResolvedValue({ sceneChanged: false, chapterBoundary: false, isOocCompress: false });
   io.extractLedgerUpdate.mockResolvedValue({});
+  io.generateIdentityCard.mockResolvedValue({
+    voiceCard: { speechPattern: "short and dry", verbalTics: "none", sampleLine: "Move along." },
+    agenda: { want: "protect the gate", scheme: "stall strangers", leverage: "the keys", progress: "watching" },
+  });
   io.deleteSceneImages.mockResolvedValue(undefined);
 });
 
@@ -113,7 +118,7 @@ describe("turn pipeline", () => {
       id: "j_key", turnNumber: 1, kind: "inventory" as const, text: "The iron key opens the blue door.", provenance: "observed" as const,
       actorIds: ["pc"], witnessIds: ["pc"], informedIds: [], importance: 4, tags: ["iron key"], aboutEntryIds: [], status: "active" as const, supersedes: [], createdAt: "",
     };
-    io.recallNarrationJournalMemories.mockResolvedValueOnce([memory]);
+    io.recallNarrationJournalMemories.mockResolvedValueOnce({ memories: [memory] });
     await runTurn({ ...settings, session: read(), read, update, input: "I unlock the blue door", opening: false, onProse: vi.fn(), onFactsError: vi.fn() });
     expect(io.recallNarrationJournalMemories).toHaveBeenCalledWith(expect.objectContaining({ model: DEFAULT_MODEL_CONFIG.decisionModel, playerInput: "I unlock the blue door" }));
     expect(io.streamNarration.mock.lastCall?.[0].prompt).toContain("The iron key opens the blue door.");
@@ -121,6 +126,32 @@ describe("turn pipeline", () => {
     io.recallNarrationJournalMemories.mockClear();
     await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
     expect(io.recallNarrationJournalMemories).not.toHaveBeenCalled();
+  });
+
+  it("surfaces degraded memory recall and turn decisions while still saving the turn", async () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, turnCount: 1, activeMessages: [{ id: "gm", role: "gm", turnNumber: 1, rawText: "A door", prose: "A door", createdAt: "" }] }));
+    io.recallNarrationJournalMemories.mockRejectedValueOnce(new Error("recall unavailable"));
+    io.evaluateTurnDecisions.mockResolvedValueOnce({ sceneChanged: false, chapterBoundary: false, isOocCompress: false, degraded: true });
+    const onPipelineWarning = vi.fn();
+    const scene = await runTurn({
+      ...settings, session: read(), read, update, input: "I wait", opening: false,
+      onProse: vi.fn(), onFactsError: vi.fn(), onPipelineWarning,
+    });
+    expect(scene).toBeNull();
+    expect(read().turnCount).toBe(2);
+    expect(onPipelineWarning.mock.calls.map(([kind]) => kind)).toEqual(["memory-recall", "turn-decisions"]);
+  });
+
+  it("retries NPC identity card generation after a failure instead of caching it permanently", async () => {
+    const { read, update } = fixture();
+    const mara = { id: "mara", name: "Mara", knownFacts: [], ignorantOf: [] };
+    update((session) => ({ ...session, characterFacts: [mara] }));
+    io.generateIdentityCard.mockRejectedValueOnce(new Error("identity unavailable"));
+    await expect(ensureIdentityCard(read().id, mara, "Mara watches the door.", { read, update, ...settings })).resolves.toBe(false);
+    await expect(ensureIdentityCard(read().id, mara, "Mara watches the door.", { read, update, ...settings })).resolves.toBe(true);
+    expect(io.generateIdentityCard).toHaveBeenCalledTimes(2);
+    expect(read().characterFacts[0].voiceCard).toMatchObject({ speechPattern: "short and dry", sampleLine: "Move along." });
   });
 
   it("keeps only the latest turn memory snapshot, captured before extraction", async () => {
@@ -701,12 +732,12 @@ describe("character portraits", () => {
 function dicePlanFixture(partial: Partial<DiceCheckPlan> = {}): DiceCheckPlan {
   const briefs = { publicSummary: "stake", narrationDetails: "detail" };
   return {
-    id: "check-1", turnNumber: 1, playerInput: "I pick the lock", actionSummary: "pick the lock",
-    canonicalIntent: "pick the lock with picks", fingerprint: "pick lock|picks|cell door",
+    id: "check-1", campaignId: "campaign-test", turnNumber: 1, playerInput: "I pick the lock", actionSummary: "pick the lock",
+    canonicalIntent: "pick the lock with picks", fingerprint: "pick lock|picks|cell door", targetKey: "target:cell door",
     checkType: "skill", ability: "dex", skill: undefined, difficultyClass: 13, situationalModifier: 0,
     advantage: "normal", visibility: "public", mixedPossible: false, reason: "risky",
     outcomes: { criticalSuccess: briefs, success: briefs, mixed: briefs, failure: briefs, criticalFailure: briefs },
-    createdAt: "", ...partial,
+    createdAt: new Date().toISOString(), ...partial,
   };
 }
 

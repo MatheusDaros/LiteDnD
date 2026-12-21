@@ -19,7 +19,7 @@ import {
 import { CHARACTER_GENDERS, type CharacterGender, type CharacterSetupProperties, type GameSession, type GenerationCostKind, type JournalEntry, type MusicMood, type ThinkingPreference } from "./types";
 import { parseCampaignLedgerPatch, type CampaignLedgerPatch } from "./ledger";
 import {
-  ABILITIES, DICE_OUTCOME_TIERS, clampDifficultyClass, normalizePlayerMechanics, normalizeSkillLabel, powerBudget,
+  ABILITIES, DICE_OUTCOME_TIERS, canonicalizeFingerprint, clampDifficultyClass, fingerprintTarget, normalizePlayerMechanics, normalizeSkillLabel, powerBudget,
   type AbilityId, type CharacterSheetProposal, type DiceCheckPlan, type GameDifficulty, type GrowthEntry, type StartingItem,
 } from "./dice";
 import { journalRecallCandidates, retrievePreciseJournal } from "./ledgerRetrieval";
@@ -148,8 +148,20 @@ export async function streamNarration(request: ModelRequest & {
   return raw;
 }
 
+function usableNoul(answer: Decisions.Answer | undefined): answer is Extract<Decisions.Answer, { type: "noul" }> {
+  return answer?.type === "noul" && typeof answer.noul === "number" && answer.noul >= 0 && answer.noul <= 1;
+}
+
 function votedYes(answer: Decisions.Answer | undefined): boolean {
-  return answer?.type === "noul" && answer.noul > 0.5 && answer.noul <= 1;
+  return usableNoul(answer) && answer.noul > 0.5;
+}
+
+export interface TurnDecisionResult {
+  isOocCompress: boolean;
+  sceneChanged: boolean;
+  chapterBoundary: boolean;
+  /** True when the decision service failed or returned unusable answers and conservative defaults were used. */
+  degraded?: boolean;
 }
 
 export async function evaluateTurnDecisions(request: ModelRequest & {
@@ -157,7 +169,7 @@ export async function evaluateTurnDecisions(request: ModelRequest & {
   previousScene: string;
   latestProse: string;
   isFirstTurn: boolean;
-}): Promise<{ isOocCompress: boolean; sceneChanged: boolean; chapterBoundary: boolean }> {
+}): Promise<TurnDecisionResult> {
   const { apiKey, model, playerInput, previousScene, latestProse, isFirstTurn } = request;
   try {
     const response = await createClient(apiKey).decisions.create({
@@ -180,13 +192,15 @@ export async function evaluateTurnDecisions(request: ModelRequest & {
       },
     });
     reportMeasuredCost(request, "turn-decisions", generationUsageFromInteraction(response.usage));
+    const usable = [response.answers?.is_ooc_compress, response.answers?.scene_changed, response.answers?.chapter_boundary].every(usableNoul);
     return {
       isOocCompress: votedYes(response.answers?.is_ooc_compress),
       sceneChanged: isFirstTurn || votedYes(response.answers?.scene_changed),
       chapterBoundary: votedYes(response.answers?.chapter_boundary),
+      ...(usable ? {} : { degraded: true }),
     };
   } catch {
-    return { isOocCompress: false, sceneChanged: isFirstTurn, chapterBoundary: false };
+    return { isOocCompress: false, sceneChanged: isFirstTurn, chapterBoundary: false, degraded: true };
   }
 }
 
@@ -198,13 +212,22 @@ function mergeJournalMemories(primary: JournalEntry[], fallback: JournalEntry[],
   return [...merged.values()].slice(0, limit);
 }
 
-export async function recallNarrationJournalMemories(request: ModelRequest & { session: GameSession; playerInput: string }): Promise<JournalEntry[]> {
+export interface JournalMemoryRecall {
+  memories: JournalEntry[];
+  /** True when semantic recall was unavailable and only deterministic precise matches were used. */
+  degraded?: boolean;
+  failureStage?: "memory-gate" | "memory-rank";
+}
+
+export async function recallNarrationJournalMemories(request: ModelRequest & { session: GameSession; playerInput: string }): Promise<JournalMemoryRecall> {
   const { apiKey, model, session, playerInput } = request;
   const precise = retrievePreciseJournal(session, playerInput, 12);
   const candidates = journalRecallCandidates(session, 254);
-  if (!candidates.length) return precise;
+  if (!candidates.length) return { memories: precise };
+
+  let gate: Decisions.CreateDecisionResponse;
   try {
-    const gate = await createClient(apiKey).decisions.create({
+    gate = await createClient(apiKey).decisions.create({
       api_version: "v1beta",
       model,
       input: JSON.stringify({
@@ -220,10 +243,17 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
       },
     });
     reportMeasuredCost(request, "memory-gate", generationUsageFromInteraction(gate.usage));
-    const needed = gate.answers?.memory_needed;
-    if (needed?.type !== "noul" || needed.noul < 0.5 || needed.noul > 1) return precise;
+  } catch {
+    return { memories: precise, degraded: true, failureStage: "memory-gate" };
+  }
 
-    const response = await createClient(apiKey).decisions.create({
+  const needed = gate.answers?.memory_needed;
+  if (!usableNoul(needed)) return { memories: precise, degraded: true, failureStage: "memory-gate" };
+  if (needed.noul < 0.5) return { memories: precise };
+
+  let response: Decisions.CreateDecisionResponse;
+  try {
+    response = await createClient(apiKey).decisions.create({
       api_version: "v1beta",
       model,
       input: JSON.stringify({
@@ -241,19 +271,20 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
       },
     });
     reportMeasuredCost(request, "memory-rank", generationUsageFromInteraction(response.usage));
-    const answer = response.answers?.relevant_memories;
-    if (answer?.type !== "choice") return precise;
-    const probabilities = answer.probabilities ?? {};
-    const ranked = candidates
-      .map((entry) => ({ entry, probability: probabilities[entry.id] ?? 0 }))
-      .filter(({ probability }) => probability >= 0.05)
-      .sort((a, b) => b.probability - a.probability || b.entry.turnNumber - a.entry.turnNumber)
-      .slice(0, 12)
-      .map(({ entry }) => entry);
-    return mergeJournalMemories(ranked, precise, 12);
   } catch {
-    return precise;
+    return { memories: precise, degraded: true, failureStage: "memory-rank" };
   }
+
+  const answer = response.answers?.relevant_memories;
+  if (answer?.type !== "choice") return { memories: precise, degraded: true, failureStage: "memory-rank" };
+  const probabilities = answer.probabilities ?? {};
+  const ranked = candidates
+    .map((entry) => ({ entry, probability: probabilities[entry.id] ?? 0 }))
+    .filter(({ probability }) => probability >= 0.05)
+    .sort((a, b) => b.probability - a.probability || b.entry.turnNumber - a.entry.turnNumber)
+    .slice(0, 12)
+    .map(({ entry }) => entry);
+  return { memories: mergeJournalMemories(ranked, precise, 12) };
 }
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -318,11 +349,12 @@ export const characterSheetJsonSchema = {
 
 export const diceCheckPlanJsonSchema = {
   type: "object",
-  required: ["actionSummary", "canonicalIntent", "fingerprint", "ability", "difficultyClass", "situationalModifier", "advantage", "mixedPossible", "reason", "outcomes"],
+  required: ["actionSummary", "canonicalIntent", "fingerprint", "targetKey", "ability", "difficultyClass", "situationalModifier", "advantage", "mixedPossible", "reason", "outcomes"],
   properties: {
     actionSummary: stringSchema,
     canonicalIntent: stringSchema,
     fingerprint: stringSchema,
+    targetKey: stringSchema,
     ability: abilitySchema,
     skill: stringSchema,
     difficultyClass: { type: "number" },
@@ -420,6 +452,75 @@ export async function assessDiceGate(request: ModelRequest & { session: GameSess
   }
 }
 
+function canonicalTargetText(value: string): string {
+  return canonicalizeFingerprint(value).slice(0, 140);
+}
+
+type EstablishedTargetKind = "character" | "item" | "location";
+
+function establishedTargetKeysOfKind(kind: EstablishedTargetKind, candidate: string, session: GameSession): string[] {
+  const canonical = canonicalTargetText(candidate);
+  if (!canonical) return [];
+  const keys = new Set<string>();
+  if (kind === "character") {
+    for (const character of session.characterFacts) {
+      if ([character.id, character.name].some((alias) => canonicalTargetText(alias) === canonical)) keys.add(`character:${character.id}`);
+    }
+  } else if (kind === "item") {
+    for (const item of session.ledger.inventory) {
+      if ([item.id, item.name].some((alias) => canonicalTargetText(alias) === canonical)) keys.add(`item:${item.id}`);
+    }
+  } else {
+    for (const location of session.ledger.locations) {
+      if ([location.id, location.label].some((alias) => canonicalTargetText(alias) === canonical)) keys.add(`location:${location.id}`);
+    }
+  }
+  return [...keys];
+}
+
+function establishedTargetKeyOfKind(kind: EstablishedTargetKind, candidate: string, session: GameSession): string | undefined {
+  const keys = establishedTargetKeysOfKind(kind, candidate, session);
+  return keys.length === 1 ? keys[0] : undefined;
+}
+
+function establishedTargetKey(candidate: string, session: GameSession): string | undefined {
+  const keys = (["character", "item", "location"] as const)
+    .flatMap((kind) => establishedTargetKeysOfKind(kind, candidate, session));
+  return keys.length === 1 ? keys[0] : undefined;
+}
+
+function genericTargetKey(candidate: string): string | undefined {
+  const canonical = canonicalTargetText(candidate);
+  return canonical ? `target:${canonical}` : undefined;
+}
+
+function resolveDiceTargetKey(rawValue: unknown, fingerprint: string, session: GameSession): string {
+  const fallback = fingerprintTarget(fingerprint).trim().toLowerCase();
+  const raw = typeof rawValue === "string" && rawValue.trim() && rawValue.trim().toLowerCase() !== "none" ? rawValue.trim().toLowerCase() : "";
+  if (!raw && !fallback) return "none";
+  const prefixed = raw.match(/^(character|item|location|target):(.+)$/);
+  const prefix = prefixed?.[1];
+  const unprefixed = (prefixed?.[2] ?? raw).trim();
+  const candidates = [...new Set([unprefixed, fallback].filter(Boolean))];
+
+  if (prefix === "character" || prefix === "item" || prefix === "location") {
+    for (const candidate of candidates) {
+      const established = establishedTargetKeyOfKind(prefix, candidate, session);
+      if (established) return established;
+    }
+  } else if (prefix !== "target") {
+    for (const candidate of candidates) {
+      const established = establishedTargetKey(candidate, session);
+      if (established) return established;
+    }
+  }
+  for (const candidate of candidates) {
+    const generic = genericTargetKey(candidate);
+    if (generic) return generic;
+  }
+  return "none";
+}
+
 export async function planDiceCheck(request: SessionRequest & {
   playerInput: string;
   turnNumber: number;
@@ -446,13 +547,16 @@ export async function planDiceCheck(request: SessionRequest & {
   const situationalRaw = typeof result.situationalModifier === "number" && Number.isFinite(result.situationalModifier) ? Math.trunc(result.situationalModifier) : 0;
   const canonicalIntent = result.canonicalIntent.trim();
   const fingerprint = nonblank(result.fingerprint) ? result.fingerprint.trim().toLowerCase().slice(0, 160) : canonicalIntent.toLowerCase().slice(0, 160);
+  const targetKey = resolveDiceTargetKey(result.targetKey, fingerprint, session).slice(0, 160);
   return {
     id: crypto.randomUUID(),
+    campaignId: session.id,
     turnNumber: request.turnNumber,
     playerInput,
     actionSummary: result.actionSummary.trim().slice(0, 120),
     canonicalIntent,
     fingerprint,
+    targetKey,
     checkType: request.gate.savingThrow ? "saving-throw" : "skill",
     ability: result.ability as AbilityId,
     skill: sheetHasSkill ? skill : undefined,

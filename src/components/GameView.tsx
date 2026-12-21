@@ -34,7 +34,7 @@ import { SetupFlow } from "./SetupFlow";
 import { SideDrawer } from "./SideDrawer";
 import { TurnDetails } from "./TurnDetails";
 import { ZoomableSceneImage } from "./ZoomableSceneImage";
-import { cancelDiceCheck, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, oocCompression, paintScene, prepareDiceForTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
+import { cancelDiceCheck, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, oocCompression, paintScene, prepareDiceForTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, setCharacterPortrait, type PipelineWarningKind, type SessionUpdate } from "./turnPipeline";
 import { useStoredImage } from "./useStoredImage";
 import { ExpandablePortrait } from "./ExpandablePortrait";
 import { BrandMark } from "./BrandMark";
@@ -355,6 +355,7 @@ export default function GameView() {
   const [renamingCampaign, setRenamingCampaign] = useState(false);
   const [input, setInput] = useState("");
   const [notice, setNotice] = useState("");
+  const [pipelineWarnings, setPipelineWarnings] = useState<Partial<Record<PipelineWarningKind, boolean>>>({});
   const operation = useSyncExternalStore(operationStore.subscribe, operationStore.read, operationStore.read);
   const [download, setDownload] = useState<"saving" | "saved" | null>(null);
   const stream = useSyncExternalStore(streamStore.subscribe, streamStore.read, streamStore.read);
@@ -447,6 +448,7 @@ export default function GameView() {
     setActionsOpen(true);
     setInput("");
     setNotice("");
+    setPipelineWarnings({});
     setJournal(null);
     setShowGmChat(false);
     setGmModeId(null);
@@ -507,6 +509,10 @@ export default function GameView() {
 
   function showError(message: string) {
     setNotice(message);
+  }
+
+  function handlePipelineWarning(kind: PipelineWarningKind) {
+    setPipelineWarnings((current) => current[kind] ? current : { ...current, [kind]: true });
   }
 
   function renameCampaignById(id: string, title: string) {
@@ -863,6 +869,7 @@ export default function GameView() {
 
     operationStore.write("turn");
     setNotice("");
+    setPipelineWarnings({});
     setInput("");
     if (!localRequest) {
       atBottom.current = true;
@@ -885,6 +892,7 @@ export default function GameView() {
           session: read(target.id) ?? target, input: action, apiKey: settings.apiKey, models: settings.models,
           read: () => read(target.id), update: update(target.id),
           dice,
+          onPipelineWarning: handlePipelineWarning,
           onProse: (prose) => {
             const current = streamStore.read();
             if (current) streamStore.write({ ...current, prose });
@@ -907,6 +915,7 @@ export default function GameView() {
             if (current) streamStore.write({ ...current, prose });
           },
           onFactsError: () => showError("Some campaign memory updates could not be validated. Your story was saved."),
+          onPipelineWarning: handlePipelineWarning,
           onMessage: (message, narratedSession) => {
             if (settingsRef.current.ui.autoNarrationSpeech) listen(message, narratedSession);
           },
@@ -936,6 +945,7 @@ export default function GameView() {
     }
     operationStore.write("turn");
     setNotice("");
+    setPipelineWarnings({});
     try {
       const committed = commitDiceRoll(target, update(target.id));
       if (!committed) throw new Error("The dice check could not be committed.");
@@ -945,6 +955,7 @@ export default function GameView() {
           session: read(target.id) ?? target, input: committed.plan.playerInput, apiKey: settings.apiKey, models: settings.models,
           read: () => read(target.id), update: update(target.id),
           dice: committed,
+          onPipelineWarning: handlePipelineWarning,
           onProse: (prose) => {
             const current = streamStore.read();
             if (current) streamStore.write({ ...current, prose });
@@ -968,6 +979,7 @@ export default function GameView() {
             if (current) streamStore.write({ ...current, prose });
           },
           onFactsError: () => showError("Some campaign memory updates could not be validated. Your story was saved."),
+          onPipelineWarning: handlePipelineWarning,
           onMessage: (message, narratedSession) => {
             if (settingsRef.current.ui.autoNarrationSpeech) listen(message, narratedSession);
           },
@@ -1279,6 +1291,8 @@ export default function GameView() {
               </button>
             </div>
             {notice && <p role="status" className="mb-3 text-sm text-rose-300">{notice}</p>}
+            {pipelineWarnings["memory-recall"] && <p role="status" className="mb-3 text-sm text-amber-300">Memory recall degraded: this turn used only exact story references. Recall retries automatically next turn.</p>}
+            {pipelineWarnings["turn-decisions"] && <p role="status" className="mb-3 text-sm text-amber-300">Scene and chapter checks degraded: conservative defaults were used for this turn. They retry automatically next turn.</p>}
             <div id="action-drawer" className="max-h-[48dvh] overflow-y-auto pb-4" hidden={!actionsOpen}>
             {session.pendingCompression && <section className="compression-banner mb-3" aria-label="Chapter compression">
               <p className="text-sm"><strong>{session.pendingCompression.reason}</strong> — Compress Chapter {chapter} into permanent memory?</p>

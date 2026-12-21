@@ -329,6 +329,51 @@ async function generateJson(
 
 const abilitySchema = { type: "string", enum: [...ABILITIES] };
 
+export const characterSheetJsonSchema = {
+  type: "object",
+  required: ["abilityScores", "skills", "traits", "proficiencyBonus", "powerSummary", "explanation", "startingInventory"],
+  properties: {
+    abilityScores: {
+      type: "object",
+      required: [...ABILITIES],
+      properties: Object.fromEntries(ABILITIES.map((ability) => [ability, { type: "number" }])),
+    },
+    skills: { type: "array", items: { type: "object", required: ["label", "ability"], properties: { label: stringSchema, ability: abilitySchema } } },
+    traits: stringArraySchema,
+    proficiencyBonus: { type: "number" },
+    powerSummary: stringSchema,
+    explanation: stringSchema,
+    startingInventory: { type: "array", items: { type: "object", required: ["name", "quantity", "description"], properties: { name: stringSchema, quantity: { type: "number" }, description: stringSchema } } },
+  },
+};
+
+export const diceCheckPlanJsonSchema = {
+  type: "object",
+  required: ["actionSummary", "canonicalIntent", "fingerprint", "targetKey", "ability", "difficultyClass", "situationalModifier", "advantage", "mixedPossible", "reason", "outcomes"],
+  properties: {
+    actionSummary: stringSchema,
+    canonicalIntent: stringSchema,
+    fingerprint: stringSchema,
+    targetKey: stringSchema,
+    ability: abilitySchema,
+    skill: stringSchema,
+    difficultyClass: { type: "number" },
+    situationalModifier: { type: "number" },
+    advantage: { type: "string", enum: ["normal", "advantage", "disadvantage"] },
+    mixedPossible: { type: "boolean" },
+    reason: stringSchema,
+    outcomes: {
+      type: "object",
+      required: [...DICE_OUTCOME_TIERS],
+      properties: Object.fromEntries(DICE_OUTCOME_TIERS.map((tier) => [tier, {
+        type: "object",
+        required: ["publicSummary", "narrationDetails"],
+        properties: { publicSummary: stringSchema, narrationDetails: stringSchema },
+      }])),
+    },
+  },
+};
+
 export async function deriveCharacterSheet(request: ModelRequest & {
   worldPrompt: string;
   characterPrompt: string;
@@ -347,23 +392,7 @@ export async function deriveCharacterSheet(request: ModelRequest & {
     currentSheet: request.currentSheet,
     tweakRequest: request.tweakRequest,
     inventoryCount: budget.startInventoryItems,
-  }), {
-    type: "object",
-    required: ["abilityScores", "skills", "traits", "proficiencyBonus", "powerSummary", "explanation", "startingInventory"],
-    properties: {
-      abilityScores: {
-        type: "object",
-        required: [...ABILITIES],
-        properties: Object.fromEntries(ABILITIES.map((ability) => [ability, { type: "number" }])),
-      },
-      skills: { type: "array", items: { type: "object", required: ["label", "ability"], properties: { label: stringSchema, ability: abilitySchema } } },
-      traits: stringArraySchema,
-      proficiencyBonus: { type: "number" },
-      powerSummary: stringSchema,
-      explanation: stringSchema,
-      startingInventory: { type: "array", items: { type: "object", required: ["name", "quantity", "description"], properties: { name: stringSchema, quantity: { type: "number" }, description: stringSchema } } },
-    },
-  }, "MEDIUM");
+  }), characterSheetJsonSchema, "MEDIUM");
   if (!object(result)) throw new Error("Google AI returned an invalid character sheet.");
   const progression = request.progression ?? (request.currentSheet ? "progressed" : "starting");
   const { mechanics, adjustments } = normalizePlayerMechanics(result, request.difficulty, progression);
@@ -477,32 +506,7 @@ export async function planDiceCheck(request: SessionRequest & {
 }): Promise<DiceCheckPlan> {
   const { session, playerInput } = request;
   // Measured equal quality across helium/flash-lite variants (scripts/dice-eval); flash-lite LOW is 3x faster and 5x cheaper, and this latency blocks narration.
-  const result = await generateJson({ ...request, model: "gemini-3.5-flash-lite", costKind: "dice-check-plan" }, buildDicePlanningPrompt(session, playerInput, request.gate), {
-    type: "object",
-    required: ["actionSummary", "canonicalIntent", "fingerprint", "targetKey", "ability", "difficultyClass", "situationalModifier", "advantage", "mixedPossible", "reason", "outcomes"],
-    properties: {
-      actionSummary: stringSchema,
-      canonicalIntent: stringSchema,
-      fingerprint: stringSchema,
-      targetKey: stringSchema,
-      ability: abilitySchema,
-      skill: stringSchema,
-      difficultyClass: { type: "number" },
-      situationalModifier: { type: "number" },
-      advantage: { type: "string", enum: ["normal", "advantage", "disadvantage"] },
-      mixedPossible: { type: "boolean" },
-      reason: stringSchema,
-      outcomes: {
-        type: "object",
-        required: [...DICE_OUTCOME_TIERS],
-        properties: Object.fromEntries(DICE_OUTCOME_TIERS.map((tier) => [tier, {
-          type: "object",
-          required: ["publicSummary", "narrationDetails"],
-          properties: { publicSummary: stringSchema, narrationDetails: stringSchema },
-        }])),
-      },
-    },
-  }, "LOW");
+  const result = await generateJson({ ...request, model: "gemini-3.5-flash-lite", costKind: "dice-check-plan" }, buildDicePlanningPrompt(session, playerInput, request.gate), diceCheckPlanJsonSchema, "LOW");
   if (!object(result) || !nonblank(result.actionSummary) || !nonblank(result.canonicalIntent) || typeof result.ability !== "string" || !ABILITIES.includes(result.ability as AbilityId)) {
     throw new Error("Google AI returned an invalid dice check plan.");
   }

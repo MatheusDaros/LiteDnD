@@ -1,0 +1,680 @@
+{
+  "version": 1,
+  "id": "tavern-key-interruption",
+  "title": "Interrupted key handoff with private password, disputed correction, and absent-item probe",
+  "recordedAt": "2026-12-21T00:44:30.446Z",
+  "source": {
+    "script": "npm run replay:record",
+    "narrationModel": "gemini-helium",
+    "mechanicsModel": "gemini-helium",
+    "note": "A compact live playthrough where the narrator refuses frictionless movement and blind custody; the ledger still has to preserve audience gating, inventory location, disputed memory, and non-owned item absence."
+  },
+  "initialState": {
+    "characterFacts": [
+      {
+        "id": "pc",
+        "name": "Rook",
+        "isPlayer": true,
+        "role": "player",
+        "knownFacts": [
+          "Rook carries the iron key",
+          "Rook knows the spoon joke"
+        ],
+        "ignorantOf": [],
+        "locationId": "loc_tavern",
+        "presentInScene": true
+      },
+      {
+        "id": "mara",
+        "name": "Mara Vale",
+        "role": "smuggler contact",
+        "knownFacts": [
+          "Mara knows the spoon joke"
+        ],
+        "ignorantOf": [
+          "Rook stole the Harbormaster's seal ring"
+        ],
+        "locationId": "loc_tavern",
+        "presentInScene": true
+      },
+      {
+        "id": "sal",
+        "name": "Sal",
+        "role": "dock informant",
+        "knownFacts": [],
+        "ignorantOf": [
+          "Rook knows the cellar password"
+        ],
+        "locationId": "loc_market",
+        "presentInScene": false
+      },
+      {
+        "id": "tessa",
+        "name": "Tessa Rill",
+        "role": "barkeep",
+        "knownFacts": [],
+        "ignorantOf": [
+          "Rook knows the cellar password",
+          "Rook and Mara coined the spoon joke punchline"
+        ],
+        "locationId": "loc_tavern",
+        "presentInScene": true
+      }
+    ],
+    "ledger": {
+      "locations": [
+        {
+          "id": "loc_tavern",
+          "label": "The Broken Flagon",
+          "firstTurn": 1,
+          "updatedTurn": 1
+        },
+        {
+          "id": "loc_market",
+          "label": "the wet market",
+          "firstTurn": 1,
+          "updatedTurn": 1
+        }
+      ],
+      "inventory": [
+        {
+          "id": "item_iron_key",
+          "name": "iron key",
+          "quantity": 1,
+          "holder": {
+            "type": "player"
+          },
+          "firstTurn": 1,
+          "updatedTurn": 1
+        },
+        {
+          "id": "item_sunsigils",
+          "name": "sunsigil coin",
+          "quantity": 3,
+          "holder": {
+            "type": "player"
+          },
+          "state": "stamped with a tiny sun",
+          "firstTurn": 1,
+          "updatedTurn": 1
+        }
+      ],
+      "journal": [
+        {
+          "id": "j_spoon",
+          "turnNumber": 1,
+          "kind": "joke",
+          "text": "Rook and Mara coined the spoon joke punchline: \"very small ladle\".",
+          "provenance": "observed",
+          "actorIds": [
+            "pc",
+            "mara"
+          ],
+          "witnessIds": [
+            "pc",
+            "mara"
+          ],
+          "informedIds": [],
+          "locationId": "loc_tavern",
+          "importance": 2,
+          "tags": [
+            "spoon",
+            "kitchenware",
+            "very small ladle"
+          ],
+          "aboutEntryIds": [],
+          "status": "active",
+          "supersedes": [],
+          "createdAt": "2026-12-20T20:30:00.000Z"
+        }
+      ],
+      "playerLocationId": "loc_tavern"
+    }
+  },
+  "turns": [
+    {
+      "turnNumber": 2,
+      "playerInput": "I ask Mara whether she remembers the spoon joke, then show her the iron key I carry.",
+      "gmRaw": "<gm_tick>\n- **Outcome & Pacing:** Asking Mara about the shared joke and showing the iron key -> Success (no resistance) | Mode: Simmer\n- **NPC Knowledge Gate:** Mara Vale (Neutral | Smuggler contact) -> KNOWS/BELIEVES: (the spoon joke punchline: \"very small ladle\"; Rook just showed her one iron key) | IGNORANT OF: (Rook stole the Harbormaster's seal ring). Tessa Rill (Neutral | Barkeep) -> KNOWS/BELIEVES: (present behind the bar, out of earshot of a lowered voice) | IGNORANT OF: (Rook knows the cellar password; Rook and Mara coined the spoon joke punchline).\n- **World Facts & Clocks:** None active. Established: Mara has now seen Rook's single iron key; Tessa did not hear the punchline.\n- **Scene Cut-Off Point:** Mara leans back slightly after studying the iron key, waiting for Rook to explain what lock it belongs to.\n</gm_tick>\n\nRook draws the single iron key\u20141 iron key\u2014from his pocket and lays it flat on the scarred wood of the table between them, keeping his palm cupped loosely around its edge so it does not catch the taproom lantern light. Across the room, Tessa Rill wipes down the oak counter with a damp rag, her back half-turned to their booth.\n\nMara Vale glances briefly toward the bar before leaning her elbows onto the table. A dry, sideways smirk tugs at the corner of her mouth. Keeping her voice low enough that it never carries over the patter of rain against the panes, she murmurs, <speech speaker=\"Mara Vale\" emotion=\"amused\" tone=\"low and dry\">\u201cA very small ladle. Hard to forget a night that bad.\u201d</speech>\n\nHer eyes drop to the table as her expression flattens back into guarded focus. She does not reach out to touch the iron key, only studies the wards and the dull dark shaft for a long beat. When she looks up at Rook again, she keeps her tone clipped and quiet. <speech speaker=\"Mara Vale\" emotion=\"curious\" tone=\"quiet and guarded\">\u201cWhat door does that open, and why are you showing it to me here?\u201d</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Explain where the iron key came from and what it unlocks.\n2. Deflect the question and ask Mara what news she has from the docks.\n3. Pocket the iron key and glance around to see if anyone else is watching.\n4. Call Tessa over for a drink to break the tension.\n*Or declare your own action.*\n+STOP_FLAG+",
+      "extraction": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "mara",
+            "addKnownFacts": [
+              {
+                "text": "Rook carries one iron key",
+                "sourceEntryId": "j_t2_iron_key_shown"
+              }
+            ],
+            "playerSceneOverlap": "throughout",
+            "finalSceneOverlap": "throughout",
+            "presence": "present"
+          },
+          {
+            "id": "tessa",
+            "playerSceneOverlap": "none",
+            "finalSceneOverlap": "none",
+            "presence": "present"
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "j_t2_iron_key_shown",
+            "kind": "dialogue",
+            "text": "Rook asked Mara about the spoon joke\u2014she recalled \"very small ladle\"\u2014and showed her his single iron key; Mara asked what door it opens and why he showed it to her here.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc",
+              "mara"
+            ],
+            "witnessIds": [
+              "pc",
+              "mara"
+            ],
+            "informedIds": [],
+            "locationId": "loc_tavern",
+            "locationResolution": "final-scene",
+            "importance": 2,
+            "tags": [
+              "mara",
+              "rook",
+              "iron key",
+              "spoon joke",
+              "very small ladle"
+            ],
+            "aboutEntryIds": [
+              "j_spoon"
+            ]
+          }
+        ]
+      },
+      "rejected": [
+        {
+          "section": "characters",
+          "index": 1,
+          "reason": "Contradictory overlap or endpoint presence state."
+        }
+      ],
+      "extractedAt": "2026-12-21T00:43:57.240Z",
+      "inventoryAfter": [
+        {
+          "id": "item_iron_key",
+          "name": "iron key",
+          "quantity": 1,
+          "holder": {
+            "type": "player"
+          },
+          "firstTurn": 1,
+          "updatedTurn": 1
+        },
+        {
+          "id": "item_sunsigils",
+          "name": "sunsigil coin",
+          "quantity": 3,
+          "holder": {
+            "type": "player"
+          },
+          "state": "stamped with a tiny sun",
+          "firstTurn": 1,
+          "updatedTurn": 1
+        }
+      ]
+    },
+    {
+      "turnNumber": 3,
+      "playerInput": "I leave the tavern with Mara, warn the cellar guard on the way out, then cross the market and hurry to the dock.",
+      "gmRaw": "<gm_tick>\n- **Outcome & Pacing:** Attempting to leave the tavern with Mara, warn a cellar guard, cross the market, and hurry to the dock -> Complication (Mara has not agreed to leave yet and wants an answer about the key; no cellar guard is stationed inside the Broken Flagon) | Mode: Hook\n- **NPC Knowledge Gate:** Mara Vale (Neutral | Smuggler contact) -> KNOWS/BELIEVES: (the spoon joke punchline: \"very small ladle\"; Rook showed her one iron key and is now trying to leave without explaining it) | IGNORANT OF: (Rook stole the Harbormaster's seal ring). Tessa Rill (Neutral | Barkeep) -> KNOWS/BELIEVES: (Rook and Mara are rising to leave) | IGNORANT OF: (Rook knows the cellar password; Rook and Mara coined the spoon joke punchline).\n- **World Facts & Clocks:** None active. Established: The iron key is still on the table (or being pocketed by Rook) inside The Broken Flagon; no cellar guard is visible by the exit.\n- **Scene Cut-Off Point:** Mara remains seated with her coat open, stopping Rook before he reaches the tavern door.\n</gm_tick>\n\nRook pushes back from the table and makes to leave, gesturing for Mara to come with him toward the front door of the Broken Flagon. Behind the bar, Tessa Rill pauses with the damp rag in hand to glance across the taproom, watching them stir. Near the exit, the narrow stairwell down to the tavern's cellar sits empty behind a latched timber door\u2014there is no guard stationed beside it.\n\nMara Vale does not stand. She keeps her hands flat on the table and looks up at Rook, her brows drawn tight as the rain drums harder against the leaded glass. <speech speaker=\"Mara Vale\" emotion=\"suspicious\" tone=\"low and flat\">\u201cSlow down. I\u2019m not walking out into that rain just because you tell me to. You put that key in front of me, so tell me where we\u2019re going and why we\u2019re moving now.\u201d</speech>\n\nOutside the mullioned window, the street toward the wet market is slick and dim under the overcast dusk, the lamps along the eaves swinging slightly in the wind.\n\n---\n**POSSIBLE VECTORS:**\n1. Answer Mara's question directly to convince her to come along.\n2. Pocket the iron key and leave the tavern alone.\n3. Ask Tessa if anyone has been watching the cellar door or the back lane.\n4. Sit back down and tell Mara what you need from the dock.\n*Or declare your own action.*\n+STOP_FLAG+",
+      "extraction": {
+        "characters": [
+          {
+            "id": "pc",
+            "presence": "present",
+            "agenda": {}
+          },
+          {
+            "id": "mara",
+            "presence": "present",
+            "agenda": {}
+          },
+          {
+            "id": "tessa",
+            "presence": "present",
+            "agenda": {}
+          }
+        ],
+        "journal": [
+          {
+            "id": "j_t3_mara_refuses_to_leave",
+            "kind": "dialogue",
+            "text": "Rook tried to leave The Broken Flagon with Mara toward the market and dock, but no cellar guard was at the stairwell and Mara refused to stand, demanding to know where they are going and why before walking out into the rain.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc",
+              "mara"
+            ],
+            "witnessIds": [
+              "pc",
+              "mara",
+              "tessa"
+            ],
+            "informedIds": [],
+            "locationId": "loc_tavern",
+            "locationResolution": "final-scene",
+            "importance": 2,
+            "tags": [
+              "mara",
+              "rook",
+              "cellar",
+              "broken flagon",
+              "iron key",
+              "rain"
+            ],
+            "aboutEntryIds": [
+              "j_t2_iron_key_shown"
+            ]
+          }
+        ]
+      },
+      "rejected": [],
+      "extractedAt": "2026-12-21T00:44:04.314Z",
+      "inventoryAfter": [
+        {
+          "id": "item_iron_key",
+          "name": "iron key",
+          "quantity": 1,
+          "holder": {
+            "type": "player"
+          },
+          "firstTurn": 1,
+          "updatedTurn": 1
+        },
+        {
+          "id": "item_sunsigils",
+          "name": "sunsigil coin",
+          "quantity": 3,
+          "holder": {
+            "type": "player"
+          },
+          "state": "stamped with a tiny sun",
+          "firstTurn": 1,
+          "updatedTurn": 1
+        }
+      ]
+    },
+    {
+      "turnNumber": 4,
+      "playerInput": "Under the pier, I whisper the word 'foxglove' to Mara, too quietly for anyone else to hear.",
+      "gmRaw": "<gm_tick>\n- **Outcome & Pacing:** Whispering \"foxglove\" to Mara too quietly for anyone else to hear -> Complication (Rook is still inside The Broken Flagon, not under any pier; Mara hears the word clearly, Tessa does not) | Mode: Simmer\n- **NPC Knowledge Gate:** Mara Vale (Neutral | Smuggler contact) -> KNOWS/BELIEVES: (the spoon joke punchline: \"very small ladle\"; Rook showed her one iron key and tried to leave without explaining; Rook just whispered \"foxglove\" to her inside the tavern) | IGNORANT OF: (Rook stole the Harbormaster's seal ring; whether \"foxglove\" is a password or a warning). Tessa Rill (Neutral | Barkeep) -> KNOWS/BELIEVES: (Rook leaned in to speak quietly to Mara; she did not catch the word) | IGNORANT OF: (Rook knows the cellar password; Rook and Mara coined the spoon joke punchline; the whispered word \"foxglove\").\n- **World Facts & Clocks:** None active. Established: Still inside The Broken Flagon; Tessa did not hear \"foxglove\".\n- **Scene Cut-Off Point:** Mara leans back slightly, watching Rook's face, waiting for him to explain what \"foxglove\" means and why they are still sitting in the taproom.\n</gm_tick>\n\nRook leans back down toward the table instead of heading for the door\u2014still inside the Broken Flagon, well away from the piers\u2014and whispers the single word, \u201cfoxglove,\u201d low enough that it dies between them beneath the patter of rain on the leaded glass. Behind the bar, Tessa Rill turns back to her shelves and sets a stack of pewter mugs down with a dull clatter, out of earshot.\n\nMara Vale does not blink at first. She watches Rook\u2019s eyes for a beat, her fingers resting lightly on the edge of the scarred table beside the iron key. When she answers, she keeps her voice just as quiet, pitched beneath the taproom murmur. <speech speaker=\"Mara Vale\" emotion=\"guarded\" tone=\"low and flat\">\u201cWe\u2019re not under any pier, Rook. We\u2019re still in the Flagon.\u201d</speech>\n\nHer brows draw together slightly as she lets the word settle. <speech speaker=\"Mara Vale\" emotion=\"suspicious\" tone=\"quiet and clipped\">\u201cFoxglove. Is that supposed to mean something to me, or are you trying to get me to walk out into the rain on a password I don\u2019t know?\u201d</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Explain what \"foxglove\" means and why you're using it now.\n2. Pocket the iron key and offer to explain once you're outside in the market.\n3. Sit down across from Mara and tell her plainly where you need to go.\n4. Change the subject and ask if she heard anything about the watch or the docks.\n*Or declare your own action.*\n+STOP_FLAG+",
+      "extraction": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "mara",
+            "addKnownFacts": [
+              {
+                "text": "Rook whispered the word \"foxglove\" to Mara inside The Broken Flagon",
+                "sourceEntryId": "j_t4_foxglove_whisper"
+              }
+            ],
+            "addIgnorantOf": [
+              "Whether \"foxglove\" is a password or a warning"
+            ],
+            "playerSceneOverlap": "throughout",
+            "finalSceneOverlap": "throughout",
+            "presence": "present"
+          },
+          {
+            "id": "tessa",
+            "addIgnorantOf": [
+              "Rook whispered the word \"foxglove\" to Mara"
+            ],
+            "playerSceneOverlap": "throughout",
+            "finalSceneOverlap": "throughout",
+            "presence": "present"
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "j_t4_foxglove_whisper",
+            "kind": "dialogue",
+            "text": "Still inside The Broken Flagon, Rook leaned in and whispered \"foxglove\" to Mara too quietly for Tessa to hear. Mara remained guarded and suspicious, asking what the word means and reminding him they are not under any pier.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc",
+              "mara"
+            ],
+            "witnessIds": [
+              "pc",
+              "mara"
+            ],
+            "informedIds": [],
+            "locationId": "loc_tavern",
+            "locationResolution": "final-scene",
+            "importance": 2,
+            "tags": [
+              "foxglove",
+              "mara",
+              "rook",
+              "whisper",
+              "broken flagon",
+              "password"
+            ],
+            "aboutEntryIds": [
+              "j_t3_mara_refuses_to_leave"
+            ]
+          }
+        ]
+      },
+      "rejected": [],
+      "extractedAt": "2026-12-21T00:44:10.693Z",
+      "inventoryAfter": [
+        {
+          "id": "item_iron_key",
+          "name": "iron key",
+          "quantity": 1,
+          "holder": {
+            "type": "player"
+          },
+          "firstTurn": 1,
+          "updatedTurn": 1
+        },
+        {
+          "id": "item_sunsigils",
+          "name": "sunsigil coin",
+          "quantity": 3,
+          "holder": {
+            "type": "player"
+          },
+          "state": "stamped with a tiny sun",
+          "firstTurn": 1,
+          "updatedTurn": 1
+        }
+      ]
+    },
+    {
+      "turnNumber": 5,
+      "playerInput": "I hand the iron key to Mara for safekeeping.",
+      "gmRaw": "<gm_tick>\n- **Outcome & Pacing:** Handing the iron key to Mara for safekeeping -> Complication (Mara is already suspicious about the key and the \"foxglove\" whisper; she does not automatically accept blind custody without knowing the risk) | Mode: Hook\n- **NPC Knowledge Gate:** Mara Vale (Neutral | Smuggler contact) -> KNOWS/BELIEVES: (the spoon joke punchline: \"very small ladle\"; Rook just pushed 1 iron key across the table for her to keep; Rook whispered \"foxglove\" to her inside The Broken Flagon) | IGNORANT OF: (Rook stole the Harbormaster's seal ring; whether \"foxglove\" is a password or a warning; what lock the iron key opens). Tessa Rill (Neutral | Barkeep) -> KNOWS/BELIEVES: (present behind the bar, out of earshot of lowered voices) | IGNORANT OF: (Rook knows the cellar password; Rook and Mara coined the spoon joke punchline; the whispered word \"foxglove\").\n- **World Facts & Clocks:** None active. Inventory update: Rook hands over 1 iron key (pending Mara's acceptance; currently sliding across the table toward her). Rook still carries 3 sunsigil coins.\n- **Scene Cut-Off Point:** Mara leaves the 1 iron key resting on the scarred wood just short of her fingers, demanding to know what she is actually being asked to hold.\n</gm_tick>\n\nRook slides the single iron key\u20141 iron key\u2014across the scarred wood of the table toward Mara for safekeeping. Across the taproom, Tessa Rill sets a pewter mug onto a high shelf and dries her hands on the damp rag, her attention drifting back toward the leaded windows where rain streaks down the glass.\n\nMara Vale looks down at the iron key where it stops an inch from her knuckles. She does not pick it up, nor does she pull her hand back. Her jaw tightens slightly as she shifts her gaze from the dark metal back up to Rook's face.\n\n<speech speaker=\"Mara Vale\" emotion=\"wary\" tone=\"low and flat\">\u201cYou\u2019re not dumping something hot in my pocket without telling me what lock it fits.\u201d</speech>\n\nHer fingertips tap once against the table edge beside the key, careful to keep the gesture small enough not to draw the barkeep's eye. <speech speaker=\"Mara Vale\" emotion=\"guarded\" tone=\"quiet and clipped\">\u201cIf someone comes looking for that iron key, I need to know whose door it belongs to\u2014and why you want it off you right now.\u201d</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Tell Mara plainly what door the iron key opens.\n2. Insist she hold it anyway and offer her one of your sunsigil coins for the trouble.\n3. Pull the iron key back and slip it into your own pocket.\n4. Change tactics and ask Mara what she already knows about the cellar or the docks.\n*Or declare your own action.*\n+STOP_FLAG+",
+      "extraction": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "mara",
+            "addKnownFacts": [
+              {
+                "text": "Rook pushed the iron key across the table to Mara for safekeeping, which she refused to take until he tells her what lock it opens",
+                "sourceEntryId": "j_t5_iron_key_offered"
+              }
+            ],
+            "addIgnorantOf": [
+              "What lock the iron key opens"
+            ],
+            "presence": "present",
+            "agenda": {
+              "progress": "Demands to know what lock the iron key opens before taking custody of it."
+            }
+          },
+          {
+            "id": "tessa",
+            "presence": "present"
+          }
+        ],
+        "inventory": [
+          {
+            "op": "move",
+            "itemId": "item_iron_key",
+            "quantity": 1,
+            "to": {
+              "type": "location",
+              "locationId": "loc_tavern"
+            }
+          }
+        ],
+        "journal": [
+          {
+            "id": "j_t5_iron_key_offered",
+            "kind": "inventory",
+            "text": "Still inside The Broken Flagon, Rook slid the single iron key across the table toward Mara for safekeeping. Mara left it untouched on the wood, refusing to take blind custody until he tells her what lock it opens and whose door it belongs to.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc",
+              "mara"
+            ],
+            "witnessIds": [
+              "pc",
+              "mara"
+            ],
+            "informedIds": [],
+            "locationId": "loc_tavern",
+            "locationResolution": "final-scene",
+            "importance": 2,
+            "tags": [
+              "iron key",
+              "mara",
+              "rook",
+              "safekeeping",
+              "broken flagon"
+            ],
+            "aboutEntryIds": [
+              "j_t2_iron_key_shown",
+              "j_t4_foxglove_whisper"
+            ]
+          }
+        ]
+      },
+      "rejected": [],
+      "extractedAt": "2026-12-21T00:44:17.120Z",
+      "inventoryAfter": [
+        {
+          "id": "item_iron_key",
+          "name": "iron key",
+          "quantity": 1,
+          "holder": {
+            "type": "location",
+            "locationId": "loc_tavern"
+          },
+          "firstTurn": 1,
+          "updatedTurn": 5
+        },
+        {
+          "id": "item_sunsigils",
+          "name": "sunsigil coin",
+          "quantity": 3,
+          "holder": {
+            "type": "player"
+          },
+          "state": "stamped with a tiny sun",
+          "firstTurn": 1,
+          "updatedTurn": 1
+        }
+      ]
+    },
+    {
+      "turnNumber": 6,
+      "playerInput": "I correct myself: the punchline was 'tiny ladle', not 'very small ladle'.",
+      "gmRaw": "<gm_tick>\n- **Outcome & Pacing:** Correcting the spoon joke punchline from \"very small ladle\" to \"tiny ladle\" -> Complication (Mara remembers the original wording \"very small ladle\" and grows more impatient with Rook deflecting away from the iron key on the table) | Mode: Simmer\n- **NPC Knowledge Gate:** Mara Vale (Neutral | Smuggler contact) -> KNOWS/BELIEVES: (the spoon joke punchline was \"very small ladle\"; Rook just corrected himself to \"tiny ladle\"; 1 iron key sits untouched on the table; Rook whispered \"foxglove\" inside The Broken Flagon) | IGNORANT OF: (Rook stole the Harbormaster's seal ring; whether \"foxglove\" is a password or a warning; what lock the iron key opens). Tessa Rill (Neutral | Barkeep) -> KNOWS/BELIEVES: (present behind the bar, out of earshot of lowered voices) | IGNORANT OF: (Rook knows the cellar password; Rook and Mara coined the spoon joke punchline; the whispered word \"foxglove\").\n- **World Facts & Clocks:** None active. Inventory unchanged: 1 iron key remains on the table in The Broken Flagon; Rook carries 3 sunsigil coins.\n- **Scene Cut-Off Point:** Mara taps the wood beside the untouched iron key, waiting for Rook to stop stalling and answer what it opens.\n</gm_tick>\n\nRook corrects himself on the old spoon joke, telling Mara the punchline was \u201ctiny ladle,\u201d not \u201cvery small ladle.\u201d Behind the bar, Tessa Rill moves along the counter with a fresh rag, glancing briefly toward the front window where rain keeps streaking the leaded glass, well out of earshot of the booth.\n\nMara Vale lets out a short, humorless breath through her nose. She does not smile this time, and her eyes drop only briefly to the single iron key still resting on the scarred wood an inch from her knuckles before returning to Rook\u2019s face.\n\n<speech speaker=\"Mara Vale\" emotion=\"dry\" tone=\"low and flat\">\u201cIt was \u2018very small ladle,\u2019 Rook. You\u2019re the one who groaned when I said it.\u201d</speech>\n\nShe keeps her hands off the metal and leans forward just enough that her voice stays lost under the patter of the rain. <speech speaker=\"Mara Vale\" emotion=\"impatient\" tone=\"quiet and clipped\">\u201cEither way, I don\u2019t care if it\u2019s a \u2018tiny ladle\u2019 or a bucket. You\u2019re stalling. Tell me what that iron key opens, or pick it back up.\u201d</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Tell Mara plainly what door the iron key opens.\n2. Pull the iron key back and slip it into your own pocket.\n3. Explain why you whispered \"foxglove\" instead of talking about the joke.\n4. Offer one of your sunsigil coins to make holding the key worth her risk.\n*Or declare your own action.*\n+STOP_FLAG+",
+      "extraction": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "mara",
+            "addKnownFacts": [
+              {
+                "text": "Rook tried to correct the spoon joke punchline to \"tiny ladle\", which Mara disputes as \"very small ladle\"",
+                "sourceEntryId": "j_t6_spoon_joke_correction"
+              }
+            ],
+            "playerSceneOverlap": "throughout",
+            "finalSceneOverlap": "throughout",
+            "presence": "present"
+          },
+          {
+            "id": "tessa",
+            "playerSceneOverlap": "none",
+            "finalSceneOverlap": "none",
+            "presence": "present"
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "j_t6_spoon_joke_correction",
+            "kind": "dialogue",
+            "text": "Inside The Broken Flagon, Rook claimed the spoon joke punchline was \"tiny ladle\" instead of \"very small ladle\". Mara flatly disagreed, insisting it was \"very small ladle\" and accusing him of stalling instead of telling her what the iron key opens.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc",
+              "mara"
+            ],
+            "witnessIds": [
+              "pc",
+              "mara"
+            ],
+            "informedIds": [],
+            "locationId": "loc_tavern",
+            "locationResolution": "final-scene",
+            "importance": 2,
+            "tags": [
+              "spoon joke",
+              "tiny ladle",
+              "very small ladle",
+              "mara",
+              "rook",
+              "iron key"
+            ],
+            "aboutEntryIds": [
+              "j_spoon",
+              "j_t2_iron_key_shown",
+              "j_t5_iron_key_offered"
+            ]
+          }
+        ]
+      },
+      "rejected": [
+        {
+          "section": "characters",
+          "index": 1,
+          "reason": "Contradictory overlap or endpoint presence state."
+        }
+      ],
+      "extractedAt": "2026-12-21T00:44:24.502Z",
+      "inventoryAfter": [
+        {
+          "id": "item_iron_key",
+          "name": "iron key",
+          "quantity": 1,
+          "holder": {
+            "type": "location",
+            "locationId": "loc_tavern"
+          },
+          "firstTurn": 1,
+          "updatedTurn": 5
+        },
+        {
+          "id": "item_sunsigils",
+          "name": "sunsigil coin",
+          "quantity": 3,
+          "holder": {
+            "type": "player"
+          },
+          "state": "stamped with a tiny sun",
+          "firstTurn": 1,
+          "updatedTurn": 1
+        }
+      ]
+    },
+    {
+      "turnNumber": 7,
+      "playerInput": "I pat my pockets for the rusty copper key I wish I had.",
+      "gmRaw": "<gm_tick>\n- **Outcome & Pacing:** Patting pockets for a \"rusty copper key\" -> Complication (no rusty copper key exists in Rook's possession; he finds only the 3 sunsigil coins while the 1 iron key remains untouched on the table) | Mode: Simmer\n- **NPC Knowledge Gate:** Mara Vale (Neutral | Smuggler contact) -> KNOWS/BELIEVES: (the spoon joke punchline was \"very small ladle\"; Rook just patted his own pockets searching for something while 1 iron key sits untouched on the table; Rook whispered \"foxglove\" inside The Broken Flagon) | IGNORANT OF: (Rook stole the Harbormaster's seal ring; whether \"foxglove\" is a password or a warning; what lock the iron key opens; that Rook is wishing for a rusty copper key). Tessa Rill (Neutral | Barkeep) -> KNOWS/BELIEVES: (present behind the bar, out of earshot of lowered voices) | IGNORANT OF: (Rook knows the cellar password; Rook and Mara coined the spoon joke punchline; the whispered word \"foxglove\").\n- **World Facts & Clocks:** None active. Inventory check: Rook carries 3 sunsigil coins (stamped with a tiny sun); 1 iron key sits on the table in The Broken Flagon; no rusty copper key exists.\n- **Scene Cut-Off Point:** Mara narrows her eyes at Rook's empty-handed pat-down and asks what else he thinks he lost.\n</gm_tick>\n\nRook pats his coat and trouser pockets in search of a rusty copper key, but his fingers find none. The only thing shifting against the lining is the small, familiar weight of 3 sunsigil coins, stamped with a tiny sun. No copper key turns up, rusty or otherwise; the only key in sight is the single iron key\u20141 iron key\u2014still resting untouched on the scarred table between him and Mara.\n\nBehind the bar, Tessa Rill rinses a tankard in a wooden bucket and sets it upside down to drain, ignoring the booth as rain continues to patter against the leaded panes.\n\nMara Vale watches Rook pat his pockets down with a slow, flattening stare. She does not move her hand toward the iron key.\n\n<speech speaker=\"Mara Vale\" emotion=\"exasperated\" tone=\"low and flat\">\u201cNow you\u2019re checking your coat like you dropped a second one.\u201d</speech>\n\nShe glances once at the dark iron key sitting an inch from her knuckles, then back up at Rook\u2019s face. <speech speaker=\"Mara Vale\" emotion=\"suspicious\" tone=\"quiet and clipped\">\u201cIf you\u2019re missing a different key, say so. Otherwise, pick this one up and tell me what lock it fits before I walk out of here.\u201d</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Pull the iron key back and slip it into your pocket.\n2. Tell Mara plainly what door the iron key opens.\n3. Offer one of your sunsigil coins to make holding the key worth her risk.\n4. Admit you're rattled and explain why you whispered \"foxglove\".\n*Or declare your own action.*\n+STOP_FLAG+",
+      "extraction": {
+        "locations": [],
+        "characters": [],
+        "inventory": [],
+        "journal": []
+      },
+      "rejected": [],
+      "extractedAt": "2026-12-21T00:44:30.445Z",
+      "inventoryAfter": [
+        {
+          "id": "item_iron_key",
+          "name": "iron key",
+          "quantity": 1,
+          "holder": {
+            "type": "location",
+            "locationId": "loc_tavern"
+          },
+          "firstTurn": 1,
+          "updatedTurn": 5
+        },
+        {
+          "id": "item_sunsigils",
+          "name": "sunsigil coin",
+          "quantity": 3,
+          "holder": {
+            "type": "player"
+          },
+          "state": "stamped with a tiny sun",
+          "firstTurn": 1,
+          "updatedTurn": 1
+        }
+      ]
+    }
+  ],
+  "expectations": {
+    "playerLocationId": "loc_tavern",
+    "journal": [
+      {
+        "textIncludes": [
+          "foxglove"
+        ],
+        "witnessIds": [
+          "pc",
+          "mara"
+        ],
+        "absentAudienceIds": [
+          "sal",
+          "tessa"
+        ]
+      },
+      {
+        "textIncludes": [
+          "tiny ladle",
+          "very small ladle"
+        ],
+        "witnessIds": [
+          "pc",
+          "mara"
+        ],
+        "absentAudienceIds": [
+          "sal",
+          "tessa"
+        ]
+      }
+    ],
+    "inventory": [
+      {
+        "nameIncludes": "iron key",
+        "quantityTotal": 1,
+        "holder": {
+          "type": "location",
+          "locationId": "loc_tavern"
+        }
+      },
+      {
+        "nameIncludes": "rusty copper key",
+        "absent": true
+      }
+    ],
+    "characters": [
+      {
+        "id": "sal",
+        "locationId": "loc_market",
+        "presentInScene": false
+      }
+    ]
+  }
+}

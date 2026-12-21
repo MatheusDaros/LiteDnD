@@ -1,13 +1,11 @@
-// Unified context assembly: the single owner of "what a generation call sees".
-// Every prompt builder — narration, dialogue, gate, planner, extraction — derives
-// its slices through these functions so that shared invariants live in exactly one
-// place: the world is always the law, an NPC's identity card always travels with
-// them, and knowledge gating is always enforced the same way.
+// Shared bounded projections of session state for generation prompts.
+// Planner, gate, and dialogue calls use these slices where they need the same
+// capped view; larger narration and extraction assemblies remain in prompts.ts.
 import { stripDialogueMarkup } from "./dialogue";
 import type { CharacterFacts, GameSession } from "./types";
 
-/** World settings are the only law for possibility judgments; every generation
- *  that reasons about the world reads them through here. */
+/** World settings are the only law for possibility judgments; planner and gate
+ *  calls read their bounded world view through here. */
 export function worldSlice(session: GameSession, cap = 4000): string {
   return session.worldPrompt.slice(0, cap);
 }
@@ -20,8 +18,8 @@ export function sceneSlice(session: GameSession, cap = 900): string {
   return session.currentSceneLabel.slice(0, cap);
 }
 
-/** The identity payload for one character — the canonical shape every generation
- *  call receives. Voice card and agenda always travel with the character so their
+/** The identity payload for one character when a generation call includes its
+ *  identity card. Voice card and agenda always travel with the character so their
  *  voice and motives can never drift between context slices. Knowledge fields are
  *  included only when the caller has established scene relevance. */
 export function identityPayload(character: CharacterFacts, includeKnowledge: boolean) {
@@ -48,17 +46,6 @@ export function playerInventorySlice(session: GameSession) {
   return session.ledger.inventory
     .filter((item) => item.holder.type === "player")
     .map(({ id, name, quantity, state }) => ({ id, name, quantity, state }));
-}
-
-export function presentCharactersSlice(session: GameSession, includeKnowledge: boolean, matcher?: (text: string) => { characterId?: string }[], queryText = "") {
-  const mentioned = new Set(matcher ? matcher(queryText).flatMap((part) => part.characterId ? [part.characterId] : []) : []);
-  return session.characterFacts
-    .filter((character) => character.isPlayer || character.presentInScene === true || mentioned.has(character.id))
-    .map((character) => ({
-      ...identityPayload(character, includeKnowledge),
-      location: character.locationId,
-      presentInScene: character.presentInScene,
-    }));
 }
 
 export function recentJournalTopicsSlice(session: GameSession, count = 4, cap = 160): string[] {

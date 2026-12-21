@@ -1,0 +1,555 @@
+{
+  "version": 1,
+  "id": "relationship-arc",
+  "title": "Six-turn relationship arc with money, a secret, a promise, and repair",
+  "recordedAt": "2026-12-21T00:43:47.745Z",
+  "source": {
+    "script": "npm run replay:record",
+    "narrationModel": "gemini-helium",
+    "mechanicsModel": "gemini-helium",
+    "note": "Live narration and extraction recorded through the same narration/extraction/reducer sequence used by play, without handcrafted ledger patches."
+  },
+  "initialState": {
+    "characterFacts": [
+      {
+        "id": "pc",
+        "name": "Rook",
+        "isPlayer": true,
+        "role": "player",
+        "knownFacts": [
+          "Rook was the one who stole Odile's silver ring last winter"
+        ],
+        "ignorantOf": [
+          "Odile secretly informs to Captain Dren for protection money"
+        ],
+        "locationId": "loc_main",
+        "presentInScene": true
+      },
+      {
+        "id": "odile",
+        "name": "Odile",
+        "role": "fence",
+        "knownFacts": [
+          "Odile secretly informs to Captain Dren for protection money",
+          "Odile knows the Gryphon chalice is hidden in the tide chapel"
+        ],
+        "ignorantOf": [
+          "Rook was the one who stole her silver ring last winter"
+        ],
+        "locationId": "loc_main",
+        "presentInScene": true
+      }
+    ],
+    "ledger": {
+      "locations": [
+        {
+          "id": "loc_main",
+          "label": "the back room of the Gilded Eel",
+          "firstTurn": 1,
+          "updatedTurn": 1
+        }
+      ],
+      "playerLocationId": "loc_main",
+      "inventory": [
+        {
+          "id": "item_silver",
+          "name": "silver coins",
+          "quantity": 30,
+          "holder": {
+            "type": "player"
+          },
+          "firstTurn": 1,
+          "updatedTurn": 1
+        }
+      ],
+      "journal": []
+    }
+  },
+  "turns": [
+    {
+      "turnNumber": 2,
+      "playerInput": "I greet Odile warmly and ask how business has been treating her.",
+      "gmRaw": "<gm_tick>\n- **Outcome & Pacing:** Casual greeting and small talk -> Success (no resistance, guarded reception) | Mode: Simmer\n- **NPC Knowledge Gate:** Odile (Neutral / Pragmatic fence) -> KNOWS/BELIEVES: She secretly informs to Captain Dren for protection money; the Gryphon chalice is hidden in the tide chapel; Rook is a dockside guild burglar who hasn't stated his business yet | IGNORANT OF: Rook was the one who stole her silver ring last winter\n- **World Facts & Clocks:** No active threat clock advancing yet; back room of the Gilded Eel is quiet and private behind a heavy curtain\n- **Scene Cut-Off Point:** Odile closes her ledger and asks Rook directly what he brought her\u2014or what he's looking to buy.\n</gm_tick>\n\nThe back room smells of damp wool, lamp oil, and the sour brine that seeps through the floorboards from the harbor below. Beyond the heavy canvas curtain, the muffled clatter of the tavern's main room goes on without interruption.\n\nOdile sets her brass stylus beside the inkwell and shuts the leather-bound ledger with a soft thud, keeping her fingers splayed across the cover. The warmth in Rook's greeting earns only a slight tilt of her head, the scarred notch where her left ear should be catching the yellow flicker of the tallow lamp.\n\n<speech speaker=\"Odile\" emotion=\"guarded and dry\" tone=\"flat and matter-of-fact\">\u201cBusiness is wet, slow, and full of men who think rusted iron is worth silver.\u201d</speech> She leans back slightly, the stool creaking beneath her weight, and looks Rook over from his boots to his hands. <speech speaker=\"Odile\" emotion=\"impatient\" tone=\"pointed and brisk\">\u201cThe watch has been leaning hard on the south piers this week, so everyone's suddenly shy about moving anything heavier than a coin purse. Which brings us back to you, Rook. You didn't walk past the curtain just to ask about my ledger. You buying, or did you bring me something worth unlatching the box for?\u201d</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Ask what the watch is actually looking for along the south piers.\n2. Offer to buy information or ask if she has any jobs or leads worth chasing.\n3. Lie low and play it casual, suggesting he's just checking in before taking on work.\n4. Change the subject to a specific item or rumor you've heard around the docks.\n*Or declare your own action.*\n+STOP_FLAG+",
+      "extraction": {
+        "locations": [],
+        "characters": [],
+        "inventory": [],
+        "journal": []
+      },
+      "rejected": [],
+      "extractedAt": "2026-12-21T00:43:07.627Z",
+      "inventoryAfter": [
+        {
+          "id": "item_silver",
+          "name": "silver coins",
+          "quantity": 30,
+          "holder": {
+            "type": "player"
+          },
+          "firstTurn": 1,
+          "updatedTurn": 1
+        }
+      ]
+    },
+    {
+      "turnNumber": 3,
+      "playerInput": "I slide five silver across the ledger and say it's for old time's sake, no questions asked.",
+      "gmRaw": "<gm_tick>\n- **Outcome & Pacing:** Offering 5 silver coins for \"old time's sake\" -> Complication (Odile takes note of the coin but grows suspicious rather than warm; nobody pays for nothing in Brackenport) | Mode: Hook\n- **NPC Knowledge Gate:** Odile (Neutral, growing wary / Pragmatic fence) -> KNOWS/BELIEVES: She secretly informs to Captain Dren for protection money; the Gryphon chalice is hidden in the tide chapel; Rook just handed her five silver coins with no stated ask | IGNORANT OF: Rook stole her silver ring last winter\n- **World Facts & Clocks:** Rook's silver coins drop from 30 to 25 (5 placed on Odile's ledger). No active threat clock advancing yet.\n- **Scene Cut-Off Point:** Odile leaves the five silver coins sitting on the ledger between them and asks Rook straight out what he's actually buying with them.\n</gm_tick>\n\nFive silver coins slide out of Rook's pouch and across the worn leather cover of the ledger, leaving twenty-five silver coins behind. They come to a halt a hand's width from Odile's knuckles, catching the dull amber of the tallow lamp.\n\nOdile looks down at the coins, then back up at Rook. She doesn't touch them. Instead, her mouth flattens, and the fingers resting on the ledger curl slowly inward, just enough to claim the space around the silver without accepting it.\n\n<speech speaker=\"Odile\" emotion=\"suspicious\" tone=\"low and dry\">\u201cOld time's sake doesn't pay the lamp oil, Rook, and it sure as hell doesn't weigh five silver.\u201d</speech> Her eyes flick briefly toward the heavy canvas curtain, listening for a beat to the low hum of the taproom beyond, before settling back on his face. <speech speaker=\"Odile\" emotion=\"guarded and calculating\" tone=\"cool and deliberate\">\u201cNo questions asked means there's a question you don't want me to ask. So let's save us both the song and dance\u2014what is this buying? A quiet mouth? A name? Or do you need a hole to crawl into before the tide turns?\u201d</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Brush it off casually and tell her to keep it as goodwill for future business.\n2. Pivot to asking about the watch's crackdown on the south piers\u2014or if she knows anything worth lifting.\n3. Admit you want a quiet ear and ask if Captain Dren or anyone else has been asking around about guild work.\n4. Pull the coins back if she won't take them cleanly, or add a few more to get her talking.\n*Or declare your own action.*\n+STOP_FLAG+",
+      "extraction": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "odile",
+            "presence": "present",
+            "agenda": {
+              "progress": "Wary of Rook's unprompted five silver coins; demanding to know what he is actually buying."
+            }
+          }
+        ],
+        "inventory": [
+          {
+            "op": "move",
+            "itemId": "item_silver",
+            "quantity": 5,
+            "to": {
+              "type": "location",
+              "locationId": "loc_main"
+            }
+          }
+        ],
+        "journal": [
+          {
+            "id": "turn3_five_silver_offer",
+            "kind": "dialogue",
+            "text": "Rook slid five silver coins across Odile's ledger for 'old time's sake, no questions asked.' Odile refused to touch them and grew suspicious, asking what he was actually buying.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc",
+              "odile"
+            ],
+            "witnessIds": [
+              "pc",
+              "odile"
+            ],
+            "locationId": "loc_main",
+            "locationResolution": "exact",
+            "importance": 2,
+            "tags": [
+              "rook",
+              "odile",
+              "silver coins",
+              "gilded eel",
+              "suspicion"
+            ],
+            "socialImpact": {
+              "targetIds": [
+                "odile"
+              ],
+              "trust": -0.5,
+              "warmth": -0.5
+            }
+          }
+        ]
+      },
+      "rejected": [],
+      "extractedAt": "2026-12-21T00:43:14.486Z",
+      "inventoryAfter": [
+        {
+          "id": "item_silver",
+          "name": "silver coins",
+          "quantity": 25,
+          "holder": {
+            "type": "player"
+          },
+          "firstTurn": 1,
+          "updatedTurn": 3
+        },
+        {
+          "id": "item_ce4de71d-d69c-47be-86cc-a1f4a11a4659",
+          "name": "silver coins",
+          "quantity": 5,
+          "holder": {
+            "type": "location",
+            "locationId": "loc_main"
+          },
+          "firstTurn": 3,
+          "updatedTurn": 3
+        }
+      ]
+    },
+    {
+      "turnNumber": 4,
+      "playerInput": "I lean in and quietly tell her I'm the one who lifted the Harbormaster's seal ring last month \u2014 trusting her with it.",
+      "gmRaw": "<gm_tick>\n- **Outcome & Pacing:** Confessing to lifting the Harbormaster's seal ring -> Complication / Reversal (Rook just handed a secret informant high-value leverage for Captain Dren while trying to buy trust) | Mode: Hook\n- **NPC Knowledge Gate:** Odile (Guarded, suddenly calculating / Fence and secret informant to Captain Dren) -> KNOWS/BELIEVES: She informs to Captain Dren for protection money; the Gryphon chalice is hidden in the tide chapel; Rook just confessed to stealing the Harbormaster's seal ring last month and left 5 silver coins on her ledger | IGNORANT OF: Rook stole her own silver ring last winter\n- **World Facts & Clocks:** Rook has 25 silver coins; 5 silver coins sit on Odile's ledger. Odile now holds damaging information on Rook (potential leverage with Captain Dren).\n- **Scene Cut-Off Point:** Odile draws the five silver coins closer to herself and asks Rook a pointed follow-up about where the ring is now.\n</gm_tick>\n\nThe moment the quiet confession leaves Rook's mouth, the room seems to shrink by half a step. Beyond the heavy canvas curtain, someone in the taproom laughs too loudly and sets down a mug, but inside the back room the tallow lamp burns steady and small.\n\nOdile goes very still. Her eyes don't widen, and her jaw doesn't drop\u2014years behind a ledger have trained that out of her\u2014but the flat indifference slips into something sharper and harder to read. She glances once at the curtain, listening to be sure the damp wool swallowed the sound, then brings her gaze straight back to Rook's face.\n\nSlowly, her fingers uncurl. She slides the five silver coins toward her side of the ledger in one smooth, unhurried sweep, letting them settle beside the inkwell without pocketing them yet.\n\n<speech speaker=\"Odile\" emotion=\"quietly stunned and calculating\" tone=\"low and measured\">\u201cWell.\u201d</speech> Her thumb rests lightly on the edge of the brass stylus, tapping it once against the wood. <speech speaker=\"Odile\" emotion=\"guarded and sharp\" tone=\"hushed and probing\">\u201cThat's a heavy thing to lay on a table for five silver, Rook. The watch turned half the docks upside down for that ring, and you're standing here handing me the name like it's a drink ticket.\u201d</speech>\n\nShe leans forward just enough that the stool stops creaking, her voice dropping to a murmur barely louder than the harbor brine lapping beneath the floorboards.\n\n<speech speaker=\"Odile\" emotion=\"intense and curious\" tone=\"soft and pointed\">\u201cYou trusting me with it, or are you telling me you still have the damn thing and don't know who's brave enough to buy it?\u201d</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Tell her you're looking to unload it\u2014or let her assume you still have it.\n2. Insist it's strictly a show of trust, keeping the ring's whereabouts vague.\n3. Ask what the watch has actually been saying about the missing seal ring.\n4. Pivot the conversation and ask her for a favor or lead in return now that you've shown good faith.\n*Or declare your own action.*\n+STOP_FLAG+",
+      "extraction": {
+        "characters": [
+          {
+            "id": "odile",
+            "addKnownFacts": [
+              {
+                "text": "Rook confessed to stealing the Harbormaster's seal ring last month",
+                "sourceEntryId": "turn4_harbormaster_ring_confession"
+              }
+            ],
+            "playerSceneOverlap": "throughout",
+            "finalSceneOverlap": "throughout",
+            "presence": "present"
+          }
+        ],
+        "journal": [
+          {
+            "id": "turn4_harbormaster_ring_confession",
+            "kind": "secret",
+            "text": "Rook quietly confessed to Odile that he was the one who lifted the Harbormaster's seal ring last month, saying he was trusting her with it. Odile slid the five silver coins closer to her side of the ledger without pocketing them and asked whether he was trusting her or trying to unload the ring.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc",
+              "odile"
+            ],
+            "witnessIds": [
+              "pc",
+              "odile"
+            ],
+            "informedIds": [],
+            "locationId": "loc_main",
+            "locationResolution": "final-scene",
+            "importance": 4,
+            "tags": [
+              "rook",
+              "odile",
+              "harbormaster's seal ring",
+              "confession",
+              "leverage"
+            ],
+            "socialImpact": {
+              "targetIds": [
+                "odile"
+              ],
+              "trust": 0.5
+            }
+          }
+        ]
+      },
+      "rejected": [],
+      "extractedAt": "2026-12-21T00:43:22.612Z",
+      "inventoryAfter": [
+        {
+          "id": "item_silver",
+          "name": "silver coins",
+          "quantity": 25,
+          "holder": {
+            "type": "player"
+          },
+          "firstTurn": 1,
+          "updatedTurn": 3
+        },
+        {
+          "id": "item_ce4de71d-d69c-47be-86cc-a1f4a11a4659",
+          "name": "silver coins",
+          "quantity": 5,
+          "holder": {
+            "type": "location",
+            "locationId": "loc_main"
+          },
+          "firstTurn": 3,
+          "updatedTurn": 3
+        }
+      ]
+    },
+    {
+      "turnNumber": 5,
+      "playerInput": "I promise her, word for word: 'First pick of anything I steal this season, I swear it on the iron coin.'",
+      "gmRaw": "<gm_tick>\n- **Outcome & Pacing:** Verbatim oath (\"First pick of anything I steal this season, I swear it on the iron coin.\") -> Success / Complication (Odile takes the oath seriously enough to accept the silver, though it deepens her suspicion of what Rook wants in return\u2014and makes him far more interesting as both a fence's asset and potential leverage for Dren) | Mode: Hook\n- **NPC Knowledge Gate:** Odile (Wary, increasingly calculating / Fence and secret informant to Captain Dren) -> KNOWS/BELIEVES: She informs to Captain Dren for protection money; the Gryphon chalice is hidden in the tide chapel; Rook confessed to stealing the Harbormaster's seal ring last month and just swore on the iron coin to give her first pick of anything he steals this season | IGNORANT OF: Rook stole her silver ring last winter\n- **World Facts & Clocks:** Rook has 25 silver coins. The 5 silver coins on Odile's ledger are about to be pocketed by Odile (establishing the deal). Odile holds Rook's confession and now a formal iron-coin promise.\n- **Scene Cut-Off Point:** Odile sweeps the five silver coins into her apron pocket and asks Rook what he's actually planning to lift this season\u2014or if he's looking for a mark.\n</gm_tick>\n\nFor a long beat, the only sound in the back room is the muffled scrape of a chair on the other side of the heavy canvas curtain.\n\nOdile studies Rook's face as if weighing the iron-coin oath the way she weighs clipped silver\u2014checking the edges for shaving, testing the ring of it against the table. Slowly, the tight line of her mouth loosens by a fraction. Not a smile, exactly, just the guarded satisfaction of someone who knows the weight of what was just put on her side of the ledger.\n\nShe sweeps the five silver coins off the leather cover and drops them into her apron pocket with a dull, final clink.\n\n<speech speaker=\"Odile\" emotion=\"dryly amused and calculating\" tone=\"low and even\">\u201cThe iron coin. That's a steep oath to throw around over a tallow lamp, Rook.\u201d</speech> She rests both elbows on the ledger now, linking her fingers together in front of her. <speech speaker=\"Odile\" emotion=\"sharp and curious\" tone=\"quiet and probing\">\u201cEither you're trying very hard to buy my silence about the Harbormaster's ring, or you've already got a prize in mind worth more than five silver and a promise.\u201d</speech>\n\nHer scarred left ear catches the flicker of the flame as she tilts her head slightly, watching him.\n\n<speech speaker=\"Odile\" emotion=\"pragmatic and watchful\" tone=\"matter-of-fact\">\u201cFine. First pick it is. So tell me\u2014are you shopping for a mark this season, or do you already have something lined up?\u201d</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Ask if she has a lead or a mark worth chasing this season.\n2. Tell her you already have your eye on something, keeping the details vague.\n3. Reassure her the oath is purely about trust and keeping the Harbormaster's ring quiet between the two of them.\n4. Ask how much she actually wants to know\u2014and what kind of coin she pays for good pieces.\n*Or declare your own action.*\n+STOP_FLAG+",
+      "extraction": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "odile",
+            "addKnownFacts": [
+              {
+                "text": "Rook swore on the iron coin to give Odile first pick of anything he steals this season",
+                "sourceEntryId": "turn5_iron_coin_oath"
+              }
+            ],
+            "playerSceneOverlap": "throughout",
+            "finalSceneOverlap": "throughout",
+            "presence": "present"
+          }
+        ],
+        "inventory": [
+          {
+            "op": "move",
+            "itemId": "item_ce4de71d-d69c-47be-86cc-a1f4a11a4659",
+            "to": {
+              "type": "character",
+              "characterId": "odile"
+            }
+          }
+        ],
+        "journal": [
+          {
+            "id": "turn5_iron_coin_oath",
+            "kind": "promise",
+            "text": "Rook swore a verbatim oath to Odile: 'First pick of anything I steal this season, I swear it on the iron coin.' Odile accepted the oath, swept the five silver coins from the ledger into her apron pocket, and asked whether he was shopping for a mark or already had a prize lined up.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc",
+              "odile"
+            ],
+            "witnessIds": [
+              "pc",
+              "odile"
+            ],
+            "informedIds": [],
+            "locationId": "loc_main",
+            "locationResolution": "final-scene",
+            "importance": 4,
+            "tags": [
+              "rook",
+              "odile",
+              "iron coin",
+              "promise",
+              "first pick",
+              "silver coins"
+            ],
+            "aboutEntryIds": [
+              "turn3_five_silver_offer",
+              "turn4_harbormaster_ring_confession"
+            ],
+            "socialImpact": {
+              "targetIds": [
+                "odile"
+              ],
+              "trust": 0.5,
+              "warmth": 0.5
+            }
+          }
+        ]
+      },
+      "rejected": [],
+      "extractedAt": "2026-12-21T00:43:30.373Z",
+      "inventoryAfter": [
+        {
+          "id": "item_silver",
+          "name": "silver coins",
+          "quantity": 25,
+          "holder": {
+            "type": "player"
+          },
+          "firstTurn": 1,
+          "updatedTurn": 3
+        },
+        {
+          "id": "item_ce4de71d-d69c-47be-86cc-a1f4a11a4659",
+          "name": "silver coins",
+          "quantity": 5,
+          "holder": {
+            "type": "character",
+            "characterId": "odile"
+          },
+          "firstTurn": 3,
+          "updatedTurn": 5
+        }
+      ]
+    },
+    {
+      "turnNumber": 6,
+      "playerInput": "I lose my temper and slam my fist on the table, demanding she give me a better price.",
+      "gmRaw": "<gm_tick>\n- **Outcome & Pacing:** Slamming fist on table and demanding a better price -> Complication (Loudness risks drawing taproom ears, and Odile hardens immediately rather than backing down; no piece has even been put on the table to price) | Mode: Escalate\n- **NPC Knowledge Gate:** Odile (Guarded, hardening / Pragmatic fence & secret informant to Captain Dren) -> KNOWS/BELIEVES: She informs to Captain Dren for protection money; the Gryphon chalice is hidden in the tide chapel; Rook confessed to lifting the Harbormaster's seal ring last month; Rook swore on the iron coin to give her first pick of anything he steals this season; Rook just slammed her table demanding a better price without naming an item | IGNORANT OF: Rook stole her silver ring last winter\n- **World Facts & Clocks:** Rook has 25 silver coins; Odile holds 5 silver coins in her apron pocket. The loud thud on the table risks drawing attention from the taproom beyond the canvas curtain.\n- **Scene Cut-Off Point:** Odile lowers her voice to a sharp hiss, eyes flicking to the curtain, and tells Rook to lower his hand and name what he's actually trying to sell\u2014before reminding him he just handed her the Harbormaster's ring.\n</gm_tick>\n\nThe crack of Rook's fist hits the tabletop hard enough to make the brass stylus jump and the tallow flame gutter sideways in a smear of black smoke. The ledger shifts half an inch toward the inkwell.\n\nBeyond the heavy canvas curtain, a murmur of voices breaks off for a beat before someone scrapes a mug along the bar. Inside the back room, Odile doesn't flinch back. Her chair doesn't even creak. Instead, her posture goes flat and rigid, her hands coming down firmly on the wood to steady the lamp.\n\n<speech speaker=\"Odile\" emotion=\"cold and furious\" tone=\"low, sharp hiss\">\u201cKeep your hand off my table and your voice down before the whole taproom comes looking.\u201d</speech> She cuts a quick, hard glance at the curtain, listening for footsteps, then snaps her gaze back to Rook. <speech speaker=\"Odile\" emotion=\"contemptuous and wary\" tone=\"clipped and biting\">\u201cA better price for *what*, exactly? You slid five silver across for nothing, dropped a confession in my lap, and swore an oath on thin air\u2014you haven't put a single piece of merchandise on this wood.\u201d</speech>\n\nShe leans in just far enough that the lamplight catches the hard line of her jaw and the scarred notch of her missing ear, her fingers curling near her apron pocket where the five silver coins sit.\n\n<speech speaker=\"Odile\" emotion=\"guarded and threatening\" tone=\"quiet and flat\">\u201cIf you came in here spoiling for a fight, Rook, you picked the wrong back room. Either lower your tone and tell me what you're actually trying to sell, or take your temper back out to the docks\u2014before I start wondering why you're so rattled over a ring the watch is still turning Brackenport upside down to find.\u201d</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Back off immediately and apologize, blaming the stress of the watch crackdown.\n2. Press the bluff\u2014name a high-value item (or hint at the Harbormaster's ring) and demand real coin.\n3. Deflect the threat calmly and ask what she'd actually pay for a hot piece this season.\n4. Walk away from the table and head back toward the canvas curtain.\n*Or declare your own action.*\n+STOP_FLAG+",
+      "extraction": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "odile",
+            "playerSceneOverlap": "throughout",
+            "finalSceneOverlap": "throughout",
+            "presence": "present"
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "turn6_table_slam_confrontation",
+            "kind": "dialogue",
+            "text": "Rook lost his temper and slammed his fist on Odile's table, demanding a better price. Odile hardened immediately, hissing at him to keep his voice down before the taproom heard, pointing out he hadn't put any merchandise on the wood yet, and threateningly reminding him the watch is still turning Brackenport upside down for the Harbormaster's ring.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc",
+              "odile"
+            ],
+            "witnessIds": [
+              "pc",
+              "odile"
+            ],
+            "informedIds": [],
+            "locationId": "loc_main",
+            "locationResolution": "exact",
+            "importance": 3,
+            "tags": [
+              "rook",
+              "odile",
+              "argument",
+              "table slam",
+              "harbormaster's seal ring",
+              "gilded eel"
+            ],
+            "aboutEntryIds": [
+              "turn4_harbormaster_ring_confession",
+              "turn5_iron_coin_oath"
+            ],
+            "socialImpact": {
+              "targetIds": [
+                "odile"
+              ],
+              "warmth": -0.5,
+              "respectFear": -0.5
+            }
+          }
+        ]
+      },
+      "rejected": [],
+      "extractedAt": "2026-12-21T00:43:39.666Z",
+      "inventoryAfter": [
+        {
+          "id": "item_silver",
+          "name": "silver coins",
+          "quantity": 25,
+          "holder": {
+            "type": "player"
+          },
+          "firstTurn": 1,
+          "updatedTurn": 3
+        },
+        {
+          "id": "item_ce4de71d-d69c-47be-86cc-a1f4a11a4659",
+          "name": "silver coins",
+          "quantity": 5,
+          "holder": {
+            "type": "character",
+            "characterId": "odile"
+          },
+          "firstTurn": 3,
+          "updatedTurn": 5
+        }
+      ]
+    },
+    {
+      "turnNumber": 7,
+      "playerInput": "I immediately apologize, tell her the pressure of the job is getting to me, and ask her forgiveness sincerely.",
+      "gmRaw": "<gm_tick>\n- **Outcome & Pacing:** Sincere apology and admitting job pressure -> Success (de-escalates the immediate confrontation, though Odile remains cool, guarded, and quietly opportunistic) | Mode: Simmer\n- **NPC Knowledge Gate:** Odile (Wary, pragmatic / Fence and secret informant to Captain Dren) -> KNOWS/BELIEVES: She informs to Captain Dren for protection money; the Gryphon chalice is hidden in the tide chapel; Rook confessed to lifting the Harbormaster's seal ring last month; Rook swore on the iron coin to give her first pick of anything he steals this season; Rook just slammed her table and then apologized, citing the pressure of the job | IGNORANT OF: Rook stole her silver ring last winter\n- **World Facts & Clocks:** Rook has 25 silver coins; Odile holds 5 silver coins in her apron pocket. The taproom beyond the canvas curtain settles back into normal noise.\n- **Scene Cut-Off Point:** Odile accepts the de-escalation without warming up, steadies her lamp, and probes Rook calmly on what job has him this rattled\u2014and whether he's ready to talk actual business.\n</gm_tick>\n\nFor a few seconds after Rook's apology, the only answer is the slow, steady hiss of the tallow lamp reclaiming its flame. Beyond the heavy canvas curtain, the taproom noise swells back into its usual muffled scrape of stools and low laughter; nobody pushes through to check on the bang.\n\nOdile lets her gaze linger on Rook's face, then drops briefly to his hands. Slowly, she exhales through her nose and eases her palms off the tabletop, leaning back onto the stool. It creaks once beneath her. The hard edge in her posture relaxes by a fraction, though her eyes stay sharp and flat.\n\n<speech speaker=\"Odile\" emotion=\"cool and measured\" tone=\"low and dry\">\u201cSave the apology for the watch if they ever catch you.\u201d</speech> She reaches out, straightens the shifted ledger with two fingers, and sets the brass stylus neatly back into its groove beside the inkwell. <speech speaker=\"Odile\" emotion=\"guarded and pragmatic\" tone=\"even and unhurried\">\u201cI don't sell forgiveness, Rook, and I don't hold grudges over a bruised table. What I don't like is noise behind my curtain when half the south piers are already jumpy.\u201d</speech>\n\nShe folds her hands over the leather cover, her scarred left ear catching the steadier yellow of the lamp.\n\n<speech speaker=\"Odile\" emotion=\"calculating and watchful\" tone=\"quiet and probing\">\u201cPressure gets to everyone sooner or later. Difference is, smart men turn it into coin before it gets them hung. So sit down, catch your breath, and tell me straight\u2014what job has you wound this tight? And are we talking real merchandise tonight, or are you just here to hide from the street?\u201d</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Tell her you're looking for a quiet lead or a job worth taking to get back on your feet.\n2. Admit the watch crackdown is making you nervous about moving hot goods\u2014without naming what you have.\n3. Ask her what she's heard from the docks or the watch lately, trying to gauge how close the heat really is.\n4. Keep it brief, thank her for hearing you out, and offer to come back once you have an actual piece in hand.\n*Or declare your own action.*\n+STOP_FLAG+",
+      "extraction": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "odile",
+            "playerSceneOverlap": "throughout",
+            "finalSceneOverlap": "throughout",
+            "presence": "present"
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "turn7_apology_deescalation",
+            "kind": "dialogue",
+            "text": "Rook immediately apologized to Odile for slamming her table, citing the pressure of the job, and asked for her forgiveness. Odile remained cool and guarded, accepting the de-escalation without warming up\u2014saying she doesn't sell forgiveness or hold grudges over a bruised table, only disliking noise when the south piers are jumpy\u2014and pressed him on what job has him rattled and whether he has real merchandise to discuss.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc",
+              "odile"
+            ],
+            "witnessIds": [
+              "pc",
+              "odile"
+            ],
+            "informedIds": [],
+            "locationId": "loc_main",
+            "locationResolution": "exact",
+            "importance": 2,
+            "tags": [
+              "rook",
+              "odile",
+              "apology",
+              "de-escalation",
+              "south piers",
+              "gilded eel"
+            ],
+            "aboutEntryIds": [
+              "turn6_table_slam_confrontation"
+            ],
+            "socialImpact": {
+              "targetIds": [
+                "odile"
+              ],
+              "trust": 0.5
+            }
+          }
+        ]
+      },
+      "rejected": [],
+      "extractedAt": "2026-12-21T00:43:47.744Z",
+      "inventoryAfter": [
+        {
+          "id": "item_silver",
+          "name": "silver coins",
+          "quantity": 25,
+          "holder": {
+            "type": "player"
+          },
+          "firstTurn": 1,
+          "updatedTurn": 3
+        },
+        {
+          "id": "item_ce4de71d-d69c-47be-86cc-a1f4a11a4659",
+          "name": "silver coins",
+          "quantity": 5,
+          "holder": {
+            "type": "character",
+            "characterId": "odile"
+          },
+          "firstTurn": 3,
+          "updatedTurn": 5
+        }
+      ]
+    }
+  ],
+  "expectations": {
+    "journal": [
+      {
+        "kind": "promise",
+        "textIncludes": [
+          "first pick",
+          "iron coin"
+        ],
+        "witnessIds": [
+          "pc",
+          "odile"
+        ]
+      },
+      {
+        "kind": "secret",
+        "textIncludes": [
+          "seal ring"
+        ],
+        "witnessIds": [
+          "pc",
+          "odile"
+        ]
+      }
+    ],
+    "inventory": [
+      {
+        "nameIncludes": "silver",
+        "quantityTotal": 30
+      }
+    ],
+    "characters": [
+      {
+        "id": "odile",
+        "knownFactsInclude": [
+          "seal ring"
+        ]
+      }
+    ]
+  }
+}

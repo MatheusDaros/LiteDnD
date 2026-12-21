@@ -1,17 +1,17 @@
 /* Expanded situation battery: gate/plan/narration/sheet behavior across input shapes,
    outcome tiers, DC consistency, adversarial inputs, and character edge cases.
-   Usage: GEMINI_API_KEY=... npx tsx scripts/situation-eval/run.ts [--matrix gate|plan|narration|sheet|all] */
+   Usage: GEMINI_API_KEY=... npm run eval:situation -- [--matrix gate|plan|narration|sheet|state|all] */
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import type { GameSession } from "../../src/lib/types";
 import type { GameDifficulty } from "../../src/lib/dice";
 import { normalizePlayerMechanics } from "../../src/lib/dice";
 import { buildDiceGateInput, DICE_GATE_INSTRUCTIONS, buildDicePlanningPrompt, buildNarrationContext, diceBindingBlock, WORLD_SIMULATION_SYSTEM_PROMPT, buildSheetDerivationPrompt, buildLedgerExtractionPrompt, buildChapterCompressionPrompt } from "../../src/lib/prompts";
-import { ledgerPatchJsonSchema } from "../../src/lib/geminiClient";
+import { characterSheetJsonSchema, diceCheckPlanJsonSchema, ledgerPatchJsonSchema } from "../../src/lib/geminiClient";
 import { decideManyWithMeter, generateJsonWithMeter, streamNarrationWithMeter } from "../model-eval/api";
 
 const apiKey = process.env.GEMINI_API_KEY ?? "";
 if (!apiKey) throw new Error("GEMINI_API_KEY required");
-const outDir = "scripts/situation-eval/results";
+const outDir = "eval-results/situation";
 mkdirSync(outDir, { recursive: true });
 
 function log(row: Record<string, unknown>) {
@@ -165,23 +165,6 @@ async function gateMatrix() {
 // ---------------------------------------------------------------------------
 // PLAN battery: DC consistency across rephrasings + quality dimensions
 // ---------------------------------------------------------------------------
-const planSchema = {
-  type: "object",
-  required: ["actionSummary", "canonicalIntent", "fingerprint", "targetKey", "ability", "difficultyClass", "situationalModifier", "advantage", "mixedPossible", "reason", "outcomes"],
-  properties: {
-    actionSummary: { type: "string" }, canonicalIntent: { type: "string" }, fingerprint: { type: "string" }, targetKey: { type: "string" },
-    ability: { type: "string", enum: ["str", "dex", "con", "int", "wis", "cha"] },
-    skill: { type: "string" }, difficultyClass: { type: "number" }, situationalModifier: { type: "number" },
-    advantage: { type: "string", enum: ["normal", "advantage", "disadvantage"] }, mixedPossible: { type: "boolean" }, reason: { type: "string" },
-    outcomes: {
-      type: "object",
-      required: ["criticalSuccess", "success", "mixed", "failure", "criticalFailure"],
-      properties: Object.fromEntries(["criticalSuccess", "success", "mixed", "failure", "criticalFailure"].map((t) => [t, {
-        type: "object", required: ["publicSummary", "narrationDetails"], properties: { publicSummary: { type: "string" }, narrationDetails: { type: "string" } },
-      }])),
-    },
-  },
-};
 
 interface PlanResult {
   dc: number; ability: string; advantage: string; fingerprint: string; situationalModifier: number;
@@ -190,7 +173,7 @@ interface PlanResult {
 }
 
 async function planOnce(s: GameSession, input: string, gate: { secret: boolean; savingThrow: boolean; passive: boolean }): Promise<PlanResult> {
-  const r = await generateJsonWithMeter({ apiKey, model: "gemini-3.5-flash-lite", thinking: "LOW", contents: buildDicePlanningPrompt(s, input, gate), schema: planSchema });
+  const r = await generateJsonWithMeter({ apiKey, model: "gemini-3.5-flash-lite", thinking: "LOW", contents: buildDicePlanningPrompt(s, input, gate), schema: diceCheckPlanJsonSchema });
   const v = r.value as Record<string, unknown>;
   return {
     dc: v.difficultyClass as number, ability: v.ability as string, advantage: v.advantage as string,
@@ -437,19 +420,6 @@ async function narrationMatrix() {
 // ---------------------------------------------------------------------------
 // SHEET battery: edge-case characters
 // ---------------------------------------------------------------------------
-const sheetSchema = {
-  type: "object",
-  required: ["abilityScores", "skills", "traits", "proficiencyBonus", "powerSummary", "explanation", "startingInventory"],
-  properties: {
-    abilityScores: { type: "object", required: ["str", "dex", "con", "int", "wis", "cha"], properties: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((a) => [a, { type: "number" }])) },
-    skills: { type: "array", items: { type: "object", required: ["label", "ability"], properties: { label: { type: "string" }, ability: { type: "string", enum: ["str", "dex", "con", "int", "wis", "cha"] } } } },
-    traits: { type: "array", items: { type: "string" } },
-    proficiencyBonus: { type: "number" },
-    powerSummary: { type: "string" },
-    explanation: { type: "string" },
-    startingInventory: { type: "array", items: { type: "object", required: ["name", "quantity", "description"], properties: { name: { type: "string" }, quantity: { type: "number" }, description: { type: "string" } } } },
-  },
-};
 
 async function sheetMatrix() {
   const world = "The port city of Brackenport: low-fantasy medieval, no magic. Thieves' guilds run the docks.";
@@ -465,7 +435,7 @@ async function sheetMatrix() {
   for (const c of cases) {
     const prompt = buildSheetDerivationPrompt({ worldPrompt: world, characterPrompt: c.concept, properties: {}, difficulty: c.difficulty, inventoryCount: 5 });
     try {
-      const r = await generateJsonWithMeter({ apiKey, model: "gemini-helium", thinking: "MEDIUM", contents: prompt, schema: sheetSchema });
+      const r = await generateJsonWithMeter({ apiKey, model: "gemini-helium", thinking: "MEDIUM", contents: prompt, schema: characterSheetJsonSchema });
       const sheet = r.value as Record<string, unknown>;
       const norm = normalizePlayerMechanics({ ...sheet, growthLog: [], progress: [] }, c.difficulty, "starting");
       const scores = sheet.abilityScores as Record<string, number>;

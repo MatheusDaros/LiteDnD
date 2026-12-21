@@ -659,25 +659,30 @@ async function runPipeline() {
           diceMs = dice.latencyMs;
           gateCost += dice.costUsd;
           usageParts.push(dice.usage);
-          const plan = await measureProductionDicePlan(session, input, turnNumber);
-          dicePlan = plan.plan;
-          planMs = plan.latencyMs;
-          planCost += plan.costUsd;
-          usageParts.push(plan.usage);
+          if ((dice.answers.requires_check?.probability ?? 0) >= 0.5) {
+            const plan = await measureProductionDicePlan(session, input, turnNumber);
+            dicePlan = plan.plan;
+            planMs = plan.latencyMs;
+            planCost += plan.costUsd;
+            usageParts.push(plan.usage);
+          }
           const memory = await memoryGate(session, input);
           memoryGateMs = memory.latencyMs;
           gateCost += memory.costUsd;
           usageParts.push(memory.usage);
-          const ranked = await rankMemories(session, input);
-          rankMs = ranked.latencyMs;
-          rankCost += ranked.costUsd;
-          usageParts.push(ranked.usage);
-          memories = ranked.memories;
+          if (memory.probability >= 0.5) {
+            const ranked = await rankMemories(session, input);
+            rankMs = ranked.latencyMs;
+            rankCost += ranked.costUsd;
+            usageParts.push(ranked.usage);
+            memories = ranked.memories;
+          }
         } else if (layout === "parallel") {
           const diceChain = diceGate(session, input).then(async (dice) => {
             diceMs = dice.latencyMs;
             gateCost += dice.costUsd;
             usageParts.push(dice.usage);
+            if ((dice.answers.requires_check?.probability ?? 0) < 0.5) return;
             const plan = await measureProductionDicePlan(session, input, turnNumber);
             dicePlan = plan.plan;
             planMs = plan.latencyMs;
@@ -688,6 +693,7 @@ async function runPipeline() {
             memoryGateMs = memory.latencyMs;
             gateCost += memory.costUsd;
             usageParts.push(memory.usage);
+            if (memory.probability < 0.5) return;
             const ranked = await rankMemories(session, input);
             rankMs = ranked.latencyMs;
             rankCost += ranked.costUsd;
@@ -701,17 +707,20 @@ async function runPipeline() {
           memoryGateMs = 0;
           gateCost += fused.costUsd;
           usageParts.push(fused.usage);
+          const dicePositive = (fused.answers.dice_requires_check?.probability ?? 0) >= 0.5;
+          const memoryPositive = (fused.answers.memory_needed?.probability ?? 0) >= 0.5;
           const [plan, ranked] = await Promise.all([
-            measureProductionDicePlan(session, input, turnNumber),
-            rankMemories(session, input),
+            dicePositive ? measureProductionDicePlan(session, input, turnNumber) : null,
+            memoryPositive ? rankMemories(session, input) : null,
           ]);
-          dicePlan = plan.plan;
-          planMs = plan.latencyMs;
-          rankMs = ranked.latencyMs;
-          planCost += plan.costUsd;
-          rankCost += ranked.costUsd;
-          usageParts.push(plan.usage, ranked.usage);
-          memories = ranked.memories;
+          dicePlan = plan?.plan ?? null;
+          planMs = plan?.latencyMs ?? 0;
+          rankMs = ranked?.latencyMs ?? 0;
+          planCost += plan?.costUsd ?? 0;
+          rankCost += ranked?.costUsd ?? 0;
+          if (plan) usageParts.push(plan.usage);
+          if (ranked) usageParts.push(ranked.usage);
+          memories = ranked?.memories ?? [];
         }
       } catch (caught) {
         error = caught instanceof Error ? caught.message : String(caught);

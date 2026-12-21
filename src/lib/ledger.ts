@@ -608,9 +608,15 @@ export function applyLedgerPatch(
       // merge before the id-collision check: models repeat natural ids like "copper-coins"
       // across turns, and a colliding add of the same canonical stack is a merge, not a
       // conflict — rejecting it silently vanishes money the fiction says the player received
-      if (existingStack) {
+      // merging is only safe when the supplied id is absent or names this very stack —
+      // an id belonging to a different stack means the model's reference frame is wrong,
+      // and silently merging would let a follow-up move of that id drain the wrong stack
+      if (existingStack && (!id || id === existingStack.id || !itemById(id))) {
         existingStack.quantity += quantity;
         existingStack.updatedTurn = turnNumber;
+      } else if (existingStack) {
+        reject("Inventory item id already exists.");
+        continue;
       } else {
         if (id && itemById(id)) {
           reject("Inventory item id already exists.");

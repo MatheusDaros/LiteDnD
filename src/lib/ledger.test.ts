@@ -616,6 +616,20 @@ describe("inventory canonicalization and holder repair", () => {
     expect(second.rejected).toEqual([]);
   });
 
+  it("rejects when the colliding id belongs to a different stack than the merge target", () => {
+    // add of copper naming silver's id: merging silently would let a later move of that
+    // id drain the silver stack the model believes is copper
+    const first = apply({ inventory: [
+      { op: "add", id: "silver-coins", name: "Silver Coins", quantity: 3, holder: { type: "player" } },
+      { op: "add", id: "copper-coins", name: "Copper Coins", quantity: 4, holder: { type: "player" } },
+    ] });
+    const second = apply({ inventory: [
+      { op: "add", id: "silver-coins", name: "Copper Coins", quantity: 5, holder: { type: "player" } },
+    ] }, undefined, first.ledger);
+    expect(second.rejected.length).toBeGreaterThan(0);
+    expect(second.ledger.inventory.find((item) => item.id === "copper-coins")?.quantity).toBe(4);
+  });
+
   it("still rejects a colliding id for a genuinely different item", () => {
     const first = apply({ inventory: [
       { op: "add", id: "item-1", name: "Copper Coins", quantity: 4, holder: { type: "player" } },

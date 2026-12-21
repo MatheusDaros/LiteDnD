@@ -320,7 +320,7 @@ async function streamBenchmarkNarration(model: string, thinking: EvalThinking, p
       }
     },
   });
-  return { ...meter, timeToVisibleProseMs: timeToVisibleProseMs ?? meter.latencyMs };
+  return { ...meter, timeToVisibleProseMs };
 }
 
 async function measureExtraction(session: GameSession, gmRaw: string, input: string, config: ModelThinking, correctionFeedback?: string) {
@@ -562,7 +562,7 @@ async function runNarration() {
       proseChars: parsed.prose.length,
       usage: meter?.usage ?? zeroUsage(),
       timeToFirstTokenMs: roundMs(meter?.timeToFirstTokenMs ?? 0),
-      timeToVisibleProseMs: roundMs(meter?.timeToVisibleProseMs ?? 0),
+      timeToVisibleProseMs: typeof meter?.timeToVisibleProseMs === "number" ? roundMs(meter.timeToVisibleProseMs) : null,
       latencyMs: roundMs(meter?.latencyMs ?? 0),
       costUsd: meter?.costUsd ?? 0,
       error: error || undefined,
@@ -748,6 +748,19 @@ async function runPipeline() {
         continue;
       }
       const parsed = parseGmResponse(narration.text);
+      const visibleProseMs = narration.timeToVisibleProseMs;
+      if (!parsed.prose || visibleProseMs === null) {
+        appendResult({
+          key, kind: "pipeline", benchmarkVersion, size: benchmarkSize, workload, layout, rep, input,
+          error: parsed.prose ? "visible prose timing unavailable" : "narration omitted visible prose",
+          preNarrationMs: roundMs(preNarrationMs),
+          timeToFirstTokenMs: roundMs(narration.timeToFirstTokenMs),
+          timeToVisibleProseMs: null,
+          narrationLatencyMs: roundMs(narration.latencyMs),
+          costUsd: gateCost + rankCost + planCost + narration.costUsd,
+        });
+        continue;
+      }
       const createdAt = new Date().toISOString();
       const playerMessage: ChatMessage = { id: `bench-player-${rep}`, role: "player", turnNumber, rawText: input, prose: input, createdAt };
       const gmMessage: ChatMessage = { id: `bench-gm-${rep}`, role: "gm", turnNumber, rawText: narration.text, prose: parsed.prose, gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors, createdAt };
@@ -784,9 +797,9 @@ async function runPipeline() {
         narrationModel, narrationThinking, mechanicsModel, mechanicsThinking,
         diceGateMs: roundMs(diceMs), memoryGateMs: roundMs(memoryGateMs), memoryRankMs: roundMs(rankMs), dicePlanMs: roundMs(planMs),
         preNarrationMs: roundMs(preNarrationMs),
-        timeToFirstTokenMs: roundMs(narration.timeToFirstTokenMs), timeToVisibleProseMs: roundMs(narration.timeToVisibleProseMs),
+        timeToFirstTokenMs: roundMs(narration.timeToFirstTokenMs), timeToVisibleProseMs: roundMs(visibleProseMs),
         narrationLatencyMs: roundMs(narration.latencyMs),
-        firstVisibleMs: roundMs(preNarrationMs + narration.timeToVisibleProseMs),
+        firstVisibleMs: roundMs(preNarrationMs + visibleProseMs),
         narrationCompleteMs: roundMs(preNarrationMs + narration.latencyMs),
         extractionMs: roundMs(extraction?.latencyMs ?? 0), extractionCorrectionAttempted: extraction?.correctionAttempted ?? false,
         extractionRejectedCount: extraction?.rejected.length ?? 0, ledgerRejectedCount, ledgerApplyMs: roundMs(ledgerApplyMs),
@@ -811,7 +824,7 @@ type Row = Record<string, unknown> & {
   thinking?: string;
   latencyMs?: number;
   timeToFirstTokenMs?: number;
-  timeToVisibleProseMs?: number;
+  timeToVisibleProseMs?: number | null;
   narrationModel?: string;
   narrationThinking?: string;
   mechanicsModel?: string;
@@ -857,6 +870,10 @@ function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+function presentValues<T>(rows: T[], select: (row: T) => number | null | undefined): number[] {
+  return rows.map(select).filter((value): value is number => typeof value === "number");
 }
 
 function percent(value: number): string {
@@ -926,7 +943,7 @@ function summarize() {
         percent(mean(group.map((row) => row.hallucinated ? 1 : 0))), percent(mean(group.map((row) => row.recallMissed ? 1 : 0))),
         percent(mean(group.map((row) => row.structurallyInvalid || (row.rejectedCount ?? 0) > 0 ? 1 : 0))),
         kind === "narration-model" ? mean(group.map((row) => row.timeToFirstTokenMs ?? 0)).toFixed(0) : "—",
-        kind === "narration-model" ? mean(group.map((row) => row.timeToVisibleProseMs ?? 0)).toFixed(0) : "—",
+        kind === "narration-model" ? mean(presentValues(group, (row) => row.timeToVisibleProseMs)).toFixed(0) : "—",
         mean(group.map((row) => row.latencyMs ?? 0)).toFixed(0), median(group.map((row) => row.latencyMs ?? 0)).toFixed(0), `$${mean(group.map((row) => row.costUsd ?? 0)).toFixed(5)}`,
       ]));
     }

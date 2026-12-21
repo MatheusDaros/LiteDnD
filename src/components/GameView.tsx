@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, BookOpen, Check, ChevronDown, Download, FastForward, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, Rewind, Settings, Volume2, X , Dices } from "lucide-react";
+import { ArrowUp, BookOpen, Check, ChevronDown, Download, FastForward, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, RefreshCw, Rewind, Settings, Volume2, X , Dices } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
 import { mergeRefreshedCampaigns } from "@/lib/campaignRefresh";
@@ -37,7 +37,7 @@ import { SetupFlow } from "./SetupFlow";
 import { SideDrawer } from "./SideDrawer";
 import { TurnDetails } from "./TurnDetails";
 import { ZoomableSceneImage } from "./ZoomableSceneImage";
-import { cancelDiceCheck, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, oocCompression, paintScene, prepareDiceForTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, setCharacterPortrait, type PipelineWarningKind, type SessionUpdate } from "./turnPipeline";
+import { cancelDiceCheck, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, oocCompression, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, setCharacterPortrait, type PipelineWarningKind, type SessionUpdate } from "./turnPipeline";
 import { useStoredImage } from "./useStoredImage";
 import { ExpandablePortrait } from "./ExpandablePortrait";
 import { BrandMark } from "./BrandMark";
@@ -214,12 +214,13 @@ function fallbackCampaignTitle(worldPrompt: string): string {
   return (cut.slice(0, cut.lastIndexOf(" ") + 1) || cut).trim() || "Untitled campaign";
 }
 
-function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, speech, speechControls, onListen, match, characters, onCharacter }: {
+function GmMessage({ message, painting, imageError, onPaint, onEdit, onRegenerate, locked, speech, speechControls, onListen, match, characters, onCharacter }: {
   message: ChatMessage;
   painting: boolean;
   imageError?: string;
   onPaint: () => void;
   onEdit?: () => void;
+  onRegenerate?: () => void;
   locked: boolean;
   speech?: NarrationPlayback;
   speechControls: { seek: (position: number) => void; skip: (seconds: number) => void; setRate: (rate: number) => void };
@@ -301,6 +302,9 @@ function GmMessage({ message, painting, imageError, onPaint, onEdit, locked, spe
         {imageError && <span role="status" className="text-stone-300">{imageError}</span>}
         {onEdit && <button className="subtle-button text-amber-300!" type="button" onClick={onEdit} disabled={locked}>
           <Pencil size={14} aria-hidden="true" /> Edit turn
+        </button>}
+        {onRegenerate && <button className="subtle-button text-amber-300!" type="button" onClick={onRegenerate} disabled={locked} title="Re-narrate this turn with the same dice outcome — the words change, the mechanics do not">
+          <RefreshCw size={14} aria-hidden="true" /> Regenerate
         </button>}
       </div>
       {speech && speechActive && typeof speech.duration === "number" && <div className="mt-3 max-w-2xl rounded-xl border border-stone-800 bg-zinc-950/55 px-3 py-2 text-xs text-stone-400">
@@ -709,6 +713,49 @@ export default function GameView() {
       showError("");
     } finally {
       operationStore.write(null);
+    }
+  }
+
+  async function regenerateGmTurn(message: ChatMessage) {
+    narrationSpeech.stop();
+    if (!session || !gmMode || campaignMutationBusy()) return;
+    if (!settings.apiKey) {
+      setShowSettings(true);
+      return;
+    }
+    const target = session;
+    operationStore.write("turn");
+    setNotice("");
+    setPipelineWarnings({});
+    beginTurnStream(target, "", "remembering");
+    try {
+      const scene = await regenerateTurn({
+        session: target, messageId: message.id, apiKey: settings.apiKey, models: settings.models,
+        autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
+        read: () => read(target.id), update: update(target.id),
+        onProgress: advanceStreamPhase,
+        onProse: (prose) => {
+          const current = streamStore.read();
+          if (current) streamStore.write({ ...current, prose });
+        },
+        onFactsError: () => showError("Some campaign memory updates could not be validated. The turn was regenerated."),
+        onPipelineWarning: handlePipelineWarning,
+        onMessage: (regenerated, narratedSession) => {
+          if (settingsRef.current.ui.autoNarrationSpeech) listen(regenerated, narratedSession);
+        },
+      });
+      if (scene === "dice-unavailable") {
+        showError("This turn's dice outcome predates regeneration support — it cannot be re-narrated faithfully.");
+      } else if (!scene) {
+        showError("The turn could not be regenerated — it is no longer the latest narration.");
+      } else if (scene.sceneChanged && settingsRef.current.ui.autoSceneImages) {
+        void paint(scene.session, scene.message, true);
+      }
+    } catch {
+      showError("The turn could not be regenerated. The original narration is unchanged.");
+    } finally {
+      operationStore.write(null);
+      streamStore.write(null);
     }
   }
 
@@ -1445,6 +1492,7 @@ export default function GameView() {
                   speechControls={narrationSpeech}
                   onListen={() => listen(message)}
                   onEdit={gmMode && !message.closingBeat && latestGm?.id === message.id && editableLatestGm ? () => setEditTurnId(message.id) : undefined}
+                  onRegenerate={gmMode && !message.closingBeat && latestGm?.id === message.id && editableLatestGm ? () => void regenerateGmTurn(message) : undefined}
                   onPaint={() => settings.apiKey ? void paint(session, message) : setShowSettings(true)} />
               : <div key={message.id} className={message.dialogue ? "player-line max-w-2xl !py-2.5 border-emerald-900/30!" : "player-line max-w-2xl"}>
                   <p className="eyebrow">{message.role === "player" ? "You" : "Story note"}</p>

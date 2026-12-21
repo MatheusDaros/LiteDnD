@@ -1,4 +1,4 @@
-import type { GameDifficulty, PendingDiceCheck, PlayerMechanics } from "./dice";
+import type { DiceCheckPlan, DiceRollResult, GameDifficulty, PendingDiceCheck, PlayerMechanics } from "./dice";
 
 export type ThinkingPreference = "auto" | "low" | "medium" | "high";
 
@@ -307,6 +307,11 @@ export interface DiceCheckTranscript {
   difficultyClass?: number;
   outcome?: string;
   naturalRolls?: number[];
+  /** Full committed payload, stored regardless of visibility so a regenerated turn can
+   *  reproduce the exact mechanical frame. never rendered for secret checks — spoiler
+   *  safety is a display concern; the data is local to the player's own browser anyway. */
+  plan?: DiceCheckPlan;
+  roll?: DiceRollResult;
 }
 
 export interface ChatMessage {

@@ -274,6 +274,8 @@ export async function runTurn({
       outcome: dice.roll.outcome,
       naturalRolls: dice.roll.naturalRolls,
     } : {}),
+    plan: dice.plan,
+    roll: dice.roll,
   } : undefined;
   if (diceTranscript) message.diceCheck = diceTranscript;
   const messages: ChatMessage[] = opening ? [] : [{
@@ -346,6 +348,158 @@ export async function runTurn({
     }
   }
   return sceneChanged && next ? { session: next, message } : null;
+}
+
+
+/**
+ * Regenerate the latest GM narration in place: same player input, same turn number, same
+ * committed dice outcome — only the words change. this is the GM's re-narration tool, NOT
+ * a re-roll: the dice result is part of the turn's mechanical frame and reproducing it is
+ * what makes regeneration abuse-proof (there is no way to fish for a better roll).
+ */
+export async function regenerateTurn({
+  session, messageId, apiKey, models, read, update, onProse, onFactsError, onPipelineWarning, onProgress, onMessage, autoCharacterPortraits = true,
+}: Settings & {
+  session: GameSession;
+  messageId: string;
+  read: () => GameSession | null;
+  update: SessionUpdate;
+  onProse: (text: string) => void;
+  onFactsError: () => void;
+  onPipelineWarning?: PipelineWarningHandler;
+  onProgress?: TurnProgressHandler;
+  onMessage?: (message: ChatMessage, session: GameSession) => void;
+  autoCharacterPortraits?: GenerationToggle;
+}): Promise<(Scene & { sceneChanged: boolean }) | null | "dice-unavailable"> {
+  if (session.pendingCompression || session.activeDialogue || session.pendingDiceCheck) return null;
+  const index = session.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
+  const latest = session.activeMessages[index];
+  if (!latest || latest.id !== messageId) return null;
+  if (session.activeMessages.slice(index + 1).some(({ dialogue }) => dialogue)) return null;
+
+  const memoryBefore = latest.memoryBefore ?? { characterFacts: session.characterFacts, ledger: session.ledger };
+  const rolledBackFacts = withCurrentReferenceImages(memoryBefore.characterFacts, session.characterFacts);
+  const playerInput = session.activeMessages.slice(0, index).findLast(
+    ({ role, turnNumber }) => role === "player" && turnNumber === latest.turnNumber,
+  )?.rawText ?? "";
+  if (!playerInput) return null;
+  const baselineCharacterIds = new Set(memoryBefore.characterFacts.map(({ id }) => id));
+  const assetCharacters = session.characterFacts.filter(({ id }) => !baselineCharacterIds.has(id));
+  const turnNumber = latest.turnNumber;
+
+  // the mechanical frame is part of the turn: a check that happened re-narrates against its
+  // committed outcome; a turn without a check stays without one. turns that predate full
+  // transcript storage can't be regenerated faithfully when a check was involved.
+  const dice = latest.diceCheck
+    ? (latest.diceCheck.plan && latest.diceCheck.roll ? { plan: latest.diceCheck.plan, roll: latest.diceCheck.roll } : null)
+    : undefined;
+  if (dice === null) return "dice-unavailable";
+
+  const onGenerationCost = costReporter(session.id, update, turnNumber);
+  onProgress?.("remembering");
+  const recall = await recallNarrationJournalMemories({
+    apiKey, model: models.decisionModel, session, playerInput, onGenerationCost,
+  }).catch((error) => {
+    console.warn("Journal memory recall failed; using precise deterministic recall", error);
+    return { memories: retrievePreciseJournal(session, playerInput, 12), degraded: true as const };
+  });
+  if (recall.degraded) onPipelineWarning?.("memory-recall");
+
+  let streamed = "";
+  let writingAnnounced = false;
+  onProgress?.("planning");
+  const rollbackBase: GameSession = { ...session, characterFacts: rolledBackFacts, ledger: memoryBefore.ledger };
+  const raw = await streamNarration({
+    apiKey,
+    model: models.narrationModel,
+    thinkingLevel: models.narrationThinking,
+    systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
+    prompt: buildNarrationContext(rollbackBase, playerInput, false, { journalMemories: recall.memories, ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll, dice.plan.difficultyClass) } : {}) }),
+    onGenerationCost,
+    onChunk: (chunk) => {
+      streamed += chunk;
+      const partial = parseGmResponse(streamed);
+      if (!writingAnnounced && (partial.gmTick !== null || partial.prose)) {
+        writingAnnounced = true;
+        onProgress?.("writing");
+      }
+      onProse(partial.prose);
+    },
+  });
+  const parsed = parseGmResponse(raw);
+  if (!parsed.prose) throw new Error("No visible narration");
+
+  const createdAt = new Date().toISOString();
+  const message: ChatMessage = {
+    ...latest,
+    rawText: raw, prose: parsed.prose,
+    gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors, createdAt,
+  };
+  const narrated = update((current) => {
+    const currentIndex = current.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
+    const currentLatest = current.activeMessages[currentIndex];
+    if (!currentLatest || currentLatest.id !== latest.id) return null;
+    return {
+      ...current,
+      characterFacts: rolledBackFacts,
+      ledger: memoryBefore.ledger,
+      activeMessages: current.activeMessages.map((entry) => entry.id === latest.id ? message : entry),
+    };
+  });
+  if (!narrated) return null;
+
+  onProgress?.("saving");
+  const [decisions, ledgerPatch] = await Promise.all([
+    evaluateTurnDecisions({
+      apiKey, model: models.decisionModel, playerInput, previousScene: memoryBefore.ledger ? session.currentSceneLabel : session.currentSceneLabel,
+      latestProse: parsed.prose, isFirstTurn: false, onGenerationCost,
+    }),
+    extractLedgerWithRetry({
+      apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: narrated, latestGmRaw: raw, playerInput,
+      onGenerationCost,
+    }, { characterFacts: narrated.characterFacts, ledger: narrated.ledger }, turnNumber).catch(() => {
+      onFactsError();
+      return null;
+    }),
+  ]);
+
+  if (decisions.degraded) onPipelineWarning?.("turn-decisions");
+  const next = update((current) => {
+    const ledgerUpdate = ledgerPatch ? applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, ledgerPatch, turnNumber) : null;
+    if (ledgerUpdate?.rejected.length) {
+      console.warn("Rejected invalid ledger operations", ledgerUpdate.rejected);
+      onFactsError();
+    }
+    const snapshot = { characterFacts: current.characterFacts, ledger: current.ledger };
+    const withMemorySnapshot = replaceTurnMemorySnapshots(current, message.id, snapshot);
+    return {
+      ...withMemorySnapshot,
+      characterFacts: ledgerUpdate?.characterFacts ?? current.characterFacts,
+      ledger: ledgerUpdate?.ledger ?? current.ledger,
+      currentSceneLabel: decisions.sceneChanged ? message.prose : current.currentSceneLabel,
+    };
+  });
+  if (next) {
+    await pruneImages(narrated, next);
+    onMessage?.(message, next);
+    const match = createCharacterMatcher(next.characterFacts);
+    const mentioned = new Set(match(message.prose).flatMap(({ characterId }) => characterId ? [characterId] : []));
+    for (const character of next.characterFacts) {
+      if (character.isPlayer || character.voiceCard || !mentioned.has(character.id)) continue;
+      void ensureIdentityCard(next.id, character, message.prose, { read, update, apiKey, models }, turnNumber).catch(() => false);
+    }
+    if (generationEnabled(autoCharacterPortraits)) {
+      for (const character of next.characterFacts) {
+        if (character.referenceImageId || (!character.isPlayer && !mentioned.has(character.id))) continue;
+        void ensureCharacterPortrait(next.id, character, message.prose, { read, update, apiKey, models }, {
+          world: next.worldPrompt, physicalProperties: next.playerProperties, turnNumber,
+        }).catch(() => false);
+      }
+    }
+  }
+  // success is reported whenever the message was replaced — sceneChanged only decides
+  // whether the caller should repaint the scene image, not whether the turn regenerated
+  return next ? { session: next, message, sceneChanged: decisions.sceneChanged } as Scene & { sceneChanged: boolean } : null;
 }
 
 
@@ -440,6 +594,7 @@ export async function runDialogueExchange({
     ...(dice ? { diceCheck: {
       actionSummary: dice.plan.actionSummary, visibility: dice.plan.visibility,
       ...(dice.plan.visibility === "public" ? { total: dice.roll.total, difficultyClass: dice.plan.difficultyClass, outcome: dice.roll.outcome, naturalRolls: dice.roll.naturalRolls } : {}),
+      plan: dice.plan, roll: dice.roll,
     } } : {}),
   };
   const next = update((current) => {

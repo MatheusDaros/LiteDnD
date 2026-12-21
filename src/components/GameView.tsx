@@ -516,7 +516,8 @@ export default function GameView() {
     const element = composerInput.current;
     if (!element) return;
     element.style.height = "auto";
-    element.style.height = `${Math.min(element.scrollHeight, 176)}px`;
+    const maxHeight = Math.max(88, Math.min(176, window.innerHeight * 0.24));
+    element.style.height = `${Math.min(element.scrollHeight, maxHeight)}px`;
   }, [input, session?.id]);
 
   function showError(message: string) {
@@ -1464,7 +1465,7 @@ export default function GameView() {
         </main>
 
         <footer className="composer">
-          <div className="mx-auto flex max-h-[62dvh] max-w-3xl flex-col px-5 sm:px-9">
+          <div className="mx-auto flex max-h-[62dvh] max-w-3xl flex-col overflow-y-auto px-5 sm:px-9">
             {hasActionDeck && <div className="flex shrink-0 justify-end py-1.5">
               <button type="button" className="subtle-button rounded-full px-3 py-1.5" aria-expanded={actionsOpen} aria-controls="action-drawer"
                 onClick={() => setActionsOpen(!actionsOpen)}>
@@ -1507,7 +1508,7 @@ export default function GameView() {
                 </div>
               </div>
             </form>
-            <div id="action-drawer" className="min-h-0 flex-1 overflow-y-auto pb-4" hidden={!actionsOpen}>
+            <div id="action-drawer" className="min-h-22 flex-1 overflow-y-auto pb-4" hidden={!actionsOpen}>
             {!activeStream && !session.pendingCompression && Boolean(latestGm?.vectors?.length) && <section className="mb-3" aria-label="Possible vectors">
               <p className="mb-1.5 text-xs font-medium text-stone-400">Suggested actions</p>
               <div className="flex max-h-[6.75rem] flex-wrap gap-1.5 overflow-y-auto">

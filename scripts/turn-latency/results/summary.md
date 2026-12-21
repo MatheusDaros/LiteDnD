@@ -6,9 +6,18 @@ Live benchmark run: 2026-12-21, using the medium synthetic campaign fixture (80 
 GEMINI_API_KEY=... node_modules/.bin/tsx scripts/turn-latency/run.ts all
 ```
 
+## Bottom line
+
+- The owner is right: the gates use the Decisions API with `gemini-decision-2`. They are not flash-lite LLM calls.
+- The flash-lite call in the turn path is dice planning, and flash-lite LOW is already the right choice there: 1.76s mean versus 4.60s for Helium LOW and 13.77s for Neon LOW in this probe.
+- The biggest measured latency win is narration model choice. Flash-lite MINIMAL produced first visible prose in 1.18s mean versus 4.27s for Helium LOW, completed in 1.96s versus 5.59s, cost 5.2x less, and passed every targeted continuity probe in this run. The catch: its visible prose was about 35% shorter, so this is a strong experiment candidate, not yet proof that literary quality is unchanged.
+- Do not use flash-lite for ledger extraction. It is about 2.2x faster and 6x cheaper, but broad extraction probes failed corrections, rumor handling, memory audience, and inventory cases much more often than Helium.
+- Parallelizing the independent pre-narration dice/memory chains saves about 0.49s on a risky positive-path turn and about 0.17s even on a simple negative-path turn. Fusing the two Decision gate calls adds little once those chains are parallel.
+- The hidden `gm_tick` prefix costs roughly 0.7-1.0s before the player sees any prose in the pipeline runs. Reordering or shrinking that output is a significant perceived-latency opportunity, but it needs quality testing because the tick may be helping the model plan the scene.
+
 ## What the gates actually call
 
-The owner is right: the gates are not flash-lite LLM calls. Production uses the Google GenAI Decisions API (`client.decisions.create`, `api_version: "v1beta"`) with default model `gemini-decision-2` for:
+Production uses the Google GenAI Decisions API (`client.decisions.create`, `api_version: "v1beta"`) with default model `gemini-decision-2` for:
 
 - turn scene/chapter/OOC decisions (`src/lib/geminiClient.ts:155-191`)
 - journal-memory need and memory ranking (`src/lib/geminiClient.ts:201-257`)
@@ -19,104 +28,125 @@ The flash-lite call visible in the turn path is dice planning, not gating: `plan
 
 ## Method and caveats
 
-- Narration quality probes: 3 continuity scenarios × 2 repetitions per model/thinking level, with required memories supplied directly so the test isolates narration behavior.
-- Extraction probes: 3 ledger scenarios × 2 repetitions for the full matrix; flash-lite MINIMAL and Helium LOW were extended to 6 repetitions because they are the plausible latency/quality candidates.
-- Pipeline probes force the positive path: dice plan and memory ranking are measured even when a gate samples below threshold, so this is the expensive path rather than the average path.
-- Matrix jobs ran with bounded concurrency, and Gemini latency varied sharply between repetitions. Treat exact milliseconds as comparative, not contractual. The pre-narration fan-out comparison is more reliable because its stages are stable and measured inside each run.
-- The quality validators are targeted continuity/state checks, not a literary-quality judgment. “No issues” means no detected continuity, knowledge-gate, inventory, or structural failure in these probes.
+Final production-shaped harness properties:
+
+- Pipeline rows include the real dice plan, deterministic roll, and `diceBindingBlock` in narration.
+- Pipeline extraction rows include patch parsing, validation, correction-retry logic when needed, and final ledger application inside the measured interval.
+- `first visible` means the first nonblank player-visible prose after `parseGmResponse` strips `gm_tick`, not merely the first raw API token.
+- Positive-path rows use the risky memory/action workload; simple rows use an inventory-counting workload whose dice and memory gates correctly return negative.
+
+Measurement sets used in the headline tables:
+
+| measurement | design |
+| --- | --- |
+| Controlled narration latency | randomized order, concurrency 1, seed 42180; 3 core scenarios x 3 reps, n=9 per config |
+| Broad narration quality | randomized order, concurrency 4, seed 42200; 11 scenarios x 1 rep, n=11 per config |
+| Broad extraction quality | randomized order, concurrency 4, seed 42300; 8 scenarios x 2 reps, n=16 per config |
+| Controlled extraction latency | randomized order, concurrency 1, seed 42301; 8 scenarios x 1 rep, n=8 per config |
+| Pipeline | production-shaped, one turn at a time, n=3 per layout per workload |
+
+Caveats:
+
+- Samples are still small and Gemini latency is noisy. Treat differences under ~300ms as noise unless they are direct stage measurements.
+- Validators test targeted continuity, memory-audience, inventory, and structural rules. They do not judge literary quality.
+- `results.jsonl` also retains exploratory ordered/concurrent rows for Neon, Carbon, and Helium MEDIUM. Those rows are useful context but are not the headline controlled latency measurements.
+- No extraction correction retry occurred in the 18 pipeline samples. A rejection in production can add another extraction call beyond the post-narration times shown here.
+- Pipeline turns omit image, portrait, music, transcription, and speech generation. `total` is best read as a proxy for when the composer unlocks, since the UI operation remains active until extraction and ledger commit finish.
 
 ## Decision-gate layouts
 
-| layout | n | mean ms | median ms | classification agreement |
-| --- | ---: | ---: | ---: | ---: |
-| sequential separate calls | 10 | 385 | 387 | baseline |
-| parallel separate calls | 10 | 204 | 190 | same calls |
-| one fused Decision 2 call | 10 | 198 | 174 | 10/10 memory and dice classifications agreed |
+| workload | layout | n | mean ms | median ms | classification agreement |
+| --- | --- | ---: | ---: | ---: | --- |
+| risky-memory | sequential separate calls | 5 | 375 | 384 | baseline |
+| risky-memory | parallel separate calls | 5 | 201 | 191 | same calls |
+| risky-memory | one fused Decision 2 call | 5 | 214 | 189 | 5/5 memory, 5/5 dice |
+| simple-action | sequential separate calls | 5 | 396 | 430 | baseline |
+| simple-action | parallel separate calls | 5 | 207 | 180 | same calls |
+| simple-action | one fused Decision 2 call | 5 | 183 | 166 | 5/5 memory, 5/5 dice |
 
-Fusing the dice-gate and memory-gate questions into one Decisions API call also reduced input usage by about 18.7% (1,709 → 1,389 average input tokens) by not sending the shared context twice. Once the two gates are parallel, though, fusing is only a small additional latency win; the gates are simply not the bottleneck.
+Decision 2 memory ranking after a positive gate cost 286ms mean / 225ms median over n=3, about `$0.00063` per call. Decision gates themselves are cheap; the layout matters because they sit before narration.
 
-## Stage measurements
+## Dice planning
 
-| stage / config | n | valid or clean | mean ms | median ms | cost/call |
+| model / thinking | n | valid production-shaped plans | mean ms | median ms | cost/call |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Decision 2 memory ranking | 3 | — | 286 | 225 | $0.00063 |
-| dice plan · flash-lite MINIMAL | 3 | 100% valid | 2,054 | 2,044 | $0.00158 |
-| dice plan · flash-lite LOW | 3 | 100% valid | 1,768 | 1,707 | $0.00149 |
-| dice plan · Helium MINIMAL | 3 | 100% valid | 2,980 | 2,944 | $0.00723 |
-| dice plan · Helium LOW | 3 | 100% valid | 3,446 | 2,782 | $0.00743 |
-| dice plan · Helium MEDIUM | 3 | 100% valid | 7,668 | 7,282 | $0.01683 |
-| dice plan · Neon LOW | 3 | 100% valid | 12,706 | 12,033 | $0.02695 |
+| flash-lite MINIMAL | 3 | 3/3 | 1,947 | 1,950 | $0.00156 |
+| flash-lite LOW | 3 | 3/3 | 1,760 | 1,747 | $0.00147 |
+| Helium MINIMAL | 3 | 3/3 | 4,353 | 4,496 | $0.00751 |
+| Helium LOW | 3 | 3/3 | 4,597 | 4,564 | $0.00762 |
+| Helium MEDIUM | 3 | 3/3 | 15,692 | 15,702 | $0.01480 |
+| Neon LOW | 3 | 3/3 | 13,770 | 13,891 | $0.02671 |
 
-Dice planning is already on the right model. Flash-lite LOW was the fastest valid planner in this run; Helium roughly doubles planning latency and Neon is not viable for an interactive pre-turn step.
+Flash-lite LOW remains the correct default. MINIMAL was not faster in this sample, and both flash-lite configurations produced structurally complete plans in every rep.
 
 ## Narration models
 
-| config | n | any issue | hallucination | recall miss | structural | TTFT mean ms | total mean ms | cost/call |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| flash-lite MINIMAL | 6 | 17% | 0% | 17% | 0% | 752 | 2,148 | $0.00285 |
-| flash-lite LOW | 6 | 17% | 0% | 17% | 0% | 1,210 | 2,469 | $0.00336 |
-| Helium MINIMAL | 6 | 0% | 0% | 0% | 0% | 1,595 | 3,216 | $0.01282 |
-| Helium LOW | 6 | 0% | 0% | 0% | 0% | 1,898 | 3,964 | $0.01487 |
-| Helium MEDIUM | 6 | 33% | 33% | 0% | 0% | 4,641 | 7,581 | $0.02151 |
-| Neon LOW | 6 | 0% | 0% | 0% | 0% | 5,708 | 10,156 | $0.03173 |
-| Carbon LOW | 6 | 0% | 0% | 0% | 0% | 3,028 | 12,228 | $0.03612 |
+Controlled latency rows (n=9 per config), plus broad targeted-probe quality rows (n=11 per config):
+
+| model / thinking | raw TTFT mean | visible prose mean | total mean / median | cost/call | core clean | broad clean | broad prose chars mean |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| flash-lite MINIMAL | 559ms | 1,183ms | 1,958 / 1,992ms | $0.00289 | 9/9 | 11/11 | 593 |
+| flash-lite LOW | 1,650ms | 2,161ms | 2,960 / 3,359ms | $0.00372 | 9/9 | 10/11 | 549 |
+| Helium MINIMAL | 2,212ms | 2,896ms | 4,186 / 3,758ms | $0.01264 | 9/9 | 11/11 | 764 |
+| Helium LOW | 3,435ms | 4,270ms | 5,585 / 4,867ms | $0.01512 | 9/9 | 10/11 | 914 |
 
 Interpretation:
 
-- Helium LOW remains the safest standard default: clean on these probes, materially faster than the frontier models, and the current catalog already positions it as the quality/latency balance.
-- Helium MINIMAL is the one plausible free speedup: about 16% faster TTFT and 19% faster total narration here, with no detected failures. The sample is too small to declare it quality-equivalent; run the broader replay suite before switching.
-- Do not raise Helium narration thinking to MEDIUM. It was slower and produced both observed unwitnessed-password leaks. That may be sample noise, but there is no latency or quality evidence favoring it.
-- Neon and Carbon produced no measured continuity gain while costing 2.1-2.4× more and taking 2.6-3.1× as long as Helium LOW. They belong in an explicit quality preset, not the latency-sensitive default.
-- Flash-lite is fast and cheap, but both thinking levels missed the semantic spoon-joke recall once in six trials. That is exactly the kind of continuity degradation LiteDnD is trying to eliminate, so it is not quality-equivalent for the standard preset.
+- Flash-lite MINIMAL was 3.6x faster to first visible prose and 2.9x faster to completion than Helium LOW in the controlled core matrix.
+- Flash-lite MINIMAL and Helium MINIMAL each passed all 11 broad probes in this run. Flash-lite LOW missed the exact semantic joke once; Helium LOW leaked an unwitnessed joke once. With one rep per broad scenario, this supports flash-lite MINIMAL as a candidate but does not prove superiority.
+- The broad prose-length gap is substantial: flash-lite MINIMAL averaged 593 visible characters versus 914 for Helium LOW. Shorter may be desirable for a fast game, or thinner; the benchmark cannot make that literary judgment.
+- Exploratory concurrent rows had Neon LOW at 17.8s mean and Carbon LOW at 13.6s mean for narration, with 2.2-2.3x Helium's cost. They are not latency candidates.
+- In controlled rows, the gap between raw first token and visible prose was 511-835ms depending on config. In pipeline rows it was roughly 0.7-1.0s. That is the hidden `gm_tick` cost before the player sees anything.
 
 ## Ledger extraction models
 
-| config | n | any issue | hallucination | recall miss | structural/rejected | mean ms | median ms | cost/call |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| flash-lite MINIMAL | 18 | 11% | 6% | 6% | 6% | 1,102 | 1,136 | $0.00199 |
-| flash-lite LOW | 6 | 33% | 17% | 17% | 17% | 1,299 | 1,237 | $0.00202 |
-| Helium MINIMAL | 6 | 0% | 0% | 0% | 0% | 2,360 | 1,916 | $0.01188 |
-| Helium LOW | 18 | 6% | 0% | 6% | 6% | 2,750 | 2,453 | $0.01227 |
-| Helium MEDIUM | 6 | 0% | 0% | 0% | 0% | 3,631 | 3,850 | $0.01640 |
-| Neon LOW | 6 | 0% | 0% | 0% | 0% | 7,757 | 8,281 | $0.03142 |
-| Carbon LOW | 6 | 0% | 0% | 0% | 0% | 4,797 | 4,619 | $0.03004 |
+Controlled latency rows across all 8 extraction scenarios (n=8 per config), plus broad quality rows (n=16 per config):
+
+| model / thinking | mean ms | median ms | cost/call | broad clean | broad recall misses | broad structural/rejected |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| flash-lite MINIMAL | 1,206 | 1,157 | $0.00224 | 9/16 | 5 | 3 |
+| flash-lite LOW | 1,212 | 1,169 | $0.00219 | 10/16 | 4 | 2 |
+| Helium MINIMAL | 4,877* | 2,483 | $0.01294 | 15/16 | 1 | 0 |
+| Helium LOW | 2,564 | 2,558 | $0.01366 | 14/16 | 1 | 1 |
+
+\* Helium MINIMAL's controlled mean includes one 22.2s outlier; its median is the useful comparison.
 
 Interpretation:
 
-- Flash-lite extraction is approximately half the latency and one sixth the cost of Helium, but it is not yet a quality-equivalent replacement: failures included inventing durable memory for an atmosphere-only turn and a rejected inventory transfer.
-- Helium LOW also had one rejected/missing-secret result in the extended sample. Production's correction retry may repair some rejection-driven cases, but that retry adds latency; this benchmark measured the first extraction pass only.
-- Helium MINIMAL was clean in the small six-trial sample and slightly faster than LOW at median latency. Like narration MINIMAL, it deserves a broader replay rather than an immediate switch.
-- Neon is particularly poor value here: slowest extraction by a wide margin. Carbon is better than Neon but still about twice Helium's median latency.
+- Flash-lite extraction is consistently fast, but not accurate enough. Broad failures included unsuperseded corrections, malformed rumor journal entries, missing memory audiences, missing travel memories, and an inventory transfer failure.
+- The independent controlled extraction reps showed the same pattern even more sharply: flash-lite rows had issues on 50-75% of that small sample versus 0-13% for Helium rows.
+- Helium MINIMAL and LOW have essentially the same median extraction latency. MINIMAL was slightly cleaner in this small sample, but not enough to claim a quality improvement. Neither flash-lite configuration is a quality-equivalent latency win.
+- Neon and Carbon were clean in the smaller exploratory extraction matrix but cost about $0.03/call and were 2-3x slower than Helium. They are not justified for routine extraction.
 
-## End-to-end positive-path pipeline
+## Production-shaped pipeline
 
-The current production order is effectively:
+Positive path = risky action plus episodic memory recall. Simple path = inventory action with both gates negative. `first visible` and `unlock` are medians; `pre` is mean because it is the direct stage being compared.
 
-1. dice gate → dice plan (`prepareDiceForTurn`)
-2. memory gate → memory rank (`runTurn`)
-3. streaming narration
-4. turn decisions and ledger extraction already in parallel (`Promise.all` at `src/components/turnPipeline.ts:272-284`)
+| workload / layout | pre-narration mean | first visible median | narration complete median | post-narration median | composer-unlock total median | cost/turn mean |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| positive / sequential | 2,458ms | 6,155ms | 8,351ms | 2,846ms | 11,005ms | $0.0377 |
+| positive / parallel chains | 1,964ms | 5,376ms | 7,086ms | 4,617ms | 11,604ms | $0.0387 |
+| positive / fused gate + parallel downstream | 1,876ms | 5,918ms | 7,702ms | 3,329ms | 11,025ms | $0.0370 |
+| simple / sequential | 321ms | 5,054ms | 6,213ms | 2,182ms | 8,396ms | $0.0257 |
+| simple / parallel chains | 151ms | 4,422ms | 5,651ms | 2,161ms | 6,976ms | $0.0264 |
+| simple / fused gate + parallel downstream | 159ms | 3,284ms | 4,392ms | 1,773ms | 6,257ms | $0.0254 |
 
-Measured forced-positive pre-narration latency:
+Interpretation:
 
-| pre-narration layout | n | mean ms | saving vs current |
-| --- | ---: | ---: | ---: |
-| current sequential chains | 3 | 2,290 | — |
-| dice and memory chains in parallel | 3 | 2,010 | 280 ms / 12% |
-| fused gate, then parallel downstream work | 3 | 1,949 | 341 ms / 15% |
-
-The saving is real but bounded because dice planning alone is ~1.8s and remains the critical path. In the same pipeline runs, non-outlier full committed-turn times were roughly 9.0-13.6s with Helium LOW; comparing full totals across layouts is not meaningful because one Gemini TTFT outlier was 17.4s. Post-narration time was dominated almost entirely by ledger extraction; the Decision 2 scene/chapter call was only ~100-200ms.
+- The direct pre-narration result is clear: parallel chains save 494ms on the positive path and 170ms on the simple path.
+- Fusing the gates adds only an 88ms further pre-narration improvement on the positive path and no consistent improvement on the simple path. It is not the first optimization to make.
+- Do not overread the ordering of total medians: n=3, narration latency varies by seconds, extraction varies independently, and dice outcomes influence the generated fiction. The pre-narration rows are the reliable layout measurement.
+- Post-narration ledger extraction is the remaining blocking stage before the composer unlocks. Decisions and extraction already run in parallel (`src/components/turnPipeline.ts:272-284`), so more fan-out there does nothing; a faster accurate extraction path is the bottleneck.
 
 ## Recommendations
 
-1. **Keep Decision 2 for all gates.** It is fast, zero-output-token, and already the production default. Do not replace these gates with flash-lite generation.
-2. **Keep dice planning on flash-lite LOW.** It is the fastest valid measured planner by a wide margin. The flash-lite call the owner noticed is intentional and isolated to planning.
-3. **Parallelize the independent pre-narration chains.** Dice gate→plan and memory gate→rank do not depend on each other. This is a no-quality-change win of about 0.3s on the expensive path.
-4. **Fuse the dice and memory gate questions into one Decision 2 call if touching that code anyway.** It agreed with separate calls in this probe and reduces duplicate input tokens, but the incremental latency gain after parallelization is small.
-5. **Prefetch memory recall while the player is in the dice-confirmation countdown.** Memory recall depends on the input/session, not on the dice result. This can hide nearly all of the ~0.4-0.5s memory chain instead of merely overlapping it with dice planning, and it is the best perceived-latency win for normal public checks.
-6. **Keep Helium LOW as the narration default for now.** Test Helium MINIMAL across the broader replay corpus before considering it; do not use MEDIUM, Neon, or Carbon as the latency-sensitive default.
-7. **Keep Helium LOW for extraction until flash-lite extraction passes the full regression suite.** Flash-lite is tempting (~1.1s vs ~2.5s median), but the observed semantic/inventory failures are exactly the expensive kind.
-8. **Do not chase more post-narration fan-out.** Turn decisions and extraction already run concurrently. The next post-turn win must come from a faster accurate extraction model, a smaller extraction prompt/schema, or carefully starting extraction once the prose portion is complete rather than waiting for trailing possible vectors.
-9. **Dialogue mode has a smaller free win.** `runDialogueExchange` currently performs memory recall and interruption assessment sequentially (`src/components/turnPipeline.ts:365-372`); they are independent and can overlap, but the expected saving is only the ~100-200ms interruption gate because memory recall dominates that path.
-
-No engine files were changed. The only new code is the isolated benchmark harness and its raw results.
+1. **Keep Decision 2 for all gates.** The owner's mental model is correct, and fused/separate classifications agreed in these probes.
+2. **Parallelize the independent pre-narration chains.** Run dice gate -> dice planning and memory gate -> memory ranking as independent chains. Expected direct win: about 0.5s on risky turns and 0.17s even when both gates are negative.
+3. **Prefetch memory recall during dice confirmation.** Default confirmation is a 5s countdown (`src/lib/types.ts:33-50`). Memory retrieval depends on the input/session, not the dice result, so the roughly 0.3-0.5s memory gate+rank chain can be hidden entirely while the player confirms.
+4. **Keep dice planning on flash-lite LOW.** It is already hardcoded, fastest, cheapest, and produced valid plans in this probe.
+5. **Experiment with flash-lite MINIMAL narration, but do not silently declare it quality-equivalent.** It is the only measured change with a multi-second win: about 3.1s faster to first visible prose and 3.6s faster to completion versus Helium LOW. It passed the targeted continuity suite here, but its prose was materially shorter. Run a real-play sample or owner review before making it the default.
+6. **If flash-lite narration is rejected on style, test Helium MINIMAL as the compromise.** It was about 1.4s faster than Helium LOW by mean completion and passed the same probes, but still cost nearly as much and produced somewhat shorter prose.
+7. **Keep Helium for extraction.** Do not switch extraction to flash-lite unless a future regression run fixes its correction, rumor, memory-audience, and inventory failures. Helium MINIMAL can be evaluated further, but this run shows no meaningful median latency win over Helium LOW.
+8. **Measure a prose-before-tick or smaller-tick narration format.** Hidden tick output costs about 0.7-1.0s of perceived latency in pipeline runs. This may be a cheap perceived-latency win, but only if quality does not regress when the model no longer plans before writing.
+9. **Consider composer UX separately from model latency.** The player can read streamed prose while extraction runs, but the composer remains disabled until the whole operation ends. Allowing typing while disabling send, or queueing the next action optimistically, would reduce perceived lockout without weakening ledger authority.
+10. **Do not chase Neon/Carbon for routine turns.** They are slower and much more expensive without a measured continuity advantage in these probes.

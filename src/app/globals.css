@@ -262,6 +262,39 @@ body {
   color: #d7c9b6;
 }
 
+.turn-progress-track {
+  height: 0.25rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #332c25;
+}
+
+.turn-progress-indicator {
+  width: 42%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #9a743f, #e7bd78, #9a743f);
+  animation: turn-progress-slide 1.45s ease-in-out infinite;
+}
+
+@keyframes turn-progress-slide {
+  0% {
+    transform: translateX(-105%);
+  }
+
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn-progress-indicator {
+    width: 100%;
+    opacity: 0.5;
+    animation: none;
+  }
+}
+
 .subtle-button, .disclosure {
   color: #bcb0a1;
   font-size: 0.78rem;

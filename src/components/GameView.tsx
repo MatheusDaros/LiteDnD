@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, BookOpen, ChevronDown, Download, FastForward, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, Rewind, Settings, Volume2, X , Dices } from "lucide-react";
+import { ArrowUp, BookOpen, Check, ChevronDown, Download, FastForward, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, Rewind, Settings, Volume2, X , Dices } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
 import { mergeRefreshedCampaigns } from "@/lib/campaignRefresh";
@@ -20,6 +20,7 @@ import { ownedAudioIds } from "@/lib/sessionAudio";
 import { updateDriveSyncState } from "@/lib/driveSyncState";
 import { driveSyncBusyStore } from "@/lib/driveSyncBusy";
 import { createSharedStore } from "@/lib/sharedStore";
+import { advanceTurnProgress, createTurnProgress, formatProgressDuration, TURN_PROGRESS_COPY, type TurnProgressPhase, type TurnProgressState } from "@/lib/turnProgress";
 import { readPortraitUpload } from "./CharacterPortrait";
 import { DictationButton } from "./DictationButton";
 import { DriveBackupPanel } from "./DriveBackupPanel";
@@ -370,10 +371,63 @@ function VisualPromptDialog({ prompt, onClose }: { prompt: string; onClose: () =
 
 // Async campaign writes can outlive a route instance; their state must survive client-side remounts too.
 type SharedOperation = "turn" | "chapter" | "import" | "setup" | null;
-type SharedStream = { id: string; previousTurn: number; input: string; prose: string } | null;
+type SharedStream = { id: string; previousTurn: number; input: string; prose: string; progress: TurnProgressState } | null;
 
 const operationStore = createSharedStore<SharedOperation>(() => null);
 const streamStore = createSharedStore<SharedStream>(() => null);
+
+function beginTurnStream(session: GameSession, input: string, initialPhase: TurnProgressPhase = "reading") {
+  streamStore.write({
+    id: session.id,
+    previousTurn: session.turnCount,
+    input,
+    prose: "",
+    progress: createTurnProgress(initialPhase),
+  });
+}
+
+function advanceStreamPhase(phase: TurnProgressPhase) {
+  const current = streamStore.read();
+  if (!current) return;
+  streamStore.write({ ...current, progress: advanceTurnProgress(current.progress, phase) });
+}
+
+function TurnProgressCard({ progress }: { progress: TurnProgressState }) {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 500);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const copy = TURN_PROGRESS_COPY[progress.phase];
+  return <section className="max-w-2xl rounded-xl border border-amber-900/35 bg-zinc-950/70 px-4 py-3 shadow-lg shadow-black/10" aria-label="Turn generation progress">
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p role="status" aria-live="polite" className="flex items-center gap-2 text-sm font-medium text-amber-100">
+          <LoaderCircle className="motion-safe:animate-spin" size={15} aria-hidden="true" />
+          <span className="[overflow-wrap:anywhere]">{copy.label}</span>
+        </p>
+        <p className="mt-1 text-xs leading-relaxed text-stone-500">{copy.hint}</p>
+      </div>
+      <span aria-hidden="true" className="shrink-0 rounded-full border border-stone-800 bg-stone-900/80 px-2 py-0.5 text-xs tabular-nums text-stone-400">
+        {formatProgressDuration(now - progress.startedAt)}
+      </span>
+    </div>
+    <div className="turn-progress-track mt-3" aria-hidden="true"><div className="turn-progress-indicator" /></div>
+    <ol className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-stone-500" aria-label="Generation steps">
+      {progress.completedPhases.map((entry, index) => <li key={`${entry.phase}-${index}`} className="flex items-center gap-1">
+        <Check size={11} aria-hidden="true" className="text-emerald-400/80" />
+        <span>{TURN_PROGRESS_COPY[entry.phase].shortLabel} · {formatProgressDuration(entry.durationMs)}</span>
+      </li>)}
+      <li className="flex items-center gap-1.5 text-amber-200/90">
+        <span className="size-1.5 rounded-full bg-amber-300 motion-safe:animate-pulse" aria-hidden="true" />
+        <span>{copy.shortLabel} · {formatProgressDuration(now - progress.phaseStartedAt)}</span>
+      </li>
+    </ol>
+  </section>;
+}
+
 const sharedOperationState = {
   paintClaims: { current: new Set<string>() },
   portraitClaims: { current: new Set<string>() },
@@ -435,7 +489,8 @@ export default function GameView() {
   ).some(({ dialogue }) => dialogue);
   const gmMode = Boolean(session && gmModeId === session.id);
   const illustrated = session?.activeMessages.some(({ sceneImageId }) => Boolean(sceneImageId));
-  const activeStream = stream?.id === session?.id && stream?.previousTurn === session?.turnCount ? stream : null;
+  const activeStream = stream?.id === session?.id ? stream : null;
+  const streamDraftVisible = Boolean(activeStream && activeStream.previousTurn === session?.turnCount);
   const activeMusicStatus = session && musicStatus?.sessionId === session.id ? musicStatus : null;
 
   useEffect(() => {
@@ -445,7 +500,7 @@ export default function GameView() {
   useEffect(() => {
     const element = thread.current;
     if (element && atBottom.current) element.scrollTop = element.scrollHeight;
-  }, [activeStream?.prose, activeStream?.input, session?.activeMessages, session?.id]);
+  }, [activeStream?.prose, activeStream?.input, activeStream?.progress.phase, session?.activeMessages, session?.id]);
 
   useEffect(() => {
     if (download !== "saved") return;
@@ -941,13 +996,13 @@ export default function GameView() {
     setInput("");
     if (!localRequest) {
       atBottom.current = true;
-      streamStore.write({ id: target.id, previousTurn: target.turnCount, input: action, prose: "" });
+      beginTurnStream(target, action, opening ? "planning" : target.difficulty === "sandbox" ? "remembering" : "reading");
     }
     try {
       let dice;
       if (!opening && !localRequest && !target.pendingDiceCheck) {
         const preparation = await prepareDiceForTurn({
-          session: target, input: action, apiKey: settings.apiKey, models: settings.models, update: update(target.id),
+          session: target, input: action, apiKey: settings.apiKey, models: settings.models, update: update(target.id), onProgress: advanceStreamPhase,
         });
         if (preparation.kind === "pending") {
           setInput("");
@@ -961,6 +1016,7 @@ export default function GameView() {
           read: () => read(target.id), update: update(target.id),
           dice,
           onPipelineWarning: handlePipelineWarning,
+          onProgress: advanceStreamPhase,
           onProse: (prose) => {
             const current = streamStore.read();
             if (current) streamStore.write({ ...current, prose });
@@ -978,6 +1034,7 @@ export default function GameView() {
           autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
           read: () => read(target.id), update: update(target.id),
           dice,
+          onProgress: advanceStreamPhase,
           onProse: (prose) => {
             const current = streamStore.read();
             if (current) streamStore.write({ ...current, prose });
@@ -1017,13 +1074,14 @@ export default function GameView() {
     try {
       const committed = commitDiceRoll(target, update(target.id));
       if (!committed) throw new Error("The dice check could not be committed.");
-      streamStore.write({ id: target.id, previousTurn: target.turnCount, input: committed.plan.playerInput, prose: "" });
+      beginTurnStream(target, committed.plan.playerInput, "remembering");
       if (target.activeDialogue) {
         const outcome = await runDialogueExchange({
           session: read(target.id) ?? target, input: committed.plan.playerInput, apiKey: settings.apiKey, models: settings.models,
           read: () => read(target.id), update: update(target.id),
           dice: committed,
           onPipelineWarning: handlePipelineWarning,
+          onProgress: advanceStreamPhase,
           onProse: (prose) => {
             const current = streamStore.read();
             if (current) streamStore.write({ ...current, prose });
@@ -1042,6 +1100,7 @@ export default function GameView() {
           autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
           read: () => read(target.id), update: update(target.id),
           dice: committed,
+          onProgress: advanceStreamPhase,
           onProse: (prose) => {
             const current = streamStore.read();
             if (current) streamStore.write({ ...current, prose });
@@ -1346,9 +1405,11 @@ export default function GameView() {
             {session.activeDialogue && session.pendingDiceCheck && <DiceCheckDialog session={session} streaming={Boolean(activeStream?.prose)} ui={settings.ui}
               busy={operation === "turn"} compact onConfirm={() => void confirmDice()} onCancel={cancelDice} />}
             {(activeStream || operation === "turn") && <>
-              {activeStream?.input && <div className="player-line max-w-2xl"><p className="eyebrow">You</p><p className="mt-2 whitespace-pre-wrap break-words">{activeStream.input}</p></div>}
-              {activeStream?.prose && <div className="max-w-2xl"><Prose text={activeStream.prose} {...characterLinks} /></div>}
-              <p className="subtle-button" role="status"><LoaderCircle className="motion-safe:animate-spin" size={14} /> Writing…</p>
+              {streamDraftVisible && activeStream?.input && <div className="player-line max-w-2xl"><p className="eyebrow">You</p><p className="mt-2 whitespace-pre-wrap break-words">{activeStream.input}</p></div>}
+              {streamDraftVisible && activeStream?.prose && <div className="max-w-2xl"><Prose text={activeStream.prose} {...characterLinks} /></div>}
+              {activeStream
+                ? <TurnProgressCard progress={activeStream.progress} />
+                : <p className="subtle-button" role="status"><LoaderCircle className="motion-safe:animate-spin" size={14} /> Updating…</p>}
             </>}
             {!activeStream && operation !== "turn" && session.turnCount === 0 && <button type="button" className="button button-primary" disabled={blocked} onClick={() => void send("", true)}>Begin Story</button>}
             {!activeStream && !session.activeMessages.length && session.turnCount > 0 && <p className="text-stone-400">The previous chapter is safe in your journal. What do you do next?</p>}
@@ -1481,7 +1542,7 @@ export default function GameView() {
           if (!updated) throw new Error("Campaign no longer exists.");
         }} />}
       {session && renamingCampaign && <RenameCampaignDialog title={session.title} onSave={renameCampaign} onClose={() => setRenamingCampaign(false)} />}
-      {session?.pendingDiceCheck && !session.activeDialogue && <DiceCheckDialog session={session} streaming={Boolean(activeStream?.prose)} ui={settings.ui}
+      {session?.pendingDiceCheck && !session.activeDialogue && <DiceCheckDialog session={session} streaming={Boolean(activeStream)} ui={settings.ui}
         busy={operation === "turn"} onConfirm={() => void confirmDice()} onCancel={cancelDice} />}
       {gmMode && latestGm && editTurnId === latestGm.id && <EditTurnDialog key={latestGm.id} message={latestGm}
         onClose={() => setEditTurnId(null)} onSave={(draft) => saveTurnEdit(latestGm, draft)} />}

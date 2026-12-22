@@ -537,9 +537,13 @@ export async function regenerateTurn({
   }
   const finalLedger = ledgerUpdate?.ledger ?? memoryBefore.ledger;
   const inventoryDelta = diffInventory(memoryBefore.ledger.inventory, finalLedger.inventory);
-  // the replacement message copied the old inventory delta with the rest of the fields —
-  // recompute it from the regenerated extraction so details never report the discarded outcome
+  // the replacement message copied the old inventory delta and rejection details with the rest
+  // of the fields — recompute both from the regenerated extraction so details never report the
+  // discarded outcome (and stale rejections drop when the regenerated extraction is clean)
   message.inventoryDelta = inventoryDelta.length ? inventoryDelta : undefined;
+  message.memoryRejections = ledgerUpdate?.rejected.length
+    ? ledgerUpdate.rejected.map((rejection) => `${rejection.section}[${rejection.index}]: ${rejection.reason}`)
+    : undefined;
 
   const next = update((current) => {
     const currentIndex = current.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);

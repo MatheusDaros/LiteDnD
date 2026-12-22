@@ -193,6 +193,31 @@ describe("browser storage", () => {
     expect(await loadSceneImage(snapshotReference)).toBe("data:image/png;base64,AA==");
   });
 
+  it("round-trips inventory deltas and rejects malformed ones in imported saves", async () => {
+    const campaign: GameSession = {
+      ...session,
+      activeMessages: [{
+        id: "turn", role: "gm", turnNumber: 1, rawText: "Rain.", prose: "Rain.", createdAt: session.createdAt,
+        inventoryDelta: [
+          { kind: "added", name: "key", quantity: 1, holder: { type: "player" } },
+          { kind: "moved", name: "rope", holder: { type: "character", characterId: "char-maren" } },
+          { kind: "quantity", name: "arrows", before: 20, after: 12 },
+          { kind: "removed", name: "lantern", quantity: 1 },
+        ],
+      }],
+    };
+    await saveSessions([campaign]);
+    const json = await exportSessionBundle(campaign);
+    const restored = await importSessionBundle(json);
+    expect(restored.activeMessages[0].inventoryDelta).toHaveLength(4);
+    const malformed = JSON.parse(json);
+    malformed.session.activeMessages[0].inventoryDelta = [{ kind: "moved", name: "rope" }];
+    await expect(importSessionBundle(JSON.stringify(malformed))).rejects.toThrow("Invalid LiteDnD save");
+    const nullHolder = JSON.parse(json);
+    nullHolder.session.activeMessages[0].inventoryDelta = [{ kind: "added", name: "key", quantity: 1, holder: null }];
+    await expect(importSessionBundle(JSON.stringify(nullHolder))).rejects.toThrow("Invalid LiteDnD save");
+  });
+
   it("rejects a malformed editable turn memory snapshot in an imported save", async () => {
     const bundle = JSON.parse(await exportSessionBundle(session));
     bundle.session.activeMessages = [{

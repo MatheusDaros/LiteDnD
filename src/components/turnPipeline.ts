@@ -529,6 +529,10 @@ export async function regenerateTurn({
     onFactsError();
   }
   const finalLedger = ledgerUpdate?.ledger ?? memoryBefore.ledger;
+  const inventoryDelta = diffInventory(memoryBefore.ledger.inventory, finalLedger.inventory);
+  // the replacement message copied the old inventory delta with the rest of the fields —
+  // recompute it from the regenerated extraction so details never report the discarded outcome
+  message.inventoryDelta = inventoryDelta.length ? inventoryDelta : undefined;
 
   const next = update((current) => {
     const currentIndex = current.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);

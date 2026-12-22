@@ -407,6 +407,7 @@ export function buildGmChatPrompt(session: GameSession, question: string, option
     gameContext(session, question),
     "## Active game tweaks\n" + JSON.stringify(session.narrationTweaks),
     "## Recent out-of-character chat\n" + JSON.stringify(session.gmChat.slice(-24).map(({ role, text }) => ({ role, text }))),
+    ...(options.narrator ? [`Reply as ${options.narrator.name} — in the voice described above, not a neutral assistant voice.`] : []),
     "## Current out-of-character question\n" + JSON.stringify(question),
   ].join("\n\n");
 }

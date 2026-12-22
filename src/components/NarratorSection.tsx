@@ -211,7 +211,7 @@ export function NarratorSection({ apiKey, imageModel, onGenerationCost }: {
               <NarratorPortrait key={`${persona.id}-${portraitVersion}`} persona={persona} size="size-10" />
               <span className="grid min-w-0 gap-0.5 pr-4">
                 <span className="truncate text-sm font-semibold text-stone-100">{persona.name}</span>
-                <span className="line-clamp-2 text-[11px] leading-snug text-stone-400">{persona.tagline}</span>
+                <span className="line-clamp-3 text-[11px] leading-snug text-stone-400">{persona.tagline}</span>
                 <AxesSummary axes={persona.axes} />
                 {!persona.builtin && <span className="mt-0.5 text-[10px] uppercase tracking-wide text-amber-200/70">Custom — double-click to edit</span>}
               </span>

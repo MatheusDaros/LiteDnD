@@ -20,6 +20,10 @@ LiteDnD is pre-release. Expect sharp edges while the product is consolidated.
 - The rules are compact tabletop-inspired mechanics, not a D&D 5e simulation. LiteDnD should never inherit LLM_DND's provider maze, rules sprawl, or configuration burden.
 - Complexity belongs inside the story engine. The player experience stays conversational.
 
+### The maze test
+
+LiteDnD exists because LLM_DND showed where the other path leads: judgment after judgment encoded in deterministic machinery, a semantic maze that can never be finished because meaning is infinite. The founding bet of this game is that the model is the rules engine. The maze does not only mean rules machinery — **semantics encoded as data plumbing is the same maze in a lighter costume**. Who perceived what, what an act means, whether a gesture still carries weight: these are judgment, and the GM judges them by reading. Deterministic structure is justified only where it is canonical fact (what you carry, what you paid, what the dice committed) or where it serves the GM rather than replacing it (a retrieval index, a committed outcome to dramatize). Before adding any structure, ask which it is. Memory accretes failure-by-failure; every mechanism must periodically answer whether it would survive a fresh build from the three feelings the player actually has: the world remembers, choices matter, the game is fair.
+
 ### World truth over agreeable improvisation
 
 - The campaign ledger is canonical memory: characters, locations, inventory, journal entries, witnesses, rumors, corrections, and knowledge provenance.

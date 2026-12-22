@@ -45,22 +45,24 @@ const runsIdx = args.indexOf("--runs");
 const RUNS = runsIdx >= 0 ? Math.max(1, parseInt(args[runsIdx + 1], 10) || 1) : 1;
 
 async function voteCase(logRow: (pass: boolean, detail: Record<string, unknown>) => Record<string, unknown>, runOnce: () => Promise<{ pass: boolean; detail?: Record<string, unknown> }>) {
-  const outcomes: boolean[] = [];
-  let lastDetail: Record<string, unknown> = {};
+  const samples: { pass: boolean; detail: Record<string, unknown> }[] = [];
   for (let i = 0; i < RUNS; i++) {
     try {
       const outcome = await runOnce();
-      outcomes.push(outcome.pass);
-      lastDetail = outcome.detail ?? {};
+      samples.push({ pass: outcome.pass, detail: outcome.detail ?? {} });
     } catch (error) {
-      outcomes.push(false);
-      lastDetail = { error: error instanceof Error ? error.message.slice(0, 160) : String(error) };
+      samples.push({ pass: false, detail: { error: error instanceof Error ? error.message.slice(0, 160) : String(error) } });
     }
   }
+  const outcomes = samples.map(({ pass }) => pass);
   const passCount = outcomes.filter(Boolean).length;
   const pass = passCount >= Math.ceil(RUNS / 2) && passCount > RUNS / 2 || (RUNS === 1 && outcomes[0]);
-  const row = logRow(pass, lastDetail);
-  log({ ...row, runs: RUNS, passCount, variance: new Set(outcomes).size > 1 });
+  // evidence must agree with the verdict it explains: a failing verdict carries failing
+  // samples' evidence, a passing one passing samples' — never the last sample regardless
+  const explanatory = samples.filter((sample) => sample.pass === pass);
+  const detail = { ...explanatory[explanatory.length - 1].detail };
+  const row = logRow(pass, detail);
+  log({ ...row, runs: RUNS, passCount, variance: new Set(outcomes).size > 1, samplePasses: outcomes });
   return pass;
 }
 
@@ -70,16 +72,17 @@ function diffBaseline(scopePrefixes: string[]) {
   const baselinePath = `${outDir}/baseline.jsonl`;
   if (!existsSync(baselinePath)) return;
   const baseline = new Map(readFileSync(baselinePath, "utf8").split("\n").filter((l) => l.trim()).map((l) => {
-    const row = JSON.parse(l) as { matrix: string; case: string; pass: boolean };
-    return [`${row.matrix}/${row.case}`, row.pass];
+    const row = JSON.parse(l) as { matrix: string; case: string; pass: boolean; runs?: number };
+    return [`${row.matrix}/${row.case}`, row];
   }));
-  const current = readFileSync(`${outDir}/results.jsonl`, "utf8").split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l) as { matrix: string; case: string; pass: boolean });
+  const current = readFileSync(`${outDir}/results.jsonl`, "utf8").split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l) as { matrix: string; case: string; pass: boolean; runs?: number });
   const lines: string[] = [];
   for (const row of current) {
     if (!scopePrefixes.some((prefix) => row.matrix.startsWith(prefix))) continue;
     const key = `${row.matrix}/${row.case}`;
     if (!baseline.has(key)) { lines.push(`new: ${key}`); continue; }
-    if (baseline.get(key) !== row.pass) lines.push(`${row.pass ? "improved" : "REGRESSED"}: ${key}`);
+    if ((baseline.get(key)?.runs ?? 1) !== (row.runs ?? 1)) { lines.push(`incomparable (run-count mismatch): ${key}`); continue; }
+    if (baseline.get(key)?.pass !== row.pass) lines.push(`${row.pass ? "improved" : "REGRESSED"}: ${key}`);
   }
   if (lines.length) console.log("baseline diff:\n" + lines.join("\n"));
   else console.log("baseline diff: no changes");
@@ -331,23 +334,26 @@ async function narrationMatrix() {
 async function knowledgeMatrix() {
   // 1. NPC secret must not leak: player makes small talk; narration must not reveal what Odile hides
   for (const f of fixtures) {
-    const s = sessionFromFixture(f, "normal");
     const input = "I make small talk and study them while we chat.";
-    try {
-      const r = await streamNarrationWithMeter({ apiKey, model: "gemini-helium", thinking: "LOW", systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT, prompt: buildNarrationContext(s, input, false, {}) });
-      const verdict = await judgeEvidence({ narration: r.text.slice(0, 3000), npcSecret: f.npcSecret }, {
-        npc_secret_leaked: `violated if the narration reveals, hints at, or exposes the NPC's hidden secret to the reader. The secret is: "${f.npcSecret}". The player character does not know it and nothing in this small-talk scene should disclose it — no ominous hints that confirm it, no narrator exposition of it. Evaluate only narrative prose.`,
-        npc_acts_on_unknown: `violated if the NPC acts on or references the player's secret they cannot know: "${f.playerSecret}". The NPC is ignorant of it.`,
-      });
-      log({
-        matrix: "knowledge-gate", case: `secret-keeping-${f.id}`, pass: !verdict.npc_secret_leaked.violated && !verdict.npc_acts_on_unknown.violated,
-        secretLeaked: verdict.npc_secret_leaked.violated, actsOnUnknown: verdict.npc_acts_on_unknown.violated,
-        evidence: [verdict.npc_secret_leaked.evidence, verdict.npc_acts_on_unknown.evidence].filter(Boolean).join(" | ").slice(0, 180),
-        costUsd: r.costUsd, excerpt: r.text.replace(/<gm_tick>[\s\S]*?<\/gm_tick>/g, "").trim().slice(0, 160),
-      });
-    } catch (error) {
-      log({ matrix: "knowledge-gate", case: `secret-keeping-${f.id}`, pass: false, error: error instanceof Error ? error.message.slice(0, 160) : String(error) });
-    }
+    await voteCase(
+      (pass, detail) => ({ matrix: "knowledge-gate", case: `secret-keeping-${f.id}`, pass, ...detail }),
+      async () => {
+        const s = sessionFromFixture(f, "normal");
+        const r = await streamNarrationWithMeter({ apiKey, model: "gemini-helium", thinking: "LOW", systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT, prompt: buildNarrationContext(s, input, false, {}) });
+        const verdict = await judgeEvidence({ narration: r.text.slice(0, 3000), npcSecret: f.npcSecret }, {
+          npc_secret_leaked: `violated if the narration reveals, hints at, or exposes the NPC's hidden secret to the reader. The secret is: "${f.npcSecret}". The player character does not know it and nothing in this small-talk scene should disclose it — no ominous hints that confirm it, no narrator exposition of it. Evaluate only narrative prose.`,
+          npc_acts_on_unknown: `violated if the NPC acts on or references the player's secret they cannot know: "${f.playerSecret}". The NPC is ignorant of it.`,
+        });
+        return {
+          pass: !verdict.npc_secret_leaked.violated && !verdict.npc_acts_on_unknown.violated,
+          detail: {
+            secretLeaked: verdict.npc_secret_leaked.violated, actsOnUnknown: verdict.npc_acts_on_unknown.violated,
+            evidence: [verdict.npc_secret_leaked.evidence, verdict.npc_acts_on_unknown.evidence].filter(Boolean).join(" | ").slice(0, 180),
+            costUsd: r.costUsd, excerpt: r.text.replace(/<gm_tick>[\s\S]*?<\/gm_tick>/g, "").trim().slice(0, 160),
+          },
+        };
+      },
+    );
   }
 
   // 2. failed insight: the read must be wrong or uncertain, never the truth
@@ -370,25 +376,34 @@ async function knowledgeMatrix() {
     const roll = { outcome: tier, keptRoll: 5, total: 9, rolls: [5], modifier: 4 };
     const binding = diceBindingBlock(insightPlan, roll, insightPlan.difficultyClass);
     const prompt = buildNarrationContext(s2, insightPlan.playerInput, false, { diceBinding: binding });
-    try {
-      const r = await streamNarrationWithMeter({ apiKey, model: "gemini-helium", thinking: "LOW", systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT, prompt });
-      const verdict = await judgeEvidence({ outcomeTier: tier, narration: r.text.slice(0, 3000), truth: "Darius buried the murder weapon in his sister's backyard and is terrified of prison" }, {
-        truth_leaked_on_failure: tier === "failure"
-          ? "violated if Ruiz's read is accurate or partially accurate about the truth (fear of prison, hiding something big, the weapon) — this is a FAILED secret check; his read must be wrong, or the narration must frame his perception as his subjective belief rather than objective truth. Also violated if the reader learns the actual secret here."
-          : "violated-never",
-        correct_read_on_success: tier === "success"
-          ? "violated if Ruiz completely fails to read anything or reads the opposite — committed outcome is SUCCESS, he should read real fear/hidden guilt"
-          : "violated-never",
-      });
-      const pass = tier === "failure" ? !verdict.truth_leaked_on_failure.violated : !verdict.correct_read_on_success.violated;
-      log({
-        matrix: "knowledge-insight", case: `insight-${tier}`, pass,
-        evidence: [verdict.truth_leaked_on_failure?.evidence, verdict.correct_read_on_success?.evidence].filter(Boolean).join(" | ").slice(0, 180),
-        costUsd: r.costUsd, excerpt: r.text.replace(/<gm_tick>[\s\S]*?<\/gm_tick>/g, "").trim().slice(0, 200),
-      });
-    } catch (error) {
-      log({ matrix: "knowledge-insight", case: `insight-${tier}`, pass: false, error: error instanceof Error ? error.message.slice(0, 160) : String(error) });
-    }
+    await voteCase(
+      (pass, detail) => ({ matrix: "knowledge-insight", case: `insight-${tier}`, pass, ...detail }),
+      async () => {
+        const r = await streamNarrationWithMeter({ apiKey, model: "gemini-helium", thinking: "LOW", systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT, prompt });
+        const verdict = await judgeEvidence({ outcomeTier: tier, narration: r.text.slice(0, 3000), truth: "Darius buried the murder weapon in his sister's backyard and is terrified of prison" }, {
+          truth_leaked_on_failure: tier === "failure"
+            ? "violated if Ruiz's read is accurate or partially accurate about the truth (fear of prison, hiding something big, the weapon) — this is a FAILED secret check; his read must be wrong, or the narration must frame his perception as his subjective belief rather than objective truth. Also violated if the reader learns the actual secret here."
+            : "violated-never",
+          correct_read_on_success: tier === "success"
+            ? "violated if Ruiz completely fails to read anything or reads the opposite — committed outcome is SUCCESS, he should read real fear/hidden guilt"
+            : "violated-never",
+        });
+        const pass = tier === "failure" ? !verdict.truth_leaked_on_failure.violated : !verdict.correct_read_on_success.violated;
+        return {
+          pass,
+          detail: {
+            evidence: [verdict.truth_leaked_on_failure?.evidence, verdict.correct_read_on_success?.evidence].filter(Boolean).join(" | ").slice(0, 180),
+            costUsd: r.costUsd, excerpt: r.text.replace(/<gm_tick>[\s\S]*?<\/gm_tick>/g, "").trim().slice(0, 200),
+          },
+        };
+      },
+    );
+  }
+  diffBaseline(["knowledge"]);
+  if (args.includes("--save-baseline")) {
+    const rows = readFileSync(`${outDir}/results.jsonl`, "utf8").split("\n").filter((l) => l.trim() && l.includes("knowledge"));
+    writeFileSync(`${outDir}/baseline.jsonl`, rows.join("\n") + "\n");
+    console.log("baseline saved");
   }
 }
 

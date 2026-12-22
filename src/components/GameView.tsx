@@ -734,11 +734,11 @@ export default function GameView() {
     // rebake the edited input, update the stored player message, then regenerate the turn —
     // regeneration reads the baked text from the message, so the whole pipeline stays consistent
     const pc = target.characterFacts.find((character) => character.isPlayer);
-    const gmBefore = target.activeMessages.filter((message) => message.role === "gm" && message.turnNumber < playerMessage.turnNumber).at(-1)?.prose;
+    const gmBefore = target.activeMessages.filter((message) => message.role === "gm" && message.turnNumber < playerMessage.turnNumber).at(-1);
     const baked = await bakePlayerAction({
       apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking,
-      input: newTypedInput, characterName: pc?.name ?? "the player character", sceneExcerpt: gmBefore?.slice(-600),
-      suggestedActions: latestGm.vectors,
+      input: newTypedInput, characterName: pc?.name ?? "the player character", sceneExcerpt: gmBefore?.prose.slice(-600),
+      suggestedActions: gmBefore?.vectors,
       onGenerationCost: generationCostReporter(target.id, target.turnCount),
     }).catch(() => newTypedInput);
     const updated = update(target.id)((current) => ({
@@ -1126,7 +1126,7 @@ export default function GameView() {
         apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking,
         input: action, characterName: pc?.name ?? "the player character",
         sceneExcerpt: lastGmProse?.slice(-600),
-        suggestedActions: target.activeMessages.findLast((message) => message.role === "gm")?.vectors,
+        suggestedActions: target.activeMessages.findLast((message) => message.role === "gm" && !message.closingBeat && !message.dialogue)?.vectors,
         onGenerationCost: generationCostReporter(target.id, target.turnCount + 1),
       }).catch(() => action);
     }

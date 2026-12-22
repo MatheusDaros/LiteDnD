@@ -802,14 +802,18 @@ export async function reviseWorldBrief(request: ModelRequest & {
     required: [...worldBriefJsonSchema.required, "reply"],
     properties: { ...worldBriefJsonSchema.properties, reply: stringSchema },
   }, "LOW");
-  let brief: WorldBrief;
-  try {
-    brief = coerceWorldBrief(result);
-  } catch {
-    throw new Error("That change would leave the world without its essential canon. Try a smaller change, or start over.");
-  }
   const reply = object(result) && typeof (result as { reply?: unknown }).reply === "string" ? (result as { reply: string }).reply.trim() : "";
-  return { brief, reply: reply || "The brief is updated." };
+  try {
+    const brief = coerceWorldBrief(result);
+    return { brief, reply: reply || "The brief is updated." };
+  } catch {
+    // the revision gutted the world's spine — treat it as a no-op the player can rephrase from,
+    // keeping their brief intact rather than surfacing a dead-end error
+    return {
+      brief: request.brief,
+      reply: reply || "That change would erase the world's essential canon, so I kept everything as it was. Try a smaller edit, or start over.",
+    };
+  }
 }
 
 export type SetupPromptKind = "world" | "character";

@@ -726,6 +726,11 @@ export default function GameView() {
   async function saveInputEdit(playerMessage: ChatMessage, newTypedInput: string) {
     if (!session || !settings.apiKey || !latestGm) return;
     const target = session;
+    // regeneration is the second half of this operation — if it is deterministically blocked,
+    // refuse before persisting anything, or the transcript keeps an input the narration never ran
+    if (target.pendingCompression) throw new Error("Resolve the pending chapter compression before editing input.");
+    if (!latestGm.memoryBefore) throw new Error("This turn predates memory snapshots — editing its input cannot be regenerated faithfully.");
+    if (latestGm.diceCheck && !(latestGm.diceCheck.plan && latestGm.diceCheck.roll)) throw new Error("This turn's dice outcome predates regeneration support.");
     // rebake the edited input, update the stored player message, then regenerate the turn —
     // regeneration reads the baked text from the message, so the whole pipeline stays consistent
     const pc = target.characterFacts.find((character) => character.isPlayer);
@@ -753,7 +758,9 @@ export default function GameView() {
       setShowSettings(true);
       return;
     }
-    const target = session;
+    // fresh read, not the render-time snapshot: preceding writes (edited player input, a portrait
+    // that finished saving) must be visible to the rollback or regeneration narrates the past
+    const target = read(session.id) ?? session;
     operationStore.write("turn");
     setNotice("");
     setPipelineWarnings({});

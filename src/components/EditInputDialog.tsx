@@ -24,9 +24,11 @@ export function EditInputDialog({ message, onSave, onClose }: {
         event.preventDefault();
         setError("");
         setSaving(true);
-        void Promise.resolve().then(() => onSave(draft)).catch(() => {
+        void Promise.resolve().then(() => onSave(draft)).catch((cause) => {
           setSaving(false);
-          setError("Could not save this input and regenerate the turn. Check your API key and that this is still the latest turn.");
+          setError(cause instanceof Error && cause.message && !cause.message.startsWith("Could not")
+            ? cause.message
+            : "Could not save this input and regenerate the turn. Check your API key and that this is still the latest turn.");
         });
       }}>
         <div className="flex items-start justify-between gap-3">

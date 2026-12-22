@@ -1395,7 +1395,7 @@ function imageReference(dataUrl: string): ImageContent {
 // the single visual identity of the game: enforced here at the chokepoint every generated
 // image passes through, so style can never drift per-prompt — anime/cel-shaded drift was
 // observed in play when the anchor was left to per-scene invention
-export const IMAGE_STYLE_CONTRACT = "Rendered in one consistent style: painterly digital illustration in the tradition of classic tabletop RPG book art — realistic proportions, muted rich color palette, visible brushwork texture, soft volumetric lighting. Never anime, manga, cel-shaded, cartoon, or comic-book styled.";
+export const IMAGE_STYLE_CONTRACT = "Rendered in one consistent style: cinematic semi-realistic digital painting — realistic proportions, detailed photographic attention to skin, fabric, and materials with a polished painted finish, film-quality volumetric lighting, rich natural color. Never anime, manga, cel-shaded, cartoon, comic-book, or flat-illustration styled.";
 
 export async function generateSceneImage(request: ModelRequest & { primaryPrompt: string; referenceImages: readonly string[] }): Promise<string> {
   const { apiKey, model, primaryPrompt, referenceImages } = request;

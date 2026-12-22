@@ -1079,7 +1079,7 @@ export async function paintScene({
   const styleImages = recent.filter((image) => image !== null);
   const referenceImages = [...portraits.map(({ image }) => image), ...styleImages];
   const labels = portraits.map(({ name, visualAnchor }, index) =>
-    `Reference image ${index + 1}: appearance of ${name}${visualAnchor?.trim() ? ` — ${visualAnchor.trim()}` : ""}. Match their face, species, build, wardrobe, and relative scale when depicted; do not add them if they are not in the scene or copy the portrait's staging.`,
+    `Reference image ${index + 1}: appearance of ${name}${visualAnchor?.trim() ? ` — ${visualAnchor.trim()}` : ""}. Match their face, species, build, wardrobe, and relative scale when depicted — and match the portrait's artistic medium, rendering technique, and lighting treatment exactly, so the scene looks painted by the same hand. Do not add them if they are not in the scene or copy the portrait's staging.`,
   );
   if (styleImages.length) {
     const first = portraits.length + 1;

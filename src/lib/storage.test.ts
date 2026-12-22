@@ -455,6 +455,18 @@ describe("browser storage", () => {
     expect(() => loadUiConfig()).toThrow("Invalid saved interface configuration");
   });
 
+  it("round-trips the image style contract, drops blank text, and rejects invalid values", () => {
+    const styled = { ...DEFAULT_UI_CONFIG, imageStyleContract: "Ink-wash woodcut prints, heavy black linework." };
+    saveUiConfig(styled);
+    expect(loadUiConfig()).toEqual(styled);
+    saveUiConfig({ ...DEFAULT_UI_CONFIG, imageStyleContract: "   " });
+    expect(loadUiConfig()).toEqual(DEFAULT_UI_CONFIG);
+    items.set("litednd:ui", '{"storyFontScale":100,"imageStyleContract":42}');
+    expect(() => loadUiConfig()).toThrow("Invalid saved interface configuration");
+    items.set("litednd:ui", '{"storyFontScale":100,"imageStyleContract":"' + "x".repeat(4001) + '"}');
+    expect(() => loadUiConfig()).toThrow("Invalid saved interface configuration");
+  });
+
   it("distinguishes corrupt or inaccessible storage from an empty session list", async () => {
     items.set("litednd:sessions", "[");
     await expect(loadSessions()).rejects.toThrow();

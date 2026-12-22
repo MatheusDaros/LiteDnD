@@ -190,13 +190,7 @@
           }
         ]
       },
-      "rejected": [
-        {
-          "section": "characters",
-          "index": 1,
-          "reason": "Contradictory overlap or endpoint presence state."
-        }
-      ],
+      "rejected": [],
       "extractedAt": "2026-12-21T00:43:57.240Z",
       "inventoryAfter": [
         {
@@ -553,13 +547,7 @@
           }
         ]
       },
-      "rejected": [
-        {
-          "section": "characters",
-          "index": 1,
-          "reason": "Contradictory overlap or endpoint presence state."
-        }
-      ],
+      "rejected": [],
       "extractedAt": "2026-12-21T00:44:24.502Z",
       "inventoryAfter": [
         {

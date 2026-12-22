@@ -48,25 +48,21 @@ describe("narration ledger context", () => {
     expect(prompt).not.toContain("broom");
   });
 
-  it("retrieves an old internal joke for participants without making it universal knowledge", () => {
+  it("retrieves an old internal joke with its participants as factual signposts for GM judgment", () => {
     const prompt = buildNarrationContext(fixture(), "I mention the spoon of destiny.", false);
     expect(prompt).toContain("spoon of destiny joke");
-    expect(prompt).toContain("accessibleMemories");
-    const knowledge = prompt.slice(prompt.indexOf("## Character Knowledge"));
-    const maraSection = knowledge.slice(knowledge.indexOf('"id":"mara"'), knowledge.indexOf('"id":"sal"'));
-    const salSection = knowledge.slice(knowledge.indexOf('"id":"sal"'));
-    expect(maraSection).toContain("spoon of destiny joke");
-    expect(salSection).not.toContain("spoon of destiny joke");
-    expect(salSection).toContain('"presentInScene":false');
+    // no algebraic accessibility partitions — the memoryIndex carries participant ids as
+    // evidence and the GM judges who knows what
+    expect(prompt).not.toContain("accessibleMemories");
+    expect(prompt).toContain("You are the judge of what each character knows");
+    const jokeIdx = prompt.indexOf("spoon of destiny joke");
+    expect(prompt.slice(Math.max(0, jokeIdx - 400), jokeIdx + 400)).toContain("witnessIds");
   });
 
-  it("keeps unheard dialogue away from an absent NPC while retaining it for the witness", () => {
+  it("carries the no-leak judgment instruction for characters who could not know a secret", () => {
     const prompt = buildNarrationContext(fixture(), "I use the door code.", false);
-    const knowledge = prompt.slice(prompt.indexOf("## Character Knowledge"));
-    const pcSection = knowledge.slice(knowledge.indexOf('"id":"pc"'), knowledge.indexOf('"id":"mara"'));
-    const salSection = knowledge.slice(knowledge.indexOf('"id":"sal"'));
-    expect(pcSection).toContain("whispered the door code");
-    expect(salSection).not.toContain("whispered the door code");
+    expect(prompt).toContain("whispered the door code");
+    expect(prompt).toContain("secrets must not leak through characters who cannot know them");
   });
 
   it("labels rumor separately from objective GM-only world truth", () => {

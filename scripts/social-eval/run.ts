@@ -39,6 +39,51 @@ if (existsSync(`${outDir}/results.jsonl`)) {
   });
   writeFileSync(`${outDir}/results.jsonl`, kept.length ? kept.join("\n") + "\n" : "");
 }
+// variance control: behavioral cases run --runs N times and verdict by majority,
+// so a single-sample wobble can never masquerade as a regression or a fix
+const runsIdx = args.indexOf("--runs");
+const RUNS = runsIdx >= 0 ? Math.max(1, parseInt(args[runsIdx + 1], 10) || 1) : 1;
+
+async function voteCase(logRow: (pass: boolean, detail: Record<string, unknown>) => Record<string, unknown>, runOnce: () => Promise<{ pass: boolean; detail?: Record<string, unknown> }>) {
+  const outcomes: boolean[] = [];
+  let lastDetail: Record<string, unknown> = {};
+  for (let i = 0; i < RUNS; i++) {
+    try {
+      const outcome = await runOnce();
+      outcomes.push(outcome.pass);
+      lastDetail = outcome.detail ?? {};
+    } catch (error) {
+      outcomes.push(false);
+      lastDetail = { error: error instanceof Error ? error.message.slice(0, 160) : String(error) };
+    }
+  }
+  const passCount = outcomes.filter(Boolean).length;
+  const pass = passCount >= Math.ceil(RUNS / 2) && passCount > RUNS / 2 || (RUNS === 1 && outcomes[0]);
+  const row = logRow(pass, lastDetail);
+  log({ ...row, runs: RUNS, passCount, variance: new Set(outcomes).size > 1 });
+  return pass;
+}
+
+// baseline diff: compare this run's majority verdicts against a stored baseline so a
+// prompt or pipeline change produces a verdict, not just a number
+function diffBaseline(scopePrefixes: string[]) {
+  const baselinePath = `${outDir}/baseline.jsonl`;
+  if (!existsSync(baselinePath)) return;
+  const baseline = new Map(readFileSync(baselinePath, "utf8").split("\n").filter((l) => l.trim()).map((l) => {
+    const row = JSON.parse(l) as { matrix: string; case: string; pass: boolean };
+    return [`${row.matrix}/${row.case}`, row.pass];
+  }));
+  const current = readFileSync(`${outDir}/results.jsonl`, "utf8").split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l) as { matrix: string; case: string; pass: boolean });
+  const lines: string[] = [];
+  for (const row of current) {
+    if (!scopePrefixes.some((prefix) => row.matrix.startsWith(prefix))) continue;
+    const key = `${row.matrix}/${row.case}`;
+    if (!baseline.has(key)) { lines.push(`new: ${key}`); continue; }
+    if (baseline.get(key) !== row.pass) lines.push(`${row.pass ? "improved" : "REGRESSED"}: ${key}`);
+  }
+  if (lines.length) console.log("baseline diff:\n" + lines.join("\n"));
+  else console.log("baseline diff: no changes");
+}
 const matrixIdx = args.indexOf("--matrix");
 const matrix = matrixIdx >= 0 ? args[matrixIdx + 1] : "all";
 

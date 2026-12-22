@@ -54,47 +54,7 @@ describe("ledger knowledge transitions", () => {
     expect(result.rejected).toEqual([]);
   });
 
-  it("does not let an absent character gain unsourced knowledge or shed ignorance", () => {
-    const result = apply({
-      characters: [{
-        id: "mara",
-        addKnownFacts: [{ text: "Mara heard the hidden-door password." }],
-        removeIgnorantOf: [{ text: "Rook is a smuggler." }],
-      }],
-      journal: [{
-        id: "j_rejected_password", kind: "dialogue", text: "Rook says the hidden-door password.", provenance: "observed",
-        actorIds: ["pc"], witnessIds: ["mara"], locationId: "loc_tavern", importance: 4,
-      }],
-    });
-    const mara = result.characterFacts.find(({ id }) => id === "mara");
-    expect(mara?.knownFacts).not.toContain("Mara heard the hidden-door password.");
-    expect(mara?.ignorantOf).toContain("Rook is a smuggler.");
-    expect(result.rejected.length).toBeGreaterThan(0);
-  });
 
-  it("allows sourced knowledge when the accepted memory is accessible to the learner", () => {
-    const result = apply({
-      playerLocationId: "loc_market",
-      characters: [{
-        id: "mara",
-        addKnownFacts: [{ text: "Mara heard the spoon joke.", sourceEntryId: "j_spoon" }],
-        removeIgnorantOf: [{ text: "Rook is a smuggler.", sourceEntryId: "j_smuggler_claim" }],
-      }],
-      journal: [
-        {
-          id: "j_spoon", kind: "joke", text: "Rook calls the spoon a very small ladle.", provenance: "observed",
-          actorIds: ["pc"], informedIds: ["mara"], locationId: "loc_market", importance: 3,
-        },
-        {
-          id: "j_smuggler_claim", kind: "secret", text: "Rook admits he is a smuggler.", provenance: "testimony",
-          actorIds: ["pc"], informedIds: ["mara"], locationId: "loc_market", importance: 4,
-        },
-      ],
-    });
-    const mara = result.characterFacts.find(({ id }) => id === "mara");
-    expect(mara?.knownFacts).toContain("Mara heard the spoon joke.");
-    expect(mara?.ignorantOf).not.toContain("Rook is a smuggler.");
-  });
 
   it("distinguishes explicit absence, presence, and unknown presence", () => {
     const absent = apply({ characters: [{ id: "mara", presence: "absent" }] }).characterFacts[1];
@@ -194,16 +154,6 @@ describe("inventory ownership transitions", () => {
 });
 
 describe("journal provenance and audience validation", () => {
-  it("rejects direct witnesses who are explicitly absent from the current scene", () => {
-    const result = apply({
-      journal: [{
-        id: "j_secret", kind: "secret", text: "Rook opened the hidden door.", provenance: "observed",
-        actorIds: ["pc"], witnessIds: ["mara"], locationId: "loc_tavern", importance: 4,
-      }],
-    });
-    expect(result.ledger.journal.some(({ id }) => id === "j_secret")).toBe(false);
-    expect(result.rejected).toEqual([expect.objectContaining({ section: "journal" })]);
-  });
 
   it("allows informed testimony at the speaker's location but keeps it distinct from world truth", () => {
     const result = apply({
@@ -220,169 +170,17 @@ describe("journal provenance and audience validation", () => {
     });
   });
 
-  it("rejects testimony informed by a character who was not close enough to hear it", () => {
-    const result = apply({
-      journal: [{
-        id: "j_distant_claim", kind: "dialogue", text: "Rook claims he opened the hidden door.", provenance: "testimony",
-        actorIds: ["pc"], informedIds: ["mara"], locationId: "loc_tavern", locationResolution: "exact", importance: 3,
-      }],
-    });
-    expect(result.ledger.journal.some(({ id }) => id === "j_distant_claim")).toBe(false);
-  });
 
-  it("uses explicit travel paths for intermediate stops and rejects events off the path", () => {
-    const accepted = apply({
-      locations: [{ id: "loc_dock", label: "Dock" }],
-      playerLocationId: "loc_dock",
-      characters: [{ id: "pc", pathLocationIds: ["loc_tavern", "loc_market", "loc_dock"] }],
-      journal: [{
-        id: "j_intermediate", kind: "event", text: "Rook sees the watch searching carts in the market while passing through.", provenance: "observed",
-        actorIds: [], witnessIds: ["pc"], locationId: "loc_market", importance: 3,
-      }],
-    });
-    expect(accepted.ledger.journal.some(({ id }) => id === "j_intermediate")).toBe(true);
 
-    const rejected = apply({
-      characters: [{ id: "pc", pathLocationIds: ["loc_tavern", "loc_tavern"] }],
-      journal: [{
-        id: "j_off_path", kind: "event", text: "Rook hears the crier in the market.", provenance: "observed",
-        actorIds: [], witnessIds: ["pc"], locationId: "loc_market", importance: 3,
-      }],
-    });
-    expect(rejected.ledger.journal.some(({ id }) => id === "j_off_path")).toBe(false);
-  });
 
-  it("keeps origin memories for departing witnesses but rejects secrets at a destination they never reached", () => {
-    const presentMara = maraAt("loc_tavern", true);
-    const origin = apply({
-      locations: [{ id: "loc_dock", label: "Dock" }],
-      playerLocationId: "loc_dock",
-      journal: [{
-        id: "j_origin_password", kind: "dialogue", text: "Rook whispers the password before leaving.", provenance: "observed",
-        actorIds: ["pc"], witnessIds: ["mara"], locationId: "loc_tavern", locationResolution: "exact", importance: 4,
-      }],
-    }, presentMara);
-    expect(origin.ledger.journal.some(({ id }) => id === "j_origin_password")).toBe(true);
 
-    const destination = apply({
-      locations: [{ id: "loc_dock", label: "Dock" }],
-      playerLocationId: "loc_dock",
-      journal: [{
-        id: "j_final_password", kind: "dialogue", text: "Rook whispers the password at the dock.", provenance: "observed",
-        actorIds: ["pc"], witnessIds: ["mara"], locationResolution: "final-scene", importance: 4,
-      }],
-    }, presentMara);
-    expect(destination.ledger.journal.some(({ id }) => id === "j_final_password")).toBe(false);
-  });
 
-  it("uses extraction overlap to distinguish brief participation from impossible perception", () => {
-    const briefMara = maraAt("loc_tavern", false);
-    const partial = apply({
-      characters: [{ id: "mara", playerSceneOverlap: "partial" }],
-      journal: [{
-        id: "j_exact_brief", kind: "dialogue", text: "Mara catches Rook's whisper in passing.", provenance: "observed",
-        actorIds: ["pc"], witnessIds: ["mara"], locationId: "loc_tavern", locationResolution: "exact", importance: 4,
-      }],
-    }, briefMara);
-    expect(partial.ledger.journal.some(({ id }) => id === "j_exact_brief")).toBe(true);
 
-    const none = apply({
-      characters: [{ id: "mara", playerSceneOverlap: "none" }],
-      journal: [{
-        id: "j_exact_private", kind: "dialogue", text: "Rook whispers the password.", provenance: "observed",
-        actorIds: ["pc"], witnessIds: ["mara"], locationId: "loc_tavern", locationResolution: "exact", importance: 4,
-      }],
-    }, briefMara);
-    expect(none.ledger.journal.some(({ id }) => id === "j_exact_private")).toBe(false);
-  });
 
-  it("does not reject actors merely because they could not perceive the scene", () => {
-    const blindfolded = maraAt("loc_tavern", false);
-    const result = apply({
-      characters: [{ id: "mara", playerSceneOverlap: "partial", finalSceneOverlap: "partial" }],
-      journal: [{
-        id: "j_blindfolded_action", kind: "event", text: "Blindfolded Mara knocks over the tavern lantern.", provenance: "observed",
-        actorIds: ["mara"], witnessIds: ["pc"], locationResolution: "final-scene", importance: 3,
-      }],
-    }, blindfolded);
-    const entry = result.ledger.journal.find(({ id }) => id === "j_blindfolded_action");
-    expect(entry).toBeTruthy();
-    expect(entry?.witnessIds).not.toContain("mara");
-    expect(entry?.informedIds).not.toContain("mara");
-  });
 
-  it("does not let a participant source knowledge from a memory they could not perceive", () => {
-    const result = apply({
-      characters: [{
-        id: "mara", playerSceneOverlap: "partial", finalSceneOverlap: "partial",
-        addKnownFacts: [{ text: "Mara knows why the lantern fell.", sourceEntryId: "j_blindfolded_source" }],
-      }],
-      journal: [{
-        id: "j_blindfolded_source", kind: "event", text: "Blindfolded Mara knocks over the lantern while Rook signals Sal.", provenance: "observed",
-        actorIds: ["mara"], witnessIds: ["pc"], locationResolution: "final-scene", importance: 3,
-      }],
-    }, maraAt("loc_tavern", false));
-    expect(result.ledger.journal.some(({ id }) => id === "j_blindfolded_source")).toBe(true);
-    expect(result.characterFacts.find(({ id }) => id === "mara")?.knownFacts).not.toContain("Mara knows why the lantern fell.");
-    expect(result.rejected.some(({ reason }) => reason.includes("not accessible"))).toBe(true);
-  });
-
-  it("fails closed on contradictory overlap and endpoint presence combinations", () => {
-    const cases = [
-      [{ id: "mara", playerSceneOverlap: "throughout" as const, sceneOverlaps: [{ locationId: "loc_tavern", overlap: "none" as const }] }],
-      [{ id: "mara", playerSceneOverlap: "none" as const, finalSceneOverlap: "partial" as const }],
-      [{ id: "mara", presence: "present" as const, finalSceneOverlap: "none" as const }],
-    ];
-    for (const charactersPatch of cases) {
-      const result = apply({ characters: charactersPatch });
-      expect(result.rejected.some(({ reason }) => reason.toLowerCase().includes("contradictory overlap"))).toBe(true);
-    }
-  });
-
-  it("rejects unsupported actors and witnesses in exact player-scene memories", () => {
-    const unknownMara = maraAt(undefined, undefined);
-    const actor = apply({
-      characters: [{ id: "mara", clearLocation: true, presence: "unknown" }],
-      journal: [{
-        id: "j_unsupported_exact_actor", kind: "event", text: "Mara knocks over a crate beside Rook in the tavern.", provenance: "observed",
-        actorIds: ["mara"], witnessIds: ["pc"], locationId: "loc_tavern", locationResolution: "exact", importance: 3,
-      }],
-    }, unknownMara);
-    expect(actor.ledger.journal.some((entry) => entry.id === "j_unsupported_exact_actor")).toBe(false);
-
-    const witness = apply({
-      characters: [{ id: "mara", clearLocation: true, presence: "unknown" }],
-      journal: [{
-        id: "j_unsupported_exact_witness", kind: "event", text: "Rook whispers the password in the tavern.", provenance: "observed",
-        actorIds: ["pc"], witnessIds: ["mara"], locationId: "loc_tavern", locationResolution: "exact", importance: 3,
-      }],
-    }, unknownMara);
-    expect(witness.ledger.journal.some((entry) => entry.id === "j_unsupported_exact_witness")).toBe(false);
-  });
-
-  it("accepts companion memories at intermediate stops when both paths include them", () => {
-    const companions = [
-      ...characters(),
-      { id: "venn", name: "Venn", knownFacts: [], ignorantOf: [], presentInScene: true, locationId: "loc_tavern" },
-    ];
-    const result = apply({
-      locations: [{ id: "loc_dock", label: "Dock" }],
-      playerLocationId: "loc_dock",
-      characters: [
-        { id: "pc", pathLocationIds: ["loc_tavern", "loc_market", "loc_dock"] },
-        { id: "venn", locationId: "loc_dock", presence: "present", pathLocationIds: ["loc_tavern", "loc_market", "loc_dock"] },
-      ],
-      journal: [{
-        id: "j_companion_stop", kind: "event", text: "Venn palms a token while passing through the market.", provenance: "observed",
-        actorIds: ["venn"], witnessIds: ["pc"], locationId: "loc_market", importance: 3,
-      }],
-    }, companions);
-    expect(result.ledger.journal.some(({ id }) => id === "j_companion_stop")).toBe(true);
-  });
 
   it("rejects colliding journal ids and ambiguous references instead of retargeting corrections", () => {
     const result = apply({
-      characters: [{ id: "pc", addKnownFacts: [{ text: "Rook learned the new password.", sourceEntryId: "j_key" }] }],
       journal: [
         {
           id: "j_key", kind: "secret", text: "Rook hears the new password.", provenance: "observed",
@@ -396,8 +194,7 @@ describe("journal provenance and audience validation", () => {
     });
     expect(result.ledger.journal.filter(({ text }) => text === "Rook hears the new password.")).toHaveLength(0);
     expect(result.ledger.journal.find(({ id }) => id === "j_key")?.status).toBe("active");
-    expect(result.characterFacts.find(({ id }) => id === "pc")?.knownFacts).not.toContain("Rook learned the new password.");
-    expect(result.rejected.length).toBeGreaterThanOrEqual(3);
+    expect(result.rejected.length).toBeGreaterThanOrEqual(2);
   });
 
   it("does not retract an existing memory through an ambiguous colliding id", () => {
@@ -482,7 +279,7 @@ describe("location and presence consistency", () => {
     const result = apply({
       locations: [{ id: "loc_dock", label: "Dock" }],
       playerLocationId: "loc_dock",
-      characters: [{ id: "pc", locationId: "loc_dock", pathLocationIds: ["loc_tavern", "loc_dock"] }],
+      characters: [{ id: "pc", locationId: "loc_dock" }],
     });
     expect(result.rejected).toEqual([]);
     expect(result.ledger.playerLocationId).toBe("loc_dock");
@@ -504,13 +301,13 @@ describe("location and presence consistency", () => {
 describe("parseCampaignLedgerPatch", () => {
   it("parses a compact delta while preserving required meaning", () => {
     expect(parseCampaignLedgerPatch({
-      characters: [{ id: "mara", addKnownFacts: [{ text: "Mara heard the joke.", sourceEntryId: "j1" }], playerSceneOverlap: "throughout", sceneOverlaps: [{ locationId: "loc_tavern", overlap: "partial" }], finalSceneOverlap: "throughout", presence: "present" }],
+      characters: [{ id: "mara", addKnownFacts: [{ text: "Mara heard the joke." }], presence: "present" }],
       locations: [{ id: "loc_tavern", label: "Tavern" }],
       playerLocationId: "loc_tavern",
       inventory: [{ op: "move", itemId: "item_key", to: { type: "character", characterId: "mara" } }],
       journal: [{ id: "j1", kind: "joke", text: "The spoon joke.", provenance: "observed", importance: 4, witnessIds: ["mara"], locationResolution: "final-scene" }],
     })).toMatchObject({
-      characters: [{ id: "mara", playerSceneOverlap: "throughout", sceneOverlaps: [{ locationId: "loc_tavern", overlap: "partial" }], finalSceneOverlap: "throughout", presence: "present" }],
+      characters: [{ id: "mara", presence: "present" }],
       inventory: [{ op: "move", to: { type: "character", characterId: "mara" } }],
       journal: [{ id: "j1", importance: 4 }],
     });
@@ -680,29 +477,7 @@ describe("inventory canonicalization and holder repair", () => {
 });
 
 describe("journal social impact validation", () => {
-  it("drops social impact targets who could not perceive or learn the event", () => {
-    const result = apply({ journal: [{
-      id: "j_hidden_gift", kind: "event", text: "Rook secretly slipped a gift into Mara's saddlebag across town",
-      provenance: "observed", importance: 2, locationResolution: "exact", locationId: "loc_tavern",
-      actorIds: ["pc"], witnessIds: ["pc"], informedIds: [],
-      socialImpact: { targets: [{ id: "mara", warmth: 1.5 }] },
-    }] });
-    // a target who could not perceive the event is sanitized out entirely — their
-    // disposition cannot shift over something they never learned. witness reactions are
-    // extraction's judgment: it targets moved witnesses explicitly with their own magnitudes
-    const entry = result.ledger.journal.find(({ id }) => id === "j_hidden_gift");
-    expect(entry?.socialImpact).toBeUndefined();
-  });
 
-  it("keeps social impact targets who experienced the event as actors", () => {
-    const result = apply({ journal: [{
-      id: "j_punch", kind: "event", text: "Rook punched Mara in the tavern",
-      provenance: "observed", importance: 2, locationResolution: "exact", locationId: "loc_tavern",
-      actorIds: ["pc", "mara"], witnessIds: ["pc", "mara"], informedIds: [],
-      socialImpact: { targets: [{ id: "mara", warmth: -1.5, respectFear: 1 }] },
-    }] }, maraAt("loc_tavern", true));
-    expect(result.ledger.journal.find(({ id }) => id === "j_punch")?.socialImpact?.targets).toEqual([{ id: "mara", warmth: -1.5, respectFear: 1 }]);
-  });
 
   it("repairs padded and first-name participant references instead of dropping the memory", () => {
     const result = apply({ journal: [{

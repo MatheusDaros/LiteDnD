@@ -346,7 +346,7 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
           setShowPrompt(false);
           imageMenuButton.current?.focus({ preventScroll: true });
         }} />}
-      {message.gmTick && <div className="mt-4"><TurnDetails tick={message.gmTick} session={session} message={message} /></div>}
+      <div className="mt-4"><TurnDetails tick={message.gmTick} session={session} message={message} /></div>
     </article>
   );
 }
@@ -1514,6 +1514,7 @@ export default function GameView() {
                         ? <span>A hidden evaluation was made</span>
                         : <span>{message.diceCheck.actionSummary} — {message.diceCheck.naturalRolls?.join(" / ")} → {message.diceCheck.total} vs DC {message.diceCheck.difficultyClass}: <span className="capitalize">{message.diceCheck.outcome?.replace(/([A-Z])/g, " $1").trim()}</span></span>}
                     </div>}
+                    <TurnDetails session={session} message={message} />
                   </div>
                 : <GmMessage key={message.id} message={message} session={session} painting={painting[message.id] === "pending"} locked={mutationLocked} {...characterLinks}
                   imageError={painting[message.id] === "failed" ? "Scene art unavailable. You can try painting again." : undefined}

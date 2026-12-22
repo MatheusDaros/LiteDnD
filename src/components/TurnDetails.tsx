@@ -17,8 +17,8 @@ function holderLabel(item: InventoryItem, names: Map<string, string>): string {
 
 // the per-turn record of what extraction actually committed — this pane is deliberately
 // spoiler-permissive: the player owns their browser state and asked to see the machinery
-export function TurnDetails({ tick, session, message }: { tick: string; session?: GameSession; message?: ChatMessage }) {
-  const { outcomes, knowledge, knowledgeNotes, clocks, cutOff, notes } = parseGmTick(tick);
+export function TurnDetails({ tick, session, message }: { tick?: string; session?: GameSession; message?: ChatMessage }) {
+  const { outcomes, knowledge, knowledgeNotes, clocks, cutOff, notes } = parseGmTick(tick ?? "");
 
   const enrichment = (() => {
     if (!session || !message || message.role !== "gm") return null;
@@ -56,6 +56,12 @@ export function TurnDetails({ tick, session, message }: { tick: string; session?
     joke: "border-emerald-400/30 bg-emerald-400/10 text-emerald-200",
     betrayal: "border-red-400/30 bg-red-400/10 text-red-200",
   };
+
+  const hasContent = Boolean(
+    enrichment?.dice || enrichment?.entries.length || enrichment?.impacts.length || enrichment?.inventoryLines.length
+    || outcomes.length || clocks.length || knowledge.length || knowledgeNotes.length || cutOff.length || notes.length
+  );
+  if (!hasContent) return null;
 
   return (
     <details className="disclosure" data-turn-details>

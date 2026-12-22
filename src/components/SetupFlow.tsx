@@ -224,11 +224,11 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
     }
   }
 
-  function paintBriefEntity(entity: WorldBriefEntity) {
+  function paintBriefEntity(entity: WorldBriefEntity, worldContext?: string) {
     if (!hasKey || briefPainted.current.has(entity.name)) return;
     briefPainted.current.add(entity.name);
     setBriefPortraitBusy((current) => ({ ...current, [entity.name]: true }));
-    void onPaintBriefEntity({ name: entity.name, summary: entity.summary, worldPrompt: fullWorldPrompt })
+    void onPaintBriefEntity({ name: entity.name, summary: entity.summary, worldPrompt: worldContext ?? fullWorldPrompt })
       .then((image) => setBriefPortraits((current) => ({ ...current, [entity.name]: image })))
       .catch(() => { briefPainted.current.delete(entity.name); })
       .finally(() => setBriefPortraitBusy((current) => ({ ...current, [entity.name]: false })));
@@ -279,7 +279,10 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
         for (const name of rewrittenNames) briefPainted.current.delete(name);
         setBriefPortraits((current) => Object.fromEntries(Object.entries(current).filter(([name]) => !rewrittenNames.has(name))));
       }
-      if (autoPaintBriefCast) for (const entity of result.brief.startingCharacters) paintBriefEntity(entity);
+      if (autoPaintBriefCast) {
+        const revisedWorldContext = [worldPrompt, renderWorldBrief(result.brief)].filter(Boolean).join("\n\n");
+        for (const entity of result.brief.startingCharacters) paintBriefEntity(entity, revisedWorldContext);
+      }
     } catch {
       setBriefIterationError("The change could not be applied. Check your key or model, then try again.");
     } finally {

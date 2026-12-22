@@ -17,10 +17,10 @@ function sameSettingsObject<T extends object>(left: T, right: T): boolean {
 }
 
 const thinkingOptions: readonly { value: ThinkingPreference; label: string }[] = [
-  { value: "auto", label: "Auto — recommended" },
-  { value: "low", label: "Low — fastest" },
+  { value: "auto", label: "Auto (recommended)" },
+  { value: "low", label: "Low (fastest)" },
   { value: "medium", label: "Medium" },
-  { value: "high", label: "High — most deliberate" },
+  { value: "high", label: "High (most deliberate)" },
 ];
 
 function ThinkingSelect({ label, value, onChange }: {
@@ -232,7 +232,7 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
       event.preventDefault();
       requestClose();
     }} aria-labelledby="settings-title"
-      className="modal w-[calc(100%-1.5rem)]! max-w-2xl overflow-visible!">
+      className="modal w-[calc(100%-1.5rem)]! max-w-2xl xl:max-w-4xl overflow-visible!">
       <div className="flex max-h-[calc(100dvh-1.75rem)] flex-col overflow-hidden rounded-xl">
         <header className="flex shrink-0 items-start gap-3 border-b border-stone-800 px-4 py-4 sm:gap-4 sm:px-6 sm:py-5">
           <div className="brand-mark shrink-0">
@@ -316,7 +316,7 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
                 onChange={(event) => setDraftUi((current) => ({ ...current, storyFontScale: Number(event.target.value) }))} />
               <span className="flex justify-between text-[11px] text-stone-500" aria-hidden="true"><span>Compact</span><span>Comfortable</span><span>Large</span></span>
             </label>
-            <p className="mt-2 text-[11px] leading-relaxed text-stone-500">Narration voice now follows your narrator — pick or edit voices in the Narrator section above.</p>
+            <p className="mt-2 text-[11px] leading-relaxed text-stone-500">Narration voice now follows your narrator. Pick or edit voices in the Narrator section above.</p>
           </section>
 
           <section aria-label="Automatic generation" className="border-t border-stone-800 pt-4">
@@ -337,7 +337,7 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
 
           <section aria-label="Image style" className="border-t border-stone-800 pt-4">
             <h3 className="font-serif text-xl leading-tight">Image style</h3>
-            <p className="mb-3 mt-1 text-xs leading-relaxed text-stone-400">The style contract prepended to every generated image — portraits and scenes alike. Edit it to make the game yours; keep it as one consistent look so scenes and portraits stay in the same hand.</p>
+            <p className="mb-3 mt-1 text-xs leading-relaxed text-stone-400">The style contract prepended to every generated image, portraits and scenes alike. Edit it to make the game yours; keep it as one consistent look so scenes and portraits stay in the same hand.</p>
             <textarea value={draftUi.imageStyleContract ?? IMAGE_STYLE_CONTRACT} rows={5} maxLength={4000} aria-label="Image style contract"
               className="field block w-full min-w-0 resize-y px-2.5! py-2! text-xs leading-relaxed"
               onChange={(event) => setDraftUi((current) => ({ ...current, imageStyleContract: event.target.value }))} />

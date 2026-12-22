@@ -10,12 +10,12 @@ import { useStoredImage } from "./useStoredImage";
 import { usePlayerProfile } from "./usePlayerProfile";
 
 const portraitSubjects: Record<string, string> = {
-  "narrator-chronicler": "A composed middle-aged storyteller in a travel-worn coat, quill behind one ear, calm knowing eyes, warm candlelit study tones",
-  "narrator-wit": "A sharp-featured young raconteur with a crooked grin and raised eyebrow, theatrical flair, bright tavern tones",
-  "narrator-poet": "A serene lyrical figure with flowing garments and distant eyes, soft luminous misty tones, painterly and dreamlike",
-  "narrator-blade": "A scarred terse pulp narrator in a high-collared coat, hard shadows, ink-black and steel tones, noir energy",
-  "narrator-hangman": "A gaunt grave figure in dark plain cloth, hollow watchful eyes, desaturated cold grey tones, solemn and heavy",
-  "narrator-confidant": "A warm gentle figure with soft eyes and an inviting half-smile, knitted shawl, golden hearthlight tones",
+  "narrator-chronicler": "a composed middle-aged man with warm thoughtful eyes and a slight knowing smile, salt-and-pepper hair, casual tweed jacket over a plain tee",
+  "narrator-wit": "a sharp-featured young woman with a crooked playful grin and one raised eyebrow, mischief in her eyes, casual denim shirt",
+  "narrator-poet": "a serene east-asian woman in her thirties with a distant gentle gaze and a soft wistful half-smile, loose natural linen shirt",
+  "narrator-blade": "a lean man in his forties with a small scar through one eyebrow and a direct unsmiling stare, quiet intensity, plain dark henley",
+  "narrator-hangman": "a gaunt older man with heavy solemn eyes and deep lines, quiet gravity in his expression, dark plain sweater",
+  "narrator-confidant": "a warm black woman in her fifties with kind crinkled eyes and a genuine inviting smile, soft knitted cardigan",
 };
 
 function NarratorPortrait({ persona, size = "size-12" }: { persona: NarratorPersona; size?: string }) {
@@ -84,11 +84,11 @@ function NarratorEditor({ draft, onChange, onSave, onCancel, onDelete, onGenerat
           <AxisSlider key={axis} axis={axis} value={draft.axes[axis]} onChange={(next) => onChange({ ...draft, axes: { ...draft.axes, [axis]: next } })} />
         ))}
       </div>
-      <label className="grid gap-1 text-xs text-stone-400">Narration style — how they tell the story
+      <label className="grid gap-1 text-xs text-stone-400">Narration style: how they tell the story
         <textarea className="field min-h-20 w-full px-2.5! py-2! text-sm" value={draft.styleNotes} rows={3}
           onChange={(event) => onChange({ ...draft, styleNotes: event.target.value })} aria-label="Narration style notes" />
       </label>
-      <label className="grid gap-1 text-xs text-stone-400">Chat personality — how they talk with you between turns
+      <label className="grid gap-1 text-xs text-stone-400">Chat personality: how they talk with you between turns
         <textarea className="field min-h-14 w-full px-2.5! py-2! text-sm" value={draft.chatNotes} rows={2}
           onChange={(event) => onChange({ ...draft, chatNotes: event.target.value })} aria-label="Chat personality notes" />
       </label>
@@ -205,10 +205,10 @@ export function NarratorSection({ apiKey, imageModel, onGenerationCost }: {
       <div>
         <h3 className="font-serif text-base text-stone-100">Your Narrator</h3>
         <p className="mt-0.5 text-xs leading-relaxed text-stone-500">
-          The storyteller you share every campaign with. They shape how the story is told — never what is true. Swap any time; they know you, not your other worlds.
+          The storyteller you share every campaign with. They shape how the story is told, never what is true. Swap any time; they know you, not your other worlds.
         </p>
       </div>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {narrators.map((persona) => {
           const active = persona.id === profile.activeNarratorId;
           return (
@@ -217,12 +217,12 @@ export function NarratorSection({ apiKey, imageModel, onGenerationCost }: {
               onDoubleClick={() => startEdit(persona)}
               className={`relative flex min-w-0 items-start gap-2.5 rounded-xl border px-2.5! py-2! text-left transition hover:border-[#796043] ${active ? "border-[#9a7748] bg-[#2d251b]" : "border-[#3e362e] bg-[#211d18]"}`}>
               {active && <span className="absolute right-2 top-2 grid size-4.5 place-items-center rounded-full bg-[#e7bd78] text-[#21180f]"><Check size={11} strokeWidth={2.5} aria-hidden="true" /></span>}
-              <NarratorPortrait key={`${persona.id}-${portraitVersion}`} persona={persona} size="size-10" />
+              <NarratorPortrait key={`${persona.id}-${portraitVersion}`} persona={persona} size="size-14" />
               <span className="grid min-w-0 gap-0.5 pr-4">
                 <span className="truncate text-sm font-semibold text-stone-100">{persona.name}</span>
                 <span className="line-clamp-3 text-[11px] leading-snug text-stone-400">{persona.tagline}</span>
                 <AxesSummary axes={persona.axes} />
-                {!persona.builtin && <span className="mt-0.5 text-[10px] uppercase tracking-wide text-amber-200/70">Custom — double-click to edit</span>}
+                {!persona.builtin && <span className="mt-0.5 text-[10px] uppercase tracking-wide text-amber-200/70">Custom. Double-click to edit</span>}
               </span>
               {canGeneratePortrait && <span role="button" tabIndex={0} aria-label={`Generate portrait for ${persona.name}`}
                 onClick={(event) => { event.stopPropagation(); void generatePortraitFor(persona); }}

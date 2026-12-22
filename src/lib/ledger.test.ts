@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyLedgerPatch, parseCampaignLedgerPatch } from "./ledger";
-import { createEmptyCampaignLedger, type CampaignLedger, type CharacterFacts } from "./types";
+import { applyLedgerPatch, diffInventory, parseCampaignLedgerPatch } from "./ledger";
+import { createEmptyCampaignLedger, type CampaignLedger, type CharacterFacts, type InventoryItem } from "./types";
 
 const now = "2026-12-19T14:00:00.000Z";
 
@@ -501,5 +501,37 @@ describe("journal social impact validation", () => {
       socialImpact: { targets: [{ id: "Mara", warmth: -1 }] },
     }] }, maraAt("loc_tavern", true));
     expect(result.ledger.journal.find(({ id }) => id === "j_impact_repair")?.socialImpact?.targets).toEqual([{ id: "mara", warmth: -1 }]);
+  });
+});
+
+describe("diffInventory", () => {
+  const item = (id: string, name: string, quantity: number, holder: InventoryItem["holder"]): InventoryItem => ({
+    id, name, quantity, holder, firstTurn: 1, updatedTurn: 1,
+  });
+  const player = { type: "player" } as const;
+  const maren = { type: "character", characterId: "char-maren" } as const;
+
+  it("captures additions, removals, quantity changes, and moves", () => {
+    const before = [
+      item("a", "rope", 1, player),
+      item("b", "arrows", 20, player),
+      item("c", "lantern", 1, player),
+    ];
+    const after = [
+      item("a", "rope", 1, maren),
+      item("b", "arrows", 12, maren),
+      item("d", "key", 1, player),
+    ];
+    const lines = diffInventory(before, after);
+    expect(lines).toContainEqual({ kind: "moved", name: "rope", holder: maren });
+    expect(lines).toContainEqual({ kind: "quantity", name: "arrows", before: 20, after: 12 });
+    expect(lines).toContainEqual({ kind: "moved", name: "arrows", holder: maren });
+    expect(lines).toContainEqual({ kind: "added", name: "key", quantity: 1, holder: player });
+    expect(lines).toContainEqual({ kind: "removed", name: "lantern", quantity: 1 });
+  });
+
+  it("reports nothing when inventory is unchanged", () => {
+    const inv = [item("a", "rope", 1, player)];
+    expect(diffInventory(inv, inv.map((entry) => ({ ...entry })))).toEqual([]);
   });
 });

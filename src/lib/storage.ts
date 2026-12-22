@@ -638,6 +638,23 @@ function withGmTools(session: GameSession): GameSession {
   };
 }
 
+const validInventoryDeltaHolder = (holder: unknown): boolean => {
+  if (!record(holder)) return false;
+  if (holder.type === "player") return true;
+  if (holder.type === "character" || holder.type === "location") {
+    return typeof (holder.type === "character" ? holder.characterId : holder.locationId) === "string";
+  }
+  return false;
+};
+
+const validInventoryDeltaLine = (line: unknown): boolean => {
+  if (!record(line) || !text(line.name)) return false;
+  if (line.kind === "added" || line.kind === "moved") return validInventoryDeltaHolder(line.holder) && (line.kind === "moved" || count(line.quantity));
+  if (line.kind === "removed") return count(line.quantity);
+  if (line.kind === "quantity") return count(line.before) && count(line.after);
+  return false;
+};
+
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 const text = (value: unknown): value is string => typeof value === "string";
 const count = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
@@ -772,7 +789,8 @@ export function validBundleSession(value: unknown): value is GameSession {
       [message.gmTick, message.sceneImageId, message.scenePrompt].every(optionalText) &&
       (message.vectors === undefined || strings(message.vectors)) &&
       (message.diceCheck === undefined || (record(message.diceCheck) && text(message.diceCheck.actionSummary) && ["public", "secret"].includes(String(message.diceCheck.visibility)))) &&
-      (message.memoryBefore === undefined || validTurnMemorySnapshot(message.memoryBefore))) &&
+      (message.memoryBefore === undefined || validTurnMemorySnapshot(message.memoryBefore)) &&
+      (message.inventoryDelta === undefined || (Array.isArray(message.inventoryDelta) && message.inventoryDelta.every(validInventoryDeltaLine)))) &&
     validFacts &&
     (ledger === undefined || validCampaignLedger(ledger, characterIds)) &&
     (gmChat === undefined || records(gmChat, (message) => text(message.id) && text(message.text) &&

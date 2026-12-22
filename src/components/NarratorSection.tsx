@@ -19,7 +19,8 @@ const portraitSubjects: Record<string, string> = {
 };
 
 function NarratorPortrait({ persona, size = "size-12" }: { persona: NarratorPersona; size?: string }) {
-  const url = useStoredImage(`narrator-portrait-${persona.id}`);
+  const custom = useStoredImage(`narrator-portrait-${persona.id}`);
+  const url = custom ?? (persona.builtin ? `/narrators/${persona.id}.webp` : null);
   if (url) return <img src={url} alt="" className={`${size} shrink-0 rounded-full border border-stone-700 object-cover`} />;
   return <span className={`${size} grid shrink-0 place-items-center rounded-full border border-stone-700 bg-stone-800 text-stone-400`}><UserRound size={18} aria-hidden="true" /></span>;
 }

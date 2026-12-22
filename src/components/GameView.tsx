@@ -738,6 +738,7 @@ export default function GameView() {
     const baked = await bakePlayerAction({
       apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking,
       input: newTypedInput, characterName: pc?.name ?? "the player character", sceneExcerpt: gmBefore?.slice(-600),
+      suggestedActions: latestGm.vectors,
       onGenerationCost: generationCostReporter(target.id, target.turnCount),
     }).catch(() => newTypedInput);
     const updated = update(target.id)((current) => ({
@@ -1125,6 +1126,7 @@ export default function GameView() {
         apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking,
         input: action, characterName: pc?.name ?? "the player character",
         sceneExcerpt: lastGmProse?.slice(-600),
+        suggestedActions: target.activeMessages.findLast((message) => message.role === "gm")?.vectors,
         onGenerationCost: generationCostReporter(target.id, target.turnCount + 1),
       }).catch(() => action);
     }

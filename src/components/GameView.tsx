@@ -12,7 +12,7 @@ import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, typ
 import type { GenerationCostReporter } from "@/lib/generationCosts";
 import { flushQueuedGenerationCosts, queuedGenerationCostSessionIds, sessionGenerationCostReporter } from "@/lib/generationCostQueue";
 import { ownedImageIds } from "@/lib/sessionImages";
-import { askGmChat, assessCharacterWorldFit, bakePlayerAction, deriveCharacterSheet, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, generateWorldDetails, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
+import { askGmChat, assessCharacterWorldFit, bakePlayerAction, deriveCharacterSheet, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, generateWorldBrief, reviseWorldBrief, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
 import type { CharacterSheetProposal, GameDifficulty } from "@/lib/dice";
 import { DiceCheckDialog } from "./DiceCheckDialog";
 import { ownedAudioIds } from "@/lib/sessionAudio";
@@ -1259,7 +1259,7 @@ export default function GameView() {
     setInput(playerInput);
   }
 
-  const presentNpcs = session?.characterFacts.filter((character) => !character.isPlayer && character.presentInScene !== false) ?? [];
+  const presentNpcs = session?.characterFacts.filter((character) => !character.isPlayer && character.presentInScene === true) ?? [];
 
   async function startDialogue() {
     const target = session;
@@ -1295,7 +1295,7 @@ export default function GameView() {
     }
   }
 
-  async function begin(worldPrompt: string, characterPrompt: string, playerProperties: CharacterSetupProperties, portrait: string | undefined, worldFitNote: string | undefined, setup: { difficulty: GameDifficulty; sheet?: CharacterSheetProposal }) {
+  async function begin(worldPrompt: string, characterPrompt: string, playerProperties: CharacterSetupProperties, portrait: string | undefined, worldFitNote: string | undefined, setup: { difficulty: GameDifficulty; sheet?: CharacterSheetProposal; worldCast?: { name: string; summary: string; portrait?: string }[] }) {
     if (!setupOpen.current || campaignMutationBusy() || campaignStore.read().unavailable) return;
     operationStore.write("setup");
     setNotice("");
@@ -1307,6 +1307,12 @@ export default function GameView() {
       || characterPrompt.match(/([A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+){0,2})(?=[ \t]*,[ \t]+(?:a|an|the)[ \t])/)?.[1]?.slice(0, 80)
       || "Player Character";
     const provisionalTitle = fallbackCampaignTitle(worldPrompt);
+    const cast = (setup.worldCast ?? []).slice(0, 6);
+    const worldCastEntries = cast.map((entry) => ({
+      id: crypto.randomUUID(), name: entry.name, isPlayer: false, role: entry.summary.slice(0, 120),
+      knownFacts: [], ignorantOf: [], visualAnchor: entry.summary,
+      ...(entry.portrait ? { referenceImageId: crypto.randomUUID() } : {}),
+    }));
     const next: GameSession = {
       id: crypto.randomUUID(), title: provisionalTitle, worldPrompt, characterPrompt, difficulty: setup.difficulty,
       playerProperties: Object.keys(playerProperties).length ? playerProperties : undefined,
@@ -1323,17 +1329,24 @@ export default function GameView() {
       characterFacts: [{
         id: "pc", name: playerName, isPlayer: true, role: "Player character",
         knownFacts: [], ignorantOf: [], visualAnchor: characterPrompt, referenceImageId,
-      }],
+      }, ...worldCastEntries],
       visualContinuityLedger: "", currentSceneLabel: "", pendingCompression: null,
       turnCount: 0, recentSceneImageIds: [],
       gmChat: [], narrationTweaks: [],
     };
-    let imageSaved = false;
+    const castPortraits: { id: string; dataUrl: string }[] = worldCastEntries
+      .filter((entry) => entry.referenceImageId)
+      .map((entry) => ({ id: entry.referenceImageId as string, dataUrl: cast.find((c) => c.name === entry.name)?.portrait as string }));
+    const savedImageIds: string[] = [];
     let campaignSaved = false;
     try {
       if (portrait && referenceImageId) {
         await saveSceneImage(referenceImageId, portrait);
-        imageSaved = true;
+        savedImageIds.push(referenceImageId);
+      }
+      for (const castImage of castPortraits) {
+        await saveSceneImage(castImage.id, castImage.dataUrl);
+        savedImageIds.push(castImage.id);
       }
       await saveSession(next);
       const current = campaignStore.read();
@@ -1344,8 +1357,8 @@ export default function GameView() {
       campaignSaved = true;
       selectSession(next.id);
     } catch {
-      if (imageSaved && !campaignSaved && referenceImageId) await deleteSceneImages([referenceImageId]).catch(() => {});
-      showError(portrait && !imageSaved
+      if (!campaignSaved && savedImageIds.length) await deleteSceneImages(savedImageIds).catch(() => {});
+      showError(portrait && !savedImageIds.includes(referenceImageId ?? "")
         ? "The portrait could not be saved. Try another image or remove it to begin without a portrait."
         : "The campaign could not be saved or opened. Check your browser storage.");
       return;
@@ -1522,9 +1535,17 @@ export default function GameView() {
             apiKey: settings.apiKey, model: settings.models.imageModel, portrait, instruction,
             subject: { world, visualAnchor, physicalProperties, role: "Player character" },
           })}
-          onGenerateWorldDetails={(worldPrompt) => generateWorldDetails({
+          onGenerateWorldBrief={(worldPrompt) => generateWorldBrief({
             apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking, worldPrompt,
           })}
+          onReviseWorldBrief={(input) => reviseWorldBrief({
+            apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking, ...input,
+          })}
+          onPaintBriefEntity={({ name, summary, worldPrompt }) => generateReferencePortrait({
+            apiKey: settings.apiKey, model: settings.models.imageModel,
+            subject: { world: worldPrompt, visualAnchor: summary, physicalProperties: {}, role: "a person of this world", name },
+          })}
+          autoPaintBriefCast={settings.ui.autoCharacterPortraits}
           onAssistant={(kind, input) => reviseSetupWithAssistant({
             apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking, kind, ...input,
           })}

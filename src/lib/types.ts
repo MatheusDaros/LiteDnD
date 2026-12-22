@@ -30,6 +30,21 @@ export const DEFAULT_MODEL_CONFIG: Readonly<ModelConfig> = {
   mechanicsThinking: "auto",
 };
 
+export interface WorldBriefEntity {
+  name: string;
+  summary: string;
+}
+
+export interface WorldBrief {
+  era: string;
+  history: string;
+  currency: string;
+  locations: WorldBriefEntity[];
+  startingCharacters: WorldBriefEntity[];
+  publicFigures: WorldBriefEntity[];
+  factions: WorldBriefEntity[];
+}
+
 export type DiceConfirmMode = "auto" | "wait" | "countdown";
 
 export interface UiConfig {

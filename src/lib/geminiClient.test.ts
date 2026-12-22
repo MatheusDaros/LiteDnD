@@ -10,7 +10,9 @@ import {
   generateCharacterSuggestions,
   generateMusicTheme,
   generateSceneImage,
-  generateWorldDetails,
+  generateWorldBrief,
+  reviseWorldBrief,
+  renderWorldBrief,
   scriptNarration,
   synthesizeSpeech,
   transcribeAudio,
@@ -627,21 +629,89 @@ describe("reviseReferencePortrait", () => {
   });
 });
 
-describe("generateWorldDetails", () => {
-  it("requires a world seed and returns the generated brief text", async () => {
-    await expect(generateWorldDetails({ apiKey, model: "m", worldPrompt: " " })).rejects.toThrow("Write the world setting first");
-    expect(sdk.generateContent).not.toHaveBeenCalled();
-    sdk.generateContent.mockResolvedValueOnce({ text: "Age or era\nThe third century of the veil\n\nCurrency\nBrass pennies" });
-    await expect(generateWorldDetails({ apiKey, model: "m", worldPrompt: "A harbor city" })).resolves.toContain("Currency");
-    const contents = sdk.generateContent.mock.lastCall?.[0];
-    expect(contents.config.systemInstruction).toContain("Age or era");
-    expect(contents.config.systemInstruction).toContain("Factions");
-    expect(JSON.parse(contents.contents)).toEqual({ world: "A harbor city" });
+describe("generateWorldBrief", () => {
+  const brief = {
+    era: "The third century of the veil",
+    history: "The harbor rose when the bells drowned.",
+    currency: "Brass pennies, clipped thin",
+    locations: [{ name: "The Drowned Belltower", summary: "A tower that rings only at low tide, home to a hermit." }],
+    startingCharacters: [{ name: "Master Carver Vane", summary: "Grizzled shipwright hunting incorruptible heartwood." }],
+    publicFigures: [{ name: "The Tide-Judge", summary: "Magistrate whose verdicts follow the water." }],
+    factions: [{ name: "The Hullwrights' Council", summary: "Shipwright guild monopolizing timber." }],
+  };
+
+  it("requires a world seed and parses a well-formed brief", async () => {
+    await expect(generateWorldBrief({ apiKey, model: "m", worldPrompt: " " })).rejects.toThrow("Write the world setting first");
+    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify(brief) });
+    const result = await generateWorldBrief({ apiKey, model: "m", worldPrompt: "A harbor city" });
+    expect(result.era).toBe("The third century of the veil");
+    expect(result.startingCharacters).toHaveLength(1);
+    expect(result.startingCharacters[0]).toEqual(brief.startingCharacters[0]);
   });
 
-  it("rejects an empty generation", async () => {
-    sdk.generateContent.mockResolvedValueOnce({ text: "  " });
-    await expect(generateWorldDetails({ apiKey, model: "m", worldPrompt: "A harbor city" })).rejects.toThrow("no world details");
+  it("drops malformed entities but keeps the valid ones", async () => {
+    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({
+      ...brief,
+      startingCharacters: [{ name: "Vane", summary: "Shipwright." }, { name: "  ", summary: "blank" }, "not an object", { name: "Ora" }],
+    }) });
+    const result = await generateWorldBrief({ apiKey, model: "m", worldPrompt: "A harbor city" });
+    expect(result.startingCharacters).toHaveLength(1);
+    expect(result.startingCharacters[0].name).toBe("Vane");
+  });
+
+  it("rejects a brief missing the scalar core", async () => {
+    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({ ...brief, era: "" }) });
+    await expect(generateWorldBrief({ apiKey, model: "m", worldPrompt: "A harbor city" })).rejects.toThrow("incomplete world brief");
+  });
+});
+
+describe("reviseWorldBrief", () => {
+  const brief = {
+    era: "Era", history: "History.", currency: "Pennies",
+    locations: [], startingCharacters: [{ name: "Vane", summary: "Shipwright." }], publicFigures: [], factions: [],
+  };
+
+  it("applies the instruction, returns the reply, and echoes the seed canonically", async () => {
+    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({ ...brief, era: "An era of steam", reply: "Steam seeps into the era." }) });
+    const result = await reviseWorldBrief({ apiKey, model: "m", brief, instruction: "Introduce steampunk machinery", worldPrompt: "A harbor city", previousInstructions: ["Add magic"] });
+    expect(result.brief.era).toBe("An era of steam");
+    expect(result.reply).toBe("Steam seeps into the era.");
+    const sent = sdk.generateContent.mock.lastCall?.[0];
+    const contents = JSON.parse(sent.contents.split("\n\n").pop() ?? "");
+    expect(contents.playerInstruction).toBe("Introduce steampunk machinery");
+    expect(contents.worldSeed).toBe("A harbor city");
+    expect(contents.previousInstructions).toEqual(["Add magic"]);
+    expect(sent.contents).toContain("treat it as canonical source material");
+  });
+
+  it("rejects a blank instruction before any model call", async () => {
+    await expect(reviseWorldBrief({ apiKey, model: "m", brief, instruction: " ", worldPrompt: "w" })).rejects.toThrow("Tell the assistant what to change");
+    expect(sdk.generateContent).not.toHaveBeenCalled();
+  });
+
+  it("falls back to a default reply when the model omits one", async () => {
+    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify(brief) });
+    const result = await reviseWorldBrief({ apiKey, model: "m", brief, instruction: "add magic", worldPrompt: "w" });
+    expect(result.reply).toBe("The brief is updated.");
+  });
+});
+
+describe("renderWorldBrief", () => {
+  it("compiles the brief to canonical text with every populated section", () => {
+    const text = renderWorldBrief({
+      era: "The Late Keel",
+      history: "The bells drowned first.",
+      currency: "Scantlings, lead tokens",
+      locations: [{ name: "Salt Quay", summary: "Where ships rot at anchor." }],
+      startingCharacters: [{ name: "Master Carver Vane", summary: "A shipwright hunting heartwood." }],
+      publicFigures: [],
+      factions: [{ name: "Hullwrights", summary: "Timber monopolists." }],
+    });
+    expect(text).toContain("Age or era\nThe Late Keel");
+    expect(text).toContain("Important starting characters\nMaster Carver Vane — A shipwright hunting heartwood.");
+    expect(text).toContain("Factions\nHullwrights — Timber monopolists.");
+    expect(text).toContain("Currency\nScantlings, lead tokens");
+    expect(text).not.toContain("Public figures\n");
   });
 });
 

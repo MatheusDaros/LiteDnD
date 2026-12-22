@@ -217,10 +217,11 @@ export async function rewriteEditedTurnMemory({
 }
 
 export async function runTurn({
-  session, input, opening, apiKey, models, read, update, onProse, onFactsError, onPipelineWarning, onProgress, onMessage, autoCharacterPortraits = true, dice,
+  session, input, typedInput, opening, apiKey, models, read, update, onProse, onFactsError, onPipelineWarning, onProgress, onMessage, autoCharacterPortraits = true, dice,
 }: Settings & {
   session: GameSession;
   input: string;
+  typedInput?: string;
   opening: boolean;
   read: () => GameSession | null;
   update: SessionUpdate;
@@ -294,6 +295,7 @@ export async function runTurn({
   if (diceTranscript) message.diceCheck = diceTranscript;
   const messages: ChatMessage[] = opening ? [] : [{
     id: crypto.randomUUID(), role: "player", turnNumber, rawText: input, prose: input, createdAt,
+    ...(typedInput && typedInput !== input ? { typedInput } : {}),
   }];
 
   const narrated = update((current) => {
@@ -614,10 +616,11 @@ export async function enterDialogue({
 }
 
 export async function runDialogueExchange({
-  session, input, apiKey, models, read, update, onProse, onPipelineWarning, onProgress, dice,
+  session, input, typedInput, apiKey, models, read, update, onProse, onPipelineWarning, onProgress, dice,
 }: Settings & SessionAccess & {
   session: GameSession;
   input: string;
+  typedInput?: string;
   onProse: (prose: string) => void;
   onPipelineWarning?: PipelineWarningHandler;
   onProgress?: TurnProgressHandler;
@@ -675,6 +678,7 @@ export async function runDialogueExchange({
   }
   const playerMessage: ChatMessage = {
     id: crypto.randomUUID(), role: "player", turnNumber, rawText: input, prose: voicedIntent || input, dialogue: true, createdAt: new Date().toISOString(),
+    ...(typedInput && typedInput !== input ? { typedInput } : {}),
   };
   const gmMessage: ChatMessage = {
     id: crypto.randomUUID(), role: "gm", turnNumber, rawText: raw, prose: text, dialogue: true, createdAt: new Date().toISOString(),
@@ -805,10 +809,11 @@ export type DicePreparation =
   | { kind: "resolved"; plan: DiceCheckPlan; roll: DiceRollResult };
 
 export async function prepareDiceForTurn({
-  session, input, apiKey, models, update, onProgress,
+  session, input, typedInput, apiKey, models, update, onProgress,
 }: Settings & {
   session: GameSession;
   input: string;
+  typedInput?: string;
   update: SessionUpdate;
   onProgress?: TurnProgressHandler;
 }): Promise<DicePreparation> {
@@ -828,23 +833,23 @@ export async function prepareDiceForTurn({
     const roll = rollDiceCheck(plan, playerMechanics(session));
     return { kind: "resolved", plan, roll };
   }
-  const pending: PendingDiceCheck = { plan, status: "awaiting-confirmation" };
+  const pending: PendingDiceCheck = { plan, status: "awaiting-confirmation", ...(typedInput && typedInput !== input ? { typedInput } : {}) };
   const saved = update((current) => current.pendingDiceCheck ? null : { ...current, pendingDiceCheck: pending });
   if (!saved) throw new Error("A dice check is already pending.");
   return { kind: "pending", pending };
 }
 
-export function commitDiceRoll(session: GameSession, update: SessionUpdate): { plan: DiceCheckPlan; roll: DiceRollResult } | null {
+export function commitDiceRoll(session: GameSession, update: SessionUpdate): { plan: DiceCheckPlan; roll: DiceRollResult; typedInput?: string } | null {
   const pending = session.pendingDiceCheck;
   if (!pending) return null;
-  if (pending.status === "awaiting-narration" && pending.roll) return { plan: pending.plan, roll: pending.roll };
+  if (pending.status === "awaiting-narration" && pending.roll) return { plan: pending.plan, roll: pending.roll, typedInput: pending.typedInput };
   const roll = rollDiceCheck(pending.plan, playerMechanics(session));
   const saved = update((current) => {
     if (current.pendingDiceCheck?.plan.id !== pending.plan.id || current.pendingDiceCheck.status !== "awaiting-confirmation") return null;
-    return { ...current, pendingDiceCheck: { plan: pending.plan, status: "awaiting-narration", roll } };
+    return { ...current, pendingDiceCheck: { ...pending, status: "awaiting-narration", roll } };
   });
   if (!saved) return null;
-  return { plan: pending.plan, roll };
+  return { plan: pending.plan, roll, typedInput: pending.typedInput };
 }
 
 export function cancelDiceCheck(update: SessionUpdate): void {

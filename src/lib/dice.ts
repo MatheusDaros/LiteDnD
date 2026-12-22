@@ -122,6 +122,8 @@ export interface PendingDiceCheck {
   plan: DiceCheckPlan;
   status: "awaiting-confirmation" | "awaiting-narration";
   roll?: DiceRollResult;
+  /** What the player originally typed, preserved across the confirmation pause so the stored turn keeps it. */
+  typedInput?: string;
 }
 
 export function emptyPlayerMechanics(): PlayerMechanics {

@@ -786,7 +786,7 @@ export function validBundleSession(value: unknown): value is GameSession {
       count(chapter.chapterNumber) && Array.isArray(chapter.turnRange) && chapter.turnRange.length === 2 && chapter.turnRange.every(count)) &&
     records(activeMessages, (message) => [message.id, message.rawText, message.prose, message.createdAt].every(text) &&
       count(message.turnNumber) && (message.role === "player" || message.role === "gm" || message.role === "system") &&
-      [message.gmTick, message.sceneImageId, message.scenePrompt].every(optionalText) &&
+      [message.gmTick, message.sceneImageId, message.scenePrompt, message.typedInput].every(optionalText) &&
       (message.vectors === undefined || strings(message.vectors)) &&
       (message.diceCheck === undefined || (record(message.diceCheck) && text(message.diceCheck.actionSummary) && ["public", "secret"].includes(String(message.diceCheck.visibility)))) &&
       (message.memoryBefore === undefined || validTurnMemorySnapshot(message.memoryBefore)) &&

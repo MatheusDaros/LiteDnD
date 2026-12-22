@@ -136,7 +136,7 @@ export function NarratorSection({ apiKey, imageModel, onGenerationCost }: {
   }
 
   function selectNarrator(id: string) {
-    persist({ ...profile, activeNarratorId: id });
+    persist({ ...profile, activeNarratorId: id, activeNarratorUpdatedAt: new Date().toISOString() });
   }
 
   function startCreate() {
@@ -154,19 +154,27 @@ export function NarratorSection({ apiKey, imageModel, onGenerationCost }: {
 
   function saveEditing() {
     if (!editing || !profile) return;
+    const stamped = { ...editing, updatedAt: new Date().toISOString() };
     const existing = profile.customNarrators.findIndex(({ id }) => id === editing.id);
     const customNarrators = existing >= 0
-      ? profile.customNarrators.map((narrator) => narrator.id === editing.id ? editing : narrator)
-      : [...profile.customNarrators, editing];
+      ? profile.customNarrators.map((narrator) => narrator.id === editing.id ? stamped : narrator)
+      : [...profile.customNarrators, stamped];
     persist({ ...profile, customNarrators });
     setEditing(null);
   }
 
   function deleteEditing() {
     if (!editing || !profile) return;
+    // tombstone the deletion: without it any sync partner still holding a copy would resurrect it
     const customNarrators = profile.customNarrators.filter(({ id }) => id !== editing.id);
-    const activeNarratorId = profile.activeNarratorId === editing.id ? "narrator-chronicler" : profile.activeNarratorId;
-    persist({ ...profile, customNarrators, activeNarratorId });
+    const switchingAway = profile.activeNarratorId === editing.id;
+    persist({
+      ...profile,
+      customNarrators,
+      activeNarratorId: switchingAway ? "narrator-chronicler" : profile.activeNarratorId,
+      ...(switchingAway ? { activeNarratorUpdatedAt: new Date().toISOString() } : {}),
+      deletedNarrators: { ...profile.deletedNarrators, [editing.id]: new Date().toISOString() },
+    });
     setEditing(null);
   }
 

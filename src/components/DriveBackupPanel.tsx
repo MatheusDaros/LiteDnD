@@ -4,7 +4,8 @@ import { Cloud, KeyRound, LoaderCircle, LogOut, RefreshCw, TriangleAlert } from 
 import { useState } from "react";
 import { advanceLocalApiKeyPastSynced, readLocalApiKeyForSync, resolveSyncedApiKey } from "@/lib/apiKeySync";
 import { synchronizeDrive } from "@/lib/driveSync";
-import { savePlayerProfile } from "@/lib/storage";
+import { loadPlayerProfile, savePlayerProfile } from "@/lib/storage";
+import { mergePlayerProfiles } from "@/lib/driveBackup";
 import { ensureDriveSyncState, loadDriveSyncState, saveDriveSyncState, type DriveSyncState } from "@/lib/driveSyncState";
 import type { GoogleDriveConnection } from "@/lib/googleDrive";
 import { authorizeGoogleDriveVercel, disconnectGoogleDriveVercel } from "@/lib/vercelDriveAuth";
@@ -47,7 +48,12 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
   async function runSync(state: DriveSyncState, auth: GoogleDriveConnection, prefix = "", retryLocalKeyChange = true) {
     const beforeKey = readLocalApiKeyForSync();
     const result = await synchronizeDrive(auth.accessToken, state, await readSessions(), { consent: state.apiKeySyncConsent, localKey: beforeKey });
-    if (result.playerProfile) savePlayerProfile(result.playerProfile);
+    // reconcile against the latest local profile: narrators saved while sync was in flight
+    // must survive — the merge is a union, so re-merging preserves both sides
+    if (result.playerProfile) {
+      const reconciled = mergePlayerProfiles(result.playerProfile, loadPlayerProfile());
+      if (reconciled) savePlayerProfile(reconciled);
+    }
     const apiKeySyncEnabled = result.backup.apiKeySyncConsent?.enabled === true;
     const next: DriveSyncState = {
       ...state,

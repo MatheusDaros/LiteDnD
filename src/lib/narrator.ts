@@ -28,6 +28,8 @@ export interface NarratorPersona {
   portraitId?: string;
   ttsVoice: string;
   createdAt: string;
+  /** advances only when this narrator's own definition changes — sync merges per-narrator */
+  updatedAt?: string;
 }
 
 export interface NarratorPlayerNote {
@@ -55,6 +57,12 @@ export interface PlayerProfile {
   version: 1;
   customNarrators: NarratorPersona[];
   activeNarratorId: string;
+  /** when the active selection last changed — independent of narrator edits, so a selection
+   *  on one device never erases narrator edits from another */
+  activeNarratorUpdatedAt?: string;
+  /** deletion tombstones: id -> deletion time. without them a deleted narrator would be
+   *  resurrected by any sync partner that still holds a copy */
+  deletedNarrators?: Record<string, string>;
   notesByNarrator: Record<string, NarratorPlayerNote[]>;
   recommendations: NarratorRecommendation[];
   updatedAt: string;
@@ -209,6 +217,8 @@ export function validPlayerProfile(value: unknown): value is PlayerProfile {
   return candidate.version === 1
     && Array.isArray(candidate.customNarrators) && candidate.customNarrators.every(validNarratorPersona)
     && typeof candidate.activeNarratorId === "string"
+    && (candidate.activeNarratorUpdatedAt === undefined || typeof candidate.activeNarratorUpdatedAt === "string")
+    && (candidate.deletedNarrators === undefined || (!!candidate.deletedNarrators && typeof candidate.deletedNarrators === "object" && Object.values(candidate.deletedNarrators as Record<string, unknown>).every((v) => typeof v === "string")))
     && !!candidate.notesByNarrator && typeof candidate.notesByNarrator === "object"
     && Array.isArray(candidate.recommendations);
 }

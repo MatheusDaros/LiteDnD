@@ -145,6 +145,8 @@ export async function createLocalBackup(
     && !playerProfile.customNarrators.length
     && !Object.keys(playerProfile.notesByNarrator).length
     && !playerProfile.recommendations.length
+    && !Object.keys(playerProfile.deletedNarrators ?? {}).length
+    && !playerProfile.activeNarratorUpdatedAt
     && playerProfile.activeNarratorId === "narrator-chronicler") {
     playerProfile = undefined;
   }
@@ -296,11 +298,26 @@ export function mergeDriveBackups(local: DriveBackup, remote: DriveBackup | null
 export function mergePlayerProfiles(first: PlayerProfile | undefined, second: PlayerProfile | undefined): PlayerProfile | undefined {
   if (!first) return second;
   if (!second) return first;
-  const newer = first.updatedAt >= second.updatedAt ? first : second;
-  const older = newer === first ? second : first;
-  const narratorMap = new Map<string, PlayerProfile["customNarrators"][number]>();
-  for (const narrator of older.customNarrators) narratorMap.set(narrator.id, narrator);
-  for (const narrator of newer.customNarrators) narratorMap.set(narrator.id, narrator);
+  // per-field independence: a selection is not a narrator edit, and a deletion is forever.
+  // timestamps scope each conflict to the exact field that changed — a newer selection never
+  // resurrects a stale narrator definition, and tombstones win over any copy of the deleted
+  const tombstones: Record<string, string> = {};
+  for (const source of [first.deletedNarrators ?? {}, second.deletedNarrators ?? {}]) {
+    for (const [id, deletedAt] of Object.entries(source)) {
+      if (!tombstones[id] || deletedAt > tombstones[id]) tombstones[id] = deletedAt;
+    }
+  }
+  const narratorVersions = new Map<string, PlayerProfile["customNarrators"][number]>();
+  for (const narrator of [...second.customNarrators, ...first.customNarrators]) {
+    const existing = narratorVersions.get(narrator.id);
+    const stamp = narrator.updatedAt || narrator.createdAt;
+    const existingStamp = existing ? (existing.updatedAt || existing.createdAt) : "";
+    if (!existing || stamp >= existingStamp) narratorVersions.set(narrator.id, narrator);
+  }
+  const customNarrators = [...narratorVersions.values()].filter((narrator) => {
+    const deletedAt = tombstones[narrator.id];
+    return !deletedAt || deletedAt < (narrator.updatedAt || narrator.createdAt);
+  });
   const narratorIds = new Set([...Object.keys(first.notesByNarrator), ...Object.keys(second.notesByNarrator)]);
   const notesByNarrator: PlayerProfile["notesByNarrator"] = {};
   for (const id of narratorIds) {
@@ -314,13 +331,20 @@ export function mergePlayerProfiles(first: PlayerProfile | undefined, second: Pl
     const existing = recommendations.get(entry.id);
     if (!existing || existing.status === "pending") recommendations.set(entry.id, entry);
   }
+  const firstSelectionStamp = first.activeNarratorUpdatedAt ?? "";
+  const secondSelectionStamp = second.activeNarratorUpdatedAt ?? "";
+  const selectionWinner = firstSelectionStamp >= secondSelectionStamp ? first : second;
+  const knownIds = new Set([...customNarrators.map(({ id }) => id), "narrator-chronicler", "narrator-wit", "narrator-poet", "narrator-blade", "narrator-hangman", "narrator-confidant"]);
+  const activeNarratorId = knownIds.has(selectionWinner.activeNarratorId) ? selectionWinner.activeNarratorId : "narrator-chronicler";
   return {
     version: 1,
-    customNarrators: [...narratorMap.values()],
-    activeNarratorId: newer.activeNarratorId,
+    customNarrators,
+    activeNarratorId,
+    activeNarratorUpdatedAt: selectionWinner.activeNarratorUpdatedAt,
+    ...(Object.keys(tombstones).length ? { deletedNarrators: tombstones } : {}),
     notesByNarrator,
     recommendations: [...recommendations.values()],
-    updatedAt: newer.updatedAt >= older.updatedAt ? newer.updatedAt : older.updatedAt,
+    updatedAt: first.updatedAt >= second.updatedAt ? first.updatedAt : second.updatedAt,
   };
 }
 

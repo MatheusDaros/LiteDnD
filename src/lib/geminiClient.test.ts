@@ -10,6 +10,7 @@ import {
   generateCharacterSuggestions,
   generateMusicTheme,
   generateSceneImage,
+  generateWorldDetails,
   scriptNarration,
   synthesizeSpeech,
   transcribeAudio,
@@ -623,6 +624,24 @@ describe("reviseReferencePortrait", () => {
   it("rejects a blank change before any image call", async () => {
     await expect(reviseReferencePortrait({ ...request, instruction: " " })).rejects.toThrow("Describe the portrait change");
     expect(sdk.interact).not.toHaveBeenCalled();
+  });
+});
+
+describe("generateWorldDetails", () => {
+  it("requires a world seed and returns the generated brief text", async () => {
+    await expect(generateWorldDetails({ apiKey, model: "m", worldPrompt: " " })).rejects.toThrow("Write the world setting first");
+    expect(sdk.generateContent).not.toHaveBeenCalled();
+    sdk.generateContent.mockResolvedValueOnce({ text: "Age or era\nThe third century of the veil\n\nCurrency\nBrass pennies" });
+    await expect(generateWorldDetails({ apiKey, model: "m", worldPrompt: "A harbor city" })).resolves.toContain("Currency");
+    const contents = sdk.generateContent.mock.lastCall?.[0];
+    expect(contents.config.systemInstruction).toContain("Age or era");
+    expect(contents.config.systemInstruction).toContain("Factions");
+    expect(JSON.parse(contents.contents)).toEqual({ world: "A harbor city" });
+  });
+
+  it("rejects an empty generation", async () => {
+    sdk.generateContent.mockResolvedValueOnce({ text: "  " });
+    await expect(generateWorldDetails({ apiKey, model: "m", worldPrompt: "A harbor city" })).rejects.toThrow("no world details");
   });
 });
 

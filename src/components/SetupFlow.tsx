@@ -46,7 +46,7 @@ function sheetInputKeyFor(worldPrompt: string, characterPrompt: string, properti
   return JSON.stringify([clean(worldPrompt), clean(characterPrompt), Object.keys(properties).sort().map((key) => [key, clean(properties[key] ?? "")])]);
 }
 
-export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, onImport, onAssistant, onGeneratePortrait, onTweakPortrait, onCharacterSuggestions, onAssessWorldFit }: {
+export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, onImport, onAssistant, onGeneratePortrait, onTweakPortrait, onGenerateWorldDetails, onCharacterSuggestions, onAssessWorldFit }: {
   hasKey: boolean;
   locked: boolean;
   onSettings: () => void;
@@ -70,10 +70,11 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
     characterProperties?: CharacterSetupProperties;
     onProgress?: (progress: SetupAssistantProgress) => void;
   }) => Promise<SetupAssistantResult>;
+  onGenerateWorldDetails: (worldPrompt: string) => Promise<string>;
   onCharacterSuggestions: (world: string, previousLabels?: string[]) => Promise<CharacterSuggestion[]>;
   onAssessWorldFit: (world: string, properties: CharacterSetupProperties) => Promise<CharacterWorldFitAssessment>;
 }) {
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [difficulty, setDifficulty] = useState<GameDifficulty>("normal");
   const [sheet, setSheet] = useState<(CharacterSheetProposal & { adjustments: string[] }) | undefined>();
   const [sheetDifficulty, setSheetDifficulty] = useState<GameDifficulty>();
@@ -81,6 +82,9 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   const [sheetError, setSheetError] = useState("");
   const [sheetInputKey, setSheetInputKey] = useState("");
   const [world, setWorld] = useState("");
+  const [worldDetails, setWorldDetails] = useState("");
+  const [detailsStatus, setDetailsStatus] = useState<"idle" | "loading" | "ready" | "failed">("idle");
+  const detailsSeed = useRef("");
   const [character, setCharacter] = useState("");
   const [properties, setProperties] = useState<CharacterSetupProperties>({});
   const [measurementSystems, setMeasurementSystems] = useState<Record<MeasurementKind, MeasurementSystem>>({ height: "metric", weight: "metric" });
@@ -102,9 +106,11 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   const autoFitKeys = useRef(new Set<string>());
   const [measurementCanonicals, setMeasurementCanonicals] = useState<MeasurementCanonicals>({ height: undefined, weight: undefined });
   const isWorld = step === 1;
-  const kind = isWorld ? "world" : "character";
-  const draft = isWorld ? world : character;
-  const setDraft = isWorld ? setWorld : setCharacter;
+  const isDetails = step === 2;
+  const isCharacter = step === 3;
+  const kind: SetupPromptKind = isCharacter ? "character" : "world";
+  const draft = isWorld ? world : isDetails ? worldDetails : character;
+  const setDraft = isWorld ? setWorld : isDetails ? setWorldDetails : setCharacter;
   const profile: CharacterSetupProperties = {};
   const details = characterFields.flatMap(([key, label]) => {
     const value = properties[key]?.trim();
@@ -114,6 +120,8 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   }).join("\n");
   const characterPrompt = [details, character.trim()].filter(Boolean).join("\n\n");
   const worldPrompt = world.trim();
+  const detailsText = worldDetails.trim();
+  const fullWorldPrompt = [worldPrompt, detailsText].filter(Boolean).join("\n\n");
   const physicalProperties: CharacterSetupProperties = {};
   for (const key of ["age", "gender", "height", "weight"] as const) {
     const value = properties[key]?.trim();
@@ -128,15 +136,17 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
       ? canonicalMeasurementKey(key, value, measurementSystems[key])
       : canonicalNumericMeasurementKey(key, canonical);
   }
-  const fitKey = JSON.stringify({ world: worldPrompt, properties: fitProperties });
+  const fitKey = JSON.stringify({ world: fullWorldPrompt, properties: fitProperties });
   const matchedFit = fitCheck?.key === fitKey ? fitCheck : undefined;
   const fitWarning = matchedFit?.assessment?.hasConcerns ? matchedFit.assessment : undefined;
   const fitCheckFailed = Boolean(matchedFit && !matchedFit.assessment);
-  const currentSuggestions = suggestions?.world === worldPrompt && hasKey ? suggestions : undefined;
+  const currentSuggestions = suggestions?.world === fullWorldPrompt && hasKey ? suggestions : undefined;
   const busy = locked || assistantBusy || portraitBusy || advanceChecking;
   const actionBusy = busy || checkingFit;
-  const missingRequiredGender = step === 2 && !properties.gender;
-  const canAdvance = Boolean(isWorld ? worldPrompt : characterPrompt) && !missingRequiredGender;
+  const missingRequiredGender = isCharacter && !properties.gender;
+  const canAdvance = isDetails
+    ? detailsStatus !== "loading"
+    : Boolean(isWorld ? worldPrompt : characterPrompt) && !missingRequiredGender;
 
   useEffect(() => {
     assessWorldFitRef.current = onAssessWorldFit;
@@ -171,7 +181,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   }, []);
 
   useEffect(() => {
-    if (isWorld || !hasKey || !worldPrompt) return;
+    if (!isCharacter || !hasKey || !fullWorldPrompt) return;
     const physicalForCheck: CharacterSetupProperties = {};
     for (const key of ["age", "gender", "height", "weight"] as const) {
       const value = properties[key]?.trim();
@@ -185,18 +195,33 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
       void runFitCheck(key, worldForCheck, physicalForCheck);
     }, 1800);
     return () => window.clearTimeout(timeout);
-  }, [fitCheck?.key, fitKey, hasKey, isWorld, properties, runFitCheck, worldPrompt]);
+  }, [fitCheck?.key, fitKey, hasKey, isCharacter, properties, runFitCheck, fullWorldPrompt]);
 
   async function loadSuggestions(refresh = false) {
-    if (!hasKey || !worldPrompt || currentSuggestions?.status === "loading" || (!refresh && currentSuggestions?.status === "ready")) return;
+    if (!hasKey || !fullWorldPrompt || currentSuggestions?.status === "loading" || (!refresh && currentSuggestions?.status === "ready")) return;
     const previous = currentSuggestions?.pills;
-    const pending = { world: worldPrompt, status: "loading" as const, pills: previous };
+    const pending = { world: fullWorldPrompt, status: "loading" as const, pills: previous };
     setSuggestions(pending);
     try {
-      const pills = await onCharacterSuggestions(worldPrompt, previous?.map(({ label }) => label));
-      setSuggestions((current) => current === pending ? { world: worldPrompt, status: "ready", pills } : current);
+      const pills = await onCharacterSuggestions(fullWorldPrompt, previous?.map(({ label }) => label));
+      setSuggestions((current) => current === pending ? { world: fullWorldPrompt, status: "ready", pills } : current);
     } catch {
-      setSuggestions((current) => current === pending ? { world: worldPrompt, status: "failed" } : current);
+      setSuggestions((current) => current === pending ? { world: fullWorldPrompt, status: "failed" } : current);
+    }
+  }
+
+  async function generateDetails() {
+    if (!hasKey || !worldPrompt) return;
+    const seed = worldPrompt;
+    detailsSeed.current = seed;
+    setDetailsStatus("loading");
+    try {
+      const text = await onGenerateWorldDetails(seed);
+      if (detailsSeed.current !== seed) return;
+      setWorldDetails(text);
+      setDetailsStatus("ready");
+    } catch {
+      setDetailsStatus("failed");
     }
   }
 
@@ -205,7 +230,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
     setSheetDeriving(true);
     try {
       const proposal = await onDeriveSheet({
-        worldPrompt,
+        worldPrompt: fullWorldPrompt,
         characterPrompt,
         properties: profile,
         difficulty,
@@ -214,7 +239,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
       setSheet(proposal);
       setSheetDifficulty(difficulty);
       setSheetError("");
-      setSheetInputKey(sheetInputKeyFor(worldPrompt, characterPrompt, properties));
+      setSheetInputKey(sheetInputKeyFor(fullWorldPrompt, characterPrompt, properties));
     } catch {
       if (!tweakRequest) setSheetError("The sheet could not be drafted. Check your key or model, then try again.");
     } finally {
@@ -226,15 +251,18 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
     const worldFitNote = assessment?.hasConcerns
       ? `${assessment.warning} Possible consequences: ${assessment.consequences}`
       : undefined;
-    await onBegin(worldPrompt, characterPrompt, profile, portrait, worldFitNote, { difficulty, sheet });
+    await onBegin(fullWorldPrompt, characterPrompt, profile, portrait, worldFitNote, { difficulty, sheet });
   }
 
   async function advance() {
     if (actionBusy) return;
     if (step === 1 && worldPrompt) {
       setStep(2);
+      if (hasKey && (detailsStatus !== "ready" || detailsSeed.current !== worldPrompt)) void generateDetails();
+    } else if (step === 2) {
+      setStep(3);
       void loadSuggestions();
-    } else if (step === 2 && characterPrompt) {
+    } else if (step === 3 && characterPrompt) {
       if (!properties.gender) return;
       if (!hasKey) {
         onSettings();
@@ -243,19 +271,19 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
       if (!matchedFit) {
         setAdvanceChecking(true);
         try {
-          const assessment = await runFitCheck(fitKey, worldPrompt, physicalProperties);
-          if (assessment && !assessment.hasConcerns) setStep(3);
+          const assessment = await runFitCheck(fitKey, fullWorldPrompt, physicalProperties);
+          if (assessment && !assessment.hasConcerns) setStep(4);
         } finally {
           setAdvanceChecking(false);
         }
         return;
       }
-      setStep(3);
-    } else if (step === 3) {
       setStep(4);
-      const inputKey = sheetInputKeyFor(worldPrompt, characterPrompt, properties);
-      if (!sheet || sheetDifficulty !== difficulty || sheetInputKey !== inputKey) void deriveSheet();
     } else if (step === 4) {
+      setStep(5);
+      const inputKey = sheetInputKeyFor(fullWorldPrompt, characterPrompt, properties);
+      if (!sheet || sheetDifficulty !== difficulty || sheetInputKey !== inputKey) void deriveSheet();
+    } else if (step === 5) {
       await finishBegin(matchedFit?.assessment);
     }
   }
@@ -291,7 +319,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
 
   function applyAssistantResult(result: SetupAssistantResult) {
     if (result.draftChanged) setDraft(result.draft);
-    if (!isWorld && result.characterProperties) {
+    if (isCharacter && result.characterProperties) {
       const updates = normalizeAssistantProperties(result.characterProperties, measurementSystems);
       setMeasurementCanonicals((current) => {
         const next = { ...current };
@@ -306,7 +334,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
 
   function restoreSnapshot(snapshot: SetupSnapshot) {
     setDraft(snapshot.draft);
-    if (!isWorld) {
+    if (isCharacter) {
       setMeasurementCanonicals({
         height: parseMeasurement("height", snapshot.properties.height ?? "", measurementSystems.height),
         weight: parseMeasurement("weight", snapshot.properties.weight ?? "", measurementSystems.weight),
@@ -315,19 +343,19 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
     }
   }
 
-  if (step === 3 || step === 4) {
+  if (step === 4 || step === 5) {
     return (
       <main className="mx-auto flex w-full max-w-3xl flex-1 items-center px-5 pb-24 pt-8 sm:px-8 lg:pt-12">
         <div className="w-full">
-          <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 4</span></p>
-          <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">{step === 3 ? "Difficulty" : "Character Sheet"}</h1>
+          <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>
+          <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">{step === 4 ? "Difficulty" : "Character Sheet"}</h1>
           <p className="mt-4 max-w-2xl leading-relaxed text-stone-300">
-            {step === 3
+            {step === 4
               ? "Choose how strictly the world resists you. This shapes the dice, the sheet, and what the narrator allows."
               : "The adjudicator drafted your sheet from the world and your concept. Reshape it with words; the difficulty decides what is allowed."}
           </p>
           <div className="mt-8">
-            {step === 3
+            {step === 4
               ? <DifficultyStep value={difficulty} onChange={setDifficulty} disabled={busy} />
               : <>
                   {sheetError && !sheet ? <div role="alert" className="journal-card mb-4 space-y-3 border-red-400/40 text-sm text-red-200">
@@ -336,7 +364,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
                     <div className="flex flex-wrap gap-2">
                       <button type="button" className="button button-primary px-3 py-1.5" disabled={sheetDeriving} onClick={() => void deriveSheet()}>Retry sheet</button>
                       <button type="button" className="button px-3 py-1.5" onClick={onSettings}>Open settings</button>
-                      <button type="button" className="button px-3 py-1.5" disabled={busy} onClick={() => setStep(2)}>Revise character</button>
+                      <button type="button" className="button px-3 py-1.5" disabled={busy} onClick={() => setStep(3)}>Revise character</button>
                     </div>
                   </div> : <SheetStep proposal={sheetDifficulty === difficulty ? sheet : undefined} explanation={sheetDifficulty === difficulty && sheet ? sheet.explanation : ""}
                     adjustments={sheetDifficulty === difficulty && sheet ? sheet.adjustments : []} deriving={sheetDeriving} difficulty={difficulty}
@@ -345,9 +373,9 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
           </div>
           <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8">
             <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3">
-              <button className="button" type="button" disabled={busy || sheetDeriving} onClick={() => setStep(step === 4 ? 3 : 2)}><ArrowLeft size={16} /> Back</button>
-              <button type="button" className="button button-primary ml-auto" disabled={busy || sheetDeriving || (step === 4 && !sheet)} onClick={() => void advance()}>
-                {step === 3 ? "Next" : locked ? "Please wait…" : "Begin Story"} <ArrowRight size={16} />
+              <button className="button" type="button" disabled={busy || sheetDeriving} onClick={() => setStep(step === 5 ? 4 : 3)}><ArrowLeft size={16} /> Back</button>
+              <button type="button" className="button button-primary ml-auto" disabled={busy || sheetDeriving || (step === 5 && !sheet)} onClick={() => void advance()}>
+                {step === 4 ? "Next" : locked ? "Please wait…" : "Begin Story"} <ArrowRight size={16} />
               </button>
             </div>
           </div>
@@ -360,18 +388,20 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
     <main className="mx-auto flex w-full max-w-6xl flex-1 items-center px-5 pb-24 pt-8 sm:px-8 lg:pt-12">
       <div className="w-full">
         <div className="max-w-3xl">
-          <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 4</span></p>
-          <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">{isWorld ? "World Settings" : "Character Setup"}</h1>
+          <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>
+          <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">{isWorld ? "World Settings" : isDetails ? "World Details" : "Character Setup"}</h1>
           <p id="setup-prompt" className="mt-4 max-w-2xl leading-relaxed text-stone-300">
             {isWorld
               ? "Write the setting yourself, or chat with the assistant to shape it through references, tone, genre, and lore."
-              : "Write the character yourself, or chat with the assistant to revise their concept, nature, personality, body, and ties to the world."}
+              : isDetails
+                ? "The assistant expanded your seed into the world's canonical brief — era, history, locations, people, currency, factions. Edit it directly or iterate with the assistant, exactly like the character."
+                : "Write the character yourself, or chat with the assistant to revise their concept, nature, personality, body, and ties to the world."}
           </p>
         </div>
 
         <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)]">
-          <section className="journal-card flex h-full flex-col space-y-4" aria-label={isWorld ? "World draft" : "Character draft"}>
-            {!isWorld && <div className="space-y-3">
+          <section className="journal-card flex h-full flex-col space-y-4" aria-label={isWorld ? "World draft" : isDetails ? "World details draft" : "Character draft"}>
+            {isCharacter && <div className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
                 <label className="space-y-1 text-sm font-medium text-stone-300">
                   <span className="block">Name</span>
@@ -407,63 +437,73 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
                 </div>
               </div>
             </div>}
-            {!isWorld && !properties.gender && <p className="text-xs text-stone-500">None is for beings without a biological gender.</p>}
-            {!isWorld && checkingFit && <p role="status" className="text-xs text-stone-400">Checking whether age, gender, height, and weight fit this world…</p>}
-            {!isWorld && fitWarning && <div role="alert" className="rounded-lg border border-amber-400/35 bg-amber-950/25 px-3 py-2 text-sm text-amber-100">
+            {isCharacter && !properties.gender && <p className="text-xs text-stone-500">None is for beings without a biological gender.</p>}
+            {isCharacter && checkingFit && <p role="status" className="text-xs text-stone-400">Checking whether age, gender, height, and weight fit this world…</p>}
+            {isCharacter && fitWarning && <div role="alert" className="rounded-lg border border-amber-400/35 bg-amber-950/25 px-3 py-2 text-sm text-amber-100">
               <p className="font-medium">World-fit warning</p>
               <p className="mt-1 leading-relaxed">{fitWarning.warning}</p>
               <p className="mt-1 leading-relaxed text-amber-200/90">Possible consequences: {fitWarning.consequences}</p>
               <p className="mt-1 text-xs text-amber-100/70">You can still proceed; the world may treat this as unnatural.</p>
               <button type="button" className="button button-primary mt-3 px-3 py-1.5 text-sm" disabled={busy} onClick={() => void advance()}>Proceed Anyway <ArrowRight size={14} /></button>
             </div>}
-            {!isWorld && fitCheckFailed && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-700 px-3 py-2 text-sm text-stone-300">
+            {isCharacter && fitCheckFailed && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-700 px-3 py-2 text-sm text-stone-300">
               <span>The world-fit check could not complete.</span>
               <button type="button" className="subtle-button text-amber-200" disabled={busy} onClick={() => void advance()}>Proceed without it</button>
             </div>}
+            {isDetails && detailsStatus === "loading" && <p role="status" className="text-sm text-stone-400"><span className="motion-safe:animate-pulse">Drafting…</span> The assistant is expanding your seed into the world's canonical brief — era, history, locations, people, currency, factions.</p>}
+            {isDetails && detailsStatus === "failed" && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-700 px-3 py-2 text-sm text-stone-300">
+              <span>The world details could not be generated. You can write them yourself or continue without them.</span>
+              <button type="button" className="subtle-button text-amber-200" disabled={busy} onClick={() => void generateDetails()}>Retry</button>
+            </div>}
+            {isDetails && hasKey && detailsStatus === "ready" && <div className="flex justify-end">
+              <button type="button" className="subtle-button text-xs text-stone-400" disabled={busy} onClick={() => void generateDetails()}>Regenerate details</button>
+            </div>}
             <div className="flex flex-wrap items-end justify-between gap-2">
-              <label htmlFor="setup-draft" className="block text-sm font-medium text-stone-300">{isWorld ? "World description" : "Character description"}</label>
+              <label htmlFor="setup-draft" className="block text-sm font-medium text-stone-300">{isWorld ? "World description" : isDetails ? "World details" : "Character description"}</label>
               <span className="text-xs text-stone-500">Editable manually — AI changes appear here</span>
             </div>
-            <textarea key={step} id="setup-draft" aria-describedby="setup-prompt" rows={isWorld ? 7 : 6}
+            <textarea key={step} id="setup-draft" aria-describedby="setup-prompt" rows={isCharacter ? 6 : 7}
               className="field block min-h-36 w-full resize-none leading-relaxed placeholder:text-stone-500 disabled:opacity-70 sm:min-h-44"
-              placeholder={isWorld ? "A harbor city where the bells ring only at low tide…" : "A courier returning home with a letter they never opened…"}
+              placeholder={isWorld ? "A harbor city where the bells ring only at low tide…" : isDetails ? "The world's era, history, locations, people, currency, and factions — generated or written by hand…" : "A courier returning home with a letter they never opened…"}
               value={draft} disabled={busy} onChange={(event) => setDraft(event.target.value)} />
-            <SetupPromptTools key={kind} kind={kind} draft={draft} setDraft={setDraft} disabled={busy}
-              customSuggestions={isWorld ? undefined : currentSuggestions?.pills}
-              suggestionStatus={isWorld ? undefined : currentSuggestions?.status}
-              onRefreshSuggestions={!isWorld && hasKey ? () => void loadSuggestions(true) : undefined} />
-            {!isWorld && <SetupPortrait portrait={portrait} onChange={setPortrait} locked={busy} canGenerate={Boolean(characterPrompt)} onPendingChange={setPortraitBusy}
+            <SetupPromptTools key={kind + String(step)} kind={kind} draft={draft} setDraft={setDraft} disabled={busy}
+              customSuggestions={isCharacter ? currentSuggestions?.pills : undefined}
+              suggestionStatus={isCharacter ? currentSuggestions?.status : undefined}
+              onRefreshSuggestions={isCharacter && hasKey ? () => void loadSuggestions(true) : undefined} />
+            {isCharacter && <SetupPortrait portrait={portrait} onChange={setPortrait} locked={busy} canGenerate={Boolean(characterPrompt)} onPendingChange={setPortraitBusy}
               onGenerate={async () => {
                 if (!hasKey) { onSettings(); return; }
-                return onGeneratePortrait(world.trim(), characterPrompt, physicalProperties);
+                return onGeneratePortrait(fullWorldPrompt, characterPrompt, physicalProperties);
               }}
               onTweak={async (instruction) => {
                 if (!hasKey) { onSettings(); return; }
                 if (!portrait) return;
-                return onTweakPortrait(world.trim(), characterPrompt, physicalProperties, portrait, instruction);
+                return onTweakPortrait(fullWorldPrompt, characterPrompt, physicalProperties, portrait, instruction);
               }} />}
           </section>
 
-          <SetupAssistantChat kind={kind} draft={draft} properties={isWorld ? {} : profile} hasKey={hasKey} disabled={busy} onSettings={onSettings}
+          <SetupAssistantChat kind={kind} draft={draft} properties={isCharacter ? profile : {}} hasKey={hasKey} disabled={busy} onSettings={onSettings}
             onBusyChange={setAssistantBusy} onApply={applyAssistantResult} onRestore={restoreSnapshot}
             onSubmit={async (instruction, history, onProgress) => {
               const result = await onAssistant(kind, {
                 instruction,
                 history,
                 draft,
-                world: worldPrompt,
-                characterProperties: isWorld ? undefined : profile,
+                world: isDetails ? worldPrompt : isCharacter ? fullWorldPrompt : undefined,
+                characterProperties: isCharacter ? profile : undefined,
                 onProgress,
               });
-              if (isWorld || !result.characterProperties) return result;
+              if (!isCharacter || !result.characterProperties) return result;
               return { ...result, characterProperties: normalizeAssistantProperties(result.characterProperties, measurementSystems) };
             }} />
         </div>
 
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
-            {isWorld && <p className="mr-auto hidden text-xs leading-relaxed text-stone-500 sm:block">Review the world draft or refine it with the assistant, then continue to character setup.</p>}
-            {!isWorld && <button className="button" type="button" disabled={busy} onClick={() => setStep(1)}><ArrowLeft size={16} /> Back</button>}
+            {isWorld && <p className="mr-auto hidden text-xs leading-relaxed text-stone-500 sm:block">Review the world draft or refine it with the assistant, then continue to the world details.</p>}
+            {isDetails && <p className="mr-auto hidden text-xs leading-relaxed text-stone-500 sm:block">This brief becomes canonical lore the narrator reads. Iterate until the world is yours.</p>}
+            {isDetails && <button className="button" type="button" disabled={busy} onClick={() => setStep(1)}><ArrowLeft size={16} /> Back</button>}
+            {isCharacter && <button className="button" type="button" disabled={busy} onClick={() => setStep(2)}><ArrowLeft size={16} /> Back</button>}
             {missingRequiredGender && <span className="ml-auto text-sm text-stone-400">Choose a gender to continue.</span>}
             <button type="button" className="button button-primary ml-auto" disabled={actionBusy || !canAdvance} onClick={() => void advance()}>
               {isWorld ? "Next" : checkingFit ? "Checking world fit…" : fitWarning ? "Proceed Anyway" : fitCheckFailed ? "Proceed without fit check" : locked ? "Please wait…" : "Next"} <ArrowRight size={16} />

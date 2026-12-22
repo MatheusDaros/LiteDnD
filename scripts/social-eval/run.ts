@@ -45,22 +45,24 @@ const runsIdx = args.indexOf("--runs");
 const RUNS = runsIdx >= 0 ? Math.max(1, parseInt(args[runsIdx + 1], 10) || 1) : 1;
 
 async function voteCase(logRow: (pass: boolean, detail: Record<string, unknown>) => Record<string, unknown>, runOnce: () => Promise<{ pass: boolean; detail?: Record<string, unknown> }>) {
-  const outcomes: boolean[] = [];
-  let lastDetail: Record<string, unknown> = {};
+  const samples: { pass: boolean; detail: Record<string, unknown> }[] = [];
   for (let i = 0; i < RUNS; i++) {
     try {
       const outcome = await runOnce();
-      outcomes.push(outcome.pass);
-      lastDetail = outcome.detail ?? {};
+      samples.push({ pass: outcome.pass, detail: outcome.detail ?? {} });
     } catch (error) {
-      outcomes.push(false);
-      lastDetail = { error: error instanceof Error ? error.message.slice(0, 160) : String(error) };
+      samples.push({ pass: false, detail: { error: error instanceof Error ? error.message.slice(0, 160) : String(error) } });
     }
   }
+  const outcomes = samples.map(({ pass }) => pass);
   const passCount = outcomes.filter(Boolean).length;
   const pass = passCount >= Math.ceil(RUNS / 2) && passCount > RUNS / 2 || (RUNS === 1 && outcomes[0]);
-  const row = logRow(pass, lastDetail);
-  log({ ...row, runs: RUNS, passCount, variance: new Set(outcomes).size > 1 });
+  // evidence must agree with the verdict it explains: a failing verdict carries failing
+  // samples' evidence, a passing one passing samples' — never the last sample regardless
+  const explanatory = samples.filter((sample) => sample.pass === pass);
+  const detail = { ...explanatory[explanatory.length - 1].detail };
+  const row = logRow(pass, detail);
+  log({ ...row, runs: RUNS, passCount, variance: new Set(outcomes).size > 1, samplePasses: outcomes });
   return pass;
 }
 
@@ -70,16 +72,17 @@ function diffBaseline(scopePrefixes: string[]) {
   const baselinePath = `${outDir}/baseline.jsonl`;
   if (!existsSync(baselinePath)) return;
   const baseline = new Map(readFileSync(baselinePath, "utf8").split("\n").filter((l) => l.trim()).map((l) => {
-    const row = JSON.parse(l) as { matrix: string; case: string; pass: boolean };
-    return [`${row.matrix}/${row.case}`, row.pass];
+    const row = JSON.parse(l) as { matrix: string; case: string; pass: boolean; runs?: number };
+    return [`${row.matrix}/${row.case}`, row];
   }));
-  const current = readFileSync(`${outDir}/results.jsonl`, "utf8").split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l) as { matrix: string; case: string; pass: boolean });
+  const current = readFileSync(`${outDir}/results.jsonl`, "utf8").split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l) as { matrix: string; case: string; pass: boolean; runs?: number });
   const lines: string[] = [];
   for (const row of current) {
     if (!scopePrefixes.some((prefix) => row.matrix.startsWith(prefix))) continue;
     const key = `${row.matrix}/${row.case}`;
     if (!baseline.has(key)) { lines.push(`new: ${key}`); continue; }
-    if (baseline.get(key) !== row.pass) lines.push(`${row.pass ? "improved" : "REGRESSED"}: ${key}`);
+    if ((baseline.get(key)?.runs ?? 1) !== (row.runs ?? 1)) { lines.push(`incomparable (run-count mismatch): ${key}`); continue; }
+    if (baseline.get(key)?.pass !== row.pass) lines.push(`${row.pass ? "improved" : "REGRESSED"}: ${key}`);
   }
   if (lines.length) console.log("baseline diff:\n" + lines.join("\n"));
   else console.log("baseline diff: no changes");

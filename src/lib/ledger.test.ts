@@ -506,7 +506,7 @@ describe("journal social impact validation", () => {
 
 describe("diffInventory", () => {
   const item = (id: string, name: string, quantity: number, holder: InventoryItem["holder"]): InventoryItem => ({
-    id, name, quantity, holder, provenance: "observed",
+    id, name, quantity, holder, firstTurn: 1, updatedTurn: 1,
   });
   const player = { type: "player" } as const;
   const maren = { type: "character", characterId: "char-maren" } as const;

@@ -809,9 +809,11 @@ export async function reviseWorldBrief(request: ModelRequest & {
   } catch {
     // the revision gutted the world's spine — treat it as a no-op the player can rephrase from,
     // keeping their brief intact rather than surfacing a dead-end error
+    // the model's own reply was written for the gutted brief it tried to ship, so it would
+    // falsely confirm the edit — always explain the no-op in our own words
     return {
       brief: request.brief,
-      reply: reply || "That change would erase the world's essential canon, so I kept everything as it was. Try a smaller edit, or start over.",
+      reply: "That change would erase the world's essential canon, so I kept everything as it was. Try a smaller edit, or start over.",
     };
   }
 }

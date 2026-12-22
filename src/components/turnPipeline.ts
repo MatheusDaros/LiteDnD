@@ -12,6 +12,7 @@ import {
   planDiceCheck,
   recallNarrationJournalMemories,
   streamNarration,
+  observePlayerPreference,
 } from "../lib/geminiClient";
 import { applyChapterGrowth, playerMechanics, rollDiceCheck, type DiceCheckPlan, type DiceRollResult, type PendingDiceCheck } from "../lib/dice";
 import { assessChapterGrowth } from "../lib/geminiClient";
@@ -20,6 +21,9 @@ import { stripDialogueMarkup } from "../lib/dialogue";
 import { applyLedgerPatch, type CampaignLedgerPatch, type LedgerRejection } from "../lib/ledger";
 import { retrievePreciseJournal } from "../lib/ledgerRetrieval";
 import { parseGmResponse } from "../lib/parser";
+import { canFileRecommendation, normalizeRecommendationFingerprint } from "../lib/narrator";
+import { narratorPromptOptions, resolveActiveNarrator } from "../lib/playerNarrator";
+import { loadPlayerProfile, savePlayerProfile } from "../lib/storage";
 import { buildDialogueContext, buildNarrationContext, diceBindingBlock, DIALOGUE_SYSTEM_PROMPT, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
 import { sessionGenerationCostReporter } from "../lib/generationCostQueue";
 import type { GenerationCostReporter } from "../lib/generationCosts";
@@ -252,7 +256,7 @@ export async function runTurn({
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
-    prompt: buildNarrationContext(session, input, opening, { journalMemories, ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll, dice.plan.difficultyClass) } : {}) }),
+    prompt: buildNarrationContext(session, input, opening, { ...narratorPromptOptions(), journalMemories, ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll, dice.plan.difficultyClass) } : {}) }),
     onGenerationCost,
     onChunk: (chunk) => {
       streamed += chunk;
@@ -353,10 +357,48 @@ export async function runTurn({
         }).catch(() => false);
       }
     }
+    if (!opening) maybeObservePlayer({ session: next, input, apiKey, models, onGenerationCost });
   }
   return sceneChanged && next ? { session: next, message } : null;
 }
 
+
+
+// the narrator notices the player slowly and rarely: at most one observation candidate
+// every eighth turn, stored as a pending recommendation — nothing is learned until the
+// player accepts in the GM chat, and a dismissal permanently bars re-proposing it
+function maybeObservePlayer({ session, input, apiKey, models, onGenerationCost }: {
+  session: GameSession;
+  input: string;
+  apiKey: string;
+  models: ModelConfig;
+  onGenerationCost?: GenerationCostReporter;
+}) {
+  const turnNumber = session.turnCount;
+  if (turnNumber < 8 || turnNumber % 8 !== 0) return;
+  const { persona, profile } = resolveActiveNarrator();
+  const inputs = session.activeMessages.filter((message) => message.role === "player").slice(-10).map((message) => message.rawText);
+  inputs.push(input);
+  const existing = profile.notesByNarrator[persona.id] ?? [];
+  const dismissed = profile.recommendations.filter((recommendation) => recommendation.status !== "pending").map(({ fingerprint }) => fingerprint);
+  void observePlayerPreference({
+    apiKey, model: models.mechanicsModel, playerInputs: inputs,
+    existingNotes: existing.map(({ text }) => text), dismissedFingerprints: dismissed, onGenerationCost,
+  }).then((observation) => {
+    if (!observation) return;
+    const fingerprint = normalizeRecommendationFingerprint(observation.note);
+    if (!fingerprint) return;
+    const current = loadPlayerProfile();
+    if (!canFileRecommendation(current, persona.id, fingerprint)) return;
+    savePlayerProfile({
+      ...current,
+      recommendations: [...current.recommendations, {
+        id: crypto.randomUUID(), narratorId: persona.id, proposal: observation.proposal, note: observation.note,
+        fingerprint, status: "pending", createdAt: new Date().toISOString(),
+      }],
+    });
+  }).catch(() => undefined);
+}
 
 /**
  * Regenerate the latest GM narration in place: same player input, same turn number, same
@@ -425,7 +467,7 @@ export async function regenerateTurn({
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
-    prompt: buildNarrationContext(rollbackBase, playerInput, false, { journalMemories: recall.memories, ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll, dice.plan.difficultyClass) } : {}) }),
+    prompt: buildNarrationContext(rollbackBase, playerInput, false, { ...narratorPromptOptions(), journalMemories: recall.memories, ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll, dice.plan.difficultyClass) } : {}) }),
     onGenerationCost,
     onChunk: (chunk) => {
       streamed += chunk;

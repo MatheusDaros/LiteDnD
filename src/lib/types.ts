@@ -355,6 +355,8 @@ export interface ChatMessage {
   memoryBefore?: TurnMemorySnapshot;
   /** Inventory changes this message's extraction committed, captured at commit time — immune to later mutations. */
   inventoryDelta?: InventoryDeltaLine[];
+  /** Extraction operations validation rejected this turn, formatted for display — empty means clean memory write. */
+  memoryRejections?: string[];
   /** What the player actually typed, before baking into in-fiction action text — player messages only, present when the two differ. */
   typedInput?: string;
   createdAt: string;

@@ -338,9 +338,12 @@ export async function runTurn({
     // capture the inventory delta at commit time — render-time diffs would misattribute
     // later dialogue-batch extractions to this narration turn
     const inventoryDelta = ledgerUpdate ? diffInventory(current.ledger.inventory, ledgerUpdate.ledger.inventory) : [];
-    if (inventoryDelta.length) {
+    const memoryRejections = ledgerUpdate?.rejected.length
+      ? ledgerUpdate.rejected.map((rejection) => `${rejection.section}[${rejection.index}]: ${rejection.reason}`)
+      : undefined;
+    if (inventoryDelta.length || memoryRejections) {
       withMemorySnapshot.activeMessages = withMemorySnapshot.activeMessages.map((entry) =>
-        entry.id === message.id ? { ...entry, inventoryDelta } : entry);
+        entry.id === message.id ? { ...entry, ...(inventoryDelta.length ? { inventoryDelta } : {}), ...(memoryRejections ? { memoryRejections } : {}) } : entry);
     }
     return {
       ...withMemorySnapshot,
@@ -731,12 +734,19 @@ export async function extractDialogueBatch({ read, update, apiKey, models }: Set
       const ledgerUpdate = applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, ledgerPatch, turnNumber);
       if (ledgerUpdate.rejected.length) console.warn("Rejected invalid ledger operations", ledgerUpdate.rejected);
       const inventoryDelta = diffInventory(current.ledger.inventory, ledgerUpdate.ledger.inventory);
+      const memoryRejections = ledgerUpdate.rejected.length
+        ? ledgerUpdate.rejected.map((rejection) => `${rejection.section}[${rejection.index}]: ${rejection.reason}`)
+        : undefined;
       let activeMessages = current.activeMessages;
-      if (inventoryDelta.length) {
+      if (inventoryDelta.length || memoryRejections) {
         const lastDialogueId = [...current.activeMessages].reverse().find((message) => message.role === "gm" && message.dialogue)?.id;
         if (lastDialogueId) {
           activeMessages = activeMessages.map((entry) =>
-            entry.id === lastDialogueId ? { ...entry, inventoryDelta: [...(entry.inventoryDelta ?? []), ...inventoryDelta] } : entry);
+            entry.id === lastDialogueId ? {
+              ...entry,
+              ...(inventoryDelta.length ? { inventoryDelta: [...(entry.inventoryDelta ?? []), ...inventoryDelta] } : {}),
+              ...(memoryRejections ? { memoryRejections: [...(entry.memoryRejections ?? []), ...memoryRejections] } : {}),
+            } : entry);
         }
       }
       return {

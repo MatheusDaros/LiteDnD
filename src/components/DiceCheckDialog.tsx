@@ -167,7 +167,10 @@ export function DiceCheckDialog({ session, streaming, ui, busy, compact = false,
             </ul>
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-t border-stone-800 pt-4">
+          {/* sticky action row: the primary decision of the game loop stays on screen
+              while long outcome lists scroll behind it — below-the-fold roll buttons
+              were the biggest mobile friction point */}
+          <div className="sticky bottom-0 -mx-[0.9rem] -mb-[0.9rem] flex items-center justify-between gap-3 border-t border-stone-800 bg-[#211d18] px-[0.9rem] pb-[0.9rem] pt-4">
             <button type="button" className="button" disabled={busy} onClick={onCancel}>Cancel</button>
             {countdown !== null ? <button type="button" className="button px-3" onClick={() => setPaused((current) => !current)}>
               {paused ? "Resume" : "Pause"}

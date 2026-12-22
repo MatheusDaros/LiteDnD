@@ -1661,10 +1661,10 @@ export default function GameView() {
                 </div>
               </div>
             </form>
-            <div id="action-drawer" className="min-h-[3.5rem] flex-1 overflow-y-auto pb-4 sm:min-h-[5.5rem]" hidden={!actionsOpen || !hasActionDeck}>
+            <div id="action-drawer" className="pb-4" hidden={!actionsOpen || !hasActionDeck}>
             {!activeStream && !session.pendingCompression && Boolean(latestGm?.vectors?.length) && <section className="mb-3" aria-label="Possible vectors">
               <p className="mb-1.5 text-xs font-medium text-stone-400">Suggested actions</p>
-              <div className="grid max-h-48 gap-1.5 overflow-y-auto pr-0.5 sm:grid-cols-2 sm:gap-2">
+              <div className="grid gap-1.5 sm:grid-cols-2 sm:gap-2">
                 {latestGm?.vectors?.map((vector, index) => <button key={index} type="button" className="vector max-w-full rounded-xl! px-3.5! py-2.5! text-left text-xs! leading-snug [overflow-wrap:anywhere] focus-visible:outline-offset-[-2px]!" disabled={blocked} onClick={() => void send(vector)}>{vector.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\*([^*]+)\*/g, "$1")}</button>)}
               </div>
             </section>}

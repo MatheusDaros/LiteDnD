@@ -1,6 +1,7 @@
 import {
   type CampaignLedger,
   type CharacterFacts,
+  type GameSession,
   type InventoryHolder,
   type InventoryDeltaLine,
   type InventoryItem,
@@ -948,4 +949,18 @@ export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
 
   patch.retractJournalIds = optionalStringArray(root.retractJournalIds, "retractJournalIds");
   return patch;
+}
+
+/** What the player character knows, derived from canonical journal evidence: every memory
+ *  they directly witnessed or were informed of. This is derivation, not extraction — the
+ *  journal's witness/informed ids are already the canonical record, so a parallel extraction
+ *  channel for player knowledge could only diverge from it. Extraction-written knownFacts
+ *  (background, setup truths) merge in at the call site. */
+export function derivePlayerKnowledge(session: GameSession): string[] {
+  const player = session.characterFacts.find(({ isPlayer }) => isPlayer);
+  if (!player) return [];
+  return session.ledger.journal
+    .filter((entry) => entry.witnessIds.includes(player.id) || entry.informedIds.includes(player.id))
+    .sort((a, b) => a.turnNumber - b.turnNumber)
+    .map((entry) => entry.text);
 }

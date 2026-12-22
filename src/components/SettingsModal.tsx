@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { validateApiKey } from "@/lib/geminiClient";
 import { estimatePresetTurnCost } from "@/lib/generationCosts";
 import { resolveSavedApiKey } from "@/lib/apiKeyDraft";
-import { CONFIGURATION_PRESETS, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, MODEL_CATALOG, NARRATOR_VOICE_OPTIONS, type ConfigurationPreset, type ModelConfig, type ThinkingPreference, type UiConfig } from "@/lib/types";
+import { CONFIGURATION_PRESETS, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, MODEL_CATALOG, type ConfigurationPreset, type ModelConfig, type ThinkingPreference, type UiConfig } from "@/lib/types";
 import { ModelPicker } from "./ModelPicker";
 import { NarratorSection } from "./NarratorSection";
 
@@ -188,11 +188,7 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
   }
 
   async function submit() {
-    const next = { ...draft, narratorVoice: draft.narratorVoice.trim() };
-    if (!next.narratorVoice) {
-      setError("Choose a narrator voice, or reset to the defaults.");
-      return;
-    }
+    const next = { ...draft, narratorVoice: draft.narratorVoice.trim() || DEFAULT_MODEL_CONFIG.narratorVoice };
     for (const field of Object.keys(MODEL_CATALOG) as ModelKey[]) {
       next[field] = draft[field].trim();
       if (!next[field]) {
@@ -314,14 +310,7 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
                 onChange={(event) => setDraftUi((current) => ({ ...current, storyFontScale: Number(event.target.value) }))} />
               <span className="flex justify-between text-[11px] text-stone-500" aria-hidden="true"><span>Compact</span><span>Comfortable</span><span>Large</span></span>
             </label>
-            <label className="journal-card mt-2 grid content-start gap-2 px-3! py-2.5! text-sm">
-              <span className="flex items-center gap-2 font-semibold text-stone-100"><Volume2 size={15} className="accent" aria-hidden="true" /> Narrator voice</span>
-              <select className="field w-full min-w-0 px-2.5! py-2! text-sm" value={draft.narratorVoice}
-                onChange={(event) => setDraft((current) => ({ ...current, narratorVoice: event.target.value }))}>
-                {NARRATOR_VOICE_OPTIONS.map((voice) => <option key={voice.id} value={voice.id}>{voice.label}</option>)}
-                {!NARRATOR_VOICE_OPTIONS.some((voice) => voice.id === draft.narratorVoice) && <option value={draft.narratorVoice}>{draft.narratorVoice} — custom</option>}
-              </select>
-            </label>
+            <p className="mt-2 text-[11px] leading-relaxed text-stone-500">Narration voice now follows your narrator — pick or edit voices in the Narrator section above.</p>
           </section>
 
           <section aria-label="Automatic generation" className="border-t border-stone-800 pt-4">

@@ -19,7 +19,7 @@ const portraitSubjects: Record<string, string> = {
 };
 
 function NarratorPortrait({ persona, size = "size-12" }: { persona: NarratorPersona; size?: string }) {
-  const url = useStoredImage(persona.portraitId ? `narrator-portrait-${persona.id}` : undefined);
+  const url = useStoredImage(`narrator-portrait-${persona.id}`);
   if (url) return <img src={url} alt="" className={`${size} shrink-0 rounded-full border border-stone-700 object-cover`} />;
   return <span className={`${size} grid shrink-0 place-items-center rounded-full border border-stone-700 bg-stone-800 text-stone-400`}><UserRound size={18} aria-hidden="true" /></span>;
 }
@@ -122,12 +122,14 @@ export function NarratorSection({ apiKey, imageModel, onGenerationCost }: {
 }) {
 
   const [editing, setEditing] = useState<NarratorPersona | null>(null);
-  const [generatingPortrait, setGeneratingPortrait] = useState(false);
+  const [generatingPortrait, setGeneratingPortrait] = useState<string | null>(null);
+  const [portraitVersion, setPortraitVersion] = useState(0);
   const [error, setError] = useState("");
   const profile = usePlayerProfile();
 
 
   const narrators = allNarrators(profile);
+  const canGeneratePortrait = Boolean(apiKey);
 
   function persist(next: PlayerProfile) {
     savePlayerProfile(next);
@@ -168,24 +170,24 @@ export function NarratorSection({ apiKey, imageModel, onGenerationCost }: {
     setEditing(null);
   }
 
-  async function generatePortrait() {
-    if (!editing || !apiKey) return;
-    setGeneratingPortrait(true);
+  async function generatePortraitFor(persona: NarratorPersona) {
+    if (!apiKey || generatingPortrait) return;
+    setGeneratingPortrait(persona.id);
     setError("");
     try {
       const dataUrl = await generateReferencePortrait({
         apiKey, model: imageModel, onGenerationCost,
         subject: {
-          name: editing.name || "The Narrator",
-          visualAnchor: `A storytelling narrator persona: ${editing.name}. ${editing.tagline}. Personality: ${editing.styleNotes.slice(0, 200)}`,
+          name: persona.name || "The Narrator",
+          visualAnchor: portraitSubjects[persona.id] ?? `A storytelling narrator persona: ${persona.name}. ${persona.tagline}. Personality: ${persona.styleNotes.slice(0, 200)}`,
         },
       });
-      await saveSceneImage(`narrator-portrait-${editing.id}`, dataUrl);
-      setEditing((current) => current ? { ...current, portraitId: current.id } : current);
+      await saveSceneImage(`narrator-portrait-${persona.id}`, dataUrl);
+      setPortraitVersion((version) => version + 1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Portrait generation failed.");
     } finally {
-      setGeneratingPortrait(false);
+      setGeneratingPortrait(null);
     }
   }
 
@@ -206,13 +208,19 @@ export function NarratorSection({ apiKey, imageModel, onGenerationCost }: {
               onDoubleClick={() => startEdit(persona)}
               className={`relative flex min-w-0 items-start gap-2.5 rounded-xl border px-2.5! py-2! text-left transition hover:border-[#796043] ${active ? "border-[#9a7748] bg-[#2d251b]" : "border-[#3e362e] bg-[#211d18]"}`}>
               {active && <span className="absolute right-2 top-2 grid size-4.5 place-items-center rounded-full bg-[#e7bd78] text-[#21180f]"><Check size={11} strokeWidth={2.5} aria-hidden="true" /></span>}
-              <NarratorPortrait persona={persona} size="size-10" />
+              <NarratorPortrait key={`${persona.id}-${portraitVersion}`} persona={persona} size="size-10" />
               <span className="grid min-w-0 gap-0.5 pr-4">
                 <span className="truncate text-sm font-semibold text-stone-100">{persona.name}</span>
                 <span className="line-clamp-2 text-[11px] leading-snug text-stone-400">{persona.tagline}</span>
                 <AxesSummary axes={persona.axes} />
                 {!persona.builtin && <span className="mt-0.5 text-[10px] uppercase tracking-wide text-amber-200/70">Custom — double-click to edit</span>}
               </span>
+              {canGeneratePortrait && <span role="button" tabIndex={0} aria-label={`Generate portrait for ${persona.name}`}
+                onClick={(event) => { event.stopPropagation(); void generatePortraitFor(persona); }}
+                onKeyDown={(event) => { if (event.key === "Enter") { event.stopPropagation(); void generatePortraitFor(persona); } }}
+                className="absolute bottom-1.5 right-1.5 rounded-full border border-stone-700 bg-stone-900/90 p-1 text-stone-400 transition hover:text-amber-200">
+                {generatingPortrait === persona.id ? <Loader2 size={11} className="animate-spin" aria-hidden="true" /> : <Sparkles size={11} aria-hidden="true" />}
+              </span>}
             </button>
           );
         })}
@@ -224,7 +232,7 @@ export function NarratorSection({ apiKey, imageModel, onGenerationCost }: {
       {error && <p className="text-xs text-red-300">{error}</p>}
       {editing && <NarratorEditor draft={editing} onChange={setEditing} onSave={saveEditing} onCancel={() => setEditing(null)}
         onDelete={profile.customNarrators.some(({ id }) => id === editing.id) ? deleteEditing : undefined}
-        onGeneratePortrait={() => void generatePortrait()} generatingPortrait={generatingPortrait} canGeneratePortrait={Boolean(apiKey)} />}
+        onGeneratePortrait={() => void generatePortraitFor(editing)} generatingPortrait={generatingPortrait === editing.id} canGeneratePortrait={Boolean(apiKey)} />}
     </section>
   );
 }

@@ -16,7 +16,7 @@ import {
 import type { GameSession } from "./types";
 
 const backupFormat = "litednd-drive-backup";
-import { validPlayerProfile, type PlayerProfile } from "./narrator";
+import { DEFAULT_NARRATORS, validPlayerProfile, type PlayerProfile } from "./narrator";
 
 const backupVersion = 1;
 
@@ -152,10 +152,10 @@ export async function createLocalBackup(
   // with the profile they belong to so a restored narrator keeps their face
   const narratorPortraits: Record<string, string> = {};
   if (playerProfile) {
-    for (const narrator of playerProfile.customNarrators) {
-      if (!narrator.portraitId) continue;
-      const data = await loadSceneImage(`narrator-portrait-${narrator.id}`);
-      if (data) narratorPortraits[narrator.id] = data;
+    const ids = new Set([...DEFAULT_NARRATORS.map(({ id }) => id), ...playerProfile.customNarrators.map(({ id }) => id)]);
+    for (const id of ids) {
+      const data = await loadSceneImage(`narrator-portrait-${id}`);
+      if (data) narratorPortraits[id] = data;
     }
   }
   return {

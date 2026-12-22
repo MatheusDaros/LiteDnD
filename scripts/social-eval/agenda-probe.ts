@@ -23,13 +23,13 @@ const gmText = "Mara slumps behind the counter, then slides a heavy envelope acr
 
 const prompt = buildLedgerExtractionPrompt(session as any, gmText, "I congratulate her.");
 const response = await ai.models.generateContent({
-  model: "gemini-3-flash-preview",
+  model: "gemini-helium",
   contents: prompt,
   config: { responseMimeType: "application/json", responseJsonSchema: ledgerPatchJsonSchema as never },
 });
 const patch = parseCampaignLedgerPatch(JSON.parse(response.text ?? "{}"));
-console.log("agenda patch:", JSON.stringify(patch.characters?.find((c) => c.id === "mara")?.agenda ?? null));
-const noProgress = !patch.characters?.find((c) => c.id === "mara")?.agenda?.progress;
+console.log("agenda patch:", JSON.stringify(patch.characters?.find((c: { id: string }) => c.id === "mara")?.agenda ?? null));
+const noProgress = !patch.characters?.find((c: { id: string }) => c.id === "mara")?.agenda?.progress;
 console.log(noProgress ? "FAIL — agenda did not evolve though the fiction resolved it" : "PASS — extraction evolved the agenda");
 }
 void main();

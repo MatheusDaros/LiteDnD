@@ -288,7 +288,7 @@ export function GmChatPanel({ session, hasKey, onClose, onAsk, onRemoveTweaks, o
         <header className="flex shrink-0 items-start justify-between gap-3 border-b border-stone-800 p-4 sm:p-5">
           <div>
             <p className="eyebrow"><Info size={14} aria-hidden="true" /> Out of character</p>
-            <h2 id="gm-chat-title" className="mt-1 font-serif text-2xl">GM Tools</h2>
+            <h2 id="gm-chat-title" className="mt-1 font-serif text-2xl">GM Tools · {persona.name}</h2>
             <p className="mt-1 text-sm text-stone-400">Ask out-of-character questions, tune narration, or inspect costs. Chat won’t advance the game, but answers can spoil hidden truths.</p>
           </div>
           <button type="button" className="icon-button" aria-label="Close GM Tools" onClick={onClose}><X size={17} /></button>

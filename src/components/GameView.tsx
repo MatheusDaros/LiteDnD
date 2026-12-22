@@ -7,8 +7,7 @@ import { mergeRefreshedCampaigns } from "@/lib/campaignRefresh";
 import { parseDialogue } from "@/lib/dialogue";
 import {
   deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
-  clearSessionDeleted, deleteAudioAssets, loadUiConfig, retireSession, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSession, saveSessions, saveUiConfig, subscribeCampaignChanges,
-} from "@/lib/storage";
+  clearSessionDeleted, deleteAudioAssets, loadUiConfig, retireSession, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSession, saveSessions, saveUiConfig, subscribeCampaignChanges, loadPlayerProfile, savePlayerProfile } from "@/lib/storage";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type GameSession, type MusicMood } from "@/lib/types";
 import type { GenerationCostReporter } from "@/lib/generationCosts";
 import { flushQueuedGenerationCosts, queuedGenerationCostSessionIds, sessionGenerationCostReporter } from "@/lib/generationCostQueue";
@@ -41,6 +40,8 @@ import { cancelDiceCheck, commitDiceRoll, compressionProposal, confirmChapter, e
 import { useStoredImage } from "./useStoredImage";
 import { ExpandablePortrait } from "./ExpandablePortrait";
 import { BrandMark } from "./BrandMark";
+import { narratorPromptOptions, resolveActiveNarrator } from "../lib/playerNarrator";
+import { useActiveNarrator } from "./usePlayerProfile";
 
 function nextTimestampAfter(previous: string): string {
   const previousMs = Date.parse(previous);
@@ -460,6 +461,8 @@ export default function GameView() {
   const [dialogueSelection, setDialogueSelection] = useState<string[]>([]);
   const [journal, setJournal] = useState<{ characterId?: string } | null>(null);
   const [showGmChat, setShowGmChat] = useState(false);
+  const { persona: activePersona, profile: playerProfile } = useActiveNarrator();
+  const pendingNarratorNotices = playerProfile.recommendations.filter((recommendation) => recommendation.narratorId === activePersona.id && recommendation.status === "pending").length;
   const [gmModeId, setGmModeId] = useState<string | null>(null);
   const [editTurnId, setEditTurnId] = useState<string | null>(null);
   const [renamingCampaign, setRenamingCampaign] = useState(false);
@@ -814,10 +817,29 @@ export default function GameView() {
     sharedOperationState.gmChatClaims.current.add(target.id);
     const userMessage = { id: crypto.randomUUID(), role: "user" as const, text: question, createdAt };
     try {
-      const { reply, permanentTweaks } = await askGmChat({
+      const narratorOptions = narratorPromptOptions();
+      const { reply, permanentTweaks, playerPreferences } = await askGmChat({
+        ...narratorOptions,
         session: target, question, apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking,
         onGenerationCost: generationCostReporter(target.id, target.turnCount),
       });
+      if (playerPreferences.length) {
+        const profile = loadPlayerProfile();
+        const personaId = narratorOptions.narrator.id;
+        const existing = new Set((profile.notesByNarrator[personaId] ?? []).map((note: { text: string }) => note.text.toLowerCase()));
+        const fresh = playerPreferences.filter((note: string) => !existing.has(note.toLowerCase()));
+        if (fresh.length) {
+          savePlayerProfile({
+            ...profile,
+            notesByNarrator: {
+              ...profile.notesByNarrator,
+              [personaId]: [...(profile.notesByNarrator[personaId] ?? []), ...fresh.map((text: string) => ({
+                id: crypto.randomUUID(), text, source: "chat" as const, createdAt: new Date().toISOString(),
+              }))],
+            },
+          });
+        }
+      }
       const saved = update(target.id)((current) => {
         const appliedTweaks = permanentTweaks.filter((tweak) => !current.narrationTweaks.includes(tweak));
         return {
@@ -904,7 +926,7 @@ export default function GameView() {
       mechanicsModel: settings.models.mechanicsModel,
       mechanicsThinking: settings.models.mechanicsThinking,
       ttsModel: settings.models.ttsModel,
-      narratorVoice: settings.models.narratorVoice,
+      narratorVoice: resolveActiveNarrator().persona.ttsVoice || settings.models.narratorVoice,
       characterNames: voiceSession.characterFacts.map(({ name }) => name),
       playerName: voiceSession.playerProperties?.name || player?.name,
       playerGender,
@@ -1394,7 +1416,9 @@ export default function GameView() {
               <button type="button" className="button max-lg:hidden! aria-pressed:border-amber-400/50! aria-pressed:text-amber-200! lg:inline-flex" aria-pressed={gmMode}
                 title="Inspect hidden truth and edit the latest turn"
                 onClick={() => setGmModeId(gmMode ? null : session.id)}><Pencil size={14} aria-hidden="true" /> GM Mode</button>
-              <button type="button" className="button max-lg:hidden! lg:inline-flex" onClick={() => setShowGmChat(true)}><Info size={14} aria-hidden="true" /> GM Tools</button>
+              <button type="button" className="button relative max-lg:hidden! lg:inline-flex" onClick={() => setShowGmChat(true)}><Info size={14} aria-hidden="true" /> GM Tools
+                {pendingNarratorNotices > 0 && <span className="absolute -right-1.5 -top-1.5 grid size-4.5 place-items-center rounded-full bg-amber-400 text-[10px] font-bold text-stone-950" aria-label={`${pendingNarratorNotices} narrator notices`}>{pendingNarratorNotices}</span>}
+              </button>
             </>}
             {session && <button type="button" className="button max-lg:hidden! lg:inline-flex" onClick={() => setCompression(true)}
               disabled={blocked || !session.activeMessages.length}>End Chapter</button>}
@@ -1423,7 +1447,9 @@ export default function GameView() {
                   onClick={() => { closeTopbarMenu(); setShowMusic((open) => !open); }}><Music size={14} aria-hidden="true" /> Music</button>}
                 {session && <button type="button" className="button justify-start aria-pressed:border-amber-400/50! aria-pressed:text-amber-200!" aria-pressed={gmMode}
                   onClick={() => { closeTopbarMenu(); setGmModeId(gmMode ? null : session.id); }}><Pencil size={14} aria-hidden="true" /> GM Mode</button>}
-                {session && <button type="button" className="button justify-start" onClick={() => { closeTopbarMenu(); setShowGmChat(true); }}><Info size={14} aria-hidden="true" /> GM Tools</button>}
+                {session && <button type="button" className="button justify-start" onClick={() => { closeTopbarMenu(); setShowGmChat(true); }}><Info size={14} aria-hidden="true" /> GM Tools
+                  {pendingNarratorNotices > 0 && <span className="ml-auto grid size-4.5 place-items-center rounded-full bg-amber-400 text-[10px] font-bold text-stone-950">{pendingNarratorNotices}</span>}
+                </button>}
                 {session && <button type="button" className="button justify-start" disabled={blocked || !session.activeMessages.length}
                   onClick={() => { closeTopbarMenu(); setCompression(true); }}>End Chapter</button>}
                 <button type="button" className="button justify-start" disabled={Boolean(operation)}

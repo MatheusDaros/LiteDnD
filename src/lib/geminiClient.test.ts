@@ -107,7 +107,7 @@ it("answers GM questions separately and accepts only well-formed permanent tweak
     .mockResolvedValueOnce({ text: '{"reply":"Understood.","permanentTweaks":["Use shorter paragraphs."]}' })
     .mockResolvedValueOnce({ text: '{"reply":"Understood.","permanentTweaks":[" Slow the pacing. ","Increase the difficulty.","Slow the pacing."]}' })
     .mockResolvedValueOnce({ text: '{"reply":"Bad shape","permanentTweaks":[42]}' });
-  await expect(askGmChat(request)).resolves.toEqual({ reply: "At the harbor.", permanentTweaks: [] });
+  await expect(askGmChat(request)).resolves.toEqual({ reply: "At the harbor.", permanentTweaks: [], playerPreferences: [] });
   await expect(askGmChat({ ...request, question: "Always use shorter paragraphs." }))
     .resolves.toMatchObject({ permanentTweaks: ["Use shorter paragraphs."] });
   await expect(askGmChat({ ...request, question: "Make the game slower and increase the difficulty" }))

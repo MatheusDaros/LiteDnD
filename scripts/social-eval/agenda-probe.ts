@@ -7,7 +7,7 @@ import { ledgerPatchJsonSchema } from "../../src/lib/geminiClient";
 async function main() {
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
 
-const session: any = {
+const session = {
   id: "probe", turnCount: 4, currentSceneLabel: "the pawnshop after hours",
   worldSettings: "A gritty harbor city.", characterSetup: "Rook, a smuggler.",
   activeMessages: [],
@@ -21,7 +21,7 @@ const session: any = {
 
 const gmText = "Mara slumps behind the counter, then slides a heavy envelope across to Rook. 'That's the last of it,' she breathes, barely believing the words. 'The debt is paid. The shop is mine — truly mine — as of tonight.' Her hands shake as she locks the ledger away.";
 
-const prompt = buildLedgerExtractionPrompt(session as any, gmText, "I congratulate her.");
+const prompt = buildLedgerExtractionPrompt(session as never, gmText, "I congratulate her.");
 const response = await ai.models.generateContent({
   model: "gemini-helium",
   contents: prompt,

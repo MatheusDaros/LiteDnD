@@ -16,6 +16,8 @@ import {
 import type { GameSession } from "./types";
 
 const backupFormat = "litednd-drive-backup";
+import { validPlayerProfile, type PlayerProfile } from "./narrator";
+
 const backupVersion = 1;
 
 export interface SessionBackup {
@@ -45,6 +47,8 @@ export interface DriveBackup {
   syncedApiKey?: SyncedApiKey;
   apiKeySyncConsent?: ApiKeySyncConsent;
   keyVault?: Record<string, unknown>;
+  playerProfile?: PlayerProfile;
+  narratorPortraits?: Record<string, string>;
 }
 
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -87,7 +91,9 @@ export function validDriveBackup(value: unknown): value is DriveBackup {
     Object.values(value.tombstones).every(text) &&
     (value.syncedApiKey === undefined || validSyncedApiKey(value.syncedApiKey)) &&
     (value.apiKeySyncConsent === undefined || validApiKeySyncConsent(value.apiKeySyncConsent)) &&
-    (value.keyVault === undefined || record(value.keyVault));
+    (value.keyVault === undefined || record(value.keyVault)) &&
+    (value.playerProfile === undefined || validPlayerProfile(value.playerProfile)) &&
+    (value.narratorPortraits === undefined || assetMap(value.narratorPortraits));
 }
 
 export function parseDriveBackupDetails(jsonText: string): { backup: DriveBackup; hasLegacyKeyVault: boolean } {
@@ -107,6 +113,8 @@ export function parseDriveBackupDetails(jsonText: string): { backup: DriveBackup
       ...(value.syncedApiKey ? { syncedApiKey: { ...value.syncedApiKey } } : {}),
       ...(value.apiKeySyncConsent ? { apiKeySyncConsent: { ...value.apiKeySyncConsent } } : {}),
       ...(record(value.keyVault) ? { keyVault: value.keyVault } : {}),
+      ...(validPlayerProfile(value.playerProfile) ? { playerProfile: value.playerProfile } : {}),
+      ...(assetMap(value.narratorPortraits) ? { narratorPortraits: value.narratorPortraits } : {}),
     },
     hasLegacyKeyVault,
   };
@@ -131,7 +139,25 @@ export async function createLocalBackup(
   tombstones: Record<string, string>,
   syncedApiKey?: SyncedApiKey,
   apiKeySyncConsent?: ApiKeySyncConsent,
+  playerProfile?: PlayerProfile,
 ): Promise<DriveBackup> {
+  if (playerProfile
+    && !playerProfile.customNarrators.length
+    && !Object.keys(playerProfile.notesByNarrator).length
+    && !playerProfile.recommendations.length
+    && playerProfile.activeNarratorId === "narrator-chronicler") {
+    playerProfile = undefined;
+  }
+  // narrator portraits live in the shared image store outside any session — they travel
+  // with the profile they belong to so a restored narrator keeps their face
+  const narratorPortraits: Record<string, string> = {};
+  if (playerProfile) {
+    for (const narrator of playerProfile.customNarrators) {
+      if (!narrator.portraitId) continue;
+      const data = await loadSceneImage(`narrator-portrait-${narrator.id}`);
+      if (data) narratorPortraits[narrator.id] = data;
+    }
+  }
   return {
     format: backupFormat,
     version: backupVersion,
@@ -142,6 +168,8 @@ export async function createLocalBackup(
     tombstones: { ...tombstones },
     ...(syncedApiKey ? { syncedApiKey } : {}),
     ...(apiKeySyncConsent ? { apiKeySyncConsent } : {}),
+    ...(playerProfile ? { playerProfile } : {}),
+    ...(Object.keys(narratorPortraits).length ? { narratorPortraits } : {}),
   };
 }
 
@@ -171,12 +199,16 @@ export function sameDriveBackupContent(first: DriveBackup, second: DriveBackup):
     syncedApiKey: first.syncedApiKey,
     apiKeySyncConsent: first.apiKeySyncConsent,
     keyVault: first.keyVault,
+    playerProfile: first.playerProfile,
+    narratorPortraits: first.narratorPortraits,
   })) === JSON.stringify(canonicalValue({
     sessions: second.sessions,
     tombstones: second.tombstones,
     syncedApiKey: second.syncedApiKey,
     apiKeySyncConsent: second.apiKeySyncConsent,
     keyVault: second.keyVault,
+    playerProfile: second.playerProfile,
+    narratorPortraits: second.narratorPortraits,
   }));
 }
 
@@ -243,6 +275,8 @@ export function mergeDriveBackups(local: DriveBackup, remote: DriveBackup | null
   const apiKeySyncConsent = mergeApiKeySyncConsents(local.apiKeySyncConsent, remote?.apiKeySyncConsent);
   const syncedApiKey = apiKeySyncConsent?.enabled ? mergeSyncedApiKeys(local.syncedApiKey, remote?.syncedApiKey) : undefined;
   const keyVault = syncedApiKey ? undefined : mergeLegacyKeyVaults(local.keyVault, remote?.keyVault);
+  const playerProfile = mergePlayerProfiles(local.playerProfile, remote?.playerProfile);
+  const narratorPortraits = { ...remote?.narratorPortraits, ...local.narratorPortraits };
   return {
     format: backupFormat,
     version: backupVersion,
@@ -254,6 +288,39 @@ export function mergeDriveBackups(local: DriveBackup, remote: DriveBackup | null
     ...(syncedApiKey ? { syncedApiKey } : {}),
     ...(apiKeySyncConsent ? { apiKeySyncConsent } : {}),
     ...(keyVault ? { keyVault } : {}),
+    ...(playerProfile ? { playerProfile } : {}),
+    ...(Object.keys(narratorPortraits).length ? { narratorPortraits } : {}),
+  };
+}
+
+export function mergePlayerProfiles(first: PlayerProfile | undefined, second: PlayerProfile | undefined): PlayerProfile | undefined {
+  if (!first) return second;
+  if (!second) return first;
+  const newer = first.updatedAt >= second.updatedAt ? first : second;
+  const older = newer === first ? second : first;
+  const narratorMap = new Map<string, PlayerProfile["customNarrators"][number]>();
+  for (const narrator of older.customNarrators) narratorMap.set(narrator.id, narrator);
+  for (const narrator of newer.customNarrators) narratorMap.set(narrator.id, narrator);
+  const narratorIds = new Set([...Object.keys(first.notesByNarrator), ...Object.keys(second.notesByNarrator)]);
+  const notesByNarrator: PlayerProfile["notesByNarrator"] = {};
+  for (const id of narratorIds) {
+    const notes = new Map<string, PlayerProfile["notesByNarrator"][string][number]>();
+    for (const note of second.notesByNarrator[id] ?? []) notes.set(note.id, note);
+    for (const note of first.notesByNarrator[id] ?? []) notes.set(note.id, note);
+    if (notes.size) notesByNarrator[id] = [...notes.values()];
+  }
+  const recommendations = new Map<string, PlayerProfile["recommendations"][number]>();
+  for (const entry of [...second.recommendations, ...first.recommendations]) {
+    const existing = recommendations.get(entry.id);
+    if (!existing || existing.status === "pending") recommendations.set(entry.id, entry);
+  }
+  return {
+    version: 1,
+    customNarrators: [...narratorMap.values()],
+    activeNarratorId: newer.activeNarratorId,
+    notesByNarrator,
+    recommendations: [...recommendations.values()],
+    updatedAt: newer.updatedAt >= older.updatedAt ? newer.updatedAt : older.updatedAt,
   };
 }
 
@@ -287,6 +354,9 @@ export async function applyDriveBackup(backup: DriveBackup, localSessions: reado
   const previousAudio = new Map<string, string | null>();
   try {
     for (const id of images.keys()) previousImages.set(id, await loadSceneImage(id));
+    for (const [narratorId, data] of Object.entries(backup.narratorPortraits ?? {})) {
+      await saveSceneImage(`narrator-portrait-${narratorId}`, data);
+    }
     for (const id of audio.keys()) previousAudio.set(id, await loadAudioAsset(id));
     for (const [id, data] of images) {
       if (previousImages.get(id) !== data) await saveSceneImage(id, data);
@@ -310,6 +380,7 @@ export async function applyDriveBackup(backup: DriveBackup, localSessions: reado
   // deletion); their assets must survive cleanup, so compute keep-sets from the final stored state.
   const surviving = await loadSessions();
   const keepImages = new Set(surviving.flatMap(ownedImageIds));
+  for (const narratorId of Object.keys(backup.narratorPortraits ?? {})) keepImages.add(`narrator-portrait-${narratorId}`);
   const keepAudio = new Set(surviving.flatMap(ownedAudioIds));
   const staleImages = [...new Set(localSessions.flatMap(ownedImageIds))].filter((id) => !keepImages.has(id));
   const staleAudio = [...new Set(localSessions.flatMap(ownedAudioIds))].filter((id) => !keepAudio.has(id));

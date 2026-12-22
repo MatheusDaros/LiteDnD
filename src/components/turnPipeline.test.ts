@@ -20,6 +20,12 @@ const io = vi.hoisted(() => ({
   saveSceneImage: vi.fn(),
   loadSceneImage: vi.fn(),
   deleteSceneImages: vi.fn(),
+  observePlayerPreference: vi.fn(async () => null),
+  loadPlayerProfile: () => ({
+    version: 1, customNarrators: [], activeNarratorId: "narrator-chronicler",
+    notesByNarrator: {}, recommendations: [], updatedAt: "",
+  }),
+  savePlayerProfile: vi.fn(),
 }));
 
 vi.mock("../lib/geminiClient", () => io);

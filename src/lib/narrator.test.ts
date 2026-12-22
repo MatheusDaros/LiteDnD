@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import {
+  activeNarrator, allNarrators, DEFAULT_NARRATORS, defaultPlayerProfile, narratorChatBlock, narratorTextureBlock,
+  normalizeRecommendationFingerprint, validNarratorPersona, validPlayerProfile, type NarratorPersona,
+} from "./narrator";
+
+function customPersona(overrides: Partial<NarratorPersona> = {}): NarratorPersona {
+  return {
+    id: "narrator-custom-test", name: "The Test", tagline: "tag",
+    axes: { tone: 4, detail: 0, pressure: 2, pacing: 3 },
+    styleNotes: "style", chatNotes: "chat", ttsVoice: "Puck", createdAt: "",
+    ...overrides,
+  };
+}
+
+describe("narrator personas", () => {
+  it("defaults to the Chronicler when nothing is stored", () => {
+    const profile = defaultPlayerProfile();
+    expect(profile.activeNarratorId).toBe("narrator-chronicler");
+    expect(activeNarrator(profile).name).toBe("The Chronicler");
+  });
+
+  it("falls back to the Chronicler when the active id is unknown", () => {
+    const profile = { ...defaultPlayerProfile(), activeNarratorId: "narrator-deleted" };
+    expect(activeNarrator(profile).id).toBe("narrator-chronicler");
+  });
+
+  it("merges builtin and custom narrators without collisions", () => {
+    const profile = { ...defaultPlayerProfile(), customNarrators: [customPersona()] };
+    const all = allNarrators(profile);
+    expect(all.length).toBe(DEFAULT_NARRATORS.length + 1);
+    expect(new Set(all.map(({ id }) => id)).size).toBe(all.length);
+  });
+
+  it("resolves a custom active narrator", () => {
+    const persona = customPersona();
+    const profile = { ...defaultPlayerProfile(), customNarrators: [persona], activeNarratorId: persona.id };
+    expect(activeNarrator(profile).name).toBe("The Test");
+  });
+
+  it("texture block carries style, dials, and player notes — taste language only", () => {
+    const persona = customPersona();
+    const block = narratorTextureBlock(persona, [
+      { id: "n1", text: "prefers combat scenes short", source: "chat", createdAt: "" },
+    ]);
+    expect(block).toContain("The Test");
+    expect(block).toContain("strongly comic");
+    expect(block).toContain("strongly terse");
+    expect(block).toContain("prefers combat scenes short");
+    expect(block).toContain("never when conserving facts");
+  });
+
+  it("texture block omits the notes section when empty", () => {
+    expect(narratorTextureBlock(customPersona(), [])).not.toContain("What you know about this player");
+  });
+
+  it("chat block establishes the friend register and cross-campaign amnesia", () => {
+    const block = narratorChatBlock(customPersona(), []);
+    expect(block).toContain("longtime storytelling friend");
+    expect(block).toContain("each story world is new");
+    expect(block).toContain("chat");
+  });
+
+  it("fingerprints normalize punctuation, case, and whitespace", () => {
+    expect(normalizeRecommendationFingerprint("Prefers Combat, short!")).toBe(normalizeRecommendationFingerprint("prefers combat short"));
+  });
+
+  it("validates axes within 0..4 integers", () => {
+    expect(validNarratorPersona(customPersona())).toBe(true);
+    expect(validNarratorPersona(customPersona({ axes: { tone: 5, detail: 0, pressure: 2, pacing: 3 } }))).toBe(false);
+    expect(validNarratorPersona(customPersona({ axes: { tone: 2.5, detail: 0, pressure: 2, pacing: 3 } }))).toBe(false);
+    expect(validNarratorPersona(customPersona({ name: "" }))).toBe(false);
+    expect(validNarratorPersona(null)).toBe(false);
+  });
+
+  it("validates the player profile shape", () => {
+    expect(validPlayerProfile(defaultPlayerProfile())).toBe(true);
+    expect(validPlayerProfile({ ...defaultPlayerProfile(), version: 2 })).toBe(false);
+    expect(validPlayerProfile({ ...defaultPlayerProfile(), customNarrators: [{ broken: true }] })).toBe(false);
+  });
+
+  it("every builtin persona is valid and distinct in voice and texture", () => {
+    const voices = new Set(DEFAULT_NARRATORS.map(({ ttsVoice }) => ttsVoice));
+    expect(voices.size).toBe(DEFAULT_NARRATORS.length);
+    for (const persona of DEFAULT_NARRATORS) {
+      expect(validNarratorPersona(persona)).toBe(true);
+      expect(persona.styleNotes.length).toBeGreaterThan(40);
+    }
+  });
+});

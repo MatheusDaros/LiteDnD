@@ -7,6 +7,7 @@ import { estimatePresetTurnCost } from "@/lib/generationCosts";
 import { resolveSavedApiKey } from "@/lib/apiKeyDraft";
 import { CONFIGURATION_PRESETS, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, MODEL_CATALOG, NARRATOR_VOICE_OPTIONS, type ConfigurationPreset, type ModelConfig, type ThinkingPreference, type UiConfig } from "@/lib/types";
 import { ModelPicker } from "./ModelPicker";
+import { NarratorSection } from "./NarratorSection";
 
 type ModelKey = keyof typeof MODEL_CATALOG;
 
@@ -294,6 +295,10 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
           </section>
 
           {driveBackup}
+
+          <div className="border-t border-stone-800 pt-4">
+            <NarratorSection apiKey={resolveSavedApiKey(key, apiKey, keyEdited) ?? ""} imageModel={draft.imageModel} />
+          </div>
 
           <section aria-label="Interface" className="border-t border-stone-800 pt-4">
             <h3 className="font-serif text-xl leading-tight">Interface</h3>

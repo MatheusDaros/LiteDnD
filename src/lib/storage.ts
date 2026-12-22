@@ -1,4 +1,5 @@
 import { validPendingDiceCheck } from "./dice";
+import { defaultPlayerProfile, validPlayerProfile, type PlayerProfile } from "./narrator";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CampaignLedger, type CharacterFacts, type GameSession, type GenerationCostEntry, type InventoryHolder, type ModelConfig, type MusicTheme, type UiConfig } from "./types";
 import { ownedImageIds } from "./sessionImages";
 import { ownedAudioIds } from "./sessionAudio";
@@ -25,6 +26,7 @@ const keys = {
   deletedSessions: "litednd:deleted-sessions",
   activeSessionId: "litednd:activeSessionId",
   campaignSync: "litednd:campaign-sync",
+  playerProfile: "litednd:player-profile",
 };
 
 function read(key: string): string | null {
@@ -446,6 +448,40 @@ export function loadActiveSessionId(): string | null {
 
 export function saveActiveSessionId(id: string | null): void {
   write(keys.activeSessionId, id);
+}
+
+// the player profile is above-campaign state: narrators, their knowledge of the player,
+// and pending recommendations live across every session. it is small and synchronous —
+// unlike campaigns it never needs IndexedDB
+// cached so useSyncExternalStore receives a referentially stable snapshot — the cache is
+// invalidated on every write, and the raw string comparison covers writes from other tabs
+let playerProfileCache: { raw: string | null; profile: PlayerProfile } | null = null;
+
+export function loadPlayerProfile(): PlayerProfile {
+  const raw = read(keys.playerProfile);
+  if (playerProfileCache && playerProfileCache.raw === raw) return playerProfileCache.profile;
+  let profile = defaultPlayerProfile();
+  if (raw) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (validPlayerProfile(parsed)) profile = parsed;
+    } catch { /* fall through to default */ }
+  }
+  playerProfileCache = { raw, profile };
+  return profile;
+}
+
+export function savePlayerProfile(profile: PlayerProfile): void {
+  write(keys.playerProfile, JSON.stringify({ ...profile, updatedAt: new Date().toISOString() }));
+  playerProfileCache = null;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("litednd:player-profile"));
+}
+
+export function subscribePlayerProfile(listener: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const onEvent = () => listener();
+  window.addEventListener("litednd:player-profile", onEvent);
+  return () => window.removeEventListener("litednd:player-profile", onEvent);
 }
 
 const imageStore = "images";

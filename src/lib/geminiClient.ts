@@ -31,6 +31,7 @@ import {
   type GenerationCostReporter,
   type GenerationTokenUsage,
 } from "./generationCosts";
+import type { NarratorPersona, NarratorPlayerNote } from "./narrator";
 import {
   NARRATOR_SPEAKER, audioDataUrl, chunkSpeechSegments, scriptCoversProse, voiceForSpeaker,
   type SpeechAudioChunk, type SpeechSegment,
@@ -615,18 +616,40 @@ export async function assessChapterGrowth(request: SessionRequest & { chapterTex
   }).slice(0, 2);
 }
 
-export async function askGmChat(request: SessionRequest & { question: string }): Promise<{ reply: string; permanentTweaks: string[] }> {
+export async function askGmChat(request: SessionRequest & { question: string; narrator?: NarratorPersona; narratorNotes?: readonly NarratorPlayerNote[] }): Promise<{ reply: string; permanentTweaks: string[]; playerPreferences: string[] }> {
   const question = request.question.trim();
   if (!question) throw new Error("Ask a question first.");
-  const result = await generateJson({ ...request, costKind: "gm-chat" }, buildGmChatPrompt(request.session, question), {
+  const result = await generateJson({ ...request, costKind: "gm-chat" }, buildGmChatPrompt(request.session, question, { narrator: request.narrator, narratorNotes: request.narratorNotes }), {
     type: "object",
     required: ["reply", "permanentTweaks"],
-    properties: { reply: stringSchema, permanentTweaks: stringArraySchema },
+    properties: { reply: stringSchema, permanentTweaks: stringArraySchema, playerPreferences: stringArraySchema },
   });
   if (!object(result) || !nonblank(result.reply) || !strings(result.permanentTweaks) || !result.permanentTweaks.every(nonblank)) {
     throw new Error("Google AI returned an invalid GM chat response.");
   }
-  return { reply: result.reply.trim(), permanentTweaks: [...new Set(result.permanentTweaks.map((tweak) => tweak.trim()))] };
+  const playerPreferences = strings(result.playerPreferences) ? result.playerPreferences.filter(nonblank).map((note) => note.trim()) : [];
+  return { reply: result.reply.trim(), permanentTweaks: [...new Set(result.permanentTweaks.map((tweak) => tweak.trim()))], playerPreferences: [...new Set(playerPreferences)] };
+}
+
+// rare, high-bar: the narrator notices something durable about the player as a player.
+// observations are candidates only — nothing is stored until the player accepts, and a
+// dismissal is final for that observation. taste, never fiction.
+export async function observePlayerPreference(request: ModelRequest & {
+  playerInputs: string[];
+  existingNotes: string[];
+  dismissedFingerprints: string[];
+}): Promise<{ proposal: string; note: string } | null> {
+  const result = await generateJson({ ...request, costKind: "other" }, [
+    "You are a tabletop RPG narrator who has shared many campaigns with this player. Review their recent in-game inputs and judge whether they reveal one durable preference about how they like the story told — pacing, combat density, prose length, tone, what they engage with versus skim. The bar is high: propose only when the evidence is strong and repeated across inputs, never from a single moment. Taste only — never facts about the fiction, the character, or the world. If nothing clears the bar, or the observation duplicates what you already know, return an empty proposal.",
+    "## What you already know about this player\n" + JSON.stringify(request.existingNotes),
+    "## Recent player inputs (oldest first)\n" + JSON.stringify(request.playerInputs),
+  ].join("\n\n"), {
+    type: "object",
+    required: ["proposal", "note"],
+    properties: { proposal: stringSchema, note: stringSchema },
+  }, "LOW");
+  if (!object(result) || !nonblank(result.proposal) || !nonblank(result.note)) return null;
+  return { proposal: String(result.proposal).trim(), note: String(result.note).trim() };
 }
 
 export async function generateCampaignTitle(request: ModelRequest & { worldPrompt: string; characterPrompt: string }): Promise<string> {

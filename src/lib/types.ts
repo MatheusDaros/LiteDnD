@@ -39,6 +39,7 @@ export interface UiConfig {
   autoNarrationSpeech: boolean;
   diceConfirmMode: DiceConfirmMode;
   diceConfirmSeconds: number;
+  imageStyleContract?: string;
 }
 
 export const DEFAULT_UI_CONFIG: Readonly<UiConfig> = {
@@ -104,7 +105,7 @@ export const MODEL_CATALOG: Readonly<Record<GenerativeModelKey, readonly ModelOp
 };
 
 export type PresetModelConfig = Omit<ModelConfig, "narratorVoice">;
-export type PresetUiConfig = Omit<UiConfig, "storyFontScale" | "diceConfirmMode" | "diceConfirmSeconds">;
+export type PresetUiConfig = Omit<UiConfig, "storyFontScale" | "diceConfirmMode" | "diceConfirmSeconds" | "imageStyleContract">;
 
 export interface ConfigurationPreset {
   id: "cheapest" | "standard" | "quality";

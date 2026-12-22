@@ -2,7 +2,7 @@
 
 import { Brain, Check, ChevronDown, Coins, Cpu, Crown, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Sparkles, Type, UserRound, Volume2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { validateApiKey } from "@/lib/geminiClient";
+import { IMAGE_STYLE_CONTRACT, validateApiKey } from "@/lib/geminiClient";
 import { estimatePresetTurnCost } from "@/lib/generationCosts";
 import { resolveSavedApiKey } from "@/lib/apiKeyDraft";
 import { CONFIGURATION_PRESETS, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, MODEL_CATALOG, type ConfigurationPreset, type ModelConfig, type ThinkingPreference, type UiConfig } from "@/lib/types";
@@ -198,9 +198,15 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
     }
     const nextKey = resolveSavedApiKey(key, apiKey, keyEdited);
     if (nextKey && validatedKey !== nextKey && !await testKey(nextKey)) return;
-    const nextUi = { ...draftUi, storyFontScale: Math.min(125, Math.max(85, Math.round(draftUi.storyFontScale))) };
+    const styleOverride = draftUi.imageStyleContract?.trim();
+    const nextUi = {
+      ...draftUi,
+      storyFontScale: Math.min(125, Math.max(85, Math.round(draftUi.storyFontScale))),
+      imageStyleContract: styleOverride && styleOverride !== IMAGE_STYLE_CONTRACT ? styleOverride : undefined,
+    };
     try {
       onSave(nextKey, next, nextUi);
+      setDraftUi(nextUi);
     } catch {
       setError("Settings could not be saved in this browser.");
     }
@@ -326,6 +332,22 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
               <GenerationToggle label="Narration voice" description="Generate spoken narration after each game-master turn." icon={Volume2}
                 checked={draftUi.autoNarrationSpeech}
                 onChange={(enabled) => setDraftUi((current) => ({ ...current, autoNarrationSpeech: enabled }))} />
+            </div>
+          </section>
+
+          <section aria-label="Image style" className="border-t border-stone-800 pt-4">
+            <h3 className="font-serif text-xl leading-tight">Image style</h3>
+            <p className="mb-3 mt-1 text-xs leading-relaxed text-stone-400">The style contract prepended to every generated image — portraits and scenes alike. Edit it to make the game yours; keep it as one consistent look so scenes and portraits stay in the same hand.</p>
+            <textarea value={draftUi.imageStyleContract ?? IMAGE_STYLE_CONTRACT} rows={5} maxLength={4000} aria-label="Image style contract"
+              className="field block w-full min-w-0 resize-y px-2.5! py-2! text-xs leading-relaxed"
+              onChange={(event) => setDraftUi((current) => ({ ...current, imageStyleContract: event.target.value }))} />
+            <div className="mt-2 flex items-center justify-between gap-3">
+              <p className="text-[11px] leading-relaxed text-stone-500">Saving text identical to the default keeps the built-in contract, so future improvements still reach you.</p>
+              {(draftUi.imageStyleContract ?? IMAGE_STYLE_CONTRACT).trim() !== IMAGE_STYLE_CONTRACT && <button type="button"
+                className="shrink-0 rounded-full border border-stone-700 px-3 py-1 text-xs font-medium text-stone-300 transition hover:border-stone-500 hover:text-stone-100"
+                onClick={() => setDraftUi((current) => ({ ...current, imageStyleContract: undefined }))}>
+                Reset to default
+              </button>}
             </div>
           </section>
 

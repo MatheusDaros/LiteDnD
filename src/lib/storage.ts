@@ -140,6 +140,11 @@ export function loadUiConfig(): UiConfig {
     if (typeof seconds !== "number" || ![3, 5, 10].includes(seconds)) throw new Error("Invalid saved interface configuration");
     config.diceConfirmSeconds = seconds;
   }
+  const style: unknown = (value as Record<string, unknown>).imageStyleContract;
+  if (typeof style === "string" && style.length <= 4000) {
+    const trimmed = style.trim();
+    if (trimmed) config.imageStyleContract = trimmed;
+  }
   return config;
 }
 
@@ -151,6 +156,7 @@ export function saveUiConfig(config: UiConfig | null): void {
     autoNarrationSpeech: config.autoNarrationSpeech,
     diceConfirmMode: config.diceConfirmMode,
     diceConfirmSeconds: config.diceConfirmSeconds,
+    ...(config.imageStyleContract?.trim() ? { imageStyleContract: config.imageStyleContract.trim() } : {}),
   }));
 }
 

@@ -643,6 +643,24 @@ describe("generateSceneImage", () => {
     });
   });
 
+  it("prepends the player's image style contract instead of the built-in one when set", async () => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => stored.get(key) ?? null,
+        setItem: (key: string, value: string) => stored.set(key, value),
+        removeItem: (key: string) => stored.delete(key),
+      },
+    });
+    stored.set("litednd:ui", JSON.stringify({ storyFontScale: 100, imageStyleContract: "Ink-wash woodcut prints." }));
+    sdk.interact.mockResolvedValue({ output_image: { mime_type: "image/webp", data: "AQ==" } });
+    await generateSceneImage({ ...request, referenceImages: [] });
+    expect(sdk.interact).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      input: [{ type: "text", text: "Ink-wash woodcut prints. " + request.primaryPrompt }],
+    }));
+    vi.unstubAllGlobals();
+  });
+
   it("rejects an invalid reference before any call and rejects an empty image response", async () => {
     sdk.interact.mockResolvedValue({});
     await expect(generateSceneImage({ ...request, referenceImages: ["not a data URL"] })).rejects.toThrow("Invalid reference image");

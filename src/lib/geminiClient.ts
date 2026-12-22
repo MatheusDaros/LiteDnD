@@ -18,6 +18,7 @@ import {
 } from "./prompts";
 import { CHARACTER_GENDERS, type CharacterGender, type CharacterSetupProperties, type GameSession, type GenerationCostKind, type JournalEntry, type MusicMood, type ThinkingPreference } from "./types";
 import { parseCampaignLedgerPatch, type CampaignLedgerPatch } from "./ledger";
+import { loadUiConfig } from "./storage";
 import {
   ABILITIES, DICE_OUTCOME_TIERS, clampDifficultyClass, normalizePlayerMechanics, normalizeSkillLabel, powerBudget,
   type AbilityId, type CharacterSheetProposal, type DiceCheckPlan, type GameDifficulty, type GrowthEntry, type StartingItem,
@@ -1400,7 +1401,10 @@ export const IMAGE_STYLE_CONTRACT = "Rendered in one consistent style: realistic
 export async function generateSceneImage(request: ModelRequest & { primaryPrompt: string; referenceImages: readonly string[] }): Promise<string> {
   const { apiKey, model, primaryPrompt, referenceImages } = request;
   if (!primaryPrompt.trim()) throw new Error("A scene image prompt is required.");
-  const styledPrompt = IMAGE_STYLE_CONTRACT + " " + primaryPrompt;
+  // the player's image-style setting overrides the built-in contract wholesale: the contract is
+  // taste, not truth — the player owns what their game looks like
+  const override = loadUiConfig().imageStyleContract?.trim();
+  const styledPrompt = (override || IMAGE_STYLE_CONTRACT) + " " + primaryPrompt;
   const references = referenceImages.slice(0, 14).map(imageReference);
   const interaction = await createClient(apiKey).interactions.create({
     api_version: "v1beta",

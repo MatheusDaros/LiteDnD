@@ -259,10 +259,12 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
   const tokenOverlap = evidence ? [...inputTokens].some((token) => evidence.tokens.includes(token)) : false;
   // negligible-content inputs ("go on", "yes") carry no pivot signal at all — they are
   // maximally continuous, so only a nonempty disjoint vocabulary pivots
-  // a genuine topic pivot needs enough vocabulary to introduce a topic: single-token
-  // inputs ("continue", "yes", "go on") cannot express a new subject — they are
-  // maximally continuous regardless of overlap. pivot requires 2+ disjoint content tokens
-  const unnamedPivot = Boolean(evidence && mentioned.size === 0 && inputTokens.size >= 2 && !tokenOverlap && evidence.tokens.length > 0);
+  // continuation vocabulary is a small closed class — everything else with content
+  // tokens and no overlap is a topic pivot. (tokens shorter than 4 chars never exist, so
+  // "go on"/"yes"/"ok" are already invisible here; only longish continuations need listing)
+  const CONTINUATION_TOKENS = new Set(["continue", "proceed", "indeed", "okay", "sure", "right", "then", "next", "goon"]);
+  const hasPivotVocabulary = [...inputTokens].some((token) => !CONTINUATION_TOKENS.has(token));
+  const unnamedPivot = Boolean(evidence && mentioned.size === 0 && hasPivotVocabulary && !tokenOverlap && evidence.tokens.length > 0);
   const evidenceUsable = Boolean(evidence && evidence.sceneLabel === session.currentSceneLabel && !entityPivot && !unnamedPivot);
   if (evidence && evidenceUsable) {
     const age = Math.max(0, session.turnCount - evidence.turn);
@@ -282,10 +284,14 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
     // an older memory by name must never lose it to recency noise
     const rankedIds = new Set(ranked.map(({ id }) => id));
     const preciseIds = new Set(precise.map(({ id }) => id));
+    // lexical precision is noisy (two shared words admit a memory) — direct matches lead
+    // but may take at most half the slots, so lookalikes can never displace scored evidence
+    const preciseBudget = precise.slice(0, 6);
+    const preciseBudgetIds = new Set(preciseBudget.map(({ id }) => id));
     const merged = [
-      ...precise,
-      ...ranked.filter(({ id }) => !preciseIds.has(id)),
-      ...fresh.filter(({ id }) => !preciseIds.has(id) && !rankedIds.has(id)),
+      ...preciseBudget,
+      ...ranked.filter(({ id }) => !preciseBudgetIds.has(id)),
+      ...fresh.filter(({ id }) => !preciseBudgetIds.has(id) && !rankedIds.has(id)),
     ].filter((entry, index, list) => list.findIndex(({ id }) => id === entry.id) === index).slice(0, 12);
     // when decay has exhausted the evidence the ranking comes back empty and we fall
     // through to a fresh scoring pass instead

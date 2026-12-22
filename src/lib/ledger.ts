@@ -579,9 +579,11 @@ export function applyLedgerPatch(
     // reference is genuinely ambiguous — a bare token matching one character's first
     // name and another's concatenated full name ("joann" for Joann Smith vs Jo Ann Lee)
     // must never silently misroute a memory. no repair beats a wrong repair
+    // no collapsed-form lookups: "jo ann" collapsed to "joann" is unresolvable — it is as
+    // much Jo Ann Lee's concatenation as Joann Smith's first name. rejection is correct
+    // there; only forms with a single coherent reading may repair
     const candidates = new Set([
       characterIdByNameSlug.get(key.replace(/\s+/g, "-")),
-      characterIdByFirstName.get(key.replace(/\s+/g, "")),
       characterIdByFirstName.get(key),
     ].filter((id): id is string => Boolean(id)));
     return candidates.size === 1 ? [...candidates][0] : trimmed;

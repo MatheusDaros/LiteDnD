@@ -1105,7 +1105,7 @@ function groundingSources(response: GenerateContentResponse): SetupSource[] {
 const ledgerKnowledgeSchema = {
   type: "object",
   required: ["text"],
-  properties: { text: stringSchema, sourceEntryId: stringSchema },
+  properties: { text: stringSchema },
 };
 
 const ledgerHolderSchema = {
@@ -1140,17 +1140,6 @@ export const ledgerPatchJsonSchema = {
           clearVisualAnchor: { type: "boolean" },
           locationId: stringSchema,
           clearLocation: { type: "boolean" },
-          pathLocationIds: stringArraySchema,
-          playerSceneOverlap: stringSchema,
-          sceneOverlaps: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: { locationId: stringSchema, overlap: stringSchema },
-              required: ["locationId", "overlap"],
-            },
-          },
-          finalSceneOverlap: stringSchema,
           presence: stringSchema,
           agenda: {
             type: "object",

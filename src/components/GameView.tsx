@@ -776,7 +776,9 @@ export default function GameView() {
           const current = streamStore.read();
           if (current) streamStore.write({ ...current, prose });
         },
-        onFactsError: () => showError("Some campaign memory updates could not be validated. The turn was regenerated."),
+        onFactsError: (kind) => showError(kind === "extraction-failed"
+          ? "Memory extraction failed — a transient model error. The turn was regenerated; the ledger may be missing this turn's memories."
+          : "Some campaign memory updates could not be validated — see the turn's details for what was rejected. The turn was regenerated."),
         onPipelineWarning: handlePipelineWarning,
         onMessage: (regenerated, narratedSession) => {
           if (settingsRef.current.ui.autoNarrationSpeech) listen(regenerated, narratedSession);
@@ -1171,7 +1173,9 @@ export default function GameView() {
             const current = streamStore.read();
             if (current) streamStore.write({ ...current, prose });
           },
-          onFactsError: () => showError("Some campaign memory updates could not be validated. Your story was saved."),
+          onFactsError: (kind) => showError(kind === "extraction-failed"
+            ? "Memory extraction failed for this turn — a transient model error. Your story was saved; the ledger may be missing this turn's memories."
+            : "Some campaign memory updates could not be validated — see this turn's details for what was rejected. Your story was saved."),
           onPipelineWarning: handlePipelineWarning,
           onMessage: (message, narratedSession) => {
             if (settingsRef.current.ui.autoNarrationSpeech) listen(message, narratedSession);
@@ -1237,7 +1241,9 @@ export default function GameView() {
             const current = streamStore.read();
             if (current) streamStore.write({ ...current, prose });
           },
-          onFactsError: () => showError("Some campaign memory updates could not be validated. Your story was saved."),
+          onFactsError: (kind) => showError(kind === "extraction-failed"
+            ? "Memory extraction failed for this turn — a transient model error. Your story was saved; the ledger may be missing this turn's memories."
+            : "Some campaign memory updates could not be validated — see this turn's details for what was rejected. Your story was saved."),
           onPipelineWarning: handlePipelineWarning,
           onMessage: (message, narratedSession) => {
             if (settingsRef.current.ui.autoNarrationSpeech) listen(message, narratedSession);

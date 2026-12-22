@@ -639,7 +639,6 @@ export async function runDialogueExchange({
     thinkingLevel: "low",
     systemInstruction: DIALOGUE_SYSTEM_PROMPT,
     prompt: buildDialogueContext(session, input, dialogue, {
-      ...narratorPromptOptions(),
       journalMemories,
       interrupt,
       ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll, dice.plan.difficultyClass) } : {}),

@@ -310,7 +310,7 @@ export function buildDialogueContext(
   session: GameSession,
   playerInput: string,
   dialogue: { participantIds: string[] },
-  options: { journalMemories?: JournalEntry[]; diceBinding?: string; interrupt?: boolean; narrator?: NarratorPersona; narratorNotes?: readonly NarratorPlayerNote[] } = {},
+  options: { journalMemories?: JournalEntry[]; diceBinding?: string; interrupt?: boolean } = {},
 ): string {
   const participants = session.characterFacts.filter((character) => dialogue.participantIds.includes(character.id));
   const player = session.characterFacts.find((character) => character.isPlayer);
@@ -319,7 +319,6 @@ export function buildDialogueContext(
   }));
   const memories = (options.journalMemories ?? []).map(({ kind, text, provenance }) => ({ kind, text, provenance }));
   return [
-    ...(options.narrator ? [narratorTextureBlock(options.narrator, options.narratorNotes ?? [])] : []),
     "## Scene\n" + sceneSlice(session),
     "## Player character\n" + JSON.stringify(player ? { name: player.name, facts: player.knownFacts.slice(0, 6) } : {}),
     "## Participants (voice cards and agendas are binding)\n" + JSON.stringify(participants.map((character) => ({

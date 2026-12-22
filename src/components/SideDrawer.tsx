@@ -4,6 +4,7 @@ import { BookOpen, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { RelationshipCard } from "./RelationshipCard";
 import type { GameSession } from "@/lib/types";
+import { derivePlayerKnowledge } from "@/lib/ledger";
 import { CharacterPortrait, type SavePortrait } from "./CharacterPortrait";
 const tabs = ["Characters", "World", "Chapters"] as const;
 type Tab = typeof tabs[number];
@@ -126,7 +127,9 @@ export function SideDrawer({ session, onClose, savePortrait, locked, focusCharac
             <CharacterPortrait character={character} savePortrait={savePortrait} locked={locked} />
             {!character.isPlayer && <RelationshipCard session={session} npcId={character.id} />}
             {character.isPlayer || showHiddenTruth ? <>
-              <FactsList title={character.isPlayer ? "What you know or believe" : "What they know or believe"} facts={character.knownFacts} />
+              <FactsList title={character.isPlayer ? "What you know or believe" : "What they know or believe"} facts={character.isPlayer
+                ? [...character.knownFacts, ...derivePlayerKnowledge(session).filter((text) => !character.knownFacts.includes(text))]
+                : character.knownFacts} />
               <FactsList title={character.isPlayer ? "What you don't know" : "What they don't know"} facts={character.ignorantOf} />
             </> : <p className="rounded-lg border border-stone-800 bg-stone-950/25 px-3 py-2 text-sm text-stone-400">
               What {character.name} knows or doesn’t know stays hidden while playing. Turn on GM Mode to inspect it.

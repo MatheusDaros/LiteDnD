@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLedgerPatch, diffInventory, parseCampaignLedgerPatch } from "./ledger";
+import { applyLedgerPatch, derivePlayerKnowledge, diffInventory, parseCampaignLedgerPatch } from "./ledger";
 import { createEmptyCampaignLedger, type CampaignLedger, type CharacterFacts, type InventoryItem } from "./types";
 
 const now = "2026-12-19T14:00:00.000Z";
@@ -533,5 +533,42 @@ describe("diffInventory", () => {
   it("reports nothing when inventory is unchanged", () => {
     const inv = [item("a", "rope", 1, player)];
     expect(diffInventory(inv, inv.map((entry) => ({ ...entry })))).toEqual([]);
+  });
+});
+
+describe("derivePlayerKnowledge", () => {
+  const player: CharacterFacts = { id: "pc", name: "Rook", isPlayer: true, knownFacts: [], ignorantOf: [] };
+  const entry = (id: string, turnNumber: number, witnessIds: string[], informedIds: string[] = []) => ({
+    id, turnNumber, kind: "event" as const, text: `memory ${id}`, provenance: "observed" as const,
+    actorIds: [], witnessIds, informedIds, locationId: "loc_tavern", importance: 3,
+    tags: [], aboutEntryIds: [], status: "active" as const, supersedes: [], createdAt: "2026-01-01T00:00:00Z",
+  });
+  const session = {
+    characterFacts: [player],
+    ledger: { ...createEmptyCampaignLedger(), journal: [
+      entry("j_seen", 3, ["pc", "mara"]),
+      entry("j_told", 5, [], ["pc"]),
+      entry("j_hidden", 4, ["mara"]),
+      entry("j_first", 1, ["pc"]),
+    ] },
+  } as unknown as Parameters<typeof derivePlayerKnowledge>[0];
+
+  it("derives witnessed and informed memories in turn order, excluding unwitnessed", () => {
+    expect(derivePlayerKnowledge(session)).toEqual(["memory j_first", "memory j_seen", "memory j_told"]);
+  });
+
+  it("returns empty without a player character", () => {
+    expect(derivePlayerKnowledge({ ...session, characterFacts: [] })).toEqual([]);
+  });
+
+  it("excludes revoked memories, and superseded ones whose correction the player also perceived", () => {
+    const rumor = { ...entry("j_rumor", 2, ["pc"]), status: "superseded" as const, supersededBy: "j_truth" };
+    const truth = { ...entry("j_truth", 6, ["pc"]), supersedes: ["j_rumor"] };
+    const revoked = { ...entry("j_revoked", 3, ["pc"]), status: "revoked" as const };
+    const uncorrected = { ...entry("j_uncorrected", 4, ["pc"]), status: "superseded" as const, supersededBy: "j_private_truth" };
+    const privateTruth = { ...entry("j_private_truth", 7, ["mara"]), supersedes: ["j_uncorrected"] };
+    const s = { ...session, ledger: { ...session.ledger, journal: [rumor, truth, revoked, uncorrected, privateTruth] } };
+    // correction witnessed: only the truth remains; correction NOT witnessed: the belief remains
+    expect(derivePlayerKnowledge(s)).toEqual(["memory j_uncorrected", "memory j_truth"]);
   });
 });

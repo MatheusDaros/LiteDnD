@@ -226,7 +226,7 @@ export async function runTurn({
   read: () => GameSession | null;
   update: SessionUpdate;
   onProse: (text: string) => void;
-  onFactsError: () => void;
+  onFactsError: (kind: "extraction-failed" | "validation-rejected") => void;
   onPipelineWarning?: PipelineWarningHandler;
   onProgress?: TurnProgressHandler;
   onMessage?: (message: ChatMessage, session: GameSession) => void;
@@ -316,8 +316,9 @@ export async function runTurn({
     extractLedgerWithRetry({
       apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: narrated, latestGmRaw: raw, playerInput: input,
       onGenerationCost,
-    }, { characterFacts: narrated.characterFacts, ledger: narrated.ledger }, turnNumber).catch(() => {
-      onFactsError();
+    }, { characterFacts: narrated.characterFacts, ledger: narrated.ledger }, turnNumber).catch((error) => {
+      console.warn("Ledger extraction failed entirely", error);
+      onFactsError("extraction-failed");
       return null;
     }),
   ]);
@@ -331,7 +332,7 @@ export async function runTurn({
     const ledgerUpdate = ledgerPatch ? applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, ledgerPatch, turnNumber) : null;
     if (ledgerUpdate?.rejected.length) {
       console.warn("Rejected invalid ledger operations", ledgerUpdate.rejected);
-      onFactsError();
+      onFactsError("validation-rejected");
     }
     const memoryBefore = { characterFacts: current.characterFacts, ledger: current.ledger };
     const withMemorySnapshot = replaceTurnMemorySnapshots(current, message.id, memoryBefore);
@@ -429,7 +430,7 @@ export async function regenerateTurn({
   read: () => GameSession | null;
   update: SessionUpdate;
   onProse: (text: string) => void;
-  onFactsError: () => void;
+  onFactsError: (kind: "extraction-failed" | "validation-rejected") => void;
   onPipelineWarning?: PipelineWarningHandler;
   onProgress?: TurnProgressHandler;
   onMessage?: (message: ChatMessage, session: GameSession) => void;
@@ -521,8 +522,9 @@ export async function regenerateTurn({
     extractLedgerWithRetry({
       apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: probeSession, latestGmRaw: raw, playerInput,
       onGenerationCost, assetCharacters,
-    }, { characterFacts: rolledBackFacts, ledger: memoryBefore.ledger }, turnNumber).catch(() => {
-      onFactsError();
+    }, { characterFacts: rolledBackFacts, ledger: memoryBefore.ledger }, turnNumber).catch((error) => {
+      console.warn("Ledger extraction failed entirely", error);
+      onFactsError("extraction-failed");
       return null;
     }),
   ]);
@@ -531,13 +533,17 @@ export async function regenerateTurn({
   const ledgerUpdate = ledgerPatch ? applyLedgerPatch({ characterFacts: rolledBackFacts, ledger: memoryBefore.ledger }, ledgerPatch, turnNumber) : null;
   if (ledgerUpdate?.rejected.length) {
     console.warn("Rejected invalid ledger operations", ledgerUpdate.rejected);
-    onFactsError();
+    onFactsError("validation-rejected");
   }
   const finalLedger = ledgerUpdate?.ledger ?? memoryBefore.ledger;
   const inventoryDelta = diffInventory(memoryBefore.ledger.inventory, finalLedger.inventory);
-  // the replacement message copied the old inventory delta with the rest of the fields —
-  // recompute it from the regenerated extraction so details never report the discarded outcome
+  // the replacement message copied the old inventory delta and rejection details with the rest
+  // of the fields — recompute both from the regenerated extraction so details never report the
+  // discarded outcome (and stale rejections drop when the regenerated extraction is clean)
   message.inventoryDelta = inventoryDelta.length ? inventoryDelta : undefined;
+  message.memoryRejections = ledgerUpdate?.rejected.length
+    ? ledgerUpdate.rejected.map((rejection) => `${rejection.section}[${rejection.index}]: ${rejection.reason}`)
+    : undefined;
 
   const next = update((current) => {
     const currentIndex = current.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);

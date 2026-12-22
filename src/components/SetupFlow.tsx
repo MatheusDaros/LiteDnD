@@ -272,7 +272,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
     if (actionBusy) return;
     if (step === 1 && worldPrompt) {
       setStep(2);
-      if (hasKey && (detailsStatus !== "ready" || detailsSeed.current !== worldPrompt)) void generateDetails();
+      if (hasKey && (!worldDetails.trim() || briefSeed.current !== worldPrompt)) void generateDetails();
     } else if (step === 2) {
       setStep(3);
       void loadSuggestions();

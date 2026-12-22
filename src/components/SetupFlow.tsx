@@ -95,8 +95,11 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   const [briefIterationError, setBriefIterationError] = useState("");
   const [briefPortraits, setBriefPortraits] = useState<Record<string, string>>({});
   const [briefPortraitBusy, setBriefPortraitBusy] = useState<Record<string, boolean>>({});
-  const [playingAs, setPlayingAs] = useState<string>();
+  const [playingAs, setPlayingAsState] = useState<string>();
+  const playingAsRef = useRef<string | undefined>(undefined);
+  const setPlayingAs = (next: string | undefined) => { playingAsRef.current = next; setPlayingAsState(next); };
   const playingAsSeed = useRef("");
+  const lastAdopted = useRef<{ name: string; portrait?: string } | undefined>(undefined);
   const briefPainted = useRef(new Set<string>());
   const detailsSeed = useRef("");
   const [character, setCharacter] = useState("");
@@ -237,12 +240,27 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
       return seedText;
     });
     const painted = briefPortraits[entity.name];
-    if (painted) setPortrait(painted);
+    const previousAdoptPortrait = lastAdopted.current?.portrait;
+    lastAdopted.current = { name: entity.name, ...(painted ? { portrait: painted } : {}) };
+    setPortrait((current) => {
+      if (painted) return painted;
+      // switching to an unpainted character must not keep the previous adoptee's face,
+      // but a portrait the player generated or uploaded themselves is theirs
+      return current && current === previousAdoptPortrait ? undefined : current;
+    });
   }
 
   function chooseCustomCharacter() {
+    // undo whatever the adoption planted, but only where the player left it untouched
+    if (lastAdopted.current) {
+      const adopted = lastAdopted.current;
+      setProperties((current) => current.name === adopted.name ? { ...current, name: "" } : current);
+      if (adopted.portrait) setPortrait((current) => current === adopted.portrait ? undefined : current);
+    }
+    setCharacter((current) => current === playingAsSeed.current ? "" : current);
     setPlayingAs(undefined);
     playingAsSeed.current = "";
+    lastAdopted.current = undefined;
   }
 
   function paintBriefEntity(entity: WorldBriefEntity, worldContext?: string) {
@@ -250,7 +268,13 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
     briefPainted.current.add(entity.name);
     setBriefPortraitBusy((current) => ({ ...current, [entity.name]: true }));
     void onPaintBriefEntity({ name: entity.name, summary: entity.summary, worldPrompt: worldContext ?? fullWorldPrompt })
-      .then((image) => setBriefPortraits((current) => ({ ...current, [entity.name]: image })))
+      .then((image) => {
+        setBriefPortraits((current) => ({ ...current, [entity.name]: image }));
+        if (playingAsRef.current === entity.name) {
+          lastAdopted.current = { name: entity.name, portrait: image };
+          setPortrait(image);
+        }
+      })
       .catch(() => { briefPainted.current.delete(entity.name); })
       .finally(() => setBriefPortraitBusy((current) => ({ ...current, [entity.name]: false })));
   }

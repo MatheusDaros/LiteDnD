@@ -522,11 +522,13 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
           </div>
           <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8">
             <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3">
-              <p className="mr-auto hidden text-xs leading-relaxed text-stone-500 sm:block">This brief becomes canonical lore the narrator reads. Painted portraits follow the cast into the campaign.</p>
-              <button className="button" type="button" disabled={busy} onClick={() => setStep(1)}><ArrowLeft size={16} /> Back</button>
-              <button type="button" className="button button-primary" disabled={actionBusy || !canAdvance} onClick={() => void advance()}>
-                Next <ArrowRight size={16} />
-              </button>
+              <p className="mr-auto hidden text-xs leading-relaxed text-stone-500 sm:block sm:max-w-md">This brief becomes canonical lore the narrator reads. Painted portraits follow the cast into the campaign.</p>
+              <div className="ml-auto flex items-center gap-3">
+                <button className="button" type="button" disabled={busy} onClick={() => setStep(1)}><ArrowLeft size={16} /> Back</button>
+                <button type="button" className="button button-primary" disabled={actionBusy || !canAdvance} onClick={() => void advance()}>
+                  Next <ArrowRight size={16} />
+                </button>
+              </div>
             </div>
           </div>
         </div>

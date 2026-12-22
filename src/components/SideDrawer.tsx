@@ -170,6 +170,9 @@ export function SideDrawer({ session, onClose, savePortrait, locked, focusCharac
               {[...visibleJournal].sort((a, b) => b.turnNumber - a.turnNumber).map((memory) => <li key={memory.id} className="rounded-xl border border-stone-800 bg-stone-950/25 p-3">
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
                   <span className="rounded-full border border-stone-700 px-2 py-0.5 capitalize text-stone-300">{memory.kind}</span>
+                  {playerId && memory.actorIds.includes(playerId) && <span className="rounded-full border border-sky-300/20 bg-sky-300/10 px-2 py-0.5 text-sky-200">You were part of this</span>}
+                  {playerId && !memory.actorIds.includes(playerId) && memory.witnessIds.includes(playerId) && <span className="rounded-full border border-sky-300/20 bg-sky-300/10 px-2 py-0.5 text-sky-200">You witnessed this</span>}
+                  {playerId && !memory.witnessIds.includes(playerId) && memory.informedIds.includes(playerId) && <span className="rounded-full border border-stone-600 bg-stone-800/60 px-2 py-0.5 text-stone-300">You were told</span>}
                   {showHiddenTruth && <span className={`rounded-full border px-2 py-0.5 ${memory.provenance === "observed" || memory.provenance === "world" ? "border-emerald-300/20 bg-emerald-300/10 text-emerald-200" : "border-amber-300/20 bg-amber-300/10 text-amber-200"}`}>{memory.provenance}</span>}
                   {memory.status !== "active" && <span className="rounded-full border border-rose-300/20 bg-rose-300/10 px-2 py-0.5 text-rose-200">{memory.status}</span>}
                   <span className="ml-auto text-stone-500">Turn {memory.turnNumber}</span>

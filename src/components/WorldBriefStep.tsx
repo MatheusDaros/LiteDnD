@@ -1,6 +1,6 @@
 "use client";
 
-import { Brush, Coins, Hourglass, Landmark, Loader2, MapPin, RefreshCw, ScrollText, Send, Sparkles, Users, VenetianMask } from "lucide-react";
+import { Brush, Coins, Hourglass, Landmark, Loader2, MapPin, RefreshCw, ScrollText, Send, Sparkles, Users, VenetianMask, Wand2 } from "lucide-react";
 import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import type { WorldBrief, WorldBriefEntity } from "@/lib/types";
@@ -132,6 +132,8 @@ export function WorldBriefStep({ brief, status, stale, iterating, replies, itera
         <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-500"><Hourglass size={13} className="accent" aria-hidden="true" /> Age / era</p>
         <p className="mt-1.5 font-serif text-xl leading-snug text-stone-100 sm:text-2xl">{brief.era}</p>
       </section>
+
+      <EntitySection title="The world" icon={Wand2} entries={brief.facets} />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section aria-label="Brief history" className="journal-card px-5! py-4!">

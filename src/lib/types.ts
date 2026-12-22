@@ -39,6 +39,7 @@ export interface WorldBrief {
   era: string;
   history: string;
   currency: string;
+  facets: WorldBriefEntity[];
   locations: WorldBriefEntity[];
   startingCharacters: WorldBriefEntity[];
   publicFigures: WorldBriefEntity[];

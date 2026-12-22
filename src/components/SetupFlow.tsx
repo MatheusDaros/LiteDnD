@@ -95,6 +95,8 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   const [briefIterationError, setBriefIterationError] = useState("");
   const [briefPortraits, setBriefPortraits] = useState<Record<string, string>>({});
   const [briefPortraitBusy, setBriefPortraitBusy] = useState<Record<string, boolean>>({});
+  const [playingAs, setPlayingAs] = useState<string>();
+  const playingAsSeed = useRef("");
   const briefPainted = useRef(new Set<string>());
   const detailsSeed = useRef("");
   const [character, setCharacter] = useState("");
@@ -224,6 +226,25 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
     }
   }
 
+  function adoptCastCharacter(entity: WorldBriefEntity) {
+    const seedText = entity.summary;
+    setPlayingAs(entity.name);
+    setProperties((current) => ({ ...current, name: entity.name }));
+    setCharacter((current) => {
+      const untouched = !current.trim() || current === playingAsSeed.current;
+      if (!untouched) return current;
+      playingAsSeed.current = seedText;
+      return seedText;
+    });
+    const painted = briefPortraits[entity.name];
+    if (painted) setPortrait(painted);
+  }
+
+  function chooseCustomCharacter() {
+    setPlayingAs(undefined);
+    playingAsSeed.current = "";
+  }
+
   function paintBriefEntity(entity: WorldBriefEntity, worldContext?: string) {
     if (!hasKey || briefPainted.current.has(entity.name)) return;
     briefPainted.current.add(entity.name);
@@ -317,7 +338,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
       ? `${assessment.warning} Possible consequences: ${assessment.consequences}`
       : undefined;
     const worldCast = briefIsCurrent && worldBrief
-      ? worldBrief.startingCharacters.map((entity) => ({ name: entity.name, summary: entity.summary, ...(briefPortraits[entity.name] ? { portrait: briefPortraits[entity.name] } : {}) }))
+      ? worldBrief.startingCharacters.filter((entity) => entity.name !== playingAs).map((entity) => ({ name: entity.name, summary: entity.summary, ...(briefPortraits[entity.name] ? { portrait: briefPortraits[entity.name] } : {}) }))
       : undefined;
     await onBegin(fullWorldPrompt, characterPrompt, profile, portrait, worldFitNote, { difficulty, sheet, worldCast });
   }
@@ -496,6 +517,36 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
               : "Write the character yourself, or chat with the assistant to revise their concept, nature, personality, body, and ties to the world."}
           </p>
         </div>
+
+        {isCharacter && briefIsCurrent && worldBrief && worldBrief.startingCharacters.length > 0 && <section aria-label="Play as a starting character" className="mt-8 space-y-2.5">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">Begin as one of the world&#39;s starting characters, or invent your own</h2>
+          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {worldBrief.startingCharacters.map((entity) => {
+              const selected = playingAs === entity.name;
+              const painted = briefPortraits[entity.name];
+              return <li key={entity.name}>
+                <button type="button" aria-pressed={selected} onClick={() => adoptCastCharacter(entity)} disabled={busy}
+                  className={`flex w-full items-center gap-3 rounded-xl border px-3! py-2.5! text-left transition hover:border-amber-200/50 disabled:opacity-60 ${selected ? "border-amber-300/70 bg-amber-950/25" : "border-stone-700 bg-stone-900/50"}`}>
+                  {painted
+                    ? <img src={painted} alt="" className="h-11 w-11 shrink-0 rounded-full border border-stone-600 object-cover" />
+                    : <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-dashed border-stone-600 text-stone-500"><Feather size={15} aria-hidden="true" /></span>}
+                  <span className="min-w-0">
+                    <span className="block truncate font-serif text-base text-stone-100">{entity.name}</span>
+                    <span className="line-clamp-2 block text-[11px] leading-snug text-stone-400">{entity.summary}</span>
+                  </span>
+                  {selected && <span className="ml-auto shrink-0 rounded-full border border-amber-300/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-200">Playing</span>}
+                </button>
+              </li>;
+            })}
+            <li>
+              <button type="button" aria-pressed={!playingAs} onClick={chooseCustomCharacter} disabled={busy}
+                className={`flex h-full w-full items-center justify-center gap-2 rounded-xl border border-dashed px-3! py-2.5! text-sm transition hover:border-stone-500 hover:text-stone-200 disabled:opacity-60 ${!playingAs ? "border-amber-300/60 text-amber-100" : "border-stone-700 text-stone-400"}`}>
+                <Feather size={14} aria-hidden="true" /> Create your own character
+              </button>
+            </li>
+          </ul>
+          {playingAs && <p className="text-[11px] leading-relaxed text-stone-500">Their painted portrait and concept are yours now — reshape anything below. They will not appear as an NPC in your story.</p>}
+        </section>}
 
         <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)]">
           <section className="journal-card flex h-full flex-col space-y-4" aria-label={isWorld ? "World draft" : "Character draft"}>

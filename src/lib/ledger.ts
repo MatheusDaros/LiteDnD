@@ -567,15 +567,32 @@ export function applyLedgerPatch(
     for (const key of [slug]) claimAlias(characterIdByNameSlug, ambiguousSlugs, key, character.id);
     for (const key of [bare, firstName]) claimAlias(characterIdByFirstName, ambiguousFirstNames, key, character.id);
   }
+  // one resolver for every character-reference field: exact ids pass through; padded or
+  // whitespace-mangled ids trim clean; unique slug/bare/first-name aliases repair
+  // deterministically. ambiguous aliases never repair — misrouted memory is worse than
+  // a rejection
+  const repairCharacterReference = (reference: string): string => {
+    const trimmed = reference.trim();
+    if (characterFacts.some(({ id }) => id === trimmed)) return trimmed;
+    const key = normalized(trimmed);
+    // collect what each tier claims; tiers that disagree with each other mean the
+    // reference is genuinely ambiguous — a bare token matching one character's first
+    // name and another's concatenated full name ("joann" for Joann Smith vs Jo Ann Lee)
+    // must never silently misroute a memory. no repair beats a wrong repair
+    // no collapsed-form lookups: "jo ann" collapsed to "joann" is unresolvable — it is as
+    // much Jo Ann Lee's concatenation as Joann Smith's first name. rejection is correct
+    // there; only forms with a single coherent reading may repair
+    const candidates = new Set([
+      characterIdByNameSlug.get(key.replace(/\s+/g, "-")),
+      characterIdByFirstName.get(key),
+    ].filter((id): id is string => Boolean(id)));
+    return candidates.size === 1 ? [...candidates][0] : trimmed;
+  };
   const normalizeHolder = (holder: InventoryHolder): InventoryHolder => {
     if (holder.type !== "character") return holder;
-    if (holder.characterId === playerId) return { type: "player" };
-    if (!characterFacts.some(({ id }) => id === holder.characterId)) {
-      const key = normalized(holder.characterId);
-      const repaired = characterIdByNameSlug.get(key.replace(/\s+/g, "-")) ?? characterIdByNameSlug.get(key.replace(/\s+/g, ""))
-        ?? characterIdByFirstName.get(key);
-      if (repaired) return repaired === playerId ? { type: "player" } : { type: "character", characterId: repaired };
-    }
+    const repairedId = repairCharacterReference(holder.characterId ?? "");
+    if (repairedId === playerId) return { type: "player" };
+    if (repairedId !== holder.characterId) return { type: "character", characterId: repairedId };
     return holder;
   };
   const itemById = (id: string | undefined) => ledger.inventory.find((item) => item.id === clean(id));
@@ -790,9 +807,9 @@ export function applyLedgerPatch(
       reject("A final-scene journal memory contradicts the final player location.");
       continue;
     }
-    const actorIds = uniqueStrings(entryPatch.actorIds);
-    const witnessIds = uniqueStrings(entryPatch.witnessIds);
-    const informedIds = uniqueStrings(entryPatch.informedIds).filter((characterId) => !witnessIds.includes(characterId));
+    const actorIds = uniqueStrings(entryPatch.actorIds?.map(repairCharacterReference));
+    const witnessIds = uniqueStrings(entryPatch.witnessIds?.map(repairCharacterReference));
+    const informedIds = uniqueStrings(entryPatch.informedIds?.map(repairCharacterReference)).filter((characterId) => !witnessIds.includes(characterId));
     const aboutEntryIds = uniqueStrings(entryPatch.aboutEntryIds);
     const supersedes = uniqueStrings(entryPatch.supersedes);
     const ids = characterIds();
@@ -861,7 +878,7 @@ export function applyLedgerPatch(
     const impactAccess = new Set([...actorIds, ...witnessIds, ...informedIds]);
     const clampAxis = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value !== 0 ? Math.max(-3, Math.min(3, value)) : undefined;
     const impactTargets = (impact?.targets ?? []).flatMap((target) => {
-      const targetId = target.id?.trim();
+      const targetId = target.id ? repairCharacterReference(target.id) : undefined;
       if (!targetId || !ids.has(targetId) || !impactAccess.has(targetId)) return [];
       const axes = {
         ...(clampAxis(target.trust) !== undefined ? { trust: clampAxis(target.trust) } : {}),

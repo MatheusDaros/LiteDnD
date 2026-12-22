@@ -703,4 +703,28 @@ describe("journal social impact validation", () => {
     }] }, maraAt("loc_tavern", true));
     expect(result.ledger.journal.find(({ id }) => id === "j_punch")?.socialImpact?.targets).toEqual([{ id: "mara", warmth: -1.5, respectFear: 1 }]);
   });
+
+  it("repairs padded and first-name participant references instead of dropping the memory", () => {
+    const result = apply({ journal: [{
+      id: "j_repair", kind: "event", text: "Rook punched Mara in the tavern",
+      provenance: "observed", importance: 2, locationResolution: "exact", locationId: "loc_tavern",
+      actorIds: ["pc", "  mara  "], witnessIds: ["pc", "Mara"], informedIds: [],
+    }] }, maraAt("loc_tavern", true));
+    const entry = result.ledger.journal.find(({ id }) => id === "j_repair");
+    // whitespace padding and the bare first name are trivially repairable — losing the
+    // memory over them would be memory loss, not validation
+    expect(entry).toBeDefined();
+    expect(entry?.actorIds).toContain("mara");
+    expect(entry?.witnessIds).toContain("mara");
+  });
+
+  it("repairs first-name social impact targets", () => {
+    const result = apply({ journal: [{
+      id: "j_impact_repair", kind: "event", text: "Rook punched Mara in the tavern",
+      provenance: "observed", importance: 2, locationResolution: "exact", locationId: "loc_tavern",
+      actorIds: ["pc", "mara"], witnessIds: ["pc", "mara"], informedIds: [],
+      socialImpact: { targets: [{ id: "Mara", warmth: -1 }] },
+    }] }, maraAt("loc_tavern", true));
+    expect(result.ledger.journal.find(({ id }) => id === "j_impact_repair")?.socialImpact?.targets).toEqual([{ id: "mara", warmth: -1 }]);
+  });
 });

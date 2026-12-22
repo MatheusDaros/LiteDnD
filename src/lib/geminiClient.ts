@@ -219,37 +219,94 @@ export interface JournalMemoryRecall {
   failureStage?: "memory-gate" | "memory-rank";
 }
 
+// relevance evidence cache, keyed by campaign. the cache stores per-memory probabilities
+// as EVIDENCE with decay — never selections: a cached selection would entrench its own
+// misses, the exact failure memory exists to prevent. sequential turns are topically
+// continuous, so evidence is reused while it overlaps the input's entities; a pivot to
+// disjoint entities re-scores fully, a scene change flushes, and when decay exhausts the
+// evidence (nothing left above threshold) scoring naturally refreshes. in-memory rather
+// than persisted: a reload costs one scoring call, which is trivial
+interface RecallEvidence {
+  scores: Record<string, number>;
+  turn: number;
+  sceneLabel: string | undefined;
+}
+const recallEvidenceByCampaign = new Map<string, RecallEvidence>();
+const RECALL_DECAY_PER_TURN = 0.7;
+const RECALL_THRESHOLD = 0.05;
+
+/** Test-only: the evidence cache is module-level so it survives across turns; tests reset it explicitly. */
+export function resetRecallEvidence() {
+  recallEvidenceByCampaign.clear();
+}
+
 export async function recallNarrationJournalMemories(request: ModelRequest & { session: GameSession; playerInput: string }): Promise<JournalMemoryRecall> {
   const { apiKey, model, session, playerInput } = request;
   const precise = retrievePreciseJournal(session, playerInput, 12);
-  const candidates = journalRecallCandidates(session, 254);
+  const candidates = journalRecallCandidates(session, 254, playerInput);
   if (!candidates.length) return { memories: precise };
 
-  let gate: Decisions.CreateDecisionResponse;
-  try {
-    gate = await createClient(apiKey).decisions.create({
-      api_version: "v1beta",
-      model,
-      input: JSON.stringify({
-        playerInput,
-        currentScene: session.currentSceneLabel,
-        recentTranscript: session.activeMessages.slice(-4).map(({ role, rawText }) => ({ role, text: rawText.slice(0, 500) })),
-      }),
-      questions: {
-        memory_needed: {
-          type: "noul",
-          instructions: "Does resolving this player input well require episodic journal memory from before the recent transcript: a prior event, promise, joke, secret, rumor, testimony, relationship, correction, or NPC knowledge boundary? Current inventory ownership, current location, current scene presence, and immediate perception are hard state and do not count by themselves. Answer yes even when the input indirectly or semantically references the past, but answer no for ordinary atmosphere, immediate perception, or inventory actions fully specified in the input.",
-        },
-      },
-    });
-    reportMeasuredCost(request, "memory-gate", generationUsageFromInteraction(gate.usage));
-  } catch {
-    return { memories: precise, degraded: true, failureStage: "memory-gate" };
-  }
-
-  const needed = gate.answers?.memory_needed;
-  if (!usableNoul(needed)) return { memories: precise, degraded: true, failureStage: "memory-gate" };
-  if (needed.noul < 0.5) return { memories: precise };
+  // recall evidence is a decaying posterior over memory relevance, re-scored every turn
+  // and merged with its own decayed prior. there is no pivot detection: lexical pivot
+  // heuristics cannot judge topic shifts (every discourse marker is also a content word),
+  // and continuous rescoring makes them unnecessary — a semantic match surfaces the turn
+  // it becomes relevant regardless of what the input vocabulary overlaps. the cache never
+  // decides anything; it only accumulates evidence and damps flicker between turns.
+  const evidence = recallEvidenceByCampaign.get(session.id);
+  const posteriorScores = (): Record<string, number> => {
+    if (!evidence || evidence.sceneLabel !== session.currentSceneLabel) return {};
+    const age = Math.max(0, session.turnCount - evidence.turn);
+    const decay = Math.pow(RECALL_DECAY_PER_TURN, age);
+    return Object.fromEntries(Object.entries(evidence.scores).map(([id, score]) => [id, score * decay]));
+  };
+  // selection is tiered so stronger evidence can never be displaced by weaker:
+  // direct lexical hits lead (capped at half the slots while they compete), then the
+  // current turn's fresh scores, then accumulated posterior entries as filler, then
+  // unscored new memories, then lexical overflow. posterior entries include but never
+  // outrank what the ranker affirmed this turn.
+  const mergedFromPosterior = (scores: Record<string, number>, freshScores?: Record<string, number>): typeof candidates | null => {
+    const rankedFresh = freshScores
+      ? candidates
+          .map((entry) => ({ entry, probability: freshScores[entry.id] ?? 0 }))
+          .filter(({ probability }) => probability >= RECALL_THRESHOLD)
+          .sort((a, b) => b.probability - a.probability || b.entry.turnNumber - a.entry.turnNumber)
+          .map(({ entry }) => entry)
+      : [];
+    const freshIds = new Set(rankedFresh.map(({ id }) => id));
+    const rankedPosterior = candidates
+      .filter((entry) => !freshIds.has(entry.id))
+      .map((entry) => ({ entry, probability: scores[entry.id] ?? 0 }))
+      .filter(({ probability }) => probability >= RECALL_THRESHOLD)
+      .sort((a, b) => b.probability - a.probability || b.entry.turnNumber - a.entry.turnNumber)
+      .map(({ entry }) => entry);
+    if (!rankedFresh.length && !rankedPosterior.length) return null;
+    // memories written since the evidence was scored carry no score — they cannot be
+    // assumed present in context (dialogue exchanges see no narration), and they are
+    // few, so inclusion costs nothing. this only applies to a warm cache: with no prior
+    // scoring, "written since" would admit the entire history of a reopened campaign
+    const scoredTurn = evidence?.turn;
+    // newest first: a veto backlog can otherwise fill the slots oldest-first and the
+    // latest memory — the most likely to matter — would be the one left out
+    const fresh = scoredTurn === undefined ? [] : candidates
+      .filter((entry) => entry.turnNumber > scoredTurn && !freshIds.has(entry.id))
+      .sort((a, b) => b.turnNumber - a.turnNumber);
+    const preciseBudget = precise.slice(0, 6);
+    const preciseOverflow = precise.slice(6);
+    const preciseBudgetIds = new Set(preciseBudget.map(({ id }) => id));
+    const included = new Set([...preciseBudget, ...rankedFresh, ...rankedPosterior, ...fresh].map(({ id }) => id));
+    return [
+      ...preciseBudget,
+      ...rankedFresh.filter(({ id }) => !preciseBudgetIds.has(id)),
+      ...rankedPosterior.filter(({ id }) => !preciseBudgetIds.has(id)),
+      ...fresh.filter(({ id }) => !preciseBudgetIds.has(id)),
+      ...preciseOverflow.filter(({ id }) => !included.has(id)),
+    ].filter((entry, index, list) => list.findIndex(({ id }) => id === entry.id) === index).slice(0, 12);
+  };
+  const posteriorFallback = (degraded?: { failureStage: "memory-gate" | "memory-rank" }): JournalMemoryRecall | null => {
+    const merged = mergedFromPosterior(posteriorScores());
+    if (merged) return { memories: merged, ...degraded };
+    return null;
+  };
 
   let response: Decisions.CreateDecisionResponse;
   try {
@@ -259,10 +316,15 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
       input: JSON.stringify({
         playerInput,
         currentScene: session.currentSceneLabel,
+        recentTranscript: session.activeMessages.slice(-4).map(({ role, rawText }) => ({ role, text: rawText.slice(0, 500) })),
         queryText: narrationLedgerQueryText(session, playerInput),
         memories: candidates.map(({ id, turnNumber, kind, text, provenance, importance, tags }) => ({ id, turnNumber, kind, text, provenance, importance, tags })),
       }),
       questions: {
+        memory_needed: {
+          type: "noul",
+          instructions: "Does resolving this player input well require episodic journal memory from before the recent transcript: a prior event, promise, joke, secret, rumor, testimony, relationship, correction, or NPC knowledge boundary? Current inventory ownership, current location, current scene presence, and immediate perception are hard state and do not count by themselves. Answer yes even when the input indirectly or semantically references the past, but answer no for ordinary atmosphere, immediate perception, or inventory actions fully specified in the input.",
+        },
         relevant_memories: {
           type: "choice",
           instructions: "Choose the journal memory IDs that should influence the upcoming narration, including indirect semantic references and continuity constraints. The closed-world probability distribution may split across several relevant memories; low scores are unrelated noise. Choose none only if no memory is relevant.",
@@ -272,20 +334,38 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
     });
     reportMeasuredCost(request, "memory-rank", generationUsageFromInteraction(response.usage));
   } catch {
-    return { memories: precise, degraded: true, failureStage: "memory-rank" };
+    return posteriorFallback({ failureStage: "memory-rank" }) ?? { memories: precise, degraded: true, failureStage: "memory-rank" };
   }
 
   const answer = response.answers?.relevant_memories;
-  if (answer?.type !== "choice") return { memories: precise, degraded: true, failureStage: "memory-rank" };
+  const needed = response.answers?.memory_needed;
+  if (answer?.type !== "choice" || !usableNoul(needed)) {
+    return posteriorFallback({ failureStage: "memory-rank" }) ?? { memories: precise, degraded: true, failureStage: "memory-rank" };
+  }
+
+  // merge fresh evidence into the posterior — but only when the gate affirms that this
+  // input needed memory at all. vetoed-turn scores are noise the system itself disowned;
+  // writing them would entrench them for later fallback turns. on a veto the prior
+  // evidence simply ages in place
+  const prior = posteriorScores();
   const probabilities = answer.probabilities ?? {};
-  const ranked = candidates
-    .map((entry) => ({ entry, probability: probabilities[entry.id] ?? 0 }))
-    .filter(({ probability }) => probability >= 0.05)
-    .sort((a, b) => b.probability - a.probability || b.entry.turnNumber - a.entry.turnNumber)
-    .slice(0, 12)
-    .map(({ entry }) => entry);
-  return { memories: mergeJournalMemories(ranked, precise, 12) };
+  if (needed.noul >= 0.5) {
+    const merged2: Record<string, number> = { ...prior };
+    for (const entry of candidates) {
+      const freshScore = probabilities[entry.id] ?? 0;
+      merged2[entry.id] = Math.max(freshScore, prior[entry.id] ?? 0);
+    }
+    recallEvidenceByCampaign.set(session.id, {
+      scores: merged2,
+      turn: session.turnCount,
+      sceneLabel: session.currentSceneLabel,
+    });
+    const merged = mergedFromPosterior(merged2, probabilities);
+    return merged ? { memories: merged } : { memories: mergeJournalMemories([], precise, 12) };
+  }
+  return posteriorFallback() ?? { memories: precise };
 }
+
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }

@@ -560,4 +560,15 @@ describe("derivePlayerKnowledge", () => {
   it("returns empty without a player character", () => {
     expect(derivePlayerKnowledge({ ...session, characterFacts: [] })).toEqual([]);
   });
+
+  it("excludes revoked memories, and superseded ones whose correction the player also perceived", () => {
+    const rumor = { ...entry("j_rumor", 2, ["pc"]), status: "superseded" as const, supersededBy: "j_truth" };
+    const truth = { ...entry("j_truth", 6, ["pc"]), supersedes: ["j_rumor"] };
+    const revoked = { ...entry("j_revoked", 3, ["pc"]), status: "revoked" as const };
+    const uncorrected = { ...entry("j_uncorrected", 4, ["pc"]), status: "superseded" as const, supersededBy: "j_private_truth" };
+    const privateTruth = { ...entry("j_private_truth", 7, ["mara"]), supersedes: ["j_uncorrected"] };
+    const s = { ...session, ledger: { ...session.ledger, journal: [rumor, truth, revoked, uncorrected, privateTruth] } };
+    // correction witnessed: only the truth remains; correction NOT witnessed: the belief remains
+    expect(derivePlayerKnowledge(s)).toEqual(["memory j_uncorrected", "memory j_truth"]);
+  });
 });

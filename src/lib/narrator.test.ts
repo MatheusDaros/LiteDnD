@@ -88,3 +88,52 @@ describe("narrator personas", () => {
     }
   });
 });
+
+import { canFileRecommendation, resolveRecommendationInProfile } from "./narrator";
+
+function pendingRec(id = "r1", fingerprint = "prefers short combat"): Parameters<typeof resolveRecommendationInProfile>[0] extends never ? never : import("./narrator").NarratorRecommendation {
+  return { id, narratorId: "narrator-wit", proposal: "noticed?", note: "prefers short combat", fingerprint, status: "pending", createdAt: "" };
+}
+
+describe("recommendation consent state machine", () => {
+  const base = { ...defaultPlayerProfile(), recommendations: [pendingRec()] };
+
+  it("acceptance files the note exactly once", () => {
+    const accepted = resolveRecommendationInProfile(base, "r1", "accepted");
+    expect(accepted.notesByNarrator["narrator-wit"]).toHaveLength(1);
+    expect(accepted.notesByNarrator["narrator-wit"][0].text).toBe("prefers short combat");
+    expect(accepted.notesByNarrator["narrator-wit"][0].source).toBe("recommendation");
+    expect(accepted.recommendations[0].status).toBe("accepted");
+  });
+
+  it("dismissal files nothing and marks final", () => {
+    const dismissed = resolveRecommendationInProfile(base, "r1", "dismissed");
+    expect(dismissed.notesByNarrator["narrator-wit"] ?? []).toHaveLength(0);
+    expect(dismissed.recommendations[0].status).toBe("dismissed");
+  });
+
+  it("a resolved recommendation cannot be re-resolved", () => {
+    const dismissed = resolveRecommendationInProfile(base, "r1", "dismissed");
+    const reaccepted = resolveRecommendationInProfile(dismissed, "r1", "accepted");
+    expect(reaccepted).toBe(dismissed);
+    expect(reaccepted.notesByNarrator["narrator-wit"] ?? []).toHaveLength(0);
+  });
+
+  it("acceptance does not duplicate a note already known under the same fingerprint", () => {
+    const withNote = {
+      ...base,
+      notesByNarrator: { "narrator-wit": [{ id: "n1", text: "Prefers short combat!", source: "chat" as const, createdAt: "" }] },
+    };
+    const accepted = resolveRecommendationInProfile(withNote, "r1", "accepted");
+    expect(accepted.notesByNarrator["narrator-wit"]).toHaveLength(1);
+    expect(accepted.recommendations[0].status).toBe("accepted");
+  });
+
+  it("filing is barred by both prior knowledge and any filed recommendation — dismissed included", () => {
+    expect(canFileRecommendation(base, "narrator-wit", "prefers short combat")).toBe(false);
+    expect(canFileRecommendation(base, "narrator-wit", "loves intrigue")).toBe(true);
+    const dismissed = resolveRecommendationInProfile(base, "r1", "dismissed");
+    expect(canFileRecommendation(dismissed, "narrator-wit", "prefers short combat")).toBe(false);
+    expect(canFileRecommendation(defaultPlayerProfile(), "narrator-wit", "")).toBe(false);
+  });
+});

@@ -233,3 +233,40 @@ export function defaultPlayerProfile(): PlayerProfile {
     updatedAt: "",
   };
 }
+
+// the resolution state machine: accept files the note once (fingerprint-deduplicated);
+// either verdict marks the recommendation final — pending is the only mutable state,
+// and a dismissed fingerprint is never re-proposed by the observation pipeline
+export function resolveRecommendationInProfile(
+  profile: PlayerProfile,
+  recommendationId: string,
+  verdict: "accepted" | "dismissed",
+): PlayerProfile {
+  const target = profile.recommendations.find((entry) => entry.id === recommendationId);
+  if (!target || target.status !== "pending") return profile;
+  const recommendations = profile.recommendations.map((entry) => entry.id === recommendationId ? { ...entry, status: verdict } : entry);
+  if (verdict === "dismissed") return { ...profile, recommendations };
+  const notes = profile.notesByNarrator[target.narratorId] ?? [];
+  const known = notes.some((note) => normalizeRecommendationFingerprint(note.text) === target.fingerprint);
+  if (known) return { ...profile, recommendations };
+  return {
+    ...profile,
+    recommendations,
+    notesByNarrator: {
+      ...profile.notesByNarrator,
+      [target.narratorId]: [...notes, {
+        id: typeof crypto !== "undefined" ? crypto.randomUUID() : `note-${Date.now()}`,
+        text: target.note, source: "recommendation", createdAt: new Date().toISOString(),
+      }],
+    },
+  };
+}
+
+// the observation pipeline's filing rule: never file what is already known or already filed —
+// a dismissal is as final as an acceptance, so both bar re-proposal
+export function canFileRecommendation(profile: PlayerProfile, narratorId: string, fingerprint: string): boolean {
+  if (!fingerprint) return false;
+  const known = (profile.notesByNarrator[narratorId] ?? []).some((note) => normalizeRecommendationFingerprint(note.text) === fingerprint);
+  const filed = profile.recommendations.some((recommendation) => recommendation.fingerprint === fingerprint);
+  return !known && !filed;
+}

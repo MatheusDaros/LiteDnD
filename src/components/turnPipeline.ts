@@ -21,7 +21,7 @@ import { stripDialogueMarkup } from "../lib/dialogue";
 import { applyLedgerPatch, type CampaignLedgerPatch, type LedgerRejection } from "../lib/ledger";
 import { retrievePreciseJournal } from "../lib/ledgerRetrieval";
 import { parseGmResponse } from "../lib/parser";
-import { normalizeRecommendationFingerprint } from "../lib/narrator";
+import { canFileRecommendation, normalizeRecommendationFingerprint } from "../lib/narrator";
 import { narratorPromptOptions, resolveActiveNarrator } from "../lib/playerNarrator";
 import { loadPlayerProfile, savePlayerProfile } from "../lib/storage";
 import { buildDialogueContext, buildNarrationContext, diceBindingBlock, DIALOGUE_SYSTEM_PROMPT, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
@@ -389,9 +389,7 @@ function maybeObservePlayer({ session, input, apiKey, models, onGenerationCost }
     const fingerprint = normalizeRecommendationFingerprint(observation.note);
     if (!fingerprint) return;
     const current = loadPlayerProfile();
-    const alreadyKnown = (current.notesByNarrator[persona.id] ?? []).some((note) => normalizeRecommendationFingerprint(note.text) === fingerprint);
-    const alreadyFiled = current.recommendations.some((recommendation) => recommendation.fingerprint === fingerprint);
-    if (alreadyKnown || alreadyFiled) return;
+    if (!canFileRecommendation(current, persona.id, fingerprint)) return;
     savePlayerProfile({
       ...current,
       recommendations: [...current.recommendations, {

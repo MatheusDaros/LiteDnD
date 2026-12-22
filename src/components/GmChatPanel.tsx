@@ -8,7 +8,7 @@ import { GAME_DIFFICULTIES, type GameDifficulty } from "@/lib/dice";
 import { SheetDisplay } from "./SheetStep";
 import { useCoarsePointer } from "./useCoarsePointer";
 import { useActiveNarrator } from "./usePlayerProfile";
-import { normalizeRecommendationFingerprint, type NarratorRecommendation } from "@/lib/narrator";
+import { resolveRecommendationInProfile, type NarratorRecommendation } from "@/lib/narrator";
 import { loadPlayerProfile, savePlayerProfile } from "@/lib/storage";
 
 
@@ -231,22 +231,7 @@ export function GmChatPanel({ session, hasKey, onClose, onAsk, onRemoveTweaks, o
   );
 
   function resolveRecommendation(recommendation: NarratorRecommendation, verdict: "accepted" | "dismissed") {
-    const current = loadPlayerProfile();
-    const recommendations = current.recommendations.map((entry) => entry.id === recommendation.id ? { ...entry, status: verdict } : entry);
-    const notes = current.notesByNarrator[recommendation.narratorId] ?? [];
-    const known = notes.some((note) => normalizeRecommendationFingerprint(note.text) === recommendation.fingerprint);
-    savePlayerProfile({
-      ...current,
-      recommendations,
-      ...(verdict === "accepted" && !known ? {
-        notesByNarrator: {
-          ...current.notesByNarrator,
-          [recommendation.narratorId]: [...notes, {
-            id: crypto.randomUUID(), text: recommendation.note, source: "recommendation" as const, createdAt: new Date().toISOString(),
-          }],
-        },
-      } : {}),
-    });
+    savePlayerProfile(resolveRecommendationInProfile(loadPlayerProfile(), recommendation.id, verdict));
   }
 
   useEffect(() => {

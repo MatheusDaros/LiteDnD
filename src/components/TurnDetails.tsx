@@ -52,7 +52,7 @@ export function TurnDetails({ tick, session, message, showRaw }: { tick?: string
 
   const hasContent = Boolean(
     enrichment?.dice || enrichment?.entries.length || enrichment?.impacts.length || enrichment?.inventoryLines.length
-    || outcomes.length || clocks.length || knowledge.length || knowledgeNotes.length || cutOff.length || notes.length || (showRaw && message?.rawText)
+    || outcomes.length || clocks.length || knowledge.length || knowledgeNotes.length || cutOff.length || notes.length || message?.memoryRejections?.length || (showRaw && message?.rawText)
   );
   if (!hasContent) return null;
 
@@ -103,6 +103,10 @@ export function TurnDetails({ tick, session, message, showRaw }: { tick?: string
             })}
           </ul>
         </section>}
+        {message?.memoryRejections?.length ? <section className={card + " sm:col-span-2 border-amber-700/60"}>
+          <h3 className={heading + " text-amber-200"}>Memory validation — rejected operations this turn</h3>
+          <Lines lines={message.memoryRejections} />
+        </section> : null}
         {enrichment && enrichment.inventoryLines.length > 0 && <section className={card}>
           <h3 className={heading}>Inventory changes</h3>
           <Lines lines={enrichment.inventoryLines} />

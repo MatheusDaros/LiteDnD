@@ -262,11 +262,14 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
   // continuation vocabulary is a small closed class — everything else with content
   // tokens and no overlap is a topic pivot. (tokens shorter than 4 chars never exist, so
   // "go on"/"yes"/"ok" are already invisible here; only longish continuations need listing)
-  const CONTINUATION_TOKENS = new Set(["continue", "proceed", "indeed", "okay", "sure", "right", "then", "next", "goon"]);
+  const CONTINUATION_TOKENS = new Set(["continue", "proceed", "indeed", "okay", "sure", "right", "then", "next", "goon", "ahead", "alright", "fine", "well", "absolutely", "certainly", "exactly", "agreed", "correct", "please"]);
   const hasPivotVocabulary = [...inputTokens].some((token) => !CONTINUATION_TOKENS.has(token));
   const unnamedPivot = Boolean(evidence && mentioned.size === 0 && hasPivotVocabulary && !tokenOverlap && evidence.tokens.length > 0);
-  const evidenceUsable = Boolean(evidence && evidence.sceneLabel === session.currentSceneLabel && !entityPivot && !unnamedPivot);
-  if (evidence && evidenceUsable) {
+  // cached evidence is computed whenever the scene matches — even across a pivot. a pivot
+  // only means the cache cannot *skip* rescoring; when rescoring never happens (the gate
+  // vetoes retrieval or the decision call fails), decayed evidence still beats nothing
+  const mergedFromCache = (): typeof candidates | null => {
+    if (!evidence || evidence.sceneLabel !== session.currentSceneLabel) return null;
     const age = Math.max(0, session.turnCount - evidence.turn);
     const decay = Math.pow(RECALL_DECAY_PER_TURN, age);
     const ranked = candidates
@@ -275,27 +278,32 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
       .sort((a, b) => b.probability - a.probability || b.entry.turnNumber - a.entry.turnNumber)
       .slice(0, 12)
       .map(({ entry }) => entry);
+    if (!ranked.length) return null;
     // memories written since the evidence was scored carry no score — they cannot be
     // assumed present in context (dialogue exchanges see no narration), and they are
     // few, so inclusion costs nothing: they ride along regardless of the cache
     const fresh = candidates.filter((entry) => entry.turnNumber > evidence.turn && !ranked.some(({ id }) => id === entry.id));
-    // inclusion priority inside the cap: direct lexical matches for this exact input
-    // first, then scored evidence, then unscored fresh memories — a player asking about
-    // an older memory by name must never lose it to recency noise
     const rankedIds = new Set(ranked.map(({ id }) => id));
-    const preciseIds = new Set(precise.map(({ id }) => id));
     // lexical precision is noisy (two shared words admit a memory) — direct matches lead
-    // but may take at most half the slots, so lookalikes can never displace scored evidence
+    // but may take at most half the slots while scored evidence competes; overflow direct
+    // matches still fill slots the other tiers leave open — nothing beats a direct hit
     const preciseBudget = precise.slice(0, 6);
+    const preciseOverflow = precise.slice(6);
     const preciseBudgetIds = new Set(preciseBudget.map(({ id }) => id));
     const merged = [
       ...preciseBudget,
       ...ranked.filter(({ id }) => !preciseBudgetIds.has(id)),
       ...fresh.filter(({ id }) => !preciseBudgetIds.has(id) && !rankedIds.has(id)),
+      ...preciseOverflow,
     ].filter((entry, index, list) => list.findIndex(({ id }) => id === entry.id) === index).slice(0, 12);
+    return merged;
+  };
+  const evidenceUsable = Boolean(evidence && !entityPivot && !unnamedPivot);
+  if (evidenceUsable) {
+    const merged = mergedFromCache();
     // when decay has exhausted the evidence the ranking comes back empty and we fall
     // through to a fresh scoring pass instead
-    if (ranked.length) return { memories: merged };
+    if (merged) return { memories: merged };
   }
 
   let gate: Decisions.CreateDecisionResponse;
@@ -317,12 +325,13 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
     });
     reportMeasuredCost(request, "memory-gate", generationUsageFromInteraction(gate.usage));
   } catch {
-    return { memories: precise, degraded: true, failureStage: "memory-gate" };
+    const cached = mergedFromCache();
+    return cached ? { memories: cached, degraded: true, failureStage: "memory-gate" } : { memories: precise, degraded: true, failureStage: "memory-gate" };
   }
 
   const needed = gate.answers?.memory_needed;
-  if (!usableNoul(needed)) return { memories: precise, degraded: true, failureStage: "memory-gate" };
-  if (needed.noul < 0.5) return { memories: precise };
+  if (!usableNoul(needed)) { const cached = mergedFromCache(); return cached ? { memories: cached, degraded: true, failureStage: "memory-gate" } : { memories: precise, degraded: true, failureStage: "memory-gate" }; }
+  if (needed.noul < 0.5) { const cached = mergedFromCache(); return cached ? { memories: cached } : { memories: precise }; }
 
   let response: Decisions.CreateDecisionResponse;
   try {
@@ -345,11 +354,11 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
     });
     reportMeasuredCost(request, "memory-rank", generationUsageFromInteraction(response.usage));
   } catch {
-    return { memories: precise, degraded: true, failureStage: "memory-rank" };
+    { const cached = mergedFromCache(); return cached ? { memories: cached, degraded: true, failureStage: "memory-rank" } : { memories: precise, degraded: true, failureStage: "memory-rank" }; }
   }
 
   const answer = response.answers?.relevant_memories;
-  if (answer?.type !== "choice") return { memories: precise, degraded: true, failureStage: "memory-rank" };
+  if (answer?.type !== "choice") { const cached = mergedFromCache(); return cached ? { memories: cached, degraded: true, failureStage: "memory-rank" } : { memories: precise, degraded: true, failureStage: "memory-rank" }; }
   const probabilities = answer.probabilities ?? {};
   recallEvidenceByCampaign.set(session.id, {
     scores: Object.fromEntries(candidates.map((entry) => [entry.id, probabilities[entry.id] ?? 0])),

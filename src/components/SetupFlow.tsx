@@ -257,7 +257,8 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
       setProperties((current) => current.name === adopted.name ? { ...current, name: "" } : current);
       if (adopted.portrait) setPortrait((current) => current === adopted.portrait ? undefined : current);
     }
-    setCharacter((current) => current === playingAsSeed.current ? "" : current);
+    const seed = playingAsSeed.current;
+    setCharacter((current) => current === seed ? "" : current);
     setPlayingAs(undefined);
     playingAsSeed.current = "";
     lastAdopted.current = undefined;
@@ -271,8 +272,12 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
       .then((image) => {
         setBriefPortraits((current) => ({ ...current, [entity.name]: image }));
         if (playingAsRef.current === entity.name) {
-          lastAdopted.current = { name: entity.name, portrait: image };
-          setPortrait(image);
+          setPortrait((current) => {
+            const planted = lastAdopted.current?.portrait;
+            if (current && current !== planted) return current;
+            lastAdopted.current = { name: entity.name, portrait: image };
+            return image;
+          });
         }
       })
       .catch(() => { briefPainted.current.delete(entity.name); })

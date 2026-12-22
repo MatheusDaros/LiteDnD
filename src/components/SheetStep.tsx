@@ -104,7 +104,7 @@ export function SheetStep({ proposal, explanation, adjustments, deriving, diffic
           Revise the sheet
         </label>
         <p className="text-xs leading-relaxed text-stone-500">
-          Describe changes in words — the adjudicator applies what {difficulty} mode and the world allow, and refuses what they don’t.
+          Describe changes in words. The adjudicator applies what {difficulty} mode and the world allow, and refuses what they don’t.
         </p>
         <div className="flex items-end gap-2">
           <textarea id="sheet-tweak" rows={2} value={instruction} disabled={deriving}

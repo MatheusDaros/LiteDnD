@@ -3,7 +3,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { writeFileSync } from "node:fs";
 
-const STYLE = "Rendered in one consistent style: realistic cinematic rendering — true-to-life proportions, natural detailed skin, fabric, and materials with film-quality volumetric lighting and rich natural color, the look of a high-budget fantasy film still. Everything in frame, including magic and the fantastic, appears physically real, captured on a live-action film set: crisp natural textures, photographic depth of field, the imperfect surface detail of the real world. When reference images are provided, consistency with their medium always wins over every other instruction here. ";
+const STYLE = "Render everything in frame as one coherent realistic cinematic treatment: true-to-life proportions, natural detailed skin, fabric, and materials, film-quality volumetric lighting, rich natural color. The look of a high-budget fantasy film still, captured on a live-action film set: crisp natural textures, photographic depth of field, the imperfect surface detail of the real world. Fantasy elements appear as physically real as everything else. ";
 
 const pieces: Record<string, string> = {
   "hero-market": "Vertical composition, taller than wide. A rain-slicked night market in a fantasy city: neon-lit cables strung overhead between leaning stalls, an alchemist's glowing vials behind a wooden counter, a hooded figure half-turned in the foreground mist. Moody cyan and amber light, wet stone reflections, cinematic depth.",

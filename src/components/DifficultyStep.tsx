@@ -17,7 +17,7 @@ const DIFFICULTY_CARDS: {
     tagline: "Pure co-authoring",
     icon: Feather,
     details: [
-      "No dice — everything you attempt succeeds",
+      "No dice: everything you attempt succeeds",
       "Narrate outcomes, NPCs, and reality itself",
       "Any character power, even godlike",
     ],

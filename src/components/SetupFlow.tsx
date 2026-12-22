@@ -413,7 +413,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
 
   if (step === 4 || step === 5) {
     return (
-      <main className="mx-auto flex w-full max-w-3xl flex-1 items-center px-5 pb-24 pt-8 sm:px-8 lg:pt-12">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 items-start px-5 pb-24 pt-8 sm:px-8 lg:pt-12">
         <div className="w-full">
           <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>
           <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">{step === 4 ? "Difficulty" : "Character Sheet"}</h1>
@@ -440,7 +440,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
                 </>}
           </div>
           <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8">
-            <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3">
+            <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
               <button className="button" type="button" disabled={busy || sheetDeriving} onClick={() => setStep(step === 5 ? 4 : 3)}><ArrowLeft size={16} /> Back</button>
               <button type="button" className="button button-primary ml-auto" disabled={busy || sheetDeriving || (step === 5 && !sheet)} onClick={() => void advance()}>
                 {step === 4 ? "Next" : locked ? "Please wait…" : "Begin Story"} <ArrowRight size={16} />
@@ -460,7 +460,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
             <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>
             <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">World Details</h1>
             <p className="mt-4 max-w-2xl leading-relaxed text-stone-300">
-              Your seed, expanded into the world&#39;s canonical brief. Shape it with plain words — add magic, rename a queen, introduce clockwork — and paint the faces the story will remember.
+              Your seed, expanded into the world&#39;s canonical brief. Shape it with plain words (add magic, rename a queen, introduce clockwork) and paint the faces the story will remember.
             </p>
           </div>
           <div className="mt-8">
@@ -472,7 +472,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
           </div>
           <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8">
             <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3">
-              <p className="mr-auto hidden text-xs leading-relaxed text-stone-500 sm:block">This brief becomes canonical lore the narrator reads — painted portraits follow the cast into the campaign.</p>
+              <p className="mr-auto hidden text-xs leading-relaxed text-stone-500 sm:block">This brief becomes canonical lore the narrator reads. Painted portraits follow the cast into the campaign.</p>
               <button className="button" type="button" disabled={busy} onClick={() => setStep(1)}><ArrowLeft size={16} /> Back</button>
               <button type="button" className="button button-primary" disabled={actionBusy || !canAdvance} onClick={() => void advance()}>
                 Next <ArrowRight size={16} />
@@ -485,7 +485,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 items-center px-5 pb-24 pt-8 sm:px-8 lg:pt-12">
+    <main className="mx-auto flex w-full max-w-7xl flex-1 items-start px-5 pb-24 pt-8 sm:px-8 lg:pt-12">
       <div className="w-full">
         <div className="max-w-3xl">
           <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>
@@ -550,10 +550,10 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
             </div>}
             <div className="flex flex-wrap items-end justify-between gap-2">
               <label htmlFor="setup-draft" className="block text-sm font-medium text-stone-300">{isWorld ? "World description" : "Character description"}</label>
-              <span className="text-xs text-stone-500">Editable manually — AI changes appear here</span>
+              <span className="text-xs text-stone-500">Editable manually; AI changes appear here</span>
             </div>
-            <textarea key={step} id="setup-draft" aria-describedby="setup-prompt" rows={isCharacter ? 6 : 7}
-              className="field block min-h-36 w-full resize-none leading-relaxed placeholder:text-stone-500 disabled:opacity-70 sm:min-h-44"
+            <textarea key={step} id="setup-draft" aria-describedby="setup-prompt" rows={isCharacter ? 8 : 9}
+              className="field block min-h-44 w-full flex-1 resize-none leading-relaxed placeholder:text-stone-500 disabled:opacity-70 sm:min-h-56"
               placeholder={isWorld ? "A harbor city where the bells ring only at low tide…" : "A courier returning home with a letter they never opened…"}
               value={draft} disabled={busy} onChange={(event) => setDraft(event.target.value)} />
             <SetupPromptTools key={kind + String(step)} kind={kind} draft={draft} setDraft={setDraft} disabled={busy}
@@ -589,7 +589,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
         </div>
 
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
             {isWorld && <p className="mr-auto hidden text-xs leading-relaxed text-stone-500 sm:block">Review the world draft or refine it with the assistant, then continue to the world details.</p>}
             {isCharacter && <button className="button" type="button" disabled={busy} onClick={() => setStep(2)}><ArrowLeft size={16} /> Back</button>}
             {missingRequiredGender && <span className="ml-auto text-sm text-stone-400">Choose a gender to continue.</span>}

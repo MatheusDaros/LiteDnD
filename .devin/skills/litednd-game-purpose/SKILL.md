@@ -58,3 +58,11 @@ State whose lifetime is contained within the scene is already in the prompt — 
 ## The accretion warning
 
 This codebase's failure mode is not bad decisions — it is locally-justified decisions accumulating without a global proportionality check. Every mechanism in the ledger was earned by a real bug. Periodically, and before any major memory work, ask the inverse question: not "how do we fix this violation class" but "which pieces of the current design survive a fresh build from the player's three feelings". When the answer is unclear, prefer the smaller design and let evaluation batteries arbitrate: the cut is a hypothesis, the battery decides.
+
+## The transcript is the player's eyes
+
+Information boundaries apply to the narration itself, not only to characters. An "inaudible" whisper still prints its exact words for the reader; dramatic irony and suspiciously emphasized tells leak secrets the player character cannot know. When a boundary matters, the constraint must bind what the narration renders at all — render the act ("she mouths the old password"), never the content — not merely what characters say aloud.
+
+## When a cache cannot decide, do not let it
+
+A cache that stores *decisions* (what was selected, what was filtered, what was judged) entrenches its own misses and requires ever-growing invalidation heuristics — and lexical/semantic heuristics cannot make those judgments, because the same tokens serve every meaning. A cache that stores *evidence* (scores, weights, decaying priors) needs no invalidation logic at all: fresh evidence merges in, stale evidence decays out, and the decision is re-derived every time. The posterior recall design exists because pivot detection proved unfixable as a class; prefer deleting the classifier to patching it.

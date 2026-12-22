@@ -37,7 +37,7 @@ export function SetupPromptTools({ kind, draft, setDraft, disabled = false, cust
     <section className="space-y-2" aria-label="Prompt suggestions">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-xs text-stone-400">{customSuggestions ? "World suggestions" : "Suggestions"}</span>
-        {pills.map(({ label, snippet }) => <button key={label} className="vector rounded-full! px-2.5! py-1! text-xs!" type="button"
+        {pills.map(({ label, snippet }) => <button key={label} className="vector max-w-full rounded-full! px-2.5! py-1! text-xs! [overflow-wrap:anywhere]" type="button"
           disabled={disabled || draft.includes(snippet)} onClick={() => append(snippet)}><Plus size={12} aria-hidden="true" /> {label}</button>)}
         {onRefreshSuggestions && <button type="button" className="subtle-button inline-flex items-center gap-1 px-1 text-xs"
           disabled={disabled || suggestionStatus === "loading"} onClick={onRefreshSuggestions}>

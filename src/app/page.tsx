@@ -87,9 +87,8 @@ function HeroMockup() {
         </div>
 
         <aside className="relative min-h-52 overflow-hidden border-t border-stone-800 bg-[#171410] sm:border-l sm:border-t-0">
-          <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(231,189,120,0.28),transparent_34%),linear-gradient(145deg,#181d22,#251b14_58%,#0f0d0b)]" />
-          <div aria-hidden="true" className="absolute left-1/2 top-14 h-24 w-24 -translate-x-1/2 rounded-full border border-amber-200/20 bg-amber-200/10 blur-[1px]" />
-          <div aria-hidden="true" className="absolute bottom-0 left-0 h-28 w-full bg-[linear-gradient(150deg,transparent_35%,#0d0c0b_36%),linear-gradient(30deg,#11100e_32%,transparent_33%)] opacity-90" />
+          <img src="/art/hero-market.webp" alt="Painted scene art: a rain-slicked night market beneath glowing cables, a hooded figure in the foreground" className="absolute inset-0 h-full w-full object-cover" />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/25" />
           <div className="absolute inset-x-3 bottom-3 rounded-lg border border-white/10 bg-black/35 p-3 backdrop-blur-sm">
             <p className="flex items-center gap-2 text-xs font-medium text-amber-100"><Sparkles size={13} aria-hidden="true" /> Scene continuity</p>
             <p className="mt-1 text-[11px] leading-4 text-stone-300">Portrait references, visual facts, voices, and music follow the campaign.</p>
@@ -161,6 +160,24 @@ export default function Home() {
       </div>
     </section>
 
+    <section className="mx-auto w-full max-w-6xl px-5 py-12 sm:px-8" aria-labelledby="art-title">
+      <div className="max-w-2xl">
+        <p className="eyebrow">Painted as you play</p>
+        <h2 id="art-title" className="mt-3 font-serif text-3xl font-semibold tracking-tight sm:text-4xl">Every world looks like yours.</h2>
+        <p className="mt-4 text-sm leading-7 text-stone-400">Scenes, portraits, and places are painted in one consistent cinematic style as the story unfolds — a few examples of the worlds players describe into being.</p>
+      </div>
+      <div className="mt-8 grid gap-4 sm:grid-cols-3">
+        {[
+          ["/art/world-harbor.webp", "A harbor city built over a drowned older city, bronze bells in the retreating tide", "The bells ring only at low tide"],
+          ["/art/world-steampunk.webp", "A steampunk metropolis with brass automata crossing a gaslit cobbled square", "Clockwork automata walk the city"],
+          ["/art/world-forest.webp", "Ancient forest ruins entwined with glowing lichen, a lone lantern-bearer beneath godrays", "The old forest remembers"],
+        ].map(([src, alt, caption]) => <figure key={src} className="group relative overflow-hidden rounded-xl border border-stone-700/80 shadow-lg shadow-black/30">
+          <img src={src} alt={alt} className="aspect-video w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+          <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent px-3 pb-2.5 pt-8 text-xs italic leading-4 text-stone-200">“{caption}”</figcaption>
+        </figure>)}
+      </div>
+    </section>
+
     <section id="how-it-works" className="mx-auto w-full max-w-6xl px-5 py-12 sm:px-8" aria-labelledby="how-title">
       <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:items-start">
         <div>
@@ -182,7 +199,8 @@ export default function Home() {
 
     <section className="mx-auto w-full max-w-6xl px-5 pb-16 pt-8 sm:px-8">
       <div className="relative overflow-hidden rounded-2xl border border-amber-200/20 bg-[#211a13] p-6 sm:p-10">
-        <div aria-hidden="true" className="absolute -right-20 -top-20 size-56 rounded-full bg-amber-300/10 blur-3xl" />
+        <img src="/art/cta-vista.webp" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover object-[center_30%] opacity-40" />
+        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-[#211a13] via-[#211a13]/80 to-transparent" />
         <div className="relative max-w-2xl">
           <p className="eyebrow">Begin the first chapter</p>
           <h2 className="mt-3 font-serif text-3xl font-semibold tracking-tight sm:text-4xl">Make a world only you could have made.</h2>

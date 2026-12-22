@@ -85,6 +85,8 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   const [worldDetails, setWorldDetails] = useState("");
   const [detailsStatus, setDetailsStatus] = useState<"idle" | "loading" | "ready" | "failed">("idle");
   const detailsSeed = useRef("");
+  const briefSeed = useRef("");
+  const briefEditVersion = useRef(0);
   const [character, setCharacter] = useState("");
   const [properties, setProperties] = useState<CharacterSetupProperties>({});
   const [measurementSystems, setMeasurementSystems] = useState<Record<MeasurementKind, MeasurementSystem>>({ height: "metric", weight: "metric" });
@@ -110,7 +112,12 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   const isCharacter = step === 3;
   const kind: SetupPromptKind = isCharacter ? "character" : "world";
   const draft = isWorld ? world : isDetails ? worldDetails : character;
-  const setDraft = isWorld ? setWorld : isDetails ? setWorldDetails : setCharacter;
+  const adoptWorldDetails = (text: string) => {
+    briefSeed.current = worldPrompt;
+    briefEditVersion.current += 1;
+    setWorldDetails(text);
+  };
+  const setDraft = isWorld ? setWorld : isDetails ? adoptWorldDetails : setCharacter;
   const profile: CharacterSetupProperties = {};
   const details = characterFields.flatMap(([key, label]) => {
     const value = properties[key]?.trim();
@@ -120,8 +127,10 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   }).join("\n");
   const characterPrompt = [details, character.trim()].filter(Boolean).join("\n\n");
   const worldPrompt = world.trim();
-  const detailsText = worldDetails.trim();
+  const briefIsCurrent = Boolean(worldDetails.trim()) && briefSeed.current === worldPrompt;
+  const detailsText = briefIsCurrent ? worldDetails.trim() : "";
   const fullWorldPrompt = [worldPrompt, detailsText].filter(Boolean).join("\n\n");
+  const briefIsStale = Boolean(worldDetails.trim()) && !briefIsCurrent;
   const physicalProperties: CharacterSetupProperties = {};
   for (const key of ["age", "gender", "height", "weight"] as const) {
     const value = properties[key]?.trim();
@@ -189,7 +198,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
     }
     if (!Object.keys(physicalForCheck).length || !properties.gender || autoFitKeys.current.has(fitKey) || fitCheck?.key === fitKey) return;
     const key = fitKey;
-    const worldForCheck = worldPrompt;
+    const worldForCheck = fullWorldPrompt;
     const timeout = window.setTimeout(() => {
       autoFitKeys.current.add(key);
       void runFitCheck(key, worldForCheck, physicalForCheck);
@@ -213,11 +222,16 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   async function generateDetails() {
     if (!hasKey || !worldPrompt) return;
     const seed = worldPrompt;
+    const editsAtStart = briefEditVersion.current;
     detailsSeed.current = seed;
     setDetailsStatus("loading");
     try {
       const text = await onGenerateWorldDetails(seed);
-      if (detailsSeed.current !== seed) return;
+      if (detailsSeed.current !== seed || briefEditVersion.current !== editsAtStart) {
+        setDetailsStatus((current) => current === "loading" ? "idle" : current);
+        return;
+      }
+      briefSeed.current = seed;
       setWorldDetails(text);
       setDetailsStatus("ready");
     } catch {
@@ -455,6 +469,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
               <span>The world details could not be generated. You can write them yourself or continue without them.</span>
               <button type="button" className="subtle-button text-amber-200" disabled={busy} onClick={() => void generateDetails()}>Retry</button>
             </div>}
+            {isDetails && briefIsStale && <p role="alert" className="rounded-lg border border-amber-400/35 bg-amber-950/25 px-3 py-2 text-sm text-amber-100">This brief was written for a different seed and will not ship with the campaign — regenerate it, or edit the text to adopt it for the current seed.</p>}
             {isDetails && hasKey && detailsStatus === "ready" && <div className="flex justify-end">
               <button type="button" className="subtle-button text-xs text-stone-400" disabled={busy} onClick={() => void generateDetails()}>Regenerate details</button>
             </div>}
@@ -465,7 +480,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
             <textarea key={step} id="setup-draft" aria-describedby="setup-prompt" rows={isCharacter ? 6 : 7}
               className="field block min-h-36 w-full resize-none leading-relaxed placeholder:text-stone-500 disabled:opacity-70 sm:min-h-44"
               placeholder={isWorld ? "A harbor city where the bells ring only at low tide…" : isDetails ? "The world's era, history, locations, people, currency, and factions — generated or written by hand…" : "A courier returning home with a letter they never opened…"}
-              value={draft} disabled={busy} onChange={(event) => setDraft(event.target.value)} />
+              value={draft} disabled={busy || (isDetails && detailsStatus === "loading")} onChange={(event) => setDraft(event.target.value)} />
             <SetupPromptTools key={kind + String(step)} kind={kind} draft={draft} setDraft={setDraft} disabled={busy}
               customSuggestions={isCharacter ? currentSuggestions?.pills : undefined}
               suggestionStatus={isCharacter ? currentSuggestions?.status : undefined}

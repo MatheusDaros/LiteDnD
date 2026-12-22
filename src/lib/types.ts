@@ -46,7 +46,7 @@ export const DEFAULT_UI_CONFIG: Readonly<UiConfig> = {
   autoCharacterPortraits: true,
   autoSceneImages: true,
   autoNarrationSpeech: false,
-  diceConfirmMode: "countdown",
+  diceConfirmMode: "wait",
   diceConfirmSeconds: 5,
 };
 
@@ -338,6 +338,8 @@ export interface ChatMessage {
   memoryBefore?: TurnMemorySnapshot;
   /** Inventory changes this message's extraction committed, captured at commit time — immune to later mutations. */
   inventoryDelta?: InventoryDeltaLine[];
+  /** What the player actually typed, before baking into in-fiction action text — player messages only, present when the two differ. */
+  typedInput?: string;
   createdAt: string;
 }
 

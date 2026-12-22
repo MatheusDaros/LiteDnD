@@ -17,7 +17,7 @@ function holderLabel(item: { holder: InventoryItem["holder"] }, names: Map<strin
 
 // the per-turn record of what extraction actually committed — this pane is deliberately
 // spoiler-permissive: the player owns their browser state and asked to see the machinery
-export function TurnDetails({ tick, session, message }: { tick?: string; session?: GameSession; message?: ChatMessage }) {
+export function TurnDetails({ tick, session, message, showRaw }: { tick?: string; session?: GameSession; message?: ChatMessage; showRaw?: boolean }) {
   const { outcomes, knowledge, knowledgeNotes, clocks, cutOff, notes } = parseGmTick(tick ?? "");
 
   const enrichment = (() => {
@@ -52,7 +52,7 @@ export function TurnDetails({ tick, session, message }: { tick?: string; session
 
   const hasContent = Boolean(
     enrichment?.dice || enrichment?.entries.length || enrichment?.impacts.length || enrichment?.inventoryLines.length
-    || outcomes.length || clocks.length || knowledge.length || knowledgeNotes.length || cutOff.length || notes.length
+    || outcomes.length || clocks.length || knowledge.length || knowledgeNotes.length || cutOff.length || notes.length || (showRaw && message?.rawText)
   );
   if (!hasContent) return null;
 
@@ -139,6 +139,10 @@ export function TurnDetails({ tick, session, message }: { tick?: string; session
         {notes.length > 0 && <section className={card + " sm:col-span-2"}>
           <h3 className={heading}>Other turn notes</h3>
           <Lines lines={notes} />
+        </section>}
+        {showRaw && message?.rawText && <section className={card + " sm:col-span-2"}>
+          <h3 className={heading}>Raw turn — exactly as generated, gm_tick and tags included</h3>
+          <pre className="max-h-80 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-stone-950/70 p-3 font-mono text-xs leading-relaxed text-stone-400">{message.rawText}</pre>
         </section>}
       </div>
     </details>

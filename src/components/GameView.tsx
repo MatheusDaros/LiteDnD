@@ -12,7 +12,7 @@ import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, typ
 import type { GenerationCostReporter } from "@/lib/generationCosts";
 import { flushQueuedGenerationCosts, queuedGenerationCostSessionIds, sessionGenerationCostReporter } from "@/lib/generationCostQueue";
 import { ownedImageIds } from "@/lib/sessionImages";
-import { askGmChat, assessCharacterWorldFit, deriveCharacterSheet, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
+import { askGmChat, assessCharacterWorldFit, bakePlayerAction, deriveCharacterSheet, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
 import type { CharacterSheetProposal, GameDifficulty } from "@/lib/dice";
 import { DiceCheckDialog } from "./DiceCheckDialog";
 import { ownedAudioIds } from "@/lib/sessionAudio";
@@ -28,6 +28,7 @@ import { useNarrationSpeech, type NarrationPlayback } from "./useNarrationSpeech
 import { useCoarsePointer } from "./useCoarsePointer";
 import { WorldMusicPanel } from "./WorldMusicPanel";
 import { EditTurnDialog, type TurnDraft } from "./EditTurnDialog";
+import { EditInputDialog } from "./EditInputDialog";
 import { GmChatPanel } from "./GmChatPanel";
 import { MainMenu } from "./MainMenu";
 import { RenameCampaignDialog } from "./RenameCampaignDialog";
@@ -215,7 +216,7 @@ function fallbackCampaignTitle(worldPrompt: string): string {
   return (cut.slice(0, cut.lastIndexOf(" ") + 1) || cut).trim() || "Untitled campaign";
 }
 
-function GmMessage({ message, session, painting, imageError, onPaint, onEdit, onRegenerate, locked, speech, speechControls, onListen, match, characters, onCharacter }: {
+function GmMessage({ message, session, painting, imageError, onPaint, onEdit, onRegenerate, locked, speech, speechControls, onListen, gmMode, match, characters, onCharacter }: {
   message: ChatMessage;
   session: GameSession;
   painting: boolean;
@@ -227,6 +228,7 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
   speech?: NarrationPlayback;
   speechControls: { seek: (position: number) => void; skip: (seconds: number) => void; setRate: (rate: number) => void };
   onListen: () => void;
+  gmMode?: boolean;
 } & CharacterLinks) {
   const image = useStoredImage(message.sceneImageId);
   const [showPrompt, setShowPrompt] = useState(false);
@@ -346,7 +348,7 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
           setShowPrompt(false);
           imageMenuButton.current?.focus({ preventScroll: true });
         }} />}
-      <div className="mt-4"><TurnDetails tick={message.gmTick} session={session} message={message} /></div>
+      <div className="mt-4"><TurnDetails tick={message.gmTick} session={session} message={message} showRaw={gmMode} /></div>
     </article>
   );
 }
@@ -466,6 +468,7 @@ export default function GameView() {
   const pendingNarratorNotices = playerProfile.recommendations.filter((recommendation) => recommendation.narratorId === activePersona.id && recommendation.status === "pending").length;
   const [gmModeId, setGmModeId] = useState<string | null>(null);
   const [editTurnId, setEditTurnId] = useState<string | null>(null);
+  const [editInputMessageId, setEditInputMessageId] = useState<string | null>(null);
   const [renamingCampaign, setRenamingCampaign] = useState(false);
   const [input, setInput] = useState("");
   const [notice, setNotice] = useState("");
@@ -718,6 +721,29 @@ export default function GameView() {
     } finally {
       operationStore.write(null);
     }
+  }
+
+  async function saveInputEdit(playerMessage: ChatMessage, newTypedInput: string) {
+    if (!session || !settings.apiKey || !latestGm) return;
+    const target = session;
+    // rebake the edited input, update the stored player message, then regenerate the turn —
+    // regeneration reads the baked text from the message, so the whole pipeline stays consistent
+    const pc = target.characterFacts.find((character) => character.isPlayer);
+    const gmBefore = target.activeMessages.filter((message) => message.role === "gm" && message.turnNumber < playerMessage.turnNumber).at(-1)?.prose;
+    const baked = await bakePlayerAction({
+      apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking,
+      input: newTypedInput, characterName: pc?.name ?? "the player character", sceneExcerpt: gmBefore?.slice(-600),
+      onGenerationCost: generationCostReporter(target.id, target.turnCount),
+    }).catch(() => newTypedInput);
+    const updated = update(target.id)((current) => ({
+      ...current,
+      activeMessages: current.activeMessages.map((entry) => entry.id === playerMessage.id
+        ? { ...entry, rawText: baked, prose: baked, typedInput: newTypedInput !== baked ? newTypedInput : undefined }
+        : entry),
+    }));
+    if (!updated) throw new Error("Campaign no longer exists.");
+    setEditInputMessageId(null);
+    await regenerateGmTurn(latestGm);
   }
 
   async function regenerateGmTurn(message: ChatMessage) {
@@ -1082,11 +1108,24 @@ export default function GameView() {
       atBottom.current = true;
       beginTurnStream(target, action, opening ? "planning" : target.difficulty === "sandbox" ? "remembering" : "reading");
     }
+    // bake the typed input into in-fiction action text before anything downstream reads it —
+    // thoughts and meta-commentary must never enter the transcript as if they were the action
+    let bakedAction = action;
+    if (!opening && !localRequest) {
+      const pc = target.characterFacts.find((character) => character.isPlayer);
+      const lastGmProse = target.activeMessages.findLast((message) => message.role === "gm")?.prose;
+      bakedAction = await bakePlayerAction({
+        apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking,
+        input: action, characterName: pc?.name ?? "the player character",
+        sceneExcerpt: lastGmProse?.slice(-600),
+        onGenerationCost: generationCostReporter(target.id, target.turnCount + 1),
+      }).catch(() => action);
+    }
     try {
       let dice;
       if (!opening && !localRequest && !target.pendingDiceCheck) {
         const preparation = await prepareDiceForTurn({
-          session: target, input: action, apiKey: settings.apiKey, models: settings.models, update: update(target.id), onProgress: advanceStreamPhase,
+          session: target, input: bakedAction, typedInput: action, apiKey: settings.apiKey, models: settings.models, update: update(target.id), onProgress: advanceStreamPhase,
         });
         if (preparation.kind === "pending") {
           setInput("");
@@ -1096,7 +1135,7 @@ export default function GameView() {
       }
       if (!opening && target.activeDialogue) {
         const outcome = await runDialogueExchange({
-          session: read(target.id) ?? target, input: action, apiKey: settings.apiKey, models: settings.models,
+          session: read(target.id) ?? target, input: bakedAction, typedInput: action, apiKey: settings.apiKey, models: settings.models,
           read: () => read(target.id), update: update(target.id),
           dice,
           onPipelineWarning: handlePipelineWarning,
@@ -1114,7 +1153,7 @@ export default function GameView() {
         }
       } else {
         const scene = await runTurn({
-          session: target, input: action, opening, apiKey: settings.apiKey, models: settings.models,
+          session: target, input: bakedAction, typedInput: action, opening, apiKey: settings.apiKey, models: settings.models,
           autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
           read: () => read(target.id), update: update(target.id),
           dice,
@@ -1161,7 +1200,7 @@ export default function GameView() {
       beginTurnStream(target, committed.plan.playerInput, "remembering");
       if (target.activeDialogue) {
         const outcome = await runDialogueExchange({
-          session: read(target.id) ?? target, input: committed.plan.playerInput, apiKey: settings.apiKey, models: settings.models,
+          session: read(target.id) ?? target, input: committed.plan.playerInput, typedInput: committed.typedInput, apiKey: settings.apiKey, models: settings.models,
           read: () => read(target.id), update: update(target.id),
           dice: committed,
           onPipelineWarning: handlePipelineWarning,
@@ -1179,7 +1218,7 @@ export default function GameView() {
         }
       } else {
         const scene = await runTurn({
-          session: read(target.id) ?? target, input: committed.plan.playerInput, opening: false,
+          session: read(target.id) ?? target, input: committed.plan.playerInput, typedInput: committed.typedInput, opening: false,
           apiKey: settings.apiKey, models: settings.models,
           autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
           read: () => read(target.id), update: update(target.id),
@@ -1514,9 +1553,9 @@ export default function GameView() {
                         ? <span>A hidden evaluation was made</span>
                         : <span>{message.diceCheck.actionSummary} — {message.diceCheck.naturalRolls?.join(" / ")} → {message.diceCheck.total} vs DC {message.diceCheck.difficultyClass}: <span className="capitalize">{message.diceCheck.outcome?.replace(/([A-Z])/g, " $1").trim()}</span></span>}
                     </div>}
-                    <TurnDetails session={session} message={message} />
+                    <TurnDetails session={session} message={message} showRaw={gmMode} />
                   </div>
-                : <GmMessage key={message.id} message={message} session={session} painting={painting[message.id] === "pending"} locked={mutationLocked} {...characterLinks}
+                : <GmMessage key={message.id} message={message} session={session} painting={painting[message.id] === "pending"} locked={mutationLocked} gmMode={gmMode} {...characterLinks}
                   imageError={painting[message.id] === "failed" ? "Scene art unavailable. You can try painting again." : undefined}
                   speech={narrationSpeech.playback?.messageId === message.id ? narrationSpeech.playback : undefined}
                   speechControls={narrationSpeech}
@@ -1527,6 +1566,9 @@ export default function GameView() {
               : <div key={message.id} className={message.dialogue ? "player-line max-w-2xl !py-2.5 border-emerald-900/30!" : "player-line max-w-2xl"}>
                   <p className="eyebrow">{message.role === "player" ? "You" : "Story note"}</p>
                   <p className="mt-2 whitespace-pre-wrap break-words">{message.prose}</p>
+                  {gmMode && message.role === "player" && message.typedInput && <p className="mt-2 border-t border-stone-700/60 pt-1.5 text-xs text-stone-500">Typed: <span className="whitespace-pre-wrap">{message.typedInput}</span></p>}
+                  {gmMode && message.role === "player" && editableLatestGm && latestGm && message.turnNumber === latestGm.turnNumber && !message.dialogue && <button type="button" className="subtle-button mt-1.5 text-xs text-amber-300!" disabled={mutationLocked}
+                    onClick={() => setEditInputMessageId(message.id)}><Pencil size={12} aria-hidden="true" /> Edit input</button>}
                 </div>)}
             {session.activeDialogue && session.pendingDiceCheck && <DiceCheckDialog session={session} streaming={Boolean(activeStream?.prose)} ui={settings.ui}
               busy={operation === "turn"} compact onConfirm={() => void confirmDice()} onCancel={cancelDice} />}
@@ -1670,6 +1712,11 @@ export default function GameView() {
         busy={operation === "turn"} onConfirm={() => void confirmDice()} onCancel={cancelDice} />}
       {gmMode && latestGm && editTurnId === latestGm.id && <EditTurnDialog key={latestGm.id} message={latestGm}
         onClose={() => setEditTurnId(null)} onSave={(draft) => saveTurnEdit(latestGm, draft)} />}
+      {gmMode && editInputMessageId && (() => {
+        const playerMessage = session?.activeMessages.find((message) => message.id === editInputMessageId);
+        return playerMessage ? <EditInputDialog key={playerMessage.id} message={playerMessage}
+          onClose={() => setEditInputMessageId(null)} onSave={(text) => saveInputEdit(playerMessage, text)} /> : null;
+      })()}
       {showSettings && <SettingsModal apiKey={settings.apiKey} models={settings.models} ui={settings.ui} onClose={() => setShowSettings(false)}
         driveBackup={campaigns.unavailable ? undefined : <DriveBackupPanel readSessions={loadSessions} apiKey={settings.apiKey} disabled={mutationLocked || campaigns.unavailable}
           onSynced={applySyncedSessions} onApiKey={saveSyncedApiKey} onSyncBusyChange={(busy) => driveSyncBusyStore.write(busy)} syncBlockReason={driveSyncBlockReason} />}

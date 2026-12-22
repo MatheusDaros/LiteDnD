@@ -19,6 +19,7 @@ import {
   resetRecallEvidence,
   streamNarration,
   validateApiKey,
+  IMAGE_STYLE_CONTRACT,
 } from "./geminiClient";
 import { buildNarrationContext, IMAGE_DIRECTION_SYSTEM_PROMPT } from "./prompts";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "./types";
@@ -636,7 +637,7 @@ describe("generateSceneImage", () => {
     expect(sdk.interact).toHaveBeenCalledExactlyOnceWith({
       api_version: "v1beta", model: request.model, store: false,
       input: [
-        { type: "text", text: request.primaryPrompt },
+        { type: "text", text: IMAGE_STYLE_CONTRACT + " " + request.primaryPrompt },
         ...Array(14).fill({ type: "image", mime_type: "image/png", data: "AA==" }),
       ],
     });

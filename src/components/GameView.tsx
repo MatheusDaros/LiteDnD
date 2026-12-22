@@ -12,7 +12,7 @@ import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, typ
 import type { GenerationCostReporter } from "@/lib/generationCosts";
 import { flushQueuedGenerationCosts, queuedGenerationCostSessionIds, sessionGenerationCostReporter } from "@/lib/generationCostQueue";
 import { ownedImageIds } from "@/lib/sessionImages";
-import { askGmChat, assessCharacterWorldFit, bakePlayerAction, deriveCharacterSheet, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
+import { askGmChat, assessCharacterWorldFit, bakePlayerAction, deriveCharacterSheet, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, generateWorldDetails, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
 import type { CharacterSheetProposal, GameDifficulty } from "@/lib/dice";
 import { DiceCheckDialog } from "./DiceCheckDialog";
 import { ownedAudioIds } from "@/lib/sessionAudio";
@@ -1521,6 +1521,9 @@ export default function GameView() {
           onTweakPortrait={(world, visualAnchor, physicalProperties, portrait, instruction) => reviseReferencePortrait({
             apiKey: settings.apiKey, model: settings.models.imageModel, portrait, instruction,
             subject: { world, visualAnchor, physicalProperties, role: "Player character" },
+          })}
+          onGenerateWorldDetails={(worldPrompt) => generateWorldDetails({
+            apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking, worldPrompt,
           })}
           onAssistant={(kind, input) => reviseSetupWithAssistant({
             apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking, kind, ...input,

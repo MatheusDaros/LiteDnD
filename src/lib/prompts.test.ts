@@ -78,7 +78,7 @@ it("requires verbatim recall of exact remembered phrases without leaking them to
   const prompt = buildNarrationContext(fixture(), "I mention the spoon of destiny.", false);
   expect(prompt).toContain("include that exact wording verbatim at least once");
   expect(prompt).toContain("never substitute a vague allusion or paraphrase");
-  expect(prompt).toContain("state the exact item names and quantities explicitly");
+  expect(prompt).toContain("state the exact item names and quantities in natural phrasing");
 });
 
 it("keeps extraction input compact instead of resending the whole chapter transcript", async () => {

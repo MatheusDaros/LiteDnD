@@ -16,9 +16,11 @@ import type {
   SetupPromptKind,
 } from "@/lib/geminiClient";
 import { canonicalMeasurementKey, canonicalNumericMeasurementKey, formatMeasurement, normalizeMeasurementValue, parseMeasurement, type MeasurementKind, type MeasurementSystem } from "@/lib/measurements";
-import { CHARACTER_GENDERS, type CharacterSetupProperties } from "@/lib/types";
+import { CHARACTER_GENDERS, type CharacterSetupProperties, type WorldBrief, type WorldBriefEntity } from "@/lib/types";
 import { type CharacterSheetProposal, type GameDifficulty } from "@/lib/dice";
 import { DifficultyStep } from "./DifficultyStep";
+import { WorldBriefStep } from "./WorldBriefStep";
+import { renderWorldBrief } from "@/lib/geminiClient";
 import { SheetStep } from "./SheetStep";
 
 const characterFields = [
@@ -46,11 +48,11 @@ function sheetInputKeyFor(worldPrompt: string, characterPrompt: string, properti
   return JSON.stringify([clean(worldPrompt), clean(characterPrompt), Object.keys(properties).sort().map((key) => [key, clean(properties[key] ?? "")])]);
 }
 
-export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, onImport, onAssistant, onGeneratePortrait, onTweakPortrait, onGenerateWorldDetails, onCharacterSuggestions, onAssessWorldFit }: {
+export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, onImport, onAssistant, onGeneratePortrait, onTweakPortrait, onGenerateWorldBrief, onReviseWorldBrief, onPaintBriefEntity, onCharacterSuggestions, onAssessWorldFit }: {
   hasKey: boolean;
   locked: boolean;
   onSettings: () => void;
-  onBegin: (worldPrompt: string, characterPrompt: string, properties: CharacterSetupProperties, portrait: string | undefined, worldFitNote: string | undefined, setup: { difficulty: GameDifficulty; sheet?: CharacterSheetProposal }) => Promise<void>;
+  onBegin: (worldPrompt: string, characterPrompt: string, properties: CharacterSetupProperties, portrait: string | undefined, worldFitNote: string | undefined, setup: { difficulty: GameDifficulty; sheet?: CharacterSheetProposal; worldCast?: { name: string; summary: string; portrait?: string }[] }) => Promise<void>;
   onDeriveSheet: (input: {
     worldPrompt: string;
     characterPrompt: string;
@@ -70,7 +72,9 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
     characterProperties?: CharacterSetupProperties;
     onProgress?: (progress: SetupAssistantProgress) => void;
   }) => Promise<SetupAssistantResult>;
-  onGenerateWorldDetails: (worldPrompt: string) => Promise<string>;
+  onGenerateWorldBrief: (worldPrompt: string) => Promise<WorldBrief>;
+  onReviseWorldBrief: (input: { brief: WorldBrief; instruction: string; worldPrompt: string; previousInstructions: string[] }) => Promise<{ brief: WorldBrief; reply: string }>;
+  onPaintBriefEntity: (input: { name: string; summary: string; worldPrompt: string }) => Promise<string>;
   onCharacterSuggestions: (world: string, previousLabels?: string[]) => Promise<CharacterSuggestion[]>;
   onAssessWorldFit: (world: string, properties: CharacterSetupProperties) => Promise<CharacterWorldFitAssessment>;
 }) {
@@ -82,11 +86,16 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   const [sheetError, setSheetError] = useState("");
   const [sheetInputKey, setSheetInputKey] = useState("");
   const [world, setWorld] = useState("");
-  const [worldDetails, setWorldDetails] = useState("");
+  const [briefState, setBriefState] = useState<{ brief: WorldBrief; seed: string }>();
+  const worldBrief = briefState?.brief;
   const [detailsStatus, setDetailsStatus] = useState<"idle" | "loading" | "ready" | "failed">("idle");
+  const [briefReplies, setBriefReplies] = useState<{ instruction: string; reply: string }[]>([]);
+  const [briefIterating, setBriefIterating] = useState(false);
+  const [briefIterationError, setBriefIterationError] = useState("");
+  const [briefPortraits, setBriefPortraits] = useState<Record<string, string>>({});
+  const [briefPortraitBusy, setBriefPortraitBusy] = useState<Record<string, boolean>>({});
+  const briefPainted = useRef(new Set<string>());
   const detailsSeed = useRef("");
-  const briefSeed = useRef("");
-  const briefEditVersion = useRef(0);
   const [character, setCharacter] = useState("");
   const [properties, setProperties] = useState<CharacterSetupProperties>({});
   const [measurementSystems, setMeasurementSystems] = useState<Record<MeasurementKind, MeasurementSystem>>({ height: "metric", weight: "metric" });
@@ -111,13 +120,8 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   const isDetails = step === 2;
   const isCharacter = step === 3;
   const kind: SetupPromptKind = isCharacter ? "character" : "world";
-  const draft = isWorld ? world : isDetails ? worldDetails : character;
-  const adoptWorldDetails = (text: string) => {
-    briefSeed.current = worldPrompt;
-    briefEditVersion.current += 1;
-    setWorldDetails(text);
-  };
-  const setDraft = isWorld ? setWorld : isDetails ? adoptWorldDetails : setCharacter;
+  const draft = isWorld ? world : character;
+  const setDraft = isWorld ? setWorld : setCharacter;
   const profile: CharacterSetupProperties = {};
   const details = characterFields.flatMap(([key, label]) => {
     const value = properties[key]?.trim();
@@ -127,10 +131,10 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   }).join("\n");
   const characterPrompt = [details, character.trim()].filter(Boolean).join("\n\n");
   const worldPrompt = world.trim();
-  const briefIsCurrent = Boolean(worldDetails.trim()) && briefSeed.current === worldPrompt;
-  const detailsText = briefIsCurrent ? worldDetails.trim() : "";
+  const briefIsCurrent = Boolean(briefState) && briefState?.seed === worldPrompt;
+  const detailsText = briefIsCurrent && worldBrief ? renderWorldBrief(worldBrief) : "";
   const fullWorldPrompt = [worldPrompt, detailsText].filter(Boolean).join("\n\n");
-  const briefIsStale = Boolean(worldDetails.trim()) && !briefIsCurrent;
+  const briefIsStale = Boolean(worldBrief) && !briefIsCurrent;
   const physicalProperties: CharacterSetupProperties = {};
   for (const key of ["age", "gender", "height", "weight"] as const) {
     const value = properties[key]?.trim();
@@ -154,7 +158,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   const actionBusy = busy || checkingFit;
   const missingRequiredGender = isCharacter && !properties.gender;
   const canAdvance = isDetails
-    ? detailsStatus !== "loading"
+    ? detailsStatus !== "loading" && !briefIterating
     : Boolean(isWorld ? worldPrompt : characterPrompt) && !missingRequiredGender;
 
   useEffect(() => {
@@ -219,23 +223,61 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
     }
   }
 
-  async function generateDetails() {
+  function paintBriefEntity(entity: WorldBriefEntity) {
+    if (!hasKey || briefPainted.current.has(entity.name)) return;
+    briefPainted.current.add(entity.name);
+    setBriefPortraitBusy((current) => ({ ...current, [entity.name]: true }));
+    void onPaintBriefEntity({ name: entity.name, summary: entity.summary, worldPrompt: fullWorldPrompt })
+      .then((image) => setBriefPortraits((current) => ({ ...current, [entity.name]: image })))
+      .catch(() => {})
+      .finally(() => setBriefPortraitBusy((current) => ({ ...current, [entity.name]: false })));
+  }
+
+  function autoPaintCast(brief: WorldBrief) {
+    for (const entity of brief.startingCharacters) paintBriefEntity(entity);
+  }
+
+  async function generateBrief() {
     if (!hasKey || !worldPrompt) return;
     const seed = worldPrompt;
-    const editsAtStart = briefEditVersion.current;
     detailsSeed.current = seed;
     setDetailsStatus("loading");
     try {
-      const text = await onGenerateWorldDetails(seed);
-      if (detailsSeed.current !== seed || briefEditVersion.current !== editsAtStart) {
+      const brief = await onGenerateWorldBrief(seed);
+      if (detailsSeed.current !== seed) {
         setDetailsStatus((current) => current === "loading" ? "idle" : current);
         return;
       }
-      briefSeed.current = seed;
-      setWorldDetails(text);
+      setBriefState({ brief, seed });
+      setBriefReplies([]);
+      setBriefIterationError("");
       setDetailsStatus("ready");
+      autoPaintCast(brief);
     } catch {
       setDetailsStatus("failed");
+    }
+  }
+
+  async function iterateBrief(instruction: string) {
+    if (!worldBrief || briefIterating) return;
+    setBriefIterating(true);
+    setBriefIterationError("");
+    try {
+      const result = await onReviseWorldBrief({
+        brief: worldBrief, instruction, worldPrompt,
+        previousInstructions: briefReplies.map(({ instruction: past }) => past),
+      });
+      setBriefState({ brief: result.brief, seed: worldPrompt });
+      setBriefReplies((current) => [...current, { instruction, reply: result.reply }]);
+      const paintedNames = new Set([...worldBrief.startingCharacters, ...worldBrief.publicFigures].map(({ name }) => name));
+      for (const entity of [...result.brief.startingCharacters, ...result.brief.publicFigures]) {
+        if (paintedNames.has(entity.name)) continue;
+        if (result.brief.startingCharacters.some(({ name }) => name === entity.name)) paintBriefEntity(entity);
+      }
+    } catch {
+      setBriefIterationError("The change could not be applied. Check your key or model, then try again.");
+    } finally {
+      setBriefIterating(false);
     }
   }
 
@@ -265,14 +307,17 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
     const worldFitNote = assessment?.hasConcerns
       ? `${assessment.warning} Possible consequences: ${assessment.consequences}`
       : undefined;
-    await onBegin(fullWorldPrompt, characterPrompt, profile, portrait, worldFitNote, { difficulty, sheet });
+    const worldCast = briefIsCurrent && worldBrief
+      ? worldBrief.startingCharacters.map((entity) => ({ name: entity.name, summary: entity.summary, ...(briefPortraits[entity.name] ? { portrait: briefPortraits[entity.name] } : {}) }))
+      : undefined;
+    await onBegin(fullWorldPrompt, characterPrompt, profile, portrait, worldFitNote, { difficulty, sheet, worldCast });
   }
 
   async function advance() {
     if (actionBusy) return;
     if (step === 1 && worldPrompt) {
       setStep(2);
-      if (hasKey && (!worldDetails.trim() || briefSeed.current !== worldPrompt)) void generateDetails();
+      if (hasKey && (!briefState || briefState.seed !== worldPrompt)) void generateBrief();
     } else if (step === 2) {
       setStep(3);
       void loadSuggestions();
@@ -398,23 +443,53 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
     );
   }
 
+  if (isDetails) {
+    return (
+      <main className="mx-auto flex w-full max-w-4xl flex-1 items-start px-5 pb-24 pt-8 sm:px-8 lg:pt-12">
+        <div className="w-full">
+          <div className="max-w-3xl">
+            <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>
+            <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">World Details</h1>
+            <p className="mt-4 max-w-2xl leading-relaxed text-stone-300">
+              Your seed, expanded into the world&#39;s canonical brief. Shape it with plain words — add magic, rename a queen, introduce clockwork — and paint the faces the story will remember.
+            </p>
+          </div>
+          <div className="mt-8">
+            <WorldBriefStep brief={worldBrief} status={detailsStatus} stale={briefIsStale}
+              iterating={briefIterating} replies={briefReplies} iterationError={briefIterationError}
+              portraits={briefPortraits} portraitBusy={briefPortraitBusy}
+              hasKey={hasKey} busy={busy}
+              onIterate={iterateBrief} onRegenerate={() => void generateBrief()} onPaint={paintBriefEntity} />
+          </div>
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8">
+            <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3">
+              <p className="mr-auto hidden text-xs leading-relaxed text-stone-500 sm:block">This brief becomes canonical lore the narrator reads — painted portraits follow the cast into the campaign.</p>
+              <button className="button" type="button" disabled={busy} onClick={() => setStep(1)}><ArrowLeft size={16} /> Back</button>
+              <button type="button" className="button button-primary" disabled={actionBusy || !canAdvance} onClick={() => void advance()}>
+                Next <ArrowRight size={16} />
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 items-center px-5 pb-24 pt-8 sm:px-8 lg:pt-12">
       <div className="w-full">
         <div className="max-w-3xl">
           <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>
-          <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">{isWorld ? "World Settings" : isDetails ? "World Details" : "Character Setup"}</h1>
+          <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">{isWorld ? "World Settings" : "Character Setup"}</h1>
           <p id="setup-prompt" className="mt-4 max-w-2xl leading-relaxed text-stone-300">
             {isWorld
               ? "Write the setting yourself, or chat with the assistant to shape it through references, tone, genre, and lore."
-              : isDetails
-                ? "The assistant expanded your seed into the world's canonical brief — era, history, locations, people, currency, factions. Edit it directly or iterate with the assistant, exactly like the character."
-                : "Write the character yourself, or chat with the assistant to revise their concept, nature, personality, body, and ties to the world."}
+              : "Write the character yourself, or chat with the assistant to revise their concept, nature, personality, body, and ties to the world."}
           </p>
         </div>
 
         <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)]">
-          <section className="journal-card flex h-full flex-col space-y-4" aria-label={isWorld ? "World draft" : isDetails ? "World details draft" : "Character draft"}>
+          <section className="journal-card flex h-full flex-col space-y-4" aria-label={isWorld ? "World draft" : "Character draft"}>
             {isCharacter && <div className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
                 <label className="space-y-1 text-sm font-medium text-stone-300">
@@ -464,23 +539,14 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
               <span>The world-fit check could not complete.</span>
               <button type="button" className="subtle-button text-amber-200" disabled={busy} onClick={() => void advance()}>Proceed without it</button>
             </div>}
-            {isDetails && detailsStatus === "loading" && <p role="status" className="text-sm text-stone-400"><span className="motion-safe:animate-pulse">Drafting…</span> The assistant is expanding your seed into the world's canonical brief — era, history, locations, people, currency, factions.</p>}
-            {isDetails && detailsStatus === "failed" && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-700 px-3 py-2 text-sm text-stone-300">
-              <span>The world details could not be generated. You can write them yourself or continue without them.</span>
-              <button type="button" className="subtle-button text-amber-200" disabled={busy} onClick={() => void generateDetails()}>Retry</button>
-            </div>}
-            {isDetails && briefIsStale && <p role="alert" className="rounded-lg border border-amber-400/35 bg-amber-950/25 px-3 py-2 text-sm text-amber-100">This brief was written for a different seed and will not ship with the campaign — regenerate it, or edit the text to adopt it for the current seed.</p>}
-            {isDetails && hasKey && detailsStatus === "ready" && <div className="flex justify-end">
-              <button type="button" className="subtle-button text-xs text-stone-400" disabled={busy} onClick={() => void generateDetails()}>Regenerate details</button>
-            </div>}
             <div className="flex flex-wrap items-end justify-between gap-2">
-              <label htmlFor="setup-draft" className="block text-sm font-medium text-stone-300">{isWorld ? "World description" : isDetails ? "World details" : "Character description"}</label>
+              <label htmlFor="setup-draft" className="block text-sm font-medium text-stone-300">{isWorld ? "World description" : "Character description"}</label>
               <span className="text-xs text-stone-500">Editable manually — AI changes appear here</span>
             </div>
             <textarea key={step} id="setup-draft" aria-describedby="setup-prompt" rows={isCharacter ? 6 : 7}
               className="field block min-h-36 w-full resize-none leading-relaxed placeholder:text-stone-500 disabled:opacity-70 sm:min-h-44"
-              placeholder={isWorld ? "A harbor city where the bells ring only at low tide…" : isDetails ? "The world's era, history, locations, people, currency, and factions — generated or written by hand…" : "A courier returning home with a letter they never opened…"}
-              value={draft} disabled={busy || (isDetails && detailsStatus === "loading")} onChange={(event) => setDraft(event.target.value)} />
+              placeholder={isWorld ? "A harbor city where the bells ring only at low tide…" : "A courier returning home with a letter they never opened…"}
+              value={draft} disabled={busy} onChange={(event) => setDraft(event.target.value)} />
             <SetupPromptTools key={kind + String(step)} kind={kind} draft={draft} setDraft={setDraft} disabled={busy}
               customSuggestions={isCharacter ? currentSuggestions?.pills : undefined}
               suggestionStatus={isCharacter ? currentSuggestions?.status : undefined}
@@ -504,7 +570,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
                 instruction,
                 history,
                 draft,
-                world: isDetails ? worldPrompt : isCharacter ? fullWorldPrompt : undefined,
+                world: isCharacter ? fullWorldPrompt : undefined,
                 characterProperties: isCharacter ? profile : undefined,
                 onProgress,
               });
@@ -516,8 +582,6 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
             {isWorld && <p className="mr-auto hidden text-xs leading-relaxed text-stone-500 sm:block">Review the world draft or refine it with the assistant, then continue to the world details.</p>}
-            {isDetails && <p className="mr-auto hidden text-xs leading-relaxed text-stone-500 sm:block">This brief becomes canonical lore the narrator reads. Iterate until the world is yours.</p>}
-            {isDetails && <button className="button" type="button" disabled={busy} onClick={() => setStep(1)}><ArrowLeft size={16} /> Back</button>}
             {isCharacter && <button className="button" type="button" disabled={busy} onClick={() => setStep(2)}><ArrowLeft size={16} /> Back</button>}
             {missingRequiredGender && <span className="ml-auto text-sm text-stone-400">Choose a gender to continue.</span>}
             <button type="button" className="button button-primary ml-auto" disabled={actionBusy || !canAdvance} onClick={() => void advance()}>

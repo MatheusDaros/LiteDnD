@@ -259,31 +259,43 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
     const decay = Math.pow(RECALL_DECAY_PER_TURN, age);
     return Object.fromEntries(Object.entries(evidence.scores).map(([id, score]) => [id, score * decay]));
   };
-  const mergedFromPosterior = (scores: Record<string, number>): typeof candidates | null => {
-    const ranked = candidates
+  // selection is tiered so stronger evidence can never be displaced by weaker:
+  // direct lexical hits lead (capped at half the slots while they compete), then the
+  // current turn's fresh scores, then accumulated posterior entries as filler, then
+  // unscored new memories, then lexical overflow. posterior entries include but never
+  // outrank what the ranker affirmed this turn.
+  const mergedFromPosterior = (scores: Record<string, number>, freshScores?: Record<string, number>): typeof candidates | null => {
+    const rankedFresh = freshScores
+      ? candidates
+          .map((entry) => ({ entry, probability: freshScores[entry.id] ?? 0 }))
+          .filter(({ probability }) => probability >= RECALL_THRESHOLD)
+          .sort((a, b) => b.probability - a.probability || b.entry.turnNumber - a.entry.turnNumber)
+          .map(({ entry }) => entry)
+      : [];
+    const freshIds = new Set(rankedFresh.map(({ id }) => id));
+    const rankedPosterior = candidates
+      .filter((entry) => !freshIds.has(entry.id))
       .map((entry) => ({ entry, probability: scores[entry.id] ?? 0 }))
       .filter(({ probability }) => probability >= RECALL_THRESHOLD)
       .sort((a, b) => b.probability - a.probability || b.entry.turnNumber - a.entry.turnNumber)
-      .slice(0, 12)
       .map(({ entry }) => entry);
-    if (!ranked.length) return null;
+    if (!rankedFresh.length && !rankedPosterior.length) return null;
     // memories written since the evidence was scored carry no score — they cannot be
     // assumed present in context (dialogue exchanges see no narration), and they are
-    // few, so inclusion costs nothing: they ride along regardless of the posterior
-    const scoredTurn = evidence?.turn ?? 0;
-    const fresh = candidates.filter((entry) => entry.turnNumber > scoredTurn && !ranked.some(({ id }) => id === entry.id));
-    const rankedIds = new Set(ranked.map(({ id }) => id));
-    // lexical precision is noisy (two shared words admit a memory) — direct matches lead
-    // but may take at most half the slots while scored evidence competes; overflow direct
-    // matches still fill slots the other tiers leave open — nothing beats a direct hit
+    // few, so inclusion costs nothing. this only applies to a warm cache: with no prior
+    // scoring, "written since" would admit the entire history of a reopened campaign
+    const scoredTurn = evidence?.turn;
+    const fresh = scoredTurn === undefined ? [] : candidates.filter((entry) => entry.turnNumber > scoredTurn && !freshIds.has(entry.id));
     const preciseBudget = precise.slice(0, 6);
     const preciseOverflow = precise.slice(6);
     const preciseBudgetIds = new Set(preciseBudget.map(({ id }) => id));
+    const included = new Set([...preciseBudget, ...rankedFresh, ...rankedPosterior, ...fresh].map(({ id }) => id));
     return [
       ...preciseBudget,
-      ...ranked.filter(({ id }) => !preciseBudgetIds.has(id)),
-      ...fresh.filter(({ id }) => !preciseBudgetIds.has(id) && !rankedIds.has(id)),
-      ...preciseOverflow,
+      ...rankedFresh.filter(({ id }) => !preciseBudgetIds.has(id)),
+      ...rankedPosterior.filter(({ id }) => !preciseBudgetIds.has(id)),
+      ...fresh.filter(({ id }) => !preciseBudgetIds.has(id)),
+      ...preciseOverflow.filter(({ id }) => !included.has(id)),
     ].filter((entry, index, list) => list.findIndex(({ id }) => id === entry.id) === index).slice(0, 12);
   };
   const posteriorFallback = (degraded?: { failureStage: "memory-gate" | "memory-rank" }): JournalMemoryRecall | null => {
@@ -327,27 +339,27 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
     return posteriorFallback({ failureStage: "memory-rank" }) ?? { memories: precise, degraded: true, failureStage: "memory-rank" };
   }
 
-  // merge fresh evidence into the posterior: each memory keeps the stronger of its
-  // fresh score and its decayed prior — scored relevance persists across nearby turns
-  // instead of flickering, and fades at DECAY rate when reinforcement stops
+  // merge fresh evidence into the posterior — but only when the gate affirms that this
+  // input needed memory at all. vetoed-turn scores are noise the system itself disowned;
+  // writing them would entrench them for later fallback turns. on a veto the prior
+  // evidence simply ages in place
   const prior = posteriorScores();
   const probabilities = answer.probabilities ?? {};
-  const merged2: Record<string, number> = { ...prior };
-  for (const entry of candidates) {
-    const freshScore = probabilities[entry.id] ?? 0;
-    merged2[entry.id] = Math.max(freshScore, prior[entry.id] ?? 0);
+  if (needed.noul >= 0.5) {
+    const merged2: Record<string, number> = { ...prior };
+    for (const entry of candidates) {
+      const freshScore = probabilities[entry.id] ?? 0;
+      merged2[entry.id] = Math.max(freshScore, prior[entry.id] ?? 0);
+    }
+    recallEvidenceByCampaign.set(session.id, {
+      scores: merged2,
+      turn: session.turnCount,
+      sceneLabel: session.currentSceneLabel,
+    });
+    const merged = mergedFromPosterior(merged2, probabilities);
+    return merged ? { memories: merged } : { memories: mergeJournalMemories([], precise, 12) };
   }
-  recallEvidenceByCampaign.set(session.id, {
-    scores: merged2,
-    turn: session.turnCount,
-    sceneLabel: session.currentSceneLabel,
-  });
-
-  if (needed.noul < 0.5) {
-    return posteriorFallback() ?? { memories: precise };
-  }
-  const merged = mergedFromPosterior(merged2);
-  return merged ? { memories: merged } : { memories: mergeJournalMemories([], precise, 12) };
+  return posteriorFallback() ?? { memories: precise };
 }
 
 function object(value: unknown): value is Record<string, unknown> {

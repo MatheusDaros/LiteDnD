@@ -81,10 +81,15 @@ export function journalRecallCandidates(session: GameSession, cap = 254, queryTe
     .sort((a, b) => a.turnNumber - b.turnNumber);
   if (active.length <= cap) return active;
   const selected = new Map<string, JournalEntry>();
-  // salient kinds are always in the net regardless of age or query
-  for (const entry of active) {
-    if (SALIENT_KINDS.has(entry.kind)) selected.set(entry.id, entry);
-  }
+  // salient kinds are always in the net regardless of age or query — but the cap is
+  // hard: commitments crowd out everything only up to a bounded share, newest and most
+  // important first, and never beyond the cap itself
+  const salientBudget = Math.max(1, Math.floor(cap / 2));
+  const salients = active
+    .filter((entry) => SALIENT_KINDS.has(entry.kind))
+    .sort((a, b) => b.importance - a.importance || b.turnNumber - a.turnNumber)
+    .slice(0, salientBudget);
+  for (const entry of salients) selected.set(entry.id, entry);
   // the remainder of the net is deliberately generous deterministic relevance:
   // entity overlap, token/tag match, importance, recency — recall errors should be
   // false positives the GM ignores, never needles it never sees

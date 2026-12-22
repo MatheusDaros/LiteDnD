@@ -507,6 +507,23 @@ describe("narration journal recall", () => {
     expect(sdk.decide).toHaveBeenCalledTimes(3);
   });
 
+  it("re-scores on unnamed topic pivots but treats negligible-content input as continuous", async () => {
+    const semantic = memory("j_joke", "Ari called the spoon a very small ladle.", ["spoon"]);
+    const recallSession = { ...session, turnCount: 5, ledger: { ...session.ledger, journal: [semantic] } };
+    sdk.decide
+      .mockResolvedValueOnce({ answers: { memory_needed: { type: "noul", noul: 0.8 } } })
+      .mockResolvedValueOnce({ answers: { relevant_memories: { type: "choice", choice: "j_joke", confidence: 0.9, probabilities: { j_joke: 0.8 } } } });
+    await recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I tease Ari about the spoon gag." });
+    // a contentless follow-up shares no vocabulary but carries no pivot signal: continuous
+    const continuous = await recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: { ...recallSession, turnCount: 6 }, playerInput: "go on" });
+    expect(sdk.decide).toHaveBeenCalledTimes(2);
+    expect(continuous.memories.map(({ id }) => id)).toContain("j_joke");
+    // an unrelated topic with disjoint vocabulary and no named characters must re-score
+    sdk.decide.mockResolvedValueOnce({ answers: { memory_needed: { type: "noul", noul: 0.3 } } });
+    await recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: { ...recallSession, turnCount: 7 }, playerInput: "I examine the harbor lighthouse mechanism." });
+    expect(sdk.decide).toHaveBeenCalledTimes(3);
+  });
+
   it("refreshes scoring when decay exhausts the evidence", async () => {
     const semantic = memory("j_joke", "Ari called the spoon a very small ladle.", ["spoon"]);
     const recallSession = { ...session, turnCount: 5, ledger: { ...session.ledger, journal: [semantic] } };

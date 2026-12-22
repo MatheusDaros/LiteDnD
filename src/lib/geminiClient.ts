@@ -229,6 +229,8 @@ export interface JournalMemoryRecall {
 interface RecallEvidence {
   scores: Record<string, number>;
   entities: string[];
+  /** significant content tokens of the scored input — continuity evidence for inputs that name no characters */
+  tokens: string[];
   turn: number;
   sceneLabel: string | undefined;
 }
@@ -248,9 +250,17 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
   if (!candidates.length) return { memories: precise };
 
   const mentioned = recallMentionedCharacterIds(session, playerInput);
+  const inputTokens = new Set(playerInput.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((token) => token.length > 3));
   const evidence = recallEvidenceByCampaign.get(session.id);
   const entityPivot = Boolean(evidence && mentioned.size > 0 && !evidence.entities.some((id) => mentioned.has(id)));
-  const evidenceUsable = Boolean(evidence && evidence.sceneLabel === session.currentSceneLabel && !entityPivot);
+  // a topic shift that names no characters still pivots when it shares no significant
+  // vocabulary with the scored input — otherwise stale evidence would crowd out the
+  // newly relevant memory. inputs overlapping either entities or tokens are continuous
+  const tokenOverlap = evidence ? [...inputTokens].some((token) => evidence.tokens.includes(token)) : false;
+  // negligible-content inputs ("go on", "yes") carry no pivot signal at all — they are
+  // maximally continuous, so only a nonempty disjoint vocabulary pivots
+  const unnamedPivot = Boolean(evidence && mentioned.size === 0 && inputTokens.size > 0 && !tokenOverlap && evidence.tokens.length > 0);
+  const evidenceUsable = Boolean(evidence && evidence.sceneLabel === session.currentSceneLabel && !entityPivot && !unnamedPivot);
   if (evidence && evidenceUsable) {
     const age = Math.max(0, session.turnCount - evidence.turn);
     const decay = Math.pow(RECALL_DECAY_PER_TURN, age);
@@ -260,10 +270,14 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
       .sort((a, b) => b.probability - a.probability || b.entry.turnNumber - a.entry.turnNumber)
       .slice(0, 12)
       .map(({ entry }) => entry);
-    // memories written since the evidence was scored carry no score — they are recent and
-    // already verbatim in the narration context. when decay has exhausted the evidence the
-    // ranking comes back empty and we fall through to a fresh scoring pass instead
-    if (ranked.length) return { memories: mergeJournalMemories(ranked, precise, 12) };
+    // memories written since the evidence was scored carry no score — they cannot be
+    // assumed present in context (dialogue exchanges see no narration), and they are
+    // few, so inclusion costs nothing: they ride along regardless of the cache
+    const fresh = candidates.filter((entry) => entry.turnNumber > evidence.turn && !ranked.some(({ id }) => id === entry.id));
+    const merged = mergeJournalMemories([...ranked, ...fresh], precise, 12);
+    // when decay has exhausted the evidence the ranking comes back empty and we fall
+    // through to a fresh scoring pass instead
+    if (ranked.length) return { memories: merged };
   }
 
   let gate: Decisions.CreateDecisionResponse;
@@ -322,6 +336,7 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
   recallEvidenceByCampaign.set(session.id, {
     scores: Object.fromEntries(candidates.map((entry) => [entry.id, probabilities[entry.id] ?? 0])),
     entities: [...mentioned],
+    tokens: [...inputTokens].slice(0, 40),
     turn: session.turnCount,
     sceneLabel: session.currentSceneLabel,
   });

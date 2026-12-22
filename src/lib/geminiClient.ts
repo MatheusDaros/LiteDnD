@@ -259,7 +259,10 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
   const tokenOverlap = evidence ? [...inputTokens].some((token) => evidence.tokens.includes(token)) : false;
   // negligible-content inputs ("go on", "yes") carry no pivot signal at all — they are
   // maximally continuous, so only a nonempty disjoint vocabulary pivots
-  const unnamedPivot = Boolean(evidence && mentioned.size === 0 && inputTokens.size > 0 && !tokenOverlap && evidence.tokens.length > 0);
+  // a genuine topic pivot needs enough vocabulary to introduce a topic: single-token
+  // inputs ("continue", "yes", "go on") cannot express a new subject — they are
+  // maximally continuous regardless of overlap. pivot requires 2+ disjoint content tokens
+  const unnamedPivot = Boolean(evidence && mentioned.size === 0 && inputTokens.size >= 2 && !tokenOverlap && evidence.tokens.length > 0);
   const evidenceUsable = Boolean(evidence && evidence.sceneLabel === session.currentSceneLabel && !entityPivot && !unnamedPivot);
   if (evidence && evidenceUsable) {
     const age = Math.max(0, session.turnCount - evidence.turn);
@@ -274,7 +277,16 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
     // assumed present in context (dialogue exchanges see no narration), and they are
     // few, so inclusion costs nothing: they ride along regardless of the cache
     const fresh = candidates.filter((entry) => entry.turnNumber > evidence.turn && !ranked.some(({ id }) => id === entry.id));
-    const merged = mergeJournalMemories([...ranked, ...fresh], precise, 12);
+    // inclusion priority inside the cap: direct lexical matches for this exact input
+    // first, then scored evidence, then unscored fresh memories — a player asking about
+    // an older memory by name must never lose it to recency noise
+    const rankedIds = new Set(ranked.map(({ id }) => id));
+    const preciseIds = new Set(precise.map(({ id }) => id));
+    const merged = [
+      ...precise,
+      ...ranked.filter(({ id }) => !preciseIds.has(id)),
+      ...fresh.filter(({ id }) => !preciseIds.has(id) && !rankedIds.has(id)),
+    ].filter((entry, index, list) => list.findIndex(({ id }) => id === entry.id) === index).slice(0, 12);
     // when decay has exhausted the evidence the ranking comes back empty and we fall
     // through to a fresh scoring pass instead
     if (ranked.length) return { memories: merged };

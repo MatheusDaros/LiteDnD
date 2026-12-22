@@ -794,6 +794,7 @@ export function validBundleSession(value: unknown): value is GameSession {
       count(message.turnNumber) && (message.role === "player" || message.role === "gm" || message.role === "system") &&
       [message.gmTick, message.sceneImageId, message.scenePrompt, message.typedInput].every(optionalText) &&
       (message.vectors === undefined || strings(message.vectors)) &&
+      (message.memoryRejections === undefined || strings(message.memoryRejections)) &&
       (message.diceCheck === undefined || (record(message.diceCheck) && text(message.diceCheck.actionSummary) && ["public", "secret"].includes(String(message.diceCheck.visibility)))) &&
       (message.memoryBefore === undefined || validTurnMemorySnapshot(message.memoryBefore)) &&
       (message.inventoryDelta === undefined || (Array.isArray(message.inventoryDelta) && message.inventoryDelta.every(validInventoryDeltaLine)))) &&

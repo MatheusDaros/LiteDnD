@@ -9,7 +9,7 @@ function Lines({ lines }: { lines: string[] }) {
   return <ul className="list-disc space-y-1 pl-4">{lines.map((line, index) => <li key={index}>{line}</li>)}</ul>;
 }
 
-function holderLabel(item: InventoryItem, names: Map<string, string>): string {
+function holderLabel(item: { holder: InventoryItem["holder"] }, names: Map<string, string>): string {
   if (item.holder.type === "player") return "you";
   if (item.holder.type === "character") return names.get(item.holder.characterId) ?? "an NPC";
   return "a place";
@@ -32,21 +32,14 @@ export function TurnDetails({ tick, session, message }: { tick?: string; session
       name: names.get(target.id) ?? target.id,
       trust: target.trust, warmth: target.warmth, respectFear: target.respectFear,
     })));
-    // inventory delta is only computable while the pre-extraction snapshot survives (latest turn)
-    const inventoryLines: string[] = [];
-    if (message.memoryBefore) {
-      const before = new Map(message.memoryBefore.ledger.inventory.map((item) => [item.id, item]));
-      const after = new Map(session.ledger.inventory.map((item) => [item.id, item]));
-      for (const [id, item] of after) {
-        const prior = before.get(id);
-        if (!prior) inventoryLines.push(`+ ${item.name}${item.quantity > 1 ? ` ×${item.quantity}` : ""} — now with ${holderLabel(item, names)}`);
-        else if (prior.quantity !== item.quantity) inventoryLines.push(`${item.name}: ${prior.quantity} → ${item.quantity}`);
-        else if (JSON.stringify(prior.holder) !== JSON.stringify(item.holder)) inventoryLines.push(`${item.name} moved to ${holderLabel(item, names)}`);
-      }
-      for (const [id, item] of before) {
-        if (!after.has(id)) inventoryLines.push(`− ${item.name}${item.quantity > 1 ? ` ×${item.quantity}` : ""} — gone`);
-      }
-    }
+    // inventory lines come from the delta captured when this turn's extraction committed,
+    // never re-diffed at render — later dialogue batches would otherwise be misattributed here
+    const inventoryLines = (message.inventoryDelta ?? []).map((line) => {
+      if (line.kind === "added") return `+ ${line.name}${line.quantity > 1 ? ` ×${line.quantity}` : ""} — now with ${holderLabel(line, names)}`;
+      if (line.kind === "removed") return `− ${line.name}${line.quantity > 1 ? ` ×${line.quantity}` : ""} — gone`;
+      if (line.kind === "quantity") return `${line.name}: ${line.before} → ${line.after}`;
+      return `${line.name} moved to ${holderLabel(line, names)}`;
+    });
     return { entries, impacts, inventoryLines, dice: message.diceCheck };
   })();
 

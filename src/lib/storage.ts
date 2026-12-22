@@ -772,7 +772,9 @@ export function validBundleSession(value: unknown): value is GameSession {
       [message.gmTick, message.sceneImageId, message.scenePrompt].every(optionalText) &&
       (message.vectors === undefined || strings(message.vectors)) &&
       (message.diceCheck === undefined || (record(message.diceCheck) && text(message.diceCheck.actionSummary) && ["public", "secret"].includes(String(message.diceCheck.visibility)))) &&
-      (message.memoryBefore === undefined || validTurnMemorySnapshot(message.memoryBefore))) &&
+      (message.memoryBefore === undefined || validTurnMemorySnapshot(message.memoryBefore)) &&
+      (message.inventoryDelta === undefined || (Array.isArray(message.inventoryDelta) && message.inventoryDelta.every((line: unknown) =>
+        record(line) && text((line as { name?: unknown }).name) && ["added", "removed", "quantity", "moved"].includes(String((line as { kind?: unknown }).kind)))))) &&
     validFacts &&
     (ledger === undefined || validCampaignLedger(ledger, characterIds)) &&
     (gmChat === undefined || records(gmChat, (message) => text(message.id) && text(message.text) &&

@@ -336,8 +336,16 @@ export interface ChatMessage {
   closingBeat?: boolean;
   /** Canonical memory immediately before this turn's extraction; retained only while this is the latest editable turn. */
   memoryBefore?: TurnMemorySnapshot;
+  /** Inventory changes this message's extraction committed, captured at commit time — immune to later mutations. */
+  inventoryDelta?: InventoryDeltaLine[];
   createdAt: string;
 }
+
+export type InventoryDeltaLine =
+  | { kind: "added"; name: string; quantity: number; holder: InventoryHolder }
+  | { kind: "removed"; name: string; quantity: number }
+  | { kind: "quantity"; name: string; before: number; after: number }
+  | { kind: "moved"; name: string; holder: InventoryHolder };
 
 export interface PendingCompression {
   reason: string;

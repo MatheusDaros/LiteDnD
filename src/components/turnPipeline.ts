@@ -18,7 +18,7 @@ import { applyChapterGrowth, playerMechanics, rollDiceCheck, type DiceCheckPlan,
 import { assessChapterGrowth } from "../lib/geminiClient";
 import { createCharacterMatcher } from "../lib/characterLinks";
 import { stripDialogueMarkup } from "../lib/dialogue";
-import { applyLedgerPatch, type CampaignLedgerPatch, type LedgerRejection } from "../lib/ledger";
+import { applyLedgerPatch, diffInventory, type CampaignLedgerPatch, type LedgerRejection } from "../lib/ledger";
 import { retrievePreciseJournal } from "../lib/ledgerRetrieval";
 import { parseGmResponse } from "../lib/parser";
 import { canFileRecommendation, normalizeRecommendationFingerprint } from "../lib/narrator";
@@ -201,8 +201,11 @@ export async function rewriteEditedTurnMemory({
       latest.turnNumber,
     );
     rejected = ledgerUpdate.rejected;
+    const inventoryDelta = diffInventory(rebuilt.session.ledger.inventory, ledgerUpdate.ledger.inventory);
     return {
       ...rebuilt.session,
+      activeMessages: rebuilt.session.activeMessages.map((entry) =>
+        entry.id === latest.id ? { ...entry, inventoryDelta: inventoryDelta.length ? inventoryDelta : undefined } : entry),
       characterFacts: withCurrentReferenceImages(ledgerUpdate.characterFacts, latestCurrent.characterFacts),
       ledger: ledgerUpdate.ledger,
       currentSceneLabel: latestCurrent.currentSceneLabel === latest.prose ? replacement.prose : latestCurrent.currentSceneLabel,
@@ -330,6 +333,13 @@ export async function runTurn({
     }
     const memoryBefore = { characterFacts: current.characterFacts, ledger: current.ledger };
     const withMemorySnapshot = replaceTurnMemorySnapshots(current, message.id, memoryBefore);
+    // capture the inventory delta at commit time — render-time diffs would misattribute
+    // later dialogue-batch extractions to this narration turn
+    const inventoryDelta = ledgerUpdate ? diffInventory(current.ledger.inventory, ledgerUpdate.ledger.inventory) : [];
+    if (inventoryDelta.length) {
+      withMemorySnapshot.activeMessages = withMemorySnapshot.activeMessages.map((entry) =>
+        entry.id === message.id ? { ...entry, inventoryDelta } : entry);
+    }
     return {
       ...withMemorySnapshot,
       characterFacts: ledgerUpdate?.characterFacts ?? current.characterFacts,
@@ -712,8 +722,18 @@ export async function extractDialogueBatch({ read, update, apiKey, models }: Set
     const written = update((current) => {
       const ledgerUpdate = applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, ledgerPatch, turnNumber);
       if (ledgerUpdate.rejected.length) console.warn("Rejected invalid ledger operations", ledgerUpdate.rejected);
+      const inventoryDelta = diffInventory(current.ledger.inventory, ledgerUpdate.ledger.inventory);
+      let activeMessages = current.activeMessages;
+      if (inventoryDelta.length) {
+        const lastDialogueId = [...current.activeMessages].reverse().find((message) => message.role === "gm" && message.dialogue)?.id;
+        if (lastDialogueId) {
+          activeMessages = activeMessages.map((entry) =>
+            entry.id === lastDialogueId ? { ...entry, inventoryDelta: [...(entry.inventoryDelta ?? []), ...inventoryDelta] } : entry);
+        }
+      }
       return {
         ...current,
+        activeMessages,
         characterFacts: ledgerUpdate.characterFacts,
         ledger: ledgerUpdate.ledger,
         ...(current.activeDialogue ? { activeDialogue: { ...current.activeDialogue, exchangesSinceExtraction: 0 } } : {}),

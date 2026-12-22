@@ -2,6 +2,7 @@ import {
   type CampaignLedger,
   type CharacterFacts,
   type InventoryHolder,
+  type InventoryDeltaLine,
   type InventoryItem,
   type JournalKind,
   type LedgerProvenance,
@@ -218,6 +219,25 @@ function mergeFacts(existing: readonly string[], additions: readonly string[] | 
 
 function establishedLocation(character: CharacterFacts | undefined, playerLocationId: string | undefined): string | undefined {
   return character?.locationId ?? (character?.isPlayer ? playerLocationId : undefined);
+}
+
+export function diffInventory(before: InventoryItem[], after: InventoryItem[]): InventoryDeltaLine[] {
+  const lines: InventoryDeltaLine[] = [];
+  const prior = new Map(before.map((item) => [item.id, item]));
+  const current = new Map(after.map((item) => [item.id, item]));
+  for (const [id, item] of current) {
+    const beforeItem = prior.get(id);
+    if (!beforeItem) {
+      lines.push({ kind: "added", name: item.name, quantity: item.quantity, holder: item.holder });
+      continue;
+    }
+    if (beforeItem.quantity !== item.quantity) lines.push({ kind: "quantity", name: item.name, before: beforeItem.quantity, after: item.quantity });
+    if (JSON.stringify(beforeItem.holder) !== JSON.stringify(item.holder)) lines.push({ kind: "moved", name: item.name, holder: item.holder });
+  }
+  for (const [id, item] of prior) {
+    if (!current.has(id)) lines.push({ kind: "removed", name: item.name, quantity: item.quantity });
+  }
+  return lines;
 }
 
 export function applyLedgerPatch(

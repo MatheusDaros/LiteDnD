@@ -16,6 +16,7 @@ import {
   reviseReferencePortrait,
   reviseSetupWithAssistant,
   recallNarrationJournalMemories,
+  resetRecallEvidence,
   streamNarration,
   validateApiKey,
 } from "./geminiClient";
@@ -422,6 +423,7 @@ describe("evaluateTurnDecisions", () => {
 
 
 describe("narration journal recall", () => {
+  beforeEach(() => resetRecallEvidence());
   function memory(id: string, text: string, tags: string[] = []) {
     return {
       id, turnNumber: 2, kind: "event" as const, text, provenance: "observed" as const,
@@ -456,6 +458,71 @@ describe("narration journal recall", () => {
       .mockResolvedValueOnce({ answers: { memory_needed: { type: "noul", noul: 0.9 } } })
       .mockRejectedValueOnce(new Error("ranker unavailable"));
     await expect(recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I unlock the blue door." })).resolves.toEqual({ memories: [exact], degraded: true, failureStage: "memory-rank" });
+  });
+
+  it("reuses decayed evidence on topic-continuous turns without new model calls", async () => {
+    const semantic = memory("j_joke", "Ari called the spoon a very small ladle.", ["spoon"]);
+    semantic.witnessIds = ["ari"];
+    const recallSession = { ...session, turnCount: 5, ledger: { ...session.ledger, journal: [semantic] } };
+    sdk.decide
+      .mockResolvedValueOnce({ answers: { memory_needed: { type: "noul", noul: 0.8 } } })
+      .mockResolvedValueOnce({ answers: { relevant_memories: { type: "choice", choice: "j_joke", confidence: 0.9, probabilities: { j_joke: 0.8, none: 0.1 } } } });
+    await recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I tease Ari about the spoon gag." });
+    expect(sdk.decide).toHaveBeenCalledTimes(2);
+    // one turn later, same scene, same entities — evidence carries, zero additional calls
+    const laterSession = { ...recallSession, turnCount: 6 };
+    const result = await recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: laterSession, playerInput: "I ask Ari about kitchenware again." });
+    expect(sdk.decide).toHaveBeenCalledTimes(2);
+    expect(result.memories.map(({ id }) => id)).toContain("j_joke");
+  });
+
+  it("re-scores when the input pivots to disjoint entities", async () => {
+    const semantic = memory("j_joke", "Ari called the spoon a very small ladle.", ["spoon"]);
+    const recallSession = { ...session, turnCount: 5, ledger: { ...session.ledger, journal: [semantic] } };
+    sdk.decide
+      .mockResolvedValueOnce({ answers: { memory_needed: { type: "noul", noul: 0.8 } } })
+      .mockResolvedValueOnce({ answers: { relevant_memories: { type: "choice", choice: "j_joke", confidence: 0.9, probabilities: { j_joke: 0.8 } } } });
+    await recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I tease Ari about the spoon gag." });
+    // a pivot to someone unconnected must not inherit the old evidence
+    recallSession.characterFacts = [...recallSession.characterFacts, { id: "odile", name: "Odile", knownFacts: [], ignorantOf: [] }];
+    sdk.decide
+      .mockResolvedValueOnce({ answers: { memory_needed: { type: "noul", noul: 0.6 } } })
+      .mockResolvedValueOnce({ answers: { relevant_memories: { type: "choice", choice: "none", confidence: 0.5, probabilities: { j_joke: 0.02 } } } });
+    await recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I ask Odile about the ledger." });
+    expect(sdk.decide).toHaveBeenCalledTimes(4);
+  });
+
+  it("flushes evidence when the scene changes", async () => {
+    const semantic = memory("j_joke", "Ari called the spoon a very small ladle.", ["spoon"]);
+    const recallSession = { ...session, turnCount: 5, ledger: { ...session.ledger, journal: [semantic] } };
+    sdk.decide
+      .mockResolvedValueOnce({ answers: { memory_needed: { type: "noul", noul: 0.8 } } })
+      .mockResolvedValueOnce({ answers: { relevant_memories: { type: "choice", choice: "j_joke", confidence: 0.9, probabilities: { j_joke: 0.8 } } } });
+    await recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I tease Ari about the spoon gag." });
+    const movedSession = { ...recallSession, turnCount: 6, currentSceneLabel: "the docks at midnight" };
+    sdk.decide
+      .mockResolvedValueOnce({ answers: { memory_needed: { type: "noul", noul: 0.4 } } });
+    await recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: movedSession, playerInput: "I ask Ari about kitchenware." });
+    // scene change flushed the evidence, so the gate runs again even for a continuous topic
+    expect(sdk.decide).toHaveBeenCalledTimes(3);
+  });
+
+  it("refreshes scoring when decay exhausts the evidence", async () => {
+    const semantic = memory("j_joke", "Ari called the spoon a very small ladle.", ["spoon"]);
+    const recallSession = { ...session, turnCount: 5, ledger: { ...session.ledger, journal: [semantic] } };
+    sdk.decide
+      .mockResolvedValueOnce({ answers: { memory_needed: { type: "noul", noul: 0.8 } } })
+      .mockResolvedValueOnce({ answers: { relevant_memories: { type: "choice", choice: "j_joke", confidence: 0.9, probabilities: { j_joke: 0.4 } } } });
+    await recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I tease Ari about the spoon gag." });
+    // eight turns later the evidence has decayed below threshold: 0.4 * 0.7^8 < 0.05 —
+    // the empty ranking falls through to a fresh scoring pass rather than returning nothing
+    const staleSession = { ...recallSession, turnCount: 13 };
+    sdk.decide
+      .mockResolvedValueOnce({ answers: { memory_needed: { type: "noul", noul: 0.7 } } })
+      .mockResolvedValueOnce({ answers: { relevant_memories: { type: "choice", choice: "j_joke", confidence: 0.8, probabilities: { j_joke: 0.6 } } } });
+    const result = await recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: staleSession, playerInput: "I tease Ari about the spoon again." });
+    expect(sdk.decide).toHaveBeenCalledTimes(4);
+    expect(result.memories.map(({ id }) => id)).toContain("j_joke");
   });
 });
 

@@ -22,7 +22,7 @@ import {
   ABILITIES, DICE_OUTCOME_TIERS, clampDifficultyClass, normalizePlayerMechanics, normalizeSkillLabel, powerBudget,
   type AbilityId, type CharacterSheetProposal, type DiceCheckPlan, type GameDifficulty, type GrowthEntry, type StartingItem,
 } from "./dice";
-import { journalRecallCandidates, retrievePreciseJournal } from "./ledgerRetrieval";
+import { journalRecallCandidates, recallMentionedCharacterIds, retrievePreciseJournal } from "./ledgerRetrieval";
 import {
   fixedGenerationCost,
   generationUsageFromInteraction,
@@ -219,11 +219,52 @@ export interface JournalMemoryRecall {
   failureStage?: "memory-gate" | "memory-rank";
 }
 
+// relevance evidence cache, keyed by campaign. the cache stores per-memory probabilities
+// as EVIDENCE with decay — never selections: a cached selection would entrench its own
+// misses, the exact failure memory exists to prevent. sequential turns are topically
+// continuous, so evidence is reused while it overlaps the input's entities; a pivot to
+// disjoint entities re-scores fully, a scene change flushes, and when decay exhausts the
+// evidence (nothing left above threshold) scoring naturally refreshes. in-memory rather
+// than persisted: a reload costs one scoring call, which is trivial
+interface RecallEvidence {
+  scores: Record<string, number>;
+  entities: string[];
+  turn: number;
+  sceneLabel: string | undefined;
+}
+const recallEvidenceByCampaign = new Map<string, RecallEvidence>();
+const RECALL_DECAY_PER_TURN = 0.7;
+const RECALL_THRESHOLD = 0.05;
+
+/** Test-only: the evidence cache is module-level so it survives across turns; tests reset it explicitly. */
+export function resetRecallEvidence() {
+  recallEvidenceByCampaign.clear();
+}
+
 export async function recallNarrationJournalMemories(request: ModelRequest & { session: GameSession; playerInput: string }): Promise<JournalMemoryRecall> {
   const { apiKey, model, session, playerInput } = request;
   const precise = retrievePreciseJournal(session, playerInput, 12);
-  const candidates = journalRecallCandidates(session, 254);
+  const candidates = journalRecallCandidates(session, 254, playerInput);
   if (!candidates.length) return { memories: precise };
+
+  const mentioned = recallMentionedCharacterIds(session, playerInput);
+  const evidence = recallEvidenceByCampaign.get(session.id);
+  const entityPivot = Boolean(evidence && mentioned.size > 0 && !evidence.entities.some((id) => mentioned.has(id)));
+  const evidenceUsable = Boolean(evidence && evidence.sceneLabel === session.currentSceneLabel && !entityPivot);
+  if (evidence && evidenceUsable) {
+    const age = Math.max(0, session.turnCount - evidence.turn);
+    const decay = Math.pow(RECALL_DECAY_PER_TURN, age);
+    const ranked = candidates
+      .map((entry) => ({ entry, probability: (evidence.scores[entry.id] ?? 0) * decay }))
+      .filter(({ probability }) => probability >= RECALL_THRESHOLD)
+      .sort((a, b) => b.probability - a.probability || b.entry.turnNumber - a.entry.turnNumber)
+      .slice(0, 12)
+      .map(({ entry }) => entry);
+    // memories written since the evidence was scored carry no score — they are recent and
+    // already verbatim in the narration context. when decay has exhausted the evidence the
+    // ranking comes back empty and we fall through to a fresh scoring pass instead
+    if (ranked.length) return { memories: mergeJournalMemories(ranked, precise, 12) };
+  }
 
   let gate: Decisions.CreateDecisionResponse;
   try {
@@ -278,9 +319,15 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
   const answer = response.answers?.relevant_memories;
   if (answer?.type !== "choice") return { memories: precise, degraded: true, failureStage: "memory-rank" };
   const probabilities = answer.probabilities ?? {};
+  recallEvidenceByCampaign.set(session.id, {
+    scores: Object.fromEntries(candidates.map((entry) => [entry.id, probabilities[entry.id] ?? 0])),
+    entities: [...mentioned],
+    turn: session.turnCount,
+    sceneLabel: session.currentSceneLabel,
+  });
   const ranked = candidates
     .map((entry) => ({ entry, probability: probabilities[entry.id] ?? 0 }))
-    .filter(({ probability }) => probability >= 0.05)
+    .filter(({ probability }) => probability >= RECALL_THRESHOLD)
     .sort((a, b) => b.probability - a.probability || b.entry.turnNumber - a.entry.turnNumber)
     .slice(0, 12)
     .map(({ entry }) => entry);

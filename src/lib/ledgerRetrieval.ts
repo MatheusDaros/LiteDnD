@@ -66,16 +66,35 @@ export function retrievePreciseJournal(session: GameSession, queryText: string, 
     .map(({ entry }) => entry);
 }
 
-export function journalRecallCandidates(session: GameSession, cap = 254): JournalEntry[] {
+// kinds whose whole point is resurfacing long after they land: a sworn promise, a
+// confided secret, a shared joke. these never age out of the candidate net — ambient
+// events decay, commitments do not
+const SALIENT_KINDS = new Set(["promise", "secret", "joke"]);
+
+export function recallMentionedCharacterIds(session: GameSession, queryText: string): Set<string> {
+  return mentionedCharacterIds(session, queryText);
+}
+
+export function journalRecallCandidates(session: GameSession, cap = 254, queryText?: string): JournalEntry[] {
   const active = session.ledger.journal
     .filter(({ status }) => status === "active")
     .sort((a, b) => a.turnNumber - b.turnNumber);
   if (active.length <= cap) return active;
-  const third = Math.floor(cap / 3);
   const selected = new Map<string, JournalEntry>();
-  for (const entry of active.slice(0, third)) selected.set(entry.id, entry);
-  for (const entry of active.slice(-third)) selected.set(entry.id, entry);
-  for (const entry of [...active].sort((a, b) => b.importance - a.importance || b.turnNumber - a.turnNumber)) {
+  // salient kinds are always in the net regardless of age or query
+  for (const entry of active) {
+    if (SALIENT_KINDS.has(entry.kind)) selected.set(entry.id, entry);
+  }
+  // the remainder of the net is deliberately generous deterministic relevance:
+  // entity overlap, token/tag match, importance, recency — recall errors should be
+  // false positives the GM ignores, never needles it never sees
+  const scored = active.map((entry) => ({
+    entry,
+    score: queryText !== undefined
+      ? scoreJournalEntry(session, entry, queryText)
+      : entry.importance + 2 * Math.pow(0.5, Math.max(0, session.turnCount - entry.turnNumber) / 12),
+  })).sort((a, b) => b.score - a.score || b.entry.turnNumber - a.entry.turnNumber);
+  for (const { entry } of scored) {
     if (selected.size >= cap) break;
     selected.set(entry.id, entry);
   }

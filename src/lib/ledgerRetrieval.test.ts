@@ -46,16 +46,33 @@ describe("journal retrieval", () => {
   });
 
 
-  it("bounds large recall candidate sets while preserving oldest, newest, and important memories", () => {
+  it("bounds large candidate nets while salient kinds never age out and importance wins the rest", () => {
     const entries = Array.from({ length: 300 }, (_, index) => entry({
       id: `entry_${index}`, text: `Memory ${index}`, turnNumber: index + 1, importance: index === 150 ? 9 : 1,
     }));
+    // a promise sworn on turn 2 and a secret from turn 3 must survive the cap regardless of age
+    entries[1] = entry({ id: "entry_1", kind: "promise", text: "Courier swore the iron-coin oath.", turnNumber: 2, importance: 1 });
+    entries[2] = entry({ id: "entry_2", kind: "secret", text: "Courier confided the seal-ring theft.", turnNumber: 3, importance: 1 });
     const session = { ...base, ledger: { ...base.ledger, journal: entries } };
     const candidates = journalRecallCandidates(session, 254);
     expect(candidates).toHaveLength(254);
-    expect(candidates[0].id).toBe("entry_0");
-    expect(candidates.at(-1)?.id).toBe("entry_299");
-    expect(candidates.map(({ id }) => id)).toContain("entry_150");
+    const ids = candidates.map(({ id }) => id);
+    expect(ids).toContain("entry_1");
+    expect(ids).toContain("entry_2");
+    expect(ids).toContain("entry_150");
+    expect(ids).toContain("entry_299");
+  });
+
+  it("biases the over-cap net toward query-relevant entities when a query is given", () => {
+    const entries = Array.from({ length: 300 }, (_, index) => entry({
+      id: `entry_${index}`, text: `Memory ${index}`, turnNumber: index + 1, importance: 1,
+    }));
+    // a low-importance, mid-age memory involving Mara — positional or importance-only
+    // selection would drop it; entity overlap must pull it into the net
+    entries[100] = entry({ id: "entry_100", text: "Mara warned Courier about the tide.", turnNumber: 101, importance: 1, actorIds: ["mara"], witnessIds: ["pc", "mara"], tags: ["mara"] });
+    const session = { ...base, ledger: { ...base.ledger, journal: entries } };
+    expect(journalRecallCandidates(session, 100).map(({ id }) => id)).not.toContain("entry_100");
+    expect(journalRecallCandidates(session, 100, "I ask Mara about the tide").map(({ id }) => id)).toContain("entry_100");
   });
 
   it("excludes superseded memories and does not treat acting alone as memory access", () => {

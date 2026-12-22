@@ -846,7 +846,7 @@ export function commitDiceRoll(session: GameSession, update: SessionUpdate): { p
   const roll = rollDiceCheck(pending.plan, playerMechanics(session));
   const saved = update((current) => {
     if (current.pendingDiceCheck?.plan.id !== pending.plan.id || current.pendingDiceCheck.status !== "awaiting-confirmation") return null;
-    return { ...current, pendingDiceCheck: { plan: pending.plan, status: "awaiting-narration", roll } };
+    return { ...current, pendingDiceCheck: { ...pending, status: "awaiting-narration", roll } };
   });
   if (!saved) return null;
   return { plan: pending.plan, roll, typedInput: pending.typedInput };

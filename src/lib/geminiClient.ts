@@ -285,7 +285,11 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
     // few, so inclusion costs nothing. this only applies to a warm cache: with no prior
     // scoring, "written since" would admit the entire history of a reopened campaign
     const scoredTurn = evidence?.turn;
-    const fresh = scoredTurn === undefined ? [] : candidates.filter((entry) => entry.turnNumber > scoredTurn && !freshIds.has(entry.id));
+    // newest first: a veto backlog can otherwise fill the slots oldest-first and the
+    // latest memory — the most likely to matter — would be the one left out
+    const fresh = scoredTurn === undefined ? [] : candidates
+      .filter((entry) => entry.turnNumber > scoredTurn && !freshIds.has(entry.id))
+      .sort((a, b) => b.turnNumber - a.turnNumber);
     const preciseBudget = precise.slice(0, 6);
     const preciseOverflow = precise.slice(6);
     const preciseBudgetIds = new Set(preciseBudget.map(({ id }) => id));

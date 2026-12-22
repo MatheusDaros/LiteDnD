@@ -1,6 +1,6 @@
 "use client";
 
-import { Brush, Coins, Hourglass, Landmark, Loader2, MapPin, RefreshCw, ScrollText, Send, Sparkles, Users, VenetianMask } from "lucide-react";
+import { Brush, Coins, Hourglass, Landmark, Loader2, MapPin, RefreshCw, ScrollText, Send, Sparkles, Users, VenetianMask, Wand2 } from "lucide-react";
 import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import type { WorldBrief, WorldBriefEntity } from "@/lib/types";
@@ -96,7 +96,7 @@ export function WorldBriefStep({ brief, status, stale, iterating, replies, itera
       <div role="status" className="journal-card flex flex-col items-center gap-3 px-6 py-16 text-center">
         <Loader2 size={22} className="accent motion-safe:animate-spin" aria-hidden="true" />
         <p className="font-serif text-xl text-stone-200">Raising the world…</p>
-        <p className="max-w-md text-sm leading-relaxed text-stone-400">The assistant is expanding your seed into its canonical brief — era, history, locations, people, currency, factions.</p>
+        <p className="max-w-md text-sm leading-relaxed text-stone-400">The assistant is expanding your seed into its canonical brief: era, history, locations, people, currency, factions.</p>
       </div>
     );
   }
@@ -105,7 +105,7 @@ export function WorldBriefStep({ brief, status, stale, iterating, replies, itera
     return (
       <div role="alert" className="journal-card space-y-3 border-red-400/40 px-5 py-6 text-sm">
         <p className="text-red-200">The world brief could not be generated.</p>
-        <p className="text-stone-300">Retry, check AI settings, or continue without it — the story works from your seed alone.</p>
+        <p className="text-stone-300">Retry, check AI settings, or continue without it; the story works from your seed alone.</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="button button-primary px-3 py-1.5" disabled={busy} onClick={onRegenerate}>Retry</button>
         </div>
@@ -116,7 +116,7 @@ export function WorldBriefStep({ brief, status, stale, iterating, replies, itera
   if (!brief) {
     return (
       <div className="journal-card space-y-3 px-5 py-6 text-sm text-stone-300">
-        <p>No world brief yet{hasKey ? "" : " — add a Google AI Studio key to generate one"}. You can continue without it; the story works from your seed alone.</p>
+        <p>No world brief yet{hasKey ? "" : ". Add a Google AI Studio key to generate one"}. You can continue without it; the story works from your seed alone.</p>
         {hasKey && <button type="button" className="button button-primary px-3 py-1.5" disabled={busy} onClick={onRegenerate}>Generate world brief</button>}
       </div>
     );
@@ -125,13 +125,15 @@ export function WorldBriefStep({ brief, status, stale, iterating, replies, itera
   return (
     <div className="space-y-5">
       {stale && <p role="alert" className="rounded-lg border border-amber-400/35 bg-amber-950/25 px-3 py-2 text-sm text-amber-100">
-        This brief was written for a different seed and will not ship with the campaign — regenerate it, or iterate with the assistant to adopt it.
+        This brief was written for a different seed and will not ship with the campaign. Regenerate it, or iterate with the assistant to adopt it.
       </p>}
 
       <section aria-label="Age or era" className="journal-card relative overflow-hidden px-5! py-4!">
         <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-500"><Hourglass size={13} className="accent" aria-hidden="true" /> Age / era</p>
         <p className="mt-1.5 font-serif text-xl leading-snug text-stone-100 sm:text-2xl">{brief.era}</p>
       </section>
+
+      <EntitySection title="The world" icon={Wand2} entries={brief.facets} />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section aria-label="Brief history" className="journal-card px-5! py-4!">
@@ -172,7 +174,7 @@ export function WorldBriefStep({ brief, status, stale, iterating, replies, itera
         </div>
         <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
           <input value={instruction} onChange={(event) => setInstruction(event.target.value)} disabled={iterating || busy}
-            placeholder="Add magic. Make the princess charming. Anything — in plain words…"
+            placeholder="Add magic. Make the princess charming. Anything, in plain words…"
             aria-label="Direct a change to the world brief"
             className="field min-w-0 flex-1 px-3! py-2! text-sm" />
           <button type="submit" disabled={!instruction.trim() || iterating || busy} className="button button-primary shrink-0 px-3.5 py-2" aria-label="Apply change">
@@ -181,7 +183,7 @@ export function WorldBriefStep({ brief, status, stale, iterating, replies, itera
         </form>
         {iterationError && <p role="alert" className="text-xs text-red-300">{iterationError}</p>}
         <div className="flex items-center justify-between gap-3 border-t border-stone-800 pt-2.5">
-          <p className="text-[11px] leading-relaxed text-stone-500">Changes reshape the brief in place — nothing is final until the story begins.</p>
+          <p className="text-[11px] leading-relaxed text-stone-500">Changes reshape the brief in place; nothing is final until the story begins.</p>
           {hasKey && <button type="button" className="subtle-button flex shrink-0 items-center gap-1 text-xs text-stone-400" disabled={iterating || busy} onClick={onRegenerate}>
             <RefreshCw size={12} aria-hidden="true" /> Start over
           </button>}

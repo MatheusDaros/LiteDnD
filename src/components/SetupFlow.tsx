@@ -95,6 +95,11 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   const [briefIterationError, setBriefIterationError] = useState("");
   const [briefPortraits, setBriefPortraits] = useState<Record<string, string>>({});
   const [briefPortraitBusy, setBriefPortraitBusy] = useState<Record<string, boolean>>({});
+  const [playingAs, setPlayingAsState] = useState<string>();
+  const playingAsRef = useRef<string | undefined>(undefined);
+  const setPlayingAs = (next: string | undefined) => { playingAsRef.current = next; setPlayingAsState(next); };
+  const playingAsSeed = useRef("");
+  const lastAdopted = useRef<{ name: string; portrait?: string } | undefined>(undefined);
   const briefPainted = useRef(new Set<string>());
   const detailsSeed = useRef("");
   const [character, setCharacter] = useState("");
@@ -224,12 +229,57 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
     }
   }
 
+  function adoptCastCharacter(entity: WorldBriefEntity) {
+    const seedText = entity.summary;
+    setPlayingAs(entity.name);
+    setProperties((current) => ({ ...current, name: entity.name }));
+    setCharacter((current) => {
+      const untouched = !current.trim() || current === playingAsSeed.current;
+      if (!untouched) return current;
+      playingAsSeed.current = seedText;
+      return seedText;
+    });
+    const painted = briefPortraits[entity.name];
+    const previousAdoptPortrait = lastAdopted.current?.portrait;
+    lastAdopted.current = { name: entity.name, ...(painted ? { portrait: painted } : {}) };
+    setPortrait((current) => {
+      if (painted) return painted;
+      // switching to an unpainted character must not keep the previous adoptee's face,
+      // but a portrait the player generated or uploaded themselves is theirs
+      return current && current === previousAdoptPortrait ? undefined : current;
+    });
+  }
+
+  function chooseCustomCharacter() {
+    // undo whatever the adoption planted, but only where the player left it untouched
+    if (lastAdopted.current) {
+      const adopted = lastAdopted.current;
+      setProperties((current) => current.name === adopted.name ? { ...current, name: "" } : current);
+      if (adopted.portrait) setPortrait((current) => current === adopted.portrait ? undefined : current);
+    }
+    const seed = playingAsSeed.current;
+    setCharacter((current) => current === seed ? "" : current);
+    setPlayingAs(undefined);
+    playingAsSeed.current = "";
+    lastAdopted.current = undefined;
+  }
+
   function paintBriefEntity(entity: WorldBriefEntity, worldContext?: string) {
     if (!hasKey || briefPainted.current.has(entity.name)) return;
     briefPainted.current.add(entity.name);
     setBriefPortraitBusy((current) => ({ ...current, [entity.name]: true }));
     void onPaintBriefEntity({ name: entity.name, summary: entity.summary, worldPrompt: worldContext ?? fullWorldPrompt })
-      .then((image) => setBriefPortraits((current) => ({ ...current, [entity.name]: image })))
+      .then((image) => {
+        setBriefPortraits((current) => ({ ...current, [entity.name]: image }));
+        if (playingAsRef.current === entity.name) {
+          setPortrait((current) => {
+            const planted = lastAdopted.current?.portrait;
+            if (current && current !== planted) return current;
+            lastAdopted.current = { name: entity.name, portrait: image };
+            return image;
+          });
+        }
+      })
       .catch(() => { briefPainted.current.delete(entity.name); })
       .finally(() => setBriefPortraitBusy((current) => ({ ...current, [entity.name]: false })));
   }
@@ -317,7 +367,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
       ? `${assessment.warning} Possible consequences: ${assessment.consequences}`
       : undefined;
     const worldCast = briefIsCurrent && worldBrief
-      ? worldBrief.startingCharacters.map((entity) => ({ name: entity.name, summary: entity.summary, ...(briefPortraits[entity.name] ? { portrait: briefPortraits[entity.name] } : {}) }))
+      ? worldBrief.startingCharacters.filter((entity) => entity.name !== playingAs).map((entity) => ({ name: entity.name, summary: entity.summary, ...(briefPortraits[entity.name] ? { portrait: briefPortraits[entity.name] } : {}) }))
       : undefined;
     await onBegin(fullWorldPrompt, characterPrompt, profile, portrait, worldFitNote, { difficulty, sheet, worldCast });
   }
@@ -413,7 +463,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
 
   if (step === 4 || step === 5) {
     return (
-      <main className="mx-auto flex w-full max-w-3xl flex-1 items-center px-5 pb-24 pt-8 sm:px-8 lg:pt-12">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 items-start px-5 pb-24 pt-8 sm:px-8 lg:pt-12">
         <div className="w-full">
           <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>
           <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">{step === 4 ? "Difficulty" : "Character Sheet"}</h1>
@@ -440,7 +490,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
                 </>}
           </div>
           <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8">
-            <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3">
+            <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
               <button className="button" type="button" disabled={busy || sheetDeriving} onClick={() => setStep(step === 5 ? 4 : 3)}><ArrowLeft size={16} /> Back</button>
               <button type="button" className="button button-primary ml-auto" disabled={busy || sheetDeriving || (step === 5 && !sheet)} onClick={() => void advance()}>
                 {step === 4 ? "Next" : locked ? "Please wait…" : "Begin Story"} <ArrowRight size={16} />
@@ -460,7 +510,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
             <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>
             <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">World Details</h1>
             <p className="mt-4 max-w-2xl leading-relaxed text-stone-300">
-              Your seed, expanded into the world&#39;s canonical brief. Shape it with plain words — add magic, rename a queen, introduce clockwork — and paint the faces the story will remember.
+              Your seed, expanded into the world&#39;s canonical brief. Shape it with plain words (add magic, rename a queen, introduce clockwork) and paint the faces the story will remember.
             </p>
           </div>
           <div className="mt-8">
@@ -472,7 +522,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
           </div>
           <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8">
             <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3">
-              <p className="mr-auto hidden text-xs leading-relaxed text-stone-500 sm:block">This brief becomes canonical lore the narrator reads — painted portraits follow the cast into the campaign.</p>
+              <p className="mr-auto hidden text-xs leading-relaxed text-stone-500 sm:block">This brief becomes canonical lore the narrator reads. Painted portraits follow the cast into the campaign.</p>
               <button className="button" type="button" disabled={busy} onClick={() => setStep(1)}><ArrowLeft size={16} /> Back</button>
               <button type="button" className="button button-primary" disabled={actionBusy || !canAdvance} onClick={() => void advance()}>
                 Next <ArrowRight size={16} />
@@ -485,7 +535,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 items-center px-5 pb-24 pt-8 sm:px-8 lg:pt-12">
+    <main className="mx-auto flex w-full max-w-7xl flex-1 items-start px-5 pb-24 pt-8 sm:px-8 lg:pt-12">
       <div className="w-full">
         <div className="max-w-3xl">
           <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>
@@ -496,6 +546,36 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
               : "Write the character yourself, or chat with the assistant to revise their concept, nature, personality, body, and ties to the world."}
           </p>
         </div>
+
+        {isCharacter && briefIsCurrent && worldBrief && worldBrief.startingCharacters.length > 0 && <section aria-label="Play as a starting character" className="mt-8 space-y-2.5">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">Begin as one of the world&#39;s starting characters, or invent your own</h2>
+          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {worldBrief.startingCharacters.map((entity) => {
+              const selected = playingAs === entity.name;
+              const painted = briefPortraits[entity.name];
+              return <li key={entity.name}>
+                <button type="button" aria-pressed={selected} onClick={() => adoptCastCharacter(entity)} disabled={busy}
+                  className={`flex w-full items-center gap-3 rounded-xl border px-3! py-2.5! text-left transition hover:border-amber-200/50 disabled:opacity-60 ${selected ? "border-amber-300/70 bg-amber-950/25" : "border-stone-700 bg-stone-900/50"}`}>
+                  {painted
+                    ? <img src={painted} alt="" className="h-11 w-11 shrink-0 rounded-full border border-stone-600 object-cover" />
+                    : <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-dashed border-stone-600 text-stone-500"><Feather size={15} aria-hidden="true" /></span>}
+                  <span className="min-w-0">
+                    <span className="block truncate font-serif text-base text-stone-100">{entity.name}</span>
+                    <span className="line-clamp-2 block text-[11px] leading-snug text-stone-400">{entity.summary}</span>
+                  </span>
+                  {selected && <span className="ml-auto shrink-0 rounded-full border border-amber-300/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-200">Playing</span>}
+                </button>
+              </li>;
+            })}
+            <li>
+              <button type="button" aria-pressed={!playingAs} onClick={chooseCustomCharacter} disabled={busy}
+                className={`flex h-full w-full items-center justify-center gap-2 rounded-xl border border-dashed px-3! py-2.5! text-sm transition hover:border-stone-500 hover:text-stone-200 disabled:opacity-60 ${!playingAs ? "border-amber-300/60 text-amber-100" : "border-stone-700 text-stone-400"}`}>
+                <Feather size={14} aria-hidden="true" /> Create your own character
+              </button>
+            </li>
+          </ul>
+          {playingAs && <p className="text-[11px] leading-relaxed text-stone-500">Their painted portrait and concept are yours now — reshape anything below. They will not appear as an NPC in your story.</p>}
+        </section>}
 
         <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)]">
           <section className="journal-card flex h-full flex-col space-y-4" aria-label={isWorld ? "World draft" : "Character draft"}>
@@ -550,10 +630,10 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
             </div>}
             <div className="flex flex-wrap items-end justify-between gap-2">
               <label htmlFor="setup-draft" className="block text-sm font-medium text-stone-300">{isWorld ? "World description" : "Character description"}</label>
-              <span className="text-xs text-stone-500">Editable manually — AI changes appear here</span>
+              <span className="text-xs text-stone-500">Editable manually; AI changes appear here</span>
             </div>
-            <textarea key={step} id="setup-draft" aria-describedby="setup-prompt" rows={isCharacter ? 6 : 7}
-              className="field block min-h-36 w-full resize-none leading-relaxed placeholder:text-stone-500 disabled:opacity-70 sm:min-h-44"
+            <textarea key={step} id="setup-draft" aria-describedby="setup-prompt" rows={isCharacter ? 8 : 9}
+              className="field block min-h-44 w-full flex-1 resize-none leading-relaxed placeholder:text-stone-500 disabled:opacity-70 sm:min-h-56"
               placeholder={isWorld ? "A harbor city where the bells ring only at low tide…" : "A courier returning home with a letter they never opened…"}
               value={draft} disabled={busy} onChange={(event) => setDraft(event.target.value)} />
             <SetupPromptTools key={kind + String(step)} kind={kind} draft={draft} setDraft={setDraft} disabled={busy}
@@ -589,7 +669,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
         </div>
 
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
             {isWorld && <p className="mr-auto hidden text-xs leading-relaxed text-stone-500 sm:block">Review the world draft or refine it with the assistant, then continue to the world details.</p>}
             {isCharacter && <button className="button" type="button" disabled={busy} onClick={() => setStep(2)}><ArrowLeft size={16} /> Back</button>}
             {missingRequiredGender && <span className="ml-auto text-sm text-stone-400">Choose a gender to continue.</span>}

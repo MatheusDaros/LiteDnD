@@ -634,6 +634,7 @@ describe("generateWorldBrief", () => {
     era: "The third century of the veil",
     history: "The harbor rose when the bells drowned.",
     currency: "Brass pennies, clipped thin",
+    facets: [{ name: "Magic", summary: "The bells answer only bronze." }],
     locations: [{ name: "The Drowned Belltower", summary: "A tower that rings only at low tide, home to a hermit." }],
     startingCharacters: [{ name: "Master Carver Vane", summary: "Grizzled shipwright hunting incorruptible heartwood." }],
     publicFigures: [{ name: "The Tide-Judge", summary: "Magistrate whose verdicts follow the water." }],
@@ -668,6 +669,7 @@ describe("generateWorldBrief", () => {
 describe("reviseWorldBrief", () => {
   const brief = {
     era: "Era", history: "History.", currency: "Pennies",
+    facets: [],
     locations: [], startingCharacters: [{ name: "Vane", summary: "Shipwright." }], publicFigures: [], factions: [],
   };
 
@@ -702,12 +704,14 @@ describe("renderWorldBrief", () => {
       era: "The Late Keel",
       history: "The bells drowned first.",
       currency: "Scantlings, lead tokens",
+      facets: [{ name: "Magic", summary: "Tide-magic is real but costly." }],
       locations: [{ name: "Salt Quay", summary: "Where ships rot at anchor." }],
       startingCharacters: [{ name: "Master Carver Vane", summary: "A shipwright hunting heartwood." }],
       publicFigures: [],
       factions: [{ name: "Hullwrights", summary: "Timber monopolists." }],
     });
     expect(text).toContain("Age or era\nThe Late Keel");
+    expect(text).toContain("The world\nMagic — Tide-magic is real but costly.");
     expect(text).toContain("Important starting characters\nMaster Carver Vane — A shipwright hunting heartwood.");
     expect(text).toContain("Factions\nHullwrights — Timber monopolists.");
     expect(text).toContain("Currency\nScantlings, lead tokens");

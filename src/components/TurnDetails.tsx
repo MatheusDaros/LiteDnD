@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { parseGmTick } from "@/lib/parser";
+import type { ChatMessage, GameSession, InventoryItem, JournalEntry } from "@/lib/types";
 
 const card = "min-w-0 rounded-xl border border-stone-800 bg-stone-900/80 p-3 [overflow-wrap:anywhere]";
 const heading = "mb-2 text-xs font-semibold tracking-wide text-stone-200";
@@ -8,12 +9,105 @@ function Lines({ lines }: { lines: string[] }) {
   return <ul className="list-disc space-y-1 pl-4">{lines.map((line, index) => <li key={index}>{line}</li>)}</ul>;
 }
 
-export function TurnDetails({ tick }: { tick: string }) {
+function holderLabel(item: InventoryItem, names: Map<string, string>): string {
+  if (item.holder.type === "player") return "you";
+  if (item.holder.type === "character") return names.get(item.holder.characterId) ?? "an NPC";
+  return "a place";
+}
+
+// the per-turn record of what extraction actually committed — this pane is deliberately
+// spoiler-permissive: the player owns their browser state and asked to see the machinery
+export function TurnDetails({ tick, session, message }: { tick: string; session?: GameSession; message?: ChatMessage }) {
   const { outcomes, knowledge, knowledgeNotes, clocks, cutOff, notes } = parseGmTick(tick);
+
+  const enrichment = (() => {
+    if (!session || !message || message.role !== "gm") return null;
+    const names = new Map<string, string>();
+    for (const character of [...session.characterFacts, ...(message.memoryBefore?.characterFacts ?? [])]) {
+      if (character.name) names.set(character.id, character.name);
+    }
+    const entries = session.ledger.journal.filter((entry) => entry.turnNumber === message.turnNumber);
+    const impacts = entries.flatMap((entry) => (entry.socialImpact?.targets ?? []).map((target) => ({
+      entry: entry.text,
+      name: names.get(target.id) ?? target.id,
+      trust: target.trust, warmth: target.warmth, respectFear: target.respectFear,
+    })));
+    // inventory delta is only computable while the pre-extraction snapshot survives (latest turn)
+    const inventoryLines: string[] = [];
+    if (message.memoryBefore) {
+      const before = new Map(message.memoryBefore.ledger.inventory.map((item) => [item.id, item]));
+      const after = new Map(session.ledger.inventory.map((item) => [item.id, item]));
+      for (const [id, item] of after) {
+        const prior = before.get(id);
+        if (!prior) inventoryLines.push(`+ ${item.name}${item.quantity > 1 ? ` ×${item.quantity}` : ""} — now with ${holderLabel(item, names)}`);
+        else if (prior.quantity !== item.quantity) inventoryLines.push(`${item.name}: ${prior.quantity} → ${item.quantity}`);
+        else if (JSON.stringify(prior.holder) !== JSON.stringify(item.holder)) inventoryLines.push(`${item.name} moved to ${holderLabel(item, names)}`);
+      }
+      for (const [id, item] of before) {
+        if (!after.has(id)) inventoryLines.push(`− ${item.name}${item.quantity > 1 ? ` ×${item.quantity}` : ""} — gone`);
+      }
+    }
+    return { entries, impacts, inventoryLines, dice: message.diceCheck };
+  })();
+
+  const kindColors: Record<string, string> = {
+    promise: "border-amber-400/30 bg-amber-400/10 text-amber-200",
+    secret: "border-purple-400/30 bg-purple-400/10 text-purple-200",
+    joke: "border-emerald-400/30 bg-emerald-400/10 text-emerald-200",
+    betrayal: "border-red-400/30 bg-red-400/10 text-red-200",
+  };
+
   return (
     <details className="disclosure" data-turn-details>
       <summary className="rounded-md px-2 py-1.5 hover:bg-stone-800/70">View details <ChevronDown size={13} aria-hidden="true" /></summary>
       <div className="mt-2 grid gap-2.5 text-sm leading-relaxed text-stone-300 sm:grid-cols-2">
+        {enrichment?.dice && <section className={card}>
+          <h3 className={heading}>Dice — {enrichment.dice.visibility === "secret" ? "secret check" : "public check"}</h3>
+          <p className="mb-1.5 text-stone-100">{enrichment.dice.actionSummary}</p>
+          <dl className="grid gap-x-3 gap-y-1 sm:grid-cols-[auto_1fr] sm:items-baseline">
+            {enrichment.dice.roll && <>
+              <dt className="text-xs font-medium text-amber-200">Outcome</dt>
+              <dd className="capitalize">{String(enrichment.dice.roll.outcome).replace(/-/g, " ")}</dd>
+              <dt className="text-xs font-medium text-stone-400">Roll</dt>
+              <dd>{enrichment.dice.roll.total}{enrichment.dice.plan?.difficultyClass !== undefined ? ` vs DC ${enrichment.dice.plan.difficultyClass}` : ""}{enrichment.dice.roll.naturalRolls?.length ? ` (d20: ${enrichment.dice.roll.naturalRolls.join(", ")})` : ""}</dd>
+            </>}
+            {!enrichment.dice.roll && enrichment.dice.total !== undefined && <>
+              <dt className="text-xs font-medium text-amber-200">Outcome</dt>
+              <dd className="capitalize">{String(enrichment.dice.outcome ?? "").replace(/-/g, " ")}</dd>
+              <dt className="text-xs font-medium text-stone-400">Roll</dt>
+              <dd>{enrichment.dice.total}{enrichment.dice.difficultyClass !== undefined ? ` vs DC ${enrichment.dice.difficultyClass}` : ""}</dd>
+            </>}
+          </dl>
+        </section>}
+        {enrichment && enrichment.entries.length > 0 && <section className={card + " sm:col-span-2"}>
+          <h3 className={heading}>Journal — what this turn committed to memory</h3>
+          <ul className="space-y-1.5">
+            {enrichment.entries.map((entry: JournalEntry) => (
+              <li key={entry.id} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <span className={`rounded-full border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${kindColors[entry.kind] ?? "border-stone-700 bg-stone-800 text-stone-300"}`}>{entry.kind}</span>
+                <span className={entry.status === "superseded" ? "line-through opacity-60" : ""}>{entry.text}</span>
+                <span className="text-[10px] uppercase tracking-wide text-stone-500">{entry.provenance}</span>
+              </li>
+            ))}
+          </ul>
+        </section>}
+        {enrichment && enrichment.impacts.length > 0 && <section className={card}>
+          <h3 className={heading}>Relationship shifts</h3>
+          <ul className="space-y-1">
+            {enrichment.impacts.map((impact, index) => {
+              const parts = [
+                impact.trust ? `trust ${impact.trust > 0 ? "+" : ""}${impact.trust}` : "",
+                impact.warmth ? `warmth ${impact.warmth > 0 ? "+" : ""}${impact.warmth}` : "",
+                impact.respectFear ? `respect/fear ${impact.respectFear > 0 ? "+" : ""}${impact.respectFear}` : "",
+              ].filter(Boolean);
+              return <li key={index}><span className="font-medium text-stone-100">{impact.name}</span>: {parts.join(", ") || "moved"}</li>;
+            })}
+          </ul>
+        </section>}
+        {enrichment && enrichment.inventoryLines.length > 0 && <section className={card}>
+          <h3 className={heading}>Inventory changes</h3>
+          <Lines lines={enrichment.inventoryLines} />
+        </section>}
         {outcomes.length > 0 && <section className={card}>
           <h3 className={heading}>Outcome &amp; Pacing</h3>
           <ul className="flex flex-wrap gap-1.5">{outcomes.map((item, index) => (

@@ -141,8 +141,7 @@ export function loadUiConfig(): UiConfig {
     config.diceConfirmSeconds = seconds;
   }
   const style: unknown = (value as Record<string, unknown>).imageStyleContract;
-  if (style !== undefined) {
-    if (typeof style !== "string" || style.length > 4000) throw new Error("Invalid saved interface configuration");
+  if (typeof style === "string" && style.length <= 4000) {
     const trimmed = style.trim();
     if (trimmed) config.imageStyleContract = trimmed;
   }

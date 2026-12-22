@@ -21,6 +21,7 @@ const io = vi.hoisted(() => ({
   loadSceneImage: vi.fn(),
   deleteSceneImages: vi.fn(),
   observePlayerPreference: vi.fn(async () => null),
+  loadUiConfig: vi.fn(() => ({})),
   loadPlayerProfile: () => ({
     version: 1, customNarrators: [], activeNarratorId: "narrator-chronicler",
     notesByNarrator: {}, recommendations: [], updatedAt: "",
@@ -727,6 +728,26 @@ describe("character portraits", () => {
       primaryPrompt: expect.stringContaining("Reference image 1: appearance of Mara Vale"),
     }));
     expect(ownedImageIds(read())).toContain("mara-ref");
+  });
+
+  it("lets a player-set style contract win over reference medium matching", async () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, characterFacts: [{ ...mara, referenceImageId: "mara-ref" }], recentSceneImageIds: ["recent"] }));
+    io.extractLedgerUpdate.mockResolvedValue({});
+    const opening = await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
+    if (!opening) throw new Error("Expected opening scene");
+    io.directSceneImagePrompt.mockResolvedValue({ ledger: "", primaryPrompt: "Mara Vale at the pier", negativeTags: "" });
+    io.loadSceneImage.mockImplementation(async (id: string) => id === "mara-ref" ? portrait : "data:image/png;base64,Aw==");
+    io.generateSceneImage.mockResolvedValue(portrait);
+    io.loadUiConfig.mockReturnValue({ imageStyleContract: "Ink-wash woodcut prints." });
+    await paintScene({ ...settings, ...opening, read, update });
+    const prompt = io.generateSceneImage.mock.lastCall?.[0].primaryPrompt as string;
+    expect(prompt).toContain("the style instruction wins over medium continuity");
+    expect(prompt).not.toContain("painted by the same hand");
+    expect(prompt).not.toContain("consistent medium, palette, lighting");
+    io.loadUiConfig.mockReturnValue({});
+    await paintScene({ ...settings, ...opening, read, update });
+    expect(io.generateSceneImage.mock.lastCall?.[0].primaryPrompt as string).toContain("painted by the same hand");
   });
 
   it("replaces one portrait, deletes the old ID, and discards an image if the character disappears during save", async () => {

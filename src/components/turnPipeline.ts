@@ -23,7 +23,7 @@ import { retrievePreciseJournal } from "../lib/ledgerRetrieval";
 import { parseGmResponse } from "../lib/parser";
 import { canFileRecommendation, normalizeRecommendationFingerprint } from "../lib/narrator";
 import { narratorPromptOptions, resolveActiveNarrator } from "../lib/playerNarrator";
-import { loadPlayerProfile, savePlayerProfile } from "../lib/storage";
+import { loadPlayerProfile, loadUiConfig, savePlayerProfile } from "../lib/storage";
 import { buildDialogueContext, buildNarrationContext, diceBindingBlock, DIALOGUE_SYSTEM_PROMPT, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
 import { sessionGenerationCostReporter } from "../lib/generationCostQueue";
 import type { GenerationCostReporter } from "../lib/generationCosts";
@@ -1078,13 +1078,19 @@ export async function paintScene({
   const recent = recentIds.length ? await Promise.all(recentIds.map((id) => loadSceneImage(id).catch(() => null))) : [];
   const styleImages = recent.filter((image) => image !== null);
   const referenceImages = [...portraits.map(({ image }) => image), ...styleImages];
+  const restyle = Boolean(loadUiConfig().imageStyleContract?.trim());
+  const mediumClause = restyle
+    ? " Render them in the scene's declared style even where it departs from the portrait's medium — the style instruction wins over medium continuity."
+    : " — and match the portrait's artistic medium, rendering technique, and lighting treatment exactly, so the scene looks painted by the same hand.";
   const labels = portraits.map(({ name, visualAnchor }, index) =>
-    `Reference image ${index + 1}: appearance of ${name}${visualAnchor?.trim() ? ` — ${visualAnchor.trim()}` : ""}. Match their face, species, build, wardrobe, and relative scale when depicted — and match the portrait's artistic medium, rendering technique, and lighting treatment exactly, so the scene looks painted by the same hand. Do not add them if they are not in the scene or copy the portrait's staging.`,
+    `Reference image ${index + 1}: appearance of ${name}${visualAnchor?.trim() ? ` — ${visualAnchor.trim()}` : ""}. Match their face, species, build, wardrobe, and relative scale when depicted${mediumClause} Do not add them if they are not in the scene or copy the portrait's staging.`,
   );
   if (styleImages.length) {
     const first = portraits.length + 1;
     const last = portraits.length + styleImages.length;
-    labels.push(`Reference image${styleImages.length > 1 ? "s" : ""} ${first}${last > first ? `–${last}` : ""}: prior campaign scene art for consistent medium, palette, lighting, and rendering treatment. Use them for look-and-feel continuity, not as a reason to copy absent content.`);
+    labels.push(restyle
+      ? `Reference image${styleImages.length > 1 ? "s" : ""} ${first}${last > first ? `–${last}` : ""}: prior campaign scene art, for content and composition continuity only — render in the scene's declared style even where it departs from their medium. Never copy absent content.`
+      : `Reference image${styleImages.length > 1 ? "s" : ""} ${first}${last > first ? `–${last}` : ""}: prior campaign scene art for consistent medium, palette, lighting, and rendering treatment. Use them for look-and-feel continuity, not as a reason to copy absent content.`);
   }
   const primaryPrompt = [
     direction.primaryPrompt,

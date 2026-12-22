@@ -338,7 +338,7 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
           <section aria-label="Image style" className="border-t border-stone-800 pt-4">
             <h3 className="font-serif text-xl leading-tight">Image style</h3>
             <p className="mb-3 mt-1 text-xs leading-relaxed text-stone-400">The style contract prepended to every generated image — portraits and scenes alike. Edit it to make the game yours; keep it as one consistent look so scenes and portraits stay in the same hand.</p>
-            <textarea value={draftUi.imageStyleContract ?? IMAGE_STYLE_CONTRACT} rows={5} aria-label="Image style contract"
+            <textarea value={draftUi.imageStyleContract ?? IMAGE_STYLE_CONTRACT} rows={5} maxLength={4000} aria-label="Image style contract"
               className="field block w-full min-w-0 resize-y px-2.5! py-2! text-xs leading-relaxed"
               onChange={(event) => setDraftUi((current) => ({ ...current, imageStyleContract: event.target.value }))} />
             <div className="mt-2 flex items-center justify-between gap-3">

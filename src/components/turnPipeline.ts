@@ -597,7 +597,7 @@ export async function enterDialogue({
 }: Settings & SessionAccess & { participantIds: string[] }): Promise<boolean> {
   const session = read();
   if (!session || session.activeDialogue || session.pendingDiceCheck) return false;
-  const present = new Set(session.characterFacts.filter((character) => character.presentInScene !== false && !character.isPlayer).map(({ id }) => id));
+  const present = new Set(session.characterFacts.filter((character) => character.presentInScene === true && !character.isPlayer).map(({ id }) => id));
   const valid = participantIds.filter((id) => present.has(id));
   if (!valid.length) return false;
   // volatility: calm scenes can run for hours, volatile ones can interrupt

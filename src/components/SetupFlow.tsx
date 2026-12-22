@@ -48,7 +48,7 @@ function sheetInputKeyFor(worldPrompt: string, characterPrompt: string, properti
   return JSON.stringify([clean(worldPrompt), clean(characterPrompt), Object.keys(properties).sort().map((key) => [key, clean(properties[key] ?? "")])]);
 }
 
-export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, onImport, onAssistant, onGeneratePortrait, onTweakPortrait, onGenerateWorldBrief, onReviseWorldBrief, onPaintBriefEntity, onCharacterSuggestions, onAssessWorldFit }: {
+export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, onImport, onAssistant, onGeneratePortrait, onTweakPortrait, onGenerateWorldBrief, onReviseWorldBrief, onPaintBriefEntity, autoPaintBriefCast, onCharacterSuggestions, onAssessWorldFit }: {
   hasKey: boolean;
   locked: boolean;
   onSettings: () => void;
@@ -75,6 +75,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   onGenerateWorldBrief: (worldPrompt: string) => Promise<WorldBrief>;
   onReviseWorldBrief: (input: { brief: WorldBrief; instruction: string; worldPrompt: string; previousInstructions: string[] }) => Promise<{ brief: WorldBrief; reply: string }>;
   onPaintBriefEntity: (input: { name: string; summary: string; worldPrompt: string }) => Promise<string>;
+  autoPaintBriefCast: boolean;
   onCharacterSuggestions: (world: string, previousLabels?: string[]) => Promise<CharacterSuggestion[]>;
   onAssessWorldFit: (world: string, properties: CharacterSetupProperties) => Promise<CharacterWorldFitAssessment>;
 }) {
@@ -229,11 +230,12 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
     setBriefPortraitBusy((current) => ({ ...current, [entity.name]: true }));
     void onPaintBriefEntity({ name: entity.name, summary: entity.summary, worldPrompt: fullWorldPrompt })
       .then((image) => setBriefPortraits((current) => ({ ...current, [entity.name]: image })))
-      .catch(() => {})
+      .catch(() => { briefPainted.current.delete(entity.name); })
       .finally(() => setBriefPortraitBusy((current) => ({ ...current, [entity.name]: false })));
   }
 
   function autoPaintCast(brief: WorldBrief) {
+    if (!autoPaintBriefCast) return;
     for (const entity of brief.startingCharacters) paintBriefEntity(entity);
   }
 
@@ -269,11 +271,15 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
       });
       setBriefState({ brief: result.brief, seed: worldPrompt });
       setBriefReplies((current) => [...current, { instruction, reply: result.reply }]);
-      const paintedNames = new Set([...worldBrief.startingCharacters, ...worldBrief.publicFigures].map(({ name }) => name));
-      for (const entity of [...result.brief.startingCharacters, ...result.brief.publicFigures]) {
-        if (paintedNames.has(entity.name)) continue;
-        if (result.brief.startingCharacters.some(({ name }) => name === entity.name)) paintBriefEntity(entity);
+      const previousSummaries = new Map([...worldBrief.startingCharacters, ...worldBrief.publicFigures].map((entity) => [entity.name, entity.summary]));
+      const rewrittenNames = new Set([...result.brief.startingCharacters, ...result.brief.publicFigures]
+        .filter((entity) => previousSummaries.has(entity.name) && previousSummaries.get(entity.name) !== entity.summary)
+        .map((entity) => entity.name));
+      if (rewrittenNames.size) {
+        for (const name of rewrittenNames) briefPainted.current.delete(name);
+        setBriefPortraits((current) => Object.fromEntries(Object.entries(current).filter(([name]) => !rewrittenNames.has(name))));
       }
+      if (autoPaintBriefCast) for (const entity of result.brief.startingCharacters) paintBriefEntity(entity);
     } catch {
       setBriefIterationError("The change could not be applied. Check your key or model, then try again.");
     } finally {

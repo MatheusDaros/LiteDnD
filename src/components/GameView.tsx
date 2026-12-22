@@ -1259,7 +1259,7 @@ export default function GameView() {
     setInput(playerInput);
   }
 
-  const presentNpcs = session?.characterFacts.filter((character) => !character.isPlayer && character.presentInScene !== false) ?? [];
+  const presentNpcs = session?.characterFacts.filter((character) => !character.isPlayer && character.presentInScene === true) ?? [];
 
   async function startDialogue() {
     const target = session;
@@ -1545,6 +1545,7 @@ export default function GameView() {
             apiKey: settings.apiKey, model: settings.models.imageModel,
             subject: { world: worldPrompt, visualAnchor: summary, physicalProperties: {}, role: "a person of this world", name },
           })}
+          autoPaintBriefCast={settings.ui.autoCharacterPortraits}
           onAssistant={(kind, input) => reviseSetupWithAssistant({
             apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking, kind, ...input,
           })}

@@ -1293,6 +1293,23 @@ const ledgerHolderSchema = {
   properties: { type: stringSchema, characterId: stringSchema, locationId: stringSchema },
 };
 
+/** References to established entities are closed-world: constrained decoding literally
+ * cannot produce an id that does not exist. Invention stays possible through the escape
+ * hatch — an entity first introduced this turn carries a `new:`-prefixed id, and the same
+ * patch must create it under that exact id, so same-patch references resolve deterministically. */
+export const NEW_ENTITY_ID_PATTERN = "^new:[a-z0-9][a-z0-9-]*$";
+
+function entityRefSchema(ids: string[]): Record<string, unknown> {
+  const unique = [...new Set(ids)].filter(Boolean).slice(0, 200);
+  if (!unique.length) return { ...stringSchema, pattern: NEW_ENTITY_ID_PATTERN };
+  return {
+    anyOf: [
+      { type: "string", enum: unique },
+      { type: "string", pattern: NEW_ENTITY_ID_PATTERN },
+    ],
+  };
+}
+
 export const ledgerPatchJsonSchema = {
   type: "object",
   properties: {
@@ -1389,13 +1406,38 @@ export const ledgerPatchJsonSchema = {
   },
 };
 
+/** Per-request extraction schema: entity-reference fields carry dynamic enums of the
+ * campaign's established ids, so constrained decoding cannot hallucinate a reference to
+ * a character or location that does not exist. Invention uses the `new:` escape hatch. */
+export function buildLedgerPatchSchema(session: GameSession): Record<string, unknown> {
+  const characterIds = (session.characterFacts ?? []).map(({ id }) => id);
+  const locationIds = (session.ledger?.locations ?? []).map(({ id }) => id);
+  const characterRef = entityRefSchema(characterIds);
+  const locationRef = entityRefSchema(locationIds);
+  const schema = JSON.parse(JSON.stringify(ledgerPatchJsonSchema)) as Record<string, any>;
+  schema.properties.playerLocationId = locationRef;
+  schema.properties.characters.items.properties.locationId = locationRef;
+  schema.properties.inventory.items.properties.holder = {
+    type: "object",
+    required: ["type"],
+    properties: { type: stringSchema, characterId: characterRef, locationId: locationRef },
+  };
+  schema.properties.inventory.items.properties.to = schema.properties.inventory.items.properties.holder;
+  for (const field of ["actorIds", "witnessIds", "informedIds"]) {
+    schema.properties.journal.items.properties[field] = { type: "array", items: characterRef };
+  }
+  schema.properties.journal.items.properties.locationId = locationRef;
+  schema.properties.journal.items.properties.socialImpact.properties.targets.items.properties.id = characterRef;
+  return schema;
+}
+
 export async function extractLedgerUpdate(
   request: SessionRequest & { latestGmRaw: string; playerInput: string; assetCharacters?: GameSession["characterFacts"]; correctionFeedback?: string },
 ): Promise<CampaignLedgerPatch> {
   const result = await generateJson(
     { ...request, costKind: "ledger-extraction" },
     buildLedgerExtractionPrompt(request.session, request.latestGmRaw, request.playerInput, request.assetCharacters, request.correctionFeedback),
-    ledgerPatchJsonSchema,
+    buildLedgerPatchSchema(request.session),
     "MINIMAL",
   );
   try {

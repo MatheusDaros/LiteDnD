@@ -20,6 +20,18 @@ plugins {
     id 'com.android.application'
 }
 
+// Optional release signing: drop the keystore at the project root and a
+// keystore.properties next to it (both gitignored) with storeFile, keyAlias,
+// storePassword, keyPassword. storeFile is resolved relative to the project
+// root, so builds are machine-independent. Without it, release builds fall
+// back to unsigned artifacts.
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+def releaseSigningConfigured = keystoreProps['storeFile'] != null
+
 def twaManifest = [
     applicationId: 'com.litednd.app',
     hostName: 'litednd.com', // The domain being opened in the TWA.
@@ -150,9 +162,22 @@ android {
 
         
     }
+    signingConfigs {
+        release {
+            if (releaseSigningConfigured) {
+                storeFile rootProject.file(keystoreProps['storeFile'])
+                keyAlias keystoreProps['keyAlias']
+                storePassword keystoreProps['storePassword']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled true
+            if (releaseSigningConfigured) {
+                signingConfig signingConfigs.release
+            }
         }
     }
     compileOptions {

@@ -2,14 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   checkSeed,
   abilityModifier,
+  aggregateOutcome,
   applyChapterGrowth,
   calculateDiceOdds,
   hashFingerprint,
   normalizePlayerMechanics,
-  outcomeForRoll,
   rollDiceCheck,
   totalCheckModifier,
   validPendingDiceCheck,
+  type DiceCheckComponent,
   type DiceCheckPlan,
   type PlayerMechanics,
 } from "./dice";
@@ -28,8 +29,8 @@ function plan(partial: Partial<DiceCheckPlan> = {}): DiceCheckPlan {
   return {
     id: "check", campaignId: "campaign-a", turnNumber: 3, playerInput: "I pick the lock", actionSummary: "pick the lock",
     canonicalIntent: "pick the lock with hidden picks",
-    checkType: "skill", ability: "dex", skill: "lockpicking", difficultyClass: 14, situationalModifier: 0,
-    advantage: "normal", visibility: "public", mixedPossible: true, reason: "risky", outcomes: outcomes(), createdAt: new Date().toISOString(),
+    checkType: "skill", components: [{ label: "pick the lock", ability: "dex", skill: "lockpicking", difficultyClass: 14, situationalModifier: 0, advantage: "normal" }],
+    visibility: "public", reason: "risky", outcomes: outcomes(), createdAt: new Date().toISOString(),
     ...partial,
   };
 }
@@ -57,35 +58,45 @@ describe("dice resolution", () => {
 
   it("combines ability, proficiency bonus, and situational modifiers", () => {
     // dex 15 -> +2, proficient -> +2, situational +0 = 4
-    expect(totalCheckModifier(mechanics(), plan())).toBe(4);
-    expect(totalCheckModifier(mechanics(), plan({ situationalModifier: -2 }))).toBe(2);
-    expect(totalCheckModifier(mechanics(), plan({ skill: undefined, ability: "str" }))).toBe(1);
+    expect(totalCheckModifier(mechanics(), plan().components[0])).toBe(4);
+    expect(totalCheckModifier(mechanics(), { ...plan().components[0], situationalModifier: -2 })).toBe(2);
+    expect(totalCheckModifier(mechanics(), { ...plan().components[0], skill: undefined, ability: "str" })).toBe(1);
   });
 
-  it("maps totals to five outcome tiers with mixed margin", () => {
-    expect(outcomeForRoll(10, 18, 14)).toBe("success");
-    expect(outcomeForRoll(10, 17, 14)).toBe("success");
-    expect(outcomeForRoll(10, 16, 14)).toBe("mixed");
-    expect(outcomeForRoll(10, 14, 14)).toBe("mixed");
-    expect(outcomeForRoll(10, 12, 14)).toBe("mixed");
-    expect(outcomeForRoll(10, 11, 14)).toBe("failure");
-    expect(outcomeForRoll(20, 9, 30)).toBe("criticalSuccess");
-    expect(outcomeForRoll(1, 30, 5)).toBe("criticalFailure");
+  it("aggregates component results into the five tiers by counting", () => {
+    const success = { success: true, critical: false, fumbled: false };
+    const failure = { success: false, critical: false, fumbled: false };
+    const critical = { success: true, critical: true, fumbled: false };
+    const fumbled = { success: false, critical: false, fumbled: true };
+    expect(aggregateOutcome([critical])).toBe("criticalSuccess");
+    expect(aggregateOutcome([fumbled])).toBe("criticalFailure");
+    expect(aggregateOutcome([success])).toBe("success");
+    expect(aggregateOutcome([failure])).toBe("failure");
+    // a single component can never be mixed — partial success needs separable elements
+    expect(aggregateOutcome([success, failure])).toBe("mixed");
+    expect(aggregateOutcome([failure, success, failure])).toBe("mixed");
+    expect(aggregateOutcome([success, success])).toBe("success");
+    expect(aggregateOutcome([failure, failure])).toBe("failure");
+    expect(aggregateOutcome([critical, success])).toBe("success");
+    expect(aggregateOutcome([critical, critical])).toBe("criticalSuccess");
+    expect(aggregateOutcome([fumbled, fumbled])).toBe("criticalFailure");
+    expect(aggregateOutcome([critical, failure])).toBe("mixed");
+    expect(aggregateOutcome([fumbled, success])).toBe("mixed");
   });
 
   it("the same plan always produces the same roll", () => {
     const first = rollDiceCheck(plan(), mechanics());
     const second = rollDiceCheck(plan(), mechanics());
-    expect(second.keptRoll).toBe(first.keptRoll);
+    expect(second.componentRolls[0].keptRoll).toBe(first.componentRolls[0].keptRoll);
     expect(second.outcome).toBe(first.outcome);
   });
 
   it("campaign identity scopes the deterministic seed, target and wording do not", () => {
     // the seed is campaign + turn nonce + mechanical frame only: rewording or retargeting
     // must never produce a different roll — that surface only ever enabled seed-shopping
-    const base = rollDiceCheck(plan(), mechanics()).keptRoll;
-    expect(rollDiceCheck(plan({ campaignId: "campaign-a" }), mechanics()).keptRoll).toBe(base);
-    expect(rollDiceCheck(plan({ campaignId: "campaign-b" }), mechanics()).keptRoll).not.toBe(base);
+    const base = rollDiceCheck(plan(), mechanics()).componentRolls[0].keptRoll;
+    expect(rollDiceCheck(plan({ campaignId: "campaign-a" }), mechanics()).componentRolls[0].keptRoll).toBe(base);
+    expect(rollDiceCheck(plan({ campaignId: "campaign-b" }), mechanics()).componentRolls[0].keptRoll).not.toBe(base);
   });
 
   it("repeating the same action on a later turn rolls fresh", () => {
@@ -99,27 +110,62 @@ describe("dice resolution", () => {
   it("advantage keeps the higher roll and disadvantage the lower", () => {
     const sequence = [0.0, 0.95]; let index = 0;
     const random = () => sequence[index++ % sequence.length];
-    expect(rollDiceCheck(plan({ advantage: "advantage" }), mechanics(), random).keptRoll).toBe(20);
+    const advantaged: DiceCheckPlan = { ...plan(), components: [{ ...plan().components[0], advantage: "advantage" }] };
+    expect(rollDiceCheck(advantaged, mechanics(), random).componentRolls[0].keptRoll).toBe(20);
     index = 0;
-    expect(rollDiceCheck(plan({ advantage: "disadvantage" }), mechanics(), random).keptRoll).toBe(1);
+    const disadvantaged: DiceCheckPlan = { ...plan(), components: [{ ...plan().components[0], advantage: "disadvantage" }] };
+    expect(rollDiceCheck(disadvantaged, mechanics(), random).componentRolls[0].keptRoll).toBe(1);
+  });
+
+  it("multi-component checks roll one die chain per component in order", () => {
+    // first component rolls high (success), second low (failure) -> mixed, honestly partial
+    const sequence = [0.9, 0.05]; let index = 0;
+    const random = () => sequence[index++ % sequence.length];
+    const second: DiceCheckComponent = { label: "slip past", ability: "dex", difficultyClass: 15, situationalModifier: 0, advantage: "normal" };
+    const combined: DiceCheckPlan = { ...plan(), components: [plan().components[0], second] };
+    const roll = rollDiceCheck(combined, mechanics(), random);
+    expect(roll.componentRolls.length).toBe(2);
+    expect(roll.componentRolls[0].success).toBe(true);
+    expect(roll.componentRolls[1].success).toBe(false);
+    expect(roll.outcome).toBe("mixed");
   });
 
   it("odds for all five tiers sum to 100", () => {
     for (const advantage of ["normal", "advantage", "disadvantage"] as const) {
-      const odds = calculateDiceOdds(plan({ advantage }), mechanics());
+      const variant: DiceCheckPlan = { ...plan(), components: [{ ...plan().components[0], advantage }] };
+      const odds = calculateDiceOdds(variant, mechanics());
       const total = odds.criticalSuccess + odds.success + odds.mixed + odds.failure + odds.criticalFailure;
       expect(total).toBeCloseTo(100, 5);
     }
   });
 
-  it("exact odds for a normal roll", () => {
-    // modifier +4 vs DC 14: success needs natural 13+ (8/20), mixed on 8-12 (5/20), failure 2-7 (6/20), crits override
+  it("exact odds for a single-component normal roll", () => {
+    // modifier +4 vs DC 14: plain success on natural 10-19 (10/20), plain failure on 2-9 (8/20),
+    // critical success on 20, critical failure on 1, and mixed is impossible with one component
     const odds = calculateDiceOdds(plan(), mechanics());
     expect(odds.criticalSuccess).toBeCloseTo(5);
     expect(odds.criticalFailure).toBeCloseTo(5);
-    expect(odds.success).toBeCloseTo(35);
-    expect(odds.mixed).toBeCloseTo(25);
-    expect(odds.failure).toBeCloseTo(30);
+    expect(odds.success).toBeCloseTo(50);
+    expect(odds.mixed).toBeCloseTo(0);
+    expect(odds.failure).toBeCloseTo(40);
+  });
+
+  it("multi-component odds multiply honestly instead of blending", () => {
+    // two copies of the same 55%-success component: full success is 0.55^2 ~= 30%
+    // (plus critical overlaps), and mixed — exactly one succeeds — is the largest tier.
+    const combined: DiceCheckPlan = { ...plan(), components: [plan().components[0], { ...plan().components[0], label: "slip away" }] };
+    const odds = calculateDiceOdds(combined, mechanics());
+    const total = odds.criticalSuccess + odds.success + odds.mixed + odds.failure + odds.criticalFailure;
+    expect(total).toBeCloseTo(100, 5);
+    // per component: P(any success) = 0.55 -> both succeed = 0.3025; tier success excludes the
+    // all-critical sliver (0.05^2 = 0.0025) -> 30%
+    expect(odds.success).toBeCloseTo(30);
+    expect(odds.criticalSuccess).toBeCloseTo(0.25);
+    // mixed = exactly one success: 2 * 0.55 * 0.45 -> dominant tier, honest multiplication
+    // instead of the single-roll blend this replaces
+    expect(odds.mixed).toBeCloseTo(49.5);
+    expect(odds.failure).toBeCloseTo(20);
+    expect(odds.criticalFailure).toBeCloseTo(0.25);
   });
 });
 
@@ -163,7 +209,8 @@ describe("pending check validation", () => {
     const pending = { plan: plan(), status: "awaiting-confirmation" };
     expect(validPendingDiceCheck(pending)).toBe(true);
     expect(validPendingDiceCheck({ ...pending, status: "awaiting-narration" })).toBe(false);
-    expect(validPendingDiceCheck({ plan: { ...plan(), skill: "Not Normalized!" }, status: "awaiting-confirmation" })).toBe(false);
+    expect(validPendingDiceCheck({ plan: { ...plan(), components: [{ ...plan().components[0], skill: "Not Normalized!" }] }, status: "awaiting-confirmation" })).toBe(false);
+    expect(validPendingDiceCheck({ plan: { ...plan(), components: [] }, status: "awaiting-confirmation" })).toBe(false);
     expect(validPendingDiceCheck({ plan: { ...plan(), campaignId: "" }, status: "awaiting-confirmation" })).toBe(false);
   });
 });

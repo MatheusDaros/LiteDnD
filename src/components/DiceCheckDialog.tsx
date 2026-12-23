@@ -3,7 +3,7 @@
 import { Dices, EyeOff, Loader2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
-  ABILITY_LABELS, DICE_OUTCOME_TIERS, abilityScoreModifier, calculateDiceOdds, findSkill, playerMechanics, totalCheckModifier,
+  ABILITY_LABELS, DICE_OUTCOME_TIERS, abilityScoreModifier, calculateDiceOdds, findSkill, formatRollForDisplay, playerMechanics, totalCheckModifier,
   type DiceOutcomeTier, type PendingDiceCheck,
 } from "@/lib/dice";
 import type { GameSession, UiConfig } from "@/lib/types";
@@ -27,19 +27,27 @@ const TIER_COLORS: Record<DiceOutcomeTier, string> = {
 function ModifierBreakdown({ session, pending }: { session: GameSession; pending: PendingDiceCheck }) {
   const mechanics = playerMechanics(session);
   const { plan } = pending;
-  const ability = abilityScoreModifier(mechanics, plan.ability);
-  const proficiency = findSkill(mechanics, plan.skill) ? mechanics.proficiencyBonus : 0;
-  const parts = [
-    { label: ABILITY_LABELS[plan.ability], value: ability },
-    ...(proficiency ? [{ label: plan.skill ?? "proficiency", value: proficiency }] : []),
-    ...(plan.situationalModifier ? [{ label: "circumstance", value: plan.situationalModifier }] : []),
-  ];
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-stone-300">
-      {parts.map((part) => (
-        <span key={part.label}>{part.label} <strong className={part.value >= 0 ? "text-emerald-300/90" : "text-red-300/90"}>{part.value >= 0 ? "+" : ""}{part.value}</strong></span>
-      ))}
-      <span className="text-stone-500">= total {totalCheckModifier(mechanics, plan) >= 0 ? "+" : ""}{totalCheckModifier(mechanics, plan)} vs DC {plan.difficultyClass}</span>
+    <div className="space-y-1.5">
+      {plan.components.map((component, index) => {
+        const ability = abilityScoreModifier(mechanics, component.ability);
+        const proficiency = findSkill(mechanics, component.skill) ? mechanics.proficiencyBonus : 0;
+        const parts = [
+          { label: ABILITY_LABELS[component.ability], value: ability },
+          ...(proficiency ? [{ label: component.skill ?? "proficiency", value: proficiency }] : []),
+          ...(component.situationalModifier ? [{ label: "circumstance", value: component.situationalModifier }] : []),
+        ];
+        return (
+          <div key={index} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-stone-300">
+            {plan.components.length > 1 ? <span className="w-full text-xs font-medium uppercase tracking-wide text-stone-500">{component.label}{component.advantage !== "normal" ? ` · ${component.advantage}` : ""}</span> : null}
+            {parts.map((part) => (
+              <span key={part.label}>{part.label} <strong className={part.value >= 0 ? "text-emerald-300/90" : "text-red-300/90"}>{part.value >= 0 ? "+" : ""}{part.value}</strong></span>
+            ))}
+            <span className="text-stone-500">= total {totalCheckModifier(mechanics, component) >= 0 ? "+" : ""}{totalCheckModifier(mechanics, component)} vs DC {component.difficultyClass}</span>
+          </div>
+        );
+      })}
+      {plan.components.length === 1 && plan.components[0].advantage !== "normal" ? <p className="text-xs text-amber-200/90">Rolled with {plan.components[0].advantage}.</p> : null}
     </div>
   );
 }
@@ -109,7 +117,7 @@ export function DiceCheckDialog({ session, streaming, ui, busy, compact = false,
   if (pending.status === "awaiting-narration" && streaming) return null;
   const mechanics = playerMechanics(session);
   const odds = calculateDiceOdds(plan, mechanics);
-  const visibleTiers = DICE_OUTCOME_TIERS.filter((tier) => tier !== "mixed" || plan.mixedPossible);
+  const visibleTiers = DICE_OUTCOME_TIERS.filter((tier) => tier !== "mixed" || plan.components.length > 1);
   const awaitingConfirmation = pending.status === "awaiting-confirmation";
   const rolling = pending.status === "awaiting-narration" && !streaming;
   const interrupted = pending.status === "awaiting-narration" && !busy && !streaming;
@@ -141,7 +149,6 @@ export function DiceCheckDialog({ session, streaming, ui, busy, compact = false,
           </p> : null}
 
           <ModifierBreakdown session={session} pending={pending} />
-          {plan.advantage !== "normal" ? <p className="text-xs text-amber-200/90">Rolled with {plan.advantage}.</p> : null}
 
           {/* one card per outcome: the probability and the consequence belong together —
               the player weighs "what happens" and "how likely" as one decision */}
@@ -184,14 +191,14 @@ export function DiceCheckDialog({ session, streaming, ui, busy, compact = false,
             <Dices size={40} aria-hidden="true" className="mx-auto animate-spin text-amber-300" style={{ animationDuration: "1.1s" }} />
             <p className="font-serif text-xl">{secret ? "Fate is being decided…" : "The dice are cast…"}</p>
             {!secret && pending.roll ? <p className="text-sm text-stone-400">
-              {pending.roll.naturalRolls.join(" / ")} → {pending.roll.total} vs DC {plan.difficultyClass}
+              {formatRollForDisplay(plan, pending.roll)}
             </p> : null}
           </> : null}
           {interrupted ? <>
             <p className="font-serif text-xl">The narration was interrupted.</p>
             <p className="text-sm leading-relaxed text-stone-400">The dice result is already committed and cannot change. Continue the story with the same result.</p>
             {!secret && pending.roll ? <p className="text-sm text-stone-300">
-              {pending.roll.naturalRolls.join(" / ")} → {pending.roll.total} vs DC {plan.difficultyClass} — {TIER_LABELS[pending.roll.outcome]}
+              {formatRollForDisplay(plan, pending.roll)} — {TIER_LABELS[pending.roll.outcome]}
             </p> : null}
             <div className="flex justify-center gap-3 pt-2">
               <button type="button" className="button button-primary" disabled={busy} onClick={onConfirm}>

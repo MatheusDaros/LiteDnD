@@ -13,7 +13,7 @@ import type { GenerationCostReporter } from "@/lib/generationCosts";
 import { flushQueuedGenerationCosts, queuedGenerationCostSessionIds, sessionGenerationCostReporter } from "@/lib/generationCostQueue";
 import { ownedImageIds } from "@/lib/sessionImages";
 import { askGmChat, assessCharacterWorldFit, bakePlayerAction, deriveCharacterSheet, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, generateWorldBrief, reviseWorldBrief, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
-import type { CharacterSheetProposal, GameDifficulty } from "@/lib/dice";
+import { formatRollForDisplay, type CharacterSheetProposal, type GameDifficulty } from "@/lib/dice";
 import { DiceCheckDialog } from "./DiceCheckDialog";
 import { ownedAudioIds } from "@/lib/sessionAudio";
 import { updateDriveSyncState } from "@/lib/driveSyncState";
@@ -250,9 +250,9 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
       ? <span className="text-stone-400">A hidden evaluation was made — <span className="text-stone-300">{message.diceCheck.actionSummary}</span></span>
       : <span className="flex flex-wrap items-center gap-x-2 text-stone-300">
           <span className="font-medium">{message.diceCheck.actionSummary}</span>
-          <span className="tabular-nums text-stone-400">
-            {message.diceCheck.naturalRolls?.join(" / ")} → {message.diceCheck.total} vs DC {message.diceCheck.difficultyClass}
-          </span>
+          {message.diceCheck.plan && message.diceCheck.roll && <span className="tabular-nums text-stone-400">
+            {formatRollForDisplay(message.diceCheck.plan, message.diceCheck.roll)}
+          </span>}
           <span className={`font-semibold capitalize ${message.diceCheck.outcome === "criticalSuccess" ? "text-emerald-300" : message.diceCheck.outcome === "success" ? "text-emerald-400/90" : message.diceCheck.outcome === "mixed" ? "text-amber-300" : "text-red-300"}`}>
             {message.diceCheck.outcome?.replace(/([A-Z])/g, " $1").trim()}
           </span>
@@ -1590,7 +1590,7 @@ export default function GameView() {
                     {message.diceCheck && <div className="mt-1.5 flex items-center gap-2 text-xs text-stone-400"><Dices size={12} aria-hidden="true" className="text-amber-300/80" />
                       {message.diceCheck.visibility === "secret"
                         ? <span>A hidden evaluation was made</span>
-                        : <span>{message.diceCheck.actionSummary} — {message.diceCheck.naturalRolls?.join(" / ")} → {message.diceCheck.total} vs DC {message.diceCheck.difficultyClass}: <span className="capitalize">{message.diceCheck.outcome?.replace(/([A-Z])/g, " $1").trim()}</span></span>}
+                        : <span>{message.diceCheck.actionSummary}{message.diceCheck.plan && message.diceCheck.roll ? ` — ${formatRollForDisplay(message.diceCheck.plan, message.diceCheck.roll)}` : ""}: <span className="capitalize">{message.diceCheck.outcome?.replace(/([A-Z])/g, " $1").trim()}</span></span>}
                     </div>}
                     <TurnDetails session={session} message={message} showRaw={gmMode} />
                   </div>

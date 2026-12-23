@@ -772,8 +772,8 @@ function dicePlanFixture(partial: Partial<DiceCheckPlan> = {}): DiceCheckPlan {
   return {
     id: "check-1", campaignId: "campaign-test", turnNumber: 1, playerInput: "I pick the lock", actionSummary: "pick the lock",
     canonicalIntent: "pick the lock with picks",
-    checkType: "skill", ability: "dex", skill: undefined, difficultyClass: 13, situationalModifier: 0,
-    advantage: "normal", visibility: "public", mixedPossible: false, reason: "risky",
+    checkType: "skill", components: [{ label: "pick the lock", ability: "dex", skill: undefined, difficultyClass: 13, situationalModifier: 0, advantage: "normal" }],
+    visibility: "public", reason: "risky",
     outcomes: { criticalSuccess: briefs, success: briefs, mixed: briefs, failure: briefs, criticalFailure: briefs },
     createdAt: new Date().toISOString(), ...partial,
   };
@@ -823,7 +823,7 @@ describe("dice pipeline", () => {
     expect(first).toBeTruthy();
     expect(read().pendingDiceCheck?.status).toBe("awaiting-narration");
     const second = commitDiceRoll(read(), update);
-    expect(second?.roll.keptRoll).toBe(first?.roll.keptRoll);
+    expect(second?.roll.componentRolls[0].keptRoll).toBe(first?.roll.componentRolls[0].keptRoll);
     expect(second?.roll.committedAt).toBe(first?.roll.committedAt);
   });
 
@@ -833,7 +833,7 @@ describe("dice pipeline", () => {
     cancelDiceCheck(update);
     expect(read().pendingDiceCheck).toBeUndefined();
 
-    update((session) => ({ ...session, pendingDiceCheck: { plan: dicePlanFixture(), status: "awaiting-narration", roll: { naturalRolls: [10], keptRoll: 10, total: 12, outcome: "failure", seed: 1, committedAt: "" } } }));
+    update((session) => ({ ...session, pendingDiceCheck: { plan: dicePlanFixture(), status: "awaiting-narration", roll: { componentRolls: [{ naturalRolls: [10], keptRoll: 10, total: 12, success: false, critical: false, fumbled: false }], outcome: "failure", seed: 1, committedAt: "" } } }));
     cancelDiceCheck(update);
     expect(read().pendingDiceCheck).toBeDefined();
   });
@@ -841,26 +841,25 @@ describe("dice pipeline", () => {
   it("runTurn clears the pending check atomically and records a public transcript", async () => {
     const { read, update } = fixture();
     const plan = dicePlanFixture();
-    update((session) => ({ ...session, turnCount: 0, pendingDiceCheck: { plan, status: "awaiting-narration", roll: { naturalRolls: [15], keptRoll: 15, total: 17, outcome: "success", seed: 1, committedAt: "" } } }));
+    update((session) => ({ ...session, turnCount: 0, pendingDiceCheck: { plan, status: "awaiting-narration", roll: { componentRolls: [{ naturalRolls: [15], keptRoll: 15, total: 17, success: true, critical: false, fumbled: false }], outcome: "success", seed: 1, committedAt: "" } } }));
     const roll = read().pendingDiceCheck?.roll;
     if (!roll) throw new Error("roll missing");
     await runTurn({ ...settings, session: read(), read, update, input: plan.playerInput, opening: false, dice: { plan, roll }, onProse: vi.fn(), onFactsError: vi.fn() });
     expect(read().pendingDiceCheck).toBeUndefined();
     const gm = read().activeMessages.findLast((message) => message.role === "gm");
-    expect(gm?.diceCheck).toMatchObject({ actionSummary: "pick the lock", visibility: "public", total: 17, outcome: "success" });
+    expect(gm?.diceCheck).toMatchObject({ actionSummary: "pick the lock", visibility: "public", outcome: "success" });
     expect(io.streamNarration.mock.lastCall?.[0].prompt).toContain("Committed Dice Result");
   });
 
   it("secret checks hide the numbers in the transcript", async () => {
     const { read, update } = fixture();
     const plan = dicePlanFixture({ visibility: "secret" });
-    const roll = { naturalRolls: [4], keptRoll: 4, total: 6, outcome: "failure" as const, seed: 1, committedAt: "" };
+    const roll = { componentRolls: [{ naturalRolls: [4], keptRoll: 4, total: 6, success: false, critical: false, fumbled: false }], outcome: "failure" as const, seed: 1, committedAt: "" };
     await runTurn({ ...settings, session: read(), read, update, input: plan.playerInput, opening: false, dice: { plan, roll }, onProse: vi.fn(), onFactsError: vi.fn() });
     const gm = read().activeMessages.findLast((message) => message.role === "gm");
     // spoiler-facing fields stay absent, but the committed payload is stored regardless of
     // visibility so regeneration can reproduce the exact mechanical frame
     expect(gm?.diceCheck).toMatchObject({ actionSummary: "pick the lock", visibility: "secret" });
-    expect(gm?.diceCheck?.total).toBeUndefined();
     expect(gm?.diceCheck?.outcome).toBeUndefined();
     expect(gm?.diceCheck?.plan).toBeDefined();
     expect(gm?.diceCheck?.roll).toBeDefined();

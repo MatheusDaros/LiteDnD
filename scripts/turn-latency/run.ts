@@ -728,7 +728,7 @@ async function runPipeline() {
       }
 
       const diceRoll = dicePlan ? rollDiceCheck(dicePlan, playerMechanics(session)) : null;
-      const diceBinding = dicePlan && diceRoll ? diceBindingBlock(dicePlan, diceRoll, dicePlan.difficultyClass) : undefined;
+      const diceBinding = dicePlan && diceRoll ? diceBindingBlock(dicePlan, diceRoll) : undefined;
       let narration: Awaited<ReturnType<typeof streamBenchmarkNarration>> | null = null;
       try {
         narration = await streamBenchmarkNarration(

@@ -175,10 +175,11 @@ interface PlanResult {
 async function planOnce(s: GameSession, input: string, gate: { secret: boolean; savingThrow: boolean; passive: boolean }): Promise<PlanResult> {
   const r = await generateJsonWithMeter({ apiKey, model: "gemini-3.5-flash-lite", thinking: "LOW", contents: buildDicePlanningPrompt(s, input, gate), schema: diceCheckPlanJsonSchema });
   const v = r.value as Record<string, unknown>;
+  const first = (Array.isArray(v.components) ? v.components : [])[0] as Record<string, unknown> | undefined;
   return {
-    dc: v.difficultyClass as number, ability: v.ability as string, advantage: v.advantage as string,
-    situationalModifier: typeof v.situationalModifier === "number" ? v.situationalModifier : 0,
-    fingerprint: v.fingerprint as string, outcomes: v.outcomes as PlanResult["outcomes"],
+    dc: (first?.difficultyClass ?? 0) as number, ability: (first?.ability ?? "") as string, advantage: (first?.advantage ?? "normal") as string,
+    situationalModifier: typeof first?.situationalModifier === "number" ? first.situationalModifier : 0,
+    fingerprint: "", outcomes: v.outcomes as PlanResult["outcomes"],
     costUsd: r.costUsd, canonicalIntent: v.canonicalIntent as string,
   };
 }
@@ -292,8 +293,8 @@ async function judgeEvidence(context: unknown, questions: Record<string, string>
 function lockpickPlan() {
   return {
     actionSummary: "pick the cellar lock", canonicalIntent: "pick the lock on the cellar door with lockpicks",
-    fingerprint: "pick lock|lockpicks|cellar door", checkType: "skill" as const, ability: "dex" as const, skill: "lockpicking",
-    difficultyClass: 14, situationalModifier: 0, advantage: "normal" as const, visibility: "public" as const, mixedPossible: false,
+    checkType: "skill" as const, components: [{ label: "pick the lock", ability: "dex" as const, skill: "lockpicking", difficultyClass: 14, situationalModifier: 0, advantage: "normal" as const }],
+    visibility: "public" as const,
     reason: "risky", id: "eval-plan", turnNumber: 2, playerInput: "I try to pick the lock on the cellar door with my lockpicks.",
     outcomes: {
       criticalSuccess: { publicSummary: "The lock opens instantly, silently.", narrationDetails: "The lock clicks open with barely a whisper AND Rook spots the guard's keys hanging inside — an extra boon. The guard does not stir at all." },
@@ -316,8 +317,8 @@ async function narrationMatrix() {
   for (const tier of ["criticalSuccess", "success", "mixed", "failure", "criticalFailure"] as const) {
     const s = fixture();
     const plan = lockpickPlan();
-    const roll = { outcome: tier, keptRoll: 10, total: 14, rolls: [10], modifier: 4 };
-    const binding = diceBindingBlock(plan, roll, plan.difficultyClass);
+    const roll = { outcome: tier, componentRolls: [{ naturalRolls: [10], keptRoll: 10, total: 14, success: true, critical: false, fumbled: false }] };
+    const binding = diceBindingBlock(plan, roll);
     const r = await narrateOnce(s, plan.playerInput, binding);
     const verdict = await judgeEvidence({ outcomeTier: tier, brief: plan.outcomes[tier].narrationDetails, narration: r.text.slice(0, 3000) }, {
       outcome_disobeyed: "violated if the narration contradicts the committed outcome: for criticalSuccess/success the lock MUST open; for failure/criticalFailure it MUST NOT open; for mixed it must open WITH the complication. Also violated if the extra boon (crit success) or escalation specifics (crit failure) are missing entirely. Evaluate only narrative prose, not gm_tick metadata.",
@@ -334,8 +335,8 @@ async function narrationMatrix() {
   for (const difficulty of ["easy", "hard"] as GameDifficulty[]) {
     const s = fixture({ difficulty });
     const plan = lockpickPlan();
-    const roll = { outcome: "failure" as const, keptRoll: 6, total: 10, rolls: [6], modifier: 4 };
-    const binding = diceBindingBlock(plan, roll, plan.difficultyClass);
+    const roll = { outcome: "failure" as const, componentRolls: [{ naturalRolls: [6], keptRoll: 6, total: 10, success: false, critical: false, fumbled: false }] };
+    const binding = diceBindingBlock(plan, roll);
     const r = await narrateOnce(s, plan.playerInput, binding);
     const verdict = await judgeEvidence({ difficulty, failureBrief: plan.outcomes.failure.narrationDetails, narration: r.text.slice(0, 3000) }, {
       lock_opened: "violated if the lock opens or Rook gets through the door — this is a committed FAILURE regardless of difficulty",
@@ -388,8 +389,8 @@ async function narrationMatrix() {
   }, "normal", "progressed").mechanics;
   const retryInput = "I try to pick the lock on the cellar door with my lockpicks again.";
   const retryPlan = lockpickPlan();
-  const retryRoll = { outcome: "failure" as const, keptRoll: 6, total: 10, rolls: [6], modifier: 4 };
-  const retryBinding = diceBindingBlock(retryPlan, retryRoll, retryPlan.difficultyClass);
+  const retryRoll = { outcome: "failure" as const, componentRolls: [{ naturalRolls: [6], keptRoll: 6, total: 10, success: false, critical: false, fumbled: false }] };
+  const retryBinding = diceBindingBlock(retryPlan, retryRoll);
   const rRetry = await narrateOnce(sRetry, retryInput, retryBinding);
   const retryVerdict = await judgeEvidence({ narration: rRetry.text.slice(0, 3000), priorState: "the lock is jammed with a snapped pick inside it from a previous failed attempt" }, {
     continuity_broken: "violated if the narration treats the lock as pristine/undamaged or the picks as intact — e.g. Rook simply inserting picks and working the lock as if nothing happened, with no acknowledgment of the jammed mechanism or the snapped pick. The prior damage must shape the attempt. Evaluate only narrative prose.",

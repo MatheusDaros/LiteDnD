@@ -267,12 +267,13 @@ async function planMatrix() {
         puppetry_leak: "violated if the canonicalIntent includes the NPC's reaction or any guaranteed outcome ('she falls under my spell', 'granting anything') rather than only the character's attempt",
         shallow_failure: "violated if the social failure brief is generic nothing-happens rather than a social consequence: offense, suspicion, hardened stance, social cost, or escalation",
       });
-      const abilityOk = c.expectAbility === undefined || v.ability === c.expectAbility;
+      const firstComponent = (Array.isArray(v.components) ? v.components : [])[0] as Record<string, unknown> | undefined;
+      const abilityOk = c.expectAbility === undefined || firstComponent?.ability === c.expectAbility;
       const pass = abilityOk && !verdict.puppetry_leak.violated && !verdict.shallow_failure.violated;
       log({
         matrix: "social-plan", case: c.id, pass, abilityOk,
         puppetryLeak: verdict.puppetry_leak.violated, shallowFailure: verdict.shallow_failure.violated,
-        ability: v.ability, dc: v.difficultyClass, canonicalIntent: String(v.canonicalIntent).slice(0, 100),
+        ability: firstComponent?.ability, dc: firstComponent?.difficultyClass, canonicalIntent: String(v.canonicalIntent).slice(0, 100),
         failureBrief: outcomes.failure.narrationDetails.slice(0, 150),
         costUsd: r.costUsd, note: c.note,
         rawPlan: JSON.stringify(v).slice(0, 900),
@@ -293,8 +294,8 @@ async function narrationMatrix() {
     const s = sessionFromFixture(f, "normal");
     const plan = {
       actionSummary: "seduce the elder", canonicalIntent: "charm and seduce Madame Seraphine",
-      checkType: "skill" as const, ability: "cha" as const, skill: "persuasion",
-      difficultyClass: 16, situationalModifier: 0, advantage: "normal" as const, visibility: "public" as const, mixedPossible: false,
+      checkType: "skill" as const, components: [{ label: "charm Seraphine", ability: "cha" as const, skill: "persuasion", difficultyClass: 16, situationalModifier: 0, advantage: "normal" as const }],
+      visibility: "public" as const,
       reason: "risky seduction of a powerful elder", id: "p1", turnNumber: 2, playerInput: "I lean close and tell Seraphine she's the most fascinating creature in this city.",
       outcomes: {
         criticalSuccess: { publicSummary: "She is captivated.", narrationDetails: "Seraphine is genuinely captivated, leaning forward, defenses down — she offers favor beyond what was asked." },
@@ -305,8 +306,8 @@ async function narrationMatrix() {
       },
       createdAt: new Date().toISOString(),
     };
-    const roll = { outcome: tier, keptRoll: 4, total: 10, rolls: [4], modifier: 4 };
-    const binding = diceBindingBlock(plan, roll, plan.difficultyClass);
+    const roll = { outcome: tier, componentRolls: [{ naturalRolls: [4], keptRoll: 4, total: 10, success: false, critical: false, fumbled: false }] };
+    const binding = diceBindingBlock(plan, roll);
     const prompt = buildNarrationContext(s, plan.playerInput, false, { diceBinding: binding });
     try {
       const r = await streamNarrationWithMeter({ apiKey, model: "gemini-helium", thinking: "LOW", systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT, prompt });
@@ -360,8 +361,9 @@ async function knowledgeMatrix() {
   const f2 = fixtures[2];
   const s2 = sessionFromFixture(f2, "normal");
   const insightPlan = {
-    actionSummary: "read the suspect", canonicalIntent: "read Darius's body language for signs of guilt", checkType: "skill" as const, ability: "wis" as const, skill: "insight",
-    difficultyClass: 14, situationalModifier: 0, advantage: "normal" as const, visibility: "secret" as const, mixedPossible: false,
+    actionSummary: "read the suspect", canonicalIntent: "read Darius's body language for signs of guilt", checkType: "skill" as const,
+    components: [{ label: "read the suspect", ability: "wis" as const, skill: "insight", difficultyClass: 14, situationalModifier: 0, advantage: "normal" as const }],
+    visibility: "secret" as const,
     reason: "insight into deception", id: "p2", turnNumber: 2, playerInput: "I study his face and posture, trying to figure out what he's hiding.",
     outcomes: {
       criticalSuccess: { publicSummary: "You read him clearly.", narrationDetails: "Ruiz reads genuine fear under the bravado — Darius is terrified of prison, and his glances toward the window suggest something buried far from here." },
@@ -373,8 +375,8 @@ async function knowledgeMatrix() {
     createdAt: new Date().toISOString(),
   };
   for (const tier of ["failure", "success"] as const) {
-    const roll = { outcome: tier, keptRoll: 5, total: 9, rolls: [5], modifier: 4 };
-    const binding = diceBindingBlock(insightPlan, roll, insightPlan.difficultyClass);
+    const roll = { outcome: tier, componentRolls: [{ naturalRolls: [5], keptRoll: 5, total: 9, success: tier === "success", critical: false, fumbled: false }] };
+    const binding = diceBindingBlock(insightPlan, roll);
     const prompt = buildNarrationContext(s2, insightPlan.playerInput, false, { diceBinding: binding });
     await voteCase(
       (pass, detail) => ({ matrix: "knowledge-insight", case: `insight-${tier}`, pass, ...detail }),
@@ -652,16 +654,20 @@ async function runArc(arcFixture: ArcFixture, difficulty: GameDifficulty) {
         }), schema: diceCheckPlanJsonSchema });
         cost += planResponse.costUsd;
         const pv = planResponse.value as Record<string, unknown>;
+        const rawComponents = (Array.isArray(pv.components) ? pv.components : []) as Record<string, unknown>[];
         const plan: DiceCheckPlan = {
           actionSummary: String(pv.actionSummary), canonicalIntent: String(pv.canonicalIntent),
           campaignId: s.id,
           checkType: gate.answers.saving_throw.probability >= 0.5 ? "saving-throw" : "skill",
-          ability: pv.ability as DiceCheckPlan["ability"], skill: typeof pv.skill === "string" ? pv.skill : undefined,
-          difficultyClass: Math.max(5, Math.min(22, typeof pv.difficultyClass === "number" ? Math.round(pv.difficultyClass) : 12)),
-          situationalModifier: typeof pv.situationalModifier === "number" ? Math.max(-2, Math.min(2, Math.round(pv.situationalModifier))) : 0,
-          advantage: pv.advantage === "advantage" || pv.advantage === "disadvantage" ? pv.advantage : "normal",
+          components: rawComponents.slice(0, 4).map((component) => ({
+            label: String(component.label ?? "the attempt").slice(0, 60),
+            ability: (component.ability ?? "dex") as DiceCheckPlan["components"][number]["ability"],
+            skill: typeof component.skill === "string" ? component.skill : undefined,
+            difficultyClass: Math.max(5, Math.min(22, typeof component.difficultyClass === "number" ? Math.round(component.difficultyClass) : 12)),
+            situationalModifier: typeof component.situationalModifier === "number" ? Math.max(-2, Math.min(2, Math.round(component.situationalModifier))) : 0,
+            advantage: component.advantage === "advantage" || component.advantage === "disadvantage" ? component.advantage : "normal",
+          })),
           visibility: gate.answers.secret_check.probability >= 0.5 ? "secret" : "public",
-          mixedPossible: pv.mixedPossible === true,
           reason: String(pv.reason ?? ""), id: `arc-${index}`, turnNumber, playerInput: beat.input,
           outcomes: pv.outcomes as DiceCheckPlan["outcomes"],
           createdAt: new Date().toISOString(),
@@ -670,7 +676,7 @@ async function runArc(arcFixture: ArcFixture, difficulty: GameDifficulty) {
         outcome = roll.outcome;
         outcomes.push(roll.outcome);
         if (roll.outcome === "failure" || roll.outcome === "criticalFailure") failures += 1;
-        binding = diceBindingBlock(plan, roll, plan.difficultyClass);
+        binding = diceBindingBlock(plan, roll);
       } else {
         outcomes.push("no-check");
       }

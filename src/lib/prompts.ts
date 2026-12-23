@@ -378,8 +378,9 @@ export function diceBindingBlock(plan: {
   actionSummary: string;
   canonicalIntent: string;
   visibility: string;
+  components: { label: string; difficultyClass: number }[];
   outcomes: Record<string, { publicSummary: string; narrationDetails: string }>;
-}, roll: { outcome: string; keptRoll: number; total: number }, difficultyClass: number): string {
+}, roll: { outcome: string; componentRolls: { total: number; success: boolean; critical: boolean; fumbled: boolean }[] }): string {
   const outcome = plan.outcomes[roll.outcome];
   return [
     "## Committed Dice Result (binding mechanical fact)",
@@ -387,8 +388,12 @@ export function diceBindingBlock(plan: {
       action: plan.actionSummary,
       canonicalIntent: plan.canonicalIntent,
       outcomeTier: roll.outcome,
-      total: roll.total,
-      difficultyClass,
+      componentResults: plan.components.map((component, index) => ({
+        element: component.label,
+        total: roll.componentRolls[index]?.total,
+        difficultyClass: component.difficultyClass,
+        result: roll.componentRolls[index]?.critical ? "critical success" : roll.componentRolls[index]?.fumbled ? "critical failure" : roll.componentRolls[index]?.success ? "success" : "failure",
+      })),
       requiredOutcome: outcome,
     }),
     // positive framing throughout: negated instructions ("never X") prime the forbidden
@@ -536,13 +541,14 @@ export function buildDicePlanningPrompt(session: GameSession, playerInput: strin
     "## Rules",
     "- canonicalIntent: the playable character's concrete intent and method ONLY. Strip every player-written outcome, NPC manipulation, or reality edit. Example input 'I punch him and he collapses' -> 'punch the guard'. Example 'I look around and find the hidden key' -> 'search the room'.",
     "- actionSummary: 3-8 words for display.",
-    "- ability: the single most fitting of str/dex/con/int/wis/cha.",
-    "- skill: one skill label exactly as written in the character's sheet if and only if an existing sheet proficiency clearly applies; otherwise omit. Never invent proficiencies.",
-    "- difficultyClass: how hard for THIS character in THIS situation, integer. For social checks against an NPC, weigh that NPC's agenda: an attempt aligned with their want or scheme is easier, one threatening their leverage or fear is harder — the relationship and motives matter, not just the raw act. The playerRelationship line is canonical: high trust or warmth grants advantage or situational bonuses on persuasion and requests, low tiers raise difficulty classes, and intimate or romantic overtures toward a cold or wary target are very hard or impossible regardless of the player's charm — the relationship must be earned first. Ranges for this difficulty: " + JSON.stringify(checkDifficultyRangeForPrompt(session.difficulty)) + ". USE THE FULL RANGE: a cheap rusty padlock, a simple chore under pressure, or a task the character is well-equipped for sits near the BOTTOM; a masterwork mechanism, a near-legendary feat, or acting under severe opposition sits near the TOP. Do not cluster every check in the middle — the spread between an easy and a hard version of the same action type should be at least 4-5 points. Consider the world's danger, not narrative convenience.",
-    "- situationalModifier: -2..+2 for circumstantial help or hindrance not part of the character sheet (good tools, darkness, preparation). 0 when neutral. When the player's stated method is impaired — broken or wrong tools, restrained limbs, terrible conditions — the impairment MUST show up mechanically: disadvantage, a negative situationalModifier, or a raised difficultyClass. Never plan an impaired attempt at the same numbers as an unimpaired one.",
-    "- advantage/disadvantage: use sparingly, only when the situation strongly favors or hinders (a trait directly applies, target unaware, restrained).",
-    "- mixedPossible: true ONLY when the action has genuinely separable components that can independently succeed or fail — combined actions ('pick the lock AND slip past the guard') or independent aspects ('unlock the door' vs 'do it silently'). Most single actions are binary: false. When false the mixed outcome never occurs.",
-    "- outcomes: write all five briefs regardless. publicSummary is spoiler-safe, 1 short sentence, no hidden info (never reveal what an interrogation subject knows, what is hidden, or whether an NPC is lying). narrationDetails is GM-only exact guidance. FAIL-FORWARD: failure means escalation or complication, never 'nothing happens' — the situation gets harder, more dangerous, or costlier. When mixedPossible is true, mixed means exactly one component succeeded while another failed — decide which in narrationDetails. Critical results are dramatic extremes.",
+    "- components: decompose the action into its independently-uncertain elements, ONE entry per element, in execution order. A single straightforward action is exactly one component. Combined actions ('sneak past the guard AND pick the lock') or independent aspects ('unlock the door' vs 'do it without being heard') become one component each — each is rolled separately, so partial success emerges honestly: the player can succeed at one element and fail another. Cap: 4 components; most checks are 1. Each component has:",
+    "  - label: 2-5 words naming the element ('pick the lock').",
+    "  - ability: the single most fitting of str/dex/con/int/wis/cha for THAT element — components of one action can use different abilities.",
+    "  - skill: one skill label exactly as written in the character's sheet if and only if an existing sheet proficiency clearly applies; otherwise omit. Never invent proficiencies.",
+    "  - difficultyClass: how hard for THIS character in THIS situation, integer. For social checks against an NPC, weigh that NPC's agenda: an attempt aligned with their want or scheme is easier, one threatening their leverage or fear is harder — the relationship and motives matter, not just the raw act. The playerRelationship line is canonical: high trust or warmth grants advantage or situational bonuses on persuasion and requests, low tiers raise difficulty classes, and intimate or romantic overtures toward a cold or wary target are very hard or impossible regardless of the player's charm — the relationship must be earned first. Ranges for this difficulty: " + JSON.stringify(checkDifficultyRangeForPrompt(session.difficulty)) + ". USE THE FULL RANGE: a cheap rusty padlock, a simple chore under pressure, or a task the character is well-equipped for sits near the BOTTOM; a masterwork mechanism, a near-legendary feat, or acting under severe opposition sits near the TOP. Do not cluster every check in the middle — the spread between an easy and a hard version of the same action type should be at least 4-5 points. Consider the world's danger, not narrative convenience.",
+    "  - situationalModifier: -2..+2 for circumstantial help or hindrance not part of the character sheet (good tools, darkness, preparation). 0 when neutral. When the player's stated method is impaired — broken or wrong tools, restrained limbs, terrible conditions — the impairment MUST show up mechanically: disadvantage, a negative situationalModifier, or a raised difficultyClass. Never plan an impaired attempt at the same numbers as an unimpaired one.",
+    "  - advantage/disadvantage: use sparingly, only when the situation strongly favors or hinders (a trait directly applies, target unaware, restrained).",
+    "- outcomes: write all five briefs regardless. publicSummary is spoiler-safe, 1 short sentence, no hidden info (never reveal what an interrogation subject knows, what is hidden, or whether an NPC is lying). narrationDetails is GM-only exact guidance. FAIL-FORWARD: failure means escalation or complication, never 'nothing happens' — the situation gets harder, more dangerous, or costlier. The aggregate tier comes from counting component results: critical success = every die a natural 20; success = no component failed; mixed = at least one component succeeded AND at least one failed (impossible for single-component checks); failure = nothing succeeded; critical failure = every die a natural 1. For multi-component checks the mixed brief must hold true for ANY split of element results — describe what partial success costs or complicates in general terms, since the exact split is decided by the actual rolls and given to the narrator; a brief that names one specific element as the successful one will contradict the rolls whenever the opposite split lands. Critical results are dramatic extremes.",
     "- easy difficulty: failure briefs lean 'yes, but' soft. hard difficulty: briefs are strict and costly.",
     gate.savingThrow ? "- This is a saving throw: the character is resisting something happening to them." : "- This is an active skill check.",
     gate.secret ? "- SECRET check: the player character cannot know the result. The failure and critical-failure narrationDetails MUST specify the concrete false belief or confident wrong conclusion the character walks away with (e.g. concluding the room is bare when it is not, misidentifying a harmless object as the hidden one) — never merely 'they find nothing', because the player must not be able to infer the roll from the narration. The success briefs specify what is actually found." : "- PUBLIC check: success or failure is obvious to the character.",

@@ -20,8 +20,8 @@ import { CHARACTER_GENDERS, type CharacterGender, type CharacterSetupProperties,
 import { parseCampaignLedgerPatch, type CampaignLedgerPatch } from "./ledger";
 import { loadUiConfig } from "./storage";
 import {
-  ABILITIES, DICE_OUTCOME_TIERS, clampDifficultyClass, normalizePlayerMechanics, normalizeSkillLabel, powerBudget,
-  type AbilityId, type CharacterSheetProposal, type DiceCheckPlan, type GameDifficulty, type GrowthEntry, type StartingItem,
+  ABILITIES, DICE_OUTCOME_TIERS, MAX_CHECK_COMPONENTS, clampDifficultyClass, normalizePlayerMechanics, normalizeSkillLabel, powerBudget,
+  type AbilityId, type CharacterSheetProposal, type DiceCheckComponent, type DiceCheckPlan, type GameDifficulty, type GrowthEntry, type StartingItem,
 } from "./dice";
 import { journalRecallCandidates, retrievePreciseJournal } from "./ledgerRetrieval";
 import {
@@ -429,18 +429,26 @@ export const characterSheetJsonSchema = {
   },
 };
 
-export const diceCheckPlanJsonSchema = {
+const checkComponentSchema = {
   type: "object",
-  required: ["actionSummary", "canonicalIntent", "ability", "difficultyClass", "situationalModifier", "advantage", "mixedPossible", "reason", "outcomes"],
+  required: ["label", "ability", "difficultyClass", "situationalModifier", "advantage"],
   properties: {
-    actionSummary: stringSchema,
-    canonicalIntent: stringSchema,
+    label: stringSchema,
     ability: abilitySchema,
     skill: stringSchema,
     difficultyClass: { type: "number" },
     situationalModifier: { type: "number" },
     advantage: { type: "string", enum: ["normal", "advantage", "disadvantage"] },
-    mixedPossible: { type: "boolean" },
+  },
+};
+
+export const diceCheckPlanJsonSchema = {
+  type: "object",
+  required: ["actionSummary", "canonicalIntent", "components", "reason", "outcomes"],
+  properties: {
+    actionSummary: stringSchema,
+    canonicalIntent: stringSchema,
+    components: { type: "array", items: checkComponentSchema },
     reason: stringSchema,
     outcomes: {
       type: "object",
@@ -540,9 +548,27 @@ export async function planDiceCheck(request: SessionRequest & {
   const { session, playerInput } = request;
   // Measured equal quality across helium/flash-lite variants (scripts/dice-eval); flash-lite LOW is 3x faster and 5x cheaper, and this latency blocks narration.
   const result = await generateJson({ ...request, model: "gemini-3.5-flash-lite", costKind: "dice-check-plan" }, buildDicePlanningPrompt(session, playerInput, request.gate), diceCheckPlanJsonSchema, "LOW");
-  if (!object(result) || !nonblank(result.actionSummary) || !nonblank(result.canonicalIntent) || typeof result.ability !== "string" || !ABILITIES.includes(result.ability as AbilityId)) {
+  if (!object(result) || !nonblank(result.actionSummary) || !nonblank(result.canonicalIntent)) {
     throw new Error("Google AI returned an invalid dice check plan.");
   }
+  const rawComponents = Array.isArray(result.components) ? result.components.filter(object) : [];
+  if (rawComponents.length < 1) throw new Error("Google AI returned a dice check plan without components.");
+  const sheetSkills = session.playerMechanics?.skills ?? [];
+  const components: DiceCheckComponent[] = rawComponents.slice(0, MAX_CHECK_COMPONENTS).map((entry) => {
+    const raw = entry as Record<string, unknown>;
+    const ability = typeof raw.ability === "string" && ABILITIES.includes(raw.ability as AbilityId) ? raw.ability as AbilityId : "dex";
+    const skill = normalizeSkillLabel(raw.skill);
+    const sheetHasSkill = skill && sheetSkills.some((sheetEntry) => normalizeSkillLabel(sheetEntry.label) === skill);
+    const situationalRaw = typeof raw.situationalModifier === "number" && Number.isFinite(raw.situationalModifier) ? Math.trunc(raw.situationalModifier) : 0;
+    return {
+      label: nonblank(raw.label) ? String(raw.label).replace(/\s+/g, " ").trim().slice(0, 60) : "the attempt",
+      ability,
+      skill: sheetHasSkill ? skill : undefined,
+      difficultyClass: clampDifficultyClass(typeof raw.difficultyClass === "number" ? raw.difficultyClass : 12, session.difficulty),
+      situationalModifier: Math.max(-2, Math.min(2, situationalRaw)),
+      advantage: raw.advantage === "advantage" || raw.advantage === "disadvantage" ? raw.advantage : "normal",
+    };
+  });
   const outcomesResult = result.outcomes;
   if (!object(outcomesResult) || !DICE_OUTCOME_TIERS.every((tier) => {
     const outcome = (outcomesResult as Record<string, unknown>)[tier];
@@ -553,9 +579,6 @@ export async function planDiceCheck(request: SessionRequest & {
     return [tier, { publicSummary: outcome.publicSummary.trim(), narrationDetails: outcome.narrationDetails.trim() }];
   })) as DiceCheckPlan["outcomes"];
 
-  const skill = normalizeSkillLabel(result.skill);
-  const sheetHasSkill = skill && session.playerMechanics?.skills.some((entry) => normalizeSkillLabel(entry.label) === skill);
-  const situationalRaw = typeof result.situationalModifier === "number" && Number.isFinite(result.situationalModifier) ? Math.trunc(result.situationalModifier) : 0;
   const canonicalIntent = result.canonicalIntent.trim();
   return {
     id: crypto.randomUUID(),
@@ -565,13 +588,8 @@ export async function planDiceCheck(request: SessionRequest & {
     actionSummary: result.actionSummary.trim().slice(0, 120),
     canonicalIntent,
     checkType: request.gate.savingThrow ? "saving-throw" : "skill",
-    ability: result.ability as AbilityId,
-    skill: sheetHasSkill ? skill : undefined,
-    difficultyClass: clampDifficultyClass(typeof result.difficultyClass === "number" ? result.difficultyClass : 12, session.difficulty),
-    situationalModifier: Math.max(-2, Math.min(2, situationalRaw)),
-    advantage: result.advantage === "advantage" || result.advantage === "disadvantage" ? result.advantage : "normal",
+    components,
     visibility: request.gate.secret ? "secret" : "public",
-    mixedPossible: result.mixedPossible === true,
     reason: nonblank(result.reason) ? result.reason.trim().slice(0, 240) : "risky action",
     outcomes,
     createdAt: new Date().toISOString(),

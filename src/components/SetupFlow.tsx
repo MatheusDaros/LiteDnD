@@ -463,7 +463,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
 
   if (step === 4 || step === 5) {
     return (
-      <main className="mx-auto flex w-full max-w-5xl flex-1 items-start px-5 pb-24 pt-8 sm:px-8 lg:pt-12">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 items-start px-5 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-8 sm:px-8 lg:pt-12">
         <div className="w-full">
           <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>
           <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">{step === 4 ? "Difficulty" : "Character Sheet"}</h1>
@@ -504,7 +504,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
 
   if (isDetails) {
     return (
-      <main className="mx-auto flex w-full max-w-4xl flex-1 items-start px-5 pb-24 pt-8 sm:px-8 lg:pt-12">
+      <main className="mx-auto flex w-full max-w-4xl flex-1 items-start px-5 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-8 sm:px-8 lg:pt-12">
         <div className="w-full">
           <div className="max-w-3xl">
             <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>
@@ -537,7 +537,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-1 items-start px-5 pb-24 pt-8 sm:px-8 lg:pt-12">
+    <main className="mx-auto flex w-full max-w-7xl flex-1 items-start px-5 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-8 sm:px-8 lg:pt-12">
       <div className="w-full">
         <div className="max-w-3xl">
           <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>

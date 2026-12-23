@@ -16,8 +16,9 @@
 html {
   /* the viewport scroller is html, not body — chrome's pull-to-refresh gesture
      reads overscroll here, and inside the chromeless shell a refresh would kill
-     a streaming turn */
-  overscroll-behavior: none;
+     a streaming turn. y-only: horizontal overscroll must stay free or trackpad
+     and edge-swipe history navigation breaks */
+  overscroll-behavior-y: none;
 }
 
 body {

@@ -7,6 +7,10 @@ export const metadata: Metadata = {
   description: "A text-first AI world simulation and RPG.",
 };
 
+export const viewport = {
+  themeColor: "#141312",
+};
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">

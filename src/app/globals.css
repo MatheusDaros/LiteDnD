@@ -13,16 +13,39 @@
   --font-serif: Georgia, Cambria, "Times New Roman", serif;
 }
 
+html {
+  /* the viewport scroller is html, not body — chrome's pull-to-refresh gesture
+     reads overscroll here, and inside the chromeless shell a refresh would kill
+     a streaming turn. y-only: horizontal overscroll must stay free or trackpad
+     and edge-swipe history navigation breaks */
+  overscroll-behavior-y: none;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: system-ui, sans-serif;
+  /* no double-tap zoom delay on controls; safe-area padding so content never
+     slides under system bars in edge-to-edge mode */
+  touch-action: manipulation;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* interactive elements keep the fast-tap behavior even inside scrollable regions */
+button, a, textarea, input, select {
+  touch-action: manipulation;
+}
+
+.composer {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .game-shell {
   display: flex;
   min-height: 100dvh;
   flex-direction: column;
+  padding-top: env(safe-area-inset-top);
   background: radial-gradient(ellipse at 50% 0, #211c16 0, transparent 50rem);
 }
 

@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.litednd.app",
+      "sha256_cert_fingerprints": [
+        "64:1A:24:4D:46:19:E5:CC:EB:D5:0C:5F:D8:46:84:7B:0C:BD:14:A0:C4:2D:55:0E:35:A8:D3:8B:DA:51:E1:D2"
+      ]
+    }
+  }
+]

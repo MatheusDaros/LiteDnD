@@ -489,7 +489,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
                     onTweak={async (instruction) => { await deriveSheet(instruction); }} />}
                 </>}
           </div>
-          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8">
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8" style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}>
             <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
               <button className="button" type="button" disabled={busy || sheetDeriving} onClick={() => setStep(step === 5 ? 4 : 3)}><ArrowLeft size={16} /> Back</button>
               <button type="button" className="button button-primary ml-auto" disabled={busy || sheetDeriving || (step === 5 && !sheet)} onClick={() => void advance()}>
@@ -520,7 +520,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
               hasKey={hasKey} busy={busy}
               onIterate={iterateBrief} onRegenerate={() => void generateBrief()} onPaint={paintBriefEntity} />
           </div>
-          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8">
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8" style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}>
             <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3">
               <p className="mr-auto hidden text-xs leading-relaxed text-stone-500 sm:block sm:max-w-md">This brief becomes canonical lore the narrator reads. Painted portraits follow the cast into the campaign.</p>
               <div className="ml-auto flex items-center gap-3">
@@ -670,7 +670,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
             }} />
         </div>
 
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8" style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}>
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
             {isWorld && <p className="mr-auto hidden text-xs leading-relaxed text-stone-500 sm:block">Review the world draft or refine it with the assistant, then continue to the world details.</p>}
             {isCharacter && <button className="button" type="button" disabled={busy} onClick={() => setStep(2)}><ArrowLeft size={16} /> Back</button>}

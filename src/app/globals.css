@@ -13,14 +13,19 @@
   --font-serif: Georgia, Cambria, "Times New Roman", serif;
 }
 
+html {
+  /* the viewport scroller is html, not body — chrome's pull-to-refresh gesture
+     reads overscroll here, and inside the chromeless shell a refresh would kill
+     a streaming turn */
+  overscroll-behavior: none;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: system-ui, sans-serif;
-  /* android shell smoothness: no pull-to-refresh/reload gesture inside the game,
-     no double-tap zoom delay on buttons, safe-area padding so the composer and
-     headers never slide under system bars in edge-to-edge mode */
-  overscroll-behavior: none;
+  /* no double-tap zoom delay on controls; safe-area padding so content never
+     slides under system bars in edge-to-edge mode */
   touch-action: manipulation;
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
@@ -39,6 +44,7 @@ button, a, textarea, input, select {
   display: flex;
   min-height: 100dvh;
   flex-direction: column;
+  padding-top: env(safe-area-inset-top);
   background: radial-gradient(ellipse at 50% 0, #211c16 0, transparent 50rem);
 }
 

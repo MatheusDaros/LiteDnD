@@ -17,6 +17,22 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: system-ui, sans-serif;
+  /* android shell smoothness: no pull-to-refresh/reload gesture inside the game,
+     no double-tap zoom delay on buttons, safe-area padding so the composer and
+     headers never slide under system bars in edge-to-edge mode */
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* interactive elements keep the fast-tap behavior even inside scrollable regions */
+button, a, textarea, input, select {
+  touch-action: manipulation;
+}
+
+.composer {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .game-shell {

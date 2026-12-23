@@ -143,25 +143,22 @@ export function DiceCheckDialog({ session, streaming, ui, busy, compact = false,
           <ModifierBreakdown session={session} pending={pending} />
           {plan.advantage !== "normal" ? <p className="text-xs text-amber-200/90">Rolled with {plan.advantage}.</p> : null}
 
-          <div className="space-y-1.5" aria-label="Outcome odds">
-            {visibleTiers.map((tier) => (
-              <div key={tier} className="flex items-center gap-2 text-xs">
-                <span className="w-24 shrink-0 text-stone-400">{TIER_LABELS[tier]}</span>
-                <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-stone-800">
-                  <div className={`h-full rounded-full ${TIER_COLORS[tier]}`} style={{ width: `${Math.max(odds[tier], odds[tier] > 0 ? 2 : 0)}%` }} />
-                </div>
-                <span className="w-12 shrink-0 text-right tabular-nums text-stone-300">{odds[tier].toFixed(0)}%</span>
-              </div>
-            ))}
-          </div>
-
-          <div className="space-y-2 border-t border-stone-800 pt-3">
+          {/* one card per outcome: the probability and the consequence belong together —
+              the player weighs "what happens" and "how likely" as one decision */}
+          <div className="space-y-2 border-t border-stone-800 pt-3" aria-label="What could happen">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500">What could happen</h3>
-            <ul className="space-y-1.5 text-sm leading-snug text-stone-300">
+            <ul className="space-y-2">
               {visibleTiers.map((tier) => (
-                <li key={tier} className="flex gap-2">
-                  <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${TIER_COLORS[tier]}`} aria-hidden="true" />
-                  <span><span className="text-stone-500">{TIER_LABELS[tier]}:</span> {plan.outcomes[tier].publicSummary}</span>
+                <li key={tier} className="rounded-lg border border-stone-800 bg-stone-900/50 px-3 py-2.5">
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${TIER_COLORS[tier]}`} aria-hidden="true" />
+                    <span className="shrink-0 font-medium text-stone-300">{TIER_LABELS[tier]}</span>
+                    <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-stone-800">
+                      <div className={`h-full rounded-full ${TIER_COLORS[tier]}`} style={{ width: `${Math.max(odds[tier], odds[tier] > 0 ? 2 : 0)}%` }} />
+                    </div>
+                    <span className="w-10 shrink-0 text-right tabular-nums text-stone-300">{odds[tier].toFixed(0)}%</span>
+                  </div>
+                  <p className="mt-1.5 text-sm leading-snug text-stone-300">{plan.outcomes[tier].publicSummary}</p>
                 </li>
               ))}
             </ul>

@@ -1300,7 +1300,9 @@ const ledgerHolderSchema = {
 export const NEW_ENTITY_ID_PATTERN = "^new:[a-z0-9][a-z0-9-]*$";
 
 function entityRefSchema(ids: string[]): Record<string, unknown> {
-  const unique = [...new Set(ids)].filter(Boolean).slice(0, 200);
+  // no cap: a silently truncated enum excludes real entities from memory — the schema cost
+  // honestly scales with the campaign's actual population instead
+  const unique = [...new Set(ids)].filter(Boolean);
   if (!unique.length) return { ...stringSchema, pattern: NEW_ENTITY_ID_PATTERN };
   return {
     anyOf: [
@@ -1409,8 +1411,8 @@ export const ledgerPatchJsonSchema = {
 /** Per-request extraction schema: entity-reference fields carry dynamic enums of the
  * campaign's established ids, so constrained decoding cannot hallucinate a reference to
  * a character or location that does not exist. Invention uses the `new:` escape hatch. */
-export function buildLedgerPatchSchema(session: GameSession): Record<string, unknown> {
-  const characterIds = (session.characterFacts ?? []).map(({ id }) => id);
+export function buildLedgerPatchSchema(session: GameSession, assetCharacters: GameSession["characterFacts"] = []): Record<string, unknown> {
+  const characterIds = [...(session.characterFacts ?? []).map(({ id }) => id), ...assetCharacters.map(({ id }) => id)];
   const locationIds = (session.ledger?.locations ?? []).map(({ id }) => id);
   const characterRef = entityRefSchema(characterIds);
   const locationRef = entityRefSchema(locationIds);
@@ -1437,7 +1439,7 @@ export async function extractLedgerUpdate(
   const result = await generateJson(
     { ...request, costKind: "ledger-extraction" },
     buildLedgerExtractionPrompt(request.session, request.latestGmRaw, request.playerInput, request.assetCharacters, request.correctionFeedback),
-    buildLedgerPatchSchema(request.session),
+    buildLedgerPatchSchema(request.session, request.assetCharacters),
     "MINIMAL",
   );
   try {

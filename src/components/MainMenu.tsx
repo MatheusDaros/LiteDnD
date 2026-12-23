@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import type { GameSession } from "@/lib/types";
 import { ImportSaveButton } from "./ImportSaveButton";
+import { InstallAppButton } from "./PwaInstall";
 import { RenameCampaignDialog } from "./RenameCampaignDialog";
 
 export function MainMenu({ sessions, locked, cloudBackup, apiKeyNeeded, onOpenSettings, onNew, onResume, onDelete, onImport, onRename }: {
@@ -33,6 +34,7 @@ export function MainMenu({ sessions, locked, cloudBackup, apiKeyNeeded, onOpenSe
         <div className="mt-6 flex flex-wrap items-start gap-2">
           <button type="button" className="button button-primary" disabled={locked} onClick={onNew}><Plus size={16} aria-hidden="true" /> New Story</button>
           <ImportSaveButton disabled={locked} onImport={onImport} />
+          <InstallAppButton />
         </div>
         {apiKeyNeeded && <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-amber-300/25 bg-amber-950/20 px-3 py-2 text-sm text-amber-100">
           <span>LiteDnD runs in this browser, but needs your Google AI Studio key for narration.</span>

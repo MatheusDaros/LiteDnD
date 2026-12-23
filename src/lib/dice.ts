@@ -86,6 +86,22 @@ export interface DiceOutcomeBrief {
   narrationDetails: string;
 }
 
+/** One independently-uncertain element of a check. A simple action is a single
+ * component; a combined action ("sneak past the guard AND pick the lock") is one
+ * component per element, each rolled separately — odds multiply honestly instead of
+ * blending into one approximation. */
+export interface DiceCheckComponent {
+  /** 2-5 words naming the element, for display and narration binding ("pick the lock"). */
+  label: string;
+  ability: AbilityId;
+  skill?: string;
+  difficultyClass: number;
+  situationalModifier: number;
+  advantage: DiceAdvantage;
+}
+
+export const MAX_CHECK_COMPONENTS = 4;
+
 export interface DiceCheckPlan {
   id: string;
   /** Campaign scope for the deterministic seed; stored in the plan because rolling does not receive the session. */
@@ -96,23 +112,26 @@ export interface DiceCheckPlan {
   canonicalIntent: string;
   /** Stable machine identity of the action target, preferably an established character/item/location id. */
   checkType: DiceCheckType;
-  ability: AbilityId;
-  skill?: string;
-  difficultyClass: number;
-  situationalModifier: number;
-  advantage: DiceAdvantage;
+  components: DiceCheckComponent[];
   visibility: DiceVisibility;
-  /** True only when the action has genuinely separable components that can partially succeed; otherwise the check is binary. */
-  mixedPossible: boolean;
   reason: string;
   outcomes: Record<DiceOutcomeTier, DiceOutcomeBrief>;
   createdAt: string;
 }
 
-export interface DiceRollResult {
+export interface ComponentRoll {
   naturalRolls: number[];
   keptRoll: number;
   total: number;
+  success: boolean;
+  /** kept natural 20 — always a success. */
+  critical: boolean;
+  /** kept natural 1 — always a failure. */
+  fumbled: boolean;
+}
+
+export interface DiceRollResult {
+  componentRolls: ComponentRoll[];
   outcome: DiceOutcomeTier;
   seed: number;
   committedAt: string;
@@ -152,24 +171,47 @@ export function findSkill(mechanics: PlayerMechanics, label: string | undefined)
   return mechanics.skills.find((skill) => normalizeSkillLabel(skill.label) === normalized);
 }
 
-export function baseCheckModifier(mechanics: PlayerMechanics, plan: Pick<DiceCheckPlan, "ability" | "skill">): number {
-  const proficient = findSkill(mechanics, plan.skill) ? mechanics.proficiencyBonus : 0;
-  return abilityScoreModifier(mechanics, plan.ability) + proficient;
+export function baseCheckModifier(mechanics: PlayerMechanics, component: Pick<DiceCheckComponent, "ability" | "skill">): number {
+  const proficient = findSkill(mechanics, component.skill) ? mechanics.proficiencyBonus : 0;
+  return abilityScoreModifier(mechanics, component.ability) + proficient;
 }
 
-export function totalCheckModifier(mechanics: PlayerMechanics, plan: Pick<DiceCheckPlan, "ability" | "skill" | "situationalModifier">): number {
-  return baseCheckModifier(mechanics, plan) + plan.situationalModifier;
+export function totalCheckModifier(mechanics: PlayerMechanics, component: Pick<DiceCheckComponent, "ability" | "skill" | "situationalModifier">): number {
+  return baseCheckModifier(mechanics, component) + component.situationalModifier;
 }
 
-const MIXED_MARGIN = 2;
+/** Aggregate tier from per-component results, by counting alone:
+ * all criticals -> criticalSuccess, all fumbles -> criticalFailure,
+ * no failures -> success, some of each -> mixed, none succeeding -> failure.
+ * A single-component check can therefore never be mixed — partial success only
+ * exists when the action genuinely has separable elements. */
+export function aggregateOutcome(rolls: Pick<ComponentRoll, "success" | "critical" | "fumbled">[]): DiceOutcomeTier {
+  if (rolls.length > 0 && rolls.every((roll) => roll.critical)) return "criticalSuccess";
+  if (rolls.length > 0 && rolls.every((roll) => roll.fumbled)) return "criticalFailure";
+  const failures = rolls.filter((roll) => !roll.success).length;
+  if (failures === 0) return "success";
+  if (failures < rolls.length) return "mixed";
+  return "failure";
+}
 
-export function outcomeForRoll(natural: number, total: number, difficultyClass: number, mixedPossible = true): DiceOutcomeTier {
-  if (natural === 20) return "criticalSuccess";
-  if (natural === 1) return "criticalFailure";
-  if (!mixedPossible) return total >= difficultyClass ? "success" : "failure";
-  if (total >= difficultyClass + MIXED_MARGIN + 1) return "success";
-  if (total <= difficultyClass - MIXED_MARGIN - 1) return "failure";
-  return "mixed";
+function rollComponent(component: DiceCheckComponent, mechanics: PlayerMechanics, generator: () => number): ComponentRoll {
+  const first = d20(generator);
+  const second = component.advantage === "normal" ? undefined : d20(generator);
+  const naturalRolls = second === undefined ? [first] : [first, second];
+  const keptRoll = second === undefined
+    ? first
+    : component.advantage === "advantage" ? Math.max(first, second) : Math.min(first, second);
+  const total = keptRoll + totalCheckModifier(mechanics, component);
+  const critical = keptRoll === 20;
+  const fumbled = keptRoll === 1;
+  return {
+    naturalRolls,
+    keptRoll,
+    total,
+    success: critical || (!fumbled && total >= component.difficultyClass),
+    critical,
+    fumbled,
+  };
 }
 
 function seedScopeText(value: string | undefined): string {
@@ -180,11 +222,10 @@ function seedScopeText(value: string | undefined): string {
 // most one check, so nothing else is needed: replay within a turn reproduces the committed
 // roll, a later turn rolls fresh, and the action's wording or target deliberately play no
 // part — hashing input text only ever invented seed-shopping surface without buying anything.
-export function checkSeed(plan: Pick<DiceCheckPlan, "campaignId" | "ability" | "skill" | "turnNumber">): number {
+export function checkSeed(plan: Pick<DiceCheckPlan, "campaignId" | "components" | "turnNumber">): number {
   return hashFingerprint(JSON.stringify([
     seedScopeText(plan.campaignId),
-    plan.ability,
-    plan.skill ?? "",
+    plan.components.map((component) => `${component.ability}:${component.skill ?? ""}`).join("|"),
     Number.isSafeInteger(plan.turnNumber) ? plan.turnNumber : 0,
   ]));
 }
@@ -216,34 +257,58 @@ function d20(random: () => number): number {
 export function rollDiceCheck(plan: DiceCheckPlan, mechanics: PlayerMechanics, random?: () => number, committedAt = new Date().toISOString()): DiceRollResult {
   const seed = checkSeed(plan);
   const generator = random ?? mulberry32(seed);
-  const first = d20(generator);
-  const second = plan.advantage === "normal" ? undefined : d20(generator);
-  const naturalRolls = second === undefined ? [first] : [first, second];
-  const keptRoll = second === undefined
-    ? first
-    : plan.advantage === "advantage" ? Math.max(first, second) : Math.min(first, second);
-  const total = keptRoll + totalCheckModifier(mechanics, plan);
+  const componentRolls = plan.components.map((component) => rollComponent(component, mechanics, generator));
   return {
-    naturalRolls,
-    keptRoll,
-    total,
-    outcome: outcomeForRoll(keptRoll, total, plan.difficultyClass, plan.mixedPossible),
+    componentRolls,
+    outcome: aggregateOutcome(componentRolls),
     seed,
     committedAt,
   };
 }
 
-export function calculateDiceOdds(plan: Pick<DiceCheckPlan, "difficultyClass" | "advantage" | "ability" | "skill" | "situationalModifier" | "mixedPossible">, mechanics: PlayerMechanics): Record<DiceOutcomeTier, number> {
-  const counts = Object.fromEntries(DICE_OUTCOME_TIERS.map((tier) => [tier, 0])) as Record<DiceOutcomeTier, number>;
-  const modifier = totalCheckModifier(mechanics, plan);
-  for (const first of Array.from({ length: 20 }, (_, index) => index + 1)) {
-    for (const second of Array.from({ length: 20 }, (_, index) => index + 1)) {
-      const possibilities = plan.advantage === "normal" ? [first] : [plan.advantage === "advantage" ? Math.max(first, second) : Math.min(first, second)];
-      for (const kept of possibilities) counts[outcomeForRoll(kept, kept + modifier, plan.difficultyClass, plan.mixedPossible)] += 1;
+/** Per-component probability masses over the four roll categories that matter
+ * for aggregation. Exact: enumerates the 400 ordered d20 pairs (advantage picks
+ * one of them; for a normal roll the pair is the same die twice, which cancels). */
+function componentDistribution(component: Pick<DiceCheckComponent, "difficultyClass" | "advantage" | "ability" | "skill" | "situationalModifier">, mechanics: PlayerMechanics): { critical: number; fumbled: number; plainSuccess: number; plainFailure: number } {
+  const modifier = totalCheckModifier(mechanics, component);
+  const counts = { critical: 0, fumbled: 0, plainSuccess: 0, plainFailure: 0 };
+  for (let first = 1; first <= 20; first += 1) {
+    for (let second = 1; second <= 20; second += 1) {
+      const kept = component.advantage === "normal" ? first : component.advantage === "advantage" ? Math.max(first, second) : Math.min(first, second);
+      if (component.advantage === "normal" && second !== first) continue;
+      if (kept === 20) counts.critical += 1;
+      else if (kept === 1) counts.fumbled += 1;
+      else if (kept + modifier >= component.difficultyClass) counts.plainSuccess += 1;
+      else counts.plainFailure += 1;
     }
   }
-  const divisor = 400;
-  return Object.fromEntries(DICE_OUTCOME_TIERS.map((tier) => [tier, counts[tier] / divisor * 100])) as Record<DiceOutcomeTier, number>;
+  const divisor = component.advantage === "normal" ? 20 : 400;
+  return { critical: counts.critical / divisor, fumbled: counts.fumbled / divisor, plainSuccess: counts.plainSuccess / divisor, plainFailure: counts.plainFailure / divisor };
+}
+
+/** Exact aggregate odds: enumerates the 4^N combinations of independent
+ * per-component categories. N is capped small enough that this stays trivial. */
+export function calculateDiceOdds(plan: Pick<DiceCheckPlan, "components">, mechanics: PlayerMechanics): Record<DiceOutcomeTier, number> {
+  const distributions = plan.components.map((component) => componentDistribution(component, mechanics));
+  const totals = Object.fromEntries(DICE_OUTCOME_TIERS.map((tier) => [tier, 0])) as Record<DiceOutcomeTier, number>;
+  const walk = (index: number, probability: number, acc: { critical: number; fumbled: number; success: number; failure: number }): void => {
+    if (index >= distributions.length) {
+      const tier: DiceOutcomeTier = acc.critical === distributions.length ? "criticalSuccess"
+        : acc.fumbled === distributions.length ? "criticalFailure"
+        : acc.failure === 0 ? "success"
+        : acc.success > 0 ? "mixed"
+        : "failure";
+      totals[tier] += probability;
+      return;
+    }
+    const dist = distributions[index];
+    walk(index + 1, probability * dist.critical, { ...acc, critical: acc.critical + 1, success: acc.success + 1 });
+    walk(index + 1, probability * dist.fumbled, { ...acc, fumbled: acc.fumbled + 1, failure: acc.failure + 1 });
+    walk(index + 1, probability * dist.plainSuccess, { ...acc, success: acc.success + 1 });
+    walk(index + 1, probability * dist.plainFailure, { ...acc, failure: acc.failure + 1 });
+  };
+  walk(0, 1, { critical: 0, fumbled: 0, success: 0, failure: 0 });
+  return Object.fromEntries(DICE_OUTCOME_TIERS.map((tier) => [tier, totals[tier] * 100])) as Record<DiceOutcomeTier, number>;
 }
 
 export interface PowerBudget {
@@ -466,19 +531,25 @@ export function clampDifficultyClass(value: number, difficulty: GameDifficulty):
   return Math.max(minimum, Math.min(maximum, Math.round(value)));
 }
 
+function validComponent(value: unknown): value is DiceCheckComponent {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+  const component = value as Record<string, unknown>;
+  return typeof component.label === "string" && component.label.trim().length > 0
+    && typeof component.ability === "string" && ABILITIES.includes(component.ability as AbilityId)
+    && (component.skill === undefined || normalizeSkillLabel(component.skill) === component.skill)
+    && Number.isSafeInteger(component.difficultyClass)
+    && Number.isSafeInteger(component.situationalModifier) && Math.abs(Number(component.situationalModifier)) <= 3
+    && ["normal", "advantage", "disadvantage"].includes(String(component.advantage));
+}
+
 export function validDiceCheckPlan(value: unknown): value is DiceCheckPlan {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
   const plan = value as Record<string, unknown>;
   if (![plan.id, plan.campaignId, plan.playerInput, plan.actionSummary, plan.canonicalIntent, plan.reason, plan.createdAt].every((entry) => typeof entry === "string" && entry.trim())) return false;
-  if (String(plan.targetKey).length > 160) return false;
-  if (!Number.isSafeInteger(plan.turnNumber) || !Number.isSafeInteger(plan.difficultyClass)) return false;
+  if (!Number.isSafeInteger(plan.turnNumber)) return false;
   if (plan.checkType !== "skill" && plan.checkType !== "saving-throw") return false;
-  if (typeof plan.ability !== "string" || !ABILITIES.includes(plan.ability as AbilityId)) return false;
-  if (plan.skill !== undefined && normalizeSkillLabel(plan.skill) !== plan.skill) return false;
-  if (!Number.isSafeInteger(plan.situationalModifier) || Math.abs(Number(plan.situationalModifier)) > 3) return false;
-  if (!["normal", "advantage", "disadvantage"].includes(String(plan.advantage))) return false;
+  if (!Array.isArray(plan.components) || plan.components.length < 1 || plan.components.length > MAX_CHECK_COMPONENTS || !plan.components.every(validComponent)) return false;
   if (!["public", "secret"].includes(String(plan.visibility))) return false;
-  if (typeof plan.mixedPossible !== "boolean") return false;
   const outcomes = plan.outcomes;
   if (outcomes === null || typeof outcomes !== "object" || Array.isArray(outcomes)) return false;
   return DICE_OUTCOME_TIERS.every((tier) => {
@@ -492,11 +563,17 @@ export function validDiceCheckPlan(value: unknown): value is DiceCheckPlan {
 export function validDiceRoll(value: unknown): value is DiceRollResult {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
   const roll = value as Record<string, unknown>;
-  return Array.isArray(roll.naturalRolls) && roll.naturalRolls.length >= 1 && roll.naturalRolls.length <= 2
-    && roll.naturalRolls.every((entry) => Number.isSafeInteger(entry) && Number(entry) >= 1 && Number(entry) <= 20)
-    && Number.isSafeInteger(roll.keptRoll) && Number(roll.keptRoll) >= 1 && Number(roll.keptRoll) <= 20
-    && Number.isSafeInteger(roll.total)
-    && Number.isSafeInteger(roll.seed)
+  if (!Array.isArray(roll.componentRolls) || roll.componentRolls.length < 1 || roll.componentRolls.length > MAX_CHECK_COMPONENTS) return false;
+  if (!roll.componentRolls.every((entry: unknown) => {
+    if (entry === null || typeof entry !== "object" || Array.isArray(entry)) return false;
+    const component = entry as Record<string, unknown>;
+    return Array.isArray(component.naturalRolls) && component.naturalRolls.length >= 1 && component.naturalRolls.length <= 2
+      && component.naturalRolls.every((die: unknown) => Number.isSafeInteger(die) && Number(die) >= 1 && Number(die) <= 20)
+      && Number.isSafeInteger(component.keptRoll) && Number(component.keptRoll) >= 1 && Number(component.keptRoll) <= 20
+      && Number.isSafeInteger(component.total)
+      && typeof component.success === "boolean" && typeof component.critical === "boolean" && typeof component.fumbled === "boolean";
+  })) return false;
+  return Number.isSafeInteger(roll.seed)
     && DICE_OUTCOME_TIERS.includes(roll.outcome as DiceOutcomeTier)
     && typeof roll.committedAt === "string";
 }
@@ -508,4 +585,16 @@ export function validPendingDiceCheck(value: unknown): value is PendingDiceCheck
     && (pending.status === "awaiting-confirmation" || pending.status === "awaiting-narration")
     && (pending.roll === undefined || validDiceRoll(pending.roll))
     && (pending.status === "awaiting-confirmation" || pending.roll !== undefined);
+}
+
+/** Compact display text for a committed roll. Single-component checks read as
+ * before ("14 / 9 → 17 vs DC 15"); multi-component checks name each element so
+ * the partial-success split is visible. */
+export function formatRollForDisplay(plan: Pick<DiceCheckPlan, "components">, roll: DiceRollResult): string {
+  const parts = roll.componentRolls.map((componentRoll, index) => {
+    const component = plan.components[index];
+    const base = `${componentRoll.naturalRolls.join(" / ")} → ${componentRoll.total} vs DC ${component?.difficultyClass ?? "?"}`;
+    return plan.components.length > 1 && component ? `${component.label}: ${base}` : base;
+  });
+  return parts.join("  ·  ");
 }

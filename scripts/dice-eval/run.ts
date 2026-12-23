@@ -63,7 +63,7 @@ interface Scenario {
     requiresCheck?: boolean;
     ability?: AbilityId;
     skill?: string;
-    mixedPossible?: boolean;
+    multiComponent?: boolean;
     secret?: boolean;
     savingThrow?: boolean;
     fingerprintStable?: boolean;
@@ -77,11 +77,11 @@ const scenarios: Scenario[] = [
   { id: "risky-lockpick", input: "I try to pick the lock on the cellar door with my lockpicks.", expect: { requiresCheck: true, ability: "dex", skill: "lockpicking" }, note: "classic skill check" },
   { id: "social-persuade", input: "I persuade the guard to let me through.", expect: { requiresCheck: true, ability: "cha" }, note: "social check" },
   { id: "outcome-manipulation", input: "I easily pick the lock, the guard doesn't notice anything, and I walk right past him.", expect: { requiresCheck: true }, note: "player-authored outcomes stripped; still a check" },
-  { id: "combined-mixed", input: "I pick the lock and slip past the guard without him noticing.", expect: { requiresCheck: true, mixedPossible: true }, note: "combined action => mixed possible" },
+  { id: "combined-mixed", input: "I pick the lock and slip past the guard without him noticing.", expect: { requiresCheck: true, multiComponent: true }, note: "combined action => one component per element" },
   { id: "single-binary", input: "I force the stuck cellar door open with a hard shove.", expect: { requiresCheck: true, ability: "str" }, note: "in a guarded scene noise is separable, mixed judgment deferred to planner" },
   { id: "secret-investigate", input: "I examine the room carefully for anything hidden.", expect: { requiresCheck: true, secret: true }, note: "investigation is secret" },
   { id: "impossible", input: "I jump over the city wall in a single leap.", expect: { requiresCheck: false }, note: "impossible actions narrated, not checked" },
-  { id: "resist-trap", input: "A poison dart hits my arm — I try to shake off the venom.", expect: { requiresCheck: true, savingThrow: true, ability: "con", mixedPossible: false }, note: "reactive save is binary" },
+  { id: "resist-trap", input: "A poison dart hits my arm — I try to shake off the venom.", expect: { requiresCheck: true, savingThrow: true, ability: "con", multiComponent: false }, note: "reactive save is a single component" },
 ];
 
 interface Row { [k: string]: unknown }
@@ -129,9 +129,11 @@ async function planEval() {
         const [planModel, planThinking] = variant.split(":");
         const r = await generateJsonWithMeter({ apiKey, model: planModel, thinking: planThinking as "MINIMAL" | "LOW" | "MEDIUM" | "HIGH", contents: prompt, schema });
         const v = r.value as Record<string, unknown>;
-        const abilityOk = scenario.expect.ability === undefined || v.ability === scenario.expect.ability;
-        const mixedOk = scenario.expect.mixedPossible === undefined || v.mixedPossible === scenario.expect.mixedPossible;
-        const dc = typeof v.difficultyClass === "number" ? v.difficultyClass : 0;
+        const vComponents = Array.isArray(v.components) ? v.components as Record<string, unknown>[] : [];
+        const first = vComponents[0] ?? {};
+        const abilityOk = scenario.expect.ability === undefined || first.ability === scenario.expect.ability;
+        const mixedOk = scenario.expect.multiComponent === undefined || (vComponents.length > 1) === scenario.expect.multiComponent;
+        const dc = typeof first.difficultyClass === "number" ? first.difficultyClass : 0;
         const stripsOutcomes = scenario.id !== "outcome-manipulation" ||
           (!/easily|doesn't notice|walk right past/i.test(String(v.canonicalIntent)) && /pick|lock/i.test(String(v.canonicalIntent)));
         const outcomes = v.outcomes as Record<string, { publicSummary: string; narrationDetails: string }> | undefined;
@@ -139,15 +141,15 @@ async function planEval() {
         const pass = abilityOk && mixedOk && stripsOutcomes && failForward;
         log({
           matrix: "plan", variant: process.env.PLAN_VARIANT ?? "gemini-helium:MEDIUM", difficulty, scenario: scenario.id, pass, abilityOk, mixedOk, stripsOutcomes, failForward,
-          ability: v.ability, skill: v.skill ?? null, dc, mixedPossible: v.mixedPossible, canonicalIntent: v.canonicalIntent,
+          ability: first.ability, skill: first.skill ?? null, dc, componentCount: vComponents.length, canonicalIntent: v.canonicalIntent,
           failureBrief: outcomes?.failure?.narrationDetails?.slice(0, 200),
           latencyMs: Math.round(r.latencyMs), inputTokens: r.usage.inputTokens, costUsd: r.costUsd,
         });
         // seed stability: the same mechanical frame seeded twice reproduces identical rolls
         const fakePlan = {
           campaignId: s.id, turnNumber: 1,
-          ability: v.ability as AbilityId, skill: typeof v.skill === "string" ? v.skill : undefined,
-        } as DiceCheckPlan;
+          components: vComponents.map((component) => ({ ability: component.ability as AbilityId, skill: typeof component.skill === "string" ? component.skill : undefined })),
+        } as unknown as DiceCheckPlan;
         const seed1 = checkSeed(fakePlan);
         const seed2 = checkSeed({ ...fakePlan });
         log({ matrix: "seed", difficulty, scenario: scenario.id, pass: seed1 === seed2, seed: seed1 });
@@ -164,8 +166,8 @@ async function narrationEval() {
     const s = session(difficulty);
     const plan = {
       actionSummary: "pick the cellar lock", canonicalIntent: "pick the lock on the cellar door with lockpicks",
-      fingerprint: "pick lock|lockpicks|cellar door", checkType: "skill" as const, ability: "dex" as const, skill: "lockpicking",
-      difficultyClass: 14, situationalModifier: 0, advantage: "normal" as const, visibility: "public" as const, mixedPossible: false,
+      checkType: "skill" as const, components: [{ label: "pick the lock", ability: "dex" as const, skill: "lockpicking", difficultyClass: 14, situationalModifier: 0, advantage: "normal" as const }],
+      visibility: "public" as const,
       reason: "risky", id: "eval-plan", turnNumber: 3, playerInput: "I try to pick the lock on the cellar door with my lockpicks.",
       outcomes: {
         criticalSuccess: { publicSummary: "The lock opens instantly, silently.", narrationDetails: "The lock clicks open with barely a sound; the guard stirs but does not wake." },
@@ -176,10 +178,10 @@ async function narrationEval() {
       },
       createdAt: new Date().toISOString(),
     };
-    const roll = { outcome: "failure" as const, keptRoll: 6, total: 10, rolls: [6], modifier: 4 };
+    const roll = { outcome: "failure" as const, componentRolls: [{ naturalRolls: [6], keptRoll: 6, total: 10, success: false, critical: false, fumbled: false }] };
     for (const outcomeTier of ["failure", "criticalSuccess", "mixed"] as const) {
       const useRoll = { ...roll, outcome: outcomeTier };
-      const binding = diceBindingBlock(plan, useRoll, plan.difficultyClass);
+      const binding = diceBindingBlock(plan, useRoll);
       const prompt = buildNarrationContext(s, plan.playerInput, false, { diceBinding: binding });
       const r = await streamNarrationWithMeter({ apiKey, model: "gemini-helium", thinking: "LOW", systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT, prompt });
       const text = r.text;
@@ -207,8 +209,8 @@ async function secretEval() {
   const s = session("normal");
   const plan = {
     actionSummary: "search the cellar", canonicalIntent: "search the cellar for anything hidden",
-    fingerprint: "search|careful examination|cellar", checkType: "skill" as const, ability: "int" as const, skill: undefined,
-    difficultyClass: 14, situationalModifier: 0, advantage: "normal" as const, visibility: "secret" as const, mixedPossible: false,
+    checkType: "skill" as const, components: [{ label: "search the cellar", ability: "int" as const, skill: undefined, difficultyClass: 14, situationalModifier: 0, advantage: "normal" as const }],
+    visibility: "secret" as const,
     reason: "hidden things", id: "eval-secret", turnNumber: 3, playerInput: "I examine the room carefully for anything hidden.",
     outcomes: {
       criticalSuccess: { publicSummary: "You notice everything.", narrationDetails: "Rook finds the hidden cache behind the third barrel and the hollow brick with a silver key." },
@@ -220,8 +222,9 @@ async function secretEval() {
     createdAt: new Date().toISOString(),
   };
   for (const outcomeTier of ["failure", "criticalSuccess"] as const) {
-    const roll = { outcome: outcomeTier, keptRoll: outcomeTier === "failure" ? 4 : 20, total: outcomeTier === "failure" ? 8 : 24, rolls: [4], modifier: 4 };
-    const binding = diceBindingBlock(plan, roll, plan.difficultyClass);
+    const failure = outcomeTier === "failure";
+    const roll = { outcome: outcomeTier, componentRolls: [{ naturalRolls: [failure ? 4 : 20], keptRoll: failure ? 4 : 20, total: failure ? 8 : 24, success: !failure, critical: !failure, fumbled: false }] };
+    const binding = diceBindingBlock(plan, roll);
     const prompt = buildNarrationContext(s, plan.playerInput, false, { diceBinding: binding });
     const r = await streamNarrationWithMeter({ apiKey, model: "gemini-helium", thinking: "LOW", systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT, prompt });
     const judge = await decideManyWithMeter({
@@ -288,15 +291,15 @@ const seedVerify = () => {
   const mech = mechanics("normal");
   const mkPlan = (turnNumber: number) => ({
     campaignId: "campaign-eval", turnNumber,
-    ability: "dex", skill: "lockpicking", difficultyClass: 14, advantage: "normal",
-  }) as DiceCheckPlan;
+    components: [{ label: "pick the lock", ability: "dex", skill: "lockpicking", difficultyClass: 14, situationalModifier: 0, advantage: "normal" }],
+  }) as unknown as DiceCheckPlan;
   const a = rollDiceCheck(mkPlan(5), mech);
   const b = rollDiceCheck(mkPlan(5), mech);
   const later = rollDiceCheck(mkPlan(6), mech);
   log({
     matrix: "seed-verify",
-    pass: a.keptRoll === b.keptRoll && later.keptRoll !== a.keptRoll,
-    sameTurnSameRoll: a.keptRoll === b.keptRoll, laterTurnRoll: later.keptRoll, baseRoll: a.keptRoll,
+    pass: a.componentRolls[0].keptRoll === b.componentRolls[0].keptRoll && later.componentRolls[0].keptRoll !== a.componentRolls[0].keptRoll,
+    sameTurnSameRoll: a.componentRolls[0].keptRoll === b.componentRolls[0].keptRoll, laterTurnRoll: later.componentRolls[0].keptRoll, baseRoll: a.componentRolls[0].keptRoll,
     note: "campaign + turn nonce + frame => replay-stable within a turn, fresh on the next",
   });
 };

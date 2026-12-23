@@ -245,8 +245,8 @@ describe("browser storage", () => {
         plan: {
           id: "check-1", campaignId: session.id, turnNumber: 1, playerInput: "I pick the lock.",
           actionSummary: "pick the lock", canonicalIntent: "pick the lock",
-          checkType: "skill", ability: "dex", difficultyClass: 12,
-          situationalModifier: 0, advantage: "normal", visibility: "public", mixedPossible: false,
+          checkType: "skill", components: [{ label: "pick the lock", ability: "dex", difficultyClass: 12, situationalModifier: 0, advantage: "normal" }],
+          visibility: "public",
           reason: "locked door", createdAt: session.createdAt,
           outcomes: { criticalSuccess: outcome, success: outcome, mixed: outcome, failure: outcome, criticalFailure: outcome },
         },

@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { parseGmTick } from "@/lib/parser";
+import { formatRollForDisplay } from "@/lib/dice";
 import type { ChatMessage, GameSession, InventoryItem, JournalEntry } from "@/lib/types";
 
 const card = "min-w-0 rounded-xl border border-stone-800 bg-stone-900/80 p-3 [overflow-wrap:anywhere]";
@@ -68,13 +69,7 @@ export function TurnDetails({ tick, session, message, showRaw }: { tick?: string
               <dt className="text-xs font-medium text-amber-200">Outcome</dt>
               <dd className="capitalize">{String(enrichment.dice.roll.outcome).replace(/-/g, " ")}</dd>
               <dt className="text-xs font-medium text-stone-400">Roll</dt>
-              <dd>{enrichment.dice.roll.total}{enrichment.dice.plan?.difficultyClass !== undefined ? ` vs DC ${enrichment.dice.plan.difficultyClass}` : ""}{enrichment.dice.roll.naturalRolls?.length ? ` (d20: ${enrichment.dice.roll.naturalRolls.join(", ")})` : ""}</dd>
-            </>}
-            {!enrichment.dice.roll && enrichment.dice.total !== undefined && <>
-              <dt className="text-xs font-medium text-amber-200">Outcome</dt>
-              <dd className="capitalize">{String(enrichment.dice.outcome ?? "").replace(/-/g, " ")}</dd>
-              <dt className="text-xs font-medium text-stone-400">Roll</dt>
-              <dd>{enrichment.dice.total}{enrichment.dice.difficultyClass !== undefined ? ` vs DC ${enrichment.dice.difficultyClass}` : ""}</dd>
+              <dd>{enrichment.dice.plan ? formatRollForDisplay(enrichment.dice.plan, enrichment.dice.roll) : ""}</dd>
             </>}
           </dl>
         </section>}

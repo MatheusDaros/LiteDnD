@@ -260,7 +260,7 @@ export async function runTurn({
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
-    prompt: buildNarrationContext(session, input, opening, { ...narratorPromptOptions(), journalMemories, ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll, dice.plan.difficultyClass) } : {}) }),
+    prompt: buildNarrationContext(session, input, opening, { ...narratorPromptOptions(), journalMemories, ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
     onGenerationCost,
     onChunk: (chunk) => {
       streamed += chunk;
@@ -283,12 +283,7 @@ export async function runTurn({
   const diceTranscript = dice ? {
     actionSummary: dice.plan.actionSummary,
     visibility: dice.plan.visibility,
-    ...(dice.plan.visibility === "public" ? {
-      total: dice.roll.total,
-      difficultyClass: dice.plan.difficultyClass,
-      outcome: dice.roll.outcome,
-      naturalRolls: dice.roll.naturalRolls,
-    } : {}),
+    ...(dice.plan.visibility === "public" ? { outcome: dice.roll.outcome } : {}),
     plan: dice.plan,
     roll: dice.roll,
   } : undefined;
@@ -483,7 +478,7 @@ export async function regenerateTurn({
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
-    prompt: buildNarrationContext(rollbackBase, playerInput, false, { ...narratorPromptOptions(), journalMemories: recall.memories, ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll, dice.plan.difficultyClass) } : {}) }),
+    prompt: buildNarrationContext(rollbackBase, playerInput, false, { ...narratorPromptOptions(), journalMemories: recall.memories, ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
     onGenerationCost,
     onChunk: (chunk) => {
       streamed += chunk;
@@ -665,7 +660,7 @@ export async function runDialogueExchange({
     prompt: buildDialogueContext(session, input, dialogue, {
       journalMemories,
       interrupt,
-      ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll, dice.plan.difficultyClass) } : {}),
+      ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}),
     }),
     onGenerationCost,
     onChunk: (chunk) => {
@@ -693,7 +688,7 @@ export async function runDialogueExchange({
     id: crypto.randomUUID(), role: "gm", turnNumber, rawText: raw, prose: text, dialogue: true, createdAt: new Date().toISOString(),
     ...(dice ? { diceCheck: {
       actionSummary: dice.plan.actionSummary, visibility: dice.plan.visibility,
-      ...(dice.plan.visibility === "public" ? { total: dice.roll.total, difficultyClass: dice.plan.difficultyClass, outcome: dice.roll.outcome, naturalRolls: dice.roll.naturalRolls } : {}),
+      ...(dice.plan.visibility === "public" ? { outcome: dice.roll.outcome } : {}),
       plan: dice.plan, roll: dice.roll,
     } } : {}),
   };

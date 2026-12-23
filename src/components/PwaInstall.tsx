@@ -17,12 +17,43 @@ function isStandalone(): boolean {
   return window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 }
 
-// Registers the pass-through service worker once for the whole app.
+// app-wide install state: beforeinstallprompt fires exactly once per browser
+// context — often on the landing page, before any menu exists — so the capture
+// must live in the component every page shares. The button reads this store
+// whenever it mounts.
+let deferredPromptStore: BeforeInstallPromptEvent | null = null;
+let appInstalledStore = false;
+const storeListeners = new Set<() => void>();
+function notifyStore() {
+  for (const listener of storeListeners) listener();
+}
+function subscribeStore(listener: () => void): () => void {
+  storeListeners.add(listener);
+  return () => storeListeners.delete(listener);
+}
+
+// Registers the pass-through service worker and owns the global install events.
 export function PwaServiceWorker() {
   useEffect(() => {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
+    const onPrompt = (event: Event) => {
+      event.preventDefault();
+      deferredPromptStore = event as BeforeInstallPromptEvent;
+      notifyStore();
+    };
+    const onInstalled = () => {
+      appInstalledStore = true;
+      deferredPromptStore = null;
+      notifyStore();
+    };
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
   }, []);
   return null;
 }
@@ -32,28 +63,23 @@ export function PwaServiceWorker() {
 // Safari never fires beforeinstallprompt), or the app is already installed /
 // the browser declined and the button disappears entirely.
 export function InstallAppButton() {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [, forceRender] = useState(0);
   const [ios, setIos] = useState(false);
   const [installed, setInstalled] = useState(true); // hidden until proven otherwise — no flash
   const [dismissed, setDismissed] = useState(true);
   const [showIosHelp, setShowIosHelp] = useState(false);
 
   useEffect(() => {
-    setInstalled(isStandalone());
+    setInstalled(isStandalone() || appInstalledStore);
     setDismissed(localStorage.getItem(DISMISSED_KEY) === "1");
     setIos(isIos());
-    const onPrompt = (event: Event) => {
-      event.preventDefault();
-      setDeferredPrompt(event as BeforeInstallPromptEvent);
-    };
-    const onInstalled = () => setInstalled(true);
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    window.addEventListener("appinstalled", onInstalled);
-    return () => {
-      window.removeEventListener("beforeinstallprompt", onPrompt);
-      window.removeEventListener("appinstalled", onInstalled);
-    };
+    return subscribeStore(() => {
+      if (appInstalledStore) setInstalled(true);
+      forceRender((n) => n + 1);
+    });
   }, []);
+
+  const deferredPrompt = deferredPromptStore;
 
   if (installed || dismissed) return null;
   if (!deferredPrompt && !ios) return null;
@@ -62,7 +88,8 @@ export function InstallAppButton() {
     if (!deferredPrompt) return;
     await deferredPrompt.prompt();
     const { outcome } = await deferredPrompt.userChoice;
-    setDeferredPrompt(null);
+    deferredPromptStore = null;
+    notifyStore();
     if (outcome === "dismissed") {
       localStorage.setItem(DISMISSED_KEY, "1");
       setDismissed(true);

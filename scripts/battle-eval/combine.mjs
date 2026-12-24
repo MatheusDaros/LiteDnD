@@ -14,7 +14,14 @@ import { BATTLE_SCENARIOS } from "./scenarios.mjs";
 const args = process.argv.slice(2);
 const labelIndex = args.indexOf("--label");
 const label = (labelIndex >= 0 ? args[labelIndex + 1] : "combined").replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "") || "combined";
-const runDirArgs = args.filter((arg, index) => !arg.startsWith("--") && index !== labelIndex + 1);
+const runDirArgs = [];
+for (let index = 0; index < args.length; index += 1) {
+  if (args[index].startsWith("--")) {
+    if (args[index] === "--label") index += 1;
+    continue;
+  }
+  runDirArgs.push(args[index]);
+}
 if (!runDirArgs.length) {
   console.error("usage: node scripts/battle-eval/combine.mjs [--label combined] <run-dir> [...]");
   process.exit(1);

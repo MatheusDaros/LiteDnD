@@ -294,10 +294,15 @@ async function rejudgeExisting(dir: string) {
     .filter((entry) => /^run-\d+$/.test(entry))
     .sort((a, b) => Number(a.slice(4)) - Number(b.slice(4)))
     .map((entry) => join(dir, entry))
-    .filter((runDir) => existsSync(join(runDir, "transcript.md")) && existsSync(join(runDir, "inventory-timeline.json")) && existsSync(join(runDir, "final-state.json")));
+    .filter((runDir) => existsSync(join(runDir, "transcript.md")) && existsSync(join(runDir, "inventory-timeline.json")) && existsSync(join(runDir, "final-state.json")) && existsSync(join(runDir, "turn-records.json")));
   if (!runDirs.length) throw new Error(`no run-N measurement artifacts found in ${dir}`);
   const runs: { verdict: JudgeVerdict; judgeCostUsd: number; attempts: number; discardedUnverifiedCount: number }[] = [];
   for (const runDir of runDirs) {
+    const turnRecords = JSON.parse(readFileSync(join(runDir, "turn-records.json"), "utf8"));
+    if (!Array.isArray(turnRecords) || turnRecords.length < 5) {
+      console.log(`${basename(runDir)} skipped: incomplete equipment scenario (${Array.isArray(turnRecords) ? turnRecords.length : 0}/5 turns)`);
+      continue;
+    }
     const transcript = readFileSync(join(runDir, "transcript.md"), "utf8");
     const inventoryTimeline = JSON.parse(readFileSync(join(runDir, "inventory-timeline.json"), "utf8"));
     const finalState = JSON.parse(readFileSync(join(runDir, "final-state.json"), "utf8"));
@@ -312,6 +317,7 @@ async function rejudgeExisting(dir: string) {
     runs.push({ verdict: judged.verdict, judgeCostUsd: judged.costUsd, attempts: judged.attempts, discardedUnverifiedCount: judged.discardedUnverified.length });
     console.log(`${basename(runDir)} rejudged: score=${judged.verdict.overallScore} classification=${judged.verdict.dominantClassification} attempts=${judged.attempts}`);
   }
+  if (!runs.length) throw new Error(`no complete five-turn equipment measurements found in ${dir}`);
   const scores = runs.map((run) => run.verdict.overallScore);
   const aggregate = {
     runs: runs.length,

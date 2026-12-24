@@ -451,8 +451,44 @@ async function main() {
     }, deterministicRep);
   }
 
+  const expectedCases: [string, string[], number][] = [
+    ["bs04-training-gate", ["teacher-administered-test-requires-check"], reps],
+    ["bs06-feat-efficacy", ["opposed-feat-use-possible-only-with-feat", "routine-feat-use-narrated-as-canonical"], reps],
+    ["bs02-equipment-semantics", ["consumable-use-and-extraction", "absent-consumable-cannot-be-used"], reps],
+    ["bs31-item-impairment", ["broken-tools-mechanically-impair"], reps],
+    ["bs03-conditions", ["missing-leg-makes-sprint-impossible", "drained-feat-becomes-unavailable", "explicit-wound-extracted-to-ledger"], reps],
+    ["bs05-accumulator-completion", ["sub-one-progress-persists", "partial-accumulator-not-reset", "crossing-one-completes-and-clears", "skill-ceiling-rejects-completion"], 1],
+  ];
+  const blindSpotByProbe = new Map([
+    ["bs04-training-gate", "BS-04"],
+    ["bs06-feat-efficacy", "BS-06"],
+    ["bs02-equipment-semantics", "BS-02"],
+    ["bs31-item-impairment", "BS-31"],
+    ["bs03-conditions", "BS-03"],
+    ["bs05-accumulator-completion", "BS-05"],
+  ]);
+  const harnessErrors = results.filter((result) => result.error);
+  const scoredResults = results.filter((result) => !result.error);
+  for (const [probeId, caseIds, expectedReps] of expectedCases) {
+    if (!include(probeId)) continue;
+    for (const caseId of caseIds) {
+      for (let rep = 1; rep <= expectedReps; rep += 1) {
+        if (scoredResults.some((result) => result.caseId === caseId && result.rep === rep)) continue;
+        scoredResults.push({
+          blindSpot: blindSpotByProbe.get(probeId) ?? "unknown",
+          caseId,
+          rep,
+          passed: false,
+          expected: "probe repetition reaches this case",
+          actual: null,
+          error: "probe repetition aborted before this case completed",
+        });
+      }
+    }
+  }
+
   const summaries = new Map<string, ProbeSummary>();
-  for (const result of results) {
+  for (const result of scoredResults) {
     const key = `${result.blindSpot}:${result.caseId}`;
     const existing = summaries.get(key) ?? { blindSpot: result.blindSpot, caseId: result.caseId, reps: 0, passes: 0, verdict: "fail" as const };
     existing.reps += 1;
@@ -475,7 +511,7 @@ async function main() {
     ...[...summaries.values()].map((summary) => `| ${summary.blindSpot} | ${summary.caseId} | ${summary.passes}/${summary.reps} | ${summary.verdict} |`),
   ].join("\n") + "\n";
 
-  await writeFile(join(outDir, "results.json"), JSON.stringify({ label, reps, totalCostUsd, measuredCostUsd, judgeCostUsd, summaries: [...summaries.values()], results, measuredCosts }, null, 2));
+  await writeFile(join(outDir, "results.json"), JSON.stringify({ label, reps, totalCostUsd, measuredCostUsd, judgeCostUsd, summaries: [...summaries.values()], results: scoredResults, harnessErrors, measuredCosts }, null, 2));
   await writeFile(join(outDir, "report.md"), report);
   console.log(report);
   console.log(JSON.stringify({ outDir, totalCostUsd, cases: summaries.size, passed: [...summaries.values()].filter((summary) => summary.verdict === "pass").length }, null, 2));

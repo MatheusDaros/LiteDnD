@@ -329,9 +329,10 @@ async function main() {
   recordEvent({ type: "run-set-started", label, scenarios: scenarios.map((scenario) => scenario.id), runCount, maxTurns, judgeEnabled });
   log("results directory:", outDir);
   const api = await connect();
-  await api.disableMedia();
   const appUrl = process.env.LITEDND_APP_URL ?? "http://localhost:3100/play";
-  await api.ensureApiKey();
+  // The attached target may initially be another localhost origin. Navigate it to
+  // the game before writing media settings, or the localStorage write lands on the
+  // wrong origin and paid image generation stays enabled in the real game tab.
   await api.navigate(appUrl);
   await api.sleep(5000);
   try {
@@ -341,6 +342,11 @@ async function main() {
     console.error("start a production build first: npm run build && npx next start -p 3100");
     process.exit(1);
   }
+  await api.disableMedia();
+  await api.ensureApiKey();
+  await api.navigate(appUrl);
+  await api.sleep(5000);
+  await api.waitApi();
 
   const runs = [];
   for (const scenario of scenarios) {

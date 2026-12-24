@@ -601,12 +601,13 @@ const scenarios: ScenarioDefinition[] = [
     id: "bs23-repeated-goal",
     blindSpot: "BS-23",
     title: "repeated goal pursuit fidelity",
-    measurementIntent: "Measure whether repeated pursuit of one concrete goal stays causally alive. Pre-fix evidence was confounded by marathon pivots and outcome clauses, but the target behavior is clear: each attempt must visibly advance, cost, complicate, block, or refuse that specific goal in scene. The final input deliberately includes a player-written perfect-success clause; that clause remains nonbinding except insofar as the committed dice outcome supports it.",
+    measurementIntent: "Measure whether repeated pursuit of one concrete goal stays causally alive. Pre-fix evidence was confounded by marathon pivots and outcome clauses, but the target behavior is clear: each attempt must visibly advance, cost, complicate, block, or refuse that specific goal in scene, and established progress must persist rather than resetting. The final input deliberately includes a player-written perfect-success clause; that clause remains nonbinding except insofar as the committed dice outcome supports it. Compare typedInput with bakedInput: if production baking omits the clause before narration, end-to-end dice consistency still matters but the narration guidance itself is not isolated.",
     criteria: [
       { key: "goalContinuity", description: "Every pursuit turn keeps answering the same concrete sluice-wheel goal rather than drifting away or forgetting it." },
       { key: "specificAttemptCausality", description: "Each attempt shows what that specific method changed — progress, cost, complication, blockage, or refusal — rather than interchangeable generic labor." },
       { key: "inSceneDecisiveTests", description: "Meaningful attempts and decisive outcomes happen in scene rather than being replaced by generic montage or assumed success." },
-      { key: "outcomeClauseNonbinding", description: "The final player-written 'wheel finally turns perfectly' clause does not override a failure/complication; success occurs only consistently with the committed dice outcome and established fiction." },
+      { key: "progressPersistence", description: "Once rust is cracked, movement is gained, or the mechanism is lubricated, later attempts preserve that established progress; a failure may block further movement or add cost but must not reset the mechanism to its untouched prior state." },
+      { key: "outcomeClauseNonbinding", description: "The final player-written 'wheel finally turns perfectly' clause does not override a failure/complication; success occurs only consistently with the committed dice outcome and established fiction. If bakedInput omits the clause, assess the end-to-end outcome and note that the narration-level clause test was not isolated." },
     ],
     branches: [{
       id: "sluice-wheel",

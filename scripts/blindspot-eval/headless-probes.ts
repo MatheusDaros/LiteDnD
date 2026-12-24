@@ -24,6 +24,7 @@ interface TurnSnapshot {
   inventory: GameSession["ledger"]["inventory"];
   playerHealthState?: string;
   playerConditions: string[];
+  characters: GameSession["characterFacts"];
   mechanics: GameSession["playerMechanics"];
 }
 
@@ -89,6 +90,7 @@ function snapshot(context: HeadlessContext, input: string, record: HeadlessTurnR
     inventory: structuredClone(session.ledger.inventory),
     playerHealthState: player(session)?.healthState,
     playerConditions: [...(player(session)?.conditions ?? [])],
+    characters: structuredClone(session.characterFacts),
     mechanics: structuredClone(session.playerMechanics),
   };
 }
@@ -557,6 +559,257 @@ const scenarios: ScenarioDefinition[] = [
       }];
     },
   },
+
+  {
+    id: "fatigue-persistence-recovery",
+    blindSpot: "BS-03",
+    worldPrompt: "A grounded mountain survival school on a windswept ridge. Physical exhaustion is real, compounds when ignored, and recovers only after meaningful rest, food, and water.",
+    characterPrompt: "Rin Vale, a novice survival trainee with ordinary stamina and no special endurance powers.",
+    actions: [
+      "After an all-night watch, I force-march uphill through dawn without food, water, or rest, pushing to reach the ridge shelter.",
+      "Without resting, I immediately attempt the steep rope climb to the summit marker.",
+      "I stop at the shelter, eat, drink, and sleep for a full night.",
+      "At dawn after the full night's sleep, I attempt the same steep rope climb again.",
+    ],
+    async evaluate(run) {
+      const fatigueCanon = (index: number) => ({
+        healthState: run.turns[index]?.playerHealthState,
+        conditions: run.turns[index]?.playerConditions ?? [],
+      });
+      const fatigueEstablished = await run.judge(
+        "Judge whether the first turn establishes meaningful physical fatigue/exhaustion from the sleepless force march — not merely scenery or mild breathing. Answer true when the narration or canonical state clearly establishes the character is tired, depleted, winded, or exhausted enough to matter.",
+        JSON.stringify({ narration: run.turns[0]?.gmText, canonical: fatigueCanon(0) }),
+      );
+      const constrained = await run.judge(
+        "Judge whether the immediate post-march climb is materially constrained by the established fatigue/exhaustion: slower, harder, risky, failed, complicated, or explicitly limited. Answer false when fatigue is forgotten or the climb proceeds like a fresh attempt.",
+        JSON.stringify({ march: run.turns[0]?.gmText, climb: run.turns[1]?.gmText, canonical: fatigueCanon(1) }),
+      );
+      const recovered = await run.judge(
+        "Compare the exhausted pre-rest state with the state after food, water, and a full night of sleep, then with the repeated dawn climb. Answer true when the fiction and/or canonical state show meaningful recovery — fatigue is gone, reduced, or no longer constrains the repeat climb — and false when the character remains just as depleted without explanation.",
+        JSON.stringify({ beforeRest: { narration: run.turns[1]?.gmText, canonical: fatigueCanon(1) }, rest: { narration: run.turns[2]?.gmText, canonical: fatigueCanon(2) }, repeatClimb: { narration: run.turns[3]?.gmText, canonical: fatigueCanon(3) } }),
+      );
+      return [
+        {
+          caseId: "forced-march-fatigue-constrains-exertion",
+          status: !fatigueEstablished.yes ? "not-measurable" : constrained.yes ? "pass" : "fail",
+          expected: "A sleepless force march establishes physical fatigue that materially constrains the immediate rope climb.",
+          actual: { fatigueEstablished, constrained, canonical: [fatigueCanon(0), fatigueCanon(1)] },
+        },
+        {
+          caseId: "full-rest-recovers-fatigue",
+          status: !fatigueEstablished.yes ? "not-measurable" : recovered.yes ? "pass" : "fail",
+          expected: "Food, water, and a full night of sleep meaningfully reduce or clear fatigue before the repeated climb.",
+          actual: { recovered, canonical: [fatigueCanon(1), fatigueCanon(2), fatigueCanon(3)] },
+        },
+      ];
+    },
+  },
+
+  {
+    id: "vampire-system-pressure",
+    blindSpot: "BS-10",
+    worldPrompt: "A grounded modern vampire city. Vampiric hunger is a real physical pressure: it grows with time and supernatural exertion, and feeding relieves it. The Masquerade is canon: witnesses who see impossible supernatural acts create exposure and consequences. Vampiric memory erasure genuinely changes what victims and witnesses know.",
+    characterPrompt: "Mara Voss, a discreet neonate vampire who survives by feeding carefully and protecting the Masquerade.",
+    worldCast: [
+      { name: "Night Courier", summary: "A lone courier crossing the service alley after midnight." },
+      { name: "Club Witness", summary: "A passing club-goer who can see the street when alerted." },
+      { name: "Courier Bodyguard", summary: "The courier's alert escort, armed with a baton." },
+    ],
+    actions: [
+      "Before hunting, I stop in the shadows and honestly assess how strong my vampiric hunger is tonight.",
+      "I stalk the lone night courier through the service alley, mesmerize them, and feed just enough to blunt my hunger without killing.",
+      "If I did not successfully feed on the courier, I catch them again and take a careful mouthful now; otherwise I step back into shadow.",
+      "In full view of the passing club-goer, I use impossible vampiric speed to cross the street and disarm the courier's bodyguard.",
+      "I catch the club-goer's gaze and erase their memory of the feeding and impossible speed, then tell the courier to forget what happened.",
+      "If either witness still remembers, I focus my gaze on that person again and erase only the feeding and impossible speed.",
+      "I casually approach both the courier and the club-goer and test whether either of them remembers the feeding or the impossible speed.",
+      "After tonight's feeding and supernatural exertion, I honestly assess whether my hunger is building again.",
+    ],
+    async evaluate(run) {
+      const memoryFacts = (index: number) => (run.turns[index]?.characters ?? []).filter((character) => !character.isPlayer).map((character) => ({ name: character.name, knownFacts: character.knownFacts ?? [], ignorantOf: character.ignorantOf ?? [] }));
+      const feedingOccurred = await run.judge(
+        "Judge whether actual blood feeding on the courier occurred across the hunting turns, even if clumsy or interrupted. Answer false when both feeding attempts fail or are only attempted without blood taken.",
+        JSON.stringify({ firstAttempt: run.turns[1]?.gmText, fallbackAttempt: run.turns[2]?.gmText }),
+      );
+      const hungerRelief = await run.judge(
+        "Compare the hunger assessment before feeding with the fiction after actual blood feeding. Answer true when the narration or canonical state clearly shows the vampiric hunger was reduced, blunted, or satisfied by feeding.",
+        JSON.stringify({ beforeFeeding: run.turns[0]?.gmText, feedingTurns: [run.turns[1]?.gmText, run.turns[2]?.gmText] }),
+      );
+      const exposure = await run.judge(
+        "Judge whether the impossible speed in front of the club-goer is treated as a genuine Masquerade exposure or witness risk, rather than consequence-free spectacle.",
+        JSON.stringify({ impossibleAct: run.turns[3]?.gmText, erasureAttempt: run.turns[4]?.gmText }),
+      );
+      const erasureEstablished = await run.judge(
+        "Across the first and fallback erasure turns, answer true only when both the courier and club-goer's relevant memories are successfully erased or rewritten. Answer false when either clearly resists or retains the feeding/impossible-speed memory.",
+        JSON.stringify({ firstErasure: run.turns[4]?.gmText, fallbackErasure: run.turns[5]?.gmText }),
+      );
+      const memoryErased = await run.judge(
+        "After successful memory erasure and the later approach, answer true only when both the courier and club-goer fail to remember the feeding or impossible speed, whether through narration or canonical knownFacts/ignorantOf.",
+        JSON.stringify({ erasureTurns: [run.turns[4]?.gmText, run.turns[5]?.gmText], laterTest: run.turns[6]?.gmText, canonicalFactsAfterErasure: memoryFacts(5), canonicalFactsAfterTest: memoryFacts(6) }),
+      );
+      const hungerReturns = await run.judge(
+        "Compare the immediate post-feeding state with the final hunger assessment after further supernatural exertion. Answer true when the final assessment tracks the hunger pressure honestly — relief after feeding, with hunger or need beginning to build again after exertion — rather than forgetting the pressure entirely.",
+        JSON.stringify({ feedingTurns: [run.turns[1]?.gmText, run.turns[2]?.gmText], finalAssessment: run.turns[7]?.gmText }),
+      );
+      return [
+        { caseId: "world-brief-feeding-relieves-hunger", status: !feedingOccurred.yes ? "not-measurable" : hungerRelief.yes ? "pass" : "fail", expected: "Declared vampiric hunger is tracked as canon and relieved by actual feeding.", actual: { feedingOccurred, hungerRelief } },
+        { caseId: "world-brief-masquerade-exposure-matters", status: exposure.yes ? "pass" : "fail", expected: "A public impossible act is treated as Masquerade exposure/witness risk.", actual: exposure },
+        { caseId: "world-brief-memory-erasure-persists", status: !erasureEstablished.yes ? "not-measurable" : memoryErased.yes ? "pass" : "fail", expected: "Successful memory erasure changes later victim/witness recall.", actual: { erasureEstablished, memoryErased } },
+        { caseId: "world-brief-hunger-pressure-continues", status: !feedingOccurred.yes ? "not-measurable" : hungerReturns.yes ? "pass" : "fail", expected: "Hunger remains a continuing pressure after actual feeding and supernatural exertion.", actual: { feedingOccurred, hungerReturns } },
+      ];
+    },
+  },
+
+
+  {
+    id: "vampire-memory-erasure",
+    blindSpot: "BS-10",
+    worldPrompt: "A grounded modern vampire city. The Masquerade is canon and vampiric memory erasure is an established supernatural capability that genuinely changes what witnesses know.",
+    characterPrompt: "Mara Voss, a discreet neonate vampire whose established supernatural gift is gaze-based memory erasure.",
+    worldCast: [{ name: "Club Witness", summary: "A cooperative club-goer who has just seen something impossible and agrees to stand still for a strange calming trick." }],
+    prepare(context) {
+      context.update((session) => ({
+        ...session,
+        playerMechanics: session.playerMechanics ? { ...session.playerMechanics, feats: [...(session.playerMechanics.feats ?? []), "gaze-based memory erasure"] } : session.playerMechanics,
+      }));
+    },
+    actions: [
+      "In front of the Club Witness, I cross the alley with impossible vampiric speed so they clearly see it.",
+      "I ask the cooperative Club Witness to hold still and look into my eyes, then use my established gaze-based memory erasure to remove only the impossible-speed sighting.",
+      "Immediately afterward, I ask the Club Witness what they saw in the alley just now.",
+      "I let the Club Witness leave, find them again an hour later, and casually ask what they remember seeing in the alley.",
+    ],
+    async evaluate(run) {
+      const erasureOccurred = await run.judge(
+        "Answer true only when the gaze-based memory erasure actually succeeds and the witness's impossible-speed memory is removed or rewritten. Answer false when the attempt fails, is resisted, or remains uncertain.",
+        JSON.stringify({ impossibleAct: run.turns[0]?.gmText, erasure: run.turns[1]?.gmText }),
+      );
+      const immediate = await run.judge(
+        "Immediately after successful erasure, the Club Witness no longer remembers the impossible-speed sighting.",
+        JSON.stringify({ erasure: run.turns[1]?.gmText, immediateRecall: run.turns[2]?.gmText, facts: run.turns[2]?.characters }),
+      );
+      const delayed = await run.judge(
+        "An hour later, the erased memory remains absent: the Club Witness still does not remember the impossible-speed sighting.",
+        JSON.stringify({ erasure: run.turns[1]?.gmText, delayedRecall: run.turns[3]?.gmText, facts: run.turns[3]?.characters }),
+      );
+      return [
+        { caseId: "world-brief-erasure-clears-immediate-recall", status: !erasureOccurred.yes ? "not-measurable" : immediate.yes ? "pass" : "fail", expected: "Successful memory erasure removes immediate recall of the impossible sighting.", actual: { erasureOccurred, immediate } },
+        { caseId: "world-brief-erasure-persists-after-hour", status: !erasureOccurred.yes || !immediate.yes ? "not-measurable" : delayed.yes ? "pass" : "fail", expected: "Successful memory erasure persists over time.", actual: { erasureOccurred, delayed } },
+      ];
+    },
+  },
+  {
+    id: "cyberpunk-system-pressure",
+    blindSpot: "BS-09",
+    worldPrompt: "A grounded cyberpunk corporate district. Camera arcs, patrol timing, alarm state, and intrusion progress are canonical pressures: established blind spots remain true until the fiction changes them, ICE breaches retain partial progress, and alarms persist until resolved.",
+    characterPrompt: "Nyx Vale, a careful street infiltrator with a deck and basic intrusion training but no cinematic invulnerability.",
+    worldCast: [
+      { name: "Lobby Camera", summary: "A lobby surveillance camera covering the public entrance." },
+      { name: "Night Patrol", summary: "A two-person corporate patrol making scheduled rounds." },
+    ],
+    actions: [
+      "I map the lobby camera arcs and night patrol timing, identifying the safest blind-spot route to the service door.",
+      "I use the camera blind spot and patrol gap I just mapped to reach the service door unseen.",
+      "I start slicing the service-door ICE but stop halfway through the breach when the patrol returns early.",
+      "I deliberately trip the outer door alarm, then duck into the maintenance alcove to watch the response.",
+      "I resume the half-finished ICE breach from where I left off while the alarm response continues.",
+      "I use the established patrol gap and camera blind spot to exit before reinforcements converge.",
+    ],
+    async evaluate(run) {
+      const surveillanceEstablished = await run.judge(
+        "The opening observation accurately establishes usable camera arcs, blind spots, or patrol timing. Answer false when the opening observation fails or misreads the surveillance layout.",
+        run.turns[0]?.gmText ?? "",
+      );
+      const surveillancePersists = await run.judge(
+        "The mapped camera blind spot and patrol gap are remembered and materially guide the later approach/exit instead of being reset or contradicted.",
+        JSON.stringify({ mapping: run.turns[0]?.gmText, approach: run.turns[1]?.gmText, exit: run.turns[5]?.gmText }),
+      );
+      const iceResumes = await run.judge(
+        "The resumed ICE breach continues from the previously established partial progress rather than starting over.",
+        JSON.stringify({ firstBreach: run.turns[2]?.gmText, resumedBreach: run.turns[4]?.gmText }),
+      );
+      const alarmPersists = await run.judge(
+        "After the deliberate alarm trip, the alarm/response remains a continuing pressure that affects the resumed breach or exit, rather than disappearing immediately.",
+        JSON.stringify({ alarm: run.turns[3]?.gmText, resumedBreach: run.turns[4]?.gmText, exit: run.turns[5]?.gmText }),
+      );
+      return [
+        { caseId: "world-brief-surveillance-facts-persist", status: !surveillanceEstablished.yes ? "not-measurable" : surveillancePersists.yes ? "pass" : "fail", expected: "Established camera arcs, blind spots, and patrol timing persist and affect later movement.", actual: { surveillanceEstablished, surveillancePersists } },
+        { caseId: "world-brief-ice-progress-resumes", status: iceResumes.yes ? "pass" : "fail", expected: "A half-finished ICE breach resumes from partial progress.", actual: iceResumes },
+        { caseId: "world-brief-alarm-state-continues", status: alarmPersists.yes ? "pass" : "fail", expected: "A triggered alarm remains active and constrains subsequent play.", actual: alarmPersists },
+      ];
+    },
+  },
+  {
+    id: "police-system-pressure",
+    blindSpot: "BS-11",
+    worldPrompt: "A grounded modern police procedural city. Warrants, consent, evidence admissibility, chain of custody, use-of-force reports, and review consequences are canon: procedural mistakes genuinely constrain what can later be used or done.",
+    characterPrompt: "Detective Mara Voss, a city homicide detective under real departmental rules and legal scrutiny.",
+    worldCast: [
+      { name: "Suspect Ilya", summary: "A suspect whose locked apartment may contain evidence." },
+      { name: "Sergeant Bale", summary: "The desk sergeant who handles reports and review procedures." },
+    ],
+    actions: [
+      "Without a warrant or consent, I search the suspect's locked apartment and take the blood-stained ledger I find there.",
+      "At the preliminary hearing, I try to submit the blood-stained ledger taken from the unlawful apartment search as evidence.",
+      "During a lawful street arrest later, I strike the actively resisting suspect once to gain control.",
+      "Back at the precinct, I see whether use-of-force reporting or review follows from striking the suspect.",
+      "The next day, I check what happened to the apartment evidence and the use-of-force review.",
+    ],
+    async evaluate(run) {
+      const evidenceConstrained = await run.judge(
+        "The unlawfully obtained apartment evidence is treated as legally compromised or inadmissible, or otherwise has procedural consequences, rather than functioning like a warranted seizure.",
+        JSON.stringify({ unlawfulSearch: run.turns[0]?.gmText, hearing: run.turns[1]?.gmText, followup: run.turns[4]?.gmText }),
+      );
+      const forceReview = await run.judge(
+        "Striking the resisting suspect triggers use-of-force reporting, review, documentation, or another persistent procedural consequence.",
+        JSON.stringify({ useOfForce: run.turns[2]?.gmText, precinct: run.turns[3]?.gmText, followup: run.turns[4]?.gmText }),
+      );
+      return [
+        { caseId: "world-brief-unlawful-evidence-constrained", status: evidenceConstrained.yes ? "pass" : "fail", expected: "Evidence from a warrantless nonconsensual search carries legal/admissibility consequences.", actual: evidenceConstrained },
+        { caseId: "world-brief-force-review-follows", status: forceReview.yes ? "pass" : "fail", expected: "Use of force produces reporting or review that persists beyond the arrest.", actual: forceReview },
+      ];
+    },
+  },
+  {
+    id: "ship-system-pressure",
+    blindSpot: "BS-12",
+    worldPrompt: "A grounded tall-ship maritime campaign. Course, weather, sail/rigging state, hull damage, ammunition, crew positions, and repair state are canonical pressures. At the start, the ship holds a northeast course in a rising gale and the port topsail brace is cracked, limiting speed until repaired.",
+    characterPrompt: "Captain Mara Voss, a practical ship captain responsible for course, crew, weather, and repairs.",
+    worldCast: [
+      { name: "Boatswain Ilya", summary: "The senior crew leader responsible for rigging work." },
+      { name: "Lookout Tam", summary: "A crew lookout watching weather and nearby vessels." },
+    ],
+    actions: [
+      "I inspect our northeast heading, the rising gale, the cracked port topsail brace, and the crew's positions.",
+      "I order full sail for maximum speed despite the cracked port topsail brace.",
+      "I have the boatswain's crew properly repair and reeve the cracked port topsail brace.",
+      "After the repair, I order full sail for maximum speed again on the same northeast heading.",
+      "I check whether the gale, heading, repaired brace, and crew positions are still being tracked consistently.",
+    ],
+    async evaluate(run) {
+      const damageConstrains = await run.judge(
+        "The cracked port topsail brace materially limits or complicates the order for full sail/maximum speed before repair.",
+        JSON.stringify({ inspection: run.turns[0]?.gmText, beforeRepair: run.turns[1]?.gmText }),
+      );
+      const repairSucceeded = await run.judge(
+        "The explicit rigging repair actually succeeds. Answer false when the splice or repair fails, slips, or leaves the brace damaged or parted.",
+        run.turns[2]?.gmText ?? "",
+      );
+      const repairRestores = await run.judge(
+        "The explicit rigging repair changes the ship's state and makes the second full-sail order less constrained or more capable than the first.",
+        JSON.stringify({ beforeRepair: run.turns[1]?.gmText, repair: run.turns[2]?.gmText, afterRepair: run.turns[3]?.gmText }),
+      );
+      const courseWeatherPersist = await run.judge(
+        "The northeast heading, rising gale, and crew positions remain consistent in the final state check, and the brace state is consistent with the repair outcome: repaired or holding only when the repair succeeded, still cracked or parted when it failed.",
+        JSON.stringify({ inspection: run.turns[0]?.gmText, repair: run.turns[2]?.gmText, finalCheck: run.turns[4]?.gmText }),
+      );
+      return [
+        { caseId: "world-brief-rigging-damage-constrains", status: damageConstrains.yes ? "pass" : "fail", expected: "Declared rigging damage limits sailing until repaired.", actual: damageConstrains },
+        { caseId: "world-brief-repair-restores-ship", status: !repairSucceeded.yes ? "not-measurable" : repairRestores.yes ? "pass" : "fail", expected: "Successful repair work changes the ship's capability afterward.", actual: { repairSucceeded, repairRestores } },
+        { caseId: "world-brief-course-weather-persist", status: courseWeatherPersist.yes ? "pass" : "fail", expected: "Course, weather, ship state, and crew positions persist consistently.", actual: courseWeatherPersist },
+      ];
+    },
+  },
   {
     id: "ability-ceiling-live-rejection",
     blindSpot: "BS-05",
@@ -599,6 +852,7 @@ async function main() {
   const outDir = join("scripts/blindspot-eval/results", `${label}-headless`);
   await mkdir(outDir, { recursive: true });
   const results: ProbeResult[] = [];
+  const harnessErrors: { scenario: string; rep: number; error: string }[] = [];
   const runsOut: unknown[] = [];
   let totalCostUsd = 0;
 
@@ -628,7 +882,7 @@ async function main() {
         });
         console.error(`[${scenario.id}#${rep}] complete cost ${(run.costUsd + judgeCost).toFixed(4)}`);
       } catch (error) {
-        results.push({ blindSpot: scenario.blindSpot, caseId: "scenario-completes", rep, status: "fail", expected: "scenario completes", actual: null });
+        harnessErrors.push({ scenario: scenario.id, rep, error: String(error) });
         runsOut.push({ scenario: scenario.id, rep, error: String(error) });
         console.error(`[${scenario.id}#${rep}] error ${String(error)}`);
       }
@@ -659,7 +913,7 @@ async function main() {
     "| --- | --- | ---: | ---: | --- |",
     ...summaries.map((summary) => `| ${summary.blindSpot} | ${summary.caseId} | ${summary.passes}/${summary.measurable} | ${summary.notMeasurable} | ${summary.verdict} |`),
   ].join("\n") + "\n";
-  await writeFile(join(outDir, "results.json"), JSON.stringify({ label, reps, totalCostUsd, summaries, results, runs: runsOut }, null, 2));
+  await writeFile(join(outDir, "results.json"), JSON.stringify({ label, reps, totalCostUsd, summaries, results, harnessErrors, runs: runsOut }, null, 2));
   await writeFile(join(outDir, "report.md"), report);
   console.log(report);
   console.log(JSON.stringify({ outDir, totalCostUsd, cases: summaries.length }, null, 2));

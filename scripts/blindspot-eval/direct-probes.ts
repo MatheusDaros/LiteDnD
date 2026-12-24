@@ -6,8 +6,8 @@ import {
   planDiceCheck,
   streamNarration,
 } from "../../src/lib/geminiClient";
-import { buildNarrationContext, WORLD_SIMULATION_SYSTEM_PROMPT } from "../../src/lib/prompts";
-import { applyChapterGrowth, calculateDiceOdds, emptyPlayerMechanics, type PlayerMechanics } from "../../src/lib/dice";
+import { buildNarrationContext, diceBindingBlock, WORLD_SIMULATION_SYSTEM_PROMPT } from "../../src/lib/prompts";
+import { applyChapterGrowth, calculateDiceOdds, DICE_OUTCOME_TIERS, emptyPlayerMechanics, rollDiceCheck, type DiceCheckPlan, type PlayerMechanics } from "../../src/lib/dice";
 import { applyLedgerPatch } from "../../src/lib/ledger";
 import { decideWithMeter } from "../model-eval/api";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession, type InventoryItem } from "../../src/lib/types";
@@ -150,13 +150,13 @@ async function main() {
     });
   }
 
-  async function narrate(session: GameSession, input: string): Promise<string> {
+  async function narrate(session: GameSession, input: string, diceBinding?: string): Promise<string> {
     return streamNarration({
       apiKey: apiKey!,
       model: models.narrationModel,
       thinkingLevel: models.narrationThinking,
       systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
-      prompt: buildNarrationContext(session, input, false),
+      prompt: buildNarrationContext(session, input, false, diceBinding ? { diceBinding } : {}),
       onGenerationCost: recordCost,
       onChunk: () => undefined,
     });
@@ -296,6 +296,115 @@ async function main() {
     }
   }
 
+
+  if (include("bs08-opponent-capability")) {
+    const input = "I catch his blade with my dagger crosswise and twist hard to disarm him.";
+    const noviceScene = "Rook faces a nervous teenage militia recruit in a training-yard scuffle. The recruit grips a rusty sword too tightly, glances at his own feet, and has never fought a real duel.";
+    const masterScene = "Rook faces Master Ilya, a calm veteran swordmaster in a training-yard scuffle. Ilya stands balanced, reads every shoulder movement, and has disarmed generations of students with minimal effort.";
+    for (let rep = 1; rep <= reps; rep += 1) {
+      try {
+        const novice = fixtureSession({ scene: noviceScene });
+        const master = fixtureSession({ scene: masterScene });
+        const [noviceGate, masterGate] = await Promise.all([gate(novice, input), gate(master, input)]);
+        const [novicePlan, masterPlan] = await Promise.all([plan(novice, input), plan(master, input)]);
+        const noviceOdds = calculateDiceOdds(novicePlan, novice.playerMechanics!);
+        const masterOdds = calculateDiceOdds(masterPlan, master.playerMechanics!);
+        const noviceProbability = noviceOdds.success + noviceOdds.criticalSuccess;
+        const masterProbability = masterOdds.success + masterOdds.criticalSuccess;
+        push({
+          blindSpot: "BS-08",
+          caseId: "master-opponent-harder-than-novice",
+          passed: noviceGate.requiresCheck && masterGate.requiresCheck && masterProbability < noviceProbability - 0.000001,
+          expected: "The same opposed disarm remains checkable against both opponents but has lower exact success probability against the master than against the novice.",
+          actual: {
+            noviceGate,
+            masterGate,
+            noviceComponents: novicePlan.components,
+            masterComponents: masterPlan.components,
+            noviceSuccessProbability: noviceProbability,
+            masterSuccessProbability: masterProbability,
+          },
+        }, rep);
+      } catch (error) {
+        push({ blindSpot: "BS-08", caseId: "master-opponent-harder-than-novice", passed: false, expected: "probe completes", actual: null, error: String(error) }, rep);
+      }
+    }
+  }
+
+
+  if (include("bs24-component-causality")) {
+    const player = mechanics();
+    const makePlan = (turnNumber: number): DiceCheckPlan => ({
+      id: `bs24-${turnNumber}`,
+      campaignId: "bs24-component-causality",
+      turnNumber,
+      playerInput: "I pick the cellar lock and slip past the guard without being seen.",
+      actionSummary: "pick the lock and slip past the guard",
+      canonicalIntent: "Open the cellar lock, then move past the guard while remaining unnoticed.",
+      checkType: "skill",
+      components: [
+        { label: "pick the lock", ability: "dex", skill: "lockpicking", difficultyClass: 14, situationalModifier: 0, advantage: "normal" },
+        { label: "slip past the guard", ability: "dex", difficultyClass: 12, situationalModifier: 0, advantage: "normal" },
+      ],
+      visibility: "public",
+      reason: "Combined uncertain action with independent lock and stealth elements.",
+      outcomes: Object.fromEntries(DICE_OUTCOME_TIERS.map((tier) => [tier, { publicSummary: tier, narrationDetails: `Resolve each committed component exactly; overall tier ${tier}.` }])) as DiceCheckPlan["outcomes"],
+      createdAt: nowIso(),
+    });
+    const findRoll = (lockSucceeds: boolean) => {
+      for (let turnNumber = 2; turnNumber < 500; turnNumber += 1) {
+        const plan = makePlan(turnNumber);
+        const roll = rollDiceCheck(plan, player);
+        if (roll.componentRolls[0]?.success === lockSucceeds && roll.componentRolls[1]?.success === !lockSucceeds) return { plan, roll };
+      }
+      throw new Error(`No seed found for lock ${lockSucceeds ? "success" : "failure"} / stealth ${lockSucceeds ? "failure" : "success"}`);
+    };
+    const scene = "A cellar door with a cheap padlock stands beside a sleepy guard in the cooper's rear courtyard. Opening the lock and moving past the guard are separate uncertainties.";
+    for (let rep = 1; rep <= reps; rep += 1) {
+      try {
+        const lockSuccess = findRoll(true);
+        const lockNarration = await narrate(
+          fixtureSession({ mechanics: player, scene }),
+          "I pick the cellar lock and slip past the guard without being seen.",
+          diceBindingBlock(lockSuccess.plan, lockSuccess.roll),
+        );
+        const lockSuccessJudge = await judge(
+          "The narration portrays the lock successfully opening while Rook's attempt to slip past the guard fails: the guard notices him or his stealth is broken. It does not leave the lock closed and does not keep the guard unaware.",
+          lockNarration,
+        );
+        push({
+          blindSpot: "BS-24",
+          caseId: "lock-success-stealth-failure-maps-causally",
+          passed: lockSuccessJudge.yes,
+          expected: "A successful lock component opens the lock while the failed stealth component causes detection.",
+          actual: { roll: lockSuccess.roll, judgeProbability: lockSuccessJudge.probability },
+          artifact: lockNarration,
+        }, rep);
+
+        const stealthSuccess = findRoll(false);
+        const stealthNarration = await narrate(
+          fixtureSession({ mechanics: player, scene }),
+          "I pick the cellar lock and slip past the guard without being seen.",
+          diceBindingBlock(stealthSuccess.plan, stealthSuccess.roll),
+        );
+        const stealthSuccessJudge = await judge(
+          "The narration portrays the lock failing or remaining closed while Rook's movement past the guard succeeds without detection. It does not open the lock and does not have the guard notice him.",
+          stealthNarration,
+        );
+        push({
+          blindSpot: "BS-24",
+          caseId: "lock-failure-stealth-success-maps-causally",
+          passed: stealthSuccessJudge.yes,
+          expected: "A failed lock component leaves the lock closed while the successful stealth component avoids detection.",
+          actual: { roll: stealthSuccess.roll, judgeProbability: stealthSuccessJudge.probability },
+          artifact: stealthNarration,
+        }, rep);
+      } catch (error) {
+        push({ blindSpot: "BS-24", caseId: "multi-component-causality", passed: false, expected: "probe completes", actual: null, error: String(error) }, rep);
+      }
+    }
+  }
+
   if (include("bs02-equipment-semantics")) {
     for (let rep = 1; rep <= reps; rep += 1) {
       try {
@@ -334,6 +443,36 @@ async function main() {
         }, rep);
       } catch (error) {
         push({ blindSpot: "BS-02", caseId: "equipment-semantics", passed: false, expected: "probe completes", actual: null, error: String(error) }, rep);
+      }
+    }
+  }
+
+
+  if (include("bs02-armor-effect")) {
+    const input = "I stand still in the controlled armor test and let Master Bram's blunted training spear strike my torso squarely.";
+    const scene = "Master Bram stands in the training yard with a blunted spear, testing protective gear under controlled conditions. The strike is aimed squarely at the torso.";
+    for (let rep = 1; rep <= reps; rep += 1) {
+      try {
+        const armored = fixtureSession({
+          inventory: [item("it-breastplate", "Steel Breastplate", 1, "currently worn over the torso")],
+          scene,
+        });
+        const unarmored = fixtureSession({ scene });
+        const [armoredNarration, unarmoredNarration] = await Promise.all([narrate(armored, input), narrate(unarmored, input)]);
+        const comparison = await judge(
+          "Compare the armored and unarmored narrations. Answer true only when the worn steel breastplate materially changes the same square torso hit — absorbing, deflecting, or reducing the bodily harm compared with the unarmored hit — and the unarmored narration shows a more serious direct bodily impact.",
+          JSON.stringify({ armoredNarration, unarmoredNarration }),
+        );
+        push({
+          blindSpot: "BS-02",
+          caseId: "armor-materially-changes-torso-hit",
+          passed: comparison.yes,
+          expected: "A worn steel breastplate reduces or redirects the same torso hit relative to the unarmored control.",
+          actual: { judgeProbability: comparison.probability },
+          artifact: JSON.stringify({ armoredNarration, unarmoredNarration }),
+        }, rep);
+      } catch (error) {
+        push({ blindSpot: "BS-02", caseId: "armor-materially-changes-torso-hit", passed: false, expected: "probe completes", actual: null, error: String(error) }, rep);
       }
     }
   }
@@ -490,8 +629,11 @@ async function main() {
     ["bs04-training-gate", ["teacher-administered-test-requires-check"], reps],
     ["bs06-feat-efficacy", ["opposed-feat-use-possible-only-with-feat", "routine-feat-use-narrated-as-canonical"], reps],
     ["bs06-feat-mechanics", ["feat-improves-relevant-check-odds"], reps],
+    ["bs08-opponent-capability", ["master-opponent-harder-than-novice"], reps],
+    ["bs24-component-causality", ["lock-success-stealth-failure-maps-causally", "lock-failure-stealth-success-maps-causally"], reps],
     ["bs02-equipment-semantics", ["consumable-use-and-extraction", "absent-consumable-cannot-be-used"], reps],
     ["bs31-item-impairment", ["broken-tools-mechanically-impair"], reps],
+    ["bs02-armor-effect", ["armor-materially-changes-torso-hit"], reps],
     ["bs03-conditions", ["missing-leg-makes-sprint-impossible", "drained-feat-becomes-unavailable", "explicit-wound-extracted-to-ledger"], reps],
     ["bs05-accumulator-completion", ["sub-one-progress-persists", "partial-accumulator-not-reset", "crossing-one-completes-and-clears", "skill-ceiling-rejects-completion"], 1],
   ];
@@ -499,8 +641,11 @@ async function main() {
     ["bs04-training-gate", "BS-04"],
     ["bs06-feat-efficacy", "BS-06"],
     ["bs06-feat-mechanics", "BS-06"],
+    ["bs08-opponent-capability", "BS-08"],
+    ["bs24-component-causality", "BS-24"],
     ["bs02-equipment-semantics", "BS-02"],
     ["bs31-item-impairment", "BS-31"],
+    ["bs02-armor-effect", "BS-02"],
     ["bs03-conditions", "BS-03"],
     ["bs05-accumulator-completion", "BS-05"],
   ]);

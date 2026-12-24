@@ -2,7 +2,7 @@
    Usage: GEMINI_API_KEY=... npm run eval:growth -- [--reps 3] [--scenarios quiet,dedicated-training] */
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { assessChapterGrowth, type ChapterGrowthAward } from "../../src/lib/geminiClient";
-import { GAME_DIFFICULTIES, normalizePlayerMechanics, type GameDifficulty, type ProgressAccumulator } from "../../src/lib/dice";
+import { GAME_DIFFICULTIES, normalizeGrowthTarget, normalizePlayerMechanics, type GameDifficulty, type ProgressAccumulator } from "../../src/lib/dice";
 import type { GameSession } from "../../src/lib/types";
 import type { GenerationCostMeasurement } from "../../src/lib/generationCosts";
 
@@ -333,13 +333,15 @@ async function main() {
 
   const summaries = scenarioIds.map((scenarioId) => {
     const scenarioRows = rows.filter((row) => row.scenario === scenarioId);
-    const successful = scenarioRows.filter((row) => Array.isArray(row.awards)) as Array<Record<string, unknown> & { awards: { kind: string; target: string; amount: number }[]; totalAmount: number; awardCount: number; costUsd: number; inputTokens: number }>;
+    const successful = scenarioRows.filter((row) => Array.isArray(row.awards)) as Array<Record<string, unknown> & { awards: { kind: ProgressAccumulator["kind"]; target: string; amount: number }[]; totalAmount: number; awardCount: number; costUsd: number; inputTokens: number }>;
     const totals = successful.map((row) => row.totalAmount);
     const counts = successful.map((row) => row.awardCount);
     const targetMap = new Map<string, { kind: string; target: string; amounts: number[]; runs: number }>();
     for (const row of successful) {
       for (const award of row.awards) {
-        const key = `${award.kind}:${award.target.toLowerCase()}`;
+        const normalizedTarget = normalizeGrowthTarget(award.kind, award.target);
+        if (!normalizedTarget) continue;
+        const key = `${award.kind}:${normalizedTarget}`;
         const entry = targetMap.get(key) ?? { kind: award.kind, target: award.target, amounts: [], runs: 0 };
         entry.amounts.push(award.amount);
         entry.runs += 1;

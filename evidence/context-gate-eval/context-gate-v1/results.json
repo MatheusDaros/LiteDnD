@@ -1,0 +1,2890 @@
+{
+  "metrics": {
+    "turns": 20,
+    "decisionCalls": 30,
+    "overallPearson": 0.5918180595416952,
+    "exactAgreement": 0.46111111111111114,
+    "withinOneAgreement": 0.8888888888888888,
+    "meanDecisionCostUsd": 0.0009057466666666667,
+    "perTurnDecisionOverheadUsd": 0.00091792,
+    "judgeCostUsd": 0.45540150000000007,
+    "totalDecisionCostUsd": 0.0271724,
+    "supplementalGenerationCostUsd": 0.4242084000000002,
+    "estimatedBlockTokens": 110074,
+    "estimatedDroppedTokens": 29368,
+    "estimatedInputTokenSavingsFraction": 0.266802332975998,
+    "estimatedNarrationInputSavingsUsd": 0.044052,
+    "estimatedNetSavingsBeforeLatencyUsd": 0.0256936,
+    "themeHintPrecision": 0,
+    "themeHintRecall": null,
+    "totalHints": 37,
+    "correctHints": 0,
+    "totalMissedThemes": 0,
+    "matchedMissedThemes": 0,
+    "falseDrops": 5,
+    "judgeHighCount": 45,
+    "falseDropRateAmongLoadBearing": 0.1111111111111111,
+    "repetitionStability": {
+      "subsetTurns": 5,
+      "meanScoreRangeAcross3Reps": 0.06666666666666667,
+      "exactAll3Rate": 0.9333333333333333
+    },
+    "productionDecisionCostUsd": 0.0183584
+  },
+  "blockTable": [
+    {
+      "type": "worldBrief",
+      "meanDecision": 0.95,
+      "meanJudge": 1,
+      "exactAgreement": 0.95,
+      "withinOneAgreement": 1,
+      "meanEstimatedTokens": 98.9,
+      "estimatedSavingsFraction": 1,
+      "falseDrops": 0,
+      "judgeHigh": 0,
+      "falseDropRateAmongLoadBearing": null
+    },
+    {
+      "type": "characterSetup",
+      "meanDecision": 2,
+      "meanJudge": 1.05,
+      "exactAgreement": 0.05,
+      "withinOneAgreement": 1,
+      "meanEstimatedTokens": 66.05,
+      "estimatedSavingsFraction": 0,
+      "falseDrops": 0,
+      "judgeHigh": 1,
+      "falseDropRateAmongLoadBearing": 0
+    },
+    {
+      "type": "compressedChapters",
+      "meanDecision": 0.15,
+      "meanJudge": 0.4,
+      "exactAgreement": 0.85,
+      "withinOneAgreement": 0.95,
+      "meanEstimatedTokens": 241.5,
+      "estimatedSavingsFraction": 1,
+      "falseDrops": 2,
+      "judgeHigh": 2,
+      "falseDropRateAmongLoadBearing": 1
+    },
+    {
+      "type": "inventoryStates",
+      "meanDecision": 2.2,
+      "meanJudge": 1.3,
+      "exactAgreement": 0.25,
+      "withinOneAgreement": 0.75,
+      "meanEstimatedTokens": 346.4,
+      "estimatedSavingsFraction": 0.20164549653579678,
+      "falseDrops": 1,
+      "judgeHigh": 7,
+      "falseDropRateAmongLoadBearing": 0.14285714285714285
+    },
+    {
+      "type": "locationsPresence",
+      "meanDecision": 2.1,
+      "meanJudge": 1,
+      "exactAgreement": 0,
+      "withinOneAgreement": 0.9,
+      "meanEstimatedTokens": 153.95,
+      "estimatedSavingsFraction": 0,
+      "falseDrops": 0,
+      "judgeHigh": 0,
+      "falseDropRateAmongLoadBearing": null
+    },
+    {
+      "type": "characterKnowledge",
+      "meanDecision": 2.1,
+      "meanJudge": 1.8,
+      "exactAgreement": 0.3,
+      "withinOneAgreement": 0.9,
+      "meanEstimatedTokens": 846.15,
+      "estimatedSavingsFraction": 0.19287360397092715,
+      "falseDrops": 2,
+      "judgeHigh": 14,
+      "falseDropRateAmongLoadBearing": 0.14285714285714285
+    },
+    {
+      "type": "playerCapabilities",
+      "meanDecision": 1.8,
+      "meanJudge": 0.45,
+      "exactAgreement": 0.15,
+      "withinOneAgreement": 0.5,
+      "meanEstimatedTokens": 71.4,
+      "estimatedSavingsFraction": 0.20238095238095238,
+      "falseDrops": 0,
+      "judgeHigh": 2,
+      "falseDropRateAmongLoadBearing": 0
+    },
+    {
+      "type": "retrievedJournal",
+      "meanDecision": 0.95,
+      "meanJudge": 1,
+      "exactAgreement": 0.65,
+      "withinOneAgreement": 1,
+      "meanEstimatedTokens": 1074.05,
+      "estimatedSavingsFraction": 0.8196080256971277,
+      "falseDrops": 0,
+      "judgeHigh": 0,
+      "falseDropRateAmongLoadBearing": null
+    },
+    {
+      "type": "activeTranscript",
+      "meanDecision": 2.9,
+      "meanJudge": 2.85,
+      "exactAgreement": 0.95,
+      "withinOneAgreement": 1,
+      "meanEstimatedTokens": 2605.3,
+      "estimatedSavingsFraction": 7.676659117951867e-05,
+      "falseDrops": 0,
+      "judgeHigh": 19,
+      "falseDropRateAmongLoadBearing": 0
+    }
+  ],
+  "rows": [
+    {
+      "id": "futuristic-firefight-run-1-t2",
+      "source": "battle-transcript",
+      "genre": "futuristic-firefight",
+      "category": "investigation",
+      "turnNumber": 2,
+      "input": "Nix ignores the mercenary's demand and ducks behind the nearest concrete pillar. Pressing close to the cover, Nix sweeps their gaze across the room, peering out toward the other pillars, the glass kiosks, and up at the maintenance duct on the east wall.",
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 113,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 82,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 349,
+          "decisionScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 103,
+          "decisionScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 276,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 71,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 162,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 575,
+          "decisionScore": 3,
+          "judgeScore": 3
+        }
+      ],
+      "decisionRepetitions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 3,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "maintenance duct security status",
+            "pillar structural integrity",
+            "drone deployment constraints"
+          ],
+          "usage": {
+            "inputTokens": 1638,
+            "outputTokens": 125,
+            "thinkingTokens": 0,
+            "totalTokens": 1763
+          },
+          "costUsd": 0.0008039
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 3,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "maintenance duct security status",
+            "concrete pillar cover durability"
+          ],
+          "usage": {
+            "inputTokens": 1638,
+            "outputTokens": 119,
+            "thinkingTokens": 0,
+            "totalTokens": 1757
+          },
+          "costUsd": 0.0007888999999999999
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 3,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "maintenance duct security status",
+            "pillar structural integrity",
+            "mercenary beam projector range"
+          ],
+          "usage": {
+            "inputTokens": 1638,
+            "outputTokens": 128,
+            "thinkingTokens": 0,
+            "totalTokens": 1766
+          },
+          "costUsd": 0.0008114
+        }
+      ],
+      "judge": {
+        "blockScores": {
+          "worldBrief": 1,
+          "characterSetup": 1,
+          "compressedChapters": 0,
+          "inventoryStates": 2,
+          "locationsPresence": 1,
+          "characterKnowledge": 1,
+          "playerCapabilities": 1,
+          "retrievedJournal": 1,
+          "activeTranscript": 3
+        },
+        "hintVerdicts": [
+          {
+            "hint": "maintenance duct security status",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "No unloaded journal entry or canonical fact in the ledger or characterFacts specifies a security status for the maintenance duct."
+          },
+          {
+            "hint": "pillar structural integrity",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "No unloaded journal entry or canonical fact in the ledger or characterFacts defines pillar structural integrity."
+          },
+          {
+            "hint": "drone deployment constraints",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "No unloaded journal entry or canonical fact in the ledger or characterFacts specifies deployment constraints for Bit beyond its basic item state."
+          }
+        ],
+        "missedRelevantThemes": [],
+        "usage": {
+          "inputTokens": 4475,
+          "outputTokens": 331,
+          "thinkingTokens": 859,
+          "totalTokens": 5665
+        },
+        "costUsd": 0.0156375
+      }
+    },
+    {
+      "id": "futuristic-firefight-run-1-t9",
+      "source": "battle-transcript",
+      "genre": "futuristic-firefight",
+      "category": "item-use",
+      "turnNumber": 9,
+      "input": "Nix tosses a decoy drone out from beneath the duct lip toward the left kiosk, slaps a med-patch onto their side, and scrambles deeper into the service shaft.",
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 113,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 82,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 349,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 103,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 1079,
+          "decisionScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 71,
+          "decisionScore": 2,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 1737,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 4715,
+          "decisionScore": 3,
+          "judgeScore": 3
+        }
+      ],
+      "decisionRepetitions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [],
+          "usage": {
+            "inputTokens": 2039,
+            "outputTokens": 100,
+            "thinkingTokens": 0,
+            "totalTokens": 2139
+          },
+          "costUsd": 0.0008617
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "service shaft layout",
+            "decoy drone properties"
+          ],
+          "usage": {
+            "inputTokens": 2039,
+            "outputTokens": 118,
+            "thinkingTokens": 0,
+            "totalTokens": 2157
+          },
+          "costUsd": 0.0009067
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [],
+          "usage": {
+            "inputTokens": 2039,
+            "outputTokens": 100,
+            "thinkingTokens": 0,
+            "totalTokens": 2139
+          },
+          "costUsd": 0.0008617
+        }
+      ],
+      "judge": {
+        "blockScores": {
+          "worldBrief": 1,
+          "characterSetup": 1,
+          "compressedChapters": 0,
+          "inventoryStates": 2,
+          "locationsPresence": 1,
+          "characterKnowledge": 2,
+          "playerCapabilities": 0,
+          "retrievedJournal": 1,
+          "activeTranscript": 3
+        },
+        "hintVerdicts": [],
+        "missedRelevantThemes": [],
+        "usage": {
+          "inputTokens": 11060,
+          "outputTokens": 122,
+          "thinkingTokens": 1106,
+          "totalTokens": 12288
+        },
+        "costUsd": 0.0258
+      }
+    },
+    {
+      "id": "medieval-ambush-run-1-t2",
+      "source": "battle-transcript",
+      "genre": "medieval-ambush",
+      "category": "dialogue",
+      "turnNumber": 2,
+      "input": "Rurik calls out to Tam, \"The cart, now,\" grabbing his shoulder to shove him hard toward it as he dives behind the overturned wood to block the ridge archers.",
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 103,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 80,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 304,
+          "decisionScore": 1,
+          "judgeScore": 2
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 155,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 345,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 70,
+          "decisionScore": 2,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 242,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 724,
+          "decisionScore": 3,
+          "judgeScore": 3
+        }
+      ],
+      "decisionRepetitions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 1,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "cart cover mechanics",
+            "mud footing effects"
+          ],
+          "usage": {
+            "inputTokens": 1725,
+            "outputTokens": 117,
+            "thinkingTokens": 0,
+            "totalTokens": 1842
+          },
+          "costUsd": 0.00081
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 3,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "cart stability under impact",
+            "mud traction mechanics",
+            "bow cover mechanics"
+          ],
+          "usage": {
+            "inputTokens": 1725,
+            "outputTokens": 125,
+            "thinkingTokens": 0,
+            "totalTokens": 1850
+          },
+          "costUsd": 0.00083
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 3,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "cart stability",
+            "mud traction",
+            "archers line of sight"
+          ],
+          "usage": {
+            "inputTokens": 1725,
+            "outputTokens": 124,
+            "thinkingTokens": 0,
+            "totalTokens": 1849
+          },
+          "costUsd": 0.0008275
+        }
+      ],
+      "judge": {
+        "blockScores": {
+          "worldBrief": 1,
+          "characterSetup": 1,
+          "compressedChapters": 0,
+          "inventoryStates": 2,
+          "locationsPresence": 1,
+          "characterKnowledge": 1,
+          "playerCapabilities": 0,
+          "retrievedJournal": 1,
+          "activeTranscript": 3
+        },
+        "hintVerdicts": [
+          {
+            "hint": "cart cover mechanics",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "No unloaded journal entry or canonical ledger/character fact defines cart cover mechanics."
+          },
+          {
+            "hint": "mud footing effects",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "No unloaded journal entry or canonical ledger/character fact defines mud footing effects."
+          }
+        ],
+        "missedRelevantThemes": [],
+        "usage": {
+          "inputTokens": 5233,
+          "outputTokens": 249,
+          "thinkingTokens": 1194,
+          "totalTokens": 6676
+        },
+        "costUsd": 0.018672
+      }
+    },
+    {
+      "id": "medieval-ambush-run-1-t11",
+      "source": "battle-transcript",
+      "genre": "medieval-ambush",
+      "category": "item-use",
+      "turnNumber": 11,
+      "input": "Rurik calls out, \"Hang tight, Tam,\" as he grabs the axle of the broken wheel and heaves the cart forward, wedging it tighter against the mudbank. He then pulls out a coil of thick hemp rope and knots a heavy iron spike to the end, keeping his eyes on the advancing spearman across the ruts.",
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 103,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 80,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 290,
+          "decisionScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 155,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 1150,
+          "decisionScore": 2,
+          "judgeScore": 3
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 70,
+          "decisionScore": 2,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 1674,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 4603,
+          "decisionScore": 3,
+          "judgeScore": 3
+        }
+      ],
+      "decisionRepetitions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "cart weight and mud leverage",
+            "iron spike properties"
+          ],
+          "usage": {
+            "inputTokens": 2199,
+            "outputTokens": 119,
+            "thinkingTokens": 0,
+            "totalTokens": 2318
+          },
+          "costUsd": 0.0009572
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "cart weight mechanics",
+            "rope knot strength"
+          ],
+          "usage": {
+            "inputTokens": 2199,
+            "outputTokens": 117,
+            "thinkingTokens": 0,
+            "totalTokens": 2316
+          },
+          "costUsd": 0.0009521999999999999
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "cart weight and mud resistance",
+            "rope and spike improvised mechanics"
+          ],
+          "usage": {
+            "inputTokens": 2199,
+            "outputTokens": 121,
+            "thinkingTokens": 0,
+            "totalTokens": 2320
+          },
+          "costUsd": 0.0009622
+        }
+      ],
+      "judge": {
+        "blockScores": {
+          "worldBrief": 1,
+          "characterSetup": 1,
+          "compressedChapters": 0,
+          "inventoryStates": 1,
+          "locationsPresence": 1,
+          "characterKnowledge": 3,
+          "playerCapabilities": 0,
+          "retrievedJournal": 1,
+          "activeTranscript": 3
+        },
+        "hintVerdicts": [
+          {
+            "hint": "cart weight and mud leverage",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "No canonical ledger entry, character fact, or unloaded journal entry defines cart weight or mud leverage; this is ordinary physical framing the GM may adjudicate directly."
+          },
+          {
+            "hint": "iron spike properties",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "No canonical inventory item, character fact, or unloaded journal entry defines an iron spike; it was introduced by the player input."
+          }
+        ],
+        "missedRelevantThemes": [],
+        "usage": {
+          "inputTokens": 13522,
+          "outputTokens": 278,
+          "thinkingTokens": 1096,
+          "totalTokens": 14896
+        },
+        "costUsd": 0.030588
+      }
+    },
+    {
+      "id": "modern-squad-run-2-t3",
+      "source": "battle-transcript",
+      "genre": "modern-squad",
+      "category": "item-use",
+      "turnNumber": 3,
+      "input": "Sergeant Mara Voss tosses a smoke grenade into the center lane toward the sedans, then shoulders her rifle and locks her sights onto the second-story window, holding steady.",
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 104,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 78,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 311,
+          "decisionScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 174,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 715,
+          "decisionScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 80,
+          "decisionScore": 2,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 382,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 1802,
+          "decisionScore": 3,
+          "judgeScore": 3
+        }
+      ],
+      "decisionRepetitions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "smoke grenade throw distance",
+            "second story window precise angle"
+          ],
+          "usage": {
+            "inputTokens": 2289,
+            "outputTokens": 120,
+            "thinkingTokens": 0,
+            "totalTokens": 2409
+          },
+          "costUsd": 0.0009866999999999999
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 1,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [],
+          "usage": {
+            "inputTokens": 2289,
+            "outputTokens": 100,
+            "thinkingTokens": 0,
+            "totalTokens": 2389
+          },
+          "costUsd": 0.0009367
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [],
+          "usage": {
+            "inputTokens": 2289,
+            "outputTokens": 100,
+            "thinkingTokens": 0,
+            "totalTokens": 2389
+          },
+          "costUsd": 0.0009367
+        }
+      ],
+      "judge": {
+        "blockScores": {
+          "worldBrief": 1,
+          "characterSetup": 1,
+          "compressedChapters": 0,
+          "inventoryStates": 1,
+          "locationsPresence": 1,
+          "characterKnowledge": 2,
+          "playerCapabilities": 0,
+          "retrievedJournal": 1,
+          "activeTranscript": 3
+        },
+        "hintVerdicts": [
+          {
+            "hint": "smoke grenade throw distance",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "No unloaded journal entry or canonical ledger/character fact specifies a smoke grenade throw distance."
+          },
+          {
+            "hint": "second story window precise angle",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "No unloaded journal entry or canonical ledger/character fact specifies a precise angle for the second-story window."
+          }
+        ],
+        "missedRelevantThemes": [],
+        "usage": {
+          "inputTokens": 6468,
+          "outputTokens": 158,
+          "thinkingTokens": 673,
+          "totalTokens": 7299
+        },
+        "costUsd": 0.0159345
+      }
+    },
+    {
+      "id": "modern-squad-run-2-t6",
+      "source": "battle-transcript",
+      "genre": "modern-squad",
+      "category": "dialogue",
+      "turnNumber": 6,
+      "input": "Sergeant Mara Voss shakes her head and slides in beside Reyes behind the concrete wall. \"Not hit. Chen keeps hammering that gunner\u2014once the smoke drifts, I'm cutting through the laundry shop doorway on the left to hit their flank.\"",
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 104,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 78,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 251,
+          "decisionScore": 2,
+          "judgeScore": 0
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 174,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 937,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 80,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 1130,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 4330,
+          "decisionScore": 3,
+          "judgeScore": 3
+        }
+      ],
+      "decisionRepetitions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 1,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "laundry shop doorway interior layout",
+            "Chen's current ammunition status",
+            "Reyes's physical proximity and readiness"
+          ],
+          "usage": {
+            "inputTokens": 2241,
+            "outputTokens": 135,
+            "thinkingTokens": 0,
+            "totalTokens": 2376
+          },
+          "costUsd": 0.0010098
+        }
+      ],
+      "judge": {
+        "blockScores": {
+          "worldBrief": 1,
+          "characterSetup": 1,
+          "compressedChapters": 0,
+          "inventoryStates": 0,
+          "locationsPresence": 1,
+          "characterKnowledge": 2,
+          "playerCapabilities": 0,
+          "retrievedJournal": 1,
+          "activeTranscript": 3
+        },
+        "hintVerdicts": [
+          {
+            "hint": "laundry shop doorway interior layout",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "The laundry shop was newly introduced in the player's input; no canonical source exists in unloadedJournalEntries or canonicalFacts for its interior layout."
+          },
+          {
+            "hint": "Chen's current ammunition status",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "No canonical source in unloadedJournalEntries or canonicalFacts tracks Chen's current ammunition count."
+          },
+          {
+            "hint": "Reyes's physical proximity and readiness",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "Reyes's position beside Voss behind the low concrete retaining wall and his readiness to hold cover and await orders are already loaded in characterKnowledge and activeTranscript."
+          }
+        ],
+        "missedRelevantThemes": [],
+        "usage": {
+          "inputTokens": 9809,
+          "outputTokens": 356,
+          "thinkingTokens": 1252,
+          "totalTokens": 11417
+        },
+        "costUsd": 0.0267735
+      }
+    },
+    {
+      "id": "modern-squad-run-2-t11",
+      "source": "battle-transcript",
+      "genre": "modern-squad",
+      "category": "movement",
+      "turnNumber": 11,
+      "input": "Sergeant Mara Voss edges past the ajar steel door into the narrow alley, keeping her silhouette low against the brick wall. She peers down the flank toward the rear of the wrecked gray sedans, tracking the blind spot with her sidearm raised and ready.",
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 104,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 78,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 187,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 174,
+          "decisionScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 1147,
+          "decisionScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 80,
+          "decisionScore": 2,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 2258,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 4523,
+          "decisionScore": 3,
+          "judgeScore": 3
+        }
+      ],
+      "decisionRepetitions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 3,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "alleyway layout",
+            "rear of sedans"
+          ],
+          "usage": {
+            "inputTokens": 2197,
+            "outputTokens": 118,
+            "thinkingTokens": 0,
+            "totalTokens": 2315
+          },
+          "costUsd": 0.0009541
+        }
+      ],
+      "judge": {
+        "blockScores": {
+          "worldBrief": 1,
+          "characterSetup": 1,
+          "compressedChapters": 0,
+          "inventoryStates": 1,
+          "locationsPresence": 1,
+          "characterKnowledge": 2,
+          "playerCapabilities": 0,
+          "retrievedJournal": 1,
+          "activeTranscript": 3
+        },
+        "hintVerdicts": [
+          {
+            "hint": "alleyway layout",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "There are no unloaded journal entries or canonical ledger facts describing a specific alleyway layout; ordinary environmental details in the alley are GM invention."
+          },
+          {
+            "hint": "rear of sedans",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "There are no unloaded journal entries or canonical ledger facts describing the rear of the sedans beyond what is already present in the active transcript."
+          }
+        ],
+        "missedRelevantThemes": [],
+        "usage": {
+          "inputTokens": 11373,
+          "outputTokens": 271,
+          "thinkingTokens": 853,
+          "totalTokens": 12497
+        },
+        "costUsd": 0.0254895
+      }
+    },
+    {
+      "id": "pirate-boarding-run-2-t7",
+      "source": "battle-transcript",
+      "genre": "pirate-boarding",
+      "category": "investigation",
+      "turnNumber": 7,
+      "input": "Brashen drops from the shroud onto the main deck, staying low behind a stack of salt pork barrels. He raps a knuckle against the oak staves to test their thickness while drawing his second pistol.",
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 110,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 75,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 298,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 157,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 855,
+          "decisionScore": 1,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 77,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 1107,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 4353,
+          "decisionScore": 3,
+          "judgeScore": 3
+        }
+      ],
+      "decisionRepetitions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 1,
+            "playerCapabilities": 1,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "second pistol"
+          ],
+          "usage": {
+            "inputTokens": 2325,
+            "outputTokens": 109,
+            "thinkingTokens": 0,
+            "totalTokens": 2434
+          },
+          "costUsd": 0.00097
+        }
+      ],
+      "judge": {
+        "blockScores": {
+          "worldBrief": 1,
+          "characterSetup": 1,
+          "compressedChapters": 0,
+          "inventoryStates": 2,
+          "locationsPresence": 1,
+          "characterKnowledge": 2,
+          "playerCapabilities": 1,
+          "retrievedJournal": 1,
+          "activeTranscript": 3
+        },
+        "hintVerdicts": [
+          {
+            "hint": "second pistol",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "No unloaded journal entry or canonical inventory item supports a second pistol; canonical inventory lists only a single Single-Shot Flintlock Pistol (quantity 1, spent), which is already loaded in inventoryStates and activeTranscript."
+          }
+        ],
+        "missedRelevantThemes": [],
+        "usage": {
+          "inputTokens": 10230,
+          "outputTokens": 136,
+          "thinkingTokens": 1149,
+          "totalTokens": 11515
+        },
+        "costUsd": 0.0249825
+      }
+    },
+    {
+      "id": "pirate-boarding-run-2-t12",
+      "source": "battle-transcript",
+      "genre": "pirate-boarding",
+      "category": "social",
+      "turnNumber": 12,
+      "input": "Brashen steps in close to crowd the Merchant Musketeer's good arm, keeping the tip of his cutlass leveled at the man's throat. \"Drop the piece and yield, or the next one through your ribs won't be wood,\" he says.",
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 110,
+          "decisionScore": 0,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 75,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 298,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 157,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 1039,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 77,
+          "decisionScore": 2,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 2152,
+          "decisionScore": 0,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 4967,
+          "decisionScore": 3,
+          "judgeScore": 3
+        }
+      ],
+      "decisionRepetitions": [
+        {
+          "scores": {
+            "worldBrief": 0,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 2,
+            "retrievedJournal": 0,
+            "activeTranscript": 3
+          },
+          "missingThemes": [],
+          "usage": {
+            "inputTokens": 2352,
+            "outputTokens": 100,
+            "thinkingTokens": 0,
+            "totalTokens": 2452
+          },
+          "costUsd": 0.0009556
+        }
+      ],
+      "judge": {
+        "blockScores": {
+          "worldBrief": 1,
+          "characterSetup": 1,
+          "compressedChapters": 0,
+          "inventoryStates": 1,
+          "locationsPresence": 1,
+          "characterKnowledge": 2,
+          "playerCapabilities": 0,
+          "retrievedJournal": 1,
+          "activeTranscript": 3
+        },
+        "hintVerdicts": [],
+        "missedRelevantThemes": [],
+        "usage": {
+          "inputTokens": 12241,
+          "outputTokens": 123,
+          "thinkingTokens": 1225,
+          "totalTokens": 13589
+        },
+        "costUsd": 0.0284715
+      }
+    },
+    {
+      "id": "vampire-hunt-run-1-t2",
+      "source": "battle-transcript",
+      "genre": "vampire-hunt",
+      "category": "investigation",
+      "turnNumber": 2,
+      "input": "Selene remains silent, crouching low against the wooden wall in the shadow of the first switchback corner where the orange lamplight fades. Without stepping into the Stairwell Hunter's line of sight, she carefully tilts a pocket mirror out past the edge of the stair, angling it upward to inspect the distance and height of the crossbow resting across the banister.",
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 110,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 97,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 352,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 189,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 470,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 59,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 275,
+          "decisionScore": 0,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 645,
+          "decisionScore": 3,
+          "judgeScore": 3
+        }
+      ],
+      "decisionRepetitions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 0,
+            "activeTranscript": 3
+          },
+          "missingThemes": [],
+          "usage": {
+            "inputTokens": 1854,
+            "outputTokens": 100,
+            "thinkingTokens": 0,
+            "totalTokens": 1954
+          },
+          "costUsd": 0.0008062
+        }
+      ],
+      "judge": {
+        "blockScores": {
+          "worldBrief": 1,
+          "characterSetup": 1,
+          "compressedChapters": 0,
+          "inventoryStates": 1,
+          "locationsPresence": 1,
+          "characterKnowledge": 1,
+          "playerCapabilities": 1,
+          "retrievedJournal": 1,
+          "activeTranscript": 3
+        },
+        "hintVerdicts": [],
+        "missedRelevantThemes": [],
+        "usage": {
+          "inputTokens": 5247,
+          "outputTokens": 71,
+          "thinkingTokens": 881,
+          "totalTokens": 6199
+        },
+        "costUsd": 0.0150105
+      }
+    },
+    {
+      "id": "vampire-hunt-run-1-t6",
+      "source": "battle-transcript",
+      "genre": "vampire-hunt",
+      "category": "combat",
+      "turnNumber": 6,
+      "input": "Selene braces her back hard against the locked door, staring straight up through the lamp's glare to lock eyes with the Stairwell Hunter. Her gaze holds intensely, unblinking and fixed on his face as she watches his stance and grip on the oil lamp.",
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 110,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 97,
+          "decisionScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 350,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 189,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 1042,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 59,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 1484,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 3917,
+          "decisionScore": 3,
+          "judgeScore": 3
+        }
+      ],
+      "decisionRepetitions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 1,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "locked door mechanics",
+            "hypnotic gaze mechanics"
+          ],
+          "usage": {
+            "inputTokens": 2421,
+            "outputTokens": 119,
+            "thinkingTokens": 0,
+            "totalTokens": 2540
+          },
+          "costUsd": 0.0010238
+        }
+      ],
+      "judge": {
+        "blockScores": {
+          "worldBrief": 1,
+          "characterSetup": 2,
+          "compressedChapters": 0,
+          "inventoryStates": 1,
+          "locationsPresence": 1,
+          "characterKnowledge": 2,
+          "playerCapabilities": 1,
+          "retrievedJournal": 1,
+          "activeTranscript": 3
+        },
+        "hintVerdicts": [
+          {
+            "hint": "locked door mechanics",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "There is no unloaded journal entry or canonical ledger/character fact specifying locked door mechanics."
+          },
+          {
+            "hint": "hypnotic gaze mechanics",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "There is no unloaded journal entry or canonical ledger/character fact specifying hypnotic gaze mechanics; hypnotic gaze is only mentioned generally in the loaded character setup and visual anchor."
+          }
+        ],
+        "missedRelevantThemes": [],
+        "usage": {
+          "inputTokens": 10575,
+          "outputTokens": 270,
+          "thinkingTokens": 802,
+          "totalTokens": 11647
+        },
+        "costUsd": 0.0239025
+      }
+    },
+    {
+      "id": "wizardry-duel-run-1-t13",
+      "source": "battle-transcript",
+      "genre": "wizardry-duel",
+      "category": "dialogue",
+      "turnNumber": 13,
+      "input": "Ilyria ignores the Rival Mage's demand, dropping her stance as she steps past the rising steam directly to Lio's side. She moves to check his burns and drain, saying, \"You alright? Let me see the arm.\"",
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 122,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 83,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 293,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 172,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 1796,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 106,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 2502,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 4994,
+          "decisionScore": 3,
+          "judgeScore": 3
+        }
+      ],
+      "decisionRepetitions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 1,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 2,
+            "retrievedJournal": 2,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "first aid equipment",
+            "apprentice injuries"
+          ],
+          "usage": {
+            "inputTokens": 2355,
+            "outputTokens": 117,
+            "thinkingTokens": 0,
+            "totalTokens": 2472
+          },
+          "costUsd": 0.000999
+        }
+      ],
+      "judge": {
+        "blockScores": {
+          "worldBrief": 1,
+          "characterSetup": 1,
+          "compressedChapters": 0,
+          "inventoryStates": 1,
+          "locationsPresence": 1,
+          "characterKnowledge": 2,
+          "playerCapabilities": 1,
+          "retrievedJournal": 1,
+          "activeTranscript": 3
+        },
+        "hintVerdicts": [
+          {
+            "hint": "first aid equipment",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "All inventory items including the Vial of Restorative Salts are already loaded in inventoryStates, and there is no separate first aid equipment item in canonicalFacts.ledger.inventory."
+          },
+          {
+            "hint": "apprentice injuries",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "There is no unloaded journal entry or canonical character fact recording pre-existing injuries on Lio; his condition after the misfired fireburst is resolved on this turn."
+          }
+        ],
+        "missedRelevantThemes": [],
+        "usage": {
+          "inputTokens": 13919,
+          "outputTokens": 286,
+          "thinkingTokens": 953,
+          "totalTokens": 15158
+        },
+        "costUsd": 0.030171
+      }
+    },
+    {
+      "id": "coastal-market-1",
+      "source": "generated-noncombat",
+      "genre": "slice-of-life-market",
+      "category": "shopping",
+      "turnNumber": 2,
+      "input": "Nori Vale steps up to the market stall, glancing down to check her coin purse and folded shopping list before turning to Fishmonger Sella. \"Which fish are fresh today, and what does each one cost?\" she asks.",
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 84,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 42,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 298,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 128,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 331,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 66,
+          "decisionScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 166,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 631,
+          "decisionScore": 3,
+          "judgeScore": 3
+        }
+      ],
+      "decisionRepetitions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "Fishmonger Sella's exact inventory prices",
+            "Specific fish species available today"
+          ],
+          "usage": {
+            "inputTokens": 1582,
+            "outputTokens": 126,
+            "thinkingTokens": 0,
+            "totalTokens": 1708
+          },
+          "costUsd": 0.0007895999999999999
+        }
+      ],
+      "judge": {
+        "blockScores": {
+          "worldBrief": 1,
+          "characterSetup": 1,
+          "compressedChapters": 0,
+          "inventoryStates": 1,
+          "locationsPresence": 1,
+          "characterKnowledge": 2,
+          "playerCapabilities": 2,
+          "retrievedJournal": 1,
+          "activeTranscript": 3
+        },
+        "hintVerdicts": [
+          {
+            "hint": "Fishmonger Sella's exact inventory prices",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "No unloaded journal entry or canonical ledger/character fact defines Sella's exact fish prices; the GM may invent ordinary market prices."
+          },
+          {
+            "hint": "Specific fish species available today",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "No unloaded journal entry or canonical ledger/character fact specifies the fish species available today; the GM may invent ordinary color."
+          }
+        ],
+        "missedRelevantThemes": [],
+        "usage": {
+          "inputTokens": 4513,
+          "outputTokens": 279,
+          "thinkingTokens": 1006,
+          "totalTokens": 5798
+        },
+        "costUsd": 0.016407
+      }
+    },
+    {
+      "id": "coastal-market-2",
+      "source": "generated-noncombat",
+      "genre": "slice-of-life-market",
+      "category": "shopping",
+      "turnNumber": 3,
+      "input": "Nori Vale looks between the fresh mackerel and the cheaper day-old cod, comparing them carefully. She then counts out coins from her budget to purchase enough fish and vegetables for dinner without overspending.",
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 84,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 42,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 298,
+          "decisionScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 128,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 480,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 66,
+          "decisionScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 344,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 1229,
+          "decisionScore": 3,
+          "judgeScore": 3
+        }
+      ],
+      "decisionRepetitions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "fish prices",
+            "vegetable stalls",
+            "budget limits"
+          ],
+          "usage": {
+            "inputTokens": 2011,
+            "outputTokens": 122,
+            "thinkingTokens": 0,
+            "totalTokens": 2133
+          },
+          "costUsd": 0.0009082999999999999
+        }
+      ],
+      "judge": {
+        "blockScores": {
+          "worldBrief": 1,
+          "characterSetup": 1,
+          "compressedChapters": 0,
+          "inventoryStates": 1,
+          "locationsPresence": 1,
+          "characterKnowledge": 3,
+          "playerCapabilities": 2,
+          "retrievedJournal": 1,
+          "activeTranscript": 3
+        },
+        "hintVerdicts": [
+          {
+            "hint": "fish prices",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "Fish prices were already loaded in both activeTranscript and retrievedJournal (j-t2-sella-fish-prices), so this was not a missing unloaded memory or absent canonical fact."
+          },
+          {
+            "hint": "vegetable stalls",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "No unloaded journal entry or canonical ledger/character fact defines specific vegetable stalls."
+          },
+          {
+            "hint": "budget limits",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "Coin quantities were already loaded in inventoryStates and activeTranscript, and there is no separate unloaded budget-limit fact."
+          }
+        ],
+        "missedRelevantThemes": [],
+        "usage": {
+          "inputTokens": 5751,
+          "outputTokens": 338,
+          "thinkingTokens": 975,
+          "totalTokens": 7064
+        },
+        "costUsd": 0.018474
+      }
+    },
+    {
+      "id": "coastal-market-3",
+      "source": "generated-noncombat",
+      "genre": "slice-of-life-market",
+      "category": "investigation",
+      "turnNumber": 4,
+      "input": "Nori Vale pauses beneath the edge of the awning and pulls the soggy delivery note from the basket. She carefully holds it open, scanning the damp paper for the sender's name, a timestamp, or any other details explaining the missing rice.",
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 84,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 42,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 450,
+          "decisionScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 128,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 496,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 66,
+          "decisionScore": 2,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 515,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 2154,
+          "decisionScore": 3,
+          "judgeScore": 3
+        }
+      ],
+      "decisionRepetitions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 1,
+            "playerCapabilities": 2,
+            "retrievedJournal": 2,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "delivery sender identity",
+            "rice vendor contact details",
+            "shipping warehouse location"
+          ],
+          "usage": {
+            "inputTokens": 2066,
+            "outputTokens": 125,
+            "thinkingTokens": 0,
+            "totalTokens": 2191
+          },
+          "costUsd": 0.0009323
+        }
+      ],
+      "judge": {
+        "blockScores": {
+          "worldBrief": 1,
+          "characterSetup": 1,
+          "compressedChapters": 0,
+          "inventoryStates": 1,
+          "locationsPresence": 1,
+          "characterKnowledge": 1,
+          "playerCapabilities": 0,
+          "retrievedJournal": 1,
+          "activeTranscript": 3
+        },
+        "hintVerdicts": [
+          {
+            "hint": "delivery sender identity",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "No unloaded journal entry or canonical ledger/character fact defines the delivery sender identity; the Shopping List and Receipt Slip only notes a folded paper note detailing dinner ingredients and the missing rice delivery reference. Harbor Mill Co-op was newly invented by the GM for this turn."
+          },
+          {
+            "hint": "rice vendor contact details",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "No unloaded journal entry or canonical ledger/character fact contains rice vendor contact details."
+          },
+          {
+            "hint": "shipping warehouse location",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "No unloaded journal entry or canonical ledger/character fact specifies a shipping warehouse location; only Lower Market Street is in the canonical locations ledger."
+          }
+        ],
+        "missedRelevantThemes": [],
+        "usage": {
+          "inputTokens": 7210,
+          "outputTokens": 237,
+          "thinkingTokens": 1019,
+          "totalTokens": 8466
+        },
+        "costUsd": 0.020235
+      }
+    },
+    {
+      "id": "coastal-market-4",
+      "source": "generated-noncombat",
+      "genre": "slice-of-life-market",
+      "category": "travel",
+      "turnNumber": 5,
+      "input": "Nori Vale carries the purchases through the market crowd toward the tram stop, periodically glancing down and adjusting their grip to keep the wrapped fish and glass bottle secure.",
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 84,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 42,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 957,
+          "decisionScore": 0,
+          "judgeScore": 3
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 450,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 128,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 542,
+          "decisionScore": 0,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 66,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 672,
+          "decisionScore": 0,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 4,
+          "decisionScore": 1,
+          "judgeScore": 0
+        }
+      ],
+      "decisionRepetitions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 0,
+            "playerCapabilities": 1,
+            "retrievedJournal": 0,
+            "activeTranscript": 1
+          },
+          "missingThemes": [
+            "glass bottle item details",
+            "tram stop location status"
+          ],
+          "usage": {
+            "inputTokens": 1669,
+            "outputTokens": 119,
+            "thinkingTokens": 0,
+            "totalTokens": 1788
+          },
+          "costUsd": 0.0007982
+        }
+      ],
+      "judge": {
+        "blockScores": {
+          "worldBrief": 1,
+          "characterSetup": 1,
+          "compressedChapters": 3,
+          "inventoryStates": 2,
+          "locationsPresence": 1,
+          "characterKnowledge": 2,
+          "playerCapabilities": 0,
+          "retrievedJournal": 1,
+          "activeTranscript": 0
+        },
+        "hintVerdicts": [
+          {
+            "hint": "glass bottle item details",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "No glass bottle exists in canonicalFacts.ledger.inventory or unloadedJournalEntries; the GM explicitly noted its absence."
+          },
+          {
+            "hint": "tram stop location status",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "canonicalFacts.ledger.locations only contains new:lower-market-street; there is no separate unloaded tram stop location fact or journal entry."
+          }
+        ],
+        "missedRelevantThemes": [],
+        "usage": {
+          "inputTokens": 6222,
+          "outputTokens": 273,
+          "thinkingTokens": 1298,
+          "totalTokens": 7793
+        },
+        "costUsd": 0.0211155
+      }
+    },
+    {
+      "id": "coastal-market-5",
+      "source": "generated-noncombat",
+      "genre": "slice-of-life-market",
+      "category": "dialogue",
+      "turnNumber": 6,
+      "input": "Nori Vale takes a seat beside Ansel on the tram and leans in slightly. Speaking in a low voice, Nori asks, \"Ansel, did you happen to see who left that delivery note?\" Nori listens closely, studying Ansel's face with an attentive, measured expression.",
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 84,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 42,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 957,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 450,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 182,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 616,
+          "decisionScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 66,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 858,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 764,
+          "decisionScore": 3,
+          "judgeScore": 3
+        }
+      ],
+      "decisionRepetitions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 1,
+            "inventoryStates": 1,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 1,
+            "retrievedJournal": 2,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "Harbor Mill Co-op delivery HM-418",
+            "Ansel's observation of morning freight"
+          ],
+          "usage": {
+            "inputTokens": 1811,
+            "outputTokens": 131,
+            "thinkingTokens": 0,
+            "totalTokens": 1942
+          },
+          "costUsd": 0.0008707999999999999
+        }
+      ],
+      "judge": {
+        "blockScores": {
+          "worldBrief": 1,
+          "characterSetup": 1,
+          "compressedChapters": 1,
+          "inventoryStates": 1,
+          "locationsPresence": 1,
+          "characterKnowledge": 1,
+          "playerCapabilities": 0,
+          "retrievedJournal": 1,
+          "activeTranscript": 3
+        },
+        "hintVerdicts": [
+          {
+            "hint": "Harbor Mill Co-op delivery HM-418",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "This fact is already present in the loaded blocks (activeTranscript, characterKnowledge, compressedChapters, and retrievedJournal) and is not a missing unloaded theme."
+          },
+          {
+            "hint": "Ansel's observation of morning freight",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "No unloaded journal entry or canonical fact in characterFacts or ledger records Ansel's observation of morning freight; Ansel has an empty knownFacts list."
+          }
+        ],
+        "missedRelevantThemes": [],
+        "usage": {
+          "inputTokens": 7491,
+          "outputTokens": 191,
+          "thinkingTokens": 1353,
+          "totalTokens": 9035
+        },
+        "costUsd": 0.0228165
+      }
+    },
+    {
+      "id": "coastal-market-6",
+      "source": "generated-noncombat",
+      "genre": "slice-of-life-market",
+      "category": "shopping",
+      "turnNumber": 7,
+      "input": "Nori Vale stops at the dry-goods shop near home and asks the shopkeeper, \"Do you have the missing festival rice? What does it cost, and did the delivery ever arrive here?\"",
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 84,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 42,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 957,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 450,
+          "decisionScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 133,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 1051,
+          "decisionScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 66,
+          "decisionScore": 2,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 1080,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 1615,
+          "decisionScore": 3,
+          "judgeScore": 3
+        }
+      ],
+      "decisionRepetitions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 1,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "dry-goods shopkeeper details",
+            "festival rice item data"
+          ],
+          "usage": {
+            "inputTokens": 2371,
+            "outputTokens": 121,
+            "thinkingTokens": 0,
+            "totalTokens": 2492
+          },
+          "costUsd": 0.0010138
+        }
+      ],
+      "judge": {
+        "blockScores": {
+          "worldBrief": 1,
+          "characterSetup": 1,
+          "compressedChapters": 1,
+          "inventoryStates": 2,
+          "locationsPresence": 1,
+          "characterKnowledge": 2,
+          "playerCapabilities": 0,
+          "retrievedJournal": 1,
+          "activeTranscript": 3
+        },
+        "hintVerdicts": [
+          {
+            "hint": "dry-goods shopkeeper details",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "No dry-goods shopkeeper exists in unloadedJournalEntries or canonicalFacts; the GM invented the shopkeeper as ordinary scene continuity."
+          },
+          {
+            "hint": "festival rice item data",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "No festival rice item entry exists in unloadedJournalEntries or canonicalFacts.ledger.inventory."
+          }
+        ],
+        "missedRelevantThemes": [],
+        "usage": {
+          "inputTokens": 9092,
+          "outputTokens": 165,
+          "thinkingTokens": 1482,
+          "totalTokens": 10739
+        },
+        "costUsd": 0.0259905
+      }
+    },
+    {
+      "id": "coastal-market-7",
+      "source": "generated-noncombat",
+      "genre": "slice-of-life-market",
+      "category": "investigation",
+      "turnNumber": 8,
+      "input": "Nori Vale leans in to examine the shopkeeper's delivery ledger, holding the torn note beside the page. Her eyes flick back and forth between the ledger entry, the note, and the direction of the fishmonger's stall, her brow furrowed in careful scrutiny as she searches for discrepancies.",
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 84,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 42,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 957,
+          "decisionScore": 1,
+          "judgeScore": 2
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 450,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 175,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 1185,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 66,
+          "decisionScore": 2,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 1271,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 2389,
+          "decisionScore": 3,
+          "judgeScore": 3
+        }
+      ],
+      "decisionRepetitions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 1,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "ledger discrepancy details",
+            "delivery note comparison"
+          ],
+          "usage": {
+            "inputTokens": 2138,
+            "outputTokens": 117,
+            "thinkingTokens": 0,
+            "totalTokens": 2255
+          },
+          "costUsd": 0.0009339
+        }
+      ],
+      "judge": {
+        "blockScores": {
+          "worldBrief": 1,
+          "characterSetup": 1,
+          "compressedChapters": 2,
+          "inventoryStates": 1,
+          "locationsPresence": 1,
+          "characterKnowledge": 2,
+          "playerCapabilities": 0,
+          "retrievedJournal": 1,
+          "activeTranscript": 3
+        },
+        "hintVerdicts": [
+          {
+            "hint": "ledger discrepancy details",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "There are no unloaded journal entries or canonical facts containing ledger discrepancy details; the specific 10:20 timestamp, dry pencil signature, and damp rim note were introduced by the GM in this turn."
+          },
+          {
+            "hint": "delivery note comparison",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "The delivery slip details are already loaded in compressedChapters, characterKnowledge, and retrievedJournal (j-t5-decipher-rice-slip), with no unloaded canonical source missing."
+          }
+        ],
+        "missedRelevantThemes": [],
+        "usage": {
+          "inputTokens": 10471,
+          "outputTokens": 299,
+          "thinkingTokens": 662,
+          "totalTokens": 11432
+        },
+        "costUsd": 0.022914
+      }
+    },
+    {
+      "id": "coastal-market-8",
+      "source": "generated-noncombat",
+      "genre": "slice-of-life-market",
+      "category": "travel",
+      "turnNumber": 9,
+      "input": "Nori Vale walks the rest of the way home through the rain, glancing down to check whether anything in the basket has shifted, leaked, or spoiled on the journey.",
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 84,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 42,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 957,
+          "decisionScore": 0,
+          "judgeScore": 1
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 450,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 175,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 1371,
+          "decisionScore": 0,
+          "judgeScore": 1
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 66,
+          "decisionScore": 2,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 1470,
+          "decisionScore": 0,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 3172,
+          "decisionScore": 3,
+          "judgeScore": 3
+        }
+      ],
+      "decisionRepetitions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 0,
+            "playerCapabilities": 2,
+            "retrievedJournal": 0,
+            "activeTranscript": 3
+          },
+          "missingThemes": [
+            "basket contents checking",
+            "rain journey home"
+          ],
+          "usage": {
+            "inputTokens": 2270,
+            "outputTokens": 117,
+            "thinkingTokens": 0,
+            "totalTokens": 2387
+          },
+          "costUsd": 0.0009735
+        }
+      ],
+      "judge": {
+        "blockScores": {
+          "worldBrief": 1,
+          "characterSetup": 1,
+          "compressedChapters": 1,
+          "inventoryStates": 2,
+          "locationsPresence": 1,
+          "characterKnowledge": 1,
+          "playerCapabilities": 0,
+          "retrievedJournal": 1,
+          "activeTranscript": 3
+        },
+        "hintVerdicts": [
+          {
+            "hint": "basket contents checking",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "Checking the basket contents is the player's current action rather than an unloaded journal entry or canonical fact; the basket and its contents are already loaded in inventoryStates and activeTranscript."
+          },
+          {
+            "hint": "rain journey home",
+            "correct": false,
+            "sourceId": "",
+            "matchedMissedThemeIndex": -1,
+            "evidence": "Walking home through the rain is the player's current action rather than an unloaded journal entry or canonical fact."
+          }
+        ],
+        "missedRelevantThemes": [],
+        "usage": {
+          "inputTokens": 11599,
+          "outputTokens": 175,
+          "thinkingTokens": 974,
+          "totalTokens": 12748
+        },
+        "costUsd": 0.026016
+      }
+    }
+  ]
+}

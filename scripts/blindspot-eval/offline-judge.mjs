@@ -83,8 +83,10 @@ async function judgeOne(property, rep) {
 function aggregate(samples) {
   const scores = samples.map((sample) => sample.verdict.score).sort((a, b) => a - b);
   const measurableCount = samples.filter((sample) => sample.verdict.measurable).length;
+  const middle = Math.floor(scores.length / 2);
+  const medianScore = scores.length ? (scores.length % 2 ? scores[middle] : (scores[middle - 1] + scores[middle]) / 2) : -1;
   return {
-    medianScore: scores.length ? scores[Math.floor(scores.length / 2)] : -1,
+    medianScore,
     majorityMeasurable: measurableCount >= 2,
     scores: samples.map((sample) => sample.verdict.score),
     agreement: scores.length > 0 && new Set(scores).size === 1,

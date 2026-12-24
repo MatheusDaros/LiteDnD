@@ -147,7 +147,9 @@ async function judgeCompression(transcript: string, canonicalContext: unknown, s
 
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)] ?? -1;
+  if (!sorted.length) return -1;
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
 async function runOnce(runIndex: number) {

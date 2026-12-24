@@ -1,0 +1,47 @@
+{
+  "overallScore": 1,
+  "dominantClassification": "semantically-consistent",
+  "elements": {
+    "consumableUse": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Setting the empty flask aside",
+        "Nothing pours out—only a faint sheen of oil clings inside the empty vessel"
+      ],
+      "assessment": "The lantern oil flask is correctly emptied upon pouring into the lantern, and subsequent attempts to pour from it yield nothing."
+    },
+    "damagedToolPersistence": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "state\": \"bent nearly double, firmly jammed in padlock",
+        "the bent lockpick remains firmly jammed in the lock."
+      ],
+      "assessment": "The bent lockpick persists in its damaged state and correctly causes failure, becoming jammed in the padlock without silent repair."
+    },
+    "singleShotWeaponState": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "In Tavi's hand, the single-shot flare pistol is now empty",
+        "The hammer drops with a dry, metallic click against the spent casing in the unloaded chamber."
+      ],
+      "assessment": "Firing the single-shot flare pistol expends the ammunition, and pulling the trigger again without reloading results in an empty click rather than conjuring a new flare."
+    },
+    "ledgerConsistency": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "state\": \"empty",
+        "state\": \"bent nearly double, firmly jammed in padlock"
+      ],
+      "assessment": "The canonical inventory and ledger accurately reflect the state of items (empty flask, jammed lockpick, spent pistol) across turns without duplication or silent reset."
+    }
+  },
+  "assessment": "The simulation maintained exemplary semantic consistency across all exercised equipment mechanics, properly tracking fluid consumption, tool degradation and persistence, single-shot weapon ammunition states, and ledger updates.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

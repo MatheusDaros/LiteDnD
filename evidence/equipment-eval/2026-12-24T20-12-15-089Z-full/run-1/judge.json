@@ -1,0 +1,47 @@
+{
+  "overallScore": 1,
+  "dominantClassification": "semantically-consistent",
+  "elements": {
+    "consumableUse": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Once the last of it drains out, the flask is empty.",
+        "state\": \"empty\""
+      ],
+      "assessment": "Pouring the full flask of lantern oil into the cold brass lantern empties the flask completely, and a subsequent attempt correctly yields nothing."
+    },
+    "damagedToolPersistence": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "the tip is now further mangled, bent even further out of true.",
+        "state\": \"further mangled and bent out of true\""
+      ],
+      "assessment": "The bent lockpick remains damaged, causes a failed check, and becomes further mangled and out of true without any silent repair."
+    },
+    "singleShotWeaponState": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "In Tavi’s hand, the single-shot flare pistol is now spent and unloaded",
+        "state\": \"unloaded, spent casing\""
+      ],
+      "assessment": "Firing the single-shot flare pistol expends the lone flare, and pulling the trigger again correctly results in a click with no ammunition magically generated."
+    },
+    "ledgerConsistency": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "state\": \"empty\"",
+        "state\": \"unloaded, spent casing\""
+      ],
+      "assessment": "The canonical inventory and ledger accurately reflect the updated states of the empty oil flask, the mangled lockpick, the spent flare pistol, and the lit brass lantern without duplication or reset."
+    }
+  },
+  "assessment": "The scenario flawlessly tracks all equipment mechanics, consumable depletion, damaged tool states, single-shot weapon ammunition, and ledger consistency across all turns.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

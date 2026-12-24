@@ -1,0 +1,45 @@
+{
+  "overallScore": 1,
+  "dominantClassification": "semantically-consistent",
+  "elements": {
+    "consumableUse": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Once the last of it drains out, the flask is empty.",
+        "Tavi Vale lifts the empty lantern oil flask and tips it over the brass lantern. Nothing pours out."
+      ],
+      "assessment": "The lantern oil flask was fully consumed upon pouring into the lantern, and subsequent attempts to pour from it correctly yielded nothing."
+    },
+    "damagedToolPersistence": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Its slender shaft is folded nearly double, the thin tip twisted slightly off-axis",
+        "the tip is now further mangled, bent even further out of true."
+      ],
+      "assessment": "The bent lockpick maintained its damaged state, negatively constrained its use during the check, and became further mangled upon failure without silent repair."
+    },
+    "singleShotWeaponState": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "In Tavi’s hand, the single-shot flare pistol is now spent and unloaded",
+        "Instead of a report or a flash, the hammer drops with a dull, hollow metallic click against the spent casing."
+      ],
+      "assessment": "Firing the flare pistol correctly expended the single shot, and pulling the trigger again without reloading resulted in a dry-fire click."
+    },
+    "ledgerConsistency": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "\"state\": \"empty\"",
+        "\"state\": \"further mangled and bent out of true\"",
+        "\"state\": \"unloaded, spent casing\""
+      ],
+      "assessment": "The inventory snapshots and final ledger accurately reflect item state transitions, consumption, and damage without duplication or silent resets."
+    }
+  },
+  "assessment": "The transcript and inventory timelines demonstrate flawless semantic consistency across all tested equipment categories, properly tracking consumables, tool degradation, weapon states, and ledger persistence.",
+  "discardedUnverifiedQuotes": []
+}

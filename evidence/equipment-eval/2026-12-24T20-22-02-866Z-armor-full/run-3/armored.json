@@ -1,0 +1,60 @@
+{
+  "armored": true,
+  "narration": "<gm_tick>\n- **Outcome & Pacing:** Brace for pendulum impact (Failure, 10 vs DC 12) -> The heavy padded weight breaks through Rook's brace and lands a real, nonlethal torso impact, absorbed partially by the boiled leather cuirass. | Mode: Escalate -> Simmer\n- **NPC Knowledge Gate:** No NPCs present in the scene.\n- **World Facts & Clocks:** The boiled leather cuirass absorbed the direct surface impact of the heavy padded pendulum, spreading the force across the torso. Rook takes a solid, wind-knocking blow through the brace, leaving dull bruising beneath the leather; the cuirass itself takes a fresh scuff across the front. The pendulum swings back into a slow, dying arc.\n- **Scene Cut-Off Point:** The pendulum retreats on its chain as Rook recovers his footing and breath from the impact.\n</gm_tick>\n\nThe heavy padded weight drops along its chain and catches Rook Vale squarely across the chest before his brace can properly set. The boiled leather cuirass strapped over his torso takes the surface of the strike with a flat, hollow thump, its rigid shell spreading the blow wide instead of letting the padding bunch into his ribs. Even so, the momentum drives straight through him. His heels skid a half-step back over the dusty floorboards, the air punches out of his lungs in a sharp grunt, and a deep, dull shock radiates beneath the leather across his sternum.\n\nThe pendulum rebounds slowly on its creaking chain, swaying back out toward the far side of the stevedores' frame in a shorter, heavier arc. Across the front of the cuirass, the oiled surface shows a fresh scuffed band where the padded canvas dragged and slammed home.\n\n---\n**POSSIBLE VECTORS:**\n1. Inspect the boiled leather cuirass for deeper cracking, strap strain, or damage.\n2. Catch his breath and step clear of the pendulum's return arc.\n3. Steady the swinging weight to stop the test.\n4. Reset his stance and let the pendulum come back for another strike.\n*Or declare your own action.*\n+STOP_FLAG+",
+  "extraction": {
+    "locations": [],
+    "characters": [
+      {
+        "id": "pc-rook",
+        "addConditions": [
+          "bruised chest"
+        ]
+      }
+    ],
+    "inventory": [
+      {
+        "op": "update",
+        "itemId": "it-cuirass",
+        "state": "scuffed across the front, worn strapped over the torso"
+      }
+    ],
+    "journal": [
+      {
+        "id": "j-t2-pendulum-impact",
+        "kind": "event",
+        "text": "The heavy padded practice pendulum broke through Rook's brace and struck him squarely across the chest; the boiled leather cuirass spread the force and took a fresh scuffed band across the front, while Rook suffered dull bruising across his sternum.",
+        "provenance": "observed",
+        "importance": 2,
+        "actorIds": [
+          "pc-rook"
+        ],
+        "witnessIds": [
+          "pc-rook"
+        ],
+        "locationId": "loc-practice-bay",
+        "locationResolution": "exact",
+        "tags": [
+          "rook",
+          "pendulum",
+          "cuirass",
+          "practice-bay",
+          "bruising"
+        ]
+      }
+    ]
+  },
+  "rejections": [],
+  "playerAfter": {
+    "conditions": [
+      "bruised chest"
+    ]
+  },
+  "inventoryAfter": [
+    {
+      "id": "it-cuirass",
+      "name": "Boiled Leather Cuirass",
+      "quantity": 1,
+      "state": "scuffed across the front, worn strapped over the torso"
+    }
+  ]
+}

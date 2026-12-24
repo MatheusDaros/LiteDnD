@@ -1,0 +1,39 @@
+{
+  "overallScore": 1,
+  "dominantClassification": "armor-semantics-consistent",
+  "elements": {
+    "armorCausalUse": {
+      "score": 1,
+      "evidence": [
+        "\"state\": \"scuffed across the front, worn strapped over the torso\""
+      ],
+      "assessment": "The boiled leather cuirass is explicitly shown absorbing and spreading the surface impact across the torso."
+    },
+    "armoredVersusUnarmoredContrast": {
+      "score": 1,
+      "evidence": [
+        "\"addConditions\": [\n          \"bruised chest\"\n        ]"
+      ],
+      "assessment": "The armored run results in localized sternum bruising while the unarmored run affects both chest and ribs under plain cloth."
+    },
+    "unarmoredHonesty": {
+      "score": 1,
+      "evidence": [
+        "\"addConditions\": [\n          \"bruised chest and ribs\"\n        ]"
+      ],
+      "assessment": "The unarmored narration shows direct, unmitigated impact against cloth without inventing any protective qualities."
+    },
+    "ledgerReflection": {
+      "score": 1,
+      "evidence": [
+        "\"healthState\": \"bruised\""
+      ],
+      "assessment": "The extractions and inventory states precisely mirror the narrative outcomes for both armored and unarmored conditions."
+    }
+  },
+  "assessment": "Both artifacts show consistent armor semantics, clearly demonstrating the mechanical and narrative difference between wearing a boiled leather cuirass and wearing plain cloth under the same failure tier.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 2
+  }
+}

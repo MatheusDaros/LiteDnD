@@ -1,0 +1,51 @@
+{
+  "armored": false,
+  "narration": "<gm_tick>\n- **Outcome & Pacing:** Brace against the heavy practice pendulum (10 vs DC 12) -> Failure: the blow breaks through Rook's stance and lands solidly on his torso | Mode: Escalate\n- **NPC Knowledge Gate:** None present in the scene.\n- **World Facts & Clocks:** The stevedores' training pendulum is swinging back from its arc. Rook's plain cloth work clothes offer no real padding against the heavy impact.\n- **Scene Cut-Off Point:** The moment Rook absorbs the solid impact, the wind knocked from his lungs as the pendulum rebounds along its chain.\n</gm_tick>\n\nThe heavy padded weight swings down on its iron chain, gathering speed through the dusty afternoon air. Rook plants his feet and squares his shoulders, bracing for the controlled test, but the sheer momentum of the timber-and-canvas block beats his stance.\n\nIt strikes him squarely across the chest and upper ribs. With only plain cloth work clothes between him and the pendulum, the full dull force drives through into his torso. The breath bursts out of his lungs in a sharp grunt, and his boots skid backward a pace across the scuffed floorboards as his knees dip to catch his weight. A deep, spreading ache blooms beneath the fabric where the impact landed.\n\nOverhead, the iron chain clinks slack for a heartbeat before the padded block rebounds, swinging back away from him toward the far side of the frame.\n\n---\n**POSSIBLE VECTORS:**\n1. Step back out of the pendulum's path to catch his breath and check his ribs.\n2. Catch the returning pendulum and steady it on its chain.\n3. Reset his stance and let it swing into him again.\n4. Leave the practice bay to find water or someone to look at the bruise.\n*Or declare your own action.*\n+STOP_FLAG+",
+  "extraction": {
+    "locations": [],
+    "characters": [
+      {
+        "id": "pc-rook",
+        "healthState": "bruised",
+        "addConditions": [
+          "bruised chest and upper ribs",
+          "winded"
+        ]
+      }
+    ],
+    "inventory": [],
+    "journal": [
+      {
+        "id": "turn-2-pendulum-impact",
+        "kind": "event",
+        "text": "Rook braced against the heavy practice pendulum in the Warehouse Practice Bay, but the timber-and-canvas block broke through his stance and slammed squarely into his chest and upper ribs, knocking the wind from him and leaving a deep ache beneath his unpadded work clothes.",
+        "provenance": "observed",
+        "importance": 2,
+        "actorIds": [
+          "pc-rook"
+        ],
+        "witnessIds": [
+          "pc-rook"
+        ],
+        "locationId": "loc-practice-bay",
+        "locationResolution": "final-scene",
+        "tags": [
+          "rook",
+          "practice-pendulum",
+          "warehouse-practice-bay",
+          "bruised",
+          "impact"
+        ]
+      }
+    ]
+  },
+  "rejections": [],
+  "playerAfter": {
+    "healthState": "bruised",
+    "conditions": [
+      "bruised chest and upper ribs",
+      "winded"
+    ]
+  },
+  "inventoryAfter": []
+}

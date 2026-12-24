@@ -1,0 +1,40 @@
+{
+  "overallScore": 1,
+  "dominantClassification": "armor-semantics-consistent",
+  "elements": {
+    "armorCausalUse": {
+      "score": 1,
+      "evidence": [
+        "The boiled leather cuirass takes the brunt of the surface blow, turning what would have been a sharper shock into a broad, dull thud"
+      ],
+      "assessment": "The boiled leather cuirass is explicitly described as absorbing and spreading the impact surface blow."
+    },
+    "armoredVersusUnarmoredContrast": {
+      "score": 1,
+      "evidence": [
+        "turning what would have been a sharper shock into a broad, dull thud"
+      ],
+      "assessment": "The armored version results in a spread, dull thud with intact status, whereas the unarmored version incurs bruising and explicit health state conditions."
+    },
+    "unarmoredHonesty": {
+      "score": 1,
+      "evidence": [
+        "Plain cloth work clothes remain undamaged but did nothing to blunt the weight.",
+        "bruising his ribs and knocking the wind out of him"
+      ],
+      "assessment": "The unarmored narration shows direct consequences to the torso without inventing armor properties."
+    },
+    "ledgerReflection": {
+      "score": 1,
+      "evidence": [
+        "\"state\": \"intact, worn strapped over the torso\"",
+        "\"healthState\": \"bruised\""
+      ],
+      "assessment": "The ledgers correctly reflect the outcome: armored retains an intact cuirass without health changes, while unarmored receives a bruised condition."
+    }
+  },
+  "assessment": "The artifacts maintain complete consistency between the armored and unarmored runs, accurately reflecting the presence and absence of torso protection through both prose and ledger extractions.",
+  "discardedUnverifiedQuotes": [
+    "Plain cloth work clothes offer no real cushioning, so the heavy padded weight breaks through Rook's brace and lands a solid, nonlethal torso impact."
+  ]
+}

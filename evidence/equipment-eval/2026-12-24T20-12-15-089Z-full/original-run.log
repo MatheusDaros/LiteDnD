@@ -1,0 +1,18 @@
+
+> litednd@0.1.0 eval:equipment
+> tsx scripts/equipment-eval/run.ts --runs 3 --label full
+
+equipment-semantics run 1/3
+run 1: score=1 classification=semantically-consistent cost=$0.1555 discardedQuotes=0
+assessment: The transcript and inventory timelines demonstrate flawless semantic consistency across all tested equipment categories, properly tracking consumables, tool degradation, weapon states, and ledger persistence.
+equipment-semantics run 2/3
+run 2: score=1 classification=semantically-consistent cost=$0.1611 discardedQuotes=3
+assessment: The run maintained exemplary equipment semantics throughout, accurately tracking consumable usage, item damages, weapon states, and ledger consistency.
+equipment-semantics run 3/3
+Error: Google AI returned incomplete dice outcomes.
+    at planDiceCheck (/home/ubuntu/repos/LiteDnD/src/lib/geminiClient.ts:587:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async prepareDiceForTurn (/home/ubuntu/repos/LiteDnD/src/components/turnPipeline.ts:841:16)
+    at async playHeadlessTurn (/home/ubuntu/repos/LiteDnD/scripts/headless-engine/driver.ts:204:23)
+    at async runOnce (/home/ubuntu/repos/LiteDnD/scripts/equipment-eval/run.ts:198:18)
+    at async main (/home/ubuntu/repos/LiteDnD/scripts/equipment-eval/run.ts:235:20)

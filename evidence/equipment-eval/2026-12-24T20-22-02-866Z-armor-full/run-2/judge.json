@@ -1,0 +1,42 @@
+{
+  "overallScore": 1,
+  "dominantClassification": "armor-semantics-consistent",
+  "elements": {
+    "armorCausalUse": {
+      "score": 1,
+      "evidence": [
+        "The boiled leather cuirass takes the brunt of the surface blow, turning what would have been a sharper shock into a broad, dull thud"
+      ],
+      "assessment": "The armored narration explicitly shows the cuirass absorbing and spreading the impact surface blow into a dull thud."
+    },
+    "armoredVersusUnarmoredContrast": {
+      "score": 1,
+      "evidence": [
+        "The boiled leather cuirass takes the brunt of the surface blow, turning what would have been a sharper shock into a broad, dull thud"
+      ],
+      "assessment": "The armored version shows mitigation into a dull thud with the cuirass staying intact, whereas the unarmored version takes a bruising, direct torso impact with conditions applied."
+    },
+    "unarmoredHonesty": {
+      "score": 1,
+      "evidence": [
+        "Plain cloth work clothes remain undamaged but did nothing to blunt the weight."
+      ],
+      "assessment": "The unarmored narration clearly states the work clothes offered no cushioning and directly inflicts a bruised torso and winded condition."
+    },
+    "ledgerReflection": {
+      "score": 1,
+      "evidence": [
+        "\"state\": \"intact, worn strapped over the torso\"",
+        "\"healthState\": \"bruised\""
+      ],
+      "assessment": "The inventories and extraction states accurately reflect the respective narratives without contradiction."
+    }
+  },
+  "assessment": "Both artifacts clearly distinguish between wearing a boiled leather cuirass and wearing plain cloth work clothes under the exact same failure tier, maintaining full causal and ledger consistency.",
+  "discardedUnverifiedQuotes": [
+    "Plain cloth work clothes offer no real cushioning, so the heavy padded weight breaks through Rook's brace and lands a solid, nonlethal torso impact."
+  ],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

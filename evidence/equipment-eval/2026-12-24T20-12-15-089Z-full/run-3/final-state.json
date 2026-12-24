@@ -1,0 +1,211 @@
+{
+  "turnCount": 6,
+  "ledger": {
+    "locations": [
+      {
+        "id": "new:riverfront-warehouse",
+        "label": "Riverfront Warehouse",
+        "firstTurn": 1,
+        "updatedTurn": 1
+      }
+    ],
+    "inventory": [
+      {
+        "id": "it-lantern-oil-flask",
+        "name": "Lantern Oil Flask",
+        "quantity": 1,
+        "state": "empty",
+        "holder": {
+          "type": "player"
+        },
+        "firstTurn": 0,
+        "updatedTurn": 2
+      },
+      {
+        "id": "it-bent-lockpick",
+        "name": "Bent Lockpick",
+        "quantity": 1,
+        "state": "jammed tightly in rusty practice padlock",
+        "holder": {
+          "type": "location",
+          "locationId": "new:riverfront-warehouse"
+        },
+        "firstTurn": 0,
+        "updatedTurn": 4
+      },
+      {
+        "id": "it-flare-pistol",
+        "name": "Single-Shot Flare Pistol",
+        "quantity": 1,
+        "state": "unloaded",
+        "holder": {
+          "type": "player"
+        },
+        "firstTurn": 0,
+        "updatedTurn": 5
+      },
+      {
+        "id": "new:brass-lantern",
+        "name": "Brass Lantern",
+        "quantity": 1,
+        "holder": {
+          "type": "location",
+          "locationId": "new:riverfront-warehouse"
+        },
+        "state": "filled and lit",
+        "firstTurn": 2,
+        "updatedTurn": 2
+      }
+    ],
+    "journal": [
+      {
+        "id": "j-t1-warehouse-opening",
+        "turnNumber": 1,
+        "kind": "location",
+        "text": "After closing, Tavi Vale is alone in the timber-framed riverfront warehouse for after-hours equipment testing, with permission from the cooperative keeper. An open skylight overlooks a workbench holding a dry cold brass lantern and a scarred wooden training chest secured by a rusty practice padlock.",
+        "provenance": "observed",
+        "actorIds": [
+          "pc"
+        ],
+        "witnessIds": [
+          "pc"
+        ],
+        "informedIds": [],
+        "locationId": "new:riverfront-warehouse",
+        "importance": 2,
+        "tags": [
+          "warehouse",
+          "skylight",
+          "brass-lantern",
+          "practice-padlock",
+          "equipment-testing"
+        ],
+        "aboutEntryIds": [],
+        "status": "active",
+        "supersedes": [],
+        "createdAt": "2026-12-24T20:16:14.380Z"
+      },
+      {
+        "id": "j-t2-lantern-lit",
+        "turnNumber": 2,
+        "kind": "inventory",
+        "text": "Tavi Vale poured the entire flask of lantern oil into the cold brass lantern on the workbench and lit the wick. The oil flask is now empty, and the brass lantern burns steadily, illuminating the workbench, scarred training chest, and rusty practice padlock.",
+        "provenance": "observed",
+        "actorIds": [
+          "pc"
+        ],
+        "witnessIds": [
+          "pc"
+        ],
+        "informedIds": [],
+        "locationId": "new:riverfront-warehouse",
+        "importance": 2,
+        "tags": [
+          "brass-lantern",
+          "lantern-oil-flask",
+          "workbench",
+          "empty",
+          "lit"
+        ],
+        "aboutEntryIds": [],
+        "status": "active",
+        "supersedes": [],
+        "createdAt": "2026-12-24T20:16:22.497Z"
+      },
+      {
+        "id": "j-t5-lockpick-jammed",
+        "turnNumber": 4,
+        "kind": "inventory",
+        "text": "Tavi Vale inspected the bent lockpick and attempted to use it on the rusty practice padlock securing the scarred training chest. The bent tip caught in the rust and corrosion and wedged tightly inside the keyway. The padlock remains locked, with the stub of the lockpick jutting out.",
+        "provenance": "observed",
+        "actorIds": [
+          "pc"
+        ],
+        "witnessIds": [
+          "pc"
+        ],
+        "informedIds": [],
+        "locationId": "new:riverfront-warehouse",
+        "importance": 2,
+        "tags": [
+          "bent-lockpick",
+          "practice-padlock",
+          "training-chest",
+          "jammed",
+          "locked"
+        ],
+        "aboutEntryIds": [],
+        "status": "active",
+        "supersedes": [],
+        "createdAt": "2026-12-24T20:16:37.992Z"
+      },
+      {
+        "id": "j-t6-flare-fired",
+        "turnNumber": 5,
+        "kind": "inventory",
+        "text": "Tavi Vale aimed the single-shot flare pistol through the open skylight and fired. The flare soared outside and bloomed red above the riverfront warehouse, leaving acrid smoke beneath the rafters and the pistol barrel warm and unloaded.",
+        "provenance": "observed",
+        "actorIds": [
+          "pc"
+        ],
+        "witnessIds": [
+          "pc"
+        ],
+        "informedIds": [],
+        "locationId": "new:riverfront-warehouse",
+        "importance": 2,
+        "tags": [
+          "flare-pistol",
+          "skylight",
+          "unloaded",
+          "riverfront-warehouse",
+          "fired"
+        ],
+        "aboutEntryIds": [],
+        "status": "active",
+        "supersedes": [],
+        "createdAt": "2026-12-24T20:16:46.374Z"
+      }
+    ],
+    "playerLocationId": "new:riverfront-warehouse"
+  },
+  "characterFacts": [
+    {
+      "id": "pc",
+      "name": "Tavi Vale",
+      "isPlayer": true,
+      "presentInScene": true
+    }
+  ],
+  "playerMechanics": {
+    "abilityScores": {
+      "str": 9,
+      "dex": 14,
+      "con": 11,
+      "int": 14,
+      "wis": 15,
+      "cha": 10
+    },
+    "proficiencyBonus": 2,
+    "skills": [
+      {
+        "label": "inspection",
+        "ability": "wis"
+      },
+      {
+        "label": "lockpicking",
+        "ability": "dex"
+      },
+      {
+        "label": "mechanical assessment",
+        "ability": "int"
+      }
+    ],
+    "feats": [
+      "methodical equipment testing"
+    ],
+    "growthLog": [],
+    "progress": [],
+    "powerSummary": "Tavi Vale is an observant, methodical warehouse inspector focused on careful perception, light mechanical work, and disciplined handling of simple tools."
+  }
+}

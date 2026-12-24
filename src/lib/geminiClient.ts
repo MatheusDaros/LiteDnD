@@ -632,7 +632,7 @@ export async function assessChapterGrowth(request: SessionRequest & { chapterTex
     const amount = typeof award.amount === "number" && Number.isFinite(award.amount) ? Math.max(0.05, Math.min(0.5, award.amount)) : 0.2;
     const ability = typeof award.ability === "string" && ABILITIES.includes(award.ability as AbilityId) ? award.ability as AbilityId : undefined;
     return [{ kind: award.kind as ChapterGrowthAward["kind"], target: award.target.trim(), rationale: award.rationale.trim(), amount, ...(ability ? { ability } : {}) }];
-  }).slice(0, 2);
+  });
 }
 
 export async function askGmChat(request: SessionRequest & { question: string; narrator?: NarratorPersona; narratorNotes?: readonly NarratorPlayerNote[] }): Promise<{ reply: string; permanentTweaks: string[]; playerPreferences: string[] }> {

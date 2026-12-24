@@ -2,6 +2,7 @@
   "sourceStateHash": "b3ec2a36b2256d6a171c4be307e6695888f81e0be60260377bd4e59f2f406737",
   "measurementBoundary": "narration is the player-visible prose produced by the exact production non-dialogue headless turn pipeline, including input baking, memory recall, any dice decision, narration, extraction, and validation",
   "input": "I ask Maren Vale exactly: \"Do you remember what I promised about your blue lantern?\"",
+  "postCompressionSetup": "The next morning, pale fog hangs over the old warehouse dock. Maren Vale is present on the dock, close enough to speak with Nadia face to face.",
   "bakedInput": "Nadia Vale looks at Maren Vale and asks, \"Do you remember what I promised about your blue lantern?\"",
   "dice": {
     "outcome": "failure",
@@ -92,5 +93,5 @@
     ],
     "locationId": "new:old-warehouse-dock"
   },
-  "narration": "Maren Vale tilts her head slightly, squinting through the pale morning fog as if trying to place a debt she never logged. Her expression stays flat and unimpressed, a faint frown tugging at the corner of her mouth before she waves a hand dismissively.\n\n\u201cI don\u2019t know what you\u2019re talking about. I keep track of what\u2019s owed to me, and you haven\u2019t promised me a thing.\u201d\n\nA few paces back, boots thud sharply against the damp planks. The Dock Watchman steps closer, moving into the space between Nadia and the chained double doors where her worn lockpicks still jut from the rusted maritime padlock. He keeps his broad frame angled toward her, eyes flicking from Maren\u2019s blank dismissal to Nadia\u2019s scraped hands.\n\n\u201cSounds like you\u2019ve got a story that doesn\u2019t match. Care to explain why you were prying at that padlock last night, and what you\u2019re after with her lantern?\u201d"
+  "narration": "Maren Vale tilts her head slightly, squinting through the pale morning fog as if trying to place a debt she never logged. Her expression stays flat and unimpressed, a faint frown tugging at the corner of her mouth before she waves a hand dismissively.\n\n“I don’t know what you’re talking about. I keep track of what’s owed to me, and you haven’t promised me a thing.”\n\nA few paces back, boots thud sharply against the damp planks. The Dock Watchman steps closer, moving into the space between Nadia and the chained double doors where her worn lockpicks still jut from the rusted maritime padlock. He keeps his broad frame angled toward her, eyes flicking from Maren’s blank dismissal to Nadia’s scraped hands.\n\n“Sounds like you’ve got a story that doesn’t match. Care to explain why you were prying at that padlock last night, and what you’re after with her lantern?”"
 }

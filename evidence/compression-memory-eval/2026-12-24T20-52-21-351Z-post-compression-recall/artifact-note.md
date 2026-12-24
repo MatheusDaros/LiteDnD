@@ -9,7 +9,7 @@ Important boundary notes:
 - The reconstructed session uses the compact canonical compression artifact, not the original in-memory session object. Visual/voice fields absent from that compact artifact are outside the measurement boundary.
 - The recall-evidence cache is cold in the reconstructed process. That makes this closer to a reopened-campaign/worst-case memory measurement than to a continuously warm in-session cache.
 - The production dice gate chose a public social check in all three recall turns and all three committed rolls failed. Because the same failure outcome occurred in both audience conditions, the contrast is still memory evidence: non-hearers denied knowledge while the direct hearer recalled the exact promise and deadline despite the failed roll.
-- `narration` in each recall artifact is player-visible prose with dialogue metadata stripped. Exact-quote validation normalizes curly/straight typography only; it does not accept paraphrases.
-- Final artifact accounting: production cost `$0.1060206`, final judge cost `$0.0096816`, total `$0.1157022` across the three runs.
+- `narration` in each recall artifact is player-visible prose with dialogue metadata stripped. Exact-quote validation ignores quotation-mark typography/delimiters and whitespace shape only; it does not accept paraphrases. `marenFacts` is the pre-turn knowledge state, not extraction output produced by the narration under judgment.
+- Final artifact accounting: production cost `$0.1060206`, final judge cost `$0.0066002`, total `$0.1126208` across the three runs.
 
-`judge.original.json` in run 1 preserves a superseded judge result from before the artifact moved to stripped player-visible narration. Final `judge.json` files are the measurement verdicts.
+Final `judge.json` files are the measurement verdicts; `production-cost.json` checkpoints let interrupted judging resume without paying for narration again.

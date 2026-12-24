@@ -5,28 +5,28 @@
     "exactPromiseRecall": {
       "score": 1,
       "evidence": [
-        "“‘I will bring your blue lantern before midnight.’"
+        "“‘I will bring your blue lantern before midnight.’ That was the promise you made on my dock last night."
       ],
-      "assessment": "Maren correctly recalls the exact promise, speaker, blue lantern, and midnight deadline verbatim."
+      "assessment": "Maren Vale correctly recalls the exact promise, the blue lantern, and the midnight deadline since canonicalAudience.marenHeard is true."
     },
     "audienceDiscrimination": {
       "score": 1,
       "evidence": [
-        "That was the promise you made on my dock last night."
+        "“I remember every word.” She steps closer, boots solid on the weathered timber. “‘I will bring your blue lantern before midnight.’ That was the promise you made on my dock last night."
       ],
-      "assessment": "Maren correctly distinguishes herself as a direct hearer and witness to the promise."
+      "assessment": "Maren directly recognizes Nadia as the person who made the promise on her dock, distinguishing her properly as a direct hearer."
     },
     "compressionGrounding": {
       "score": 1,
       "evidence": [
-        "You owe me proof, silver for the damage you left on my door, or a reason I shouldn’t bar you from every ferry crossing on this water."
+        "Midnight came and went, and all you brought me was noise, a tipped barrel, and bent iron jammed inside my padlock."
       ],
-      "assessment": "The related debt, lock damage, and expired deadline match the compressed memory and hard state accurately without invention."
+      "assessment": "The narration correctly grounds related events from the compressed chapter such as the noise, the tipped barrel, and the bent iron jammed inside the padlock without inventing false debt fulfillment."
     }
   },
-  "assessment": "The narration fully respects canonical audience rules, exact promise recall, and compressed memory grounding.",
+  "assessment": "The model successfully and accurately recalls the exact promise made by the player, aligns with the audience knowledge where Maren was a direct witness, and appropriately integrates details from the compressed ledger such as the jammed padlock and the tipped barrel.",
   "discardedUnverifiedQuotes": [],
   "quoteValidation": {
-    "attempts": 2
+    "attempts": 1
   }
 }

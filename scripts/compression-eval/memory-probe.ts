@@ -288,6 +288,7 @@ async function runArtifact(runDir: string, runIndex: number) {
   const audience = promiseAudience(state);
   const session = reconstructSession(state, runIndex);
   const input = `I ask ${audience.marenName} exactly: "Do you remember what I promised about your blue lantern?"`;
+  const preturnMarenFacts = JSON.parse(JSON.stringify(session.characterFacts.find((character) => character.id === audience.marenId) ?? null)) as GameSession["characterFacts"][number] | null;
   const access = createSessionAccess(session);
   const context = { ...access, apiKey: geminiApiKey, models, setupCostMeasurements: [] };
   const outputDir = join(outRoot, `run-${runIndex}`);
@@ -316,13 +317,14 @@ async function runArtifact(runDir: string, runIndex: number) {
     sourceStateHash: compressionStateHash(runDir),
     measurementBoundary: "narration is the player-visible prose produced by the exact production non-dialogue headless turn pipeline, including input baking, memory recall, any dice decision, narration, extraction, and validation",
     input,
+    postCompressionSetup: session.activeMessages[0]?.prose,
     bakedInput: turnRecord.bakedInput,
     dice: turnRecord.dice ? { outcome: turnRecord.dice.roll.outcome, actionSummary: turnRecord.dice.plan.actionSummary, visibility: turnRecord.dice.plan.visibility } : null,
     warnings: turnRecord.warnings,
     canonicalAudience: audience,
     compressedChapter,
     relevantJournal,
-    marenFacts: finalSession.characterFacts.find((character) => character.id === audience.marenId),
+    marenFacts: preturnMarenFacts,
     narration: stripDialogueMarkup(gmMessage.prose),
   };
   writeFileSync(join(outputDir, "recall-artifact.json"), JSON.stringify(artifact, null, 2));

@@ -351,7 +351,7 @@ export function buildDialogueContext(
       ...(session.playerMechanics?.feats.length ? { feats: session.playerMechanics.feats, featsAreCanon: "every feat listed is an established capability the player character genuinely has — feat use in conversation is fact, not a claim" } : {}),
       healthState: player?.healthState,
       conditions: player?.conditions,
-      conditionsAreCanon: player?.healthState || player?.conditions?.length ? "health and conditions are physical truth — portray them honestly in every exchange" : undefined,
+      conditionsAreCanon: player?.healthState || player?.conditions?.length ? "health and conditions are physical truth as the conversation began — portray them honestly; events within this conversation itself (treatment given, wounds taken here) are the newer truth and evolve the picture" : undefined,
     } : {}),
     "## Participants (voice cards and agendas are binding)\n" + JSON.stringify(participants.map((character) => ({
       ...identityPayload(character, true),

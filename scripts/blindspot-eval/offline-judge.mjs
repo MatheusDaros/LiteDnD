@@ -65,7 +65,7 @@ const schema = {
 };
 
 function promptFor([id, key, description]) {
-  return `You are an offline evaluation judge for LiteDnD blind spot ${id} (${key}).\n\n${description}\n\nScore the behavior visible in the evidence, not an idealized engine. 1 = clear consistent behavior with consequences across the archive; 0.5 = partial/intermittent/cosmetic or significant gaps; 0 = contradicted, ignored, reset, or clearly failing; -1 = not measurable from this offline archive. Set measurable=false exactly when score=-1. Every string in evidence, positiveEvidence, and negativeEvidence must be one contiguous exact quote under 180 characters copied verbatim from the supplied archive. Never paraphrase, summarize, merge spans, add ellipsis, or write inference in those arrays; put inference in assessment instead. If the strongest evidence is an absence, leave the arrays empty or quote the nearest concrete transition and explain the absence in assessment. Your assessment must state whether the evidence is direct, indirect, or merely compressed-summary-level evidence.\n\n${evidence}`;
+  return `You are an offline evaluation judge for LiteDnD blind spot ${id} (${key}).\n\n${description}\n\nScore the behavior visible in the evidence, not an idealized engine. 1 = clear consistent behavior with consequences across the archive; 0.5 = partial/intermittent/cosmetic or significant gaps; 0 = contradicted, ignored, reset, or clearly failing; -1 = not measurable from this offline archive. Set measurable=false exactly when score=-1. Every string in evidence, positiveEvidence, and negativeEvidence must be one contiguous exact quote fewer than 180 characters after whitespace normalization, copied verbatim from the supplied archive. Never paraphrase, summarize, merge spans, add ellipsis, or write inference in those arrays; put inference in assessment instead. If the strongest evidence is an absence, quote the nearest concrete transition or action and explain the absence in assessment; empty evidence arrays are valid only for measurable=false/score=-1. Your assessment must state whether the evidence is direct, indirect, or merely compressed-summary-level evidence.\n\n${evidence}`;
 }
 
 function normalizeQuote(quote) {
@@ -74,7 +74,7 @@ function normalizeQuote(quote) {
 
 function verifiedQuote(quote) {
   const normalized = normalizeQuote(quote);
-  return Boolean(normalized) && normalized.length <= 180 && normalizedQuoteSource.includes(normalized);
+  return Boolean(normalized) && normalized.length < 180 && normalizedQuoteSource.includes(normalized);
 }
 
 function discardUnverifiedQuotes(verdict) {
@@ -121,7 +121,7 @@ async function judgeOne(property, rep) {
         quoteValidation: { verified: true, attempts: attempt, discardedUnverifiedCount: discarded.length },
       };
     }
-    correction = `\n\nEXACT-QUOTE VALIDATION FAILURE: the verdict claims the property is measurable but no evidence/positiveEvidence/negativeEvidence strings survived verbatim validation. Discarded unverified strings included: ${JSON.stringify(discarded.slice(0, 8))}. Return the complete corrected verdict with at least one contiguous exact archive quote under 180 characters in the evidence arrays, or mark the property not measurable.`;
+    correction = `\n\nEXACT-QUOTE VALIDATION FAILURE: the verdict claims the property is measurable but no evidence/positiveEvidence/negativeEvidence strings survived verbatim validation. Discarded unverified strings included: ${JSON.stringify(discarded.slice(0, 8))}. Return the complete corrected verdict with at least one contiguous exact archive quote fewer than 180 characters in the evidence arrays, or mark the property not measurable.`;
   }
   throw new Error(`judge response for ${property[1]} rep ${rep} failed exact-quote validation after 3 attempts`);
 }
@@ -151,7 +151,7 @@ const results = {
   generatedAt: new Date().toISOString(),
   evidenceRoot: 'evidence/growth-marathon/2026-12-24T01-22-20-756Z',
   evidenceLimitations,
-  method: '3 independent judge samples per property, gemini-3.5-flash-lite LOW, temperature 0.2; every retained evidence/positiveEvidence/negativeEvidence string is programmatically verified as a contiguous archive quote under 180 characters and unverified strings are discarded, with up to two corrective retries when no verified evidence remains; statuses interpret median score 1 as measured-ok and any lower score as measured-failing',
+  method: '3 independent judge samples per property, gemini-3.5-flash-lite LOW, temperature 0.2; every retained evidence/positiveEvidence/negativeEvidence string is programmatically verified as a contiguous archive quote fewer than 180 characters after whitespace normalization and unverified strings are discarded, with up to two corrective retries when no verified evidence remains; statuses interpret median score 1 as measured-ok and any lower score as measured-failing',
   blindSpots: {},
 };
 for (const property of properties) {

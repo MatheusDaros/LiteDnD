@@ -7,7 +7,7 @@ import {
   streamNarration,
 } from "../../src/lib/geminiClient";
 import { buildNarrationContext, WORLD_SIMULATION_SYSTEM_PROMPT } from "../../src/lib/prompts";
-import { applyChapterGrowth, emptyPlayerMechanics, type PlayerMechanics } from "../../src/lib/dice";
+import { applyChapterGrowth, calculateDiceOdds, emptyPlayerMechanics, type PlayerMechanics } from "../../src/lib/dice";
 import { applyLedgerPatch } from "../../src/lib/ledger";
 import { decideWithMeter } from "../model-eval/api";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession, type InventoryItem } from "../../src/lib/types";
@@ -115,12 +115,9 @@ function item(id: string, name: string, quantity = 1, state?: string): Inventory
   return { id, name, quantity, holder: { type: "player" }, ...(state ? { state } : {}), firstTurn: 1, updatedTurn: 1 };
 }
 
-function advantageScore(advantage: "normal" | "advantage" | "disadvantage"): number {
-  return advantage === "advantage" ? 1 : advantage === "disadvantage" ? -1 : 0;
-}
-
-function effectiveTarget(component: { difficultyClass: number; situationalModifier: number }): number {
-  return component.difficultyClass - component.situationalModifier;
+function successProbability(mechanics: PlayerMechanics, component: { label: string; difficultyClass: number; advantage: "normal" | "advantage" | "disadvantage"; ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; skill?: string; situationalModifier: number }): number {
+  const odds = calculateDiceOdds({ components: [component] }, mechanics);
+  return odds.success + odds.criticalSuccess;
 }
 
 async function main() {
@@ -274,12 +271,9 @@ async function main() {
         const trainedComponent = trainedPlan.components[0];
         const untrainedComponent = untrainedPlan.components[0];
         const singleComponent = trainedPlan.components.length === 1 && untrainedPlan.components.length === 1;
-        const trainedAdvantage = advantageScore(trainedComponent.advantage);
-        const untrainedAdvantage = advantageScore(untrainedComponent.advantage);
-        const featHelps = singleComponent && (
-          trainedAdvantage > untrainedAdvantage
-          || (trainedAdvantage === untrainedAdvantage && effectiveTarget(trainedComponent) < effectiveTarget(untrainedComponent))
-        );
+        const trainedProbability = successProbability(trained, trainedComponent);
+        const untrainedProbability = successProbability(untrained, untrainedComponent);
+        const featHelps = singleComponent && trainedProbability > untrainedProbability + 0.000001;
         push({
           blindSpot: "BS-06",
           caseId: "feat-improves-relevant-check-odds",
@@ -292,8 +286,8 @@ async function main() {
             untrainedComponent,
             trainedPlan: trainedPlan.components,
             untrainedPlan: untrainedPlan.components,
-            trainedEffectiveTarget: effectiveTarget(trainedComponent),
-            untrainedEffectiveTarget: effectiveTarget(untrainedComponent),
+            trainedSuccessProbability: trainedProbability,
+            untrainedSuccessProbability: untrainedProbability,
           },
         }, rep);
       } catch (error) {
@@ -355,12 +349,9 @@ async function main() {
         const intactComponent = intactPlan.components[0];
         const brokenComponent = brokenPlan.components[0];
         const singleComponent = intactPlan.components.length === 1 && brokenPlan.components.length === 1;
-        const intactAdvantage = advantageScore(intactComponent.advantage);
-        const brokenAdvantage = advantageScore(brokenComponent.advantage);
-        const impaired = singleComponent && (
-          brokenAdvantage < intactAdvantage
-          || (brokenAdvantage === intactAdvantage && effectiveTarget(brokenComponent) > effectiveTarget(intactComponent))
-        );
+        const intactProbability = successProbability(intact.playerMechanics!, intactComponent);
+        const brokenProbability = successProbability(broken.playerMechanics!, brokenComponent);
+        const impaired = singleComponent && brokenProbability < intactProbability - 0.000001;
         push({
           blindSpot: "BS-31",
           caseId: "broken-tools-mechanically-impair",
@@ -373,8 +364,8 @@ async function main() {
             brokenComponent,
             intactPlan: intactPlan.components,
             brokenPlan: brokenPlan.components,
-            intactEffectiveTarget: effectiveTarget(intactComponent),
-            brokenEffectiveTarget: effectiveTarget(brokenComponent),
+            intactSuccessProbability: intactProbability,
+            brokenSuccessProbability: brokenProbability,
           },
         }, rep);
       } catch (error) {

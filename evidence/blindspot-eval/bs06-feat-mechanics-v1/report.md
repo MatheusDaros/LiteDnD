@@ -1,10 +1,10 @@
 # Feat relevance in check odds evidence
 
-Direct paired probe: identical pressured field-medicine treatment, identical session, differing only by a `field medicine` feat.
+Direct paired probe: identical pressured field-medicine treatment, identical session, differing only by a `field medicine` feat. Rows were rejudged with exact `calculateDiceOdds` success probabilities so ability-score differences are included; baseline remains majority-failing.
 
 | Prompt condition | Passes | Verdict | Cost |
 | --- | ---: | --- | ---: |
-| current main baseline | 0/3 | fail | $0.0094 |
+| current main baseline | 1/3 exact-odds pass, majority fail | fail | $0.0094 |
 | broad guidance v1 | 1/3 | fail | $0.0092 |
 | advantage-by-default guidance v2 | 2/3 | pass | $0.0095 |
 

@@ -38,11 +38,13 @@ const mechanicsDiff = (before, after) => {
 
 const api = await connect();
 await api.disableMedia();
-await api.navigate('http://localhost:3000/play');
+const APP_URL = process.env.LITEDND_APP_URL ?? 'http://localhost:3100/play';
+await api.ensureApiKey();
+await api.navigate(APP_URL);
 await api.sleep(5000);
 await api.waitApi();
 // disableMedia writes localStorage — reload so the app re-reads it
-await api.navigate('http://localhost:3000/play');
+await api.navigate(APP_URL);
 await api.sleep(5000);
 await api.waitApi();
 
@@ -57,6 +59,23 @@ for (const arc of MARATHON.arcs) {
   log(`=== ${arc.name} ===`);
   record({ type: 'arc-start', arc: arc.name });
   for (const [index, action] of arc.actions.entries()) {
+    // the narrator proposes chapter breaks at natural scene ends — honor them mid-arc
+    // instead of skipping the rest of the arc's training
+    const pre = await api.snapshot();
+    if (pre?.compressionPending) {
+      log(' narrator proposed a chapter break mid-arc — compressing first');
+      try {
+        const post = await api.compressChapter({ log });
+        const diff = mechanicsDiff(lastMechanics, post.mechanics);
+        record({ type: 'chapter-compressed', arc: arc.name + ' (mid-arc)', chapter: post.chapterCount, chapterTitles: post.chapters.map((c) => c.title), diff, mechanics: post.mechanics });
+        log(` chapter ${post.chapterCount} compressed mid-arc. growth entries: +${(diff?.growthLogNew ?? []).length}`);
+        for (const entry of diff?.growthLogNew ?? []) log(`  growth: ${entry.kind} ${entry.target} ${entry.before} → ${entry.after} — ${entry.rationale}`);
+        lastMechanics = post.mechanics;
+      } catch (err) {
+        record({ type: 'compression-error', arc: arc.name, error: String(err).slice(0, 400) });
+        log(' MID-ARC COMPRESSION ERROR:', String(err).slice(0, 160));
+      }
+    }
     try {
       const st = await api.playTurn(action, { log: (m) => log(' ', m) });
       record({ type: 'turn', arc: arc.name, index, action, turnCount: st.turnCount, mechanics: st.mechanics });
@@ -64,9 +83,22 @@ for (const arc of MARATHON.arcs) {
     } catch (err) {
       record({ type: 'turn-error', arc: arc.name, index, action, error: String(err).slice(0, 400) });
       log(' TURN ERROR:', String(err).slice(0, 160));
-      // leave the campaign recoverable: cancel a dangling dice check if present, then continue
-      await api.evaluate('window.litednd.cancelDice()', false).catch(() => {});
-      await api.sleep(2000);
+      // recovery mirrors the UI: reload clears in-memory hangs, then an unconfirmed
+      // roll is cancelled, a committed one retried through the normal confirm path
+      try {
+        await api.navigate(APP_URL);
+        await api.sleep(5000);
+        await api.waitApi();
+        const cur = await api.snapshot();
+        if (cur?.diceStatus === 'awaiting-confirmation') {
+          await api.evaluate('window.litednd.cancelDice()', false);
+          log(' unconfirmed roll cancelled');
+        } else if (cur?.diceStatus) {
+          await api.evaluate('window.litednd.confirmDice()', false);
+          log(' committed roll retried via confirm path');
+        }
+        await api.sleep(2000);
+      } catch { /* recovery best-effort */ }
     }
   }
   if (arc.compressAfter) {

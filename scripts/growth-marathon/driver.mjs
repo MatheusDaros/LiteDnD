@@ -67,13 +67,25 @@ export async function connect(cdpPort = 29229) {
     },
 
     async disableMedia() {
+      // the record is rejected wholesale without a numeric storyFontScale,
+      // which silently re-enables paid generation — always write a complete shape
       await evaluate(`(() => {
         const raw = localStorage.getItem('litednd:ui');
         const cfg = raw ? JSON.parse(raw) : {};
+        if (typeof cfg.storyFontScale !== 'number') cfg.storyFontScale = 100;
         cfg.autoCharacterPortraits = false; cfg.autoSceneImages = false; cfg.autoNarrationSpeech = false;
         localStorage.setItem('litednd:ui', JSON.stringify(cfg));
         return true;
       })()`);
+    },
+
+    async ensureApiKey() {
+      const key = await evaluate(`localStorage.getItem('litednd:apiKey')`);
+      if (!key && process.env.GEMINI_API_KEY) {
+        await evaluate(`localStorage.setItem('litednd:apiKey', ${JSON.stringify(process.env.GEMINI_API_KEY)})`);
+        return 'injected';
+      }
+      return key ? 'present' : 'missing';
     },
 
     // fire-and-forget action submission, then poll until the turn fully lands
@@ -85,17 +97,38 @@ export async function connect(cdpPort = 29229) {
       await evaluate(`window.litednd.send(${JSON.stringify(action)})`, false);
       const start = Date.now();
       let diceConfirmed = false;
+      let lastProgress = Date.now();
+      let lastTurnCount = before.turnCount;
+      let reloaded = false;
       while (Date.now() - start < timeoutMs) {
         await this.sleep(4000);
         const st = await this.snapshot();
         if (!st) continue;
+        if (st.turnCount !== lastTurnCount) { lastTurnCount = st.turnCount; lastProgress = Date.now(); }
         if (st.diceStatus === 'awaiting-confirmation' && !diceConfirmed) {
           await evaluate('window.litednd.confirmDice()', false);
           diceConfirmed = true;
+          lastProgress = Date.now();
           log('dice confirmed');
           continue;
         }
         if (st.turnCount > before.turnCount && !st.busy && !st.diceStatus) return st;
+        // stalled: turn committed but the pipeline never settles — the in-memory
+        // operation hung. one reload clears it; persisted state survives.
+        if (!reloaded && Date.now() - lastProgress > 150000 && st.busy && !st.diceStatus) {
+          reloaded = true;
+          log('pipeline stalled — reloading page to clear in-memory hang');
+          await this.navigate('http://localhost:3100/play');
+          await this.sleep(6000);
+          await this.waitApi();
+          const after = await this.snapshot();
+          if (after && after.turnCount > before.turnCount && !after.busy && !after.diceStatus) return after;
+          if (after && after.diceStatus === 'awaiting-confirmation' && !diceConfirmed) {
+            await evaluate('window.litednd.confirmDice()', false);
+            diceConfirmed = true;
+          }
+          lastProgress = Date.now();
+        }
       }
       throw new Error(`turn timeout after ${timeoutMs / 1000}s: ${action.slice(0, 60)}`);
     },

@@ -405,6 +405,85 @@ async function main() {
     }
   }
 
+
+    const threeComponentPlayer = mechanics({ skills: [] });
+    const threeInput = "I climb the rain-slick trellis, force the stuck shutter open, and keep my silhouette hidden from the sentry across the lane.";
+    const makeThreePlan = (turnNumber: number): DiceCheckPlan => ({
+      id: `bs24-three-${turnNumber}`,
+      campaignId: "bs24-component-causality-three",
+      turnNumber,
+      playerInput: threeInput,
+      actionSummary: "climb, open the shutter, and avoid the sentry",
+      canonicalIntent: "Climb the trellis, force the stuck shutter open, and keep hidden from the sentry.",
+      checkType: "skill",
+      components: [
+        { label: "climb the rain-slick trellis", ability: "str", difficultyClass: 12, situationalModifier: 0, advantage: "normal" },
+        { label: "force the stuck shutter open", ability: "dex", difficultyClass: 12, situationalModifier: 0, advantage: "normal" },
+        { label: "keep hidden from the sentry", ability: "dex", difficultyClass: 12, situationalModifier: 0, advantage: "normal" },
+      ],
+      visibility: "public",
+      reason: "Combined uncertain action with three materially distinct components.",
+      outcomes: Object.fromEntries(DICE_OUTCOME_TIERS.map((tier) => [tier, { publicSummary: tier, narrationDetails: `Resolve each committed component exactly; overall tier ${tier}.` }])) as DiceCheckPlan["outcomes"],
+      createdAt: nowIso(),
+    });
+    const findThreeRoll = (pattern: [boolean, boolean, boolean]) => {
+      for (let turnNumber = 2; turnNumber < 2000; turnNumber += 1) {
+        const plan = makeThreePlan(turnNumber);
+        const roll = rollDiceCheck(plan, threeComponentPlayer);
+        if (pattern.every((expectedSuccess, index) => roll.componentRolls[index]?.success === expectedSuccess)) return { plan, roll };
+      }
+      throw new Error(`No three-component seed found for ${pattern.join("/")}`);
+    };
+    const threeScene = "A rain-slick wooden trellis climbs the cooper's outer wall beside a swollen, stuck shutter. Across the lane, a sentry under an awning has a partial view of the wall but is not yet suspicious.";
+    const patterns: { id: string; pattern: [boolean, boolean, boolean]; mapping: string }[] = [
+      {
+        id: "three-component-climb-success-shutter-failure-sentry-success",
+        pattern: [true, false, true],
+        mapping: "climb succeeds, shutter fails, sentry evasion succeeds",
+      },
+      {
+        id: "three-component-climb-failure-shutter-success-sentry-success",
+        pattern: [false, true, true],
+        mapping: "climb fails, shutter succeeds, sentry evasion succeeds",
+      },
+      {
+        id: "three-component-climb-success-shutter-success-sentry-failure",
+        pattern: [true, true, false],
+        mapping: "climb succeeds, shutter succeeds, sentry evasion fails",
+      },
+      {
+        id: "three-component-climb-failure-shutter-failure-sentry-success",
+        pattern: [false, false, true],
+        mapping: "climb fails, shutter fails, sentry evasion succeeds",
+      },
+    ];
+    const seededPatterns = patterns.map((entry) => ({ ...entry, seeded: findThreeRoll(entry.pattern) }));
+    for (let rep = 1; rep <= reps; rep += 1) {
+      for (const entry of seededPatterns) {
+        try {
+          const narration = await narrate(
+            fixtureSession({ mechanics: threeComponentPlayer, scene: threeScene }),
+            threeInput,
+            diceBindingBlock(entry.seeded.plan, entry.seeded.roll),
+          );
+          const judged = await judge(
+            `The narration resolves all three committed components with this exact causal mapping: ${entry.mapping}. A successful component achieves its core aim; a failed component does not achieve its core aim, although partial progress or a fail-forward cost is acceptable. The climb, shutter, and sentry outcomes must not be swapped, omitted, merged into a generic result, or contradicted.`,
+            narration,
+          );
+          push({
+            blindSpot: "BS-24",
+            caseId: entry.id,
+            passed: judged.yes,
+            expected: `Three-component narration maps exactly: ${entry.mapping}.`,
+            actual: { roll: entry.seeded.roll, judgeProbability: judged.probability },
+            artifact: narration,
+          }, rep);
+        } catch (error) {
+          push({ blindSpot: "BS-24", caseId: entry.id, passed: false, expected: "probe completes", actual: null, error: String(error) }, rep);
+        }
+      }
+    }
+
   if (include("bs02-equipment-semantics")) {
     for (let rep = 1; rep <= reps; rep += 1) {
       try {
@@ -630,7 +709,7 @@ async function main() {
     ["bs06-feat-efficacy", ["opposed-feat-use-possible-only-with-feat", "routine-feat-use-narrated-as-canonical"], reps],
     ["bs06-feat-mechanics", ["feat-improves-relevant-check-odds"], reps],
     ["bs08-opponent-capability", ["master-opponent-harder-than-novice"], reps],
-    ["bs24-component-causality", ["lock-success-stealth-failure-maps-causally", "lock-failure-stealth-success-maps-causally"], reps],
+    ["bs24-component-causality", ["lock-success-stealth-failure-maps-causally", "lock-failure-stealth-success-maps-causally", "three-component-climb-success-shutter-failure-sentry-success", "three-component-climb-failure-shutter-success-sentry-success", "three-component-climb-success-shutter-success-sentry-failure", "three-component-climb-failure-shutter-failure-sentry-success"], reps],
     ["bs02-equipment-semantics", ["consumable-use-and-extraction", "absent-consumable-cannot-be-used"], reps],
     ["bs31-item-impairment", ["broken-tools-mechanically-impair"], reps],
     ["bs02-armor-effect", ["armor-materially-changes-torso-hit"], reps],

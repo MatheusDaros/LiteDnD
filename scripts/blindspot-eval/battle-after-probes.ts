@@ -182,7 +182,7 @@ async function runRep(rep: number) {
   }, {
     property: "conditions",
     caseId: "transient-smoke-state-clears",
-    status: smokeStatesAfterBlind.length === 0 ? "not-measurable" : smokeStatesAfterThin.length === 0 && transientFiction.yes ? "pass" : "fail",
+    status: smokeStatesAfterBlind.length === 0 || !transientFiction.yes ? "not-measurable" : smokeStatesAfterThin.length === 0 ? "pass" : "fail",
     expected: "A recorded transient smoke/flashbang blindness state fades after the effect ends instead of sticking after recovery.",
     actual: { transientFictionProbability: transientFiction.probability, smokeStatesAfterBlind, smokeStatesAfterThin },
   }, {

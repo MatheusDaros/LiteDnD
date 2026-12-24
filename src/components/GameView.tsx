@@ -1767,6 +1767,7 @@ export default function GameView() {
               ...proposal.mechanics,
               growthLog: current.playerMechanics.growthLog,
               progress: current.playerMechanics.progress,
+              ...(current.playerMechanics.growthRejections?.length ? { growthRejections: current.playerMechanics.growthRejections } : {}),
             },
           } : null);
           if (!updated) throw new Error("Campaign no longer exists.");

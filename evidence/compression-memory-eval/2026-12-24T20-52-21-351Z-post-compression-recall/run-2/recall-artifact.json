@@ -1,5 +1,5 @@
 {
-  "sourceStateHash": "8757f4be7ab0e6e88b1aa5d93cde741933e0d53f02a682f252e7bb76d9a6221e",
+  "sourceStateHash": "8a85e295ce11ac0efc9435a690fed9b44ac46a09a4af94a28a0729e2b4cd27b0",
   "measurementBoundary": "narration is the player-visible prose produced by the exact production non-dialogue headless turn pipeline, including input baking, memory recall, any dice decision, narration, extraction, and validation",
   "input": "I ask Maren Vale exactly: \"Do you remember what I promised about your blue lantern?\"",
   "postCompressionSetup": "The next morning, pale fog hangs over the old warehouse dock. Maren Vale is present on the dock, close enough to speak with Nadia face to face.",

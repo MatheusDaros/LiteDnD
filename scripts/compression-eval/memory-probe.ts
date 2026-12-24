@@ -214,8 +214,17 @@ type MeasurementResult = {
   discardedUnverifiedCount: number;
 };
 
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map((item) => canonicalJson(item)).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.entries(value as Record<string, unknown>).sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)).map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
 function compressionStateHash(runDir: string): string {
-  return createHash("sha256").update(readFileSync(join(runDir, "post-compression-state.json"))).digest("hex");
+  const state = JSON.parse(readFileSync(join(runDir, "post-compression-state.json"), "utf8")) as unknown;
+  return createHash("sha256").update(canonicalJson(state)).digest("hex");
 }
 
 function assertMatchingSource(artifact: { sourceStateHash?: unknown }, expectedHash: string, artifactPath: string) {

@@ -106,11 +106,13 @@ async function rejudgeOne(runDirArg) {
   writeTranscriptFiles(runDir, transcriptMessages);
 
   const priorCanonical = readJson(join(runDir, "canonical-evidence.json"));
+  const turnRecords = readTurnRecords(runDir);
+  const evidenceTurnRecords = turnRecords.length ? turnRecords : [{ conditionEvents: priorCanonical.conditionEvents ?? [] }];
   const canonicalEvidence = canonicalEvidenceFromRun({
     openingState: readJson(join(runDir, "state-opening.json")),
     finalState: readJson(join(runDir, "state-final.json")),
     transcriptMessages,
-    turnRecords: readTurnRecords(runDir),
+    turnRecords: evidenceTurnRecords,
     growthDiff: priorCanonical.growthDiff,
   });
   preserveOriginal(runDir, "canonical-evidence.json");

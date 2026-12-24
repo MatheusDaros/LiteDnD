@@ -138,14 +138,14 @@ async function playPlannedCharm(context: HeadlessContext, input: string): Promis
     return next;
   });
   const mechanics = playerMechanics(context.read());
-  for (let seedTurnNumber = basePlan.turnNumber; seedTurnNumber < basePlan.turnNumber + 1000; seedTurnNumber += 1) {
+  for (let seedTurnNumber = basePlan.turnNumber; seedTurnNumber < basePlan.turnNumber + 5000; seedTurnNumber += 1) {
     const plan = { ...basePlan, turnNumber: seedTurnNumber };
     const roll = rollDiceCheck(plan, mechanics);
-    if (roll.outcome === "success" || roll.outcome === "criticalSuccess") {
+    if (roll.outcome === "criticalSuccess") {
       return { text: await play(context, bakedInput, { plan, roll }), bakedInput, diceStatus: "forced-success", plan, roll, seedTurnNumber };
     }
   }
-  throw new Error("No successful seed found for generated charm plan");
+  throw new Error("No critical-success seed found for generated charm plan");
 }
 
 async function createCourtshipContext(title: string): Promise<HeadlessContext> {

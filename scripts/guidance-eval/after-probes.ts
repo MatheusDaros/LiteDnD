@@ -18,7 +18,7 @@ const apiKey = process.env.GEMINI_API_KEY;
 if (!apiKey) throw new Error("GEMINI_API_KEY required");
 const geminiApiKey: string = apiKey;
 const models = DEFAULT_MODEL_CONFIG;
-const judgeModel = "gemini-3.8-flash";
+const judgeModel = "gemini-helium";
 
 function argValue(name: string): string | undefined {
   const index = process.argv.indexOf(`--${name}`);

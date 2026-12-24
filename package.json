@@ -19,7 +19,8 @@
     "eval:turn-latency": "tsx scripts/turn-latency/run.ts",
     "replay:record": "tsx scripts/replays/record.ts",
     "eval:chapters": "tsx scripts/chapter-cadence/run.ts",
-    "eval:chapter-decisions": "tsx scripts/chapter-cadence/decision-fixtures.ts"
+    "eval:chapter-decisions": "tsx scripts/chapter-cadence/decision-fixtures.ts",
+    "eval:battle": "node scripts/battle-eval/run.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.11.1",

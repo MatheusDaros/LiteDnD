@@ -289,6 +289,10 @@ async function rejudgeExisting(dir: string) {
   for (const runDir of runDirs) {
     const armored = JSON.parse(readFileSync(join(runDir, "armored.json"), "utf8"));
     const unarmored = JSON.parse(readFileSync(join(runDir, "unarmored.json"), "utf8"));
+    if (typeof armored.narration !== "string" || typeof unarmored.narration !== "string") {
+      console.log(`${basename(runDir)} skipped: incomplete armor generation artifacts`);
+      continue;
+    }
     const priorCost = existsSync(join(runDir, "cost.json")) ? JSON.parse(readFileSync(join(runDir, "cost.json"), "utf8")) : {};
     const productionCostUsd = Number(priorCost.productionCostUsd ?? 0);
     const judgePath = join(runDir, "judge.json");
@@ -299,6 +303,7 @@ async function rejudgeExisting(dir: string) {
     runs.push({ verdict: judged.verdict, productionCostUsd, judgeCostUsd: judged.costUsd, costUsd: productionCostUsd + judged.costUsd, discardedUnverifiedCount: judged.discardedUnverified.length, attempts: judged.attempts });
     console.log(`${basename(runDir)} rejudged: score=${judged.verdict.overallScore} classification=${judged.verdict.dominantClassification} attempts=${judged.attempts}`);
   }
+  if (!runs.length) throw new Error(`no complete armor measurements found in ${dir}`);
   const scores = runs.map((run) => run.verdict.overallScore);
   const aggregate = {
     runs: runs.length,

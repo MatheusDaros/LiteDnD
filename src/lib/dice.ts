@@ -454,7 +454,7 @@ export function applyChapterGrowth(
   const completed: GrowthEntry[] = [];
   const rejected: string[] = [];
 
-  for (const award of awards.slice(0, 2)) {
+  for (const award of awards) {
     const scaled = Math.round(award.amount * rate * 100) / 100;
     if (scaled <= 0) continue;
     const target = award.kind === "ability" ? award.target.toLowerCase().trim() : award.kind === "skill" ? normalizeSkillLabel(award.target) ?? "" : award.target.trim().slice(0, 120);

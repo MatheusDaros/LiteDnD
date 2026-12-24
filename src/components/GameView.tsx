@@ -1451,6 +1451,31 @@ export default function GameView() {
     if (topbarMenu.current) topbarMenu.current.open = false;
   }
 
+  // automation API: the exact handlers the buttons call, exposed for test drivers and
+  // future native shells. same-origin only — this crosses no trust boundary in a
+  // local-first app. re-assigned every render so closures never go stale.
+  useEffect(() => {
+    (window as unknown as { litednd: unknown }).litednd = {
+      campaigns: () => campaignStore.read().sessions.map(({ id, title, turnCount, chapters, updatedAt }) => ({ id, title, turnCount, chapterCount: chapters.length, updatedAt })),
+      activeId: () => campaignStore.read().activeId,
+      readState: (id?: string) => {
+        const target = id ? read(id) : (campaignStore.read().activeId ? read(campaignStore.read().activeId as string) : null);
+        return target ? JSON.parse(JSON.stringify(target)) : null;
+      },
+      isBusy: () => Boolean(operationStore.read() || driveSyncing),
+      hasApiKey: () => Boolean(settings.apiKey),
+      newStory: () => newStory(),
+      selectSession: (id: string | null) => selectSession(id),
+      deriveSheet: (input: Parameters<typeof deriveSheet>[0]) => deriveSheet(input),
+      begin: (...args: Parameters<typeof begin>) => begin(...args),
+      send: (value: string) => send(value),
+      confirmDice: () => confirmDice(),
+      cancelDice: () => cancelDice(),
+      proposeCompression: () => setCompression(true),
+      compress: () => compress(),
+    };
+  });
+
   const blocked = Boolean(operation || driveSyncing || session?.pendingCompression);
   const mutationLocked = Boolean(operation) || driveSyncing || campaigns.loading || campaigns.unavailable;
   const chapter = (session?.chapters.length ?? 0) + 1;

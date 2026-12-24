@@ -223,7 +223,7 @@ function assertMatchingSource(artifact: { sourceStateHash?: unknown }, expectedH
 }
 
 function storedProductionCost(outputDir: string): number {
-  for (const file of ["cost.json", "harness-error.json"]) {
+  for (const file of ["cost.json", "production-cost.json", "harness-error.json"]) {
     const path = join(outputDir, file);
     if (!existsSync(path)) continue;
     const parsed = JSON.parse(readFileSync(path, "utf8")) as { productionCostUsd?: unknown };
@@ -326,6 +326,7 @@ async function runArtifact(runDir: string, runIndex: number) {
   writeFileSync(join(outputDir, "post-recall-state.json"), JSON.stringify(finalSession, null, 2));
   writeFileSync(join(outputDir, "turn-record.json"), JSON.stringify(turnRecord, null, 2));
   const productionCostUsd = headlessCostUsd(context);
+  writeFileSync(join(outputDir, "production-cost.json"), JSON.stringify({ productionCostUsd }, null, 2));
   try {
     const judged = await judgeRecall(artifact);
     writeFileSync(join(outputDir, "judge.json"), JSON.stringify({ ...judged.verdict, discardedUnverifiedQuotes: judged.discardedUnverified, quoteValidation: { attempts: judged.attempts } }, null, 2));

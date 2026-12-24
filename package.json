@@ -20,7 +20,15 @@
     "replay:record": "tsx scripts/replays/record.ts",
     "eval:chapters": "tsx scripts/chapter-cadence/run.ts",
     "eval:chapter-decisions": "tsx scripts/chapter-cadence/decision-fixtures.ts",
-    "eval:battle": "node scripts/battle-eval/run.mjs"
+    "eval:battle": "node scripts/battle-eval/run.mjs",
+    "eval:feat-probe": "tsx scripts/feat-probe/run.ts",
+    "eval:social-magnitude": "tsx scripts/social-eval/magnitude-probe.ts",
+    "eval:chat-voice": "tsx scripts/social-eval/chat-voice-probe.ts",
+    "eval:edge-probe": "tsx scripts/edge-probe/run.ts",
+    "eval:bake-probe": "tsx scripts/bake-probe/run.ts",
+    "eval:brief-probe": "tsx scripts/brief-eval/probe.ts",
+    "eval:compression": "tsx scripts/compression-eval/run.ts",
+    "eval:blindspots-offline": "node scripts/blindspot-eval/offline-judge.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.11.1",

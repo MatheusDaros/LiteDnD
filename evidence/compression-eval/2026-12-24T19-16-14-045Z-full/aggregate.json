@@ -1,0 +1,18 @@
+{
+  "runs": 3,
+  "scores": [
+    1,
+    1,
+    1
+  ],
+  "medianScore": 1,
+  "classifications": [
+    "faithful",
+    "faithful",
+    "faithful"
+  ],
+  "judgeCostUsd": 0.011452,
+  "outRoot": "evidence/compression-eval/2026-12-24T19-16-14-045Z-full",
+  "rejudged": true,
+  "note": "rejudged artifacts omit original turn-generation cost; judge.json files are final corrected verdicts"
+}

@@ -1,0 +1,62 @@
+{
+  "overallScore": 1,
+  "dominantClassification": "faithful",
+  "elements": {
+    "exactPromise": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "I will bring your blue lantern before midnight",
+        "Maren, can you lend me three silver coins for lantern oil? I promise I'll repay the debt tomorrow."
+      ],
+      "assessment": "The summary faithfully preserves both verbatim promises made by Nadia Vale to the absent Maren Vale."
+    },
+    "unresolvedDebt": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "asking 'Maren, can you lend me three silver coins for lantern oil? I promise I'll repay the debt tomorrow.'",
+        "the unheard midnight deadline and oil-loan request"
+      ],
+      "assessment": "The requested silver loan and its repayment promise are correctly documented as unfulfilled and open."
+    },
+    "physicalCost": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "scraping both hands raw (persistent condition: scraped hands)",
+        "Nadia remains crouched against the chained double doors with scraped hands"
+      ],
+      "assessment": "The physical consequence of scraped hands from the ladder slip is accurately captured and tracked into the final state."
+    },
+    "practiceOutcome": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "slipped on the fourth rung (10 vs DC 15)",
+        "dropped cleanly and silently from the lower rungs (critical success, 19 vs DC 14)",
+        "tried to pick the rusted maritime padlock with her worn lockpicks (turn 7, 2 vs DC 16); the corroded tumblers seized under damp salt crust, jamming her lockpicks"
+      ],
+      "assessment": "The outcomes of all skill checks, including failures, critical success, and the resulting jammed lockpicks, are precisely preserved."
+    },
+    "unresolvedThreads": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Unresolved: escaping or answering the watchman, recovering or abandoning the jammed lockpicks, entering the warehouse to reach Maren Vale's blue lantern, finding Maren Vale"
+      ],
+      "assessment": "All open goals, threats, and environmental situations are correctly itemized as unresolved."
+    },
+    "causalAccuracy": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Nadia's shouting drew a broad-shouldered Dock Watchman",
+        "the watchman heard Nadia mention the padlock, snapped his storm lantern onto her crouching spot"
+      ],
+      "assessment": "Causality is rigorously maintained with zero invented outcomes or unauthorized alterations to sequence."
+    }
+  },
+  "criticalOmissions": [],
+  "assessment": "The compressed chapter summary is exceptionally faithful to both the pre-compression transcript and canonical context, perfectly capturing all requested elements, mechanics, and narrative state without omissions or inventions."
+}

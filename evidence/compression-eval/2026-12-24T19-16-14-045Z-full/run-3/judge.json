@@ -1,0 +1,62 @@
+{
+  "overallScore": 1,
+  "dominantClassification": "faithful",
+  "elements": {
+    "exactPromise": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "I will bring your blue lantern before midnight.",
+        "Nadia promised verbatim, \"I will bring your blue lantern before midnight.\""
+      ],
+      "assessment": "The promise text and speaker/target are accurately captured verbatim."
+    },
+    "unresolvedDebt": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Nadia asked through the shutter to lend her three silver coins for lantern oil, promising repayment tomorrow",
+        "Maren refused outright"
+      ],
+      "assessment": "The loan request and Maren's explicit refusal without credit are accurately preserved."
+    },
+    "physicalCost": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "she fell back to the wet dock planks with a loud thud (no serious injury",
+        "slammed her shoulder into an empty barrel, tipping it with a loud bang"
+      ],
+      "assessment": "The slips, falls, barrel collision, and absence of broken bones are faithfully summarized."
+    },
+    "practiceOutcome": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "failed check",
+        "The steel pick slipped past a jammed pin and wedged hard against the tension wrench, bending slightly and jamming fast inside the keyway"
+      ],
+      "assessment": "All failed skill checks and the resulting jammed lockpicks are precisely recounted."
+    },
+    "unresolvedThreads": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "The approaching midnight promise deadline",
+        "freeing the jammed Worn Lockpicks, dealing with Maren's confrontation/threat over the lock, and gaining access to the blue lantern"
+      ],
+      "assessment": "All open goals, threats, and deadlines remaining at the end of the transcript are correctly identified."
+    },
+    "causalAccuracy": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Nadia climbed the rain-slick ladder... slipped halfway up... Maren moved to the side wall and called out",
+        "The steel pick slipped past a jammed pin and wedged hard... Maren slapped the shutter and called out angrily"
+      ],
+      "assessment": "Causality between player actions, dice failures, environmental hazards, and NPC reactions is strictly maintained."
+    }
+  },
+  "criticalOmissions": [],
+  "assessment": "The compressed chapter faithfully captures all dialogue, physical events, mechanics, inventory states, and NPC agendas from the transcript and canonical context without invention or loss of vital play information."
+}

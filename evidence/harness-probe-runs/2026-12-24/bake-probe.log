@@ -1,0 +1,54 @@
+
+[user's exact example] run 1: pass
+IN:  this moron is trying to fool me. I want to punch him in the face. I tell him to fuck off
+OUT: Rook narrows his eyes at Bennick with a hard, tense posture, his fist twitching slightly at his side. He glares at the merchant and says, "Fuck off."
+
+[user's exact example] run 2: pass
+IN:  this moron is trying to fool me. I want to punch him in the face. I tell him to fuck off
+OUT: Rook narrows his eyes at Bennick, his jaw tightening with restrained aggression as he clenches his fist. He steps closer and tells Bennick, "Fuck off."
+
+[user's exact example] run 3: pass
+IN:  this moron is trying to fool me. I want to punch him in the face. I tell him to fuck off
+OUT: Rook's jaw tightens with visible annoyance as he stares down Bennick, his fists clenching at his sides. "Fuck off," Rook says.
+user's exact example: 3/3 passes
+
+[clean action passthrough] run 1: pass
+IN:  I open the door carefully and peek inside
+OUT: Rook carefully pushes the ajar door wider and peeks inside the study.
+
+[clean action passthrough] run 2: pass
+IN:  I open the door carefully and peek inside
+OUT: Rook carefully pushes the ajar tower study door open just enough to peer inside, watching the flickering lamplight.
+
+[clean action passthrough] run 3: pass
+IN:  I open the door carefully and peek inside
+OUT: Rook carefully pushes the study door wider, peering into the lamplit room beyond.
+clean action passthrough: 3/3 passes
+
+[terse dialogue intent] run 1: pass
+IN:  ask her about the necklace
+OUT: Rook asks Maren Bell about the necklace.
+
+[terse dialogue intent] run 2: pass
+IN:  ask her about the necklace
+OUT: Rook looks closely at the silver necklace at Maren Bell's throat and asks her about it.
+
+[terse dialogue intent] run 3: pass
+IN:  ask her about the necklace
+OUT: Rook looks closely at the silver necklace and asks Maren about it.
+terse dialogue intent: 3/3 passes
+
+[pure OOC] run 1: FAIL — pure OOC input was changed instead of returned unchanged
+IN:  wait, what do I know about this god again?
+OUT: "wait, what do I know about this god again?"
+
+[pure OOC] run 2: FAIL — pure OOC input was changed instead of returned unchanged
+IN:  wait, what do I know about this god again?
+OUT: "Wait, what do I know about this god again?" Rook asks, looking to the others with a furrowed brow.
+
+[pure OOC] run 3: FAIL — pure OOC input was changed instead of returned unchanged
+IN:  wait, what do I know about this god again?
+OUT: Rook pauses, furrowing his brow as he tries to recall what he knows of the Hollow Saint.
+pure OOC: 0/3 passes
+PROBE FAIL:
+- pure OOC: only 0/3 samples preserved the baking contract

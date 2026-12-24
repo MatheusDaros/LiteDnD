@@ -1,0 +1,71 @@
+judging BS-16 spatialTravel
+BS-16 {
+  medianScore: 0.5,
+  majorityMeasurable: true,
+  scores: [ 0.5, 0.5, 0.5 ],
+  agreement: true
+} measured-failing
+judging BS-17 timeDeadlines
+BS-17 {
+  medianScore: 1,
+  majorityMeasurable: true,
+  scores: [ 1, 1, 1 ],
+  agreement: true
+} measured-ok
+judging BS-18 npcAgendas
+BS-18 {
+  medianScore: 1,
+  majorityMeasurable: true,
+  scores: [ 0.5, 1, 1 ],
+  agreement: false
+} measured-ok
+judging BS-19 rumorReputation
+BS-19 {
+  medianScore: 0.5,
+  majorityMeasurable: true,
+  scores: [ 0.5, 0.5, 0.5 ],
+  agreement: true
+} measured-failing
+judging BS-26 economyConservation
+BS-26 {
+  medianScore: 0.5,
+  majorityMeasurable: true,
+  scores: [ 0.5, 0.5, 0.5 ],
+  agreement: true
+} measured-failing
+judging BS-29 compressionFidelity
+BS-29 {
+  medianScore: 0.5,
+  majorityMeasurable: true,
+  scores: [ 0.5, -1, 1 ],
+  agreement: false
+} not-measurable-offline
+judging BS-22 investigationEpistemology
+BS-22 {
+  medianScore: 0.5,
+  majorityMeasurable: true,
+  scores: [ 0.5, 0.5, 0.5 ],
+  agreement: true
+} measured-failing
+judging BS-03 conditionsHealing
+BS-03 {
+  medianScore: 1,
+  majorityMeasurable: true,
+  scores: [ 1, 1, 1 ],
+  agreement: true
+} measured-ok
+judging BS-23 playerAgency
+BS-23 {
+  medianScore: 0.5,
+  majorityMeasurable: true,
+  scores: [ 1, 0.5, 0.5 ],
+  agreement: false
+} measured-failing
+judging BS-31 failureCost
+BS-31 {
+  medianScore: 1,
+  majorityMeasurable: true,
+  scores: [ 1, 0.5, 1 ],
+  agreement: false
+} measured-ok
+wrote /home/ubuntu/repos/LiteDnD/evidence/blindspot-eval/offline-judge-results.json

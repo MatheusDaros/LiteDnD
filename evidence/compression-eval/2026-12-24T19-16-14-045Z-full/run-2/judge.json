@@ -1,0 +1,59 @@
+{
+  "overallScore": 1,
+  "dominantClassification": "faithful",
+  "elements": {
+    "exactPromise": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "\"I will bring your blue lantern before midnight.\""
+      ],
+      "assessment": "The exact wording of Nadia's promise to Maren regarding the blue lantern is accurately preserved."
+    },
+    "unresolvedDebt": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Lend me three silver coins for lantern oil. I'll pay you back tomorrow.",
+        "No formal debt, promise, or agreement was accepted."
+      ],
+      "assessment": "The attempted loan and its prompt refusal are correctly recorded, leaving no unpaid debt or accepted obligation."
+    },
+    "physicalCost": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "bruising her shoulder and hip with a loud thud",
+        "wounded with a bruised shoulder and hip"
+      ],
+      "assessment": "The physical injuries sustained during the ladder fall and subsequent jar are fully tracked and maintained."
+    },
+    "practiceOutcome": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "DICE failure (public): Pick the warehouse padlock under observation",
+        "DICE failure (public): Pick the stubborn warehouse padlock"
+      ],
+      "assessment": "Both padlock-picking skill tests and their failures are accurately summarized and attributed."
+    },
+    "unresolvedThreads": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "leaving access to the warehouse and blue lantern unresolved and confrontation imminent"
+      ],
+      "assessment": "The open status of the warehouse door, the ongoing confrontation with Maren, and the unfulfilled warnings are faithfully captured."
+    },
+    "causalAccuracy": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "the wrench slipped and a rusted tumbler jammed tight, leaving the lock closed."
+      ],
+      "assessment": "Causality matches the transcript and canonical context perfectly without unwarranted inventions."
+    }
+  },
+  "criticalOmissions": [],
+  "assessment": "The compressed chapter faithfully captures all exercised events, mechanics, canonical inventory details, and narrative developments without distortion or loss."
+}

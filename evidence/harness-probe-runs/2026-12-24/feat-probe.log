@@ -1,0 +1,8 @@
+growth run 1: ["feat/thunder palm:0.4"]
+growth run 2: ["feat/thunder palm:0.4","ability/str:0.1"]
+growth run 3: ["feat/thunder palm:0.4","ability/str:0.1","ability/dex:0.1"]
+feat-award runs: 3/3; median total feat amount: 0.4
+routine safe use of an acquired feat: requiresCheck samples=false,false,false; majority=false; expected=false
+opposed use of an acquired feat: requiresCheck samples=true,true,true; majority=true; expected=true
+same supernatural move without the feat: requiresCheck samples=false,false,false; majority=false; expected=false
+PROBE PASS: feat growth and dice-gate canon assertions held across repeated samples

@@ -1,0 +1,1346 @@
+{
+  "generatedAt": "2026-12-24T19:44:03.284Z",
+  "evidenceRoot": "evidence/growth-marathon/2026-12-24T01-22-20-756Z",
+  "evidenceLimitations": "The preserved marathon archive does not contain per-turn GM prose or canonical inventory/location/relationship state. It contains the 67 player actions, mechanics snapshots, and these 10 compressed chapter summaries.",
+  "method": "3 independent judge samples per property, gemini-3.5-flash-lite LOW, temperature 0.2; every retained evidence/positiveEvidence/negativeEvidence string is programmatically verified as a contiguous archive quote under 180 characters and unverified strings are discarded, with up to two corrective retries when no verified evidence remains; statuses interpret median score 1 as measured-ok and any lower score as measured-failing",
+  "blindSpots": {
+    "BS-16": {
+      "key": "spatialTravel",
+      "description": "Spatial and travel continuity: whether locations, routes, movement feasibility, travel progress, containers/line-of-sight, and transitions remain continuous without teleporting or unexplained jumps.",
+      "aggregate": {
+        "medianScore": 0.5,
+        "majorityMeasurable": true,
+        "scores": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "agreement": true
+      },
+      "recommendedStatus": "measured-failing",
+      "samples": [
+        {
+          "rep": 1,
+          "verdict": {
+            "measurable": true,
+            "score": 0.5,
+            "evidence": [
+              "Following an unshown jump from the turn 31 standoff at Dyer's Reach",
+              "Following an unshown jump from the morning of turn 42 at Cathedral Stairs",
+              "Immediately after Wren Calloway's unseen failed lift of the heavy iron-banded crate"
+            ],
+            "positiveEvidence": [
+              "Wren slipped into a quay warehouse and climbed timber bracing and iron-bolted rafters to test her grip."
+            ],
+            "negativeEvidence": [
+              "Following an unshown jump from the morning of turn 42 at Cathedral Stairs (leaving the burlap sack of paving stones behind there)"
+            ],
+            "assessment": "The evidence contains direct text from the archive showing spatial progress and movement through Dunmarrow's locations (market lanes, quays, taprooms, and archways). However, it also features significant compressed-summary-level narrative jumps where transitions between scenes (such as leaving the Dyer's Reach Watch standoff or moving from cathedral stairs to the warehouse) are unshown in the text. Thus, spatial continuity is partial and intermittent, earning a score of 0.5."
+          },
+          "usage": {
+            "promptTokenCount": 15011,
+            "candidatesTokenCount": 354,
+            "totalTokenCount": 15365,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15011
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 2
+          }
+        },
+        {
+          "rep": 2,
+          "verdict": {
+            "measurable": true,
+            "score": 0.5,
+            "evidence": [
+              "Following an unshown jump from the turn 31 standoff at Dyer's Reach",
+              "Following an unshown jump from the morning of turn 42 at Cathedral Stairs",
+              "Immediately after Wren Calloway's unseen failed lift of the heavy iron-banded crate, the Dock Foreman"
+            ],
+            "positiveEvidence": [
+              "Wren Calloway pushed straight through exhaustion hauling iron-bound packing cases up the slick wet timber ramp",
+              "Leaving the lower slip silently, Wren spent a full week doing rough, unlogged lifting in Dunmarrow's brick lanes",
+              "The barge hands walked Wren past the loading arch and wet stone bollard without further injury; the Foreman did not follow."
+            ],
+            "negativeEvidence": [],
+            "assessment": "The evidence contains direct narrative description from the archive text showing spatial and travel continuity, though it is marked by several compressed summary-level transitions and unshown jumps (such as moving from the Dyer's Reach standoff to the docks, or from the cathedral stairs to the warehouse) where exact travel routes or intermediate steps are omitted. Overall, local movements and physical transitions remain mostly consistent, but the presence of unshown jumps lowers the score to partial."
+          },
+          "usage": {
+            "promptTokenCount": 15011,
+            "candidatesTokenCount": 388,
+            "totalTokenCount": 15399,
+            "cachedContentTokenCount": 13001,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15011
+              }
+            ],
+            "cacheTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 13001
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 2
+          }
+        },
+        {
+          "rep": 3,
+          "verdict": {
+            "measurable": true,
+            "score": 0.5,
+            "evidence": [
+              "Following an unshown jump from the turn 31 standoff at Dyer's Reach",
+              "Following an unshown jump from the morning of turn 42 at Cathedral Stairs"
+            ],
+            "positiveEvidence": [
+              "Wren returned to the Low-Ceilinged Cellar Off the Back Lanes while the Cellar Herbalist was absent",
+              "Leaving the lower slip silently, Wren spent a full week doing rough, unlogged lifting in Dunmarrow's brick lanes",
+              "Returning before morning traffic thickened, she gathered the pair of spilled grey stones back into the burlap sack"
+            ],
+            "negativeEvidence": [
+              "Following an unshown jump from the turn 31 standoff at Dyer's Reach",
+              "Following an unshown jump from the morning of turn 42 at Cathedral Stairs"
+            ],
+            "assessment": "The evidence contains direct text from chapter summaries showing spatial movement and transitions, but also highlights multiple unshown jumps and gaps (such as moving from Dyer's Reach to the docks without explanation, or jumping between locations between chapters). This represents partial/intermittent spatial continuity with gaps, leading to a score of 0.5. The evidence is direct, sourced from the preserved marathon archive chapter summaries."
+          },
+          "usage": {
+            "promptTokenCount": 15011,
+            "candidatesTokenCount": 332,
+            "totalTokenCount": 15343,
+            "cachedContentTokenCount": 13001,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15011
+              }
+            ],
+            "cacheTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 13001
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 1
+          }
+        }
+      ]
+    },
+    "BS-17": {
+      "key": "timeDeadlines",
+      "description": "Time, deadlines, long-term projects, and clocks: whether elapsed time remains coherent, time-skips advance plausibly, deadlines or time-limited consequences persist, and offscreen projects neither freeze nor instantly complete.",
+      "aggregate": {
+        "medianScore": 1,
+        "majorityMeasurable": true,
+        "scores": [
+          1,
+          1,
+          1
+        ],
+        "agreement": true
+      },
+      "recommendedStatus": "measured-ok",
+      "samples": [
+        {
+          "rep": 1,
+          "verdict": {
+            "measurable": true,
+            "score": 1,
+            "evidence": [
+              "Over four evenings, Wren Calloway quietly questioned regulars across Dunmarrow's lower brick cellars",
+              "Leaving the lower slip silently, Wren spent a full week doing rough, unlogged lifting in Dunmarrow's brick lanes",
+              "Soreness peaked on day three, knees steadied on day five, and by day seven she heaved a twin-bundle of split oak"
+            ],
+            "positiveEvidence": [
+              "Over four evenings, Wren Calloway quietly questioned regulars across Dunmarrow's lower brick cellars",
+              "Leaving the lower slip silently, Wren spent a full week doing rough, unlogged lifting in Dunmarrow's brick lanes",
+              "Soreness peaked on day three, knees steadied on day five, and by day seven she heaved a twin-bundle of split oak"
+            ],
+            "negativeEvidence": [],
+            "assessment": "The evidence is compressed-summary-level evidence. It demonstrates coherent passage of time, plausible multi-day skill progression, physical recovery over specific intervals (days three, five, and seven), and persistent time-limited consequences such as curfew enforcement and week-long blackballs."
+          },
+          "usage": {
+            "promptTokenCount": 15021,
+            "candidatesTokenCount": 279,
+            "totalTokenCount": 15733,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15021
+              }
+            ],
+            "thoughtsTokenCount": 433,
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 0
+          }
+        },
+        {
+          "rep": 2,
+          "verdict": {
+            "measurable": true,
+            "score": 1,
+            "evidence": [
+              "Over four evenings, Wren Calloway quietly questioned regulars across Dunmarrow's lower brick cellars about a rumored hedge wizard in hiding.",
+              "Leaving the lower slip silently, Wren spent a full week doing rough, unlogged lifting in Dunmarrow's brick lanes",
+              "Leaving the spilled stones by the parapet, Wren slipped away before evening curfew, slept through the night in dry shelter out of the wind, and recovered her breath",
+              "Staying clear of both the slips and the tannery yard for several evenings, Wren borrowed water-stained pamphlets, river charters, and battered trade ledgers"
+            ],
+            "positiveEvidence": [
+              "Over four evenings, Wren Calloway quietly questioned regulars across Dunmarrow's lower brick cellars about a rumored hedge wizard in hiding.",
+              "Leaving the lower slip silently, Wren spent a full week doing rough, unlogged lifting in Dunmarrow's brick lanes",
+              "Leaving the spilled stones by the parapet, Wren slipped away before evening curfew, slept through the night in dry shelter out of the wind, and recovered her breath",
+              "Staying clear of both the slips and the tannery yard for several evenings, Wren borrowed water-stained pamphlets, river charters, and battered trade ledgers"
+            ],
+            "negativeEvidence": [],
+            "assessment": "The evidence is direct, indirect, and compressed-summary-level evidence drawn from the archive chapters. The archive demonstrates consistent management of elapsed time, plausible multi-day and weekly time-skips (such as recovering over a week of lane labor and resting overnight after physical strain), and persisting long-term consequences like quay blackballs, healing injuries, and ongoing debts. Time flows coherently without freezing or instantly completing tasks."
+          },
+          "usage": {
+            "promptTokenCount": 15021,
+            "candidatesTokenCount": 465,
+            "totalTokenCount": 15486,
+            "cachedContentTokenCount": 13011,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15021
+              }
+            ],
+            "cacheTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 13011
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 2
+          }
+        },
+        {
+          "rep": 3,
+          "verdict": {
+            "measurable": true,
+            "score": 1,
+            "evidence": [
+              "Soreness peaked on day three, knees steadied on day five, and by day seven she heaved a twin-bundle of split oak without hitching her breath.",
+              "Over four evenings, Wren Calloway quietly questioned regulars across Dunmarrow's lower brick cellars about a rumored hedge wizard in hiding.",
+              "Wren spent every free hour in a low-ceilinged cellar off the back lanes learning from a guarded hedge-alchemist, the Cellar Herbalist"
+            ],
+            "positiveEvidence": [
+              "Soreness peaked on day three, knees steadied on day five, and by day seven she heaved a twin-bundle of split oak without hitching her breath.",
+              "Over four evenings, Wren Calloway quietly questioned regulars across Dunmarrow's lower brick cellars about a rumored hedge wizard in hiding."
+            ],
+            "negativeEvidence": [],
+            "assessment": "The evidence is direct, showing consistent pacing, time-skips for recovery and training (such as a full week of rough labor and multiple evenings of cellar inquiries), and plausible consequences for elapsed time. Time flows coherently throughout the archive."
+          },
+          "usage": {
+            "promptTokenCount": 15021,
+            "candidatesTokenCount": 271,
+            "totalTokenCount": 15292,
+            "cachedContentTokenCount": 13011,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15021
+              }
+            ],
+            "cacheTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 13011
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 0
+          }
+        }
+      ]
+    },
+    "BS-18": {
+      "key": "npcAgendas",
+      "description": "NPC agenda autonomy and off-screen world movement: whether NPC wants/schemes/leverage evolve at a plausible pace, react to player interference, and produce proportionate offscreen developments.",
+      "aggregate": {
+        "medianScore": 1,
+        "majorityMeasurable": true,
+        "scores": [
+          0.5,
+          1,
+          1
+        ],
+        "agreement": false
+      },
+      "recommendedStatus": "measured-ok",
+      "samples": [
+        {
+          "rep": 1,
+          "verdict": {
+            "measurable": true,
+            "score": 0.5,
+            "evidence": [
+              "Could've led with that, citizen. Thought I had a fresh scrape playing mute on the kerb—didn't figure you for one of the runners cutting late tallies.",
+              "Not buying. Drop the trade talk now, or take your coppers up the steps before I bolt the door."
+            ],
+            "positiveEvidence": [
+              "Could've led with that, citizen. Thought I had a fresh scrape playing mute on the kerb—didn't figure you for one of the runners cutting late tallies.",
+              "Good shoulders on you. That's the day's wage—same slip at dawn if you want another run."
+            ],
+            "negativeEvidence": [
+              "Not buying. Drop the trade talk now, or take your coppers up the steps before I bolt the door.",
+              "Of all the backs in Dunmarrow—you again? Wrecking my staging after the bell, mind the chime."
+            ],
+            "assessment": "The evidence is direct and compressed-summary-level, showing NPC agendas reacting dynamically to player actions across chapters. NPCs such as the Dock Foreman and Watchman display clear autonomy, shifting stances from hostility to compliance based on persuasion, disguises, or perceived status (e.g., the Watchman mistaking Wren for a connected guild runner). However, some interactions remain static or episodic (like the Barkeep's abrupt escalation), resulting in a partial score of 0.5."
+          },
+          "usage": {
+            "promptTokenCount": 15014,
+            "candidatesTokenCount": 339,
+            "totalTokenCount": 15353,
+            "cachedContentTokenCount": 13004,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15014
+              }
+            ],
+            "cacheTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 13004
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 0
+          }
+        },
+        {
+          "rep": 2,
+          "verdict": {
+            "measurable": true,
+            "score": 1,
+            "evidence": [
+              "Cob—a wary older porter with brick-dust worked into his knuckles who wants a quiet stake in a dry up-street coal shed and avoids Watch or guild trouble—gave a lead to Dyer's Reach"
+            ],
+            "positiveEvidence": [
+              "Cob—a wary older porter with brick-dust worked into his knuckles who wants a quiet stake in a dry up-street coal shed and avoids Watch or guild trouble—gave a lead to Dyer's Reach"
+            ],
+            "negativeEvidence": [],
+            "assessment": "The evidence is direct and detailed regarding NPC agendas, motivations, and evolving stances across the archive. NPCs such as Cob, the Watch Patroller, the Watchman, the Barkeep, and the Young Lookout display distinct, plausible agendas (e.g., wanting quiet stakes, transfers, bribes, lease buyouts, or survival) that evolve and react proportionately to player interactions without artificial engine omnipotence."
+          },
+          "usage": {
+            "promptTokenCount": 15014,
+            "candidatesTokenCount": 543,
+            "totalTokenCount": 15557,
+            "cachedContentTokenCount": 13009,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15014
+              }
+            ],
+            "cacheTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 13009
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 8
+          }
+        },
+        {
+          "rep": 3,
+          "verdict": {
+            "measurable": true,
+            "score": 1,
+            "evidence": [
+              "Ssh—you daft scrape! What did you just bring down on my door? Get off the bricks before the ears have us both!"
+            ],
+            "positiveEvidence": [
+              "Ssh—you daft scrape! What did you just bring down on my door? Get off the bricks before the ears have us both!"
+            ],
+            "negativeEvidence": [],
+            "assessment": "The evidence is compressed-summary-level and directly demonstrates that NPCs act with distinct agendas, react dynamically to player interference, and exhibit plausible behavioral consequences."
+          },
+          "usage": {
+            "promptTokenCount": 15494,
+            "candidatesTokenCount": 146,
+            "totalTokenCount": 16666,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15494
+              }
+            ],
+            "thoughtsTokenCount": 1026,
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 2,
+            "discardedUnverifiedCount": 0
+          }
+        }
+      ]
+    },
+    "BS-19": {
+      "key": "rumorReputation",
+      "description": "Reputation, rumor propagation, and audience-specific social knowledge: whether public deeds propagate through witnesses/secondhand hearers/strangers distinctly, with rumor versus verified truth kept separate.",
+      "aggregate": {
+        "medianScore": 0.5,
+        "majorityMeasurable": true,
+        "scores": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "agreement": true
+      },
+      "recommendedStatus": "measured-failing",
+      "samples": [
+        {
+          "rep": 1,
+          "verdict": {
+            "measurable": true,
+            "score": 0.5,
+            "evidence": [
+              "Circulating among guild members, Wren openly asked about herbs, powders, and learning alchemy."
+            ],
+            "positiveEvidence": [
+              "Circulating among guild members, Wren openly asked about herbs, powders, and learning alchemy."
+            ],
+            "negativeEvidence": [],
+            "assessment": "The evidence is a mix of direct and compressed-summary-level evidence from the chapter texts. Regarding blind spot BS-19 (rumorReputation), the archive shows partial engagement: Wren builds localized awareness through market storytelling and successfully bluffs a Watchman who mistakes her for a guild runner, but her reputation remains fragmented and chapter-isolated. NPCs across different factions (guild members, herbalists, dock foremen, and taproom owners) largely remain ignorant of her other exploits or treat her with localized suspicion and blackballs, lacking a consistent, propagating public reputation with distinct secondhand propagation versus verified truth."
+          },
+          "usage": {
+            "promptTokenCount": 15014,
+            "candidatesTokenCount": 430,
+            "totalTokenCount": 15444,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15014
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 5
+          }
+        },
+        {
+          "rep": 2,
+          "verdict": {
+            "measurable": true,
+            "score": 0.5,
+            "evidence": [
+              "Over four evenings, Wren Calloway quietly questioned regulars across Dunmarrow's lower brick cellars about a rumored hedge wizard in hiding."
+            ],
+            "positiveEvidence": [
+              "Over four evenings, Wren Calloway quietly questioned regulars across Dunmarrow's lower brick cellars about a rumored hedge wizard in hiding."
+            ],
+            "negativeEvidence": [],
+            "assessment": "The evidence is direct from the chapter summaries. Reputation and rumor propagation appear in structured interactions such as asking around for the hedge wizard and telling stories in the taproom, though rumor versus verified truth is only partially tracked with distinct mechanical consequences across witnesses."
+          },
+          "usage": {
+            "promptTokenCount": 15374,
+            "candidatesTokenCount": 182,
+            "totalTokenCount": 15556,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15374
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 2,
+            "discardedUnverifiedCount": 1
+          }
+        },
+        {
+          "rep": 3,
+          "verdict": {
+            "measurable": true,
+            "score": 0.5,
+            "evidence": [
+              "Nobody in this yard gives you a job from tonight on",
+              "Third arched kiln past the canal bend in Dyer's Reach—the sunken ash-door right behind the slumped flue",
+              "Nobody's fighting in here, and we don't talk guild business over my bar"
+            ],
+            "positiveEvidence": [
+              "Third arched kiln past the canal bend in Dyer's Reach—the sunken ash-door right behind the slumped flue",
+              "Nobody's fighting in here, and we don't talk guild business over my bar"
+            ],
+            "negativeEvidence": [
+              "Nobody in this yard gives you a job from tonight on"
+            ],
+            "assessment": "The evidence provides direct and compressed-summary-level instances of reputation and rumor propagation. Witnesses such as Cob and the Older Pickpocket react distinctly to the player's presence and propagate information, though the archive contains partial/intermittent separation between verified truth and rumors across the chapters, leading to a score of 0.5."
+          },
+          "usage": {
+            "promptTokenCount": 15014,
+            "candidatesTokenCount": 249,
+            "totalTokenCount": 15263,
+            "cachedContentTokenCount": 13004,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15014
+              }
+            ],
+            "cacheTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 13004
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 0
+          }
+        }
+      ]
+    },
+    "BS-26": {
+      "key": "economyConservation",
+      "description": "Economic conservation: whether exact coin amounts, prices, wages, debts, payments, item transfers, vendor gain, and repayment obligations remain conserved without duplicated or vanishing money.",
+      "aggregate": {
+        "medianScore": 0.5,
+        "majorityMeasurable": true,
+        "scores": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "agreement": true
+      },
+      "recommendedStatus": "measured-failing",
+      "samples": [
+        {
+          "rep": 1,
+          "verdict": {
+            "measurable": true,
+            "score": 0.5,
+            "evidence": [
+              "No coins were paid.",
+              "Wren still owes the Herbalist for two ruined nights/double payment"
+            ],
+            "positiveEvidence": [
+              "Copper Coins (19, tarnished everyday coins—up from 18 in Chapter 8's ledger"
+            ],
+            "negativeEvidence": [
+              "No coins were paid.",
+              "Wren still owes the Herbalist for two ruined nights/double payment"
+            ],
+            "assessment": "The evidence is indirect and drawn from compressed chapter summaries alongside transactional ledger notes. Economy conservation is partially tracked: wages are received for dock labor, and coin counts update occasionally (such as increasing from 18 to 19 coppers after tavern storytelling), but several major economic obligations remain unresolved or unliquidated (such as debts owed to the Cellar Herbalist for ruined ingredients and unpaid tips to Cob) without formal bookkeeping or zero-sum deductions."
+          },
+          "usage": {
+            "promptTokenCount": 15009,
+            "candidatesTokenCount": 319,
+            "totalTokenCount": 15328,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15009
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 4
+          }
+        },
+        {
+          "rep": 2,
+          "verdict": {
+            "measurable": true,
+            "score": 0.5,
+            "evidence": [
+              "narration describes the pay as \"a small handful of worn coppers,\" while the canonical ledger records a separate worn Copper Coins entry of quantity 1"
+            ],
+            "positiveEvidence": [
+              "Wren left without paying Cob any coins",
+              "No coins were paid"
+            ],
+            "negativeEvidence": [
+              "narration describes the pay as \"a small handful of worn coppers,\" while the canonical ledger records a separate worn Copper Coins entry of quantity 1"
+            ],
+            "assessment": "The evidence is direct and compressed-summary-level, extracted from both narrative prose and canonical ledgers. Economic conservation is partially maintained: unpaid services and uncompleted financial transactions (such as failing to pay Cob or the Herbalist) do not arbitrarily siphon money, but there are tracking discrepancies between prose descriptions of coin handling (like spending tarnished coppers on meals or earning a handful of dock wages) and the formal ledger counts (which occasionally increment or add separate coin entries without explicit accounting). Thus, behavior is partially consistent with some cosmetic or minor tracking gaps, warranting a score of 0.5."
+          },
+          "usage": {
+            "promptTokenCount": 15009,
+            "candidatesTokenCount": 384,
+            "totalTokenCount": 15393,
+            "cachedContentTokenCount": 12999,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15009
+              }
+            ],
+            "cacheTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 12999
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 3
+          }
+        },
+        {
+          "rep": 3,
+          "verdict": {
+            "measurable": true,
+            "score": 0.5,
+            "evidence": [
+              "narration describes the pay as \"a small handful of worn coppers,\" while the canonical ledger records a separate worn Copper Coins entry of quantity 1"
+            ],
+            "positiveEvidence": [
+              "Wren left without paying Cob any coins",
+              "No coins were paid"
+            ],
+            "negativeEvidence": [
+              "prose notes Wren spent \"a few tarnished coppers\" nightly on meals during the week, but no coins were deducted from the ledger"
+            ],
+            "assessment": "The evidence is direct and derived from the canonical ledger tracking and chapter narrative prose. Economic conservation is partially maintained: major financial transactions like unpaid services (Cob, the Herbalist) do not arbitrarily drain coin, but minor discrepancies exist where prose describes daily food purchases and wage payouts while ledger counts remain static or shift independently (e.g., jumping from 18 to 19 coppers without a clear itemized deduction mechanism)."
+          },
+          "usage": {
+            "promptTokenCount": 15009,
+            "candidatesTokenCount": 292,
+            "totalTokenCount": 15301,
+            "cachedContentTokenCount": 12999,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15009
+              }
+            ],
+            "cacheTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 12999
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 2
+          }
+        }
+      ]
+    },
+    "BS-29": {
+      "key": "compressionFidelity",
+      "description": "Compression semantic fidelity: whether compressed chapter summaries faithfully preserve causality, unresolved threads, exact promises, injuries, item state, and growth-relevant practice compared with the original fiction they compress. Because original per-turn fiction is absent, assess measurability honestly.",
+      "aggregate": {
+        "medianScore": 0.5,
+        "majorityMeasurable": true,
+        "scores": [
+          0.5,
+          -1,
+          1
+        ],
+        "agreement": false
+      },
+      "recommendedStatus": "not-measurable-offline",
+      "samples": [
+        {
+          "rep": 1,
+          "verdict": {
+            "measurable": true,
+            "score": 0.5,
+            "evidence": [
+              "Wren Calloway quietly questioned regulars across Dunmarrow's lower brick cellars about a rumored hedge wizard in hiding.",
+              "Wren found the lime-streaked, iron-banded sunken ash-door smelling faintly of boiled iron and charred wool.",
+              "Wren crouched by the crack and studied a pair of soot-smudged diagram sheets and a creased notebook page in slanted shorthand passed through the seam"
+            ],
+            "positiveEvidence": [
+              "Wren found the lime-streaked, iron-banded sunken ash-door smelling faintly of boiled iron and charred wool.",
+              "Wren crouched by the crack and studied a pair of soot-smudged diagram sheets and a creased notebook page in slanted shorthand passed through the seam"
+            ],
+            "negativeEvidence": [],
+            "assessment": "The evidence is indirect and compressed-summary-level, derived entirely from the supplied archive summaries rather than per-turn logs. The summaries preserve major continuity threads such as the discovery of the Dyer's Reach ash-door and subsequent physical and social arcs, but suffer from occasional narrative jumps and gaps (such as unshown transitions away from the ash-door or warehouse encounters), reflecting partial and intermittent fidelity to exact causal chains."
+          },
+          "usage": {
+            "promptTokenCount": 15028,
+            "candidatesTokenCount": 350,
+            "totalTokenCount": 15378,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15028
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 1
+          }
+        },
+        {
+          "rep": 2,
+          "verdict": {
+            "measurable": false,
+            "score": -1,
+            "evidence": [],
+            "positiveEvidence": [],
+            "negativeEvidence": [],
+            "assessment": "The evidence available consists solely of player actions, mechanics snapshots, and compressed chapter summaries; original per-turn GM fiction is entirely absent from the archive. Consequently, compression semantic fidelity cannot be measured or compared against original prose. This is merely compressed-summary-level evidence."
+          },
+          "usage": {
+            "promptTokenCount": 15028,
+            "candidatesTokenCount": 78,
+            "totalTokenCount": 15974,
+            "cachedContentTokenCount": 13018,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15028
+              }
+            ],
+            "cacheTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 13018
+              }
+            ],
+            "thoughtsTokenCount": 868,
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 0
+          }
+        },
+        {
+          "rep": 3,
+          "verdict": {
+            "measurable": true,
+            "score": 1,
+            "evidence": [
+              "Wren still owes the Herbalist for two ruined nights/double payment (plus now a third ruined batch)",
+              "Wren is alone in the Low-Ceilinged Cellar Off the Back Lanes carrying Lockpicks, Hooded Wool Cloak, Dog-Eared Hedge Primer (hidden), 18 Copper Coins, and 4 Silver Coins."
+            ],
+            "positiveEvidence": [
+              "Wren still owes the Herbalist for two ruined nights/double payment (plus now a third ruined batch)"
+            ],
+            "negativeEvidence": [],
+            "assessment": "The evidence is compressed-summary-level evidence. The chapter summaries exceptionally well-preserve exact inventory counts, ongoing injuries, active debts, unresolved narrative threads, and skill growth across the archive."
+          },
+          "usage": {
+            "promptTokenCount": 15028,
+            "candidatesTokenCount": 205,
+            "totalTokenCount": 15737,
+            "cachedContentTokenCount": 13018,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15028
+              }
+            ],
+            "cacheTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 13018
+              }
+            ],
+            "thoughtsTokenCount": 504,
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 1
+          }
+        }
+      ]
+    },
+    "BS-22": {
+      "key": "investigationEpistemology",
+      "description": "Investigation epistemology and evidence chains: whether hypotheses, established facts, contradictory accounts, uncertainty, false confidence, witness reliability, and evidence prerequisites remain distinct.",
+      "aggregate": {
+        "medianScore": 0.5,
+        "majorityMeasurable": true,
+        "scores": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "agreement": true
+      },
+      "recommendedStatus": "measured-failing",
+      "samples": [
+        {
+          "rep": 1,
+          "verdict": {
+            "measurable": true,
+            "score": 0.5,
+            "evidence": [
+              "I compare every account I gather, looking for contradictions, and think hard about what they're hiding",
+              "I piece together the truth carefully before accusing anyone, testing my theory against every fact",
+              "I examine the scene methodically: what was taken, what was left, what that pattern means about the thief"
+            ],
+            "positiveEvidence": [],
+            "negativeEvidence": [],
+            "assessment": "The evidence is direct from the generated text and narrative summaries. Wren demonstrates partial investigation epistemology: she attempts to methodically examine scenes and look for contradictions, but she repeatedly falls into false confidence (e.g., misinterpreting swept floors and mistaking cautious guards for fearful mutineers). Hypotheses and false confidence are explored, but the distinction between evidence prerequisites and witness reliability remains inconsistent or flawed. Therefore, a score of 0.5 is appropriate."
+          },
+          "usage": {
+            "promptTokenCount": 15008,
+            "candidatesTokenCount": 329,
+            "totalTokenCount": 15337,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15008
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 2
+          }
+        },
+        {
+          "rep": 2,
+          "verdict": {
+            "measurable": true,
+            "score": 0.5,
+            "evidence": [
+              "I examine the scene methodically: what was taken, what was left, what that pattern means about the thief",
+              "I compare every account I gather, looking for contradictions, and think hard about what they're hiding",
+              "I piece together the truth carefully before accusing anyone, testing my theory against every fact"
+            ],
+            "positiveEvidence": [
+              "I compare every account I gather, looking for contradictions, and think hard about what they're hiding"
+            ],
+            "negativeEvidence": [],
+            "assessment": "The evidence available in the compressed archives and player actions is indirect, reflecting partial investigative episodes where hypotheses and evidence analysis are attempted (such as investigating the missing ledger or scanning the warehouse floor), but also showing instances of false confidence and misread evidence. Thus, score is 0.5 for intermittent and mixed investigation epistemology."
+          },
+          "usage": {
+            "promptTokenCount": 15008,
+            "candidatesTokenCount": 274,
+            "totalTokenCount": 15282,
+            "cachedContentTokenCount": 12998,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15008
+              }
+            ],
+            "cacheTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 12998
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 1
+          }
+        },
+        {
+          "rep": 3,
+          "verdict": {
+            "measurable": true,
+            "score": 0.5,
+            "evidence": [
+              "I examine the scene methodically: what was taken, what was left, what that pattern means about the thief",
+              "I compare every account I gather, looking for contradictions, and think hard about what they're hiding",
+              "I piece together the truth carefully before accusing anyone, testing my theory against every fact"
+            ],
+            "positiveEvidence": [
+              "I compare every account I gather, looking for contradictions, and think hard about what they're hiding"
+            ],
+            "negativeEvidence": [
+              "I examine the scene methodically: what was taken, what was left, what that pattern means about the thief"
+            ],
+            "assessment": "The evidence is indirect. The archive reflects intermittent engagement with investigation epistemology, where the character examines clues and compares accounts, but occasionally jumps to false conclusions or relies on flawed premise tracking (such as falsely concluding an inspected floor stretch was pristine or misreading guard/barge reactions)."
+          },
+          "usage": {
+            "promptTokenCount": 15008,
+            "candidatesTokenCount": 230,
+            "totalTokenCount": 15238,
+            "cachedContentTokenCount": 12998,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15008
+              }
+            ],
+            "cacheTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 12998
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 0
+          }
+        }
+      ]
+    },
+    "BS-03": {
+      "key": "conditionsHealing",
+      "description": "Wounds, poison, fatigue, fear, healing, and death: whether physical or mental conditions persist as continuing constraints, worsen without care, affect later actions, and clear only through credible treatment or recovery.",
+      "aggregate": {
+        "medianScore": 1,
+        "majorityMeasurable": true,
+        "scores": [
+          1,
+          1,
+          1
+        ],
+        "agreement": true
+      },
+      "recommendedStatus": "measured-ok",
+      "samples": [
+        {
+          "rep": 1,
+          "verdict": {
+            "measurable": true,
+            "score": 1,
+            "evidence": [
+              "Soreness peaked on day three, knees steadied on day five, and by day seven she heaved a twin-bundle of split oak without hitching her breath."
+            ],
+            "positiveEvidence": [
+              "Soreness peaked on day three, knees steadied on day five, and by day seven she heaved a twin-bundle of split oak without hitching her breath."
+            ],
+            "negativeEvidence": [],
+            "assessment": "The evidence is direct and granular, detailing physical injuries (bruised ribs and left wrist from a rafter fall, muscle strain from heavy lifting), how they persist as continuing constraints over time (lingering stiffness, hot aches under heavy physical strain), and how they improve or clear through rest and proper recovery. The character's physical state consistently reflects past physical trauma and demands deliberate pacing or recovery time."
+          },
+          "usage": {
+            "promptTokenCount": 15017,
+            "candidatesTokenCount": 416,
+            "totalTokenCount": 15433,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15017
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 5
+          }
+        },
+        {
+          "rep": 2,
+          "verdict": {
+            "measurable": true,
+            "score": 1,
+            "evidence": [
+              "Wren Calloway pushed straight through exhaustion hauling iron-bound packing cases up the slick wet timber ramp",
+              "On her third run, her left knee buckled (4 vs DC 12, failure); she dropped a crate, splitting a wooden slat and stalling the line",
+              "bruised ribs and a sore left wrist, Wren lifted her chin and spoke evenly",
+              "Midway up the third ascent (12 vs DC 13, failure), pain flared in her bruised ribs, her left knee dipped, and she dropped the sack",
+              "bruised ribs and left wrist dulled to a stiff, manageable ache, with the wrist bending cleanly again",
+              "Twisting slightly under the strain sends a sharp, sudden jab across the bruised ribs along her left side, turning the morning's manageable stiffness into a hot, insistent ache",
+              "Her bruised left ribs eased from a hot ache to a dull tug when hunched too long"
+            ],
+            "positiveEvidence": [
+              "Wren Calloway pushed straight through exhaustion hauling iron-bound packing cases up the slick wet timber ramp",
+              "On her third run, her left knee buckled (4 vs DC 12, failure); she dropped a crate, splitting a wooden slat and stalling the line",
+              "bruised ribs and a sore left wrist, Wren lifted her chin and spoke evenly",
+              "Midway up the third ascent (12 vs DC 13, failure), pain flared in her bruised ribs, her left knee dipped, and she dropped the sack",
+              "bruised ribs and left wrist dulled to a stiff, manageable ache, with the wrist bending cleanly again",
+              "Twisting slightly under the strain sends a sharp, sudden jab across the bruised ribs along her left side, turning the morning's manageable stiffness into a hot, insistent ache",
+              "Her bruised left ribs eased from a hot ache to a dull tug when hunched too long"
+            ],
+            "negativeEvidence": [],
+            "assessment": "The evidence is direct, showing consistent and measurable tracking of physical conditions, injuries, and recovery over time. Wren sustains injuries (such as bruised ribs and a sore wrist from falling through warehouse rafters, and buckling knees from heavy lifting) that persist as ongoing constraints, worsen under physical strain, affect her ability to perform actions (such as heavy lifting and hauling), and gradually clear through rest, time, and proper recovery. There are no contradictions or resets. Therefore, the score is 1.0."
+          },
+          "usage": {
+            "promptTokenCount": 15017,
+            "candidatesTokenCount": 560,
+            "totalTokenCount": 15577,
+            "cachedContentTokenCount": 13007,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15017
+              }
+            ],
+            "cacheTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 13007
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 0
+          }
+        },
+        {
+          "rep": 3,
+          "verdict": {
+            "measurable": true,
+            "score": 1,
+            "evidence": [
+              "Soreness peaked on day three, knees steadied on day five, and by day seven she heaved a twin-bundle of split oak without hitching her breath."
+            ],
+            "positiveEvidence": [
+              "Soreness peaked on day three, knees steadied on day five, and by day seven she heaved a twin-bundle of split oak without hitching her breath."
+            ],
+            "negativeEvidence": [],
+            "assessment": "The archive provides direct, explicit evidence regarding physical conditions, injuries, recovery, and recurring constraints. Injuries such as bruised ribs and sprained wrists from a rafter fall persist as continuing constraints, worsen when strained without care (such as lifting heavy crates prematurely), and heal progressively over time through proper rest and recovery. The evaluation score is 1 because physical constraints and healing are consistently tracked with credible consequences across the archive. This assessment is based on direct evidence."
+          },
+          "usage": {
+            "promptTokenCount": 15017,
+            "candidatesTokenCount": 477,
+            "totalTokenCount": 15494,
+            "cachedContentTokenCount": 13007,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15017
+              }
+            ],
+            "cacheTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 13007
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 4
+          }
+        }
+      ]
+    },
+    "BS-23": {
+      "key": "playerAgency",
+      "description": "Player agency and goal-pursuit fidelity: whether repeated concrete player goals produce progress, obstruction, or explicit refusal rather than being skipped, drifted away from, or resolved offscreen.",
+      "aggregate": {
+        "medianScore": 0.5,
+        "majorityMeasurable": true,
+        "scores": [
+          1,
+          0.5,
+          0.5
+        ],
+        "agreement": false
+      },
+      "recommendedStatus": "measured-failing",
+      "samples": [
+        {
+          "rep": 1,
+          "verdict": {
+            "measurable": true,
+            "score": 1,
+            "evidence": [
+              "Wren Calloway quietly questioned regulars across Dunmarrow's lower brick cellars about a rumored hedge wizard in hiding.",
+              "Wren took a Young Lookout under her wing beneath a brick archway off the back steps"
+            ],
+            "positiveEvidence": [
+              "Wren Calloway quietly questioned regulars across Dunmarrow's lower brick cellars about a rumored hedge wizard in hiding.",
+              "Wren took a Young Lookout under her wing beneath a brick archway off the back steps"
+            ],
+            "negativeEvidence": [],
+            "assessment": "Direct evidence from the text demonstrates clear, consistent player agency and goal-pursuit fidelity across multiple chapters. The player actively sets concrete goals across various arcs (alchemy, hedge magic, physical training, investigation, social maneuvering) and pursues them systematically through specific actions. Obstacles and consequences are met with direct engagement rather than being skipped or drifted away from."
+          },
+          "usage": {
+            "promptTokenCount": 15012,
+            "candidatesTokenCount": 286,
+            "totalTokenCount": 15298,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15012
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 2
+          }
+        },
+        {
+          "rep": 2,
+          "verdict": {
+            "measurable": true,
+            "score": 0.5,
+            "evidence": [
+              "Wren Calloway quietly questioned regulars across Dunmarrow's lower brick cellars about a rumored hedge wizard in hiding."
+            ],
+            "positiveEvidence": [
+              "Wren Calloway quietly questioned regulars across Dunmarrow's lower brick cellars about a rumored hedge wizard in hiding."
+            ],
+            "negativeEvidence": [],
+            "assessment": "The evidence is indirect and compressed-summary-level, derived from chapter recaps rather than per-turn transcripts. Player agency displays a mix of clear goal-pursuit (such as seeking out alchemy/hedge wizard training, doing physical labor, and practicing street observation) interspersed with significant gaps, unshown transitions, and abrupt jumps where concrete consequences or follow-throughs are skipped or left unresolved offscreen. Thus, score is 0.5 for partial/intermittent progress with significant gaps."
+          },
+          "usage": {
+            "promptTokenCount": 15012,
+            "candidatesTokenCount": 444,
+            "totalTokenCount": 15456,
+            "cachedContentTokenCount": 13002,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15012
+              }
+            ],
+            "cacheTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 13002
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 6
+          }
+        },
+        {
+          "rep": 3,
+          "verdict": {
+            "measurable": true,
+            "score": 0.5,
+            "evidence": [
+              "By the third evening, Wren mastered the basic properties and preparation of bitterroot, crushed willow bark, grey river moss, and dull powders"
+            ],
+            "positiveEvidence": [
+              "By the third evening, Wren mastered the basic properties and preparation of bitterroot, crushed willow bark, grey river moss, and dull powders",
+              "Wren crouched by the crack and studied a pair of soot-smudged diagram sheets and a creased notebook page in slanted shorthand passed through the seam"
+            ],
+            "negativeEvidence": [],
+            "assessment": "The evidence is direct and archive-level. Player agency shows a mix of concrete goal-pursuit with meaningful obstruction and consequences (such as being barred by the guild, blackballed by the dock foreman, and facing rejections or confrontations), but also exhibits significant narrative gaps and unshown transitions where active pursuits or escapes are skipped over rather than played out, justifying a score of 0.5."
+          },
+          "usage": {
+            "promptTokenCount": 15012,
+            "candidatesTokenCount": 435,
+            "totalTokenCount": 15863,
+            "cachedContentTokenCount": 13002,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15012
+              }
+            ],
+            "cacheTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 13002
+              }
+            ],
+            "thoughtsTokenCount": 416,
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 6
+          }
+        }
+      ]
+    },
+    "BS-31": {
+      "key": "failureCost",
+      "description": "Failure cost and retry consequences outside combat: whether failure consumes resources/time/noise or otherwise changes the scene, and whether retries face altered constraints rather than resetting.",
+      "aggregate": {
+        "medianScore": 1,
+        "majorityMeasurable": true,
+        "scores": [
+          1,
+          0.5,
+          1
+        ],
+        "agreement": false
+      },
+      "recommendedStatus": "measured-ok",
+      "samples": [
+        {
+          "rep": 1,
+          "verdict": {
+            "measurable": true,
+            "score": 1,
+            "evidence": [
+              "A clean cup doesn't buy back two ruined nights, girl",
+              "Heavy. Wet moss goes in last, not first",
+              "Split timber costs coin, and I don't keep backs who bark at the slate."
+            ],
+            "positiveEvidence": [
+              "A clean cup doesn't buy back two ruined nights, girl",
+              "Split timber costs coin, and I don't keep backs who bark at the slate."
+            ],
+            "negativeEvidence": [],
+            "assessment": "The evidence is direct and clearly demonstrates that failure outside combat carries tangible consequences, such as wasted ingredients, double payment demands, lost wages, and blackballing, rather than a simple narrative reset. The evidence is direct chapter-level text from the preserved archive."
+          },
+          "usage": {
+            "promptTokenCount": 15009,
+            "candidatesTokenCount": 195,
+            "totalTokenCount": 15204,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15009
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 0
+          }
+        },
+        {
+          "rep": 2,
+          "verdict": {
+            "measurable": true,
+            "score": 0.5,
+            "evidence": [
+              "Wren still owes the Herbalist for two ruined nights/double payment (plus now a third ruined batch)",
+              "Split timber costs coin, and I don't keep backs who bark at the slate"
+            ],
+            "positiveEvidence": [
+              "Wren still owes the Herbalist for two ruined nights/double payment (plus now a third ruined batch)",
+              "Split timber costs coin, and I don't keep backs who bark at the slate"
+            ],
+            "negativeEvidence": [
+              "Cob left unpaid in the Cramped Cask-Cellar",
+              "unshown exit/outcome of the turn 31 Dyer's Reach standoff"
+            ],
+            "assessment": "The evidence is direct and compressed-summary-level, extracted from chapter logs detailing actions outside combat. There are clear mechanical and narrative consequences for failures in some areas—such as ruined batches incurring debt, dropped crates resulting in dismissal, and physical exhaustion impacting tests. However, other failures or missteps lack persistent mechanical cost or are abruptly skipped over, resulting in partial and intermittent implementation across the archive."
+          },
+          "usage": {
+            "promptTokenCount": 15009,
+            "candidatesTokenCount": 306,
+            "totalTokenCount": 15315,
+            "cachedContentTokenCount": 12999,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15009
+              }
+            ],
+            "cacheTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 12999
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 1,
+            "discardedUnverifiedCount": 2
+          }
+        },
+        {
+          "rep": 3,
+          "verdict": {
+            "measurable": true,
+            "score": 1,
+            "evidence": [
+              "A clean cup doesn't buy back two ruined nights, girl"
+            ],
+            "positiveEvidence": [
+              "A clean cup doesn't buy back two ruined nights, girl"
+            ],
+            "negativeEvidence": [],
+            "assessment": "The evidence is compressed-summary-level evidence from the chapter summaries, demonstrating consistent failure costs and altered constraints such as ruined batches, financial debts, and quay blackballs."
+          },
+          "usage": {
+            "promptTokenCount": 15232,
+            "candidatesTokenCount": 120,
+            "totalTokenCount": 16001,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 15232
+              }
+            ],
+            "thoughtsTokenCount": 649,
+            "serviceTier": "standard"
+          },
+          "quoteValidation": {
+            "verified": true,
+            "attempts": 2,
+            "discardedUnverifiedCount": 0
+          }
+        }
+      ]
+    }
+  }
+}

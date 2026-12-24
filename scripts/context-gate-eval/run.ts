@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { generateJsonWithMeter } from "../model-eval/api";
-import { buildDicePlanningContext, buildNarrationContext } from "../../src/lib/prompts";
+import { buildDicePlanningContext, buildNarrationContext, WORLD_SIMULATION_SYSTEM_PROMPT } from "../../src/lib/prompts";
 import { retrievePreciseJournal } from "../../src/lib/ledgerRetrieval";
 import type { GameSession, JournalEntry } from "../../src/lib/types";
 import { buildContextFixture, type ContextFixtureTurn } from "./fixture";
@@ -93,12 +93,12 @@ function extractBlocks(session: GameSession, input: string): { blocks: ContextBl
     worldBrief: sections.get("World Settings") ?? "",
     characterSetup: sections.get("Character Setup") ?? "",
     compressedChapters: sections.get("Permanent Compressed Chapters") ?? "",
-    inventoryStates: JSON.stringify({ inventory: canonical.inventory ?? [] }, null, 2),
+    inventoryStates: JSON.stringify({ inventory: canonical.inventory ?? [] }),
     locationsPresence: JSON.stringify({
       playerLocationId: canonical.playerLocationId,
       playerLocation: canonical.playerLocation,
       scenePresence: canonical.scenePresence ?? [],
-    }, null, 2),
+    }),
     characterKnowledge: [...sections.entries()].find(([title]) => title.startsWith("Character Knowledge and Accessible Memories"))?.[1] ?? "",
     playerCapabilities: lastJsonPayload([...sections.entries()].find(([title]) => title.startsWith("Player Character Capabilities"))?.[1] ?? ""),
     retrievedJournal: journalPayload([...sections.entries()].find(([title]) => title.startsWith("Retrieved Journal Memories"))?.[1] ?? ""),
@@ -117,7 +117,7 @@ function extractBlocks(session: GameSession, input: string): { blocks: ContextBl
   };
   return {
     journalMemories,
-    fullContextEstimatedTokens: estimateTokens(fullContext),
+    fullContextEstimatedTokens: estimateTokens(fullContext) + estimateTokens(WORLD_SIMULATION_SYSTEM_PROMPT),
     blocks: blockTypes.map((type) => ({
       type,
       description: descriptions[type],

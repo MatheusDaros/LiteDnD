@@ -7,6 +7,10 @@ This directory preserves measurement artifacts for the blind-spot program. Raw r
 - `p0-headless-v1/`: training-loop and condition-persistence evidence. Its equipment rows are superseded by `equipment-v3/` because the first equipment harness duplicated ammunition entities and initially judged reloads without enough transcript context.
 - `equipment-v3/`: corrected flintlock load-state, unloaded-shot constraint, reload restoration, and ammunition-consumption evidence. The preserved file is the offline-rejudged corrected-context version.
 - `feat-efficacy-v1/`: post-acquisition Thunder-Palm efficacy evidence across routine use, opposed use, compression survival, and post-compression canon.
+- `equipment-quality-charge-v1/`: rusty/fine lockpick and lantern-oil evidence.
+- `condition-worsening-poison-v1/`: corrected poison exertion, worsening, and treatment evidence.
+- `skill-identity-across-chapters-v1/`: continued locksmithing target-identity evidence across two chapter compressions.
+- `bs06-feat-mechanics-v1/`: paired trained/untrained field-medicine check-odds evidence, including baseline and two prompt-guidance experiments.
 
 ## PR #116 battle after-measurement
 

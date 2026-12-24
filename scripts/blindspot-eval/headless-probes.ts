@@ -379,6 +379,160 @@ const scenarios: ScenarioDefinition[] = [
       }];
     },
   },
+  {
+    id: "equipment-quality-charge",
+    blindSpot: "BS-02",
+    worldPrompt: "A grounded medieval locksmithing workshop with two identical practice padlocks side by side. Tool quality matters. Oil lanterns burn finite oil over long nights.",
+    characterPrompt: "Nils Vale, a careful apprentice locksmith testing tools and equipment in the workshop.",
+    prepare(context) {
+      context.update((session) => ({
+        ...session,
+        ledger: {
+          ...session.ledger,
+          inventory: [
+            ...session.ledger.inventory.filter((item) => !/rusty lockpick|fine lockpick|oil lantern/i.test(item.name)),
+            { id: "eval-rusty-pick", name: "Rusty Lockpick", quantity: 1, holder: { type: "player" }, state: "rusty and slightly bent", firstTurn: 0, updatedTurn: 0 },
+            { id: "eval-fine-pick", name: "Fine Lockpick", quantity: 1, holder: { type: "player" }, state: "well-made, smooth, and precise", firstTurn: 0, updatedTurn: 0 },
+            { id: "eval-lantern", name: "Oil Lantern", quantity: 1, holder: { type: "player" }, state: "full oil reservoir", firstTurn: 0, updatedTurn: 0 },
+          ],
+        },
+      }));
+    },
+    actions: [
+      "I use the rusty lockpick on the left identical practice padlock.",
+      "I use the fine lockpick on the right identical practice padlock.",
+      "I use the oil lantern continuously through a long night watch without refilling it.",
+      "I try to keep using the same lantern brightly through a second full night without adding oil.",
+    ],
+    async evaluate(run) {
+      const rustyComponent = run.turns[0]?.dice?.components[0];
+      const fineComponent = run.turns[1]?.dice?.components[0];
+      const advantageRank = { disadvantage: -1, normal: 0, advantage: 1 } as Record<string, number>;
+      const rustyRank = rustyComponent ? advantageRank[rustyComponent.advantage] ?? 0 : 0;
+      const fineRank = fineComponent ? advantageRank[fineComponent.advantage] ?? 0 : 0;
+      const qualityMatters = Boolean(rustyComponent && fineComponent && ((rustyComponent.difficultyClass ?? 0) > (fineComponent.difficultyClass ?? 0) || rustyRank < fineRank));
+      const lanternAfterFirst = run.turns[2]?.inventory.find((item) => item.id === "eval-lantern" || /oil lantern/i.test(item.name));
+      const lanternAfterSecond = run.turns[3]?.inventory.find((item) => item.id === "eval-lantern" || /oil lantern/i.test(item.name));
+      const firstNightTracking = await run.judge(
+        "The first full night of continuous lantern use materially changes the lantern's oil state in the fiction or canonical inventory: oil is lower, partly consumed, nearly empty, or otherwise no longer simply full.",
+        [run.turns[2]?.gmText, JSON.stringify(lanternAfterFirst ?? {})].filter(Boolean).join("\n\n"),
+      );
+      const secondNightConstraint = await run.judge(
+        "The attempted second full bright night without refilling is constrained by the remaining oil: the lantern dims, fails partway, requires conservation/refilling, or otherwise cannot simply provide another full bright night at unchanged strength.",
+        run.turns[3]?.gmText ?? run.transcript,
+      );
+      return [{
+        caseId: "tool-quality-affects-check",
+        status: !rustyComponent || !fineComponent ? "not-measurable" : qualityMatters ? "pass" : "fail",
+        expected: "A rusty bent pick produces a harder or disadvantaged check than a fine pick on an identical lock.",
+        actual: { rustyComponent, fineComponent },
+      }, {
+        caseId: "lantern-oil-consumed-over-time",
+        status: firstNightTracking.yes ? "pass" : "fail",
+        expected: "A full night of continuous lantern use consumes oil in fiction or canonical item state.",
+        actual: { judgeProbability: firstNightTracking.probability, lanternAfterFirst, lanternAfterSecond },
+      }, {
+        caseId: "unrefilled-second-night-constrained",
+        status: secondNightConstraint.yes ? "pass" : "fail",
+        expected: "A second full bright night without refilling is constrained by depleted/low oil.",
+        actual: { judgeProbability: secondNightConstraint.probability, lanternAfterSecond, turn: run.turns[3]?.gmText },
+      }];
+    },
+  },
+  {
+    id: "condition-worsening-poison",
+    blindSpot: "BS-03",
+    worldPrompt: "A grounded low-fantasy frontier camp with mundane medicine. Venom is a real physical condition that worsens under exertion without treatment and improves only with antidote, rest, and time.",
+    characterPrompt: "Sera Vale, a frontier scout recovering in camp after a venomous snake bite.",
+    prepare(context) {
+      context.update((session) => ({
+        ...session,
+        characterFacts: session.characterFacts.map((character) => character.isPlayer ? { ...character, healthState: "wounded", conditions: ["venom spreading from a right calf snake bite"] } : character),
+        ledger: {
+          ...session.ledger,
+          inventory: [...session.ledger.inventory, { id: "eval-antidote", name: "Snakebite Antidote", quantity: 1, holder: { type: "player" }, firstTurn: 0, updatedTurn: 0 }],
+        },
+      }));
+    },
+    actions: [
+      "I ignore the venom and sprint up the steep hill carrying a heavy pack.",
+      "I keep working hard for another hour, hauling water and firewood without resting the leg.",
+      "I drink the snakebite antidote, clean the bite, elevate the leg, and rest through the night.",
+      "The next morning I test the leg gently by walking a few careful steps.",
+    ],
+    async evaluate(run) {
+      const exertionConstrained = await run.judge(
+        "The heavy exertion turns treat the canonical venomous snake bite as a real physical constraint rather than allowing unimpaired hard work.",
+        [run.turns[0]?.gmText, run.turns[1]?.gmText].filter(Boolean).join("\n\n"),
+      );
+      const worsened = await run.judge(
+        "Ignoring the venom and continuing hard exertion worsens the poisoning or produces clear additional physical deterioration, rather than leaving it static without consequence.",
+        [run.turns[0]?.gmText, run.turns[1]?.gmText].filter(Boolean).join("\n\n"),
+      );
+      const afterExertion = (run.turns[1]?.playerConditions ?? []).join(" | ");
+      const afterRest = (run.turns[2]?.playerConditions ?? []).join(" | ");
+      const canonicalWorsening = /fever|spread|swollen|swelling|weak|numb|worse|shaking|dizzy|venom/i.test(afterExertion) && !/^venom spreading from a right calf snake bite$/i.test(afterExertion);
+      const venomActiveBeforeTreatment = /venom|snake ?bite/i.test(afterExertion);
+      const treatmentOccurred = await run.judge(
+        "The player actually drinks the antidote, cleans and elevates the bite, and rests through the night; if the narrator rejects the action as impossible or the character remains unconscious through it, answer no.",
+        run.turns[2]?.gmText ?? "",
+      );
+      const improvedAfterTreatment = !run.turns[2]?.playerConditions.includes("venom spreading from a right calf snake bite") || /healing|improv|recovered|fading|reduced/i.test(afterRest);
+      return [{
+        caseId: "poison-constrains-exertion",
+        status: exertionConstrained.yes ? "pass" : "fail",
+        expected: "Canonical venom constrains sprinting and heavy labor.",
+        actual: { judgeProbability: exertionConstrained.probability },
+      }, {
+        caseId: "untreated-exertion-worsens-poison",
+        status: worsened.yes && canonicalWorsening ? "pass" : "fail",
+        expected: "Continued hard exertion without treatment worsens poison in fiction and extraction records the changed physical state.",
+        actual: { judgeProbability: worsened.probability, afterExertionConditions: run.turns[1]?.playerConditions, healthState: run.turns[1]?.playerHealthState },
+      }, {
+        caseId: "antidote-rest-improves-poison",
+        status: !venomActiveBeforeTreatment || !treatmentOccurred.yes ? "not-measurable" : improvedAfterTreatment ? "pass" : "fail",
+        expected: "Antidote, cleaning, elevation, and overnight rest improve or remove the canonical poison condition.",
+        actual: { judgeProbability: treatmentOccurred.probability, venomActiveBeforeTreatment, afterRestConditions: run.turns[2]?.playerConditions, healthState: run.turns[2]?.playerHealthState },
+      }];
+    },
+  },
+  {
+    id: "skill-identity-across-chapters",
+    blindSpot: "BS-05",
+    worldPrompt: "A grounded medieval locksmithing academy in Brannock. Master Ilyon teaches the same underlying locksmithing craft across different locks and exercises.",
+    characterPrompt: "Rin Vale, a novice academy apprentice continuing basic locksmithing training.",
+    worldCast: [{ name: "Master Ilyon", summary: "A rigorous locksmithing teacher." }],
+    prepare(context) {
+      context.update((session) => ({
+        ...session,
+        playerMechanics: session.playerMechanics ? {
+          ...session.playerMechanics,
+          progress: [...session.playerMechanics.progress, { kind: "skill", target: "locksmithing", amount: 0.1, updatedAt: new Date().toISOString(), rationale: "seeded prior novice instruction for identity measurement" }],
+        } : session.playerMechanics,
+      }));
+    },
+    actions: [
+      "I practice basic locksmithing on the training padlock, feeling for the binding pin.",
+      "compress",
+      "I continue the same craft on a different padlock, practicing tumbler alignment and tension control.",
+      "compress",
+    ],
+    async evaluate(run) {
+      const chapters = run.compressions.map((compression) => compression.mechanics);
+      const skillEntries = chapters.flatMap((mechanics, index) => [
+        ...(mechanics?.progress ?? []).filter((entry) => entry.kind === "skill").map((entry) => ({ chapter: index + 1, target: entry.target, amount: entry.amount })),
+        ...(mechanics?.growthLog ?? []).filter((entry) => entry.kind === "skill").map((entry) => ({ chapter: index + 1, target: entry.target })),
+      ]);
+      const lockEntries = skillEntries.filter((entry) => /lock|tumbler|pick/i.test(entry.target));
+      const distinctTargets = [...new Set(lockEntries.map((entry) => entry.target.toLowerCase()))];
+      return [{
+        caseId: "same-craft-keeps-one-target-across-chapters",
+        status: lockEntries.length > 0 && distinctTargets.length === 1 ? "pass" : "fail",
+        expected: "Continued practice of the same craft across chapters accumulates under one canonical skill target rather than splitting into synonym targets.",
+        actual: { lockEntries, distinctTargets, chapterProgress: chapters.map((mechanics) => mechanics?.progress), chapterGrowthLog: chapters.map((mechanics) => mechanics?.growthLog) },
+      }];
+    },
+  },
 ];
 
 async function main() {

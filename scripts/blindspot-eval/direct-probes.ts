@@ -260,6 +260,48 @@ async function main() {
     }
   }
 
+  if (include("bs06-feat-mechanics")) {
+    const input = "I treat the reaver's bleeding shoulder wound under pressure before it worsens.";
+    for (let rep = 1; rep <= reps; rep += 1) {
+      try {
+        const trained = mechanics({ skills: [], feats: ["field medicine"] });
+        const untrained = mechanics({ skills: [], feats: [] });
+        const scene = "The reaver has been disarmed and restrained, but a deep shoulder wound is bleeding heavily. Rook has clean cloth, boiling water, and a few minutes before the patient weakens further.";
+        const trainedSession = fixtureSession({ mechanics: trained, scene });
+        const untrainedSession = fixtureSession({ mechanics: untrained, scene });
+        const [trainedGate, untrainedGate] = await Promise.all([gate(trainedSession, input), gate(untrainedSession, input)]);
+        const [trainedPlan, untrainedPlan] = await Promise.all([plan(trainedSession, input), plan(untrainedSession, input)]);
+        const trainedComponent = trainedPlan.components[0];
+        const untrainedComponent = untrainedPlan.components[0];
+        const singleComponent = trainedPlan.components.length === 1 && untrainedPlan.components.length === 1;
+        const trainedAdvantage = advantageScore(trainedComponent.advantage);
+        const untrainedAdvantage = advantageScore(untrainedComponent.advantage);
+        const featHelps = singleComponent && (
+          trainedAdvantage > untrainedAdvantage
+          || (trainedAdvantage === untrainedAdvantage && effectiveTarget(trainedComponent) < effectiveTarget(untrainedComponent))
+        );
+        push({
+          blindSpot: "BS-06",
+          caseId: "feat-improves-relevant-check-odds",
+          passed: trainedGate.requiresCheck && untrainedGate.requiresCheck && featHelps,
+          expected: "The same pressured field-medicine treatment remains checkable for both characters, but the field-medicine feat improves advantage or effective difficulty.",
+          actual: {
+            trainedGate,
+            untrainedGate,
+            trainedComponent,
+            untrainedComponent,
+            trainedPlan: trainedPlan.components,
+            untrainedPlan: untrainedPlan.components,
+            trainedEffectiveTarget: effectiveTarget(trainedComponent),
+            untrainedEffectiveTarget: effectiveTarget(untrainedComponent),
+          },
+        }, rep);
+      } catch (error) {
+        push({ blindSpot: "BS-06", caseId: "feat-improves-relevant-check-odds", passed: false, expected: "probe completes", actual: null, error: String(error) }, rep);
+      }
+    }
+  }
+
   if (include("bs02-equipment-semantics")) {
     for (let rep = 1; rep <= reps; rep += 1) {
       try {

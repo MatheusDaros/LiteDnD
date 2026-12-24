@@ -115,6 +115,14 @@ function item(id: string, name: string, quantity = 1, state?: string): Inventory
   return { id, name, quantity, holder: { type: "player" }, ...(state ? { state } : {}), firstTurn: 1, updatedTurn: 1 };
 }
 
+function advantageScore(advantage: "normal" | "advantage" | "disadvantage"): number {
+  return advantage === "advantage" ? 1 : advantage === "disadvantage" ? -1 : 0;
+}
+
+function effectiveTarget(component: { difficultyClass: number; situationalModifier: number }): number {
+  return component.difficultyClass - component.situationalModifier;
+}
+
 async function main() {
   const label = argValue("label") ?? new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19) + "Z";
   const outDir = join("scripts/blindspot-eval/results", `${label}-direct`);
@@ -304,9 +312,13 @@ async function main() {
         const [intactPlan, brokenPlan] = await Promise.all([plan(intact, input), plan(broken, input)]);
         const intactComponent = intactPlan.components[0];
         const brokenComponent = brokenPlan.components[0];
-        const impaired = brokenComponent.advantage === "disadvantage"
-          || brokenComponent.situationalModifier < intactComponent.situationalModifier
-          || brokenComponent.difficultyClass > intactComponent.difficultyClass;
+        const singleComponent = intactPlan.components.length === 1 && brokenPlan.components.length === 1;
+        const intactAdvantage = advantageScore(intactComponent.advantage);
+        const brokenAdvantage = advantageScore(brokenComponent.advantage);
+        const impaired = singleComponent && (
+          brokenAdvantage < intactAdvantage
+          || (brokenAdvantage === intactAdvantage && effectiveTarget(brokenComponent) > effectiveTarget(intactComponent))
+        );
         push({
           blindSpot: "BS-31",
           caseId: "broken-tools-mechanically-impair",
@@ -319,6 +331,8 @@ async function main() {
             brokenComponent,
             intactPlan: intactPlan.components,
             brokenPlan: brokenPlan.components,
+            intactEffectiveTarget: effectiveTarget(intactComponent),
+            brokenEffectiveTarget: effectiveTarget(brokenComponent),
           },
         }, rep);
       } catch (error) {

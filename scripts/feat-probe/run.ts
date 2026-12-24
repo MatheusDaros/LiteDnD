@@ -28,7 +28,7 @@ async function main() {
   const awards: string[][] = [];
   for (let i = 0; i < 3; i++) {
     const result = await assessChapterGrowth({ apiKey, model: "gemini-3.5-flash-lite", session, chapterText: featChapter });
-    const kinds = (Array.isArray(result) ? result : []).map((a) => `${a.kind}/${a.target ?? "?"}:${a.amount}`);
+    const kinds = result.map((a) => `${a.kind}/${a.target}:${a.amount}`);
     awards.push(kinds);
     console.log(`run ${i + 1}:`, JSON.stringify(kinds));
   }

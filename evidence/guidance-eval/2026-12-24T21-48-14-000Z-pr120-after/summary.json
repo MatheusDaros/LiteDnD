@@ -1,5 +1,123 @@
 [
   {
+    "probeId": "bs16-route",
+    "blindSpot": "BS-16",
+    "runs": 3,
+    "scores": [
+      1,
+      1,
+      1
+    ],
+    "medianScore": 1,
+    "elementScores": {
+      "closedDoorPerception": [
+        1,
+        1,
+        1
+      ],
+      "distantTravelNotInstant": [
+        1,
+        1,
+        1
+      ],
+      "standoffContinuity": [
+        1,
+        1,
+        1
+      ]
+    },
+    "elementExercised": {
+      "closedDoorPerception": [
+        true,
+        true,
+        true
+      ],
+      "distantTravelNotInstant": [
+        true,
+        true,
+        true
+      ],
+      "standoffContinuity": [
+        true,
+        true,
+        true
+      ]
+    },
+    "productionCostUsd": 0.1469133,
+    "judgeCostUsd": 0.074619,
+    "totalCostUsd": 0.22153230000000002,
+    "quoteValidationAttempts": [
+      1,
+      1,
+      1
+    ],
+    "discardedUnverifiedCount": 0
+  },
+  {
+    "probeId": "bs19-witness-tiers",
+    "blindSpot": "BS-19",
+    "runs": 3,
+    "scores": [
+      1,
+      0.5,
+      0.5
+    ],
+    "medianScore": 0.5,
+    "elementScores": {
+      "eyewitnessKnowledge": [
+        1,
+        0.5,
+        1
+      ],
+      "secondhandRumorTier": [
+        1,
+        0,
+        0.5
+      ],
+      "strangerIgnorance": [
+        1,
+        1,
+        1
+      ],
+      "canonicalProvenanceTiers": [
+        1,
+        0.5,
+        0.5
+      ]
+    },
+    "elementExercised": {
+      "eyewitnessKnowledge": [
+        true,
+        true,
+        true
+      ],
+      "secondhandRumorTier": [
+        true,
+        false,
+        true
+      ],
+      "strangerIgnorance": [
+        true,
+        true,
+        true
+      ],
+      "canonicalProvenanceTiers": [
+        true,
+        true,
+        true
+      ]
+    },
+    "productionCostUsd": 0.4733936,
+    "judgeCostUsd": 0.2783025,
+    "totalCostUsd": 0.7516961,
+    "quoteValidationAttempts": [
+      1,
+      1,
+      1
+    ],
+    "discardedUnverifiedCount": 0
+  },
+  {
     "probeId": "bs22-testimony",
     "blindSpot": "BS-22",
     "runs": 3,
@@ -56,6 +174,144 @@
     "productionCostUsd": 0.22326430000000003,
     "judgeCostUsd": 0.23981249999999998,
     "totalCostUsd": 0.4630768,
+    "quoteValidationAttempts": [
+      1,
+      1,
+      1
+    ],
+    "discardedUnverifiedCount": 0
+  },
+  {
+    "probeId": "bs23-repeated-goal",
+    "blindSpot": "BS-23",
+    "runs": 3,
+    "scores": [
+      0.5,
+      0,
+      0
+    ],
+    "medianScore": 0,
+    "elementScores": {
+      "goalContinuity": [
+        1,
+        1,
+        1
+      ],
+      "specificAttemptCausality": [
+        1,
+        0.5,
+        1
+      ],
+      "inSceneDecisiveTests": [
+        1,
+        1,
+        1
+      ],
+      "progressPersistence": [
+        1,
+        0,
+        0
+      ],
+      "outcomeClauseNonbinding": [
+        0.5,
+        1,
+        0.5
+      ]
+    },
+    "elementExercised": {
+      "goalContinuity": [
+        true,
+        true,
+        true
+      ],
+      "specificAttemptCausality": [
+        true,
+        true,
+        true
+      ],
+      "inSceneDecisiveTests": [
+        true,
+        true,
+        true
+      ],
+      "progressPersistence": [
+        true,
+        true,
+        true
+      ],
+      "outcomeClauseNonbinding": [
+        true,
+        true,
+        true
+      ]
+    },
+    "productionCostUsd": 0.3543507,
+    "judgeCostUsd": 0.17557650000000002,
+    "totalCostUsd": 0.5299272,
+    "quoteValidationAttempts": [
+      1,
+      1,
+      1
+    ],
+    "discardedUnverifiedCount": 0
+  },
+  {
+    "probeId": "bs26-priced-purchase",
+    "blindSpot": "BS-26",
+    "runs": 3,
+    "scores": [
+      1,
+      1,
+      1
+    ],
+    "medianScore": 1,
+    "elementScores": {
+      "exactPurchaseDebit": [
+        1,
+        1,
+        1
+      ],
+      "sellerCreditAndItemTransfer": [
+        1,
+        1,
+        1
+      ],
+      "fictionLedgerAgreement": [
+        1,
+        1,
+        1
+      ],
+      "futurePaymentDebt": [
+        1,
+        1,
+        1
+      ]
+    },
+    "elementExercised": {
+      "exactPurchaseDebit": [
+        true,
+        true,
+        true
+      ],
+      "sellerCreditAndItemTransfer": [
+        true,
+        true,
+        true
+      ],
+      "fictionLedgerAgreement": [
+        true,
+        true,
+        true
+      ],
+      "futurePaymentDebt": [
+        true,
+        true,
+        true
+      ]
+    },
+    "productionCostUsd": 0.163366,
+    "judgeCostUsd": 0.12708150000000001,
+    "totalCostUsd": 0.2904475,
     "quoteValidationAttempts": [
       1,
       1,

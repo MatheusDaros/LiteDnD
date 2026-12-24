@@ -681,7 +681,11 @@ async function main() {
     summaries.push(aggregate);
     console.log(`  aggregate median=${aggregate.medianScore} total=$${aggregate.totalCostUsd.toFixed(4)}`);
   }
-  writeFileSync(join(outRoot, "summary.json"), JSON.stringify(summaries, null, 2));
+  const summaryPath = join(outRoot, "summary.json");
+  const existingSummaries = existsSync(summaryPath) ? JSON.parse(readFileSync(summaryPath, "utf8")) as Array<{ probeId?: string }> : [];
+  const selectedIds = new Set(summaries.map((summary) => String(summary.probeId)));
+  const mergedSummaries = [...existingSummaries.filter((summary) => !selectedIds.has(String(summary.probeId))), ...summaries];
+  writeFileSync(summaryPath, JSON.stringify(mergedSummaries, null, 2));
   const failing = summaries.filter((summary) => summary.medianScore < 1);
   if (failing.length) {
     console.error(`AFTER-PROBE FAIL: ${failing.map((summary) => `${summary.blindSpot} median ${summary.medianScore}`).join("; ")}`);

@@ -358,22 +358,8 @@
     ],
     "feats": [],
     "growthLog": [],
-    "progress": [
-      {
-        "kind": "ability",
-        "target": "dex",
-        "amount": 0.03,
-        "updatedAt": "2026-12-24T19:17:45.324Z",
-        "rationale": "Nadia executed a clean, silent drop and roll from the rain-slick warehouse ladder to evade the dock watchman's lantern glare."
-      },
-      {
-        "kind": "skill",
-        "target": "lockpicking",
-        "amount": 0.03,
-        "updatedAt": "2026-12-24T19:17:45.324Z",
-        "rationale": "Nadia attempted to pick the corroded maritime padlock on the old warehouse doors under pressure, gaining brief practical exposure even though her picks jammed."
-      }
-    ],
+    "progress": [],
     "powerSummary": "Nadia Vale is a sharp-eyed, nimble investigator built for quiet observation, careful deduction, and picking stubborn locks rather than direct confrontation."
-  }
+  },
+  "chapters": []
 }

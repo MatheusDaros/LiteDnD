@@ -216,10 +216,10 @@ async function rejudgeExisting(dir: string) {
     const chapter = post.chapters.at(-1);
     if (!chapter) throw new Error(`${runDir} has no compressed chapter`);
     const preStatePath = join(runDir, "pre-compression-state.json");
-    const canonicalContext = existsSync(preStatePath)
-      ? JSON.parse(readFileSync(preStatePath, "utf8"))
-      : compressionInputState({ ...post, chapters: post.chapters.slice(0, -1) });
-    if (!existsSync(preStatePath)) writeFileSync(preStatePath, JSON.stringify(canonicalContext, null, 2));
+    if (!existsSync(preStatePath)) {
+      throw new Error(`${runDir} lacks pre-compression-state.json; post-compression state is not a safe substitute because chapter growth may already be applied`);
+    }
+    const canonicalContext = JSON.parse(readFileSync(preStatePath, "utf8"));
     const judgePath = join(runDir, "judge.json");
     if (!existsSync(join(runDir, "judge.original.json"))) copyFileSync(judgePath, join(runDir, "judge.original.json"));
     const judged = await judgeCompression(transcript, canonicalContext, chapter.summary, chapter.title);

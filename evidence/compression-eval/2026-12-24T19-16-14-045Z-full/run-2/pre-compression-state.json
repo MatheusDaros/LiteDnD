@@ -371,22 +371,8 @@
     ],
     "feats": [],
     "growthLog": [],
-    "progress": [
-      {
-        "kind": "skill",
-        "target": "lockpicking",
-        "amount": 0.03,
-        "updatedAt": "2026-12-24T19:19:21.425Z",
-        "rationale": "Nadia made two focused attempts to pick the wet, stubborn dockwarden padlock, adjusting her tension wrench and angle on the second try."
-      },
-      {
-        "kind": "ability",
-        "target": "dex",
-        "amount": 0.03,
-        "updatedAt": "2026-12-24T19:19:21.425Z",
-        "rationale": "Nadia executed a clean, balanced landing after leaping from high on the iron ladder onto rain-slick dock planks."
-      }
-    ],
+    "progress": [],
     "powerSummary": "A cautious, observant dock investigator built around nimble lockpicking, sharp perception, and methodical deduction in a grounded harbor setting."
-  }
+  },
+  "chapters": []
 }

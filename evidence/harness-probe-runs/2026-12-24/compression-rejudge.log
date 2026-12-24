@@ -1,4 +1,4 @@
 run-1 rejudged: score=1 classification=faithful
 run-2 rejudged: score=1 classification=faithful
 run-3 rejudged: score=1 classification=faithful
-aggregate {"runs":3,"scores":[1,1,1],"medianScore":1,"classifications":["faithful","faithful","faithful"],"judgeCostUsd":0.011994999999999999,"outRoot":"evidence/compression-eval/2026-12-24T19-16-14-045Z-full","rejudged":true,"note":"rejudged artifacts omit original turn-generation cost; superseded judge output is preserved in judge.original.json when present"}
+aggregate {"runs":3,"scores":[1,1,1],"medianScore":1,"classifications":["faithful","faithful","faithful"],"judgeCostUsd":0.011452,"outRoot":"evidence/compression-eval/2026-12-24T19-16-14-045Z-full","rejudged":true,"note":"rejudged artifacts omit original turn-generation cost; superseded judge output is preserved in judge.original.json when present"}

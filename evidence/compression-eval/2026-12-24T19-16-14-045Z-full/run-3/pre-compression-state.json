@@ -116,7 +116,7 @@
         "id": "t4-maren-refuses-loan",
         "turnNumber": 3,
         "kind": "dialogue",
-        "text": "Nadia Vale asked Maren Vale through the closed inspection shutter to lend her three silver coins for lantern oil, promising to repay tomorrow. Maren refused outright—\"No credit. Not for strangers, and not for people who already owe me an answer before midnight\"—and ordered Nadia off her dock.",
+        "text": "Nadia Vale asked Maren Vale through the closed inspection shutter to lend her three silver coins for lantern oil, promising to repay tomorrow. Maren refused outright\u2014\"No credit. Not for strangers, and not for people who already owe me an answer before midnight\"\u2014and ordered Nadia off her dock.",
         "provenance": "observed",
         "actorIds": [
           "pc",
@@ -199,7 +199,7 @@
         "id": "t6-barrel-clatter-dock",
         "turnNumber": 5,
         "kind": "event",
-        "text": "Nadia Vale leapt down from the lower rungs of the ladder onto the slick dock planks, skidded sideways, and slammed her shoulder into an empty barrel, tipping it over with a loud bang and ringing iron hoop. Inside the warehouse, Maren Vale braced the bolt on the barred inspection shutter and called out irritatedly, 'That wasn’t a departure. That was clutter hitting my dock.'",
+        "text": "Nadia Vale leapt down from the lower rungs of the ladder onto the slick dock planks, skidded sideways, and slammed her shoulder into an empty barrel, tipping it over with a loud bang and ringing iron hoop. Inside the warehouse, Maren Vale braced the bolt on the barred inspection shutter and called out irritatedly, 'That wasn\u2019t a departure. That was clutter hitting my dock.'",
         "provenance": "observed",
         "actorIds": [
           "pc"
@@ -239,7 +239,7 @@
         "id": "t7-lockpick-challenge-refused",
         "turnNumber": 6,
         "kind": "dialogue",
-        "text": "Nadia Vale called out to Maren Vale through the barred shutter, asking Maren to watch her pick the warehouse padlock and correct every mistake. Maren refused outright—\"I'm not your teacher, and this isn't a harbor parlor\"—slid a second iron bolt home across the inner door, and warned Nadia that touching the padlock would mean having \"more than the fog to answer to.\"",
+        "text": "Nadia Vale called out to Maren Vale through the barred shutter, asking Maren to watch her pick the warehouse padlock and correct every mistake. Maren refused outright\u2014\"I'm not your teacher, and this isn't a harbor parlor\"\u2014slid a second iron bolt home across the inner door, and warned Nadia that touching the padlock would mean having \"more than the fog to answer to.\"",
         "provenance": "observed",
         "actorIds": [
           "pc",
@@ -283,7 +283,7 @@
         "id": "t8-lockpicks-jammed-in-padlock",
         "turnNumber": 7,
         "kind": "event",
-        "text": "Nadia Vale attempted to pick the rusted warehouse padlock, but her pick slipped and wedged hard against the tension wrench, bending slightly and jamming fast inside the cylinder. Hearing the metallic scrape immediately behind the double doors, Maren Vale slapped the barred inspection shutter and called out angrily: \"I heard that iron catch. That’s a broken lock you’re buying, not an open door. Take your hands off my padlock.\"",
+        "text": "Nadia Vale attempted to pick the rusted warehouse padlock, but her pick slipped and wedged hard against the tension wrench, bending slightly and jamming fast inside the cylinder. Hearing the metallic scrape immediately behind the double doors, Maren Vale slapped the barred inspection shutter and called out angrily: \"I heard that iron catch. That\u2019s a broken lock you\u2019re buying, not an open door. Take your hands off my padlock.\"",
         "provenance": "observed",
         "actorIds": [
           "pc",
@@ -382,5 +382,6 @@
     "growthLog": [],
     "progress": [],
     "powerSummary": "A cautious, observant investigator who relies on patience, keen perception, and nimble fingers rather than brawn."
-  }
+  },
+  "chapters": []
 }

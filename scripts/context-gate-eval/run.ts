@@ -286,7 +286,7 @@ async function main() {
   let supplementalGenerationCostUsd = 0;
   if (existsSync(fixturePath)) {
     const fixture = JSON.parse(await readFile(fixturePath, "utf8")) as { version?: number; turns: ContextFixtureTurn[]; supplementalGenerationCostUsd?: number };
-    if (fixture.version !== CONTEXT_FIXTURE_VERSION) throw new Error(`Context fixture ${fixturePath} has version ${fixture.version ?? "unversioned"}; expected ${CONTEXT_FIXTURE_VERSION}. Regenerate it with --force so committed dice outcomes are present.`);
+    if (fixture.version !== CONTEXT_FIXTURE_VERSION) throw new Error(`Context fixture ${fixturePath} has version ${fixture.version ?? "unversioned"}; expected ${CONTEXT_FIXTURE_VERSION}. Delete or move it aside so it can be regenerated with committed dice outcomes.`);
     fixtureTurns = fixture.turns;
     supplementalGenerationCostUsd = fixture.supplementalGenerationCostUsd ?? 0;
   } else {

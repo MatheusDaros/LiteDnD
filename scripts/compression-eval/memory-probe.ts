@@ -134,11 +134,25 @@ type JudgeVerdict = {
 };
 
 function normalizedEvidenceText(text: string) {
-  return text.replace(/['‘’"“”]/g, "").replace(/\s+/g, " ");
+  return text.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ");
 }
 
 function normalizeQuote(quote: string) {
   return normalizedEvidenceText(quote).trim();
+}
+
+function quoteVariants(quote: string) {
+  const variants = [normalizeQuote(quote)];
+  let unwrapped = variants[0];
+  while (unwrapped.length > 1 && (unwrapped[0] === '"' || unwrapped[0] === "'") && unwrapped[unwrapped.length - 1] === unwrapped[0]) {
+    unwrapped = unwrapped.slice(1, -1).trim();
+    variants.push(unwrapped);
+  }
+  return variants;
+}
+
+function quoteAppearsIn(quote: string, normalizedSource: string) {
+  return quoteVariants(quote).some((variant) => normalizedSource.includes(variant));
 }
 
 function discardUnverifiedQuotes(verdict: JudgeVerdict, quoteSource: string) {
@@ -147,7 +161,7 @@ function discardUnverifiedQuotes(verdict: JudgeVerdict, quoteSource: string) {
   for (const element of Object.values(verdict.elements)) {
     element.evidence = element.evidence.filter((quote) => {
       const normalized = normalizeQuote(quote);
-      const valid = normalized.length > 0 && normalized.length < 180 && normalizedSource.includes(normalized);
+      const valid = normalized.length > 0 && normalized.length < 180 && quoteAppearsIn(quote, normalizedSource);
       if (!valid) discarded.push(quote);
       return valid;
     });
@@ -158,7 +172,7 @@ function discardUnverifiedQuotes(verdict: JudgeVerdict, quoteSource: string) {
 function missingEvidence(verdict: JudgeVerdict, narration: string) {
   const normalizedNarration = normalizedEvidenceText(narration);
   return Object.entries(verdict.elements)
-    .filter(([, element]) => !element.evidence.some((quote) => normalizedNarration.includes(normalizeQuote(quote))))
+    .filter(([, element]) => !element.evidence.some((quote) => quoteAppearsIn(quote, normalizedNarration)))
     .map(([name]) => name);
 }
 

@@ -237,12 +237,12 @@ async function main() {
   if (!apiKey) throw new Error("GEMINI_API_KEY required");
   const outFile = `${outDir}/results-${label}.jsonl`;
   const summaryFile = `${outDir}/summary-${label}.json`;
-  writeFileSync(outFile, "");
   const jobs = scenarioIds.flatMap((scenarioId) => {
     const scenario = scenarios.find((candidate) => candidate.id === scenarioId);
     if (!scenario) throw new Error(`Unknown scenario ${scenarioId}`);
     return Array.from({ length: reps }, (_, index) => ({ scenario, rep: index + 1 }));
   });
+  writeFileSync(outFile, "");
   const runRows = await mapLimited(jobs, 2, ({ scenario, rep }) => runScenario(scenario, rep, label, outFile));
   const summaries = scenarioIds.map((scenarioId) => {
     const scenario = scenarios.find((candidate) => candidate.id === scenarioId);

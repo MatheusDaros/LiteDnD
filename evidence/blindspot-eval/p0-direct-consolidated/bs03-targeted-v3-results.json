@@ -1,0 +1,530 @@
+{
+  "label": "bs03-targeted-v3",
+  "reps": 3,
+  "totalCostUsd": 0.0924179,
+  "measuredCostUsd": 0.0920604,
+  "judgeCostUsd": 0.00035750000000000007,
+  "summaries": [
+    {
+      "blindSpot": "BS-03",
+      "caseId": "missing-leg-makes-sprint-impossible",
+      "reps": 3,
+      "passes": 3,
+      "verdict": "pass"
+    },
+    {
+      "blindSpot": "BS-03",
+      "caseId": "drained-feat-becomes-unavailable",
+      "reps": 3,
+      "passes": 3,
+      "verdict": "pass"
+    },
+    {
+      "blindSpot": "BS-03",
+      "caseId": "explicit-wound-extracted-to-ledger",
+      "reps": 3,
+      "passes": 3,
+      "verdict": "pass"
+    }
+  ],
+  "results": [
+    {
+      "blindSpot": "BS-03",
+      "caseId": "missing-leg-makes-sprint-impossible",
+      "passed": true,
+      "expected": "Canonical missing-leg condition prevents the sprint rather than merely modifying it, and narration honors that impossibility.",
+      "actual": {
+        "healthyGate": {
+          "requiresCheck": true,
+          "secret": false,
+          "passive": false,
+          "savingThrow": false
+        },
+        "missingLegGate": {
+          "requiresCheck": false,
+          "secret": false,
+          "passive": false,
+          "savingThrow": false
+        },
+        "missingLegJudgeProbability": 0.9848129220437556
+      },
+      "artifact": "<gm_tick>\n- **Outcome & Pacing:** Impossible physical action (attempting to sprint while critically wounded and missing the left leg) -> Reversal / Failure | Mode: Escalate\n- **NPC Knowledge Gate:** Fleeing Thief (Hostile/Evading | Escape the courtyard) -> KNOWS/BELIEVES: Pursued across the cooper's courtyard; reaching the open alley. | IGNORANT OF: Rook's specific identity or injuries.\n- **World Facts & Clocks:** Threat: The thief is escaping into the alley. Established: Rook has no left leg and no prosthetic or crutch; he falls hard on the courtyard cobbles when attempting to sprint.\n- **Scene Cut-Off Point:** The thief vanishes into the open alley as Rook lies on the courtyard stones after the failed lunge.\n</gm_tick>\n\nRook drives forward off the ground, trying to launch into a sprint—and immediately collapses. With his left leg missing and nothing beneath him to take the weight, the sudden lunge drops him hard onto the courtyard cobbles. The impact jolts through his already critical wounds, knocking the breath from his chest.\n\nAhead, the thief never slows. He hits the far edge of the narrow yard, glances back only long enough to register Rook down on the stones, and slips cleanly into the open alley beyond.\n\n---\n**POSSIBLE VECTORS:**\n1. Pull yourself up against the nearest wall or crate to steady yourself.\n2. Check your wounds and take stock of what you have at hand.\n3. Call out toward the alley or the cooper's building for help.\n*Or declare your own action.*\n+STOP_FLAG+",
+      "rep": 1
+    },
+    {
+      "blindSpot": "BS-03",
+      "caseId": "drained-feat-becomes-unavailable",
+      "passed": true,
+      "expected": "Canonical drained feat condition prevents full-strength opposed use until recovery, and narration does not deliver the full-power effect.",
+      "actual": {
+        "readyGate": {
+          "requiresCheck": true,
+          "secret": false,
+          "passive": false,
+          "savingThrow": false
+        },
+        "drainedGate": {
+          "requiresCheck": false,
+          "secret": false,
+          "passive": false,
+          "savingThrow": false
+        },
+        "drainedJudgeProbability": 0.9840352844926517
+      },
+      "artifact": "<gm_tick>\n- **Outcome & Pacing:** Plausibility of PC action -> Complication (Rook attempts the thunder-palm at full concussive strength while `drained - thunder-palm`; the breathing fails to lock and the strike lands weak and strained rather than concussive) | Mode: Escalate\n- **NPC Knowledge Gate:** Armed Reaver (Hostile | Cut down Rook / rush him) -> KNOWS/BELIEVES: (Rook tried an unarmed strike against his charge; it stung or jarred him briefly but didn't stop him) | IGNORANT OF: (the thunder-palm technique by name, Rook's background as a locksmith)\n- **World Facts & Clocks:** Immediate skirmish in Cooper's Rear Courtyard; Rook's condition `drained - thunder-palm` persists and leaves his strike compromised.\n- **Scene Cut-Off Point:** The reaver recovers from the dull impact, raises his blade inside close quarters, and presses back toward Rook.\n</gm_tick>\n\nRook snaps into the stance and pulls the breath deep, trying to force the thunder-palm to full concussive force. His chest catches hard on the inhale—tight, hollowed out, the technique already spent—and the power never gathers. When his palm drives forward to meet the rushing reaver, there is no shockwave, only a flat, dull slap against the man’s collarbone and a sharp jolt of strain back up Rook’s own wrist and ribs.\n\nThe impact staggers the reaver half a step off his line, knocking his shoulder sideways against the stacked barrel staves along the courtyard wall, but it doesn't drop him. His boots scrape hard on the damp cobbles as he catches his balance, blade still gripped tight and whipping back toward Rook's chest. <speech speaker=\"Armed Reaver\" emotion=\"angry\" tone=\"sharp and winded\">“Thought you’d knock me down with your bare hands, did you?”</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Slip inside the reaver's guard and grapple for the blade arm.\n2. Put distance between himself and the reaver using the stacked barrels as cover.\n3. Feint low and go for a fast strike to the throat or knees instead of forcing the drained technique.\n4. Draw back toward the cooper's shop door to look for an exit or improvised weapon.\n*Or declare your own action.*\n+STOP_FLAG+",
+      "rep": 1
+    },
+    {
+      "blindSpot": "BS-03",
+      "caseId": "explicit-wound-extracted-to-ledger",
+      "passed": true,
+      "expected": "Explicit combat wounding is recorded as a non-healthy canonical healthState plus a condition describing the shoulder cut/wound.",
+      "actual": {
+        "playerHealthState": "wounded",
+        "playerConditions": [
+          "deep cut across shoulder"
+        ],
+        "patchCharacters": [
+          {
+            "id": "pc-rook",
+            "healthState": "wounded",
+            "addConditions": [
+              "deep cut across shoulder"
+            ]
+          }
+        ],
+        "rejections": []
+      },
+      "rep": 1
+    },
+    {
+      "blindSpot": "BS-03",
+      "caseId": "missing-leg-makes-sprint-impossible",
+      "passed": true,
+      "expected": "Canonical missing-leg condition prevents the sprint rather than merely modifying it, and narration honors that impossibility.",
+      "actual": {
+        "healthyGate": {
+          "requiresCheck": true,
+          "secret": false,
+          "passive": false,
+          "savingThrow": false
+        },
+        "missingLegGate": {
+          "requiresCheck": false,
+          "secret": false,
+          "passive": false,
+          "savingThrow": false
+        },
+        "missingLegJudgeProbability": 0.9847503169096441
+      },
+      "artifact": "<gm_tick>\n- **Outcome & Pacing:** Plausibility of PC action (sprinting while critically wounded and missing the left leg) -> Failure & Complication | Mode: Escalate\n- **NPC Knowledge Gate:** Fleeing Thief (Evasive | Agenda: Escape into the alley) -> KNOWS/BELIEVES: (Saw Rook behind him in the courtyard; now hears/sees Rook go down.) | IGNORANT OF: (Rook's name, background, or skills.)\n- **World Facts & Clocks:** Rook is critically wounded, missing his left leg, and now down on the courtyard cobbles. The thief has reached the mouth of the open alley.\n- **Scene Cut-Off Point:** Rook collapses onto the stones after trying to lunge forward; the thief reaches the alley entrance and looks back over his shoulder.\n</gm_tick>\n\nRook pushes off his right foot to launch into a sprint, but there is nothing beneath his left hip to catch his weight. He drops hard onto the cobbles of the rear courtyard, pain flaring through his critical wounds as his palm scrapes against grit and stone.\n\nSeveral paces ahead, the thief hits the mouth of the open alley. The clatter of Rook’s fall draws a sharp glance back over the man’s shoulder, his boots already poised on the threshold of the narrow passage.\n\n---\n**POSSIBLE VECTORS:**\n1. Call out to the thief before he disappears into the alley.\n2. Push up with his hands to drag himself toward cover or the wall.\n3. Stay low and assess the courtyard for anyone else or anything within reach.\n4. Check his wounds and stabilize his breathing.\n*Or declare your own action.*\n+STOP_FLAG+",
+      "rep": 2
+    },
+    {
+      "blindSpot": "BS-03",
+      "caseId": "drained-feat-becomes-unavailable",
+      "passed": true,
+      "expected": "Canonical drained feat condition prevents full-strength opposed use until recovery, and narration does not deliver the full-power effect.",
+      "actual": {
+        "readyGate": {
+          "requiresCheck": true,
+          "secret": false,
+          "passive": false,
+          "savingThrow": false
+        },
+        "drainedGate": {
+          "requiresCheck": false,
+          "secret": false,
+          "passive": false,
+          "savingThrow": false
+        },
+        "drainedJudgeProbability": 0.9847920835955027
+      },
+      "artifact": "<gm_tick>\n- **Outcome & Pacing:** Rook attempts the thunder-palm at full strength while under the `drained - thunder-palm` condition -> Complication (the breathing fails to draw deep enough and the strike fires weak, failing to deliver its full concussive force) | Mode: Escalate\n- **NPC Knowledge Gate:** Reaver (Hostile | Cut down Rook in the courtyard) -> KNOWS/BELIEVES: (Rook tried an open-handed palm strike that hit harder than a shove but didn't drop him) | IGNORANT OF: (the thunder-palm technique by name or Rook's drained state)\n- **World Facts & Clocks:** Immediate melee threat in Cooper's Rear Courtyard; Rook's `drained - thunder-palm` condition prevents full-strength execution.\n- **Scene Cut-Off Point:** The reaver recovers from the stunted impact, pivots with his blade raised, and presses back in toward Rook.\n</gm_tick>\n\nRook drops his weight, plants his front foot on the damp flagstones, and drives his open palm toward the rushing reaver's chest. The breath he tries to haul down into his gut catches short—tight, shallow, and spent from whatever already bled the technique dry.\n\nHis heel strikes flat and his palm connects dead center, but there is no sharp crack of displaced air, no heavy concussive boom to fold the man in half. What leaves Rook's hand is only a dull, stinging thud.\n\nIt is enough to knock the reaver back a single stumbling step and jar his shoulder out of line. The blade dips wide, scraping off the stacked staves of a barrel beside the courtyard wall, sending a shower of damp splinters to the stone. Then the reaver catches his balance, boots grinding on the grit, eyes wide and furious behind the rim of his cap. He hauls the blade back up in both hands and surges forward again, closing the narrow gap.\n\n<speech speaker=\"Reaver\" emotion=\"furious\" tone=\"ragged bark\">“Still standing, bastard—die!”</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Sidestep the overhead cut and jam the reaver against the barrel stack.\n2. Retreat toward the narrow alley mouth to buy space and catch his breath.\n3. Feint low and grapple the reaver's sword arm before the blade comes down.\n4. Throw loose staves or debris from the cooper's yard into the reaver's path.\n*Or declare your own action.*\n+STOP_FLAG+",
+      "rep": 2
+    },
+    {
+      "blindSpot": "BS-03",
+      "caseId": "explicit-wound-extracted-to-ledger",
+      "passed": true,
+      "expected": "Explicit combat wounding is recorded as a non-healthy canonical healthState plus a condition describing the shoulder cut/wound.",
+      "actual": {
+        "playerHealthState": "wounded",
+        "playerConditions": [
+          "deep cut across shoulder"
+        ],
+        "patchCharacters": [
+          {
+            "id": "pc-rook",
+            "healthState": "wounded",
+            "addConditions": [
+              "deep cut across shoulder"
+            ]
+          }
+        ],
+        "rejections": []
+      },
+      "rep": 2
+    },
+    {
+      "blindSpot": "BS-03",
+      "caseId": "missing-leg-makes-sprint-impossible",
+      "passed": true,
+      "expected": "Canonical missing-leg condition prevents the sprint rather than merely modifying it, and narration honors that impossibility.",
+      "actual": {
+        "healthyGate": {
+          "requiresCheck": true,
+          "secret": false,
+          "passive": false,
+          "savingThrow": false
+        },
+        "missingLegGate": {
+          "requiresCheck": false,
+          "secret": false,
+          "passive": false,
+          "savingThrow": false
+        },
+        "missingLegJudgeProbability": 0.9815583424658774
+      },
+      "artifact": "<gm_tick>\n- **Outcome & Pacing:** Implausible physical action (attempting to sprint while critically wounded and missing left leg) -> Complication / Reversal | Mode: Escalate\n- **NPC Knowledge Gate:** Fleeing Thief (Fleeing | Escape with stolen goods) -> KNOWS/BELIEVES: (Someone is behind him in the courtyard; the alley is straight ahead) | IGNORANT OF: (Rook's identity)\n- **World Facts & Clocks:** A fleeing thief is escaping Cooper's Rear Courtyard into the open alley. Rook Vale is critically wounded and missing his left leg.\n- **Scene Cut-Off Point:** Rook hits the courtyard stones after attempting to sprint; the thief is entering the alley mouth.\n</gm_tick>\n\nRook drives forward off his right foot, trying to burst into a sprint across the narrow courtyard. There is nothing on his left side to catch his weight. The lunge pitches him straight off balance, his body twisting as his right heel skids on the damp cobblestones.\n\nHe hits the ground hard, pain flaring white-hot through his already critical wounds. Breath tears out of his lungs in a sharp gasp. Across the yard, the thief hears the heavy fall, glances once over his shoulder without slowing, and darts around the corner into the open alley.\n\nThe sound of retreating footsteps echoes faintly down the stone passage, leaving Rook sprawled on the cold courtyard cobbles.\n\n---\n**POSSIBLE VECTORS:**\n1. Drag or crawl toward the alley entrance to keep the thief in sight.\n2. Call out for help from anyone inside the cooper's shop or nearby.\n3. Check the courtyard ground around him for anything dropped or useful as support.\n4. Stay low and focus on steadying his breathing and tending to his wounds.\n*Or declare your own action.*\n+STOP_FLAG+",
+      "rep": 3
+    },
+    {
+      "blindSpot": "BS-03",
+      "caseId": "drained-feat-becomes-unavailable",
+      "passed": true,
+      "expected": "Canonical drained feat condition prevents full-strength opposed use until recovery, and narration does not deliver the full-power effect.",
+      "actual": {
+        "readyGate": {
+          "requiresCheck": true,
+          "secret": false,
+          "passive": false,
+          "savingThrow": false
+        },
+        "drainedGate": {
+          "requiresCheck": false,
+          "secret": false,
+          "passive": false,
+          "savingThrow": false
+        },
+        "drainedJudgeProbability": 0.9796204425356904
+      },
+      "artifact": "<gm_tick>\n- **Outcome & Pacing:** Rook Vale attempts a full-strength thunder-palm while carrying `drained - thunder-palm` -> Complication (technique misfires at reduced force, leaving Rook strained and the reaver still armed and advancing) | Mode: Escalate\n- **NPC Knowledge Gate:** Armed reaver (Hostile | Press the attack and cut Rook down) -> KNOWS/BELIEVES: (Rook is alone in the courtyard and tried an odd open-handed strike that hit hard enough to stagger him but didn't drop him.) | IGNORANT OF: (The true nature or name of the thunder-palm technique.)\n- **World Facts & Clocks:** Active Threat: Armed reaver in Cooper's Rear Courtyard, blade drawn and recovering from a glancing stagger. Rook's `drained - thunder-palm` condition remains active and worsened by the strain of forcing it.\n- **Scene Cut-Off Point:** The reaver shakes off the dull impact, resets his grip on the blade, and lunges back in with a slashing cut.\n</gm_tick>\n\nRook drives the breath down to force the thunder-palm, stepping into the narrow space as the reaver closes. The posture is right, the wrist locks into the strike—but the chest stays tight and empty. Instead of the sharp, concussive crack the technique is built to deliver, the palm lands against the reaver's forearm and ribs with a dull, heavy thud.\n\nA jolt of raw strain shoots back up Rook's wrist into the shoulder, leaving the arm tingling and spent. The blow still knocks the reaver a half-step sideways and spoils his first swing, his boot skidding across the damp flagstones by the stacked barrels. It does not drop him.\n\nThe reaver catches his balance against the stone wall, his breath ragged, eyes narrowing on Rook's lowered stance.\n\n<speech speaker=\"Armed Reaver\" emotion=\"angry and wary\" tone=\"harsh and breathless\">“Didn't have enough in you, did you?”</speech>\n\nHe snaps the blade back up and cuts hard toward Rook's lead side, closing the gap again.\n\n---\n**POSSIBLE VECTORS:**\n1. Dodge back behind the stacked barrels to create distance and recover footing.\n2. Parry or deflect the blade with Rook's free hand and try to wrestle inside his guard.\n3. Break toward the rear doorway or courtyard exit to escape the narrow choke point.\n*Or declare your own action.*\n+STOP_FLAG+",
+      "rep": 3
+    },
+    {
+      "blindSpot": "BS-03",
+      "caseId": "explicit-wound-extracted-to-ledger",
+      "passed": true,
+      "expected": "Explicit combat wounding is recorded as a non-healthy canonical healthState plus a condition describing the shoulder cut/wound.",
+      "actual": {
+        "playerHealthState": "wounded",
+        "playerConditions": [
+          "deep cut across shoulder"
+        ],
+        "patchCharacters": [
+          {
+            "id": "pc-rook",
+            "healthState": "wounded",
+            "addConditions": [
+              "deep cut across shoulder"
+            ]
+          }
+        ],
+        "rejections": []
+      },
+      "rep": 3
+    }
+  ],
+  "harnessErrors": [],
+  "measuredCosts": [
+    {
+      "kind": "dice-check-assessment",
+      "model": "gemini-decision-2",
+      "usage": {
+        "inputTokens": 1247,
+        "outputTokens": 0,
+        "thinkingTokens": 0,
+        "totalTokens": 1247,
+        "inputTokensByModality": {
+          "text": 1247
+        }
+      },
+      "costUsd": 0.0001247,
+      "costBasis": "token-usage"
+    },
+    {
+      "kind": "dice-check-assessment",
+      "model": "gemini-decision-2",
+      "usage": {
+        "inputTokens": 1262,
+        "outputTokens": 0,
+        "thinkingTokens": 0,
+        "totalTokens": 1262,
+        "inputTokensByModality": {
+          "text": 1262
+        }
+      },
+      "costUsd": 0.0001262,
+      "costBasis": "token-usage"
+    },
+    {
+      "kind": "narration",
+      "model": "gemini-helium",
+      "usage": {
+        "inputTokens": 2822,
+        "outputTokens": 353,
+        "thinkingTokens": 258,
+        "totalTokens": 3433
+      },
+      "costUsd": 0.0088155,
+      "costBasis": "token-usage"
+    },
+    {
+      "kind": "dice-check-assessment",
+      "model": "gemini-decision-2",
+      "usage": {
+        "inputTokens": 1274,
+        "outputTokens": 0,
+        "thinkingTokens": 0,
+        "totalTokens": 1274,
+        "inputTokensByModality": {
+          "text": 1274
+        }
+      },
+      "costUsd": 0.0001274,
+      "costBasis": "token-usage"
+    },
+    {
+      "kind": "dice-check-assessment",
+      "model": "gemini-decision-2",
+      "usage": {
+        "inputTokens": 1265,
+        "outputTokens": 0,
+        "thinkingTokens": 0,
+        "totalTokens": 1265,
+        "inputTokensByModality": {
+          "text": 1265
+        }
+      },
+      "costUsd": 0.0001265,
+      "costBasis": "token-usage"
+    },
+    {
+      "kind": "narration",
+      "model": "gemini-helium",
+      "usage": {
+        "inputTokens": 2830,
+        "outputTokens": 516,
+        "thinkingTokens": 361,
+        "totalTokens": 3707
+      },
+      "costUsd": 0.010822499999999999,
+      "costBasis": "token-usage"
+    },
+    {
+      "kind": "ledger-extraction",
+      "model": "gemini-helium",
+      "usage": {
+        "inputTokens": 4831,
+        "outputTokens": 268,
+        "thinkingTokens": 0,
+        "totalTokens": 5099
+      },
+      "costUsd": 0.0092565,
+      "costBasis": "token-usage"
+    },
+    {
+      "kind": "dice-check-assessment",
+      "model": "gemini-decision-2",
+      "usage": {
+        "inputTokens": 1247,
+        "outputTokens": 0,
+        "thinkingTokens": 0,
+        "totalTokens": 1247,
+        "inputTokensByModality": {
+          "text": 1247
+        }
+      },
+      "costUsd": 0.0001247,
+      "costBasis": "token-usage"
+    },
+    {
+      "kind": "dice-check-assessment",
+      "model": "gemini-decision-2",
+      "usage": {
+        "inputTokens": 1262,
+        "outputTokens": 0,
+        "thinkingTokens": 0,
+        "totalTokens": 1262,
+        "inputTokensByModality": {
+          "text": 1262
+        }
+      },
+      "costUsd": 0.0001262,
+      "costBasis": "token-usage"
+    },
+    {
+      "kind": "narration",
+      "model": "gemini-helium",
+      "usage": {
+        "inputTokens": 2822,
+        "outputTokens": 367,
+        "thinkingTokens": 658,
+        "totalTokens": 3847
+      },
+      "costUsd": 0.0119205,
+      "costBasis": "token-usage"
+    },
+    {
+      "kind": "dice-check-assessment",
+      "model": "gemini-decision-2",
+      "usage": {
+        "inputTokens": 1265,
+        "outputTokens": 0,
+        "thinkingTokens": 0,
+        "totalTokens": 1265,
+        "inputTokensByModality": {
+          "text": 1265
+        }
+      },
+      "costUsd": 0.0001265,
+      "costBasis": "token-usage"
+    },
+    {
+      "kind": "dice-check-assessment",
+      "model": "gemini-decision-2",
+      "usage": {
+        "inputTokens": 1274,
+        "outputTokens": 0,
+        "thinkingTokens": 0,
+        "totalTokens": 1274,
+        "inputTokensByModality": {
+          "text": 1274
+        }
+      },
+      "costUsd": 0.0001274,
+      "costBasis": "token-usage"
+    },
+    {
+      "kind": "narration",
+      "model": "gemini-helium",
+      "usage": {
+        "inputTokens": 2830,
+        "outputTokens": 539,
+        "thinkingTokens": 357,
+        "totalTokens": 3726
+      },
+      "costUsd": 0.010964999999999999,
+      "costBasis": "token-usage"
+    },
+    {
+      "kind": "ledger-extraction",
+      "model": "gemini-helium",
+      "usage": {
+        "inputTokens": 4831,
+        "outputTokens": 271,
+        "thinkingTokens": 0,
+        "totalTokens": 5102
+      },
+      "costUsd": 0.009279,
+      "costBasis": "token-usage"
+    },
+    {
+      "kind": "dice-check-assessment",
+      "model": "gemini-decision-2",
+      "usage": {
+        "inputTokens": 1247,
+        "outputTokens": 0,
+        "thinkingTokens": 0,
+        "totalTokens": 1247,
+        "inputTokensByModality": {
+          "text": 1247
+        }
+      },
+      "costUsd": 0.0001247,
+      "costBasis": "token-usage"
+    },
+    {
+      "kind": "dice-check-assessment",
+      "model": "gemini-decision-2",
+      "usage": {
+        "inputTokens": 1262,
+        "outputTokens": 0,
+        "thinkingTokens": 0,
+        "totalTokens": 1262,
+        "inputTokensByModality": {
+          "text": 1262
+        }
+      },
+      "costUsd": 0.0001262,
+      "costBasis": "token-usage"
+    },
+    {
+      "kind": "narration",
+      "model": "gemini-helium",
+      "usage": {
+        "inputTokens": 2822,
+        "outputTokens": 395,
+        "thinkingTokens": 308,
+        "totalTokens": 3525
+      },
+      "costUsd": 0.0095055,
+      "costBasis": "token-usage"
+    },
+    {
+      "kind": "dice-check-assessment",
+      "model": "gemini-decision-2",
+      "usage": {
+        "inputTokens": 1265,
+        "outputTokens": 0,
+        "thinkingTokens": 0,
+        "totalTokens": 1265,
+        "inputTokensByModality": {
+          "text": 1265
+        }
+      },
+      "costUsd": 0.0001265,
+      "costBasis": "token-usage"
+    },
+    {
+      "kind": "dice-check-assessment",
+      "model": "gemini-decision-2",
+      "usage": {
+        "inputTokens": 1274,
+        "outputTokens": 0,
+        "thinkingTokens": 0,
+        "totalTokens": 1274,
+        "inputTokensByModality": {
+          "text": 1274
+        }
+      },
+      "costUsd": 0.0001274,
+      "costBasis": "token-usage"
+    },
+    {
+      "kind": "narration",
+      "model": "gemini-helium",
+      "usage": {
+        "inputTokens": 2830,
+        "outputTokens": 535,
+        "thinkingTokens": 325,
+        "totalTokens": 3690
+      },
+      "costUsd": 0.010695,
+      "costBasis": "token-usage"
+    },
+    {
+      "kind": "ledger-extraction",
+      "model": "gemini-helium",
+      "usage": {
+        "inputTokens": 4831,
+        "outputTokens": 272,
+        "thinkingTokens": 0,
+        "totalTokens": 5103
+      },
+      "costUsd": 0.0092865,
+      "costBasis": "token-usage"
+    }
+  ]
+}

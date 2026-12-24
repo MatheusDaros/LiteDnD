@@ -1,10 +1,8 @@
-# Direct blind-spot probe results
+# Consolidated direct P0 verdicts
 
-Label: p0-direct-v1
-Repetitions per live case: 3
-Measured model cost: $0.1438 (production calls $0.1434, judges $0.0004)
+Authoritative case verdicts after the BS-03 probe calibration.
 
-| Blind spot | Case | Passes | Majority verdict |
+| Blind spot | Case | Passes | Verdict |
 | --- | --- | ---: | --- |
 | BS-04 | teacher-administered-test-requires-check | 3/3 | pass |
 | BS-06 | opposed-feat-use-possible-only-with-feat | 3/3 | pass |

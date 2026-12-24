@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "eval:models": "tsx scripts/model-eval/run.ts",
     "eval:dice": "tsx scripts/dice-eval/run.ts",
+    "eval:growth": "tsx scripts/growth-eval/run.ts",
     "eval:genre": "tsx scripts/genre-eval/run.ts",
     "eval:situation": "tsx scripts/situation-eval/run.ts",
     "eval:social": "tsx scripts/social-eval/run.ts",

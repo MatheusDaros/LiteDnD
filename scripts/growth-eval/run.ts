@@ -307,7 +307,8 @@ function parseArgs(): { reps: number; scenarioIds: string[]; difficulty: GameDif
   const selected = read("--scenarios")?.split(",").map((id) => id.trim()).filter(Boolean);
   const rawDifficulty = read("--difficulty") ?? "normal";
   if (!GAME_DIFFICULTIES.includes(rawDifficulty as GameDifficulty) || rawDifficulty === "sandbox") throw new Error("--difficulty must be easy, normal, or hard");
-  const label = (read("--label") ?? "").replace(/[^a-z0-9-]+/gi, "-").toLowerCase();
+  const label = read("--label") ?? "";
+  if (!/^[a-z0-9-]*$/.test(label)) throw new Error("--label may contain only lowercase letters, numbers, and hyphens");
   return { reps, scenarioIds: selected?.length ? selected : scenarios.map((scenario) => scenario.id), difficulty: rawDifficulty as GameDifficulty, label };
 }
 

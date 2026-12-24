@@ -59,6 +59,11 @@ await api.waitApi();
 log('creating campaign…');
 const opening = await api.createCampaign({ world: MARATHON.world, character: MARATHON.character, difficulty: MARATHON.difficulty, log });
 log('campaign live:', opening.id.slice(0, 8), 'initial abilities:', JSON.stringify(opening.mechanics?.abilityScores));
+  try {
+    const browserKey = await api.evaluate(`localStorage.getItem('litednd:apiKey') ?? ''`);
+    initPlayerAgent(typeof browserKey === 'string' ? browserKey : '');
+  } catch { /* fall through to the warning */ }
+  if (!playerAgentActive()) log('WARNING: player agent has no Gemini key — scripted actions go in verbatim, expect fiction divergence');
 writeFileSync(join(outDir, 'campaign.json'), JSON.stringify({ world: MARATHON.world, character: MARATHON.character, difficulty: MARATHON.difficulty, opening }, null, 2));
 record({ type: 'campaign-created', mechanics: opening.mechanics });
 

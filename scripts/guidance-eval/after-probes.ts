@@ -293,13 +293,17 @@ type ScenarioDefinition = {
 
 async function executeBranch(definition: BranchDefinition, runIndex: number) {
   const initialSession = definition.makeSession(runIndex);
-  const initialMessageCount = initialSession.activeMessages.length;
   const access = createSessionAccess(initialSession);
   const context = { ...access, apiKey: geminiApiKey, models, setupCostMeasurements: [] };
   const records: HeadlessTurnRecord[] = [];
+  const transcriptMessages: ChatMessage[] = [];
   try {
     for (const input of definition.inputs) {
-      records.push(await playHeadlessTurn(context, input));
+      const record = await playHeadlessTurn(context, input);
+      records.push(record);
+      transcriptMessages.push(...access.read().activeMessages.filter((entry) => (
+        entry.turnNumber === record.turnCount && (entry.role === "player" || entry.role === "gm") && !entry.dialogue
+      )));
       await settleHeadlessCampaign(500);
     }
   } catch (error) {
@@ -312,8 +316,7 @@ async function executeBranch(definition: BranchDefinition, runIndex: number) {
     return { partial };
   }
   const finalSession = access.read();
-  const turnMessages = finalSession.activeMessages.slice(initialMessageCount);
-  const transcript = transcriptForJudge(turnMessages);
+  const transcript = transcriptForJudge(transcriptMessages);
   return {
     artifact: {
       branchId: definition.id,
@@ -325,6 +328,7 @@ async function executeBranch(definition: BranchDefinition, runIndex: number) {
         input: record.input,
         bakedInput: record.bakedInput,
         turnCount: record.turnCount,
+        compressedBeforeTurn: record.compressedBeforeTurn,
         warnings: record.warnings,
         dice: record.dice ? {
           outcome: record.dice.roll.outcome,
@@ -337,6 +341,7 @@ async function executeBranch(definition: BranchDefinition, runIndex: number) {
       transcript,
       finalLedger: compactLedger(finalSession),
       finalCharacters: compactCharacters(finalSession),
+      finalChapters: finalSession.chapters,
     },
     productionCostUsd: headlessCostUsd(context),
   };

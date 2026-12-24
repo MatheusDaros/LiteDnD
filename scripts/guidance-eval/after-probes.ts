@@ -357,6 +357,20 @@ function artifactMatchesScenario(artifact: Record<string, unknown>, scenario: Sc
   });
 }
 
+function readCompletedRunResult(scenario: ScenarioDefinition, outputDir: string, runIndex: number): ScenarioRunResult | null {
+  const artifactPath = join(outputDir, "after-artifact.json");
+  const judgePath = join(outputDir, "judge.json");
+  const costPath = join(outputDir, "cost.json");
+  if (!existsSync(artifactPath) || !existsSync(judgePath) || !existsSync(costPath)) return null;
+  const artifact = JSON.parse(readFileSync(artifactPath, "utf8")) as Record<string, unknown> & { productionCostUsd?: number };
+  if (!artifactMatchesScenario(artifact, scenario)) {
+    throw new Error(`${scenario.id}/run-${runIndex} artifact inputs do not match the current harness; use a fresh --out directory`);
+  }
+  const verdict = JSON.parse(readFileSync(judgePath, "utf8")) as JudgeVerdict & { quoteValidation?: { attempts?: number }; discardedUnverifiedQuotes?: string[] };
+  const cost = JSON.parse(readFileSync(costPath, "utf8")) as { productionCostUsd: number; judgeCostUsd: number; totalCostUsd: number };
+  return { verdict, productionCostUsd: cost.productionCostUsd, judgeCostUsd: cost.judgeCostUsd, costUsd: cost.totalCostUsd, attempts: verdict.quoteValidation?.attempts ?? 1, discardedUnverifiedCount: verdict.discardedUnverifiedQuotes?.length ?? 0 };
+}
+
 async function runScenario(scenario: ScenarioDefinition, runIndex: number): Promise<ScenarioRunResult> {
   const probeDir = join(outRoot, scenario.id);
   const outputDir = join(probeDir, `run-${runIndex}`);
@@ -371,12 +385,8 @@ async function runScenario(scenario: ScenarioDefinition, runIndex: number): Prom
       throw new Error(`${scenario.id}/run-${runIndex} artifact inputs do not match the current harness; use a fresh --out directory`);
     }
   }
-  if (existsSync(artifactPath) && existsSync(judgePath) && existsSync(costPath) && !forceRejudge) {
-    const artifact = JSON.parse(readFileSync(artifactPath, "utf8")) as { productionCostUsd: number };
-    const verdict = JSON.parse(readFileSync(judgePath, "utf8")) as JudgeVerdict & { quoteValidation?: { attempts?: number }; discardedUnverifiedQuotes?: string[] };
-    const cost = JSON.parse(readFileSync(costPath, "utf8")) as { productionCostUsd: number; judgeCostUsd: number; totalCostUsd: number };
-    return { verdict, productionCostUsd: cost.productionCostUsd, judgeCostUsd: cost.judgeCostUsd, costUsd: cost.totalCostUsd, attempts: verdict.quoteValidation?.attempts ?? 1, discardedUnverifiedCount: verdict.discardedUnverifiedQuotes?.length ?? 0 };
-  }
+  const completed = readCompletedRunResult(scenario, outputDir, runIndex);
+  if (completed && !forceRejudge) return completed;
 
   let artifact: Record<string, unknown>;
   let productionCostUsd: number;
@@ -654,28 +664,35 @@ async function main() {
       runs.push(result);
       console.log(`  run ${runIndex}: overall=${result.verdict.overallScore} cost=$${result.costUsd.toFixed(4)} — ${result.verdict.assessment}`);
     }
-    const scores = runs.map((run) => run.verdict.overallScore);
+    const resultsByRun = new Map(runs.map((run, index) => [index + 1, run]));
+    for (let runIndex = 1; runIndex <= 5; runIndex += 1) {
+      if (resultsByRun.has(runIndex)) continue;
+      const retained = readCompletedRunResult(scenario, join(outRoot, scenario.id, `run-${runIndex}`), runIndex);
+      if (retained) resultsByRun.set(runIndex, retained);
+    }
+    const aggregateRuns = [...resultsByRun.entries()].sort(([left], [right]) => left - right).map(([, run]) => run);
+    const scores = aggregateRuns.map((run) => run.verdict.overallScore);
     const elementScores = Object.fromEntries(scenario.criteria.map((criterion) => [
       criterion.key,
-      runs.map((run) => run.verdict.elements.find((element) => element.key === criterion.key)?.score ?? -1),
+      aggregateRuns.map((run) => run.verdict.elements.find((element) => element.key === criterion.key)?.score ?? -1),
     ]));
     const elementExercised = Object.fromEntries(scenario.criteria.map((criterion) => [
       criterion.key,
-      runs.map((run) => run.verdict.elements.find((element) => element.key === criterion.key)?.exercised !== false),
+      aggregateRuns.map((run) => run.verdict.elements.find((element) => element.key === criterion.key)?.exercised !== false),
     ]));
     const aggregate = {
       probeId: scenario.id,
       blindSpot: scenario.blindSpot,
-      runs: runs.length,
+      runs: aggregateRuns.length,
       scores,
       medianScore: median(scores),
       elementScores,
       elementExercised,
-      productionCostUsd: runs.reduce((sum, run) => sum + run.productionCostUsd, 0),
-      judgeCostUsd: runs.reduce((sum, run) => sum + run.judgeCostUsd, 0),
-      totalCostUsd: runs.reduce((sum, run) => sum + run.costUsd, 0),
-      quoteValidationAttempts: runs.map((run) => run.attempts),
-      discardedUnverifiedCount: runs.reduce((sum, run) => sum + run.discardedUnverifiedCount, 0),
+      productionCostUsd: aggregateRuns.reduce((sum, run) => sum + run.productionCostUsd, 0),
+      judgeCostUsd: aggregateRuns.reduce((sum, run) => sum + run.judgeCostUsd, 0),
+      totalCostUsd: aggregateRuns.reduce((sum, run) => sum + run.costUsd, 0),
+      quoteValidationAttempts: aggregateRuns.map((run) => run.attempts),
+      discardedUnverifiedCount: aggregateRuns.reduce((sum, run) => sum + run.discardedUnverifiedCount, 0),
     };
     writeFileSync(join(outRoot, scenario.id, "aggregate.json"), JSON.stringify(aggregate, null, 2));
     summaries.push(aggregate);

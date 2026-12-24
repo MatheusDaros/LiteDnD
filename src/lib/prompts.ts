@@ -1,4 +1,5 @@
 import { stripDialogueMarkup } from "./dialogue";
+import { parseGmResponse } from "./parser";
 import {
   characterSetupSlice,
   identityPayload,
@@ -116,6 +117,15 @@ function transcriptMessageText(text: string): string {
   return `${text.slice(0, head)}
 [...middle of this message truncated for context budget...]
 ${text.slice(-tail)}`;
+}
+
+export function chapterDecisionContext(session: GameSession, headChars = 3000, tailChars = 12000): string {
+  const serialized = session.activeMessages.map(({ role, turnNumber, prose, rawText }) => {
+    const text = stripDialogueMarkup(prose || parseGmResponse(rawText).prose).replace(/\s+/g, " ").trim();
+    return text ? `turn ${turnNumber} ${role}: ${text}` : "";
+  }).filter(Boolean).join("\n");
+  if (serialized.length <= headChars + tailChars) return serialized;
+  return `${serialized.slice(0, headChars)}\n[...middle of active chapter omitted for decision context budget...]\n${serialized.slice(-tailChars)}`;
 }
 
 function chapterTranscript(session: GameSession, budgeted = true): string {

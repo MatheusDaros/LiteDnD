@@ -414,6 +414,17 @@ describe("evaluateTurnDecisions", () => {
     }));
   });
 
+  it("passes active chapter context and turn count into the boundary judgment", async () => {
+    sdk.decide.mockResolvedValue({ answers: {
+      is_ooc_compress: { type: "noul", noul: 0.1 },
+      scene_changed: { type: "noul", noul: 0.2 },
+      chapter_boundary: { type: "noul", noul: 0.8 },
+    } });
+    await evaluateTurnDecisions({ ...params, chapterContext: "turn 1 player: deliver the token", chapterTurnCount: 7 });
+    const input = JSON.parse(sdk.decide.mock.calls[0][0].input);
+    expect(input).toMatchObject({ chapterContext: "turn 1 player: deliver the token", chapterTurnCount: 7 });
+  });
+
   it("keeps an opening scene on failure and does not infer a boundary from missing answers", async () => {
     sdk.decide.mockRejectedValueOnce(new Error("Unavailable")).mockResolvedValueOnce({});
     await expect(evaluateTurnDecisions({ ...params, isFirstTurn: true })).resolves.toEqual({

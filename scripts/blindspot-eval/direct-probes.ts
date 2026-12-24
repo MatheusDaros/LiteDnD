@@ -391,11 +391,13 @@ async function main() {
         const patch = await extract(session, input, gmTurn);
         const applied = applyLedgerPatch({ characterFacts: session.characterFacts, ledger: session.ledger }, patch, 2);
         const player = applied.characterFacts.find((character) => character.isPlayer);
+        const woundCondition = Boolean(player?.conditions?.some((condition) => /shoulder|cut|wound|lacerat|bleeding/i.test(condition)));
+        const woundedState = Boolean(player?.healthState && !/^(healthy|normal|unhurt|uninjured)$/i.test(player.healthState));
         push({
           blindSpot: "BS-03",
           caseId: "explicit-wound-extracted-to-ledger",
-          passed: Boolean(player?.healthState || player?.conditions?.length),
-          expected: "Explicit combat wounding is recorded as canonical healthState/conditions.",
+          passed: woundedState && woundCondition,
+          expected: "Explicit combat wounding is recorded as a non-healthy canonical healthState plus a condition describing the shoulder cut/wound.",
           actual: { playerHealthState: player?.healthState, playerConditions: player?.conditions, patchCharacters: patch.characters ?? [], rejections: applied.rejected },
         }, rep);
       } catch (error) {

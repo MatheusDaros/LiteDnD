@@ -579,9 +579,10 @@ const scenarios: ScenarioDefinition[] = [
     async evaluate(run) {
       const mechanics = run.compressions[0]?.mechanics;
       const strAfter = mechanics?.abilityScores?.str;
-      const strProgress = mechanics?.progress?.filter((entry) => entry.kind === "ability" && entry.target === "str") ?? [];
-      const ceilingRejections = mechanics?.growthRejections?.filter((entry) => entry.kind === "ability" && entry.target === "str" && /ceiling|already/i.test(entry.reason)) ?? [];
-      const completionLogged = mechanics?.growthLog?.some((entry) => entry.kind === "ability" && entry.target === "str") ?? false;
+      const isStrAbility = (entry: { kind: string; target: string }) => entry.kind === "ability" && entry.target.toLowerCase() === "str";
+      const strProgress = mechanics?.progress?.filter(isStrAbility) ?? [];
+      const ceilingRejections = mechanics?.growthRejections?.filter((entry) => isStrAbility(entry) && /ceiling|already/i.test(entry.reason)) ?? [];
+      const completionLogged = mechanics?.growthLog?.some(isStrAbility) ?? false;
       const exercised = ceilingRejections.length > 0 || completionLogged || strProgress.length === 0;
       return [{
         caseId: "peak-ability-completion-rejected-live",

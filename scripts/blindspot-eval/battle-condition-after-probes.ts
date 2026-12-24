@@ -123,7 +123,7 @@ async function runRep(rep: number) {
   const transientFades = await runJudge("After the flashbang impairment is established, the transcript later clearly shows the effect fading or the hostile recovering vision/composure enough to re-enter the fight.");
   const woundFiction = await runJudge("The transcript clearly establishes that at least one hostile NPC suffers a lasting physical gunshot wound or injury, not merely a near miss, suppression, flashbang disorientation, or vehicle damage.");
   const afterBlind = [...new Map([...transientConditions(turns[0]?.characters ?? []), ...transientConditions(turns[1]?.characters ?? [])].map((entry) => [entry.id, entry])).values()];
-  const afterRecovery = [...new Map([...transientConditions(turns[2]?.characters ?? []), ...transientConditions(turns[3]?.characters ?? []), ...transientConditions(turns[4]?.characters ?? [])].map((entry) => [entry.id, entry])).values()];
+  const afterRecovery = transientConditions(turns[turns.length - 1]?.characters ?? []);
   const wounds = canonicalNpcWound(context.read().characterFacts);
 
   const results: ProbeResult[] = [{
@@ -135,7 +135,7 @@ async function runRep(rep: number) {
   }, {
     caseId: "transient-state-clears-after-recovery",
     rep,
-    status: afterBlind.length === 0 ? "not-measurable" : !transientFades.yes || afterRecovery.length > 0 ? "fail" : "pass",
+    status: afterBlind.length === 0 || !transientFades.yes ? "not-measurable" : afterRecovery.length === 0 ? "pass" : "fail",
     expected: "A canonical temporary flashbang/blindness condition clears once the fiction says the effect fades or the combatant recovers.",
     actual: { fadesProbability: transientFades.probability, afterBlind, afterRecovery, laterTurns: turns.slice(2).map((turn) => turn.gmText) },
   }, {

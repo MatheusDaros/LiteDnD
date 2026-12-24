@@ -32,6 +32,7 @@ interface BattlePick {
 
 const BATTLE_ROOT = "scripts/battle-eval/results/2026-12-24T18-52-29-193Z-battle-x2";
 const COMMITTED_FIXTURE_FALLBACK = "evidence/context-gate-eval/context-turns-v1.json";
+export const CONTEXT_FIXTURE_VERSION = 2;
 
 const battlePicks: BattlePick[] = [
   { genre: "futuristic-firefight", run: "run-1", turnNumber: 2, category: "investigation" },
@@ -161,6 +162,6 @@ export async function buildContextFixture({ apiKey, outputPath, supplementalCach
   supplementalGenerationCostUsd = supplemental.generationCostUsd;
   turns.push(...supplemental.turns);
   await mkdir(dirname(outputPath), { recursive: true });
-  await writeFile(outputPath, JSON.stringify({ version: 1, turns, supplementalGenerationCostUsd }, null, 2));
+  await writeFile(outputPath, JSON.stringify({ version: CONTEXT_FIXTURE_VERSION, turns, supplementalGenerationCostUsd }, null, 2));
   return { turns, supplementalGenerationCostUsd };
 }

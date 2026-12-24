@@ -6,7 +6,7 @@ import { buildDicePlanningContext, buildNarrationContext, diceBindingBlock, WORL
 import { retrievePreciseJournal } from "../../src/lib/ledgerRetrieval";
 import type { DiceCheckTranscript, GameSession, JournalEntry } from "../../src/lib/types";
 import type { DiceOutcomeTier } from "../../src/lib/dice";
-import { buildContextFixture, type ContextFixtureTurn } from "./fixture";
+import { buildContextFixture, CONTEXT_FIXTURE_VERSION, type ContextFixtureTurn } from "./fixture";
 
 const apiKey = process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY;
 const fixturePath = process.argv.includes("--fixture") ? process.argv[process.argv.indexOf("--fixture") + 1] : "evidence/context-gate-eval/context-turns-v1.json";
@@ -285,7 +285,8 @@ async function main() {
   let fixtureTurns: ContextFixtureTurn[];
   let supplementalGenerationCostUsd = 0;
   if (existsSync(fixturePath)) {
-    const fixture = JSON.parse(await readFile(fixturePath, "utf8")) as { turns: ContextFixtureTurn[]; supplementalGenerationCostUsd?: number };
+    const fixture = JSON.parse(await readFile(fixturePath, "utf8")) as { version?: number; turns: ContextFixtureTurn[]; supplementalGenerationCostUsd?: number };
+    if (fixture.version !== CONTEXT_FIXTURE_VERSION) throw new Error(`Context fixture ${fixturePath} has version ${fixture.version ?? "unversioned"}; expected ${CONTEXT_FIXTURE_VERSION}. Regenerate it with --force so committed dice outcomes are present.`);
     fixtureTurns = fixture.turns;
     supplementalGenerationCostUsd = fixture.supplementalGenerationCostUsd ?? 0;
   } else {

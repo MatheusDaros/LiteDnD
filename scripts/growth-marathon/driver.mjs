@@ -2,7 +2,8 @@
 // through the real app in a real browser: real pipeline, storage, dice, growth.
 // Usage as a library: import { connect, playCampaign } from "./driver.mjs"
 
-export async function connect(cdpPort = 29229) {
+export async function connect(cdpPort = 29229, appUrl = process.env.LITEDND_APP_URL ?? 'http://localhost:3100/play') {
+  const configuredAppUrl = appUrl;
   const list = await (await fetch(`http://localhost:${cdpPort}/json`)).json();
   const page = list.find((t) => t.type === 'page' && t.url.includes('localhost'));
   if (!page) throw new Error('no localhost page target in the browser');
@@ -118,10 +119,11 @@ export async function connect(cdpPort = 29229) {
         if (!reloaded && Date.now() - lastProgress > 270000 && st.busy && !st.diceStatus) {
           reloaded = true;
           log('pipeline stalled — reloading page to clear in-memory hang');
-          await this.navigate('http://localhost:3100/play');
+          await this.navigate(configuredAppUrl);
           await this.sleep(6000);
           await this.waitApi();
           const after = await this.snapshot();
+          if (after && after.id !== before.id) throw new Error(`stall recovery landed on a different campaign (${after?.id} vs ${before.id})`);
           if (after && after.turnCount > before.turnCount && !after.busy && !after.diceStatus) {
             // the reload abandoned whatever pipeline stage was in flight — narration may be
             // saved while ledger extraction never applied. flag it so measurement can discount.

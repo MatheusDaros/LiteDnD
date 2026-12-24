@@ -6,6 +6,7 @@
 // usage: GEMINI_API_KEY=... npx tsx scripts/compression-eval/memory-probe.ts --source evidence/compression-eval/<artifact-dir> [--out evidence/compression-memory-eval/<artifact-dir>]
 
 import { GoogleGenAI } from "@google/genai";
+import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createSessionAccess, headlessCostUsd, playHeadlessTurn, settleHeadlessCampaign } from "../headless-engine/driver";
@@ -211,6 +212,16 @@ type MeasurementResult = {
   discardedUnverifiedCount: number;
 };
 
+function compressionStateHash(runDir: string): string {
+  return createHash("sha256").update(readFileSync(join(runDir, "post-compression-state.json"))).digest("hex");
+}
+
+function assertMatchingSource(artifact: { sourceStateHash?: unknown }, expectedHash: string, artifactPath: string) {
+  if (artifact.sourceStateHash !== expectedHash) {
+    throw new Error(`${artifactPath} was generated from a different compression state; refusing to reuse it for this source`);
+  }
+}
+
 function storedProductionCost(outputDir: string): number {
   for (const file of ["cost.json", "harness-error.json"]) {
     const path = join(outputDir, file);
@@ -221,8 +232,10 @@ function storedProductionCost(outputDir: string): number {
   throw new Error(`no preserved production cost found in ${outputDir}`);
 }
 
-function completedArtifactResult(outputDir: string): MeasurementResult {
-  const artifact = JSON.parse(readFileSync(join(outputDir, "recall-artifact.json"), "utf8")) as { canonicalAudience?: { marenHeard?: unknown } };
+function completedArtifactResult(outputDir: string, expectedHash: string): MeasurementResult {
+  const artifactPath = join(outputDir, "recall-artifact.json");
+  const artifact = JSON.parse(readFileSync(artifactPath, "utf8")) as { canonicalAudience?: { marenHeard?: unknown }; sourceStateHash?: unknown };
+  assertMatchingSource(artifact, expectedHash, artifactPath);
   const judge = JSON.parse(readFileSync(join(outputDir, "judge.json"), "utf8")) as JudgeVerdict & { discardedUnverifiedQuotes?: unknown[]; quoteValidation?: { attempts?: number } };
   const cost = JSON.parse(readFileSync(join(outputDir, "cost.json"), "utf8")) as { productionCostUsd: number; judgeCostUsd: number; totalCostUsd?: number };
   return {
@@ -236,9 +249,10 @@ function completedArtifactResult(outputDir: string): MeasurementResult {
   };
 }
 
-async function judgePreservedArtifact(outputDir: string): Promise<MeasurementResult> {
+async function judgePreservedArtifact(outputDir: string, expectedHash: string): Promise<MeasurementResult> {
   const artifactPath = join(outputDir, "recall-artifact.json");
-  const artifact = JSON.parse(readFileSync(artifactPath, "utf8")) as Record<string, unknown> & { narration?: unknown; canonicalAudience?: { marenHeard?: unknown } };
+  const artifact = JSON.parse(readFileSync(artifactPath, "utf8")) as Record<string, unknown> & { narration?: unknown; canonicalAudience?: { marenHeard?: unknown }; sourceStateHash?: unknown };
+  assertMatchingSource(artifact, expectedHash, artifactPath);
   if (typeof artifact.narration !== "string") throw new Error(`no narration in ${artifactPath}`);
   artifact.narration = stripDialogueMarkup(artifact.narration);
   writeFileSync(artifactPath, JSON.stringify(artifact, null, 2));
@@ -296,6 +310,7 @@ async function runArtifact(runDir: string, runIndex: number) {
     informedIds: entry.informedIds,
   }));
   const artifact = {
+    sourceStateHash: compressionStateHash(runDir),
     measurementBoundary: "narration is the player-visible prose produced by the exact production non-dialogue headless turn pipeline, including input baking, memory recall, any dice decision, narration, extraction, and validation",
     input,
     bakedInput: turnRecord.bakedInput,
@@ -336,9 +351,9 @@ async function main() {
     const hasArtifact = existsSync(join(preservedDir, "recall-artifact.json"));
     const hasJudge = existsSync(join(preservedDir, "judge.json")) && existsSync(join(preservedDir, "cost.json"));
     const result = hasArtifact && hasJudge && !forceRejudge
-      ? completedArtifactResult(preservedDir)
+      ? completedArtifactResult(preservedDir, compressionStateHash(runDirs[index]))
       : hasArtifact
-        ? await judgePreservedArtifact(preservedDir)
+        ? await judgePreservedArtifact(preservedDir, compressionStateHash(runDirs[index]))
         : await runArtifact(runDirs[index], index + 1);
     runs.push(result);
     console.log(`run ${index + 1}: score=${result.verdict.overallScore} classification=${result.verdict.dominantClassification} marenHeard=${result.marenHeard} cost=$${result.costUsd.toFixed(4)}`);

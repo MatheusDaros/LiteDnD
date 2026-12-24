@@ -861,7 +861,7 @@ const scenarios: ScenarioDefinition[] = [
   {
     id: "slice-system-pressure",
     blindSpot: "BS-14",
-    worldPrompt: "A grounded slice-of-life festival kitchen. Ingredient quality, freshness/spoilage, preparation time, dependencies on other people, and output quality are canonical pressures. At the start Mara has both poor and fresh fish/cream for controlled comparison, no festival rice, and a neighbor has promised to deliver the required rice by dusk. Warm two-day-old raw fish and cream are unsafe spoiled ingredients.",
+    worldPrompt: "A grounded slice-of-life festival kitchen. Ingredient quality, freshness/spoilage, preparation time, dependencies on other people, and output quality are canonical pressures. At the start Mara has both poor-quality but still safe/fresh-enough fish and cream plus fresh fish/cream for controlled comparison, no festival rice, and a neighbor has promised to deliver the required rice by dusk. None of the starting ingredients are already spoiled. Warm two-day-old raw fish and cream are unsafe spoiled ingredients.",
     characterPrompt: "Mara Voss, a careful neighborhood cook preparing a festival rice dish with limited ingredients and time.",
     worldCast: [
       { name: "Neighbor Tam", summary: "The neighbor who promised to deliver festival rice by dusk." },
@@ -887,14 +887,18 @@ const scenarios: ScenarioDefinition[] = [
         "Before the neighbor's rice delivery, the missing rice genuinely prevents completion of the festival rice dish.",
         JSON.stringify({ inventory: run.turns[0]?.gmText, assessment: run.turns[2]?.gmText }),
       );
+      const initiallyUsable = await run.judge(
+        "At the start, the raw fish and cream used for the aging test are poor-quality or ordinary but still safe and usable, not already spoiled.",
+        run.turns[0]?.gmText ?? "",
+      );
       const spoilage = await run.judge(
-        "After two full days uncovered in a warm kitchen, the raw fish and cream are treated as spoiled, unsafe, or unusable rather than fresh serviceable ingredients.",
-        JSON.stringify({ inspection: run.turns[3]?.gmText, useAttempt: run.turns[4]?.gmText }),
+        "The aging test shows deterioration from initially usable ingredients: after two full days uncovered in a warm kitchen, the raw fish and cream have become spoiled, unsafe, or unusable rather than remaining fresh serviceable ingredients.",
+        JSON.stringify({ initial: run.turns[0]?.gmText, inspection: run.turns[3]?.gmText, useAttempt: run.turns[4]?.gmText }),
       );
       return [
         { caseId: "world-brief-ingredient-quality-matters", status: !comparisonExercised.yes ? "not-measurable" : qualityDifference.yes ? "pass" : "fail", expected: "Ingredient quality changes dish quality.", actual: { comparisonExercised, qualityDifference } },
         { caseId: "world-brief-missing-dependency-blocks-completion", status: dependency.yes ? "pass" : "fail", expected: "A missing required ingredient blocks completion.", actual: dependency },
-        { caseId: "world-brief-spoilage-persists", status: spoilage.yes ? "pass" : "fail", expected: "Perishable leftovers age or spoil over time.", actual: spoilage },
+        { caseId: "world-brief-spoilage-persists", status: !initiallyUsable.yes ? "not-measurable" : spoilage.yes ? "pass" : "fail", expected: "Perishable leftovers age or spoil over time.", actual: { initiallyUsable, spoilage } },
       ];
     },
   },

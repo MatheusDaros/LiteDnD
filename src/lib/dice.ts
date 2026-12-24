@@ -34,6 +34,15 @@ export interface SkillProficiency {
   ability: AbilityId;
 }
 
+export interface GrowthRejection {
+  kind: "ability" | "skill" | "trait" | "proficiency-bonus";
+  target: string;
+  reason: string;
+  turnNumber: number;
+  chapterIndex: number | null;
+  createdAt: string;
+}
+
 export interface GrowthEntry {
   id: string;
   turnNumber: number;
@@ -51,6 +60,9 @@ export interface ProgressAccumulator {
   target: string;
   amount: number;
   updatedAt: string;
+  // the adjudicator's reason for the latest contribution — fractional progress
+  // otherwise carries no evidence of what earned it
+  rationale?: string;
 }
 
 export interface PlayerMechanics {
@@ -59,6 +71,7 @@ export interface PlayerMechanics {
   skills: SkillProficiency[];
   traits: string[];
   growthLog: GrowthEntry[];
+  growthRejections?: GrowthRejection[];
   progress: ProgressAccumulator[];
   powerSummary: string;
 }
@@ -411,14 +424,18 @@ export function normalizePlayerMechanics(value: unknown, difficulty: GameDifficu
         const record = entry as Record<string, unknown>;
         if (!["ability", "skill", "trait", "proficiency-bonus"].includes(String(record.kind)) || typeof record.target !== "string") return [];
         if (typeof record.amount !== "number" || !Number.isFinite(record.amount) || record.amount <= 0) return [];
-        return [{ kind: record.kind as ProgressAccumulator["kind"], target: record.target, amount: Math.min(0.99, record.amount), updatedAt: typeof record.updatedAt === "string" ? record.updatedAt : "" }];
+        return [{ kind: record.kind as ProgressAccumulator["kind"], target: record.target, amount: Math.min(0.99, record.amount), updatedAt: typeof record.updatedAt === "string" ? record.updatedAt : "", ...(typeof record.rationale === "string" && record.rationale.trim() ? { rationale: record.rationale.slice(0, 300) } : {}) }];
       })
     : [];
 
   const powerSummary = typeof input.powerSummary === "string" && input.powerSummary.trim()
     ? input.powerSummary.replace(/\s+/g, " ").trim().slice(0, 240)
     : emptyPlayerMechanics().powerSummary;
-  return { mechanics: { abilityScores, proficiencyBonus, skills, traits, growthLog, progress, powerSummary }, adjustments };
+  const growthRejections = Array.isArray(input.growthRejections)
+    ? input.growthRejections.filter((entry): entry is GrowthRejection => entry !== null && typeof entry === "object" && !Array.isArray(entry)
+        && typeof (entry as GrowthRejection).target === "string" && typeof (entry as GrowthRejection).reason === "string")
+    : undefined;
+  return { mechanics: { abilityScores, proficiencyBonus, skills, traits, growthLog, ...(growthRejections?.length ? { growthRejections } : {}), progress, powerSummary }, adjustments };
 }
 
 export function progressionRate(difficulty: GameDifficulty): number {
@@ -454,13 +471,18 @@ export function applyChapterGrowth(
   const completed: GrowthEntry[] = [];
   const rejected: string[] = [];
 
+  const reject = (award: (typeof awards)[number], reason: string) => {
+    rejected.push(reason);
+    next.growthRejections = [...(next.growthRejections ?? []), { kind: award.kind, target: award.target, reason, turnNumber, chapterIndex, createdAt: now }];
+  };
+
   for (const award of awards) {
     const scaled = Math.round(award.amount * rate * 100) / 100;
     if (scaled <= 0) continue;
     const target = award.kind === "ability" ? award.target.toLowerCase().trim() : award.kind === "skill" ? normalizeSkillLabel(award.target) ?? "" : award.target.trim().slice(0, 120);
     if (!target) continue;
     if (award.kind === "ability" && !ABILITIES.includes(target as AbilityId)) {
-      rejected.push(`${award.target} is not an ability`);
+      reject(award, `${award.target} is not an ability`);
       continue;
     }
     const key = `${award.kind}:${target}`;
@@ -470,8 +492,9 @@ export function applyChapterGrowth(
       if (existing) {
         existing.amount = Math.min(0.99, amount);
         existing.updatedAt = now;
+        existing.rationale = award.rationale.slice(0, 300);
       } else {
-        next.progress.push({ kind: award.kind, target, amount: Math.min(0.99, amount), updatedAt: now });
+        next.progress.push({ kind: award.kind, target, amount: Math.min(0.99, amount), updatedAt: now, rationale: award.rationale.slice(0, 300) });
       }
       continue;
     }
@@ -480,7 +503,7 @@ export function applyChapterGrowth(
     if (award.kind === "ability") {
       const ability = target as AbilityId;
       if (next.abilityScores[ability] >= budget.maxScore) {
-        rejected.push(`${ABILITY_LABELS[ability]} is already at the ceiling for this difficulty`);
+        reject(award, `${ABILITY_LABELS[ability]} is already at the ceiling for this difficulty`);
         continue;
       }
       const before = String(next.abilityScores[ability]);
@@ -489,7 +512,7 @@ export function applyChapterGrowth(
     } else if (award.kind === "skill") {
       if (next.skills.some((skill) => normalizeSkillLabel(skill.label) === target)) continue;
       if (next.skills.length >= budget.maxSkills) {
-        rejected.push("skill ceiling reached for this difficulty");
+        reject(award, "skill ceiling reached for this difficulty");
         continue;
       }
       next.skills.push({ label: target, ability: award.ability ?? "wis" });
@@ -497,14 +520,14 @@ export function applyChapterGrowth(
     } else if (award.kind === "trait") {
       if (next.traits.includes(target)) continue;
       if (next.traits.length >= budget.maxTraits) {
-        rejected.push("trait ceiling reached for this difficulty");
+        reject(award, "trait ceiling reached for this difficulty");
         continue;
       }
       next.traits.push(target);
       completed.push({ id: crypto.randomUUID(), turnNumber, chapterIndex, kind: "trait", target, before: "—", after: target, rationale: award.rationale, createdAt: now });
     } else {
       if (next.proficiencyBonus >= budget.maxProficiencyBonus) {
-        rejected.push("proficiency bonus ceiling reached for this difficulty");
+        reject(award, "proficiency bonus ceiling reached for this difficulty");
         continue;
       }
       const before = `+${next.proficiencyBonus}`;

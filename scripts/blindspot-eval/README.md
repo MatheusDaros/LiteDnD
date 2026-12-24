@@ -51,3 +51,11 @@ npm run eval:battle-conditions-after -- --reps 3 --label pr116-conditions
 
 These harnesses are measurement-only. They do not change engine behavior.
 
+## Social pressure probes
+
+`social-pressure-probes.ts` measures multi-NPC dialogue dynamics (BS-20) and consent/refusal persistence (BS-21). The consent pressure case uses the real dice gate/planner, then scans deterministic turn seeds until the generated plan's best possible success is committed, so the measurement covers the planner's own outcome brief rather than a hand-written easy check. Pending chapter compression is settled before each turn; stale duplicated narration is treated as a harness error rather than engine evidence.
+
+```sh
+npm run eval:social-pressure -- --probes all --reps 3 --label social-pressure
+npm run eval:social-pressure -- --probes consent-respect --reps 3 --label consent-respect
+```

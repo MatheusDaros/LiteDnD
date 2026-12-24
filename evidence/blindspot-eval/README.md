@@ -1,6 +1,6 @@
 # Blind-spot measurement evidence
 
-This directory preserves measurement artifacts for the blind-spot program. Raw result JSON includes per-turn snapshots, canonical inventory/character/mechanics state, judge probabilities, and measured model cost. JSON artifacts are curated for measurement-relevant state: bulky repeated final-state copies inside individual judge rows are removed when the same state is already preserved in the run snapshots.
+This directory preserves measurement artifacts for the blind-spot program. Raw result JSON is compressed in place as `*.json.gz` so reviewable reports stay small; decompress with `gzip -dc path/to/results.json.gz`. It includes per-turn snapshots, canonical inventory/character/mechanics state, judge probabilities, and measured model cost. JSON artifacts are curated for measurement-relevant state: bulky repeated final-state copies inside individual judge rows are removed when the same state is already preserved in the run snapshots.
 
 ## Headless P0 probes
 

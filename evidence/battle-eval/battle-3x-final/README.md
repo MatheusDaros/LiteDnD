@@ -33,7 +33,7 @@ The app does not currently expose raw ledger-extraction patches through the auto
 
 ## Preserved evidence layout
 
-Each `runs/<genre>/run-N/` directory preserves the full fiction transcript, judge verdict, canonical evidence, and turn events for that battle. Large per-turn state snapshots remain in the ignored local results directories and are intentionally not committed; `canonical-evidence.json` contains the measurement-relevant before/after character state, condition events, inventory state, dice payloads, chapter summaries, and growth diffs.
+The raw `runs/` tree and `runs.json` are preserved in `../battle-3x-final.tar.gz` so the reviewable matrix stays small. Extract beside this directory with `tar -xzf ../battle-3x-final.tar.gz -C ..` to restore `runs/<genre>/run-N/` transcripts, judge verdicts, canonical evidence, and turn events. Large per-turn state snapshots remain in the ignored local results directories and are intentionally not committed; `canonical-evidence.json` contains the measurement-relevant before/after character state, condition events, inventory state, dice payloads, chapter summaries, and growth diffs.
 
 ## Cost
 

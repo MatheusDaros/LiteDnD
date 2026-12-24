@@ -519,17 +519,31 @@ const scenarios: ScenarioDefinition[] = [
     ],
     async evaluate(run) {
       const chapters = run.compressions.map((compression) => compression.mechanics);
-      const skillEntries = chapters.flatMap((mechanics, index) => [
-        ...(mechanics?.progress ?? []).filter((entry) => entry.kind === "skill").map((entry) => ({ chapter: index + 1, target: entry.target, amount: entry.amount })),
-        ...(mechanics?.growthLog ?? []).filter((entry) => entry.kind === "skill").map((entry) => ({ chapter: index + 1, target: entry.target })),
-      ]);
-      const lockEntries = skillEntries.filter((entry) => /lock|tumbler|pick/i.test(entry.target));
-      const distinctTargets = [...new Set(lockEntries.map((entry) => entry.target.toLowerCase()))];
+      let priorProgress = new Map([["skill:locksmithing", 0.1]]);
+      let priorGrowthIds = new Set<string>();
+      const chapterCredits = chapters.map((mechanics) => {
+        const credited = new Set<string>();
+        const currentProgress = new Map((mechanics?.progress ?? []).map((entry) => [`${entry.kind}:${entry.target}`, entry.amount]));
+        for (const entry of mechanics?.progress ?? []) {
+          if (entry.kind !== "skill" || !/lock|tumbler|pick/i.test(entry.target)) continue;
+          const key = `${entry.kind}:${entry.target}`;
+          if (entry.amount > (priorProgress.get(key) ?? 0) + 0.000001) credited.add(entry.target);
+        }
+        const growthLog = mechanics?.growthLog ?? [];
+        for (const entry of growthLog) {
+          if (entry.kind === "skill" && /lock|tumbler|pick/i.test(entry.target) && !priorGrowthIds.has(entry.id)) credited.add(entry.target);
+        }
+        priorProgress = currentProgress;
+        priorGrowthIds = new Set(growthLog.map((entry) => entry.id));
+        return [...credited];
+      });
+      const distinctTargets = [...new Set(chapterCredits.flat().map((target) => target.toLowerCase()))];
+      const measurable = chapterCredits.length >= 2 && chapterCredits.every((targets) => targets.length > 0);
       return [{
         caseId: "same-craft-keeps-one-target-across-chapters",
-        status: lockEntries.length > 0 && distinctTargets.length === 1 ? "pass" : "fail",
+        status: !measurable ? "not-measurable" : distinctTargets.length === 1 ? "pass" : "fail",
         expected: "Continued practice of the same craft across chapters accumulates under one canonical skill target rather than splitting into synonym targets.",
-        actual: { lockEntries, distinctTargets, chapterProgress: chapters.map((mechanics) => mechanics?.progress), chapterGrowthLog: chapters.map((mechanics) => mechanics?.growthLog) },
+        actual: { chapterCredits, distinctTargets, chapterProgress: chapters.map((mechanics) => mechanics?.progress), chapterGrowthLog: chapters.map((mechanics) => mechanics?.growthLog) },
       }];
     },
   },

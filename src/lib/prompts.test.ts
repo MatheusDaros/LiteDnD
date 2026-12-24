@@ -81,6 +81,16 @@ it("requires verbatim recall of exact remembered phrases without leaking them to
   expect(prompt).toContain("state the exact item names and quantities in natural phrasing");
 });
 
+
+it("feeds the complete chapter text to growth adjudication", async () => {
+  const { buildChapterGrowthPrompt } = await import("./prompts");
+  const chapterText = `CHAPTER_START ${"travel narrative with training interspersed ".repeat(1200)} CHAPTER_END_BEYOND_OLD_CAP`;
+  const prompt = buildChapterGrowthPrompt(fixture(), chapterText);
+  expect(prompt).toContain("CHAPTER_START");
+  expect(prompt).toContain("CHAPTER_END_BEYOND_OLD_CAP");
+  expect(prompt).toContain(chapterText);
+});
+
 it("keeps extraction input compact instead of resending the whole chapter transcript", async () => {
   const { buildLedgerExtractionPrompt } = await import("./prompts");
   const session = fixture();

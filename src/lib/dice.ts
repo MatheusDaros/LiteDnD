@@ -29,6 +29,12 @@ export function normalizeTrait(value: unknown): string | undefined {
   return cleaned || undefined;
 }
 
+export function normalizeGrowthTarget(kind: ProgressAccumulator["kind"], target: string): string {
+  if (kind === "ability") return target.toLowerCase().trim();
+  if (kind === "skill") return normalizeSkillLabel(target) ?? "";
+  return target.trim().slice(0, 120);
+}
+
 export interface SkillProficiency {
   label: string;
   ability: AbilityId;
@@ -479,7 +485,7 @@ export function applyChapterGrowth(
   for (const award of awards) {
     const scaled = Math.round(award.amount * rate * 100) / 100;
     if (scaled <= 0) continue;
-    const target = award.kind === "ability" ? award.target.toLowerCase().trim() : award.kind === "skill" ? normalizeSkillLabel(award.target) ?? "" : award.target.trim().slice(0, 120);
+    const target = normalizeGrowthTarget(award.kind, award.target);
     if (!target) continue;
     if (award.kind === "ability" && !ABILITIES.includes(target as AbilityId)) {
       reject(award, `${award.target} is not an ability`);

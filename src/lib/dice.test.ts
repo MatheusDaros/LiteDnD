@@ -6,6 +6,7 @@ import {
   applyChapterGrowth,
   calculateDiceOdds,
   hashFingerprint,
+  normalizeGrowthTarget,
   normalizePlayerMechanics,
   rollDiceCheck,
   totalCheckModifier,
@@ -260,5 +261,19 @@ describe("chapter growth", () => {
   it("skills complete with world-appropriate labels and abilities", () => {
     const result = applyChapterGrowth(mechanics(), [{ kind: "skill", target: "Driving", rationale: "lessons", amount: 1, ability: "dex" }], "normal", 5, 1);
     expect(result.mechanics.skills).toContainEqual({ label: "driving", ability: "dex" });
+  });
+
+  it("canonicalizes growth targets the same way accumulation does", () => {
+    expect(normalizeGrowthTarget("skill", "Ember-Spark Spellcasting!")).toBe("ember spark spellcasting");
+    expect(normalizeGrowthTarget("skill", "ember spark spellcasting")).toBe("ember spark spellcasting");
+    expect(normalizeGrowthTarget("ability", " STR ")).toBe("str");
+  });
+
+  it("keeps punctuation variants of one skill in one accumulator", () => {
+    const first = applyChapterGrowth(mechanics(), [{ kind: "skill", target: "Ember-Spark Spellcasting!", rationale: "lesson", amount: 0.4, ability: "int" }], "normal", 5, 1);
+    const second = applyChapterGrowth(first.mechanics, [{ kind: "skill", target: "ember spark spellcasting", rationale: "practice", amount: 0.4, ability: "int" }], "normal", 6, 1);
+    expect(second.mechanics.progress).toHaveLength(1);
+    expect(second.mechanics.progress[0]).toMatchObject({ kind: "skill", target: "ember spark spellcasting" });
+    expect(second.mechanics.progress[0]?.amount).toBeCloseTo(0.8);
   });
 });

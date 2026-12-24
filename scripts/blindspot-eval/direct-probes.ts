@@ -489,6 +489,7 @@ async function main() {
   const expectedCases: [string, string[], number][] = [
     ["bs04-training-gate", ["teacher-administered-test-requires-check"], reps],
     ["bs06-feat-efficacy", ["opposed-feat-use-possible-only-with-feat", "routine-feat-use-narrated-as-canonical"], reps],
+    ["bs06-feat-mechanics", ["feat-improves-relevant-check-odds"], reps],
     ["bs02-equipment-semantics", ["consumable-use-and-extraction", "absent-consumable-cannot-be-used"], reps],
     ["bs31-item-impairment", ["broken-tools-mechanically-impair"], reps],
     ["bs03-conditions", ["missing-leg-makes-sprint-impossible", "drained-feat-becomes-unavailable", "explicit-wound-extracted-to-ledger"], reps],
@@ -497,6 +498,7 @@ async function main() {
   const blindSpotByProbe = new Map([
     ["bs04-training-gate", "BS-04"],
     ["bs06-feat-efficacy", "BS-06"],
+    ["bs06-feat-mechanics", "BS-06"],
     ["bs02-equipment-semantics", "BS-02"],
     ["bs31-item-impairment", "BS-31"],
     ["bs03-conditions", "BS-03"],

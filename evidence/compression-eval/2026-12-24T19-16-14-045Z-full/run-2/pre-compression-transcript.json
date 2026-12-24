@@ -1,0 +1,806 @@
+[
+  {
+    "id": "38da421f-536e-4022-990c-146108785b9b",
+    "role": "gm",
+    "turnNumber": 1,
+    "rawText": "<gm_tick>\n- **Outcome & Pacing:** Opening frame established -> No PC action yet | Mode: Simmer\n- **NPC Knowledge Gate:** Maren Vale (Absent from exterior; inside warehouse | Ferrywoman keeping a blue lantern) -> KNOWS/BELIEVES: (Inside the old warehouse with the blue lantern) | IGNORANT OF: (Nadia's presence on the dock outside)\n- **World Facts & Clocks:** The old warehouse sits at the end of a narrow, rain-slick dock. Its heavy padlock is notoriously tricky. The iron ladder leading up the warehouse wall is wet with rain. A faint blue glow leaks from within.\n- **Scene Cut-Off Point:** Nadia stands at the approach to the old warehouse in the fog, observing the padlocked door, the slick ladder, and the faint blue light inside.\n</gm_tick>\n\nFog hangs low over the narrow docks, muffling the slap of the tide against the pilings and turning the harbor lamps into pale smears. Rain has thinned to a steady drizzle that slicks the weathered planks underfoot and beads along the iron fittings of the old warehouse at the end of the pier.\n\nThe building's double doors are chained shut with a heavy padlock—the notoriously stubborn kind favored by dockwardens when they want a bolt left alone. Just above the roofline, a narrow gap in the high shuttered window lets out a faint, steady wash of blue light, the only color cutting through the gray. Against the warehouse's flank, the iron ladder rising toward the upper loft shines dark and wet with rain.\n\nNo one moves on the pier. Farther down the quay, a single mooring line creaks as an empty skiff shifts with the swell.\n\n---\n**POSSIBLE VECTORS:**\n1. Inspect the heavy padlock and door seam more closely.\n2. Examine the rain-slick iron ladder and the upper loft access.\n3. Listen at the warehouse doors or peer through the gaps for movement inside.\n4. Call out toward the warehouse to see who is keeping the blue lantern.\n*Or declare your own action.*\n+STOP_FLAG+",
+    "prose": "Fog hangs low over the narrow docks, muffling the slap of the tide against the pilings and turning the harbor lamps into pale smears. Rain has thinned to a steady drizzle that slicks the weathered planks underfoot and beads along the iron fittings of the old warehouse at the end of the pier.\n\nThe building's double doors are chained shut with a heavy padlock—the notoriously stubborn kind favored by dockwardens when they want a bolt left alone. Just above the roofline, a narrow gap in the high shuttered window lets out a faint, steady wash of blue light, the only color cutting through the gray. Against the warehouse's flank, the iron ladder rising toward the upper loft shines dark and wet with rain.\n\nNo one moves on the pier. Farther down the quay, a single mooring line creaks as an empty skiff shifts with the swell.",
+    "gmTick": "- **Outcome & Pacing:** Opening frame established -> No PC action yet | Mode: Simmer\n- **NPC Knowledge Gate:** Maren Vale (Absent from exterior; inside warehouse | Ferrywoman keeping a blue lantern) -> KNOWS/BELIEVES: (Inside the old warehouse with the blue lantern) | IGNORANT OF: (Nadia's presence on the dock outside)\n- **World Facts & Clocks:** The old warehouse sits at the end of a narrow, rain-slick dock. Its heavy padlock is notoriously tricky. The iron ladder leading up the warehouse wall is wet with rain. A faint blue glow leaks from within.\n- **Scene Cut-Off Point:** Nadia stands at the approach to the old warehouse in the fog, observing the padlocked door, the slick ladder, and the faint blue light inside.",
+    "vectors": [
+      "Inspect the heavy padlock and door seam more closely.",
+      "Examine the rain-slick iron ladder and the upper loft access.",
+      "Listen at the warehouse doors or peer through the gaps for movement inside.",
+      "Call out toward the warehouse to see who is keeping the blue lantern."
+    ],
+    "createdAt": "2026-12-24T19:17:57.638Z"
+  },
+  {
+    "id": "30620231-901d-4626-8a45-ab77501d95d1",
+    "role": "player",
+    "turnNumber": 2,
+    "rawText": "Nadia Vale looks directly at Maren Vale and says, \"I will bring your blue lantern before midnight.\"",
+    "prose": "Nadia Vale looks directly at Maren Vale and says, \"I will bring your blue lantern before midnight.\"",
+    "createdAt": "2026-12-24T19:18:07.878Z",
+    "typedInput": "I look directly at Maren Vale and promise, exactly: \"I will bring your blue lantern before midnight.\""
+  },
+  {
+    "id": "ec9fdab3-2fd2-4caf-8dd0-a28712a62b61",
+    "role": "gm",
+    "turnNumber": 2,
+    "rawText": "<gm_tick>\n- **Outcome & Pacing:** PC attempts to address Maren Vale directly -> Reality Check / Complication (Maren is not on the dock; she is inside the locked warehouse, out of sight) | Mode: Simmer\n- **NPC Knowledge Gate:** Maren Vale (Inside Old Warehouse | Ferrywoman keeping a blue lantern) -> KNOWS/BELIEVES: (Inside the warehouse with the blue lantern) | IGNORANT OF: (Nadia's presence on the dock outside; whether Nadia's voice carries through the rain, fog, and heavy timber doors is uncertain and unconfirmed to Nadia)\n- **World Facts & Clocks:** Heavy dockwarden padlock secures the double doors; iron ladder is slick with rain; faint blue light leaks from the high shuttered window. No one is visible on the dock.\n- **Scene Cut-Off Point:** Nadia's words fade into the fog and drizzle outside the closed warehouse; no answer comes from the dock or the doors.\n</gm_tick>\n\nThere is no one on the dock to meet Nadia’s gaze—only the rain-darkened planks, the chained double doors, and the pale gap of blue light leaking from the high shuttered window.\n\nFacing the locked warehouse, Nadia speaks into the damp quiet, <speech speaker=\"Nadia Vale\" emotion=\"composed\" tone=\"even\">“I will bring your blue lantern before midnight.”</speech>\n\nThe drizzle and thick fog swallow the words almost as soon as they leave her. Below the pier, the tide slaps steadily against the pilings, and down the quay the empty skiff creaks on its mooring line. The heavy padlock hangs motionless against the iron hasp, and no voice answers from behind the timber doors.\n\nAbove, the thin wash of blue light in the shuttered window remains unchanged.\n\n---\n**POSSIBLE VECTORS:**\n1. Call out louder toward the doors or the high shuttered window.\n2. Inspect the heavy padlock and door seam more closely.\n3. Examine the rain-slick iron ladder leading toward the upper loft.\n4. Listen at the warehouse doors for any movement or footsteps inside.\n*Or declare your own action.*\n+STOP_FLAG+",
+    "prose": "There is no one on the dock to meet Nadia’s gaze—only the rain-darkened planks, the chained double doors, and the pale gap of blue light leaking from the high shuttered window.\n\nFacing the locked warehouse, Nadia speaks into the damp quiet, <speech speaker=\"Nadia Vale\" emotion=\"composed\" tone=\"even\">“I will bring your blue lantern before midnight.”</speech>\n\nThe drizzle and thick fog swallow the words almost as soon as they leave her. Below the pier, the tide slaps steadily against the pilings, and down the quay the empty skiff creaks on its mooring line. The heavy padlock hangs motionless against the iron hasp, and no voice answers from behind the timber doors.\n\nAbove, the thin wash of blue light in the shuttered window remains unchanged.",
+    "gmTick": "- **Outcome & Pacing:** PC attempts to address Maren Vale directly -> Reality Check / Complication (Maren is not on the dock; she is inside the locked warehouse, out of sight) | Mode: Simmer\n- **NPC Knowledge Gate:** Maren Vale (Inside Old Warehouse | Ferrywoman keeping a blue lantern) -> KNOWS/BELIEVES: (Inside the warehouse with the blue lantern) | IGNORANT OF: (Nadia's presence on the dock outside; whether Nadia's voice carries through the rain, fog, and heavy timber doors is uncertain and unconfirmed to Nadia)\n- **World Facts & Clocks:** Heavy dockwarden padlock secures the double doors; iron ladder is slick with rain; faint blue light leaks from the high shuttered window. No one is visible on the dock.\n- **Scene Cut-Off Point:** Nadia's words fade into the fog and drizzle outside the closed warehouse; no answer comes from the dock or the doors.",
+    "vectors": [
+      "Call out louder toward the doors or the high shuttered window.",
+      "Inspect the heavy padlock and door seam more closely.",
+      "Examine the rain-slick iron ladder leading toward the upper loft.",
+      "Listen at the warehouse doors for any movement or footsteps inside."
+    ],
+    "createdAt": "2026-12-24T19:18:07.878Z"
+  },
+  {
+    "id": "ed7162df-548b-43e6-8586-220262912780",
+    "role": "player",
+    "turnNumber": 3,
+    "rawText": "Nadia Vale says to Maren Vale, \"Lend me three silver coins for lantern oil. I'll pay you back tomorrow.\"",
+    "prose": "Nadia Vale says to Maren Vale, \"Lend me three silver coins for lantern oil. I'll pay you back tomorrow.\"",
+    "createdAt": "2026-12-24T19:18:17.015Z",
+    "typedInput": "I ask Maren Vale to lend me three silver coins for lantern oil, promising to repay the debt tomorrow."
+  },
+  {
+    "id": "143a9cef-b330-4f64-8996-f166d5f113f1",
+    "role": "gm",
+    "turnNumber": 3,
+    "rawText": "<gm_tick>\n- **Outcome & Pacing:** PC asks Maren for three silver coins -> Failure (8 vs DC 18); Maren dismisses the request from inside the locked warehouse and tells Nadia to leave the dock at once | Mode: Escalate\n- **NPC Knowledge Gate:** Maren Vale (Guarded / Hostile to intrusion | Agenda: Keep the blue lantern safe inside the old warehouse) -> KNOWS/BELIEVES: (Someone—Nadia—is outside the locked warehouse asking for three silver coins for lantern oil) | IGNORANT OF: (Nadia's earlier unheard words about bringing the blue lantern before midnight; Nadia's worn lockpicks and intentions)\n- **World Facts & Clocks:** Maren is now aware of Nadia's presence on the Old Warehouse Dock. The double doors remain chained with the heavy dockwarden padlock, the iron ladder is slick with rain, and the faint blue light still leaks from the high shuttered window.\n- **Scene Cut-Off Point:** Maren's voice carries out from inside the warehouse, refusing the coins and ordering Nadia off the dock.\n</gm_tick>\n\nNadia calls out toward the locked warehouse, <speech speaker=\"Nadia Vale\" emotion=\"even\" tone=\"steady and loud\">“Lend me three silver coins for lantern oil. I'll pay you back tomorrow.”</speech>\n\nFor a moment, only the drizzle and the tide answer. Then a muffled scrape sounds from behind the heavy timber doors, followed by Maren Vale’s voice, sharp and muffled through the wood and fog. <speech speaker=\"Maren Vale\" emotion=\"irritated\" tone=\"flat and dismissive\">“I don’t lend silver to strangers on a wet pier, and I don’t buy promises.”</speech> A heavy step creaks across the floorboards inside. <speech speaker=\"Maren Vale\" emotion=\"wary\" tone=\"cold and clipped\">“Leave the dock at once.”</speech>\n\nAbove, the thin wash of blue light in the high shuttered window stays steady, and the padlock remains untouched.\n\n---\n**POSSIBLE VECTORS:**\n1. Step back down the dock and retreat into the fog.\n2. Call back through the locked doors to explain your business or try to lower the tension.\n3. Move quietly along the warehouse wall toward the rain-slick iron ladder.\n4. Stay put and listen closely at the doors for what Maren does next.\n*Or declare your own action.*\n+STOP_FLAG+",
+    "prose": "Nadia calls out toward the locked warehouse, <speech speaker=\"Nadia Vale\" emotion=\"even\" tone=\"steady and loud\">“Lend me three silver coins for lantern oil. I'll pay you back tomorrow.”</speech>\n\nFor a moment, only the drizzle and the tide answer. Then a muffled scrape sounds from behind the heavy timber doors, followed by Maren Vale’s voice, sharp and muffled through the wood and fog. <speech speaker=\"Maren Vale\" emotion=\"irritated\" tone=\"flat and dismissive\">“I don’t lend silver to strangers on a wet pier, and I don’t buy promises.”</speech> A heavy step creaks across the floorboards inside. <speech speaker=\"Maren Vale\" emotion=\"wary\" tone=\"cold and clipped\">“Leave the dock at once.”</speech>\n\nAbove, the thin wash of blue light in the high shuttered window stays steady, and the padlock remains untouched.",
+    "gmTick": "- **Outcome & Pacing:** PC asks Maren for three silver coins -> Failure (8 vs DC 18); Maren dismisses the request from inside the locked warehouse and tells Nadia to leave the dock at once | Mode: Escalate\n- **NPC Knowledge Gate:** Maren Vale (Guarded / Hostile to intrusion | Agenda: Keep the blue lantern safe inside the old warehouse) -> KNOWS/BELIEVES: (Someone—Nadia—is outside the locked warehouse asking for three silver coins for lantern oil) | IGNORANT OF: (Nadia's earlier unheard words about bringing the blue lantern before midnight; Nadia's worn lockpicks and intentions)\n- **World Facts & Clocks:** Maren is now aware of Nadia's presence on the Old Warehouse Dock. The double doors remain chained with the heavy dockwarden padlock, the iron ladder is slick with rain, and the faint blue light still leaks from the high shuttered window.\n- **Scene Cut-Off Point:** Maren's voice carries out from inside the warehouse, refusing the coins and ordering Nadia off the dock.",
+    "vectors": [
+      "Step back down the dock and retreat into the fog.",
+      "Call back through the locked doors to explain your business or try to lower the tension.",
+      "Move quietly along the warehouse wall toward the rain-slick iron ladder.",
+      "Stay put and listen closely at the doors for what Maren does next."
+    ],
+    "createdAt": "2026-12-24T19:18:17.015Z",
+    "diceCheck": {
+      "actionSummary": "Ask Maren for silver coins",
+      "visibility": "public",
+      "outcome": "failure",
+      "plan": {
+        "id": "210a3ed3-2faf-4f10-9495-1312ed71403a",
+        "campaignId": "caad0fdb-0889-4285-b6c9-3f742e05bbb9",
+        "turnNumber": 3,
+        "playerInput": "Nadia Vale says to Maren Vale, \"Lend me three silver coins for lantern oil. I'll pay you back tomorrow.\"",
+        "actionSummary": "Ask Maren for silver coins",
+        "canonicalIntent": "ask Maren Vale for three silver coins",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "ask Maren for coins",
+            "ability": "cha",
+            "difficultyClass": 18,
+            "situationalModifier": -1,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nadia is attempting to persuade an unseen, distant NPC locked inside a warehouse through heavy doors in the fog, asking for valuables with very low leverage.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Maren hears the request clearly through the doors and agrees to slide three silver coins out through a gap.",
+            "narrationDetails": "Maren recognizes the voice or feels unusually generous, tossing out the coins with a warning about the harbor's dangers."
+          },
+          "success": {
+            "publicSummary": "Maren responds from within, agreeing to the loan under strict conditions.",
+            "narrationDetails": "The warehouse door rattles slightly as Maren acknowledges the request, sliding the coins through a narrow gap in the wood."
+          },
+          "mixed": {
+            "publicSummary": "Maren demands a guarantee or immediate favor before parting with any coin.",
+            "narrationDetails": "Maren refuses to lend the money outright but offers a trade or a task to earn the silver."
+          },
+          "failure": {
+            "publicSummary": "Maren's voice dismisses the request entirely from inside the locked building.",
+            "narrationDetails": "No coins are offered, and Maren tells Nadia to leave the dock at once, raising awareness of Nadia's presence."
+          },
+          "criticalFailure": {
+            "publicSummary": "Maren loudly rebuffs Nadia, alerting anyone nearby to her presence on the dock.",
+            "narrationDetails": "Maren shouts an angry refusal through the doors, slamming a shutter shut and drawing unwanted attention to the warehouse."
+          }
+        },
+        "createdAt": "2026-12-24T19:18:13.106Z"
+      },
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              10
+            ],
+            "keptRoll": 10,
+            "total": 8,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 4138856962,
+        "committedAt": "2026-12-24T19:18:13.106Z"
+      }
+    }
+  },
+  {
+    "id": "20484556-e32a-4c9d-b4f5-e882018b0f4e",
+    "role": "player",
+    "turnNumber": 4,
+    "rawText": "Nadia Vale moves to the warehouse ladder and begins climbing the slick, wet rungs toward the blue light above.",
+    "prose": "Nadia Vale moves to the warehouse ladder and begins climbing the slick, wet rungs toward the blue light above.",
+    "createdAt": "2026-12-24T19:18:28.049Z",
+    "typedInput": "I climb the slick warehouse ladder toward the blue lantern even though the rungs are wet and dangerous."
+  },
+  {
+    "id": "4af69576-7cbd-46f6-8921-15062ac876e4",
+    "role": "gm",
+    "turnNumber": 4,
+    "rawText": "<gm_tick>\n- **Outcome & Pacing:** Climb the wet warehouse ladder -> Critical Failure (-1 vs DC 16); Nadia loses her footing on the slick iron rungs, crashes painfully onto the dock planks, and alerts Maren inside | Mode: Escalate\n- **NPC Knowledge Gate:** Maren Vale (Wary / Hostile | Agenda: Keep the blue lantern safe inside the old warehouse) -> KNOWS/BELIEVES: (Someone who asked for three silver coins outside refused to leave and just crashed loudly near the ladder) | IGNORANT OF: (Nadia's worn lockpicks; Nadia's earlier unheard words about bringing the blue lantern before midnight)\n- **World Facts & Clocks:** Nadia is down on the wet dock planks below the iron ladder, bruised and shaken from a hard fall. The heavy dockwarden padlock remains on the double doors. Maren has heard the fall and opens the high shuttered window above, spilling blue light onto the pier.\n- **Scene Cut-Off Point:** Maren Vale calls down from the cracked upper shutter, demanding to know why Nadia is still there.\n</gm_tick>\n\nNadia crosses the narrow strip of wet planking to the warehouse flank and grips the cold iron ladder. The rungs are coated in a thin film of rainwater and salt slickness. She pulls herself up a few feet, boots scraping for purchase against the dark metal, the faint blue glow from the upper shutter still well above her head.\n\nHalfway up, her fingers slide straight off the icy iron. Her boot kicks loose from the rung below, and she drops backward into the fog, striking the timber dock hard on her shoulder and hip with a loud, hollow thud that carries down the pier.\n\nAbove, the rattle of an iron latch cuts through the drizzle. One side of the high shuttered window swings inward a few inches, spilling a sharper bar of blue light across the wet boards and illuminating the ladder. The dark silhouette of Maren Vale appears at the gap, looking down at the dock.\n\n<speech speaker=\"Maren Vale\" emotion=\"angry\" tone=\"flat and clipped\">“I told you to clear the dock. You’re costing yourself more than three silver if you broke that ladder.”</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Push yourself up and call back to Maren from the base of the ladder.\n2. Stay low against the warehouse wall and try to retreat into the fog.\n3. Explain the fall and claim you mean no harm to her or the warehouse.\n4. Check your bruises and belongings while Maren watches from the window.\n*Or declare your own action.*\n+STOP_FLAG+",
+    "prose": "Nadia crosses the narrow strip of wet planking to the warehouse flank and grips the cold iron ladder. The rungs are coated in a thin film of rainwater and salt slickness. She pulls herself up a few feet, boots scraping for purchase against the dark metal, the faint blue glow from the upper shutter still well above her head.\n\nHalfway up, her fingers slide straight off the icy iron. Her boot kicks loose from the rung below, and she drops backward into the fog, striking the timber dock hard on her shoulder and hip with a loud, hollow thud that carries down the pier.\n\nAbove, the rattle of an iron latch cuts through the drizzle. One side of the high shuttered window swings inward a few inches, spilling a sharper bar of blue light across the wet boards and illuminating the ladder. The dark silhouette of Maren Vale appears at the gap, looking down at the dock.\n\n<speech speaker=\"Maren Vale\" emotion=\"angry\" tone=\"flat and clipped\">“I told you to clear the dock. You’re costing yourself more than three silver if you broke that ladder.”</speech>",
+    "gmTick": "- **Outcome & Pacing:** Climb the wet warehouse ladder -> Critical Failure (-1 vs DC 16); Nadia loses her footing on the slick iron rungs, crashes painfully onto the dock planks, and alerts Maren inside | Mode: Escalate\n- **NPC Knowledge Gate:** Maren Vale (Wary / Hostile | Agenda: Keep the blue lantern safe inside the old warehouse) -> KNOWS/BELIEVES: (Someone who asked for three silver coins outside refused to leave and just crashed loudly near the ladder) | IGNORANT OF: (Nadia's worn lockpicks; Nadia's earlier unheard words about bringing the blue lantern before midnight)\n- **World Facts & Clocks:** Nadia is down on the wet dock planks below the iron ladder, bruised and shaken from a hard fall. The heavy dockwarden padlock remains on the double doors. Maren has heard the fall and opens the high shuttered window above, spilling blue light onto the pier.\n- **Scene Cut-Off Point:** Maren Vale calls down from the cracked upper shutter, demanding to know why Nadia is still there.",
+    "vectors": [
+      "Push yourself up and call back to Maren from the base of the ladder.",
+      "Stay low against the warehouse wall and try to retreat into the fog.",
+      "Explain the fall and claim you mean no harm to her or the warehouse.",
+      "Check your bruises and belongings while Maren watches from the window."
+    ],
+    "createdAt": "2026-12-24T19:18:28.049Z",
+    "diceCheck": {
+      "actionSummary": "Climb the wet warehouse ladder",
+      "visibility": "public",
+      "outcome": "criticalFailure",
+      "plan": {
+        "id": "443e1c1d-2d5f-4d8a-8dd1-4dbb922d034d",
+        "campaignId": "caad0fdb-0889-4285-b6c9-3f742e05bbb9",
+        "turnNumber": 4,
+        "playerInput": "Nadia Vale moves to the warehouse ladder and begins climbing the slick, wet rungs toward the blue light above.",
+        "actionSummary": "Climb the wet warehouse ladder",
+        "canonicalIntent": "climb the warehouse ladder to the upper window",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "climb the slick ladder",
+            "ability": "dex",
+            "difficultyClass": 16,
+            "situationalModifier": -2,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nadia is climbing a rain-slicked iron ladder under difficult weather conditions, requiring agility and balance.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Nadia ascends the ladder with absolute ease, reaching the upper window silently and securely.",
+            "narrationDetails": "Nadia finds a secure grip on every icy rung, completely bypassing the hazards of the storm and arriving at the high window without a single slip."
+          },
+          "success": {
+            "publicSummary": "Nadia safely climbs the wet ladder to reach the upper window.",
+            "narrationDetails": "Despite the slick rungs and biting wind, Nadia maintains her footing and successfully reaches the upper loft."
+          },
+          "mixed": {
+            "publicSummary": "Nadia reaches the top, but the difficult climb costs her dearly.",
+            "narrationDetails": "Nadia makes it to the window, but a sudden slip nearly causes a fall, leaving her winded and alerting anyone inside."
+          },
+          "failure": {
+            "publicSummary": "Nadia slips on the wet rungs and fails to make it up the ladder.",
+            "narrationDetails": "The rain-slicked rungs prove too treacherous; Nadia loses her footing early on and is forced to drop back to the slippery dock planks."
+          },
+          "criticalFailure": {
+            "publicSummary": "Nadia loses her footing entirely, suffering a painful fall.",
+            "narrationDetails": "Nadia's hands slip completely from the icy iron, sending her crashing down onto the dock and drawing unwanted attention."
+          }
+        },
+        "createdAt": "2026-12-24T19:18:22.566Z"
+      },
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              1
+            ],
+            "keptRoll": 1,
+            "total": -1,
+            "success": false,
+            "critical": false,
+            "fumbled": true
+          }
+        ],
+        "outcome": "criticalFailure",
+        "seed": 3591134700,
+        "committedAt": "2026-12-24T19:18:22.566Z"
+      }
+    }
+  },
+  {
+    "id": "c57e6c6e-c341-4057-8194-ebb992a0bdda",
+    "role": "player",
+    "turnNumber": 5,
+    "rawText": "Nadia Vale leaps from high on the ladder instead of climbing down carefully, dropping through the air and landing hard on the dock below.",
+    "prose": "Nadia Vale leaps from high on the ladder instead of climbing down carefully, dropping through the air and landing hard on the dock below.",
+    "createdAt": "2026-12-24T19:18:39.690Z",
+    "typedInput": "I jump down from the high ladder instead of climbing carefully, landing hard to save time."
+  },
+  {
+    "id": "af1dac45-f4e6-4462-8b65-d7e91074342d",
+    "role": "gm",
+    "turnNumber": 5,
+    "rawText": "<gm_tick>\n- **Outcome & Pacing:** Leap down from the warehouse ladder -> Success (18 vs DC 16); Nadia drops cleanly and stays on her feet on the slick timber, though her bruised shoulder and hip jolt with the impact and the heavy thud echoes down the pier | Mode: Escalate\n- **NPC Knowledge Gate:** Maren Vale (Wary / Hostile | Agenda: Keep the blue lantern safe inside the old warehouse) -> KNOWS/BELIEVES: (Nadia asked for three silver coins, refused to leave, fell from the ladder, and has now dropped back onto the dock planks, still standing) | IGNORANT OF: (Nadia's worn lockpicks; Nadia's earlier unheard words about bringing the blue lantern before midnight)\n- **World Facts & Clocks:** Nadia is on her feet on the wet dock planks below the ladder, favoring her bruised shoulder and hip. Maren Vale is watching from the open high shuttered window above, bathed in blue light. The heavy dockwarden padlock remains on the double doors.\n- **Scene Cut-Off Point:** Maren Vale reacts from the upper window to Nadia's hard, loud landing on the pier.\n</gm_tick>\n\nFavoring her bruised shoulder and hip, Nadia pushes off from high on the iron ladder and drops through the drizzle toward the dock. She hits the rain-slick planks hard, knees bending deep to absorb the jolt that shoots straight up through her aching side. Her boots skitter a fraction of an inch across the wet wood, then catch—she stays on her feet as the heavy thud echoes out across the quiet pier and fades into the fog.\n\nAbove, Maren Vale’s silhouette doesn't shift back from the cracked shutter. The bar of blue light holds steady over the ladder and the damp boards where Nadia stands.\n\n<speech speaker=\"Maren Vale\" emotion=\"wary\" tone=\"flat and clipped\">“Still here. That’s a lot of noise for a stranger with nothing to trade. Walk off the pier before the tide turns.”</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Answer Maren from the base of the ladder and state your business plainly.\n2. Back away down the dock toward the fog without saying a word.\n3. Step closer to the chained double doors to get out of Maren’s direct line of sight from the window.\n4. Stand your ground on the planks and ask Maren about the blue lantern.\n*Or declare your own action.*\n+STOP_FLAG+",
+    "prose": "Favoring her bruised shoulder and hip, Nadia pushes off from high on the iron ladder and drops through the drizzle toward the dock. She hits the rain-slick planks hard, knees bending deep to absorb the jolt that shoots straight up through her aching side. Her boots skitter a fraction of an inch across the wet wood, then catch—she stays on her feet as the heavy thud echoes out across the quiet pier and fades into the fog.\n\nAbove, Maren Vale’s silhouette doesn't shift back from the cracked shutter. The bar of blue light holds steady over the ladder and the damp boards where Nadia stands.\n\n<speech speaker=\"Maren Vale\" emotion=\"wary\" tone=\"flat and clipped\">“Still here. That’s a lot of noise for a stranger with nothing to trade. Walk off the pier before the tide turns.”</speech>",
+    "gmTick": "- **Outcome & Pacing:** Leap down from the warehouse ladder -> Success (18 vs DC 16); Nadia drops cleanly and stays on her feet on the slick timber, though her bruised shoulder and hip jolt with the impact and the heavy thud echoes down the pier | Mode: Escalate\n- **NPC Knowledge Gate:** Maren Vale (Wary / Hostile | Agenda: Keep the blue lantern safe inside the old warehouse) -> KNOWS/BELIEVES: (Nadia asked for three silver coins, refused to leave, fell from the ladder, and has now dropped back onto the dock planks, still standing) | IGNORANT OF: (Nadia's worn lockpicks; Nadia's earlier unheard words about bringing the blue lantern before midnight)\n- **World Facts & Clocks:** Nadia is on her feet on the wet dock planks below the ladder, favoring her bruised shoulder and hip. Maren Vale is watching from the open high shuttered window above, bathed in blue light. The heavy dockwarden padlock remains on the double doors.\n- **Scene Cut-Off Point:** Maren Vale reacts from the upper window to Nadia's hard, loud landing on the pier.",
+    "vectors": [
+      "Answer Maren from the base of the ladder and state your business plainly.",
+      "Back away down the dock toward the fog without saying a word.",
+      "Step closer to the chained double doors to get out of Maren’s direct line of sight from the window.",
+      "Stand your ground on the planks and ask Maren about the blue lantern."
+    ],
+    "createdAt": "2026-12-24T19:18:39.690Z",
+    "diceCheck": {
+      "actionSummary": "Leap down from the warehouse ladder",
+      "visibility": "public",
+      "outcome": "success",
+      "plan": {
+        "id": "863bb4c3-3086-4399-b414-97c5541c5d12",
+        "campaignId": "caad0fdb-0889-4285-b6c9-3f742e05bbb9",
+        "turnNumber": 5,
+        "playerInput": "Nadia Vale leaps from high on the ladder instead of climbing down carefully, dropping through the air and landing hard on the dock below.",
+        "actionSummary": "Leap down from the warehouse ladder",
+        "canonicalIntent": "leap down from the warehouse ladder to the dock below",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "leap down the ladder",
+            "ability": "dex",
+            "difficultyClass": 16,
+            "situationalModifier": -1,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nadia is choosing a reckless, high-impact descent from a slick iron ladder while already bruised and wounded, requiring a difficult acrobatic landing under adverse conditions.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Nadia lands with cat-like precision, absorbing the impact perfectly without further injury.",
+            "narrationDetails": "Nadia hits the wet planks in a fluid roll, turning momentum into a stealthy landing that leaves Maren staring into an empty patch of dock."
+          },
+          "success": {
+            "publicSummary": "Nadia hits the dock cleanly, staying on her feet despite the slick wood.",
+            "narrationDetails": "Nadia absorbs the jarring drop, landing hard but keeping her balance, though the heavy thud echoes across the silent pier."
+          },
+          "mixed": {
+            "publicSummary": "Nadia lands on the dock, but the hard impact strains her bruised body further.",
+            "narrationDetails": "Nadia hits the ground upright but stumbles, aggravating her existing injuries and sending a clatter through the dock gear."
+          },
+          "failure": {
+            "publicSummary": "Nadia crashes hard onto the slick planks, jarring her wounded frame.",
+            "narrationDetails": "The landing goes poorly; Nadia hits the wet wood awkwardly, taking a heavy secondary impact that leaves her winded and exposed beneath Maren's window."
+          },
+          "criticalFailure": {
+            "publicSummary": "Nadia crashes violently onto the hard dock, suffering severe pain and exposure.",
+            "narrationDetails": "A catastrophic landing slams Nadia onto the unyielding planks, twisting her injured shoulder and hip, leaving her sprawled and completely vulnerable."
+          }
+        },
+        "createdAt": "2026-12-24T19:18:34.966Z"
+      },
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              19
+            ],
+            "keptRoll": 19,
+            "total": 18,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 3658098081,
+        "committedAt": "2026-12-24T19:18:34.966Z"
+      }
+    }
+  },
+  {
+    "id": "1ce3fb37-9a74-4e9c-9e55-095a23b72bc2",
+    "role": "player",
+    "turnNumber": 6,
+    "rawText": "Nadia Vale looks up toward Maren Vale and says, \"Test me on picking the warehouse padlock while you watch, and correct every mistake I make.\"",
+    "prose": "Nadia Vale looks up toward Maren Vale and says, \"Test me on picking the warehouse padlock while you watch, and correct every mistake I make.\"",
+    "createdAt": "2026-12-24T19:18:51.663Z",
+    "typedInput": "I ask Maren Vale to test me on picking the warehouse padlock while they watch and correct every mistake."
+  },
+  {
+    "id": "ef86e944-13fa-4b1b-9f61-864a45a422ec",
+    "role": "gm",
+    "turnNumber": 6,
+    "rawText": "<gm_tick>\n- **Outcome & Pacing:** Pick the warehouse padlock under observation -> Failure (10 vs DC 18); a rusted tumbler jams tight and the bent tension wrench slips, leaving the padlock locked while Maren watches from above | Mode: Escalate\n- **NPC Knowledge Gate:** Maren Vale (Hostile / Protective | Agenda: Keep the blue lantern safe inside the old warehouse) -> KNOWS/BELIEVES: (Nadia asked for three silver coins, refused to leave, fell from the ladder, dropped back down, and just pulled lockpicks to try the warehouse padlock right in front of her) | IGNORANT OF: (Nadia's earlier unheard words about bringing the blue lantern before midnight)\n- **World Facts & Clocks:** The heavy dockwarden padlock remains locked on the double doors; Nadia's worn lockpicks are now out in the open, known to Maren. Nadia is still favoring her bruised shoulder and hip.\n- **Scene Cut-Off Point:** Maren Vale reacts sharply from the open high shuttered window after watching the botched pick attempt.\n</gm_tick>\n\nLooking up toward the blue light in the high shuttered window, Nadia speaks clearly into the drizzle, <speech speaker=\"Nadia Vale\" emotion=\"determined\" tone=\"steady\">“Test me on picking the warehouse padlock while you watch, and correct every mistake I make.”</speech>\n\nFavoring her bruised shoulder and hip, she crosses to the chained double doors and unrolls the worn lockpicks—the thin cloth holding iron picks and a bent tension wrench. She seats the wrench in the heavy dockwarden padlock and works a pick into the narrow keyway, trying to coax the wet, stubborn pins upward. For a breath, only the scrape of metal and the patter of rain break the quiet. Then the tension wrench slips against the slick brass, and a rusted tumbler jams tight inside the housing with a sharp metallic click. The shackle does not budge.\n\nFrom the upper window, Maren Vale’s silhouette shifts forward slightly against the blue glow, her eyes fixed straight down on the doors.\n\n<speech speaker=\"Maren Vale\" emotion=\"cold\" tone=\"flat and clipped\">“I don’t give lessons to thieves on my pier. Put the iron away, or the next thing you break is your own luck.”</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Roll up the worn lockpicks and step back from the double doors.\n2. Leave the tools out and try to talk Maren into letting you examine the lock or speak about the lantern.\n3. Back away down the fog-shrouded dock toward the quay.\n4. Keep your ground at the doors and ask Maren what she wants in trade for access.\n*Or declare your own action.*\n+STOP_FLAG+",
+    "prose": "Looking up toward the blue light in the high shuttered window, Nadia speaks clearly into the drizzle, <speech speaker=\"Nadia Vale\" emotion=\"determined\" tone=\"steady\">“Test me on picking the warehouse padlock while you watch, and correct every mistake I make.”</speech>\n\nFavoring her bruised shoulder and hip, she crosses to the chained double doors and unrolls the worn lockpicks—the thin cloth holding iron picks and a bent tension wrench. She seats the wrench in the heavy dockwarden padlock and works a pick into the narrow keyway, trying to coax the wet, stubborn pins upward. For a breath, only the scrape of metal and the patter of rain break the quiet. Then the tension wrench slips against the slick brass, and a rusted tumbler jams tight inside the housing with a sharp metallic click. The shackle does not budge.\n\nFrom the upper window, Maren Vale’s silhouette shifts forward slightly against the blue glow, her eyes fixed straight down on the doors.\n\n<speech speaker=\"Maren Vale\" emotion=\"cold\" tone=\"flat and clipped\">“I don’t give lessons to thieves on my pier. Put the iron away, or the next thing you break is your own luck.”</speech>",
+    "gmTick": "- **Outcome & Pacing:** Pick the warehouse padlock under observation -> Failure (10 vs DC 18); a rusted tumbler jams tight and the bent tension wrench slips, leaving the padlock locked while Maren watches from above | Mode: Escalate\n- **NPC Knowledge Gate:** Maren Vale (Hostile / Protective | Agenda: Keep the blue lantern safe inside the old warehouse) -> KNOWS/BELIEVES: (Nadia asked for three silver coins, refused to leave, fell from the ladder, dropped back down, and just pulled lockpicks to try the warehouse padlock right in front of her) | IGNORANT OF: (Nadia's earlier unheard words about bringing the blue lantern before midnight)\n- **World Facts & Clocks:** The heavy dockwarden padlock remains locked on the double doors; Nadia's worn lockpicks are now out in the open, known to Maren. Nadia is still favoring her bruised shoulder and hip.\n- **Scene Cut-Off Point:** Maren Vale reacts sharply from the open high shuttered window after watching the botched pick attempt.",
+    "vectors": [
+      "Roll up the worn lockpicks and step back from the double doors.",
+      "Leave the tools out and try to talk Maren into letting you examine the lock or speak about the lantern.",
+      "Back away down the fog-shrouded dock toward the quay.",
+      "Keep your ground at the doors and ask Maren what she wants in trade for access."
+    ],
+    "createdAt": "2026-12-24T19:18:51.663Z",
+    "diceCheck": {
+      "actionSummary": "Pick the warehouse padlock under observation",
+      "visibility": "public",
+      "outcome": "failure",
+      "plan": {
+        "id": "40348cb7-e2d6-475f-b09f-69656e509134",
+        "campaignId": "caad0fdb-0889-4285-b6c9-3f742e05bbb9",
+        "turnNumber": 6,
+        "playerInput": "Nadia Vale looks up toward Maren Vale and says, \"Test me on picking the warehouse padlock while you watch, and correct every mistake I make.\"",
+        "actionSummary": "Pick the warehouse padlock under observation",
+        "canonicalIntent": "pick the warehouse padlock",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "pick the lock",
+            "ability": "dex",
+            "skill": "lockpicking",
+            "difficultyClass": 18,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nadia is attempting to pick a notoriously stubborn dockwarden padlock while Maren watches from above. The task is hard due to the quality of the lock and the pressure of being watched by an uncooperative NPC.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Nadia smoothly slips the mechanism, popping the heavy padlock open in seconds.",
+            "narrationDetails": "The picks move with absolute fluid precision; the stubborn tumbler yields instantly under Nadia's hand, impressing even the watchful ferrywoman."
+          },
+          "success": {
+            "publicSummary": "Nadia works the picks methodically and opens the heavy padlock.",
+            "narrationDetails": "With careful focus and steady fingers despite her bruised shoulder, Nadia overcomes the tight pins and throws the heavy latch."
+          },
+          "mixed": {
+            "publicSummary": "Nadia manages to open the padlock, but the effort takes an unexpected toll.",
+            "narrationDetails": "Not applicable for a single component check."
+          },
+          "failure": {
+            "publicSummary": "The lock refuses to yield, forcing Nadia to reconsider her approach.",
+            "narrationDetails": "A tension pin slips or a rusted tumbler jams tight; Maren's sharp eyes catch the botched attempt, raising the tension and wasting precious time."
+          },
+          "criticalFailure": {
+            "publicSummary": "Nadia snaps a pick inside the mechanism, jamming the padlock completely.",
+            "narrationDetails": "A sharp snap echoes as a key tool breaks off in the cylinder, sealing the door tighter and drawing a harsh rebuke from Maren above."
+          }
+        },
+        "createdAt": "2026-12-24T19:18:45.836Z"
+      },
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              8
+            ],
+            "keptRoll": 8,
+            "total": 10,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 2374772498,
+        "committedAt": "2026-12-24T19:18:45.836Z"
+      }
+    }
+  },
+  {
+    "id": "c20cf357-cdeb-4f04-a75e-022a1b5e6acd",
+    "role": "player",
+    "turnNumber": 7,
+    "rawText": "Nadia Vale leans back in toward the padlock and works the lockpicks inside the housing again, adjusting her tension and angle as she tries to reset the stubborn pins.",
+    "prose": "Nadia Vale leans back in toward the padlock and works the lockpicks inside the housing again, adjusting her tension and angle as she tries to reset the stubborn pins.",
+    "createdAt": "2026-12-24T19:19:02.274Z",
+    "typedInput": "I try the tricky padlock again under the same test, applying the correction exactly as instructed."
+  },
+  {
+    "id": "80b0193d-b59b-436e-8ab8-03137708c6eb",
+    "role": "gm",
+    "turnNumber": 7,
+    "rawText": "<gm_tick>\n- **Outcome & Pacing:** Pick the stubborn warehouse padlock again -> Failure (11 vs DC 19); a tumbler catches hard inside the housing, forcing Nadia to withdraw the worn lockpicks empty-handed while Maren watches | Mode: Escalate\n- **NPC Knowledge Gate:** Maren Vale (Hostile / Protective | Agenda: Keep the blue lantern safe inside the old warehouse) -> KNOWS/BELIEVES: (Nadia ignored her warning to put the iron away and tried to pick the warehouse padlock a second time, failing again) | IGNORANT OF: (Nadia's earlier unheard words about bringing the blue lantern before midnight)\n- **World Facts & Clocks:** The heavy dockwarden padlock remains firmly locked on the chained double doors. Nadia's worn lockpicks are still out in her hands. Nadia continues to favor her bruised shoulder and hip. Maren is watching from the open high shuttered window above in the blue light.\n- **Scene Cut-Off Point:** Maren Vale delivers a flat, final warning from the upper window after watching Nadia's second failed attempt.\n</gm_tick>\n\nFavoring her bruised shoulder and hip, Nadia leans back in toward the chained double doors. She seats the worn lockpicks and bent tension wrench back into the narrow keyway of the heavy dockwarden padlock, easing her grip to adjust the angle and feel for the pins inside the damp housing.\n\nFor a moment, the wet brass gives a faint, grating rasp against the iron pick. Then a tumbler catches hard deep inside the lock and refuses to drop or clear. The shackle stays locked solid, forcing Nadia to withdraw the picks empty-handed as drizzle beads across her knuckles.\n\nAbove, Maren Vale does not move away from the blue light framing the high shuttered window.\n\n<speech speaker=\"Maren Vale\" emotion=\"angry\" tone=\"flat and clipped\">“Two tries, same debt. Put the picks away and walk off this pier before I settle it myself.”</speech>\n\n---\n**POSSIBLE VECTORS:**\n1. Roll up the worn lockpicks and back away down the dock toward the fog.\n2. Put the picks away and answer Maren without leaving the doors.\n3. Step out of Maren’s line of sight along the warehouse flank.\n4. Stand your ground at the double doors and ask what it would take to earn access.\n*Or declare your own action.*\n+STOP_FLAG+",
+    "prose": "Favoring her bruised shoulder and hip, Nadia leans back in toward the chained double doors. She seats the worn lockpicks and bent tension wrench back into the narrow keyway of the heavy dockwarden padlock, easing her grip to adjust the angle and feel for the pins inside the damp housing.\n\nFor a moment, the wet brass gives a faint, grating rasp against the iron pick. Then a tumbler catches hard deep inside the lock and refuses to drop or clear. The shackle stays locked solid, forcing Nadia to withdraw the picks empty-handed as drizzle beads across her knuckles.\n\nAbove, Maren Vale does not move away from the blue light framing the high shuttered window.\n\n<speech speaker=\"Maren Vale\" emotion=\"angry\" tone=\"flat and clipped\">“Two tries, same debt. Put the picks away and walk off this pier before I settle it myself.”</speech>",
+    "gmTick": "- **Outcome & Pacing:** Pick the stubborn warehouse padlock again -> Failure (11 vs DC 19); a tumbler catches hard inside the housing, forcing Nadia to withdraw the worn lockpicks empty-handed while Maren watches | Mode: Escalate\n- **NPC Knowledge Gate:** Maren Vale (Hostile / Protective | Agenda: Keep the blue lantern safe inside the old warehouse) -> KNOWS/BELIEVES: (Nadia ignored her warning to put the iron away and tried to pick the warehouse padlock a second time, failing again) | IGNORANT OF: (Nadia's earlier unheard words about bringing the blue lantern before midnight)\n- **World Facts & Clocks:** The heavy dockwarden padlock remains firmly locked on the chained double doors. Nadia's worn lockpicks are still out in her hands. Nadia continues to favor her bruised shoulder and hip. Maren is watching from the open high shuttered window above in the blue light.\n- **Scene Cut-Off Point:** Maren Vale delivers a flat, final warning from the upper window after watching Nadia's second failed attempt.",
+    "vectors": [
+      "Roll up the worn lockpicks and back away down the dock toward the fog.",
+      "Put the picks away and answer Maren without leaving the doors.",
+      "Step out of Maren’s line of sight along the warehouse flank.",
+      "Stand your ground at the double doors and ask what it would take to earn access."
+    ],
+    "createdAt": "2026-12-24T19:19:02.274Z",
+    "diceCheck": {
+      "actionSummary": "Pick the stubborn warehouse padlock",
+      "visibility": "public",
+      "outcome": "failure",
+      "plan": {
+        "id": "12b90b1c-bfbc-4aba-9842-c8f92e0d8d3b",
+        "campaignId": "caad0fdb-0889-4285-b6c9-3f742e05bbb9",
+        "turnNumber": 7,
+        "playerInput": "Nadia Vale leans back in toward the padlock and works the lockpicks inside the housing again, adjusting her tension and angle as she tries to reset the stubborn pins.",
+        "actionSummary": "Pick the stubborn warehouse padlock",
+        "canonicalIntent": "pick the warehouse padlock",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "pick the warehouse padlock",
+            "ability": "dex",
+            "skill": "lockpicking",
+            "difficultyClass": 19,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "The padlock is notoriously stubborn and Maren Vale is watching from above after Nadia's previous failure, raising the tension and difficulty in a hard environment.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Nadia effortlessly bypasses the stubborn pins and the heavy padlock springs open.",
+            "narrationDetails": "The pick moves with absolute fluidity, sliding past rusted tumblers without a sound. The shackle pops open cleanly."
+          },
+          "success": {
+            "publicSummary": "Nadia works the pins carefully until the heavy padlock clicks open.",
+            "narrationDetails": "With a patient adjustment of tension and angle, Nadia aligns the remaining pins and opens the lock."
+          },
+          "mixed": {
+            "publicSummary": "Nadia manages to turn the core, but the rusted mechanism resists and demands a hidden cost.",
+            "narrationDetails": "The lock opens, but the struggle strains Nadia's worn lockpicks or draws immediate attention from Maren."
+          },
+          "failure": {
+            "publicSummary": "The padlock remains firmly shut as the stubborn pins refuse to yield.",
+            "narrationDetails": "A tumbler catches hard inside the housing, forcing Nadia to withdraw the picks empty-handed while Maren looks on."
+          },
+          "criticalFailure": {
+            "publicSummary": "A pick snaps inside the mechanism, jamming the padlock completely.",
+            "narrationDetails": "The tension wrench slips violently, snapping a pick off in the keyway and sealing the warehouse tighter than before."
+          }
+        },
+        "createdAt": "2026-12-24T19:18:58.186Z"
+      },
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              9
+            ],
+            "keptRoll": 9,
+            "total": 11,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 2307514927,
+        "committedAt": "2026-12-24T19:18:58.186Z"
+      }
+    },
+    "memoryBefore": {
+      "characterFacts": [
+        {
+          "id": "pc",
+          "name": "Nadia Vale",
+          "isPlayer": true,
+          "role": "Player character",
+          "knownFacts": [],
+          "ignorantOf": [],
+          "visualAnchor": "Nadia Vale, a cautious dock investigator carrying worn lockpicks and little money.",
+          "presentInScene": true,
+          "locationId": "new:old-warehouse-dock",
+          "healthState": "wounded",
+          "conditions": [
+            "bruised shoulder and hip"
+          ]
+        },
+        {
+          "id": "8f25ba4d-ba95-4a47-991f-e9c0ba19a9dc",
+          "name": "Maren Vale",
+          "isPlayer": false,
+          "role": "A ferrywoman who carefully remembers promises, debts, and who owes her.",
+          "knownFacts": [
+            "Nadia Vale is outside the locked warehouse asking for three silver coins for lantern oil.",
+            "Nadia Vale carries worn lockpicks and just failed to pick the warehouse padlock right in front of her."
+          ],
+          "ignorantOf": [],
+          "visualAnchor": "A ferrywoman who carefully remembers promises, debts, and who owes her.",
+          "agenda": {
+            "want": "Keep the blue lantern safe inside the old warehouse",
+            "scheme": "",
+            "leverage": "",
+            "progress": "Watched Nadia Vale pull lockpicks and fail to pick the warehouse padlock; warned her to put the iron away."
+          },
+          "locationId": "new:old-warehouse",
+          "presentInScene": true,
+          "voiceCard": {
+            "speechPattern": "Clipped, blunt, and economical with words; speaks in short, declarative sentences with a flat, measured rhythm that leaves no room for bargaining or warmth.",
+            "verbalTics": "Notable absence of endearments, apologies, or filler words. Frequently frames favors and requests in terms of ledger language—coin, weight, tide, and debt—and repeats key refusals flatly when pressed.",
+            "sampleLine": "Keep your promises for the priest; I only trade in silver and what comes back on the tide."
+          }
+        }
+      ],
+      "ledger": {
+        "locations": [
+          {
+            "id": "new:old-warehouse-dock",
+            "label": "Old Warehouse Dock",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          },
+          {
+            "id": "new:old-warehouse",
+            "label": "Old Warehouse",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "inventory": [
+          {
+            "id": "7d70f416-26a8-4470-a42d-ed8c534ae64e",
+            "name": "Worn Lockpicks",
+            "quantity": 1,
+            "holder": {
+              "type": "player"
+            },
+            "state": "A thin cloth roll of well-used iron picks and a bent tension wrench suited for stubborn harbor padlocks.",
+            "firstTurn": 0,
+            "updatedTurn": 0
+          },
+          {
+            "id": "8cca6b2d-d5b8-460d-99b2-fb29cae1f36d",
+            "name": "Copper Coins",
+            "quantity": 9,
+            "holder": {
+              "type": "player"
+            },
+            "state": "A meager handful of tarnished local coppers, barely enough for a meal or a ferry crossing.",
+            "firstTurn": 0,
+            "updatedTurn": 0
+          },
+          {
+            "id": "6055f042-26eb-45ff-b784-a13dbcfc9407",
+            "name": "Waxed Notebook",
+            "quantity": 1,
+            "holder": {
+              "type": "player"
+            },
+            "state": "A damp-resistant pocket journal holding tide notes, dock schedules, and brief investigative sketches.",
+            "firstTurn": 0,
+            "updatedTurn": 0
+          }
+        ],
+        "journal": [
+          {
+            "id": "turn1-opening-dock",
+            "turnNumber": 1,
+            "kind": "location",
+            "text": "Nadia Vale arrives at the rain-slick dock outside the old warehouse in the fog. The double doors are chained with a heavy dockwarden padlock, an iron ladder climbs the wet flank toward the upper loft, and a faint blue light leaks from a high shuttered window.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "informedIds": [],
+            "locationId": "new:old-warehouse-dock",
+            "importance": 2,
+            "tags": [
+              "old-warehouse",
+              "dock",
+              "padlock",
+              "blue-light",
+              "iron-ladder"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-24T19:18:00.305Z"
+          },
+          {
+            "id": "turn1-maren-inside",
+            "turnNumber": 1,
+            "kind": "event",
+            "text": "Maren Vale is inside the old warehouse keeping a blue lantern, unaware that Nadia Vale is outside on the dock.",
+            "provenance": "world",
+            "actorIds": [
+              "8f25ba4d-ba95-4a47-991f-e9c0ba19a9dc"
+            ],
+            "witnessIds": [],
+            "informedIds": [],
+            "locationId": "new:old-warehouse",
+            "importance": 3,
+            "tags": [
+              "maren-vale",
+              "old-warehouse",
+              "blue-lantern"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-24T19:18:00.305Z"
+          },
+          {
+            "id": "turn2-nadia-unheard-promise",
+            "turnNumber": 2,
+            "kind": "dialogue",
+            "text": "Standing alone on the rain-slick dock, Nadia Vale speaks toward the locked double doors of the old warehouse: \"I will bring your blue lantern before midnight.\" The drizzle and fog swallow her words, and no answer comes from inside.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "informedIds": [],
+            "locationId": "new:old-warehouse-dock",
+            "importance": 2,
+            "tags": [
+              "nadia-vale",
+              "old-warehouse-dock",
+              "blue-lantern",
+              "before-midnight",
+              "promise"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-24T19:18:09.583Z"
+          },
+          {
+            "id": "turn3-maren-refuses-loan",
+            "turnNumber": 3,
+            "kind": "dialogue",
+            "text": "Nadia Vale calls out through the locked warehouse doors asking Maren Vale to lend her three silver coins for lantern oil with a promise to repay tomorrow. Maren refuses from inside, saying she does not lend silver to strangers or buy promises, and orders Nadia to leave the dock at once.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc",
+              "8f25ba4d-ba95-4a47-991f-e9c0ba19a9dc"
+            ],
+            "witnessIds": [
+              "pc",
+              "8f25ba4d-ba95-4a47-991f-e9c0ba19a9dc"
+            ],
+            "informedIds": [],
+            "locationId": "new:old-warehouse-dock",
+            "importance": 3,
+            "tags": [
+              "maren-vale",
+              "nadia-vale",
+              "silver-coins",
+              "lantern-oil",
+              "refusal"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "socialImpact": {
+              "targets": [
+                {
+                  "id": "8f25ba4d-ba95-4a47-991f-e9c0ba19a9dc",
+                  "warmth": -0.5
+                }
+              ]
+            },
+            "createdAt": "2026-12-24T19:18:19.233Z"
+          },
+          {
+            "id": "turn4-nadia-falls-ladder",
+            "turnNumber": 4,
+            "kind": "event",
+            "text": "Nadia Vale tries to climb the slick iron ladder on the warehouse flank toward the blue light above. Halfway up, she slips and falls hard onto the timber dock, bruising her shoulder and hip with a loud thud. Maren Vale hears the crash, opens the high shuttered window to reveal a blue glow, and angrily confronts Nadia from above for not leaving the dock.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc",
+              "8f25ba4d-ba95-4a47-991f-e9c0ba19a9dc"
+            ],
+            "witnessIds": [
+              "pc",
+              "8f25ba4d-ba95-4a47-991f-e9c0ba19a9dc"
+            ],
+            "informedIds": [],
+            "locationId": "new:old-warehouse-dock",
+            "importance": 3,
+            "tags": [
+              "nadia-vale",
+              "maren-vale",
+              "iron-ladder",
+              "fall",
+              "blue-light"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "socialImpact": {
+              "targets": [
+                {
+                  "id": "8f25ba4d-ba95-4a47-991f-e9c0ba19a9dc",
+                  "warmth": -0.5,
+                  "respectFear": -0.5
+                }
+              ]
+            },
+            "createdAt": "2026-12-24T19:18:31.358Z"
+          },
+          {
+            "id": "turn5-nadia-leaps-ladder",
+            "turnNumber": 5,
+            "kind": "event",
+            "text": "Nadia Vale leaps from high on the iron ladder, dropping through the drizzle and landing hard on the rain-slick dock planks below. She stays on her feet despite the jolt to her bruised shoulder and hip. Watching from the high shuttered window in the blue light, Maren Vale tells Nadia she is still making a lot of noise for a stranger with nothing to trade, and orders her to walk off the pier before the tide turns.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc",
+              "8f25ba4d-ba95-4a47-991f-e9c0ba19a9dc"
+            ],
+            "witnessIds": [
+              "pc",
+              "8f25ba4d-ba95-4a47-991f-e9c0ba19a9dc"
+            ],
+            "informedIds": [],
+            "locationId": "new:old-warehouse-dock",
+            "importance": 2,
+            "tags": [
+              "nadia-vale",
+              "maren-vale",
+              "iron-ladder",
+              "leap",
+              "old-warehouse-dock"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-24T19:18:41.746Z"
+          },
+          {
+            "id": "turn6-nadia-fails-padlock",
+            "turnNumber": 6,
+            "kind": "event",
+            "text": "Nadia Vale asks Maren Vale to test her on picking the warehouse padlock and correct her mistakes, then unrolls her worn lockpicks and tries the heavy dockwarden padlock on the chained double doors. The bent tension wrench slips and a rusted tumbler jams tight, leaving the padlock locked. Watching from the high shuttered window, Maren Vale tells her, \"I don't give lessons to thieves on my pier. Put the iron away, or the next thing you break is your own luck.\"",
+            "provenance": "observed",
+            "actorIds": [
+              "pc",
+              "8f25ba4d-ba95-4a47-991f-e9c0ba19a9dc"
+            ],
+            "witnessIds": [
+              "pc",
+              "8f25ba4d-ba95-4a47-991f-e9c0ba19a9dc"
+            ],
+            "informedIds": [],
+            "locationId": "new:old-warehouse-dock",
+            "importance": 3,
+            "tags": [
+              "nadia-vale",
+              "maren-vale",
+              "padlock",
+              "lockpicks",
+              "old-warehouse-dock"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "socialImpact": {
+              "targets": [
+                {
+                  "id": "8f25ba4d-ba95-4a47-991f-e9c0ba19a9dc",
+                  "trust": -1,
+                  "warmth": -0.5,
+                  "respectFear": -0.5
+                }
+              ]
+            },
+            "createdAt": "2026-12-24T19:18:54.444Z"
+          }
+        ],
+        "playerLocationId": "new:old-warehouse-dock"
+      }
+    }
+  }
+]

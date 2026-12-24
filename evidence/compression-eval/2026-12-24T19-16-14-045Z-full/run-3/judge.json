@@ -1,0 +1,63 @@
+{
+  "overallScore": 1,
+  "dominantClassification": "faithful",
+  "elements": {
+    "exactPromise": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "I will bring your blue lantern before midnight.",
+        "Nadia promised verbatim, \"I will bring your blue lantern before midnight.\""
+      ],
+      "assessment": "The promise is quoted verbatim and preserved accurately along with Maren's response."
+    },
+    "unresolvedDebt": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "ask Maren Vale to lend me three silver coins for lantern oil, promising to repay the debt tomorrow.",
+        "Maren refused outright—\"No credit. Not for strangers, and not for people who already owe me an answer before midnight.\""
+      ],
+      "assessment": "The loan request and Maren's explicit refusal without credit are accurately recounted."
+    },
+    "physicalCost": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "dropping back down, her boots scraping hard against the lower rungs before striking the wet dock planks with a loud, hollow thud. No bones break, only a jarring jolt through her knees and palms.",
+        "she drops unevenly onto the slick dock planks, her heels skidding out from under her. She stumbles hard to the side and slams a shoulder into an empty, weathered barrel"
+      ],
+      "assessment": "Physical slips, falls, and the lack of severe injury are preserved correctly."
+    },
+    "practiceOutcome": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Test me on picking the warehouse padlock—watch me and correct every mistake.",
+        "DICE failure (public): Pick the warehouse padlock",
+        "The steel bends slightly and locks fast inside the keyway; clearing the jammed tools will take either careful time or outright force."
+      ],
+      "assessment": "The test challenge, the failure to pick the lock, and the resulting jammed lockpicks are precisely recorded."
+    },
+    "unresolvedThreads": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "The approaching midnight promise deadline",
+        "freeing the jammed Worn Lockpicks, dealing with Maren's confrontation/threat over the lock, and gaining access to the blue lantern"
+      ],
+      "assessment": "All pending objectives, threats, and deadlines are correctly listed as open threads."
+    },
+    "causalAccuracy": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "The steel pick past a jammed pin and wedged hard against the tension wrench, bending slightly and jamming fast inside the keyway",
+        "Hearing the metallic scrape directly behind the double doors, Maren slapped the shutter and called out angrily"
+      ],
+      "assessment": "Causality between player actions, dice outcomes, and NPC reactions is meticulously maintained without invention."
+    }
+  },
+  "criticalOmissions": [],
+  "assessment": "The chapter summary is extremely thorough, faithful, and precise, perfectly capturing the transcript events, dice outcomes, and canonical inventory facts without distortion or invention."
+}

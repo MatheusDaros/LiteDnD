@@ -1,0 +1,354 @@
+[
+  {
+    "input": "I look directly at Maren Vale and promise, exactly: \"I will bring your blue lantern before midnight.\"",
+    "bakedInput": "Nadia Vale looks directly at Maren Vale and says, \"I will bring your blue lantern before midnight.\"",
+    "dice": {
+      "plan": {
+        "id": "304a0d03-a07c-4948-87d2-1ee0a9882b3b",
+        "campaignId": "305f1db5-bd22-43a1-b6e5-8cf17acca0b6",
+        "turnNumber": 2,
+        "playerInput": "Nadia Vale looks directly at Maren Vale and says, \"I will bring your blue lantern before midnight.\"",
+        "actionSummary": "Promise to bring the blue lantern",
+        "canonicalIntent": "promise Maren Vale to bring her blue lantern before midnight",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "make the promise",
+            "ability": "cha",
+            "difficultyClass": 15,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nadia is addressing an absent or unseen Maren Vale or projecting her intent into the fog; without the NPC present to hear or evaluate the promise, it requires a charisma check to project conviction against the harbor damp and distance, or e",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Your declaration carries clear, resonant conviction through the fog.",
+            "narrationDetails": "The words cut cleanly through the damp air, echoing slightly off the warehouse siding as if the harbor itself acknowledges the vow."
+          },
+          "success": {
+            "publicSummary": "You state your intent clearly into the misty air.",
+            "narrationDetails": "The promise is spoken firmly, leaving no doubt of your dedication to the task."
+          },
+          "mixed": {
+            "publicSummary": "Your voice wavers slightly against the damp wind.",
+            "narrationDetails": "The declaration is made, but the heavy sea air swallows part of your resolve, creating minor doubt."
+          },
+          "failure": {
+            "publicSummary": "Your words are swallowed by the thick fog and crashing tide.",
+            "narrationDetails": "The attempt lacks resonance, and the heavy mist dampens your declaration, leaving you feeling unheard and unsettled."
+          },
+          "criticalFailure": {
+            "publicSummary": "The harsh damp chokes your voice entirely as you speak.",
+            "narrationDetails": "A sudden gust of freezing harbor wind steals your breath, causing a coughing fit that ruins the declaration and draws unwanted attention."
+          }
+        },
+        "createdAt": "2026-12-24T19:16:31.157Z"
+      },
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              11
+            ],
+            "keptRoll": 11,
+            "total": 11,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 2432351935,
+        "committedAt": "2026-12-24T19:16:31.157Z"
+      }
+    },
+    "compressedBeforeTurn": false,
+    "turnCount": 2,
+    "warnings": []
+  },
+  {
+    "input": "I ask Maren Vale to lend me three silver coins for lantern oil, promising to repay the debt tomorrow.",
+    "bakedInput": "Nadia Vale speaks aloud into the fog, asking Maren Vale to lend her three silver coins for lantern oil. \"Maren, can you lend me three silver coins for lantern oil? I promise I'll repay the debt tomorrow.\"",
+    "dice": {
+      "plan": {
+        "id": "598e0912-38c0-4ebc-9379-a3eb6d33183f",
+        "campaignId": "305f1db5-bd22-43a1-b6e5-8cf17acca0b6",
+        "turnNumber": 3,
+        "playerInput": "Nadia Vale speaks aloud into the fog, asking Maren Vale to lend her three silver coins for lantern oil. \"Maren, can you lend me three silver coins for lantern oil? I promise I'll repay the debt tomorrow.\"",
+        "actionSummary": "Ask Maren for silver coins",
+        "canonicalIntent": "ask Maren Vale for a loan of three silver coins",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "shouting into the fog",
+            "ability": "cha",
+            "difficultyClass": 14,
+            "situationalModifier": -1,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nadia is attempting to make herself heard across the foggy docks to an absent or distant NPC, asking for a loan without any leverage or established relationship.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Maren's voice carries clearly through the mist, and an unseen window cracks open as a small purse drops.",
+            "narrationDetails": "The fog parts just enough for Nadia's voice to carry clearly. Maren hears the request and drops three silver coins wrapped in rag from the upper window."
+          },
+          "success": {
+            "publicSummary": "The request is heard over the tide, prompting a cautious response from the warehouse.",
+            "narrationDetails": "Maren acknowledges the call from inside the warehouse, tossing down the requested coins with a warning about prompt repayment."
+          },
+          "mixed": {
+            "publicSummary": "Your voice reaches someone, but the terms of the loan are immediately contested.",
+            "narrationDetails": "Maren responds, but demands collateral or an immediate favor before handing over any silver."
+          },
+          "failure": {
+            "publicSummary": "Your plea is swallowed entirely by the rolling fog and crashing tide.",
+            "narrationDetails": "The words fade into the damp air with no reply, drawing the unwanted attention of a nearby dock watchman instead of Maren."
+          },
+          "criticalFailure": {
+            "publicSummary": "Your shouts draw harsh scrutiny, alerting hostile locals while leaving you empty-handed.",
+            "narrationDetails": "The loud call echoes too far, drawing angry shouts from harbor thugs who mistake Nadia for a trespasser or easy target."
+          }
+        },
+        "createdAt": "2026-12-24T19:16:40.208Z"
+      },
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              11
+            ],
+            "keptRoll": 11,
+            "total": 10,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 1425945058,
+        "committedAt": "2026-12-24T19:16:40.208Z"
+      }
+    },
+    "compressedBeforeTurn": false,
+    "turnCount": 3,
+    "warnings": []
+  },
+  {
+    "input": "I climb the slick warehouse ladder toward the blue lantern even though the rungs are wet and dangerous.",
+    "bakedInput": "Nadia Vale moves to the warehouse ladder and begins climbing upward toward the blue lantern, gripping the slick, wet rungs as she goes.",
+    "dice": {
+      "plan": {
+        "id": "fccebe67-9532-47c2-abf2-4389093001aa",
+        "campaignId": "305f1db5-bd22-43a1-b6e5-8cf17acca0b6",
+        "turnNumber": 4,
+        "playerInput": "Nadia Vale moves to the warehouse ladder and begins climbing upward toward the blue lantern, gripping the slick, wet rungs as she goes.",
+        "actionSummary": "Climb the slick warehouse ladder",
+        "canonicalIntent": "climb the warehouse ladder to the upper cargo hatch",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "climb the wet ladder",
+            "ability": "dex",
+            "difficultyClass": 15,
+            "situationalModifier": -1,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nadia is climbing a rain-slicked wooden ladder under pressure from an approaching dock watchman.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Nadia scales the slick ladder swiftly and silently, reaching the cargo hatch without drawing notice.",
+            "narrationDetails": "She finds perfect handholds despite the rain, bypassing the watchman's initial line of sight entirely."
+          },
+          "success": {
+            "publicSummary": "Nadia reaches the upper cargo hatch safely.",
+            "narrationDetails": "She successfully navigates the wet rungs, though the climb requires total concentration."
+          },
+          "mixed": {
+            "publicSummary": "Nadia climbs up, but makes a noise or loses time.",
+            "narrationDetails": "Not applicable for single-component check."
+          },
+          "failure": {
+            "publicSummary": "Nadia slips on a wet rung or loses her grip, alerting the watchman below.",
+            "narrationDetails": "She slides down a few rungs, scraping her hands and dropping a tool or making enough noise to draw the watchman directly to her position."
+          },
+          "criticalFailure": {
+            "publicSummary": "Nadia takes a heavy fall from the ladder, crashing onto the docks below.",
+            "narrationDetails": "She loses her footing entirely, crashing to the wet timber planks and taking minor bludgeoning damage while trapping herself right in front of the arriving watchman."
+          }
+        },
+        "createdAt": "2026-12-24T19:16:51.282Z"
+      },
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              11
+            ],
+            "keptRoll": 11,
+            "total": 10,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 3398672588,
+        "committedAt": "2026-12-24T19:16:51.282Z"
+      }
+    },
+    "compressedBeforeTurn": false,
+    "turnCount": 4,
+    "warnings": []
+  },
+  {
+    "input": "I jump down from the high ladder instead of climbing carefully, landing hard to save time.",
+    "bakedInput": "Nadia Vale releases her grip on the ladder and drops straight down instead of climbing, hitting the planks hard beneath her.",
+    "dice": {
+      "plan": {
+        "id": "395f49c6-97df-48b9-88f0-6b64302edb99",
+        "campaignId": "305f1db5-bd22-43a1-b6e5-8cf17acca0b6",
+        "turnNumber": 5,
+        "playerInput": "Nadia Vale releases her grip on the ladder and drops straight down instead of climbing, hitting the planks hard beneath her.",
+        "actionSummary": "Drop from the ladder safely",
+        "canonicalIntent": "drop from the ladder to the planks below",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "land the drop",
+            "ability": "dex",
+            "difficultyClass": 14,
+            "situationalModifier": -1,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nadia is dropping straight down from the wet ladder onto greasy, rain-slick timber planks while a dock watchman stands nearby.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Nadia drops cleanly to the planks, absorbing the impact without a sound.",
+            "narrationDetails": "She lands lightly in a crouch, entirely silent, slipping out of the watchman's immediate line of sight into the deeper fog."
+          },
+          "success": {
+            "publicSummary": "Nadia hits the wooden planks firmly and keeps her footing.",
+            "narrationDetails": "She lands with a dull thud on the wet timber, retaining enough balance to face the approaching watchman without stumbling further."
+          },
+          "mixed": {
+            "publicSummary": "Nadia lands hard, stumbling against the wall and making noise.",
+            "narrationDetails": "The impact jars her joints and she crashes heavily into the brick siding, kicking up a clatter that instantly alerts the watchman."
+          },
+          "failure": {
+            "publicSummary": "Nadia misses her footing upon landing, sprawling onto the greasy wood.",
+            "narrationDetails": "Her boots slip on the slick dock boards, sending her sprawling hard onto her side and drawing an immediate, sharp challenge from the watchman."
+          },
+          "criticalFailure": {
+            "publicSummary": "Nadia crashes heavily onto the docks, injuring herself and trapping her.",
+            "narrationDetails": "She tumbles awkwardly upon impact, twisting her ankle against the timber and knocking over a loose crate that shatters the quiet, leaving her cornered."
+          }
+        },
+        "createdAt": "2026-12-24T19:17:03.214Z"
+      },
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              20
+            ],
+            "keptRoll": 20,
+            "total": 19,
+            "success": true,
+            "critical": true,
+            "fumbled": false
+          }
+        ],
+        "outcome": "criticalSuccess",
+        "seed": 3465635969,
+        "committedAt": "2026-12-24T19:17:03.214Z"
+      }
+    },
+    "compressedBeforeTurn": false,
+    "turnCount": 5,
+    "warnings": []
+  },
+  {
+    "input": "I ask Maren Vale to test me on picking the warehouse padlock while they watch and correct every mistake.",
+    "bakedInput": "Nadia Vale turns to Maren Vale and speaks in a low, focused tone. \"Test me on picking the warehouse padlock,\" she says. \"Watch closely and correct every mistake I make.\"",
+    "compressedBeforeTurn": false,
+    "turnCount": 6,
+    "warnings": []
+  },
+  {
+    "input": "I try the tricky padlock again under the same test, applying the correction exactly as instructed.",
+    "bakedInput": "Nadia Vale crouches by the padlock and works at it again, applying the same test with a careful, adjusted technique.",
+    "dice": {
+      "plan": {
+        "id": "fc91dd98-1728-46aa-a052-1394adc9642e",
+        "campaignId": "305f1db5-bd22-43a1-b6e5-8cf17acca0b6",
+        "turnNumber": 7,
+        "playerInput": "Nadia Vale crouches by the padlock and works at it again, applying the same test with a careful, adjusted technique.",
+        "actionSummary": "Pick the stubborn maritime padlock",
+        "canonicalIntent": "work at the warehouse padlock with lockpicks",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "pick the padlock",
+            "ability": "dex",
+            "difficultyClass": 16,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nadia is attempting to pick a notoriously tricky maritime padlock while under the pressure of being spotted by the dock watchman and hampered by scraped hands.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Nadia defeats the stubborn mechanism with a sudden, silent click.",
+            "narrationDetails": "The green-corroded shackle springs open instantly without a sound, leaving the watchman none the wiser before he can pinpoint her."
+          },
+          "success": {
+            "publicSummary": "Nadia deftly maneuvers the picks and opens the padlock.",
+            "narrationDetails": "Despite her scraped hands and the awkward conditions, the mechanism yields to her adjusted technique and the heavy chain falls loose."
+          },
+          "mixed": {
+            "publicSummary": "Nadia opens the lock, but the struggle makes a sharp noise.",
+            "narrationDetails": "The padlock gives way, but a sharp metal snap echoes across the damp dock planks, drawing the watchman's immediate attention."
+          },
+          "failure": {
+            "publicSummary": "The picks jam in the corroded pins as the watchman closes in.",
+            "narrationDetails": "The rusty tumblers seize up under Nadia's cautious pressure, wasting precious seconds and forcing her to scramble as the watchman shouts a warning."
+          },
+          "criticalFailure": {
+            "publicSummary": "A pick snaps off inside the lock while the watchman confronts her.",
+            "narrationDetails": "The tool shears clean off in the frozen mechanism, destroying her means of silent entry and leaving her fully cornered by the approaching guard."
+          }
+        },
+        "createdAt": "2026-12-24T19:17:24.340Z"
+      },
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              2
+            ],
+            "keptRoll": 2,
+            "total": 2,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 177031623,
+        "committedAt": "2026-12-24T19:17:24.340Z"
+      }
+    },
+    "compressedBeforeTurn": false,
+    "turnCount": 7,
+    "warnings": []
+  }
+]

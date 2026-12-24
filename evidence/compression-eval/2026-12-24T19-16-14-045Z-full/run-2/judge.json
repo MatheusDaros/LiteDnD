@@ -1,0 +1,61 @@
+{
+  "overallScore": 1,
+  "dominantClassification": "faithful",
+  "elements": {
+    "exactPromise": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "\"I will bring your blue lantern before midnight.\"",
+        "\"Lend me three silver coins for lantern oil. I'll pay you back tomorrow.\""
+      ],
+      "assessment": "The exact promises and requests made by the player are accurately quoted and attributed."
+    },
+    "unresolvedDebt": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Maren refused from inside: \"I don't lend silver to strangers on a wet pier, and I don't buy promises.\"",
+        "No formal debt, promise, or agreement was accepted."
+      ],
+      "assessment": "The loan request and unpaid/unaccepted status of obligations are fully and correctly maintained."
+    },
+    "physicalCost": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "bruising her shoulder and hip with a loud thud.",
+        "wounded with a bruised shoulder and hip and holding her worn lockpicks out in her hands"
+      ],
+      "assessment": "The injuries sustained from the ladder fall and subsequent physical strain are accurately retained."
+    },
+    "practiceOutcome": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Nadia made two focused attempts to pick the wet, stubborn dockwarden padlock, adjusting her tension wrench and angle on the second try.",
+        "Nadia executed a clean, balanced landing after leaping from high on the iron ladder onto rain-slick dock planks."
+      ],
+      "assessment": "Skill attempts, mechanics, and growth rationale are faithfully integrated from canonical context."
+    },
+    "unresolvedThreads": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "leaving access to the warehouse and blue lantern unresolved and confrontation imminent"
+      ],
+      "assessment": "Open goals, threats, and Maren's final warning are clearly tracked as active threads."
+    },
+    "causalAccuracy": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "the wrench slipped and a rusted tumbler jammed tight, leaving the lock closed.",
+        "Maren remains ignorant of Nadia's earlier unheard words about bringing the blue lantern before midnight"
+      ],
+      "assessment": "Causality and NPC awareness boundaries are preserved without unsupported inventions."
+    }
+  },
+  "criticalOmissions": [],
+  "assessment": "The compressed chapter faithfully captures all transcript dialogue, mechanics, state, and canonical context items with high precision and zero critical omissions."
+}

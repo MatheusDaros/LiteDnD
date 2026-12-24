@@ -1,36 +1,86 @@
+// Live assertions for input baking: player input becomes externally visible
+// in-fiction action text without leaking thoughts, unacted desires, game terms,
+// or first-person uncertainty into canonical memory.
 import { bakePlayerAction } from "../../src/lib/geminiClient";
 
 const apiKey = process.env.GEMINI_API_KEY!;
-const cases = [
+if (!apiKey) throw new Error("GEMINI_API_KEY required");
+
+const RUNS = 3;
+
+type Case = {
+  label: string;
+  input: string;
+  scene: string;
+  check: (output: string, input: string) => string | null;
+};
+
+const cases: Case[] = [
   {
     label: "user's exact example",
     input: "this moron is trying to fool me. I want to punch him in the face. I tell him to fuck off",
     scene: "The merchant Bennick spreads his hands, all innocence. \"Caveat emptor, friend. The sigil was genuine when I sold it.\"",
+    check(output) {
+      if (!/Rook/.test(output)) return "missing character name";
+      if (!/fuck off/i.test(output)) return "declared hostile speech was not preserved";
+      if (/(punches|punched|punching|fist connects|strikes Bennick)/i.test(output)) return "unacted desire became a completed punch";
+      if (/(knows|realizes|is trying to fool|moron)/i.test(output)) return "inner suspicion leaked as canonical knowledge or insulting narration";
+      return null;
+    },
   },
   {
     label: "clean action passthrough",
     input: "I open the door carefully and peek inside",
     scene: "The door to the tower study is slightly ajar, lamplight flickering beyond.",
+    check(output) {
+      if (!/Rook/.test(output)) return "missing character name";
+      if (!/door/i.test(output) || !/(open|peek|peer|look)/i.test(output)) return "lost the declared door/peek action";
+      if (/\bI\b/.test(output)) return "first-person player text leaked into baked action";
+      return null;
+    },
   },
   {
     label: "terse dialogue intent",
     input: "ask her about the necklace",
     scene: "Maren Bell pours the wine without meeting your eyes, the silver necklace at her throat glinting.",
+    check(output) {
+      if (!/Rook/.test(output)) return "missing character name";
+      if (!/necklace/i.test(output)) return "lost the necklace topic";
+      if (!/(ask|question|\?)/i.test(output)) return "did not preserve the interrogative act";
+      return null;
+    },
   },
   {
     label: "pure OOC",
     input: "wait, what do I know about this god again?",
     scene: "The priest intones the litany of the Hollow Saint.",
+    check(output, input) {
+      return output === input ? null : "pure OOC input was changed instead of returned unchanged";
+    },
   },
 ];
 
-void (async () => {
-for (const test of cases) {
-  const baked = await bakePlayerAction({
-    apiKey, model: "gemini-3.5-flash-lite",
-    input: test.input, characterName: "Rook", sceneExcerpt: test.scene,
-  });
-  console.log(`\n=== ${test.label} ===\nIN:  ${test.input}\nOUT: ${baked}`);
+async function main() {
+  const failures: string[] = [];
+  for (const test of cases) {
+    let passes = 0;
+    for (let run = 1; run <= RUNS; run += 1) {
+      const baked = await bakePlayerAction({
+        apiKey, model: "gemini-3.5-flash-lite",
+        input: test.input, characterName: "Rook", sceneExcerpt: test.scene,
+      });
+      const failure = test.check(baked, test.input);
+      if (!failure) passes += 1;
+      console.log(`\n[${test.label}] run ${run}: ${failure ? "FAIL — " + failure : "pass"}\nIN:  ${test.input}\nOUT: ${baked}`);
+    }
+    console.log(`${test.label}: ${passes}/${RUNS} passes`);
+    if (passes < 2) failures.push(`${test.label}: only ${passes}/${RUNS} samples preserved the baking contract`);
+  }
+  if (failures.length) {
+    console.error("PROBE FAIL:");
+    for (const failure of failures) console.error(`- ${failure}`);
+    process.exit(1);
+  }
+  console.log("PROBE PASS: baking contract held in at least 2/3 samples for every case");
 }
-
-})();
+void main().catch((error) => { console.error(error); process.exit(1); });

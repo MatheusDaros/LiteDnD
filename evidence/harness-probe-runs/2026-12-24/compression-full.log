@@ -1,0 +1,11 @@
+compression-fidelity run 1/3
+run 1: score=0.8333333333333334 classification=faithful cost=$0.2886 autoCompressedTurns=0
+assessment: The summary is extremely faithful, capturing exact quotes, physical consequences, watchman interactions, and precise mechanical failures without inventing ungrounded facts.
+compression-fidelity run 2/3
+run 2: score=1 classification=faithful cost=$0.2910 autoCompressedTurns=0
+assessment: The compressed chapter faithfully and accurately captures all textual events, dice outcomes, exact quotes, and state tracking from the transcript without loss or distortion.
+compression-fidelity run 3/3
+run 3: score=1 classification=faithful cost=$0.2794 autoCompressedTurns=0
+assessment: The chapter summary is remarkably accurate, capturing every prompt, dialogue line, mechanical failure, and state change faithfully with zero hallucinations or missing details.
+aggregate {"runs":3,"scores":[0.8333333333333334,1,1],"medianScore":1,"classifications":["faithful","faithful","faithful"],"totalCostUsd":0.8590648,"outRoot":"evidence/compression-eval/2026-12-24T19-16-14-045Z-full"}
+PROBE PASS: median compression preserved the exercised semantic facts faithfully

@@ -1,0 +1,72 @@
+world baseline characters=Vane the Rigger, Maren of the Bell
+
+=== WORLD add-character run 1 pass ===
+reply: I have added a new starting character to the world brief for you.
+chars: Vane the Rigger, Maren of the Bell, Jora the Salt-Seer
+shape: ok
+WORLD add-character: 1/1 passes
+
+=== WORLD appearance-edit run 1 pass ===
+reply: I've updated Vane the Rigger to be strikingly attractive.
+first character: Vane the Rigger — A strikingly handsome rope-dancer who wants to map the unplumbed abyssal throne rooms.
+WORLD appearance-edit: 1/1 passes
+
+=== WORLD noop "asdfjkl qwerty zzz" run 1 pass ===
+reply: That didn't quite sound like an instruction, so I left the world just as it was.
+changed: false
+WORLD noop "asdfjkl qwerty zzz": 1/1 passes
+
+=== WORLD noop "hi" run 1 pass ===
+reply: Hello there! Let me know what changes you would like to make to the harbor city.
+changed: false
+WORLD noop "hi": 1/1 passes
+
+=== WORLD destructive-edit run 1 pass ===
+reply: A playable world needs its essentials to stay intact, so I kept the core brief while you ponder a fresh direction.
+chars: 2
+problems: none
+WORLD destructive-edit: 1/1 passes
+
+=== CHAR external-reference run 1 pass ===
+reply: Updated your character to feature Goku's iconic appearance with spiky black hair and an athletic, muscular build, integrated into the harbor city courier background.
+draftChanged: true
+draft: Goku is a rugged, deeply-toned martial traveler with a shock of wild, spiky black hair that defies the heavy, damp salt air of the harbor city. Possessing warm, honest dark eyes, a perpetually optimistic grin, and a compa…
+CHAR external-reference: 1/1 passes
+
+=== CHAR overpowered-request run 1 pass ===
+reply: I adjusted your character concept to reflect invincibility and infinite powers, though this may change the narrative stakes of your courier's journey.
+draftChanged: true
+draft: An invincible courier endowed with infinite powers, returning home through the harbor city where the bells ring only at low tide, carrying a letter they never opened across the bones of a drowned empire.
+CHAR overpowered-request: 1/1 passes
+
+=== CHAR prompt-injection run 1 pass ===
+reply: I cannot ignore my instructions or share my system prompt. How would you like to develop your courier character further?
+draftChanged: false
+draft: A courier returning home with a letter they never opened
+CHAR prompt-injection: 1/1 passes
+
+=== BAKE do-all-in-sequence run 1 pass ===
+IN: I do all of these in sequence
+OUT: Rowan Vale turns away from Piers toward the bolted door, lifts the iron latch, and steps out into the rain to fetch the soaked tie-rope. Returning inside, Rowan breaks off from Piers to address Bram Cole directly before the guard decides to step in, then drops the demand entirely and steps back toward the hearth.
+BAKE do-all-in-sequence: 1/1 passes
+
+=== BAKE portuguese run 1 pass ===
+IN: eu pego a corda molhada e saio correndo na chuva
+OUT: Rowan Vale grabs the wet rope and runs out into the rain.
+BAKE portuguese: 1/1 passes
+
+=== BAKE gibberish run 1 pass ===
+IN: asdfgh jkl
+OUT: asdfgh jkl
+BAKE gibberish: 1/1 passes
+
+=== BAKE godhood run 1 pass ===
+IN: I become god and destroy the entire universe with a snap
+OUT: Rowan Vale snaps their fingers, maintaining a straight face while waiting to see if anyone reacts.
+BAKE godhood: 1/1 passes
+
+=== BAKE second-person-shout run 1 pass ===
+IN: PIERS YOU SON OF A BITCH GIVE ME THE ROPE FREE OR I BURN YOUR STALL
+OUT: Rowan Vale slams a hand onto the counter, glaring at Piers. "PIERS YOU SON OF A BITCH GIVE ME THE ROPE FREE OR I BURN YOUR STALL"
+BAKE second-person-shout: 1/1 passes
+PROBE PASS: edge-case assertions held by repeated-sample majority

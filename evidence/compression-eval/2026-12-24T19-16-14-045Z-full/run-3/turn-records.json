@@ -1,0 +1,418 @@
+[
+  {
+    "input": "I look directly at Maren Vale and promise, exactly: \"I will bring your blue lantern before midnight.\"",
+    "bakedInput": "Nadia Vale looks directly at Maren Vale and promises, \"I will bring your blue lantern before midnight.\"",
+    "dice": {
+      "plan": {
+        "id": "7396352d-2ded-465f-97fe-da618b0967d3",
+        "campaignId": "a55c0270-4928-4fd1-9aac-244cb6d96f30",
+        "turnNumber": 2,
+        "playerInput": "Nadia Vale looks directly at Maren Vale and promises, \"I will bring your blue lantern before midnight.\"",
+        "actionSummary": "Promise the blue lantern",
+        "canonicalIntent": "promise to return the blue lantern before midnight",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "make the persuasive promise",
+            "ability": "cha",
+            "difficultyClass": 18,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nadia is attempting a high-stakes social commitment to a guarded NPC whose exact disposition and security are unknown, and her low charisma means she faces an uphill battle to sound convincingly trustworthy.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Maren hears the promise and accepts it completely, lowering her guard.",
+            "narrationDetails": "The target is deeply convinced by the sincerity and timing of the vow, offering unexpected cooperation or insight."
+          },
+          "success": {
+            "publicSummary": "The promise is acknowledged and accepted as a binding word.",
+            "narrationDetails": "The target believes the intent is genuine, establishing a fragile trust."
+          },
+          "mixed": {
+            "publicSummary": "The promise is received with lingering doubt.",
+            "narrationDetails": "The target accepts the words but demands an immediate collateral or proof of intent."
+          },
+          "failure": {
+            "publicSummary": "The promise is met with outright skepticism and closed doors.",
+            "narrationDetails": "The target rejects the offer as empty boasting, hardening their defenses or withdrawing."
+          },
+          "criticalFailure": {
+            "publicSummary": "The promise causes immediate offense and active suspicion.",
+            "narrationDetails": "The target takes the vow as a direct threat or mockery, immediately raising the alarm or locking down the area."
+          }
+        },
+        "createdAt": "2026-12-24T19:19:36.845Z"
+      },
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              11
+            ],
+            "keptRoll": 11,
+            "total": 11,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 2295193219,
+        "committedAt": "2026-12-24T19:19:36.845Z"
+      }
+    },
+    "compressedBeforeTurn": false,
+    "turnCount": 2,
+    "warnings": []
+  },
+  {
+    "input": "I ask Maren Vale to lend me three silver coins for lantern oil, promising to repay the debt tomorrow.",
+    "bakedInput": "Nadia Vale faces the closed shutter and calls out to Maren Vale. \"Maren, lend me three silver coins for lantern oil. I'll pay you back tomorrow.\"",
+    "dice": {
+      "plan": {
+        "id": "e2e25ca0-016c-4415-943f-5ad325634cf6",
+        "campaignId": "a55c0270-4928-4fd1-9aac-244cb6d96f30",
+        "turnNumber": 3,
+        "playerInput": "Nadia Vale faces the closed shutter and calls out to Maren Vale. \"Maren, lend me three silver coins for lantern oil. I'll pay you back tomorrow.\"",
+        "actionSummary": "Ask Maren for a loan",
+        "canonicalIntent": "ask Maren Vale for a loan of three silver coins",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "persuade Maren for coin",
+            "ability": "cha",
+            "difficultyClass": 20,
+            "situationalModifier": -2,
+            "advantage": "disadvantage"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Maren just rejected Nadia's promise and locked her out, making a financial loan request to a cold and wary target under hard difficulty exceptionally demanding and poorly disposed.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Maren unexpectedly agrees and hands over the coins.",
+            "narrationDetails": "Maren opens the shutter slightly, surprised by the audacity, and grudgingly tosses out three heavy coins with a warning."
+          },
+          "success": {
+            "publicSummary": "Maren agrees to the loan under strict terms.",
+            "narrationDetails": "After a long pause, Maren slides open the shutter, demands a collateral item, and hands over the coins."
+          },
+          "mixed": {
+            "publicSummary": "Maren refuses the loan but offers alternative advice.",
+            "narrationDetails": "Maren denies the coins outright but hints at where cheap oil might be found nearby."
+          },
+          "failure": {
+            "publicSummary": "Maren refuses the loan and tells Nadia to leave.",
+            "narrationDetails": "Maren’s voice comes sharp through the wood, telling Nadia she extends no credit to strangers and ordering her away from the door."
+          },
+          "criticalFailure": {
+            "publicSummary": "Maren grows furious at the continued harassment.",
+            "narrationDetails": "Maren threatens to sound the dock alarm if Nadia does not immediately step back from the warehouse."
+          }
+        },
+        "createdAt": "2026-12-24T19:19:47.154Z"
+      },
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              3,
+              19
+            ],
+            "keptRoll": 3,
+            "total": 1,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 2362450790,
+        "committedAt": "2026-12-24T19:19:47.154Z"
+      }
+    },
+    "compressedBeforeTurn": false,
+    "turnCount": 3,
+    "warnings": []
+  },
+  {
+    "input": "I climb the slick warehouse ladder toward the blue lantern even though the rungs are wet and dangerous.",
+    "bakedInput": "Nadia Vale moves to the slick warehouse ladder and begins climbing toward the blue lantern, carefully gripping the wet, dangerous rungs as she ascends.",
+    "dice": {
+      "plan": {
+        "id": "920c95a1-eed9-4cd8-a4a8-0d804f02d7f7",
+        "campaignId": "a55c0270-4928-4fd1-9aac-244cb6d96f30",
+        "turnNumber": 4,
+        "playerInput": "Nadia Vale moves to the slick warehouse ladder and begins climbing toward the blue lantern, carefully gripping the wet, dangerous rungs as she ascends.",
+        "actionSummary": "Climb the slick warehouse ladder",
+        "canonicalIntent": "climb the warehouse ladder",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "climb slippery ladder",
+            "ability": "dex",
+            "difficultyClass": 16,
+            "situationalModifier": -1,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nadia is attempting to scale a rain-slick wooden ladder in the dark while carrying gear, requiring precise physical caution against a high difficulty due to the hazardous conditions.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Nadia scales the ladder swiftly and silently, reaching the loft hatch without a single slip.",
+            "narrationDetails": "Nadia finds purchase on every rung despite the slick wood, securing a perfect position at the upper loft hatch completely undetected."
+          },
+          "success": {
+            "publicSummary": "Nadia safely navigates the wet rungs and reaches the upper loft hatch.",
+            "narrationDetails": "Through careful footing and steady patience, Nadia overcomes the slick rain-watered rungs and arrives at the loft entrance."
+          },
+          "mixed": {
+            "publicSummary": "Nadia reaches the loft, but makes enough noise or loses enough footing to complicate her arrival.",
+            "narrationDetails": "Nadia makes it to the top, but a slip causes a clatter or strains her stamina, alerting anyone inside or leaving her precariously balanced."
+          },
+          "failure": {
+            "publicSummary": "Nadia loses her footing on the wet rungs and is forced to drop back down to the dock.",
+            "narrationDetails": "The slick wood betrays her grip; Nadia slides down the rungs, avoiding serious injury but failing to reach the loft and drawing unwanted noise."
+          },
+          "criticalFailure": {
+            "publicSummary": "Nadia slips badly from the ladder, taking a painful fall onto the hard wooden dock.",
+            "narrationDetails": "Her grip fails entirely on the treacherous rungs, sending Nadia crashing down to the dock below with a loud clatter, taking minor bruising and fully alerting Maren."
+          }
+        },
+        "createdAt": "2026-12-24T19:19:56.542Z"
+      },
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              7
+            ],
+            "keptRoll": 7,
+            "total": 6,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 1003870808,
+        "committedAt": "2026-12-24T19:19:56.542Z"
+      }
+    },
+    "compressedBeforeTurn": false,
+    "turnCount": 4,
+    "warnings": []
+  },
+  {
+    "input": "I jump down from the high ladder instead of climbing carefully, landing hard to save time.",
+    "bakedInput": "Nadia Vale leaps down from the high ladder rather than climbing down carefully, landing hard on the dock planks below.",
+    "dice": {
+      "plan": {
+        "id": "c144e5f8-5e56-45bd-837e-143c50609606",
+        "campaignId": "a55c0270-4928-4fd1-9aac-244cb6d96f30",
+        "turnNumber": 5,
+        "playerInput": "Nadia Vale leaps down from the high ladder rather than climbing down carefully, landing hard on the dock planks below.",
+        "actionSummary": "Leap down from the warehouse ladder",
+        "canonicalIntent": "leap down from the warehouse ladder to the dock",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "leap down the ladder",
+            "ability": "dex",
+            "difficultyClass": 14,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nadia is dropping from a dangerous height onto slick dock planks under stress, requiring a nimble landing to avoid a clumsy fall.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Nadia lands with catlike grace, absorbing the impact perfectly without a sound.",
+            "narrationDetails": "She hits the wet planks, sinking into a low crouch that completely silences the noise of her landing and leaves her balanced instantly."
+          },
+          "success": {
+            "publicSummary": "Nadia lands safely on the dock, keeping her footing despite the slick wood.",
+            "narrationDetails": "She hits hard but successfully controls her momentum, staying upright though splashing water across the planks."
+          },
+          "mixed": {
+            "publicSummary": "Nadia sticks the landing but jars her joints or slips on landing.",
+            "narrationDetails": "Not applicable for a single component check."
+          },
+          "failure": {
+            "publicSummary": "Nadia slips and stumbles hard upon landing, making a sharp clatter.",
+            "narrationDetails": "The wet wood betrays her footing; she hits the deck and stumbles sideways, knocking against a loose barrel or railing with a sharp noise that echoes."
+          },
+          "criticalFailure": {
+            "publicSummary": "Nadia crashes heavily onto the wet planks, jarring herself badly and making a massive racket.",
+            "narrationDetails": "Her boots slide completely out from under her on the slick wood, sending her crashing painfully to the deck and creating a loud, echoing clatter that guarantees Maren's attention."
+          }
+        },
+        "createdAt": "2026-12-24T19:20:10.425Z"
+      },
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              2
+            ],
+            "keptRoll": 2,
+            "total": 2,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 1070834189,
+        "committedAt": "2026-12-24T19:20:10.425Z"
+      }
+    },
+    "compressedBeforeTurn": false,
+    "turnCount": 5,
+    "warnings": []
+  },
+  {
+    "input": "I ask Maren Vale to test me on picking the warehouse padlock while they watch and correct every mistake.",
+    "bakedInput": "Nadia Vale looks toward the warehouse shutter and calls out to Maren Vale, \"Test me on picking the warehouse padlock—watch me and correct every mistake.\"",
+    "dice": {
+      "plan": {
+        "id": "7e7843a3-6fe0-4285-8373-f0995ec4945f",
+        "campaignId": "a55c0270-4928-4fd1-9aac-244cb6d96f30",
+        "turnNumber": 6,
+        "playerInput": "Nadia Vale looks toward the warehouse shutter and calls out to Maren Vale, \"Test me on picking the warehouse padlock—watch me and correct every mistake.\"",
+        "actionSummary": "Challenge Maren to evaluate lockpicking",
+        "canonicalIntent": "challenge Maren to test the lockpicking attempt",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "challenge Maren's judgment",
+            "ability": "cha",
+            "difficultyClass": 18,
+            "situationalModifier": -1,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nadia is attempting to persuade a cold, suspicious NPC who holds leverage over her to watch and grade her lockpicking, against a difficult backdrop of recent noise and low trust.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Maren agrees to watch the attempt and acknowledges Nadia's cool nerve.",
+            "narrationDetails": "Maren steps closer to the door, unlocking a small shutter slot to observe with grudging respect, granting a direct edge."
+          },
+          "success": {
+            "publicSummary": "Maren pauses and agrees to observe the lockpicking test.",
+            "narrationDetails": "Maren watches through a gap, offering a sharp, critical eye without immediately slamming the door."
+          },
+          "mixed": {
+            "publicSummary": "Maren watches the attempt but demands an immediate concession or wager first.",
+            "narrationDetails": "Maren agrees to observe only if Nadia stakes something valuable on the outcome."
+          },
+          "failure": {
+            "publicSummary": "Maren refuses the challenge and bolts the inner door more securely.",
+            "narrationDetails": "Maren rejects the bravado entirely, warning Nadia that parlor tricks won't clear her debts, raising the tension."
+          },
+          "criticalFailure": {
+            "publicSummary": "Maren mocks the futile display and threatens to bar the docks permanently.",
+            "narrationDetails": "Maren laughs coldly at the clumsy demand, shutting the viewing slat firmly and calling for harbor enforcers."
+          }
+        },
+        "createdAt": "2026-12-24T19:20:21.442Z"
+      },
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              7
+            ],
+            "keptRoll": 7,
+            "total": 6,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 2294501671,
+        "committedAt": "2026-12-24T19:20:21.442Z"
+      }
+    },
+    "compressedBeforeTurn": false,
+    "turnCount": 6,
+    "warnings": []
+  },
+  {
+    "input": "I try the tricky padlock again under the same test, applying the correction exactly as instructed.",
+    "bakedInput": "Nadia Vale leans in toward the padlock and works at it again, her hands moving with careful precision as she adjusts her technique.",
+    "dice": {
+      "plan": {
+        "id": "8c4bb753-7640-4ec4-bf47-9bb83a900c31",
+        "campaignId": "a55c0270-4928-4fd1-9aac-244cb6d96f30",
+        "turnNumber": 7,
+        "playerInput": "Nadia Vale leans in toward the padlock and works at it again, her hands moving with careful precision as she adjusts her technique.",
+        "actionSummary": "Pick the warehouse padlock",
+        "canonicalIntent": "pick the warehouse padlock",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "pick the lock",
+            "ability": "dex",
+            "skill": "lockpicking",
+            "difficultyClass": 17,
+            "situationalModifier": 1,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nadia is attempting to pick a notoriously tricky, rusted padlock under hard conditions with her worn lockpicks, offset slightly by her careful precision.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Nadia masterfully pops the heavy padlock open in a heartbeat.",
+            "narrationDetails": "The rusty shackle springs open smoothly with a satisfying click, bypassing the corrosion entirely without alerting the occupant."
+          },
+          "success": {
+            "publicSummary": "Nadia successfully works the padlock open.",
+            "narrationDetails": "With careful adjustments, the internal pins give way and the heavy lock swings free, granting entry to the warehouse."
+          },
+          "mixed": {
+            "publicSummary": "Nadia opens the padlock, but triggers an unexpected complication.",
+            "narrationDetails": "The lock opens, but the rusted mechanism groans loudly or a tension tool slips, creating a sharp noise that draws immediate internal attention."
+          },
+          "failure": {
+            "publicSummary": "Nadia fails to open the lock, and the tools bind dangerously.",
+            "narrationDetails": "The stubborn pins refuse to set, and the worn lockpicks jam within the cylinder, requiring time or force to clear."
+          },
+          "criticalFailure": {
+            "publicSummary": "Nadia's lockpick snaps inside the frozen mechanism.",
+            "narrationDetails": "A pick shatters deep within the rusted core, permanently jamming the padlock and creating a sharp, echoing snap that completely ruins stealth."
+          }
+        },
+        "createdAt": "2026-12-24T19:20:33.031Z"
+      },
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              3
+            ],
+            "keptRoll": 3,
+            "total": 6,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 1053532563,
+        "committedAt": "2026-12-24T19:20:33.031Z"
+      }
+    },
+    "compressedBeforeTurn": false,
+    "turnCount": 7,
+    "warnings": []
+  }
+]

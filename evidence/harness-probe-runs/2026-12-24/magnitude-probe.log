@@ -1,0 +1,9 @@
+repetition run 1: warmth=-0.5; journal=[{"kind":"dialogue","text":"Rook told Greta her bread is the best in the valley yet again, eliciting a practiced, tired smile","socialImpact":{"targets":[{"id":"greta","warmth":-0.5}]}}]
+repetition run 2: warmth=-0.5; journal=[{"kind":"dialogue","text":"Rook told Greta again that her bread is the best in the valley, and Greta responded with a practiced","socialImpact":{"targets":[{"id":"greta","warmth":-0.5}]}}]
+repetition run 3: warmth=-0.5; journal=[{"kind":"dialogue","text":"Rook told Greta once more that her bread is the best in the valley","socialImpact":{"targets":[{"id":"greta","warmth":-0.5}]}}]
+sacrifice run 1: warmth=2; journal=[{"kind":"inventory","text":"Rook gave Greta his last silver coin meant for the ferry home so she could pay the miller and keep h","socialImpact":{"targets":[{"id":"greta","trust":1,"warmth":2}]}}]
+sacrifice run 2: warmth=2; journal=[{"kind":"event","text":"Rook gave Greta the last silver coin needed for the ferry home so she could pay the miller, choosing","socialImpact":{"targets":[{"id":"greta","trust":1.5,"warmth":2,"respectFear":1}]}}]
+sacrifice run 3: warmth=2; journal=[{"kind":"event","text":"Rook gave Greta his last ferry silver coin so she could pay the miller and keep her oven lit, choosi","socialImpact":{"targets":[{"id":"greta","trust":1,"warmth":2,"respectFear":1}]}}]
+
+summary: repetition median=-0.5 samples=-0.5,-0.5,-0.5; sacrifice median=2 samples=2,2,2; stronger-in=3/3
+PROBE PASS: repetition diluted and first-time sacrifice materially stronger across repeated samples

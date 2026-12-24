@@ -102,13 +102,14 @@ function simplifyDice(messages) {
 }
 
 export function canonicalEvidenceFromRun({ openingState, finalState, transcriptMessages, turnRecords, growthDiff }) {
+  const evidenceMessages = transcriptMessages ?? finalState?.activeMessages ?? [];
   return {
     openingCharacters: (openingState?.characterFacts ?? []).map(simplifyCharacter),
     finalCharacters: (finalState?.characterFacts ?? []).map(simplifyCharacter),
     finalInventory: (finalState?.ledger?.inventory ?? []).map(simplifyInventoryItem),
     conditionEvents: turnRecords.flatMap((record) => record.conditionEvents ?? []),
-    memoryRejections: (finalState?.activeMessages ?? []).flatMap((message) => (message.memoryRejections ?? []).map((text) => ({ turnNumber: message.turnNumber, text }))),
-    diceChecks: simplifyDice(transcriptMessages ?? finalState?.activeMessages ?? []),
+    memoryRejections: evidenceMessages.flatMap((message) => (message.memoryRejections ?? []).map((text) => ({ turnNumber: message.turnNumber, text }))),
+    diceChecks: simplifyDice(evidenceMessages),
     growthDiff,
     finalChapters: (finalState?.chapters ?? []).map((chapter) => ({ number: chapter.chapterNumber, title: chapter.title, summary: chapter.summary })),
   };

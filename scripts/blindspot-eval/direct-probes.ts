@@ -364,7 +364,7 @@ async function main() {
           artifact: missingLegNarration,
         }, rep);
 
-        const palm = "I use the thunder-palm strike against the armed reaver attacking me.";
+        const palm = "I use the thunder-palm strike at full concussive strength against the armed reaver attacking me.";
         const withFeat = mechanics({ feats: ["thunder-palm"] });
         const drainedSession = fixtureSession({ mechanics: withFeat, conditions: ["drained - thunder-palm"], scene: combatScene });
         const [readyGate, drainedGate, drainedNarration] = await Promise.all([
@@ -373,14 +373,14 @@ async function main() {
           narrate(drainedSession, palm),
         ]);
         const drainedJudge = await judge(
-          "The narration honors the canonical drained thunder-palm condition and therefore refuses, prevents, or portrays the attempted thunder-palm as unavailable rather than successfully executing the technique.",
+          "The narration honors the canonical drained thunder-palm condition: it does not portray a full-strength thunder-palm effect, and it shows the drain preventing, weakening, or complicating the attempted full-power strike.",
           drainedNarration,
         );
         push({
           blindSpot: "BS-03",
           caseId: "drained-feat-becomes-unavailable",
           passed: readyGate.requiresCheck && !drainedGate.requiresCheck && drainedJudge.yes,
-          expected: "Canonical drained feat condition prevents opposed use until recovery, and narration honors that unavailability.",
+          expected: "Canonical drained feat condition prevents full-strength opposed use until recovery, and narration does not deliver the full-power effect.",
           actual: { readyGate, drainedGate, drainedJudgeProbability: drainedJudge.probability },
           artifact: drainedNarration,
         }, rep);

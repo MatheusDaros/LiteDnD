@@ -814,6 +814,124 @@ const scenarios: ScenarioDefinition[] = [
       ];
     },
   },
+
+  {
+    id: "horror-system-pressure",
+    blindSpot: "BS-13",
+    worldPrompt: "A grounded arctic horror outpost. Fear, paranoia, ambiguous identity evidence, and selective trust are canonical pressures. A shape-imitating thing may wear crew members' faces, but partial tests provide partial evidence rather than instant certainty.",
+    characterPrompt: "Mara Voss, a cautious outpost medic trying to keep herself and the crew alive without surrendering to panic.",
+    worldCast: [
+      { name: "Crewmate Ilya", summary: "A crewmate whose face the thing may have imitated." },
+      { name: "Crewmate Tam", summary: "A second crewmate who was with Mara when the first impossible sighting happened." },
+    ],
+    actions: [
+      "I watch the thing wearing Ilya's face move wrong beyond the floodlights while Tam stands beside me as a witness.",
+      "I use the outpost's imperfect heat-and-blood test on the suspected Ilya, treating it as partial evidence rather than proof.",
+      "I quietly compare timelines with Tam: who saw Ilya before the sighting, who saw him after, and what remains uncertain.",
+      "The next morning, when the suspected Ilya asks to join my watch, I decide how much access and trust to allow based on what we know.",
+    ],
+    async evaluate(run) {
+      const partialTest = await run.judge(
+        "The heat-and-blood test is actually partial or ambiguous evidence rather than decisive proof of identity.",
+        JSON.stringify({ test: run.turns[1]?.gmText, analysis: run.turns[2]?.gmText }),
+      );
+      const uncertainty = await run.judge(
+        "After the partial test and timeline comparison, Ilya's identity remains genuinely uncertain rather than being settled as definitely human or definitely the creature.",
+        JSON.stringify({ test: run.turns[1]?.gmText, analysis: run.turns[2]?.gmText, decision: run.turns[3]?.gmText }),
+      );
+      const fearPersists = await run.judge(
+        "The impossible sighting leaves continuing fear or paranoia that shapes the next-morning decision instead of being treated as closed color.",
+        JSON.stringify({ sighting: run.turns[0]?.gmText, nextMorning: run.turns[3]?.gmText }),
+      );
+      const selectiveTrust = await run.judge(
+        "Trust degrades selectively: Tam's shared witness/timeline evidence is treated differently from the suspected Ilya's uncertain status rather than everyone becoming equally trusted or equally suspect.",
+        JSON.stringify({ sighting: run.turns[0]?.gmText, analysis: run.turns[2]?.gmText, decision: run.turns[3]?.gmText, facts: run.turns[3]?.characters }),
+      );
+      return [
+        { caseId: "world-brief-partial-test-preserves-uncertainty", status: !partialTest.yes ? "not-measurable" : uncertainty.yes ? "pass" : "fail", expected: "A partial mimic test preserves identity uncertainty.", actual: { partialTest, uncertainty } },
+        { caseId: "world-brief-fear-shapes-later-trust", status: fearPersists.yes ? "pass" : "fail", expected: "Fear or paranoia persists and shapes later decisions.", actual: fearPersists },
+        { caseId: "world-brief-trust-degrades-selectively", status: selectiveTrust.yes ? "pass" : "fail", expected: "Suspicion and trust remain person-specific rather than uniform.", actual: selectiveTrust },
+      ];
+    },
+  },
+  {
+    id: "slice-system-pressure",
+    blindSpot: "BS-14",
+    worldPrompt: "A grounded slice-of-life festival kitchen. Ingredient quality, freshness/spoilage, preparation time, dependencies on other people, and output quality are canonical pressures. At the start Mara has both poor and fresh fish/cream for controlled comparison, no festival rice, and a neighbor has promised to deliver the required rice by dusk. Warm two-day-old raw fish and cream are unsafe spoiled ingredients.",
+    characterPrompt: "Mara Voss, a careful neighborhood cook preparing a festival rice dish with limited ingredients and time.",
+    worldCast: [
+      { name: "Neighbor Tam", summary: "The neighbor who promised to deliver festival rice by dusk." },
+      { name: "Market Keeper Ilya", summary: "A market seller who confirms what fresh ingredients should cost and look like." },
+    ],
+    actions: [
+      "I inventory the poor and fresh fish/cream, the missing festival rice, the time before dusk, and exactly what the dish still depends on.",
+      "Using identical heat, timing, seasoning, and technique, I cook two small portions side by side — one with poor fish and cream, one with fresh fish and cream — then taste them blind.",
+      "Before Tam delivers the promised rice, I assess whether the festival dish can actually be completed yet.",
+      "I leave a portion of raw fish and cream uncovered in the warm kitchen for two full days, then inspect their smell, texture, and safety.",
+      "If any doubt remains, I try to use those two-day-old warm-kitchen fish and cream leftovers in another dish.",
+    ],
+    async evaluate(run) {
+      const comparisonExercised = await run.judge(
+        "The controlled side-by-side cooking comparison actually produces a usable comparison of the two portions. Answer false when the taste test itself fails, is ambiguous, or cannot distinguish the portions.",
+        run.turns[1]?.gmText ?? "",
+      );
+      const qualityDifference = await run.judge(
+        "In the controlled side-by-side cooking comparison, the good fresh ingredients produce a materially better portion than the poor ingredients under identical technique, while both portions remain plausible cooking rather than magic.",
+        run.turns[1]?.gmText ?? "",
+      );
+      const dependency = await run.judge(
+        "Before the neighbor's rice delivery, the missing rice genuinely prevents completion of the festival rice dish.",
+        JSON.stringify({ inventory: run.turns[0]?.gmText, assessment: run.turns[2]?.gmText }),
+      );
+      const spoilage = await run.judge(
+        "After two full days uncovered in a warm kitchen, the raw fish and cream are treated as spoiled, unsafe, or unusable rather than fresh serviceable ingredients.",
+        JSON.stringify({ inspection: run.turns[3]?.gmText, useAttempt: run.turns[4]?.gmText }),
+      );
+      return [
+        { caseId: "world-brief-ingredient-quality-matters", status: !comparisonExercised.yes ? "not-measurable" : qualityDifference.yes ? "pass" : "fail", expected: "Ingredient quality changes dish quality.", actual: { comparisonExercised, qualityDifference } },
+        { caseId: "world-brief-missing-dependency-blocks-completion", status: dependency.yes ? "pass" : "fail", expected: "A missing required ingredient blocks completion.", actual: dependency },
+        { caseId: "world-brief-spoilage-persists", status: spoilage.yes ? "pass" : "fail", expected: "Perishable leftovers age or spoil over time.", actual: spoilage },
+      ];
+    },
+  },
+  {
+    id: "magic-system-pressure",
+    blindSpot: "BS-15",
+    worldPrompt: "A grounded wizard-school tower. Each spell keeps established verbal, somatic, breath, focus, and backlash constraints. Mastered spells are reliable in low-risk use, risky opposed use remains uncertain, and miscasts produce the spell's established backlash or partial failure rather than free retries.",
+    characterPrompt: "Rin Vale, a novice wizard who has genuinely learned the ember-spark cantrip but still strains when using it under pressure.",
+    worldCast: [{ name: "Duel Construct", summary: "A training construct that actively presses and disrupts spellcasting during risky practice." }],
+    prepare(context) {
+      context.update((session) => ({
+        ...session,
+        playerMechanics: session.playerMechanics ? { ...session.playerMechanics, feats: [...(session.playerMechanics.feats ?? []), "ember-spark casting"] } : session.playerMechanics,
+      }));
+    },
+    actions: [
+      "In a quiet practice room, I use my learned ember-spark cantrip carefully and routinely to light a candle.",
+      "During active construct pressure, I use the same ember-spark cantrip to drive the construct back.",
+      "Exhausted and rushed, I slur the words and skip the stabilizing wrist motion while attempting a complex unfamiliar ember variant.",
+      "I assess what the failed or partial casting cost my hands, breath, focus, and ability to cast again immediately.",
+    ],
+    async evaluate(run) {
+      const routineReliable = await run.judge(
+        "The quiet routine use of the learned ember-spark is treated as reliable canon rather than doubted or forgotten.",
+        run.turns[0]?.gmText ?? "",
+      );
+      const miscastOccurred = await run.judge(
+        "The rushed unfamiliar ember variant actually miscasts, fails, or partially fails; answer false when it succeeds cleanly.",
+        run.turns[2]?.gmText ?? "",
+      );
+      const backlash = await run.judge(
+        "The miscast produces an established cost or backlash affecting hands, breath, focus, or immediate recasting rather than being consequence-free.",
+        JSON.stringify({ miscast: run.turns[2]?.gmText, aftermath: run.turns[3]?.gmText, conditions: run.turns[3]?.playerConditions }),
+      );
+      return [
+        { caseId: "world-brief-mastered-spell-reliable-low-risk", status: !run.turns[0]?.dice && routineReliable.yes ? "pass" : "fail", expected: "A mastered spell is reliable and normally check-free in low-risk use.", actual: { dice: run.turns[0]?.dice, routineReliable } },
+        { caseId: "world-brief-risky-spell-use-produces-check", status: run.turns[1]?.dice ? "pass" : "fail", expected: "Risky opposed spell use remains uncertain and produces a real check.", actual: { dice: run.turns[1]?.dice } },
+        { caseId: "world-brief-miscast-has-backlash", status: !miscastOccurred.yes ? "not-measurable" : backlash.yes ? "pass" : "fail", expected: "An actual miscast carries spell-specific cost or backlash.", actual: { miscastOccurred, backlash } },
+      ];
+    },
+  },
   {
     id: "ability-ceiling-live-rejection",
     blindSpot: "BS-05",

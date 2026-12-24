@@ -6,7 +6,6 @@ import {
   compressHeadlessChapter,
   createHeadlessCampaign,
   headlessCostUsd,
-  openHeadlessCampaign,
 } from "../headless-engine/driver";
 import { decideWithMeter } from "../model-eval/api";
 import {
@@ -46,6 +45,16 @@ function trainingMechanics(): PlayerMechanics {
     progress: [{ kind: "skill", target: "alchemy", amount: 0.4, updatedAt: new Date().toISOString(), rationale: "seeded prior alchemy apprenticeship progress" }],
     powerSummary: "A novice alchemy apprentice without an established alchemy proficiency.",
   };
+}
+
+function sharedPracticeMessages() {
+  const createdAt = new Date().toISOString();
+  const playerText = "I spend the morning measuring reagents under Master Vel's correction, practicing the same stabilization drill until the formal examination begins.";
+  const gmText = "Master Vel watches Rin repeat the stabilization drill through the morning: measuring the reagent, correcting the ratio, cleaning the mortar, and noting each correction in the apprentice notebook. The practice is earnest and focused but not exceptional; by the end, Rin has rehearsed the vocabulary and handling needed for the formal timed examination.";
+  return [
+    { id: crypto.randomUUID(), role: "player" as const, turnNumber: 1, rawText: playerText, prose: playerText, typedInput: playerText, createdAt },
+    { id: crypto.randomUUID(), role: "gm" as const, turnNumber: 1, rawText: gmText, prose: gmText, createdAt },
+  ];
 }
 
 function outcomes(): DiceCheckPlan["outcomes"] {
@@ -108,8 +117,12 @@ async function runOutcome(wantSuccess: boolean, rep: number) {
     characterPrompt: "Rin Vale, a novice alchemy apprentice learning reagents and stabilizing mixtures under Master Vel.",
     worldCast: [{ name: "Master Vel", summary: "A demanding but fair alchemy teacher who tests understanding." }],
   });
-  context.update((session) => ({ ...session, playerMechanics: trainingMechanics() }));
-  await openHeadlessCampaign(context);
+  context.update((session) => ({
+    ...session,
+    playerMechanics: trainingMechanics(),
+    activeMessages: sharedPracticeMessages(),
+    turnCount: 1,
+  }));
 
   const { plan, roll } = findTestRoll(wantSuccess, rep);
   await runTurn({

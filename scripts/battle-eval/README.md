@@ -38,3 +38,9 @@ node scripts/battle-eval/rejudge.mjs scripts/battle-eval/results/<set>/<genre>/r
 ```
 
 Original transcript/canonical/judge JSON files are copied to `*.original.json` once before replacement.
+
+`combine.mjs` builds one matrix/report from judged runs across separate run sets without replaying or copying battles:
+
+```sh
+node scripts/battle-eval/combine.mjs --label battle-3x scripts/battle-eval/results/<set-a>/<genre>/run-1 ...
+```

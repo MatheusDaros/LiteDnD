@@ -10,7 +10,10 @@ const apiKey = process.env.GEMINI_API_KEY ?? "";
 
 const outDir = "eval-results/growth";
 mkdirSync(outDir, { recursive: true });
-const outFile = `${outDir}/results.jsonl`;
+
+function outputPaths(difficulty: GameDifficulty): { results: string; summary: string } {
+  return { results: `${outDir}/results-${difficulty}.jsonl`, summary: `${outDir}/summary-${difficulty}.json` };
+}
 
 interface Scenario {
   id: string;
@@ -273,6 +276,7 @@ async function main() {
     return;
   }
   if (!apiKey) throw new Error("GEMINI_API_KEY required");
+  const { results: outFile, summary: summaryFile } = outputPaths(difficulty);
   writeFileSync(outFile, "");
   const rows: Record<string, unknown>[] = [];
   for (const scenarioId of scenarioIds) {
@@ -356,14 +360,14 @@ async function main() {
       meanInputTokens: mean(successful.map((row) => row.inputTokens)),
     };
   });
-  writeFileSync(`${outDir}/summary.json`, JSON.stringify(summaries, null, 2));
+  writeFileSync(summaryFile, JSON.stringify(summaries, null, 2));
   console.log("\nscenario | runs | count mean | total mean±sd | range | targets");
   for (const summary of summaries) {
     const sd = Math.sqrt(summary.totalAmount.variance);
     const targets = summary.targets.map((target) => `${target.kind}:${target.target} ${target.meanAmount.toFixed(2)} (${target.runs}x)`).join("; ") || "—";
     console.log(`${summary.scenario} | ${summary.successfulRuns}/${summary.successfulRuns + summary.errors} | ${summary.awardCountMean.toFixed(2)} | ${summary.totalAmount.mean.toFixed(2)}±${sd.toFixed(2)} | ${summary.totalAmount.min.toFixed(2)}-${summary.totalAmount.max.toFixed(2)} | ${targets}`);
   }
-  console.log(`\nwrote ${outFile} and ${outDir}/summary.json`);
+  console.log(`\nwrote ${outFile} and ${summaryFile}`);
 }
 
 main().catch((error) => {

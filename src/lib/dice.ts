@@ -23,7 +23,7 @@ export function normalizeSkillLabel(value: unknown): string | undefined {
   return cleaned || undefined;
 }
 
-export function normalizeTrait(value: unknown): string | undefined {
+export function normalizeFeat(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   const cleaned = value.replace(/\s+/g, " ").trim().slice(0, 120);
   return cleaned || undefined;
@@ -41,7 +41,7 @@ export interface SkillProficiency {
 }
 
 export interface GrowthRejection {
-  kind: "ability" | "skill" | "trait" | "proficiency-bonus";
+  kind: "ability" | "skill" | "feat" | "proficiency-bonus";
   target: string;
   reason: string;
   turnNumber: number;
@@ -53,7 +53,7 @@ export interface GrowthEntry {
   id: string;
   turnNumber: number;
   chapterIndex: number | null;
-  kind: "ability" | "skill" | "trait" | "proficiency-bonus";
+  kind: "ability" | "skill" | "feat" | "proficiency-bonus";
   target: string;
   before: string;
   after: string;
@@ -62,7 +62,7 @@ export interface GrowthEntry {
 }
 
 export interface ProgressAccumulator {
-  kind: "ability" | "skill" | "trait" | "proficiency-bonus";
+  kind: "ability" | "skill" | "feat" | "proficiency-bonus";
   target: string;
   amount: number;
   updatedAt: string;
@@ -75,7 +75,7 @@ export interface PlayerMechanics {
   abilityScores: Record<AbilityId, number>;
   proficiencyBonus: number;
   skills: SkillProficiency[];
-  traits: string[];
+  feats: string[];
   growthLog: GrowthEntry[];
   growthRejections?: GrowthRejection[];
   progress: ProgressAccumulator[];
@@ -169,7 +169,7 @@ export function emptyPlayerMechanics(): PlayerMechanics {
     abilityScores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
     proficiencyBonus: 2,
     skills: [],
-    traits: [],
+    feats: [],
     growthLog: [],
     progress: [],
     powerSummary: "No exceptional training is established.",
@@ -334,19 +334,19 @@ export interface PowerBudget {
   startMaxScore: number;
   startModTotalCap: number;
   startSkills: number;
-  startTraits: number;
+  startFeats: number;
   startInventoryItems: number;
   maxScore: number;
   maxProficiencyBonus: number;
   maxSkills: number;
-  maxTraits: number;
+  maxFeats: number;
 }
 
 export function powerBudget(difficulty: GameDifficulty): PowerBudget {
-  if (difficulty === "sandbox") return { startMaxScore: 20, startModTotalCap: 99, startSkills: 20, startTraits: 10, startInventoryItems: 20, maxScore: 20, maxProficiencyBonus: 6, maxSkills: 20, maxTraits: 10 };
-  if (difficulty === "easy") return { startMaxScore: 18, startModTotalCap: 11, startSkills: 5, startTraits: 3, startInventoryItems: 8, maxScore: 20, maxProficiencyBonus: 5, maxSkills: 7, maxTraits: 5 };
-  if (difficulty === "hard") return { startMaxScore: 13, startModTotalCap: 1, startSkills: 2, startTraits: 0, startInventoryItems: 3, maxScore: 16, maxProficiencyBonus: 3, maxSkills: 4, maxTraits: 2 };
-  return { startMaxScore: 15, startModTotalCap: 6, startSkills: 3, startTraits: 1, startInventoryItems: 5, maxScore: 18, maxProficiencyBonus: 4, maxSkills: 5, maxTraits: 3 };
+  if (difficulty === "sandbox") return { startMaxScore: 20, startModTotalCap: 99, startSkills: 20, startFeats: 10, startInventoryItems: 20, maxScore: 20, maxProficiencyBonus: 6, maxSkills: 20, maxFeats: 10 };
+  if (difficulty === "easy") return { startMaxScore: 18, startModTotalCap: 11, startSkills: 5, startFeats: 3, startInventoryItems: 8, maxScore: 20, maxProficiencyBonus: 5, maxSkills: 7, maxFeats: 5 };
+  if (difficulty === "hard") return { startMaxScore: 13, startModTotalCap: 1, startSkills: 2, startFeats: 0, startInventoryItems: 3, maxScore: 16, maxProficiencyBonus: 3, maxSkills: 4, maxFeats: 2 };
+  return { startMaxScore: 15, startModTotalCap: 6, startSkills: 3, startFeats: 1, startInventoryItems: 5, maxScore: 18, maxProficiencyBonus: 4, maxSkills: 5, maxFeats: 3 };
 }
 
 export function totalPositiveModifiers(scores: Record<AbilityId, number>): number {
@@ -406,12 +406,12 @@ export function normalizePlayerMechanics(value: unknown, difficulty: GameDifficu
     adjustments.push(`proficient skills capped at ${skillCap}`);
   }
 
-  const rawTraits = Array.isArray(input.traits) ? input.traits : [];
-  const traits = [...new Set(rawTraits.map(normalizeTrait).filter((trait): trait is string => Boolean(trait)))];
-  const traitCap = progression === "starting" ? budget.startTraits : budget.maxTraits;
-  if (traits.length > traitCap) {
-    traits.length = traitCap;
-    adjustments.push(`traits capped at ${traitCap}`);
+  const rawFeats = Array.isArray(input.feats) ? input.feats : [];
+  const feats = [...new Set(rawFeats.map(normalizeFeat).filter((feat): feat is string => Boolean(feat)))];
+  const featCap = progression === "starting" ? budget.startFeats : budget.maxFeats;
+  if (feats.length > featCap) {
+    feats.length = featCap;
+    adjustments.push(`feats capped at ${featCap}`);
   }
 
   const proficiencyBonus = typeof input.proficiencyBonus === "number" && Number.isSafeInteger(input.proficiencyBonus)
@@ -428,7 +428,7 @@ export function normalizePlayerMechanics(value: unknown, difficulty: GameDifficu
     ? input.progress.flatMap((entry): ProgressAccumulator[] => {
         if (entry === null || typeof entry !== "object" || Array.isArray(entry)) return [];
         const record = entry as Record<string, unknown>;
-        if (!["ability", "skill", "trait", "proficiency-bonus"].includes(String(record.kind)) || typeof record.target !== "string") return [];
+        if (!["ability", "skill", "feat", "proficiency-bonus"].includes(String(record.kind)) || typeof record.target !== "string") return [];
         if (typeof record.amount !== "number" || !Number.isFinite(record.amount) || record.amount <= 0) return [];
         return [{ kind: record.kind as ProgressAccumulator["kind"], target: record.target, amount: Math.min(0.99, record.amount), updatedAt: typeof record.updatedAt === "string" ? record.updatedAt : "", ...(typeof record.rationale === "string" && record.rationale.trim() ? { rationale: record.rationale.slice(0, 300) } : {}) }];
       })
@@ -441,7 +441,7 @@ export function normalizePlayerMechanics(value: unknown, difficulty: GameDifficu
     ? input.growthRejections.filter((entry): entry is GrowthRejection => entry !== null && typeof entry === "object" && !Array.isArray(entry)
         && typeof (entry as GrowthRejection).target === "string" && typeof (entry as GrowthRejection).reason === "string")
     : undefined;
-  return { mechanics: { abilityScores, proficiencyBonus, skills, traits, growthLog, ...(growthRejections?.length ? { growthRejections } : {}), progress, powerSummary }, adjustments };
+  return { mechanics: { abilityScores, proficiencyBonus, skills, feats, growthLog, ...(growthRejections?.length ? { growthRejections } : {}), progress, powerSummary }, adjustments };
 }
 
 export function progressionRate(difficulty: GameDifficulty): number {
@@ -470,7 +470,7 @@ export function applyChapterGrowth(
     ...mechanics,
     abilityScores: { ...mechanics.abilityScores },
     skills: [...mechanics.skills],
-    traits: [...mechanics.traits],
+    feats: [...mechanics.feats],
     growthLog: [...mechanics.growthLog],
     progress: mechanics.progress.map((entry) => ({ ...entry })),
   };
@@ -523,14 +523,14 @@ export function applyChapterGrowth(
       }
       next.skills.push({ label: target, ability: award.ability ?? "wis" });
       completed.push({ id: crypto.randomUUID(), turnNumber, chapterIndex, kind: "skill", target, before: "untrained", after: "proficient", rationale: award.rationale, createdAt: now });
-    } else if (award.kind === "trait") {
-      if (next.traits.includes(target)) continue;
-      if (next.traits.length >= budget.maxTraits) {
-        reject(award, "trait ceiling reached for this difficulty");
+    } else if (award.kind === "feat") {
+      if (next.feats.includes(target)) continue;
+      if (next.feats.length >= budget.maxFeats) {
+        reject(award, "feat ceiling reached for this difficulty");
         continue;
       }
-      next.traits.push(target);
-      completed.push({ id: crypto.randomUUID(), turnNumber, chapterIndex, kind: "trait", target, before: "—", after: target, rationale: award.rationale, createdAt: now });
+      next.feats.push(target);
+      completed.push({ id: crypto.randomUUID(), turnNumber, chapterIndex, kind: "feat", target, before: "—", after: target, rationale: award.rationale, createdAt: now });
     } else {
       if (next.proficiencyBonus >= budget.maxProficiencyBonus) {
         reject(award, "proficiency bonus ceiling reached for this difficulty");

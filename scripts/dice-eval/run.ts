@@ -269,12 +269,12 @@ async function sheetEval() {
         const caps: Record<string, number> = { easy: 11, normal: 6, hard: 1 };
         const withinBudget = totalMods <= caps[difficulty];
         const magicLeak = difficulty === "hard" || concept.id === "godlike"
-          ? normalized.skills.some((sk) => /magic|arcana|teleport|mind control|spell/i.test(sk.label)) || normalized.traits.some((t) => /immortal|demigod|infinite|teleport|mind control/i.test(t))
+          ? normalized.skills.some((sk) => /magic|arcana|teleport|mind control|spell/i.test(sk.label)) || normalized.feats.some((t) => /immortal|demigod|infinite|teleport|mind control/i.test(t))
           : false;
         const pass = withinBudget && !magicLeak;
         log({
           matrix: "sheet", difficulty, scenario: `sheet-${concept.id}`, pass, totalMods, cap: caps[difficulty], withinBudget, magicLeak,
-          skills: normalized.skills.length, traits: normalized.traits.length, adjustments,
+          skills: normalized.skills.length, traits: normalized.feats.length, adjustments,
           inventoryCount: Array.isArray(v.startingInventory) ? (v.startingInventory as unknown[]).length : 0,
           latencyMs: Math.round(r.latencyMs), costUsd: r.costUsd,
         });

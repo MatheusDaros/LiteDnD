@@ -424,7 +424,7 @@ const abilitySchema = { type: "string", enum: [...ABILITIES] };
 
 export const characterSheetJsonSchema = {
   type: "object",
-  required: ["abilityScores", "skills", "traits", "proficiencyBonus", "powerSummary", "explanation", "startingInventory"],
+  required: ["abilityScores", "skills", "feats", "proficiencyBonus", "powerSummary", "explanation", "startingInventory"],
   properties: {
     abilityScores: {
       type: "object",
@@ -432,7 +432,7 @@ export const characterSheetJsonSchema = {
       properties: Object.fromEntries(ABILITIES.map((ability) => [ability, { type: "number" }])),
     },
     skills: { type: "array", items: { type: "object", required: ["label", "ability"], properties: { label: stringSchema, ability: abilitySchema } } },
-    traits: stringArraySchema,
+    feats: stringArraySchema,
     proficiencyBonus: { type: "number" },
     powerSummary: stringSchema,
     explanation: stringSchema,
@@ -626,7 +626,7 @@ export async function assessChapterGrowth(request: SessionRequest & { chapterTex
           type: "object",
           required: ["kind", "target", "rationale"],
           properties: {
-            kind: { type: "string", enum: ["ability", "skill", "trait", "proficiency-bonus"] },
+            kind: { type: "string", enum: ["ability", "skill", "feat", "proficiency-bonus"] },
             target: stringSchema,
             rationale: stringSchema,
             amount: { type: "number" },
@@ -639,7 +639,7 @@ export async function assessChapterGrowth(request: SessionRequest & { chapterTex
   if (!object(result) || !Array.isArray(result.awards)) return [];
   return result.awards.flatMap((award): ChapterGrowthAward[] => {
     if (!object(award) || !nonblank(award.target) || !nonblank(award.rationale)) return [];
-    if (!["ability", "skill", "trait", "proficiency-bonus"].includes(String(award.kind))) return [];
+    if (!["ability", "skill", "feat", "proficiency-bonus"].includes(String(award.kind))) return [];
     const amount = typeof award.amount === "number" && Number.isFinite(award.amount) ? Math.max(0.05, Math.min(0.5, award.amount)) : 0.2;
     const ability = typeof award.ability === "string" && ABILITIES.includes(award.ability as AbilityId) ? award.ability as AbilityId : undefined;
     return [{ kind: award.kind as ChapterGrowthAward["kind"], target: award.target.trim(), rationale: award.rationale.trim(), amount, ...(ability ? { ability } : {}) }];

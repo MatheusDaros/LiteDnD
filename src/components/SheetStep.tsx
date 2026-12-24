@@ -39,10 +39,10 @@ export function SheetDisplay({ proposal, compact = false, inventoryTitle = "Star
           </ul> : <p className="text-sm text-stone-500">No trained proficiencies.</p>}
         </div>
         <div className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500">Traits</h3>
-          {mechanics.traits.length ? <ul className="space-y-1">
-            {mechanics.traits.map((trait) => <li key={trait} className="text-sm leading-snug text-stone-200">• {trait}</li>)}
-          </ul> : <p className="text-sm text-stone-500">No special traits.</p>}
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500">Feats</h3>
+          {mechanics.feats.length ? <ul className="space-y-1">
+            {mechanics.feats.map((feat) => <li key={feat} className="text-sm leading-snug text-stone-200">• {feat}</li>)}
+          </ul> : <p className="text-sm text-stone-500">No feats yet — they are earned in play.</p>}
         </div>
       </div>
       <div className="space-y-2">

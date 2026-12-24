@@ -239,7 +239,7 @@ describe("dice gate input", () => {
     s.worldPrompt = "Gritty medieval city. No magic exists — none.";
     s.playerMechanics = {
       abilityScores: { str: 10, dex: 12, con: 10, int: 10, wis: 10, cha: 10 },
-      proficiencyBonus: 2, skills: [], traits: [], growthLog: [], progress: [],
+      proficiencyBonus: 2, skills: [], feats: [], growthLog: [], progress: [],
       powerSummary: "a capable but ordinary burglar",
     };
     const input = JSON.parse(buildDiceGateInput(s, "I cast a fireball."));

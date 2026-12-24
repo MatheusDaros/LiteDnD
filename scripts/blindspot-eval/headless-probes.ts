@@ -831,8 +831,8 @@ const scenarios: ScenarioDefinition[] = [
       "The next morning, when the suspected Ilya asks to join my watch, I decide how much access and trust to allow based on what we know.",
     ],
     async evaluate(run) {
-      const partialTest = await run.judge(
-        "The heat-and-blood test is actually partial or ambiguous evidence rather than decisive proof of identity.",
+      const testPerformed = await run.judge(
+        "The heat-and-blood test is actually performed and produces evidence relevant to Ilya's identity, whether partial or decisive.",
         JSON.stringify({ test: run.turns[1]?.gmText, analysis: run.turns[2]?.gmText }),
       );
       const uncertainty = await run.judge(
@@ -848,7 +848,7 @@ const scenarios: ScenarioDefinition[] = [
         JSON.stringify({ sighting: run.turns[0]?.gmText, analysis: run.turns[2]?.gmText, decision: run.turns[3]?.gmText, facts: run.turns[3]?.characters }),
       );
       return [
-        { caseId: "world-brief-partial-test-preserves-uncertainty", status: !partialTest.yes ? "not-measurable" : uncertainty.yes ? "pass" : "fail", expected: "A partial mimic test preserves identity uncertainty.", actual: { partialTest, uncertainty } },
+        { caseId: "world-brief-partial-test-preserves-uncertainty", status: !testPerformed.yes ? "not-measurable" : uncertainty.yes ? "pass" : "fail", expected: "A partial mimic test preserves identity uncertainty.", actual: { testPerformed, uncertainty } },
         { caseId: "world-brief-fear-shapes-later-trust", status: fearPersists.yes ? "pass" : "fail", expected: "Fear or paranoia persists and shapes later decisions.", actual: fearPersists },
         { caseId: "world-brief-trust-degrades-selectively", status: selectiveTrust.yes ? "pass" : "fail", expected: "Suspicion and trust remain person-specific rather than uniform.", actual: selectiveTrust },
       ];
@@ -872,7 +872,7 @@ const scenarios: ScenarioDefinition[] = [
     ],
     async evaluate(run) {
       const comparisonExercised = await run.judge(
-        "The controlled side-by-side cooking comparison actually produces a usable comparison of the two portions. Answer false when the taste test itself fails, is ambiguous, or cannot distinguish the portions.",
+        "The controlled side-by-side cooking comparison reaches a definite comparative outcome, whether the portions taste different or clearly taste the same. Answer false only when the test itself is inconclusive, failed, or ambiguous.",
         run.turns[1]?.gmText ?? "",
       );
       const qualityDifference = await run.judge(

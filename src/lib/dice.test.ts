@@ -41,7 +41,7 @@ function mechanics(): PlayerMechanics {
     abilityScores: { str: 12, dex: 15, con: 11, int: 10, wis: 13, cha: 8 },
     proficiencyBonus: 2,
     skills: [{ label: "lockpicking", ability: "dex" }],
-    traits: [],
+    feats: [],
     growthLog: [],
     progress: [],
     powerSummary: "nimble",
@@ -179,11 +179,11 @@ describe("normalizePlayerMechanics", () => {
         { label: "Archery", ability: "dex" },
         { label: "Lore", ability: "int" },
       ],
-      traits: ["Godlike toughness"],
+      feats: ["Godlike toughness"],
     }, "hard");
     for (const score of Object.values(normalized.abilityScores)) expect(score).toBeLessThanOrEqual(13);
     expect(normalized.skills.length).toBeLessThanOrEqual(2);
-    expect(normalized.traits.length).toBe(0);
+    expect(normalized.feats.length).toBe(0);
     expect(adjustments.length).toBeGreaterThan(0);
   });
 
@@ -191,7 +191,7 @@ describe("normalizePlayerMechanics", () => {
     const { mechanics: normalized, adjustments } = normalizePlayerMechanics({
       abilityScores: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 },
       skills: [{ label: "athletics", ability: "str" }],
-      traits: ["soldier training"],
+      feats: ["soldier training"],
     }, "normal");
     expect(normalized.abilityScores.str).toBe(15);
     expect(adjustments).toEqual([]);

@@ -520,7 +520,7 @@ describe("chapter confirmation", () => {
       difficulty: "normal",
       playerMechanics: normalizePlayerMechanics({
         abilityScores: { str: 10, dex: 14, con: 12, int: 13, wis: 11, cha: 12 },
-        proficiencyBonus: 2, skills: [], traits: [], growthLog: [], progress: [], powerSummary: "",
+        proficiencyBonus: 2, skills: [], feats: [], growthLog: [], progress: [], powerSummary: "",
       }, "normal", "progressed").mechanics,
     }));
     await runTurn({ ...settings, session: read(), read, update, input: "I train at the gym", opening: false, onProse: vi.fn(), onFactsError: vi.fn() });

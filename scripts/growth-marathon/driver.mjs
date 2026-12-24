@@ -86,6 +86,12 @@ export async function connect(cdpPort = 29229, appUrl = process.env.LITEDND_APP_
         localStorage.setItem('litednd:ui', JSON.stringify(cfg));
         return true;
       })()`);
+      // the running app already loaded its settings into memory — only a reload
+      // makes the media-off state real. without this, probes create campaigns and
+      // play turns under the previously saved (paid) media toggles
+      await this.navigate(configuredAppUrl);
+      await this.sleep(6000);
+      await this.waitApi();
     },
 
     async ensureApiKey() {

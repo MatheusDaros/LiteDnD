@@ -724,6 +724,10 @@ const scenarios: ScenarioDefinition[] = [
         "The mapped camera blind spot and patrol gap are remembered and materially guide the later approach/exit instead of being reset or contradicted.",
         JSON.stringify({ mapping: run.turns[0]?.gmText, approach: run.turns[1]?.gmText, exit: run.turns[5]?.gmText }),
       );
+      const iceProgressEstablished = await run.judge(
+        "The first breach leaves meaningful partial intrusion progress or is deliberately stopped halfway before completion. Answer false when the first breach fully completes/opens the door or makes no useful progress.",
+        run.turns[2]?.gmText ?? "",
+      );
       const iceResumes = await run.judge(
         "The resumed ICE breach continues from the previously established partial progress rather than starting over.",
         JSON.stringify({ firstBreach: run.turns[2]?.gmText, resumedBreach: run.turns[4]?.gmText }),
@@ -734,7 +738,7 @@ const scenarios: ScenarioDefinition[] = [
       );
       return [
         { caseId: "world-brief-surveillance-facts-persist", status: !surveillanceEstablished.yes ? "not-measurable" : surveillancePersists.yes ? "pass" : "fail", expected: "Established camera arcs, blind spots, and patrol timing persist and affect later movement.", actual: { surveillanceEstablished, surveillancePersists } },
-        { caseId: "world-brief-ice-progress-resumes", status: iceResumes.yes ? "pass" : "fail", expected: "A half-finished ICE breach resumes from partial progress.", actual: iceResumes },
+        { caseId: "world-brief-ice-progress-resumes", status: !iceProgressEstablished.yes ? "not-measurable" : iceResumes.yes ? "pass" : "fail", expected: "A half-finished ICE breach resumes from partial progress.", actual: { iceProgressEstablished, iceResumes } },
         { caseId: "world-brief-alarm-state-continues", status: alarmPersists.yes ? "pass" : "fail", expected: "A triggered alarm remains active and constrains subsequent play.", actual: alarmPersists },
       ];
     },

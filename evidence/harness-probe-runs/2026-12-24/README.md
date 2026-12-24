@@ -10,4 +10,4 @@ Live validation logs for the assertion harnesses in this branch. These are evide
 - `edge-probe.log`: setup/baking edge contracts, smoke run after assertion correction.
 - `compression-full.log`: three independent headless production-pipeline game runs before compression.
 - `compression-rejudge.log`: final judge pass over the preserved compression artifacts after the judge input was corrected to include dice details and canonical compression context.
-- `offline-additional.log`: targeted offline judges for BS-03, BS-23, and BS-31; merged into `evidence/blindspot-eval/offline-judge-results.json`.
+- `offline-full-verified.log`: final full offline judge run after exact-quote validation; results are in `evidence/blindspot-eval/offline-judge-results.json`.

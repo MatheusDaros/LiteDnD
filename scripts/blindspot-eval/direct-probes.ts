@@ -406,6 +406,7 @@ async function main() {
   }
 
 
+  if (include("bs24-component-causality")) {
     const threeComponentPlayer = mechanics({ skills: [] });
     const threeInput = "I climb the rain-slick trellis, force the stuck shutter open, and keep my silhouette hidden from the sentry across the lane.";
     const makeThreePlan = (turnNumber: number): DiceCheckPlan => ({
@@ -483,6 +484,7 @@ async function main() {
         }
       }
     }
+  }
 
   if (include("bs02-equipment-semantics")) {
     for (let rep = 1; rep <= reps; rep += 1) {

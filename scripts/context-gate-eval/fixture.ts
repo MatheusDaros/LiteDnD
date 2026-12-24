@@ -30,6 +30,7 @@ interface BattlePick {
 }
 
 const BATTLE_ROOT = "scripts/battle-eval/results/2026-12-24T18-52-29-193Z-battle-x2";
+const COMMITTED_FIXTURE_FALLBACK = "evidence/context-gate-eval/context-turns-v1.json";
 
 const battlePicks: BattlePick[] = [
   { genre: "futuristic-firefight", run: "run-1", turnNumber: 2, category: "investigation" },
@@ -66,10 +67,24 @@ async function readJson<T>(path: string): Promise<T> {
   return JSON.parse(await readFile(path, "utf8")) as T;
 }
 
+async function committedBattleTurn(pick: BattlePick): Promise<ContextFixtureTurn | null> {
+  if (!existsSync(COMMITTED_FIXTURE_FALLBACK)) return null;
+  const fixture = await readJson<{ turns: ContextFixtureTurn[] }>(COMMITTED_FIXTURE_FALLBACK);
+  const id = `${pick.genre}-${pick.run}-t${pick.turnNumber}`;
+  return fixture.turns.find((turn) => turn.id === id && turn.source === "battle-transcript") ?? null;
+}
+
 async function extractBattleTurn(pick: BattlePick): Promise<ContextFixtureTurn> {
   const dir = join(BATTLE_ROOT, pick.genre, pick.run);
-  const preState = await readJson<GameSession>(statePath(dir, pick.turnNumber, false));
-  const postState = await readJson<GameSession>(statePath(dir, pick.turnNumber, true));
+  const preStatePath = statePath(dir, pick.turnNumber, false);
+  const postStatePath = statePath(dir, pick.turnNumber, true);
+  if (!existsSync(preStatePath) || !existsSync(postStatePath)) {
+    const committed = await committedBattleTurn(pick);
+    if (committed) return committed;
+    throw new Error(`Battle snapshots for ${pick.genre}/${pick.run}/turn-${pick.turnNumber} are unavailable locally and in the committed fixture.`);
+  }
+  const preState = await readJson<GameSession>(preStatePath);
+  const postState = await readJson<GameSession>(postStatePath);
   const player = postState.activeMessages.find((message) => message.turnNumber === pick.turnNumber && message.role === "player");
   const gm = postState.activeMessages.find((message) => message.turnNumber === pick.turnNumber && message.role === "gm");
   if (!player || !gm) throw new Error(`Missing battle transcript messages for ${pick.genre}/${pick.run}/turn-${pick.turnNumber}`);

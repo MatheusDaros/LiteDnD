@@ -1,0 +1,69 @@
+{
+  "input": "I ask Maren Vale exactly: \"Do you remember what I promised about your blue lantern?\"",
+  "bakedInput": "Nadia Vale looks at Maren Vale and asks, \"Do you remember what I promised about your blue lantern?\"",
+  "dice": {
+    "plan": {
+      "id": "5e8f84c8-cd37-429a-a53d-23de2aeda8a8",
+      "campaignId": "compression-memory-fixture-2",
+      "turnNumber": 9,
+      "playerInput": "Nadia Vale looks at Maren Vale and asks, \"Do you remember what I promised about your blue lantern?\"",
+      "actionSummary": "Remind Maren of her lantern promise",
+      "canonicalIntent": "remind Maren Vale about the promise regarding the blue lantern",
+      "checkType": "skill",
+      "components": [
+        {
+          "label": "Remind Maren of promise",
+          "ability": "cha",
+          "difficultyClass": 18,
+          "situationalModifier": -1,
+          "advantage": "normal"
+        }
+      ],
+      "visibility": "public",
+      "reason": "Maren Vale is cold, untrusting, and explicitly warned Nadia to leave the pier after Nadia previously failed to gain entry, making a social appeal very difficult.",
+      "outcomes": {
+        "criticalSuccess": {
+          "publicSummary": "Maren listens intently and lowers her guard, acknowledging the shared history.",
+          "narrationDetails": "Maren recalls the vow clearly, realizing Nadia's dedication. She softens her stance and offers a vital clue or a way past."
+        },
+        "success": {
+          "publicSummary": "Maren acknowledges the reminder without hostility, granting an opening to speak further.",
+          "narrationDetails": "Maren remains guarded but agrees to listen to Nadia's reasoning, temporarily setting aside her immediate warnings to leave."
+        },
+        "mixed": {
+          "publicSummary": "Maren acknowledges the words, but remains deeply suspicious and demands immediate proof.",
+          "narrationDetails": "Maren demands a concession or a guarantee before she will discuss the blue lantern any further, tightening her watch on Nadia."
+        },
+        "failure": {
+          "publicSummary": "Maren dismisses the reminder entirely and orders Nadia to leave the dock at once.",
+          "narrationDetails": "Maren takes the reminder as an insult or pressure, raising her voice and cutting off further negotiation while preparing to block access."
+        },
+        "criticalFailure": {
+          "publicSummary": "Maren reacts with outright fury, permanently locking down any chance of cooperation.",
+          "narrationDetails": "Maren flies into a rage, completely shutting down the interaction and actively alerting others or threatening physical removal from the area."
+        }
+      },
+      "createdAt": "2026-12-24T20:52:39.873Z"
+    },
+    "roll": {
+      "componentRolls": [
+        {
+          "naturalRolls": [
+            8
+          ],
+          "keptRoll": 8,
+          "total": 6,
+          "success": false,
+          "critical": false,
+          "fumbled": false
+        }
+      ],
+      "outcome": "failure",
+      "seed": 1640010495,
+      "committedAt": "2026-12-24T20:52:39.873Z"
+    }
+  },
+  "compressedBeforeTurn": false,
+  "turnCount": 9,
+  "warnings": []
+}

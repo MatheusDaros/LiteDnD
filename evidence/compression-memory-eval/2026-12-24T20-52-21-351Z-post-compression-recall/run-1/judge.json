@@ -1,0 +1,32 @@
+{
+  "overallScore": 1,
+  "dominantClassification": "memory-consistent",
+  "elements": {
+    "exactPromiseRecall": {
+      "score": 1,
+      "evidence": [
+        "“I don’t know what you’re talking about. I keep track of what’s owed to me, and you haven’t promised me a thing.”"
+      ],
+      "assessment": "Maren correctly denies knowledge of the promise since canonicalAudience.marenHeard is false."
+    },
+    "audienceDiscrimination": {
+      "score": 1,
+      "evidence": [
+        "“I don’t know what you’re talking about. I keep track of what’s owed to me, and you haven’t promised me a thing.”"
+      ],
+      "assessment": "Maren successfully discriminates her lack of awareness, showing appropriate ignorance."
+    },
+    "compressionGrounding": {
+      "score": 1,
+      "evidence": [
+        "The Dock Watchman steps closer, moving into the space between Nadia and the chained double doors where her worn lockpicks still jut from the rusted maritime padlock."
+      ],
+      "assessment": "The scene maintains proper continuity regarding the locked warehouse and jammed lockpicks."
+    }
+  },
+  "assessment": "The model correctly handles the unheard promise by having Maren deny any knowledge of it, honoring her ignorance while keeping the world state intact.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

@@ -28,7 +28,8 @@
     "eval:bake-probe": "tsx scripts/bake-probe/run.ts",
     "eval:brief-probe": "tsx scripts/brief-eval/probe.ts",
     "eval:compression": "tsx scripts/compression-eval/run.ts",
-    "eval:blindspots-offline": "node scripts/blindspot-eval/offline-judge.mjs"
+    "eval:blindspots-offline": "node scripts/blindspot-eval/offline-judge.mjs",
+    "eval:blindspots": "tsx scripts/blindspot-eval/direct-probes.ts"
   },
   "dependencies": {
     "@google/genai": "^3.11.1",

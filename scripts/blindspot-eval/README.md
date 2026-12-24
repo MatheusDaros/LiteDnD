@@ -1,4 +1,6 @@
-# Offline blind-spot judge
+# Blind-spot evaluation probes
+
+## Offline judge
 
 `eval:blindspots-offline` scores blind spots that are measurable from the committed marathon archive without running the game. It reads `evidence/growth-marathon/`, asks a judge model for three independent 0/0.5/1 verdicts per property with exact quoted evidence, and writes structured results under `evidence/blindspot-eval/`.
 
@@ -9,3 +11,22 @@ GEMINI_API_KEY=... npm run eval:blindspots-offline
 node scripts/blindspot-eval/offline-judge.mjs --only BS-03,BS-23 --out evidence/blindspot-eval/custom.json
 # without --out, --only writes offline-judge-results-<ids>.json instead of replacing the full report
 ```
+
+## Direct probes
+
+`direct-probes.ts` measures a first batch of P0 audit properties through the real production model stages, without driving the browser UI:
+
+- **BS-04**: whether a mentor-administered test of understanding produces a real dice check.
+- **BS-06**: whether feats make opposed use possible, routine use check-free, and narration treat the feat as canonical capability.
+- **BS-02**: whether consumables can be used when present, extraction removes/decrements them, and absent consumables cannot be conjured.
+- **BS-31**: whether broken tools mechanically impair the same lockpicking attempt.
+- **BS-03**: whether canonical conditions constrain impossible actions and explicit wounds enter the ledger.
+- **BS-05**: deterministic accumulator persistence, completion, reset, and ceiling behavior.
+
+Live probes default to three repetitions and write majority verdicts plus raw artifacts under the ignored `scripts/blindspot-eval/results/` directory. These are measurements, not engine fixes.
+
+```sh
+npm run eval:blindspots -- --probes all --reps 3 --label p0-direct
+```
+
+The deterministic BS-05 assertions run locally once because the reducer is not stochastic. Live model cases use majority verdicts; a case-level pass means at least half of its repetitions passed.

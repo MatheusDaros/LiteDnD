@@ -1,5 +1,5 @@
 /* Live calibration harness for chapter growth adjudication.
-   Usage: GEMINI_API_KEY=... npm run eval:growth -- [--reps 3] [--scenarios quiet,dedicated-training] */
+   Usage: GEMINI_API_KEY=... npm run eval:growth -- [--reps 3] [--scenarios quiet,dedicated-training] [--label before] */
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { assessChapterGrowth, type ChapterGrowthAward } from "../../src/lib/geminiClient";
 import { GAME_DIFFICULTIES, normalizeGrowthTarget, normalizePlayerMechanics, type GameDifficulty, type ProgressAccumulator } from "../../src/lib/dice";
@@ -11,8 +11,9 @@ const apiKey = process.env.GEMINI_API_KEY ?? "";
 const outDir = "eval-results/growth";
 mkdirSync(outDir, { recursive: true });
 
-function outputPaths(difficulty: GameDifficulty): { results: string; summary: string } {
-  return { results: `${outDir}/results-${difficulty}.jsonl`, summary: `${outDir}/summary-${difficulty}.json` };
+function outputPaths(difficulty: GameDifficulty, label = ""): { results: string; summary: string } {
+  const suffix = label ? `-${label}` : "";
+  return { results: `${outDir}/results-${difficulty}${suffix}.jsonl`, summary: `${outDir}/summary-${difficulty}${suffix}.json` };
 }
 
 interface Scenario {
@@ -128,6 +129,46 @@ function dedicatedTrainingBeats(): Beat[] {
   ];
 }
 
+function interleavedTranscript(beats: Beat[], fillerPerBeat: number): string {
+  const parts: string[] = [];
+  beats.forEach((beat, index) => {
+    parts.push(line("player", beat.player), line("gm", beat.gm));
+    parts.push(...fillerUnits(index + 1, fillerPerBeat).map((text) => line("gm", text)));
+  });
+  return parts.join("\n\n");
+}
+
+function practiceCheckedTrainingBeats(outcome: "success" | "failure"): Beat[] {
+  const succeeds = outcome === "success";
+  const checks = new Map<number, Beat>([
+    [3, {
+      player: "I ask Mistress Corvane to test the measuring lesson formally before we move on.",
+      gm: succeeds
+        ? "She covers the measures and makes the lesson a practice check. The check succeeds: your three reproductions agree exactly, and she credits the measuring technique as reliable."
+        : "She covers the measures and makes the lesson a practice check. The check fails: one reproduction drifts wide, and she requires another correction cycle before the lesson can count as solid.",
+    }],
+    [7, {
+      player: "I ask her to test my acid identification blind, the same way she would test any apprentice.",
+      gm: succeeds
+        ? "The blind practice check succeeds: you name the decisive reactions in order and catch the coppery acid without prompting."
+        : "The blind practice check fails: you misread the coppery acid under pressure, and she makes you repeat the cleansing and comparison drill.",
+    }],
+    [9, {
+      player: "I ask Corvane to judge one of my salve batches as a real practice check rather than a casual exercise.",
+      gm: succeeds
+        ? "The practice check succeeds: the batch stays smooth after cooling, and she accepts it as shelf-quality beginner work."
+        : "The practice check fails: the batch granulates as it cools, and she refuses it for the shelf while pointing out exactly where the timing broke.",
+    }],
+    [13, {
+      player: "I ask for a final apprenticeship check on the antacid preparation before ending the week.",
+      gm: succeeds
+        ? "The final practice check succeeds: measured, heated, and finished without coaching, the draught meets her standard and she acknowledges the week's training as consolidated."
+        : "The final practice check fails: under examination you reverse two steps and the draught clouds, so she says the week's work is promising but not yet consolidated.",
+    }],
+  ]);
+  return dedicatedTrainingBeats().flatMap((beat, index) => checks.has(index) ? [beat, checks.get(index)!] : [beat]);
+}
+
 function variedTrainingBeats(): Beat[] {
   return [
     { player: "At dawn I train climbing on the quarry wall with a veteran guide, repeating the same short routes until my foot placements improve.", gm: "Your grip weakens quickly at first, but the guide teaches you to trust your feet. By the tenth ascent you climb smoother and waste less strength." },
@@ -178,6 +219,10 @@ const scenarios: Scenario[] = [
   { id: "incidental", expectation: "zero or 0.05-0.1 toward alchemy", build: () => transcript(incidentalBeats()) },
   { id: "repeated-use", expectation: "roughly 0.2-0.3 toward alchemy", build: () => transcript(repeatedUseBeats()) },
   { id: "dedicated-training", expectation: "fully dedicated single-skill apprenticeship; calibration target near initial proficiency completion", build: () => transcript(dedicatedTrainingBeats()) },
+  { id: "dilution-1to1", expectation: "same dedicated-training beats interleaved with one unrelated filler scene per beat; density-insensitive adjudication should hold near dedicated-training", build: () => interleavedTranscript(dedicatedTrainingBeats(), 1) },
+  { id: "dilution-1to3", expectation: "same dedicated-training beats interleaved with three unrelated filler scenes per beat; quarter-density dilution reveals whether chapter bulk suppresses awards", build: () => interleavedTranscript(dedicatedTrainingBeats(), 3) },
+  { id: "training-checks-success", expectation: "dedicated training plus explicit successful practice checks; outcomes should consolidate the training award", build: () => transcript(practiceCheckedTrainingBeats("success")) },
+  { id: "training-checks-failure", expectation: "dedicated training plus explicit failed practice checks; outcomes should reduce consolidation without erasing the investment", build: () => transcript(practiceCheckedTrainingBeats("failure")) },
   { id: "varied-training", expectation: "multiple capabilities practiced; count and amounts reveal how variety is distributed", build: () => transcript(variedTrainingBeats()) },
   {
     id: "diluted-8k",
@@ -252,7 +297,7 @@ async function assessWithRetry(input: Parameters<typeof assessChapterGrowth>[0],
   throw last instanceof Error ? last : new Error(String(last));
 }
 
-function parseArgs(): { reps: number; scenarioIds: string[]; difficulty: GameDifficulty } {
+function parseArgs(): { reps: number; scenarioIds: string[]; difficulty: GameDifficulty; label: string } {
   const args = process.argv.slice(2);
   const read = (name: string) => {
     const index = args.indexOf(name);
@@ -262,26 +307,27 @@ function parseArgs(): { reps: number; scenarioIds: string[]; difficulty: GameDif
   const selected = read("--scenarios")?.split(",").map((id) => id.trim()).filter(Boolean);
   const rawDifficulty = read("--difficulty") ?? "normal";
   if (!GAME_DIFFICULTIES.includes(rawDifficulty as GameDifficulty) || rawDifficulty === "sandbox") throw new Error("--difficulty must be easy, normal, or hard");
-  return { reps, scenarioIds: selected?.length ? selected : scenarios.map((scenario) => scenario.id), difficulty: rawDifficulty as GameDifficulty };
+  const label = (read("--label") ?? "").replace(/[^a-z0-9-]+/gi, "-").toLowerCase();
+  return { reps, scenarioIds: selected?.length ? selected : scenarios.map((scenario) => scenario.id), difficulty: rawDifficulty as GameDifficulty, label };
 }
 
 async function main() {
-  const { reps, scenarioIds, difficulty } = parseArgs();
+  const { reps, scenarioIds, difficulty, label } = parseArgs();
+  const selectedScenarios = scenarioIds.map((scenarioId) => {
+    const scenario = scenarios.find((candidate) => candidate.id === scenarioId);
+    if (!scenario) throw new Error(`Unknown scenario ${scenarioId}`);
+    return scenario;
+  });
   if (process.argv.includes("--print-lengths")) {
-    for (const scenarioId of scenarioIds) {
-      const scenario = scenarios.find((candidate) => candidate.id === scenarioId);
-      if (!scenario) throw new Error(`Unknown scenario ${scenarioId}`);
-      console.log(`${scenario.id}: ${scenario.build().length}`);
-    }
+    for (const scenario of selectedScenarios) console.log(`${scenario.id}: ${scenario.build().length}`);
     return;
   }
   if (!apiKey) throw new Error("GEMINI_API_KEY required");
-  const { results: outFile, summary: summaryFile } = outputPaths(difficulty);
+  const { results: outFile, summary: summaryFile } = outputPaths(difficulty, label);
   writeFileSync(outFile, "");
   const rows: Record<string, unknown>[] = [];
-  for (const scenarioId of scenarioIds) {
-    const scenario = scenarios.find((candidate) => candidate.id === scenarioId);
-    if (!scenario) throw new Error(`Unknown scenario ${scenarioId}`);
+  for (const scenario of selectedScenarios) {
+    const scenarioId = scenario.id;
     const chapterText = scenario.build();
     for (let rep = 1; rep <= reps; rep += 1) {
       const costs: GenerationCostMeasurement[] = [];

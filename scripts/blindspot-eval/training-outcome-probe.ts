@@ -111,19 +111,6 @@ async function runOutcome(wantSuccess: boolean, rep: number) {
   context.update((session) => ({ ...session, playerMechanics: trainingMechanics() }));
   await openHeadlessCampaign(context);
 
-  await runTurn({
-    session: context.read(),
-    input: "I spend the morning reviewing reagents with Master Vel and practicing stabilizing mixtures under correction.",
-    opening: false,
-    apiKey: apiKey!,
-    models: context.models,
-    autoCharacterPortraits: false,
-    read: context.read,
-    update: context.update,
-    onProse: () => undefined,
-    onFactsError: () => undefined,
-  });
-  const setupText = context.read().activeMessages.findLast((message) => message.role === "gm")?.rawText ?? "";
   const { plan, roll } = findTestRoll(wantSuccess, rep);
   await runTurn({
     session: context.read(),
@@ -147,7 +134,6 @@ async function runOutcome(wantSuccess: boolean, rep: number) {
     costUsd: headlessCostUsd(context),
     roll,
     plan,
-    setupText,
     testText,
     afterCompression,
     delta: alchemyRelatedDelta(afterCompression),

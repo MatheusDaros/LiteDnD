@@ -7,7 +7,7 @@
 
 import { GoogleGenAI } from "@google/genai";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createSessionAccess, headlessCostUsd, playHeadlessTurn, settleHeadlessCampaign } from "../headless-engine/driver";
 import { calculateGenerationCostUsd, generationUsageFromMetadata } from "../../src/lib/generationCosts";
@@ -134,7 +134,7 @@ type JudgeVerdict = {
 };
 
 function normalizedEvidenceText(text: string) {
-  return text.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ");
+  return text.replace(/['‘’"“”]/g, "").replace(/\s+/g, " ");
 }
 
 function normalizeQuote(quote: string) {
@@ -192,7 +192,9 @@ async function judgeRecall(artifact: unknown): Promise<{ verdict: JudgeVerdict; 
     if (!missing.length) return { verdict, costUsd, discardedUnverified, attempts: attempt };
     correction = `\n\nEXACT-QUOTE VALIDATION FAILURE: these elements have no verified evidence quotes: ${missing.join(", ")}. Discarded strings and lengths: ${JSON.stringify(discardedUnverified.slice(0, 6).map((quote) => ({ length: normalizeQuote(quote).length, quote })))}. Return the complete corrected verdict with exact short quotes for those elements.`;
   }
-  throw new Error(`compression-memory judge exhausted exact-quote retries; missing evidence for ${missingEvidence(verdict!, narration).join(", ")}`);
+  const error = new Error(`compression-memory judge exhausted exact-quote retries; missing evidence for ${missingEvidence(verdict!, narration).join(", ")}`) as Error & { debug?: unknown };
+  error.debug = { missing: missingEvidence(verdict!, narration), discardedUnverified, verdict };
+  throw error;
 }
 
 function median(values: number[]): number {
@@ -261,9 +263,10 @@ async function judgePreservedArtifact(outputDir: string, expectedHash: string): 
   try {
     judged = await judgeRecall(artifact);
   } catch (error) {
-    writeFileSync(join(outputDir, "harness-error.json"), JSON.stringify({ error: error instanceof Error ? error.message : String(error), productionCostUsd }, null, 2));
+    writeFileSync(join(outputDir, "harness-error.json"), JSON.stringify({ error: error instanceof Error ? error.message : String(error), debug: (error as { debug?: unknown }).debug, productionCostUsd }, null, 2));
     throw error;
   }
+  rmSync(join(outputDir, "harness-error.json"), { force: true });
   const judgePath = join(outputDir, "judge.json");
   const originalJudgePath = join(outputDir, "judge.original.json");
   if (existsSync(judgePath) && !existsSync(originalJudgePath)) copyFileSync(judgePath, originalJudgePath);
@@ -333,7 +336,7 @@ async function runArtifact(runDir: string, runIndex: number) {
     writeFileSync(join(outputDir, "cost.json"), JSON.stringify({ productionCostUsd, judgeCostUsd: judged.costUsd, totalCostUsd: productionCostUsd + judged.costUsd }, null, 2));
     return { verdict: judged.verdict, productionCostUsd, judgeCostUsd: judged.costUsd, costUsd: productionCostUsd + judged.costUsd, marenHeard: audience.marenHeard, attempts: judged.attempts, discardedUnverifiedCount: judged.discardedUnverified.length };
   } catch (error) {
-    writeFileSync(join(outputDir, "harness-error.json"), JSON.stringify({ error: error instanceof Error ? error.message : String(error), productionCostUsd }, null, 2));
+    writeFileSync(join(outputDir, "harness-error.json"), JSON.stringify({ error: error instanceof Error ? error.message : String(error), debug: (error as { debug?: unknown }).debug, productionCostUsd }, null, 2));
     throw error;
   }
 }

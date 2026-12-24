@@ -1,0 +1,80 @@
+[
+  {
+    "scenario": "magic-continuity",
+    "difficulty": "normal",
+    "successfulRuns": 3,
+    "errors": 0,
+    "transcriptChars": 1969,
+    "awardCountMean": 1,
+    "awardCountSpread": [
+      1,
+      1,
+      1
+    ],
+    "totalAmount": {
+      "mean": 0.4666666666666666,
+      "variance": 0.0005555555555555553,
+      "min": 0.45,
+      "max": 0.5,
+      "samples": [
+        0.45,
+        0.5,
+        0.45
+      ]
+    },
+    "targets": [
+      {
+        "kind": "skill",
+        "target": "ember spark spellcasting",
+        "runs": 3,
+        "meanAmount": 0.4666666666666666,
+        "samples": [
+          0.45,
+          0.5,
+          0.45
+        ]
+      }
+    ],
+    "meanCostUsd": 0.0054425,
+    "meanInputTokens": 1625
+  },
+  {
+    "scenario": "magic-feat-continuity",
+    "difficulty": "normal",
+    "successfulRuns": 3,
+    "errors": 0,
+    "transcriptChars": 1969,
+    "awardCountMean": 1,
+    "awardCountSpread": [
+      1,
+      1,
+      1
+    ],
+    "totalAmount": {
+      "mean": 0.48333333333333334,
+      "variance": 0.0005555555555555553,
+      "min": 0.45,
+      "max": 0.5,
+      "samples": [
+        0.45,
+        0.5,
+        0.5
+      ]
+    },
+    "targets": [
+      {
+        "kind": "feat",
+        "target": "ember-spark casting",
+        "runs": 3,
+        "meanAmount": 0.48333333333333334,
+        "samples": [
+          0.45,
+          0.5,
+          0.5
+        ]
+      }
+    ],
+    "meanCostUsd": 0.0068,
+    "meanInputTokens": 1625
+  }
+]

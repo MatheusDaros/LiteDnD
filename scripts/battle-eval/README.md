@@ -29,3 +29,12 @@ Useful arguments:
 - `--skip-judge` drive and preserve transcripts without paying for judging
 
 Outputs are ephemeral ignored files under `scripts/battle-eval/results/<stamp>-<label>/`: events, per-turn states, `transcript.md/json`, canonical evidence, judge verdicts, `matrix.json`, and `report.md`. Single runs are smoke evidence only; comparative conclusions need repeated runs.
+
+`rejudge.mjs` rebuilds a preserved run transcript from per-turn state snapshots, refreshes canonical evidence, and can rerun the judge without paying for another live battle:
+
+```sh
+node scripts/battle-eval/rejudge.mjs --prepare-only scripts/battle-eval/results/<set>/<genre>/run-1
+node scripts/battle-eval/rejudge.mjs scripts/battle-eval/results/<set>/<genre>/run-1
+```
+
+Original transcript/canonical/judge JSON files are copied to `*.original.json` once before replacement.

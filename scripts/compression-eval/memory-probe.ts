@@ -142,11 +142,12 @@ function normalizeQuote(quote: string) {
 }
 
 function quoteVariants(quote: string) {
-  const variants = [normalizeQuote(quote)];
-  let unwrapped = variants[0];
-  while (unwrapped.length > 1 && (unwrapped[0] === '"' || unwrapped[0] === "'") && unwrapped[unwrapped.length - 1] === unwrapped[0]) {
-    unwrapped = unwrapped.slice(1, -1).trim();
+  const variants: string[] = [];
+  let unwrapped = normalizeQuote(quote);
+  while (unwrapped.length > 0) {
     variants.push(unwrapped);
+    if (unwrapped.length <= 1 || (unwrapped[0] !== '"' && unwrapped[0] !== "'") || unwrapped[unwrapped.length - 1] !== unwrapped[0]) break;
+    unwrapped = unwrapped.slice(1, -1).trim();
   }
   return variants;
 }

@@ -1,0 +1,246 @@
+[
+  {
+    "world": "high-magic",
+    "turns": 13,
+    "chapters": 1,
+    "abilities": {
+      "str": 8,
+      "dex": 11,
+      "con": 13,
+      "int": 14,
+      "wis": 12,
+      "cha": 10
+    },
+    "skills": [
+      {
+        "label": "evocation theory",
+        "ability": "int"
+      },
+      {
+        "label": "spellcraft",
+        "ability": "int"
+      },
+      {
+        "label": "dueling footwork",
+        "ability": "dex"
+      }
+    ],
+    "traits": [
+      "First-year Tessellate Academy initiate"
+    ],
+    "accumulators": [
+      {
+        "kind": "skill",
+        "target": "spellcraft",
+        "amount": 0.1,
+        "updatedAt": "2026-12-24T02:07:46.338Z",
+        "rationale": "Ilyra cast a clean spark cantrip inside circle two, analyzed its dispersal pattern against her drill notes in the Tessellate Spellbook, and received direct feedback on wand discipline from Proctor Soren Hale after a failed second attempt."
+      }
+    ],
+    "growthLog": [],
+    "rejections": []
+  },
+  {
+    "world": "cyberpunk",
+    "turns": 13,
+    "chapters": 1,
+    "abilities": {
+      "str": 10,
+      "dex": 15,
+      "con": 12,
+      "int": 13,
+      "wis": 14,
+      "cha": 11
+    },
+    "skills": [
+      {
+        "label": "courier driving",
+        "ability": "dex"
+      },
+      {
+        "label": "parkour acrobatics",
+        "ability": "dex"
+      },
+      {
+        "label": "stealth",
+        "ability": "dex"
+      }
+    ],
+    "traits": [
+      "Used neural jack"
+    ],
+    "accumulators": [
+      {
+        "kind": "skill",
+        "target": "data splicing",
+        "amount": 0.1,
+        "updatedAt": "2026-12-24T02:11:59.047Z",
+        "rationale": "Deka successfully hijacked and looped the third service camera's live feed with her used neural jack cable under pressure, then repeatedly worked to re-establish the link behind the drainpipes."
+      },
+      {
+        "kind": "ability",
+        "target": "cha",
+        "amount": 0.05,
+        "updatedAt": "2026-12-24T02:11:59.047Z",
+        "rationale": "Deka held her nerve under a closing patrol clock and successfully leveraged Marrow into doubling her hazard pay up front."
+      },
+      {
+        "kind": "ability",
+        "target": "dex",
+        "amount": 0.05,
+        "updatedAt": "2026-12-24T02:11:59.047Z",
+        "rationale": "Deka snatched the spinning manifest chip out of the air, timed her sprint under sweeping corridor cameras, and repeatedly dove through the oil-slick passage to evade Jax and the patrol."
+      }
+    ],
+    "growthLog": [],
+    "rejections": []
+  },
+  {
+    "world": "pirate",
+    "turns": 13,
+    "chapters": 1,
+    "abilities": {
+      "str": 11,
+      "dex": 15,
+      "con": 12,
+      "int": 8,
+      "wis": 12,
+      "cha": 13
+    },
+    "skills": [
+      {
+        "label": "rigging climbing",
+        "ability": "dex"
+      },
+      {
+        "label": "seamanship",
+        "ability": "wis"
+      },
+      {
+        "label": "stealth",
+        "ability": "dex"
+      }
+    ],
+    "traits": [
+      "Sure-footed in the rigging"
+    ],
+    "accumulators": [
+      {
+        "kind": "ability",
+        "target": "dex",
+        "amount": 0.1,
+        "updatedAt": "2026-12-24T02:29:01.281Z",
+        "rationale": "Tom repeatedly climbed the damp ratlines under Bosun Garret's correction, moving from two early slips to climbing and descending the rigging cleanly and quickly."
+      },
+      {
+        "kind": "ability",
+        "target": "wis",
+        "amount": 0.05,
+        "updatedAt": "2026-12-24T02:29:01.281Z",
+        "rationale": "Tom methodically inspected the deck rail to discover and repair a hidden cracked deadeye, cleanly eye-spliced a frayed halyard, and retied the port shroud hitch properly."
+      }
+    ],
+    "growthLog": [],
+    "rejections": []
+  },
+  {
+    "world": "vampire",
+    "fatal": "Error: turn timeout after 480s: I step up closer to the open window, keeping my posture stra"
+  },
+  {
+    "world": "police-crime",
+    "turns": 13,
+    "chapters": 1,
+    "abilities": {
+      "str": 10,
+      "dex": 12,
+      "con": 12,
+      "int": 14,
+      "wis": 15,
+      "cha": 11
+    },
+    "skills": [
+      {
+        "label": "investigation",
+        "ability": "int"
+      },
+      {
+        "label": "observation",
+        "ability": "wis"
+      },
+      {
+        "label": "insight",
+        "ability": "wis"
+      }
+    ],
+    "traits": [
+      "Newly minted homicide badge"
+    ],
+    "accumulators": [
+      {
+        "kind": "skill",
+        "target": "interrogation",
+        "amount": 0.05,
+        "updatedAt": "2026-12-24T02:41:44.076Z",
+        "rationale": "Ana stepped uninvited into Bay B-4 and pressed the wary warehouse worker with her badge, successfully extracting the 4:30 AM metallic snap, Delgado's name, and his departure route toward the east lot."
+      }
+    ],
+    "growthLog": [],
+    "rejections": []
+  },
+  {
+    "world": "slice-of-life",
+    "turns": 13,
+    "chapters": 1,
+    "abilities": {
+      "str": 9,
+      "dex": 11,
+      "con": 11,
+      "int": 12,
+      "wis": 13,
+      "cha": 12
+    },
+    "skills": [
+      {
+        "label": "cooking",
+        "ability": "wis"
+      },
+      {
+        "label": "household chores",
+        "ability": "dex"
+      },
+      {
+        "label": "small talk",
+        "ability": "cha"
+      }
+    ],
+    "traits": [
+      "Grandmother's attentive apprentice"
+    ],
+    "accumulators": [
+      {
+        "kind": "skill",
+        "target": "cooking",
+        "amount": 0.25,
+        "updatedAt": "2026-12-24T02:44:57.015Z",
+        "rationale": "Throughout the morning, Yuki prepared dashi from kombu and bonito flakes, peeled and sliced daikon with Grandmother's feedback, strained the broth cleanly, and recovered a dropped clump of miso paste to finish the soup."
+      },
+      {
+        "kind": "skill",
+        "target": "sewing",
+        "amount": 0.05,
+        "updatedAt": "2026-12-24T02:44:57.015Z",
+        "rationale": "Yuki briefly resumed a running stitch from the sewing kit at the low table and tied off the thread cleanly before breakfast."
+      },
+      {
+        "kind": "ability",
+        "target": "wis",
+        "amount": 0.05,
+        "updatedAt": "2026-12-24T02:44:57.015Z",
+        "rationale": "Yuki showed attentive judgment across the morning by reading the dashi simmer, adjusting after Grandmother's feedback on the daikon and miso, and recalling when the shrine vegetable stall has the freshest greens."
+      }
+    ],
+    "growthLog": [],
+    "rejections": []
+  }
+]

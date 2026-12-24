@@ -1,0 +1,46 @@
+{
+  "world": "The brick city of Dunmarrow, a thieves' guild city where magic is real but rare and outlawed — hedge wizards hide in cellars",
+  "character": "Wren Calloway, a nimble sixteen-year-old guild apprentice, quick-fingered and curious, secretly fascinated by magic",
+  "difficulty": "normal",
+  "opening": {
+    "id": "e47f88f6-0fcb-419d-98e5-a81cb5f72831",
+    "turnCount": 1,
+    "chapterCount": 0,
+    "chapters": [],
+    "busy": false,
+    "diceStatus": null,
+    "compressionPending": false,
+    "dialogueActive": false,
+    "mechanics": {
+      "abilityScores": {
+        "str": 8,
+        "dex": 15,
+        "con": 12,
+        "int": 14,
+        "wis": 13,
+        "cha": 10
+      },
+      "proficiencyBonus": 2,
+      "skills": [
+        {
+          "label": "sleight of hand",
+          "ability": "dex"
+        },
+        {
+          "label": "stealth",
+          "ability": "dex"
+        },
+        {
+          "label": "arcana",
+          "ability": "int"
+        }
+      ],
+      "traits": [
+        "Guild Apprentice"
+      ],
+      "progress": [],
+      "growthLog": []
+    },
+    "lastMessageRole": "gm"
+  }
+}

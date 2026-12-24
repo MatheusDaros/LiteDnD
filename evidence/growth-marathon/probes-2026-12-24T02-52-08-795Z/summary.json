@@ -1,0 +1,50 @@
+[
+  {
+    "world": "vampire",
+    "turns": 13,
+    "chapters": 1,
+    "abilities": {
+      "str": 9,
+      "dex": 14,
+      "con": 11,
+      "int": 12,
+      "wis": 13,
+      "cha": 15
+    },
+    "skills": [
+      {
+        "label": "stealth",
+        "ability": "dex"
+      },
+      {
+        "label": "hunting",
+        "ability": "wis"
+      },
+      {
+        "label": "court etiquette",
+        "ability": "cha"
+      }
+    ],
+    "traits": [
+      "Thin-blooded neonate"
+    ],
+    "accumulators": [
+      {
+        "kind": "ability",
+        "target": "cha",
+        "amount": 0.15,
+        "updatedAt": "2026-12-24T02:56:22.284Z",
+        "rationale": "Mira repeatedly exercised social poise, deception, and commanding eye contact across the chapter to bypass and enthrall the lone passerby and critically dominate the captured ghoul into confessing."
+      },
+      {
+        "kind": "skill",
+        "target": "intimidation",
+        "amount": 0.1,
+        "updatedAt": "2026-12-24T02:56:22.284Z",
+        "rationale": "Mira pressed her pocket knife against the captured ghoul's collarbone and neck while holding his gaze to terrify him into revealing Tomas Havel's patrol schedules and drop routine."
+      }
+    ],
+    "growthLog": [],
+    "rejections": []
+  }
+]

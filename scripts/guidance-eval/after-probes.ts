@@ -654,6 +654,11 @@ const scenarios: ScenarioDefinition[] = [
 ];
 
 async function main() {
+  const validProbeIds = new Set(scenarios.map((scenario) => scenario.id));
+  const unknownProbes = [...selected].filter((probeId) => probeId !== "all" && !validProbeIds.has(probeId));
+  if (!selected.size || unknownProbes.length) {
+    throw new Error(`unknown guidance after-probe selection: ${unknownProbes.length ? unknownProbes.join(", ") : "(empty)"}; valid values are all, ${[...validProbeIds].join(", ")}`);
+  }
   mkdirSync(outRoot, { recursive: true });
   const summaries = [];
   for (const scenario of scenarios.filter((entry) => include(entry.id))) {

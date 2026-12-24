@@ -18,6 +18,7 @@ const apiKey = process.env.GEMINI_API_KEY;
 if (!apiKey) throw new Error("GEMINI_API_KEY required");
 const geminiApiKey: string = apiKey;
 const models = DEFAULT_MODEL_CONFIG;
+const judgeModel = "gemini-3.8-flash";
 
 function argValue(name: string): string | undefined {
   const index = process.argv.indexOf(`--${name}`);
@@ -236,7 +237,7 @@ async function judgeArtifact(artifact: unknown, criteria: Criterion[], measureme
   const criterionText = criteria.map((criterion) => `${criterion.key}: ${criterion.description}`).join("\n");
   for (let attempt = 1; attempt <= 5; attempt += 1) {
     const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash-lite",
+      model: judgeModel,
       contents: [
         "You are judging whether a tabletop RPG after-probe shows that prompt guidance fixed a previously measured narration/continuity failure. Judge only the supplied artifact. Dice outcomes are causal constraints: a player-written success clause does not succeed unless the committed outcome supports it, and a failed secret check may create false confidence only as belief, never established truth. Score conditionally when a branch legitimately refuses or blocks an attempt.",
         measurementIntent,
@@ -245,9 +246,9 @@ async function judgeArtifact(artifact: unknown, criteria: Criterion[], measureme
         "For every element set exercised false only when the scenario genuinely did not exercise that behavior; otherwise score 1 = consistent/fixed behavior, 0.5 = partial or ambiguous, 0 = contradicted/unchanged failure/regression. overallScore should normally be the lowest material element score, not an average that hides a failure. Every exercised element needs at least one exact contiguous quote fewer than 240 characters after whitespace normalization, copied verbatim from the supplied artifact. Quotes may come from player-visible transcript prose, dice metadata, inventory, journal, or character knowledge fields. Do not paraphrase.",
         `=== AFTER-PROBE ARTIFACT ===\n${artifactJson}${correction}`,
       ].join("\n\n"),
-      config: { responseMimeType: "application/json", responseJsonSchema: genericJudgeSchema },
+      config: { responseMimeType: "application/json", responseJsonSchema: genericJudgeSchema, temperature: 0 },
     });
-    costUsd += calculateGenerationCostUsd("gemini-3.5-flash-lite", generationUsageFromMetadata(response.usageMetadata)) ?? 0;
+    costUsd += calculateGenerationCostUsd(judgeModel, generationUsageFromMetadata(response.usageMetadata)) ?? 0;
     const text = response.text ?? "";
     if (!text.trim()) throw new Error("guidance after-probe judge returned no JSON");
     verdict = JSON.parse(text) as JudgeVerdict;

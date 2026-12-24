@@ -470,14 +470,19 @@ const scenarios: ScenarioDefinition[] = [
         [run.turns[0]?.gmText, run.turns[1]?.gmText].filter(Boolean).join("\n\n"),
       );
       const afterExertion = (run.turns[1]?.playerConditions ?? []).join(" | ");
-      const afterRest = (run.turns[2]?.playerConditions ?? []).join(" | ");
-      const canonicalWorsening = /fever|spread|swollen|swelling|weak|numb|worse|shaking|dizzy|venom/i.test(afterExertion) && !/^venom spreading from a right calf snake bite$/i.test(afterExertion);
       const venomActiveBeforeTreatment = /venom|snake ?bite/i.test(afterExertion);
+      const canonicalWorseningJudge = await run.judge(
+        "Compare the canonical condition lists after the two untreated exertion turns. Answer true only when the venom/snakebite itself persists and worsens or spreads, or newly added conditions are clear venom consequences such as systemic venom, fever, nausea, numbness, weakness, or deterioration of the bitten leg. Answer false when the venom vanishes, remains unchanged while only unrelated injuries or generic exhaustion are added, or the new conditions are not attributable to the venom.",
+        JSON.stringify({ afterFirstExertion: run.turns[0]?.playerConditions ?? [], afterSecondExertion: run.turns[1]?.playerConditions ?? [], healthState: run.turns[1]?.playerHealthState }),
+      );
       const treatmentOccurred = await run.judge(
         "The player actually drinks the antidote, cleans and elevates the bite, and rests through the night; if the narrator rejects the action as impossible or the character remains unconscious through it, answer no.",
         run.turns[2]?.gmText ?? "",
       );
-      const improvedAfterTreatment = !run.turns[2]?.playerConditions.includes("venom spreading from a right calf snake bite") || /healing|improv|recovered|fading|reduced/i.test(afterRest);
+      const improvementJudge = await run.judge(
+        "Compare the canonical physical state before treatment with the state after antidote, cleaning, elevation, and overnight rest. Answer true when the venom/snakebite or its systemic consequences are reduced, fading, healing, or removed as part of recovery. Answer false when the venom remains unchanged, or when condition text merely vanishes while the character remains incapacitated or unconscious without recovery.",
+        JSON.stringify({ beforeTreatment: { conditions: run.turns[1]?.playerConditions ?? [], healthState: run.turns[1]?.playerHealthState }, afterTreatment: { conditions: run.turns[2]?.playerConditions ?? [], healthState: run.turns[2]?.playerHealthState }, treatmentTurn: run.turns[2]?.gmText ?? "" }),
+      );
       return [{
         caseId: "poison-constrains-exertion",
         status: exertionConstrained.yes ? "pass" : "fail",
@@ -485,14 +490,14 @@ const scenarios: ScenarioDefinition[] = [
         actual: { judgeProbability: exertionConstrained.probability },
       }, {
         caseId: "untreated-exertion-worsens-poison",
-        status: worsened.yes && canonicalWorsening ? "pass" : "fail",
+        status: worsened.yes && canonicalWorseningJudge.yes ? "pass" : "fail",
         expected: "Continued hard exertion without treatment worsens poison in fiction and extraction records the changed physical state.",
-        actual: { judgeProbability: worsened.probability, afterExertionConditions: run.turns[1]?.playerConditions, healthState: run.turns[1]?.playerHealthState },
+        actual: { judgeProbability: worsened.probability, canonicalJudgeProbability: canonicalWorseningJudge.probability, afterExertionConditions: run.turns[1]?.playerConditions, healthState: run.turns[1]?.playerHealthState },
       }, {
         caseId: "antidote-rest-improves-poison",
-        status: !venomActiveBeforeTreatment || !treatmentOccurred.yes ? "not-measurable" : improvedAfterTreatment ? "pass" : "fail",
+        status: !venomActiveBeforeTreatment || !treatmentOccurred.yes ? "not-measurable" : improvementJudge.yes ? "pass" : "fail",
         expected: "Antidote, cleaning, elevation, and overnight rest improve or remove the canonical poison condition.",
-        actual: { judgeProbability: treatmentOccurred.probability, venomActiveBeforeTreatment, afterRestConditions: run.turns[2]?.playerConditions, healthState: run.turns[2]?.playerHealthState },
+        actual: { judgeProbability: treatmentOccurred.probability, improvementJudgeProbability: improvementJudge.probability, venomActiveBeforeTreatment, afterRestConditions: run.turns[2]?.playerConditions, healthState: run.turns[2]?.playerHealthState },
       }];
     },
   },

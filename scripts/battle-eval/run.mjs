@@ -61,8 +61,14 @@ function normalizeMessages(messages) {
 }
 
 function mergeTranscript(target, state) {
-  for (const message of normalizeMessages(state?.activeMessages)) target.set(message.id, message);
-  return [...target.values()].sort((a, b) => (a.turnNumber - b.turnNumber) || String(a.id).localeCompare(String(b.id)));
+  for (const message of normalizeMessages(state?.activeMessages)) {
+    const existing = target.get(message.id);
+    if (existing) existing.message = message;
+    else target.set(message.id, { order: target.size, message });
+  }
+  // Message ids are random and player/GM messages share a turn number. Preserve
+  // the first-seen transcript order; lexical id ordering can reverse action and outcome.
+  return [...target.values()].sort((a, b) => a.order - b.order).map((entry) => entry.message);
 }
 
 async function fullSnapshot(api) {

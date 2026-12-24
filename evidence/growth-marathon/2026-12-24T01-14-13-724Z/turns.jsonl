@@ -1,0 +1,2 @@
+{"at":"2026-12-24T01:14:56.867Z","type":"campaign-created","mechanics":{"abilityScores":{"str":8,"dex":15,"con":12,"int":14,"wis":13,"cha":10},"proficiencyBonus":2,"skills":[{"label":"sleight of hand","ability":"dex"},{"label":"stealth","ability":"dex"},{"label":"arcana","ability":"int"}],"traits":["Guild apprentice training"],"progress":[],"growthLog":[]}}
+{"at":"2026-12-24T01:14:56.867Z","type":"arc-start","arc":"arc-1-alchemy apprenticeship (NEW SKILL)"}

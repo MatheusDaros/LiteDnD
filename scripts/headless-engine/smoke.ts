@@ -7,6 +7,7 @@ import {
   createHeadlessCampaign,
   openHeadlessCampaign,
   playHeadlessTurn,
+  headlessCostUsd,
   sessionCostUsd,
   settleHeadlessCampaign,
 } from "./driver";
@@ -41,7 +42,8 @@ async function main() {
     turns: session.turnCount,
     messages: session.activeMessages.length,
     diceChecks: records.filter((record) => record.dice).length,
-    costUsd: sessionCostUsd(session),
+    costUsd: headlessCostUsd(context),
+    sessionCostUsd: sessionCostUsd(session),
     outDir,
   }, null, 2));
 }

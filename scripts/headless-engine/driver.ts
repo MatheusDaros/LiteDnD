@@ -16,7 +16,8 @@ import {
   type PipelineWarningKind,
   type SessionUpdate,
 } from "../../src/components/turnPipeline";
-import { generationCostTotal } from "../../src/lib/generationCosts";
+import { generationCostTotal, type GenerationCostMeasurement } from "../../src/lib/generationCosts";
+import { sessionGenerationCostReporter } from "../../src/lib/generationCostQueue";
 import {
   createEmptyCampaignLedger,
   DEFAULT_MODEL_CONFIG,
@@ -42,6 +43,7 @@ export interface HeadlessContext {
   update: SessionUpdate;
   apiKey: string;
   models: ModelConfig;
+  setupCostMeasurements: GenerationCostMeasurement[];
 }
 
 export interface HeadlessTurnRecord {
@@ -65,6 +67,11 @@ export function sessionCostUsd(session: GameSession): number {
   return generationCostTotal(session.generationCosts ?? []);
 }
 
+export function headlessCostUsd(context: HeadlessContext): number {
+  const setup = context.setupCostMeasurements.reduce((sum, measurement) => sum + (measurement.costUsd ?? 0), 0);
+  return setup + sessionCostUsd(context.read());
+}
+
 export function createSessionAccess(initial: GameSession): { read: () => GameSession; update: SessionUpdate } {
   let current = initial;
   return {
@@ -79,9 +86,11 @@ export function createSessionAccess(initial: GameSession): { read: () => GameSes
 
 export async function createHeadlessCampaign(options: HeadlessCampaignOptions): Promise<HeadlessContext> {
   const models = options.models ?? DEFAULT_MODEL_CONFIG;
+  const setupCostMeasurements: GenerationCostMeasurement[] = [];
   const sheet = await deriveCharacterSheet({
     apiKey: options.apiKey,
     model: models.mechanicsModel,
+    onGenerationCost: (measurement) => setupCostMeasurements.push(measurement),
     thinkingLevel: models.mechanicsThinking,
     worldPrompt: options.worldPrompt,
     characterPrompt: options.characterPrompt,
@@ -145,7 +154,7 @@ export async function createHeadlessCampaign(options: HeadlessCampaignOptions): 
     narrationTweaks: [],
   };
   const access = createSessionAccess(session);
-  return { ...access, apiKey: options.apiKey, models };
+  return { ...access, apiKey: options.apiKey, models, setupCostMeasurements };
 }
 
 export async function openHeadlessCampaign(context: HeadlessContext, options: HeadlessTurnOptions = {}): Promise<void> {
@@ -185,6 +194,7 @@ export async function playHeadlessTurn(context: HeadlessContext, input: string, 
     apiKey: context.apiKey,
     model: context.models.mechanicsModel,
     thinkingLevel: context.models.mechanicsThinking,
+    onGenerationCost: sessionGenerationCostReporter(context.read().id, context.update, context.read().turnCount + 1),
     input,
     characterName: pc?.name ?? "the player character",
     sceneExcerpt: lastGm?.prose.slice(-600),

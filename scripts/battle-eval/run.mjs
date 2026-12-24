@@ -12,6 +12,7 @@ import { connect } from "../growth-marathon/driver.mjs";
 import { adaptBattleAction, initPlayerAgent, playerAgentActive } from "./player-agent.mjs";
 import { BATTLE_PROPERTIES, BATTLE_SCENARIOS } from "./scenarios.mjs";
 import { aggregateVerdicts, canonicalEvidenceFromRun, judgeBattleRun } from "./judge.mjs";
+import { mergeTranscript, writeTranscriptFiles } from "./artifacts.mjs";
 import { appendFileSync, mkdirSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
@@ -42,33 +43,6 @@ function parseArgsScenario() {
     process.exit(1);
   }
   return scenarios;
-}
-
-function normalizeMessages(messages) {
-  return (messages ?? []).map((message) => ({
-    id: message.id,
-    role: message.role,
-    turnNumber: message.turnNumber,
-    rawText: message.rawText,
-    prose: message.prose,
-    typedInput: message.typedInput,
-    vectors: message.vectors,
-    diceCheck: message.diceCheck,
-    memoryRejections: message.memoryRejections,
-    inventoryDelta: message.inventoryDelta,
-    createdAt: message.createdAt,
-  }));
-}
-
-function mergeTranscript(target, state) {
-  for (const message of normalizeMessages(state?.activeMessages)) {
-    const existing = target.get(message.id);
-    if (existing) existing.message = message;
-    else target.set(message.id, { order: target.size, message });
-  }
-  // Message ids are random and player/GM messages share a turn number. Preserve
-  // the first-seen transcript order; lexical id ordering can reverse action and outcome.
-  return [...target.values()].sort((a, b) => a.order - b.order).map((entry) => entry.message);
 }
 
 async function fullSnapshot(api) {
@@ -298,10 +272,7 @@ async function runOne({ api, scenario, runNumber, runDir }) {
   const finalState = compressed?.fullAfter ?? await fullSnapshot(api);
   writeFileSync(join(runDir, "state-final.json"), JSON.stringify(finalState, null, 2));
   const transcriptMessages = mergeTranscript(transcriptIds, finalState);
-  const transcriptPath = join(runDir, "transcript.json");
-  writeFileSync(transcriptPath, JSON.stringify(transcriptMessages, null, 2));
-  const transcriptMarkdown = transcriptMessages.map((message) => `## turn ${message.turnNumber} — ${message.role}${message.typedInput ? `\ntyped: ${message.typedInput}` : ""}\n\n${message.prose ?? message.rawText ?? ""}`).join("\n\n");
-  writeFileSync(join(runDir, "transcript.md"), transcriptMarkdown + "\n");
+  writeTranscriptFiles(runDir, transcriptMessages);
 
   const finalMechanics = finalState?.playerMechanics ?? compressed?.post?.mechanics;
   const growth = growthDiff(openingFull?.playerMechanics ?? openingLite.mechanics, finalMechanics);

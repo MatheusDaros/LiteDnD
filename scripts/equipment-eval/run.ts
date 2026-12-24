@@ -219,11 +219,21 @@ async function runOnce(runIndex: number) {
   const runDir = join(outRoot, `run-${runIndex}`);
   const records: HeadlessTurnRecord[] = [];
   const inventoryTimeline: { afterTurn: number; label: string; inventory: ReturnType<typeof inventorySnapshot> }[] = [];
+  const preservedMessages: ChatMessage[] = [];
+  const preservedMessageIds = new Set<string>();
+  const captureTranscriptMessages = () => {
+    for (const message of context.read().activeMessages) {
+      if (preservedMessageIds.has(message.id)) continue;
+      preservedMessageIds.add(message.id);
+      preservedMessages.push({ ...message });
+    }
+  };
   const writeArtifacts = (error?: unknown) => {
     mkdirSync(runDir, { recursive: true });
+    captureTranscriptMessages();
     const session = context.read();
-    writeFileSync(join(runDir, "transcript.json"), JSON.stringify(session.activeMessages, null, 2));
-    writeFileSync(join(runDir, "transcript.md"), transcriptForJudge(session.activeMessages));
+    writeFileSync(join(runDir, "transcript.json"), JSON.stringify(preservedMessages, null, 2));
+    writeFileSync(join(runDir, "transcript.md"), transcriptForJudge(preservedMessages));
     writeFileSync(join(runDir, "turn-records.json"), JSON.stringify(records, null, 2));
     writeFileSync(join(runDir, "inventory-timeline.json"), JSON.stringify(inventoryTimeline, null, 2));
     writeFileSync(join(runDir, "final-state.json"), JSON.stringify(compactState(session), null, 2));
@@ -239,6 +249,7 @@ async function runOnce(runIndex: number) {
   try {
     await openHeadlessCampaign(context);
     await settleHeadlessCampaign(400);
+    captureTranscriptMessages();
     inventoryTimeline.push({
       afterTurn: context.read().turnCount,
       label: "after-opening",
@@ -247,6 +258,7 @@ async function runOnce(runIndex: number) {
     for (const input of inputs) {
       records.push(await playHeadlessTurn(context, input));
       await settleHeadlessCampaign(300);
+      captureTranscriptMessages();
       inventoryTimeline.push({
         afterTurn: context.read().turnCount,
         label: input,
@@ -254,8 +266,9 @@ async function runOnce(runIndex: number) {
       });
     }
 
+    captureTranscriptMessages();
     const finalSession = context.read();
-    const transcript = transcriptForJudge(finalSession.activeMessages);
+    const transcript = transcriptForJudge(preservedMessages);
     const finalState = compactState(finalSession);
     const judged = await judgeEquipment(transcript, inventoryTimeline, finalState);
 

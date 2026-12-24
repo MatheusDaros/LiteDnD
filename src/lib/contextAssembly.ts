@@ -33,6 +33,8 @@ export function identityPayload(character: CharacterFacts, includeKnowledge: boo
     knownFacts: includeKnowledge ? character.knownFacts : [],
     ignorantOf: includeKnowledge ? character.ignorantOf : [],
     visualAnchor: includeKnowledge ? character.visualAnchor : undefined,
+    healthState: character.healthState,
+    conditions: character.conditions,
   };
 }
 

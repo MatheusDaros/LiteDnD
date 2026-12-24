@@ -755,6 +755,8 @@ function validCharacterFacts(value: unknown): value is CharacterFacts[] {
         ![character.voiceCard.speechPattern, character.voiceCard.verbalTics, character.voiceCard.sampleLine].every(text))) ||
       (character.agenda !== undefined && (!record(character.agenda) ||
         ![character.agenda.want, character.agenda.scheme, character.agenda.leverage, character.agenda.progress].every(text))) ||
+      (character.healthState !== undefined && !text(character.healthState)) ||
+      (character.conditions !== undefined && !strings(character.conditions)) ||
       !strings(character.knownFacts) || !strings(character.ignorantOf)) return false;
     ids.add(character.id);
   }

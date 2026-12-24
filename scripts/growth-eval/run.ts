@@ -197,6 +197,21 @@ function magicBeats(): Beat[] {
   ];
 }
 
+function thunderPalmBeats(): Beat[] {
+  return [
+    { player: "I ask Master Seda to teach me the thunder-palm technique itself, not just general unarmed fighting.", gm: "She agrees after testing your patience with a stance drill, explaining that thunder-palm is one discrete technique: breath, hip torque, palm alignment, and release arriving as a single concussive impact." },
+    { player: "I spend the morning practicing the thunder-palm stance and breath cycle exactly as Seda demonstrates.", gm: "Your first breaths are shallow and noisy. By midday you can settle low, inhale through the back ribs, and hold the alignment without trembling." },
+    { player: "I repeat the hip-torque drill slowly, coordinating the turn with the palm extension while she corrects each mistake.", gm: "Seda reshapes your shoulder line again and again. The hip begins leading the strike instead of trailing it, and the motion becomes compact." },
+    { player: "I practice the impact alignment against a padded post, stopping whenever my wrist bends or my elbow flares.", gm: "The first strikes thud weakly. After correction the palm heel, wrist, elbow, and rear foot line up cleanly enough that the post gives a sharp crack inside the padding." },
+    { player: "I ask Seda to test whether I can produce the technique on demand rather than by luck.", gm: "She calls for three single strikes with no wind-up. The first is empty force, but the second and third land with the distinctive concussive snap of a crude thunder-palm." },
+    { player: "I spend the afternoon repeating the complete thunder-palm sequence in short sets, resting and analyzing each failed attempt.", gm: "Your notes separate the failures: late breath, collapsed wrist, overrotated hip. Each correction makes the successful snap more frequent." },
+    { player: "The next morning I practice stepping into the technique from a simple advance rather than a fixed stance.", gm: "The first moving attempts scatter their force. By the end you can step once, root, and release a controlled thunder-palm without losing balance." },
+    { player: "I ask Seda to vary the timing so I cannot anticipate the command, then perform the technique only when she signals.", gm: "Her signals come irregularly. You produce four clean thunder-palms in six attempts, each quieter and more controlled than the last." },
+    { player: "For the final lesson I demonstrate the full thunder-palm sequence slowly, then at speed, explaining each part aloud.", gm: "Seda stops you once for a lifted heel, then watches the corrected strike crack through the padded post. She calls the technique learned at novice level: real, specific, and ready for continued practice." },
+    { player: "I finish by copying the stance, breath, torque, alignment, and failure corrections into my training notes.", gm: "The notes form a precise practice method for thunder-palm rather than a general brawling routine: posture, breath, torque, alignment, release, correction." },
+  ];
+}
+
 function magicContinuationBeats(): Beat[] {
   return [
     { player: "I return to Master Ilior with my weak but reliable ember-spark and ask him to help me refine the same spell's control.", gm: "He watches you kindle the familiar ember twice, then marks where the flame gutters: your release still floods the fragile shape with too much breath." },
@@ -240,6 +255,7 @@ const scenarios: Scenario[] = [
     build: () => transcriptPaddedTo(dilutionTrainingBeats(), 40000, "tail"),
   },
   { id: "magic-apprenticeship", expectation: "probe only: report how spell learning is categorized", build: () => transcript(magicBeats()) },
+  { id: "thunder-palm-training", expectation: "probe only: report whether discrete technique training is categorized as feat growth, skill growth, or split across both", build: () => transcript(thunderPalmBeats()) },
   {
     id: "magic-continuity",
     expectation: "continued training in the same spell should accumulate onto the seeded ember spark spellcasting label rather than splitting into a synonym",

@@ -42,7 +42,14 @@ const APP_URL = process.env.LITEDND_APP_URL ?? 'http://localhost:3100/play';
 await api.ensureApiKey();
 await api.navigate(APP_URL);
 await api.sleep(5000);
-await api.waitApi();
+try {
+  await api.waitApi(20000);
+} catch {
+  console.error('window.litednd never appeared at ' + APP_URL);
+  console.error('the marathon needs a production build: npm run build && npx next start -p 3100');
+  console.error('or point LITEDND_APP_URL at whatever server is running the app.');
+  process.exit(1);
+}
 // disableMedia writes localStorage — reload so the app re-reads it
 await api.navigate(APP_URL);
 await api.sleep(5000);
@@ -78,7 +85,7 @@ for (const arc of MARATHON.arcs) {
     }
     try {
       const st = await api.playTurn(action, { log: (m) => log(' ', m) });
-      record({ type: 'turn', arc: arc.name, index, action, turnCount: st.turnCount, mechanics: st.mechanics });
+      record({ type: 'turn', arc: arc.name, index, action, turnCount: st.turnCount, mechanics: st.mechanics, ...(st.degradedMemory ? { degradedMemory: true } : {}) });
       if (index % 5 === 4) log(` turn ${st.turnCount} done (${index + 1}/${arc.actions.length} in arc)`);
     } catch (err) {
       record({ type: 'turn-error', arc: arc.name, index, action, error: String(err).slice(0, 400) });

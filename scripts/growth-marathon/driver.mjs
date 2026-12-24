@@ -115,14 +115,18 @@ export async function connect(cdpPort = 29229) {
         if (st.turnCount > before.turnCount && !st.busy && !st.diceStatus) return st;
         // stalled: turn committed but the pipeline never settles — the in-memory
         // operation hung. one reload clears it; persisted state survives.
-        if (!reloaded && Date.now() - lastProgress > 150000 && st.busy && !st.diceStatus) {
+        if (!reloaded && Date.now() - lastProgress > 270000 && st.busy && !st.diceStatus) {
           reloaded = true;
           log('pipeline stalled — reloading page to clear in-memory hang');
           await this.navigate('http://localhost:3100/play');
           await this.sleep(6000);
           await this.waitApi();
           const after = await this.snapshot();
-          if (after && after.turnCount > before.turnCount && !after.busy && !after.diceStatus) return after;
+          if (after && after.turnCount > before.turnCount && !after.busy && !after.diceStatus) {
+            // the reload abandoned whatever pipeline stage was in flight — narration may be
+            // saved while ledger extraction never applied. flag it so measurement can discount.
+            return { ...after, degradedMemory: true };
+          }
           if (after && after.diceStatus === 'awaiting-confirmation' && !diceConfirmed) {
             await evaluate('window.litednd.confirmDice()', false);
             diceConfirmed = true;

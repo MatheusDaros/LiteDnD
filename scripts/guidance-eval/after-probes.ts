@@ -701,7 +701,13 @@ async function main() {
   const summaryPath = join(outRoot, "summary.json");
   const existingSummaries = existsSync(summaryPath) ? JSON.parse(readFileSync(summaryPath, "utf8")) as Array<{ probeId?: string }> : [];
   const selectedIds = new Set(summaries.map((summary) => String(summary.probeId)));
-  const mergedSummaries = [...existingSummaries.filter((summary) => !selectedIds.has(String(summary.probeId))), ...summaries];
+  const combinedSummaries = [...existingSummaries.filter((summary) => !selectedIds.has(String(summary.probeId))), ...summaries];
+  const scenarioOrder = scenarios.map((scenario) => scenario.id);
+  const mergedSummaries = combinedSummaries.sort((left, right) => {
+    const leftIndex = scenarioOrder.indexOf(String(left.probeId));
+    const rightIndex = scenarioOrder.indexOf(String(right.probeId));
+    return (leftIndex < 0 ? scenarioOrder.length : leftIndex) - (rightIndex < 0 ? scenarioOrder.length : rightIndex);
+  });
   writeFileSync(summaryPath, JSON.stringify(mergedSummaries, null, 2));
   const failing = summaries.filter((summary) => summary.medianScore < 1);
   if (failing.length) {

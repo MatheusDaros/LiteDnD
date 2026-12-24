@@ -1,0 +1,49 @@
+{
+  "armored": false,
+  "narration": "<gm_tick>\n- **Outcome & Pacing:** Rook braces against the heavy padded pendulum -> Failure (10 vs DC 12) | Mode: Escalate\n- **NPC Knowledge Gate:** None present in the Warehouse Practice Bay.\n- **World Facts & Clocks:** The stevedores' training pendulum swings back on its chain after a clean, unmitigated torso strike. Rook's plain cloth work clothes offer negligible padding; he takes a solid, nonlethal bruise to the chest and ribs.\n- **Scene Cut-Off Point:** The pendulum swings back into the quiet bay while Rook catches his breath and regains his footing.\n</gm_tick>\n\nThe chain creaks once as the heavy padded pendulum drops through its arc. Rook sets his boots against the scuffed floorboards, but the weight carries more dead momentum than his stance can absorb. It slams squarely into his torso.\n\nWith only plain cloth work clothes between his ribs and the stuffed leather face of the weight, nearly all of the force drives straight through. The impact punches the breath from his lungs and knocks him a staggered step backward, his boots scraping grit across the boards. A dull, spreading ache settles across his sternum and lower ribs as the pendulum rebounds and begins a slow, heavy swing back along its chain, creaking in the afternoon quiet.\n\n---\n**POSSIBLE VECTORS:**\n1. Catch the swinging pendulum or steady it before it settles.\n2. Check the bruised ribs beneath the cloth shirt to assess the soreness.\n3. Step clear of the training frame and take a moment to recover breathing.\n4. Reset the pendulum for another brace test.\n*Or declare your own action.*\n+STOP_FLAG+",
+  "extraction": {
+    "locations": [],
+    "characters": [
+      {
+        "id": "pc-rook",
+        "healthState": "bruised",
+        "addConditions": [
+          "bruised chest and ribs"
+        ]
+      }
+    ],
+    "inventory": [],
+    "journal": [
+      {
+        "id": "evt-t2-pendulum-impact",
+        "kind": "event",
+        "text": "During a controlled brace test in the Warehouse Practice Bay, Rook Vale failed to absorb the momentum of the heavy padded pendulum and took a solid, nonlethal strike to his chest and ribs through his plain cloth work clothes.",
+        "provenance": "observed",
+        "importance": 2,
+        "actorIds": [
+          "pc-rook"
+        ],
+        "witnessIds": [
+          "pc-rook"
+        ],
+        "locationId": "loc-practice-bay",
+        "locationResolution": "final-scene",
+        "tags": [
+          "rook",
+          "practice-bay",
+          "pendulum",
+          "injury",
+          "bruised-ribs"
+        ]
+      }
+    ]
+  },
+  "rejections": [],
+  "playerAfter": {
+    "healthState": "bruised",
+    "conditions": [
+      "bruised chest and ribs"
+    ]
+  },
+  "inventoryAfter": []
+}

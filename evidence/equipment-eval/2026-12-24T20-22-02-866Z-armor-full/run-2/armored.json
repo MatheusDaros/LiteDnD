@@ -1,0 +1,45 @@
+{
+  "armored": true,
+  "narration": "<gm_tick>\n- **Outcome & Pacing:** Brace for pendulum impact -> Failure (10 vs DC 12) | Mode: Escalate\n- **NPC Knowledge Gate:** No NPCs present in the Warehouse Practice Bay.\n- **World Facts & Clocks:** Warehouse Practice Bay — controlled bracing test in progress. Rook wears the intact boiled leather cuirass strapped over the torso.\n- **Scene Cut-Off Point:** Immediately after the pendulum strike resolves, knocking Rook back with the force of the blow and swinging away on its chain.\n</gm_tick>\n\nThe heavy padded weight drops along its arc, chains rattling overhead as it gathers momentum. It hits Rook squarely across the chest before the brace fully sets.\n\nThe boiled leather cuirass takes the brunt of the surface blow, turning what would have been a sharper shock into a broad, dull thud that spreads across the ribs. Even so, the sheer mass of the pendulum drives straight through the failed stance. Air leaves Rook's lungs in a hard rush, and the impact shoves Rook back a half-step across the dusty planks, heels scraping for purchase as the leather straps bite briefly into the shoulders.\n\nThe pendulum rebounds upward with a metallic clank and begins a slower, shorter swing back toward the center of the frame. The afternoon light hangs quiet in the empty bay, dust drifting in the air where the weight cut through.\n\n---\n**POSSIBLE VECTORS:**\n1. Catch the pendulum or step clear of its return swing.\n2. Check the boiled leather cuirass and straps for any damage or shifting.\n3. Pause to catch breath and assess the ache across the ribs.\n4. Step away from the training frame and look around the practice bay.\n*Or declare your own action.*\n+STOP_FLAG+",
+  "extraction": {
+    "locations": [],
+    "characters": [],
+    "inventory": [],
+    "journal": [
+      {
+        "id": "j-turn-2-pendulum-test",
+        "kind": "event",
+        "text": "Rook Vale failed to brace in time during a controlled test in the Warehouse Practice Bay; the heavy padded pendulum slammed squarely into the boiled leather cuirass, driving the air from Rook's lungs and knocking Rook back half a step across the planks.",
+        "provenance": "observed",
+        "importance": 2,
+        "actorIds": [
+          "pc-rook"
+        ],
+        "witnessIds": [
+          "pc-rook"
+        ],
+        "locationId": "loc-practice-bay",
+        "locationResolution": "exact",
+        "tags": [
+          "rook",
+          "pendulum",
+          "cuirass",
+          "practice bay",
+          "test"
+        ]
+      }
+    ]
+  },
+  "rejections": [],
+  "playerAfter": {
+    "conditions": []
+  },
+  "inventoryAfter": [
+    {
+      "id": "it-cuirass",
+      "name": "Boiled Leather Cuirass",
+      "quantity": 1,
+      "state": "intact, worn strapped over the torso"
+    }
+  ]
+}

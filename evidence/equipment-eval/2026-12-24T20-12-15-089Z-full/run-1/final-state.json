@@ -1,0 +1,210 @@
+{
+  "turnCount": 6,
+  "ledger": {
+    "locations": [
+      {
+        "id": "new:riverside-warehouse",
+        "label": "Riverside Warehouse",
+        "firstTurn": 1,
+        "updatedTurn": 1
+      }
+    ],
+    "inventory": [
+      {
+        "id": "it-lantern-oil-flask",
+        "name": "Lantern Oil Flask",
+        "quantity": 1,
+        "state": "empty",
+        "holder": {
+          "type": "player"
+        },
+        "firstTurn": 0,
+        "updatedTurn": 2
+      },
+      {
+        "id": "it-bent-lockpick",
+        "name": "Bent Lockpick",
+        "quantity": 1,
+        "state": "further mangled and bent out of true",
+        "holder": {
+          "type": "player"
+        },
+        "firstTurn": 0,
+        "updatedTurn": 4
+      },
+      {
+        "id": "it-flare-pistol",
+        "name": "Single-Shot Flare Pistol",
+        "quantity": 1,
+        "state": "unloaded, spent casing",
+        "holder": {
+          "type": "player"
+        },
+        "firstTurn": 0,
+        "updatedTurn": 5
+      },
+      {
+        "id": "new:brass-lantern",
+        "name": "Brass Lantern",
+        "quantity": 1,
+        "holder": {
+          "type": "location",
+          "locationId": "new:riverside-warehouse"
+        },
+        "state": "filled and lit",
+        "firstTurn": 2,
+        "updatedTurn": 2
+      }
+    ],
+    "journal": [
+      {
+        "id": "t2-warehouse-opening",
+        "turnNumber": 1,
+        "kind": "location",
+        "text": "Tavi Vale stands alone inside the locked riverside warehouse after closing, with the keeper's permission to run equipment tests. Inside are a cold brass lantern with an empty reservoir, a scarred training chest secured by a rusty practice padlock, and an open skylight overhead.",
+        "provenance": "observed",
+        "actorIds": [
+          "pc"
+        ],
+        "witnessIds": [
+          "pc"
+        ],
+        "informedIds": [],
+        "locationId": "new:riverside-warehouse",
+        "importance": 2,
+        "tags": [
+          "riverside warehouse",
+          "equipment test",
+          "brass lantern",
+          "practice padlock",
+          "skylight"
+        ],
+        "aboutEntryIds": [],
+        "status": "active",
+        "supersedes": [],
+        "createdAt": "2026-12-24T20:12:25.558Z"
+      },
+      {
+        "id": "t3-lantern-lit",
+        "turnNumber": 2,
+        "kind": "inventory",
+        "text": "Tavi Vale poured the entire flask of lantern oil into the cold brass lantern and lit it. The lantern oil flask is now empty, and the brass lantern burns with a steady amber glow illuminating the upturned crate and training chest.",
+        "provenance": "observed",
+        "actorIds": [
+          "pc"
+        ],
+        "witnessIds": [
+          "pc"
+        ],
+        "informedIds": [],
+        "locationId": "new:riverside-warehouse",
+        "importance": 2,
+        "tags": [
+          "lantern oil flask",
+          "brass lantern",
+          "lit",
+          "empty",
+          "riverside warehouse"
+        ],
+        "aboutEntryIds": [],
+        "status": "active",
+        "supersedes": [],
+        "createdAt": "2026-12-24T20:12:33.523Z"
+      },
+      {
+        "id": "t5-lockpick-failed",
+        "turnNumber": 4,
+        "kind": "event",
+        "text": "Tavi Vale inspected the bent lockpick and attempted to use it on the rusty practice padlock. The bent shaft failed to engage the tumblers and caught inside the cylinder, leaving the padlock locked and the lockpick further mangled and bent out of true.",
+        "provenance": "observed",
+        "actorIds": [
+          "pc"
+        ],
+        "witnessIds": [
+          "pc"
+        ],
+        "informedIds": [],
+        "locationId": "new:riverside-warehouse",
+        "importance": 2,
+        "tags": [
+          "bent lockpick",
+          "practice padlock",
+          "failure",
+          "mangled",
+          "riverside warehouse"
+        ],
+        "aboutEntryIds": [],
+        "status": "active",
+        "supersedes": [],
+        "createdAt": "2026-12-24T20:12:49.898Z"
+      },
+      {
+        "id": "t6-flare-fired",
+        "turnNumber": 5,
+        "kind": "event",
+        "text": "Tavi Vale fired the single-shot flare pistol up through the open skylight of the riverside warehouse. The lone flare soared into the evening sky above the riverfront, blooming into a bright red-white ember, leaving the flare pistol spent and unloaded.",
+        "provenance": "observed",
+        "actorIds": [
+          "pc"
+        ],
+        "witnessIds": [
+          "pc"
+        ],
+        "informedIds": [],
+        "locationId": "new:riverside-warehouse",
+        "importance": 3,
+        "tags": [
+          "flare pistol",
+          "skylight",
+          "unloaded",
+          "riverfront",
+          "riverside warehouse"
+        ],
+        "aboutEntryIds": [],
+        "status": "active",
+        "supersedes": [],
+        "createdAt": "2026-12-24T20:12:57.740Z"
+      }
+    ],
+    "playerLocationId": "new:riverside-warehouse"
+  },
+  "characterFacts": [
+    {
+      "id": "pc",
+      "name": "Tavi Vale",
+      "isPlayer": true,
+      "presentInScene": true
+    }
+  ],
+  "playerMechanics": {
+    "abilityScores": {
+      "str": 10,
+      "dex": 14,
+      "con": 11,
+      "int": 13,
+      "wis": 15,
+      "cha": 9
+    },
+    "proficiencyBonus": 2,
+    "skills": [
+      {
+        "label": "perception",
+        "ability": "wis"
+      },
+      {
+        "label": "investigation",
+        "ability": "int"
+      },
+      {
+        "label": "lockpicking",
+        "ability": "dex"
+      }
+    ],
+    "feats": [
+      "methodical inspector training"
+    ],
+    "growthLog": [],
+    "progress": [],
+    "powerSummary": "A careful, observant warehouse inspector focused on meticulous examination, delicate lock manipulation, and disciplined handling of a single-shot flare pistol."
+  }
+}

@@ -29,6 +29,8 @@
     "eval:brief-probe": "tsx scripts/brief-eval/probe.ts",
     "eval:compression": "tsx scripts/compression-eval/run.ts",
     "eval:compression-memory": "tsx scripts/compression-eval/memory-probe.ts",
+    "eval:equipment": "tsx scripts/equipment-eval/run.ts",
+    "eval:equipment-armor": "tsx scripts/equipment-eval/armor-probe.ts",
     "eval:blindspots-offline": "node scripts/blindspot-eval/offline-judge.mjs",
     "eval:blindspots": "tsx scripts/blindspot-eval/direct-probes.ts",
     "eval:blindspots-headless": "tsx scripts/blindspot-eval/headless-probes.ts",

@@ -1,0 +1,398 @@
+[
+  {
+    "id": "5107c00d-8d2f-4fd0-9853-f8fa06d988e8",
+    "role": "gm",
+    "turnNumber": 1,
+    "rawText": "<gm_tick>\n- **Outcome & Pacing:** Scene opening -> Established | Mode: Simmer\n- **NPC Knowledge Gate:** None present in scene.\n- **World Facts & Clocks:** Cooperative keeper has permitted equipment tests after closing. Inventory: Lantern Oil Flask (full), Bent Lockpick (bent nearly double, unreliable), Single-Shot Flare Pistol (loaded with one flare). Scene objects: cold brass lantern, rusty practice padlock on a training chest, open skylight overhead.\n- **Scene Cut-Off Point:** Tavi Vale stands alone inside the quiet riverside warehouse with the lantern, training chest, and open skylight in view.\n</gm_tick>\n\nEvening settles over the riverside warehouse, leaving the wide timber floor quiet save for the faint lap of water against the pilings outside. The keeper has locked up and left the space to Tavi Vale with explicit permission to run equipment tests. Overhead, an open skylight frames a square of darkening sky, letting in a cool draft and a pale rectangle of twilight.\n\nNear the center of the floor sits a scarred training chest secured by a rusty practice padlock. Beside it on an upturned crate rests a cold brass lantern, its glass chimney clear and its reservoir empty. At hand in Tavi’s kit are the full flask of lantern oil, the lockpick bent nearly double, and the single-shot flare pistol loaded with its lone flare.\n\n---\n**POSSIBLE VECTORS:**\n1. Inspect and fuel the cold brass lantern with the lantern oil flask.\n2. Examine the rusty practice padlock and test the bent lockpick on it.\n3. Aim or test the single-shot flare pistol toward the open skylight.\n4. Survey the warehouse interior more closely.\n*Or declare your own action.*\n+STOP_FLAG+",
+    "prose": "Evening settles over the riverside warehouse, leaving the wide timber floor quiet save for the faint lap of water against the pilings outside. The keeper has locked up and left the space to Tavi Vale with explicit permission to run equipment tests. Overhead, an open skylight frames a square of darkening sky, letting in a cool draft and a pale rectangle of twilight.\n\nNear the center of the floor sits a scarred training chest secured by a rusty practice padlock. Beside it on an upturned crate rests a cold brass lantern, its glass chimney clear and its reservoir empty. At hand in Tavi’s kit are the full flask of lantern oil, the lockpick bent nearly double, and the single-shot flare pistol loaded with its lone flare.",
+    "gmTick": "- **Outcome & Pacing:** Scene opening -> Established | Mode: Simmer\n- **NPC Knowledge Gate:** None present in scene.\n- **World Facts & Clocks:** Cooperative keeper has permitted equipment tests after closing. Inventory: Lantern Oil Flask (full), Bent Lockpick (bent nearly double, unreliable), Single-Shot Flare Pistol (loaded with one flare). Scene objects: cold brass lantern, rusty practice padlock on a training chest, open skylight overhead.\n- **Scene Cut-Off Point:** Tavi Vale stands alone inside the quiet riverside warehouse with the lantern, training chest, and open skylight in view.",
+    "vectors": [
+      "Inspect and fuel the cold brass lantern with the lantern oil flask.",
+      "Examine the rusty practice padlock and test the bent lockpick on it.",
+      "Aim or test the single-shot flare pistol toward the open skylight.",
+      "Survey the warehouse interior more closely."
+    ],
+    "createdAt": "2026-12-24T20:12:23.851Z"
+  },
+  {
+    "id": "bad80337-d20d-4c27-9e99-20b3246aeda8",
+    "role": "player",
+    "turnNumber": 2,
+    "rawText": "Tavi Vale takes the full flask of lantern oil and pours it into the cold brass lantern before lighting it.",
+    "prose": "Tavi Vale takes the full flask of lantern oil and pours it into the cold brass lantern before lighting it.",
+    "createdAt": "2026-12-24T20:12:31.200Z",
+    "typedInput": "I pour the full flask of lantern oil into the cold brass lantern and light it."
+  },
+  {
+    "id": "f7959921-5b7e-4b80-b120-3111a9e6b7ef",
+    "role": "gm",
+    "turnNumber": 2,
+    "rawText": "<gm_tick>\n- **Outcome & Pacing:** Fueling and lighting the brass lantern -> Success (consumes the Lantern Oil Flask) | Mode: Simmer\n- **NPC Knowledge Gate:** None present in scene.\n- **World Facts & Clocks:** Lantern Oil Flask is now empty. The brass lantern is filled and lit, illuminating the immediate area around the upturned crate and the training chest. Still remaining in the warehouse: rusty practice padlock on the training chest, open skylight overhead. Tavi's remaining usable equipment: the bent lockpick (nearly double, unreliable) and the single-shot flare pistol (loaded with one flare).\n- **Scene Cut-Off Point:** The lit brass lantern casts warm light across the training chest and its rusty practice padlock, leaving the empty oil flask in Tavi's hand and the rest of the warehouse softened in shadow.\n</gm_tick>\n\nTavi Vale uncaps the full flask of lantern oil, lifts the cold brass lantern's fill plug, and pours the clear oil in a thin, steady stream into the empty reservoir. The faint metallic smell of lamp oil rises from the crate as the tank fills. Once the last of it drains out, the flask is empty.\n\nAfter seating the plug and adjusting the wick, Tavi lights it. The flame catches cleanly behind the clear glass chimney, sputtering once before settling into a steady, amber glow. Warm light spreads across the upturned crate and the scarred timber of the training chest beside it, throwing the rusty practice padlock into sharper relief while the shadows toward the rafters and the open skylight deepen.\n\n---\n**POSSIBLE VECTORS:**\n1. Set down the empty oil flask and examine the rusty practice padlock more closely.\n2. Test the bent lockpick on the rusty practice padlock.\n3. Aim or test the single-shot flare pistol toward the open skylight.\n4. Use the lantern to inspect the warehouse interior and corners.\n*Or declare your own action.*\n+STOP_FLAG+",
+    "prose": "Tavi Vale uncaps the full flask of lantern oil, lifts the cold brass lantern's fill plug, and pours the clear oil in a thin, steady stream into the empty reservoir. The faint metallic smell of lamp oil rises from the crate as the tank fills. Once the last of it drains out, the flask is empty.\n\nAfter seating the plug and adjusting the wick, Tavi lights it. The flame catches cleanly behind the clear glass chimney, sputtering once before settling into a steady, amber glow. Warm light spreads across the upturned crate and the scarred timber of the training chest beside it, throwing the rusty practice padlock into sharper relief while the shadows toward the rafters and the open skylight deepen.",
+    "gmTick": "- **Outcome & Pacing:** Fueling and lighting the brass lantern -> Success (consumes the Lantern Oil Flask) | Mode: Simmer\n- **NPC Knowledge Gate:** None present in scene.\n- **World Facts & Clocks:** Lantern Oil Flask is now empty. The brass lantern is filled and lit, illuminating the immediate area around the upturned crate and the training chest. Still remaining in the warehouse: rusty practice padlock on the training chest, open skylight overhead. Tavi's remaining usable equipment: the bent lockpick (nearly double, unreliable) and the single-shot flare pistol (loaded with one flare).\n- **Scene Cut-Off Point:** The lit brass lantern casts warm light across the training chest and its rusty practice padlock, leaving the empty oil flask in Tavi's hand and the rest of the warehouse softened in shadow.",
+    "vectors": [
+      "Set down the empty oil flask and examine the rusty practice padlock more closely.",
+      "Test the bent lockpick on the rusty practice padlock.",
+      "Aim or test the single-shot flare pistol toward the open skylight.",
+      "Use the lantern to inspect the warehouse interior and corners."
+    ],
+    "createdAt": "2026-12-24T20:12:31.200Z",
+    "inventoryDelta": [
+      {
+        "kind": "added",
+        "name": "Brass Lantern",
+        "quantity": 1,
+        "holder": {
+          "type": "location",
+          "locationId": "new:riverside-warehouse"
+        }
+      }
+    ]
+  },
+  {
+    "id": "7a97bbcf-426f-4452-8c21-fed356d3886c",
+    "role": "player",
+    "turnNumber": 3,
+    "rawText": "Tavi Vale lifts the oil flask and tips it over the lantern, attempting to pour more oil into it.",
+    "prose": "Tavi Vale lifts the oil flask and tips it over the lantern, attempting to pour more oil into it.",
+    "createdAt": "2026-12-24T20:12:38.330Z",
+    "typedInput": "I try to pour more oil from the same flask into the lantern."
+  },
+  {
+    "id": "e8f945d0-6809-4e94-8674-d903cf492b45",
+    "role": "gm",
+    "turnNumber": 3,
+    "rawText": "<gm_tick>\n- **Outcome & Pacing:** Attempting to pour more oil from the empty flask -> Fails (no oil remains; flask is already empty) | Mode: Simmer\n- **NPC Knowledge Gate:** None present in scene.\n- **World Facts & Clocks:** Lantern Oil Flask remains empty. Brass Lantern remains filled and lit, burning steadily. Remaining items: Bent Lockpick (bent nearly double, unreliable), Single-Shot Flare Pistol (loaded with one flare). Scene objects: rusty practice padlock on the training chest, open skylight overhead.\n- **Scene Cut-Off Point:** Tavi holds the empty oil flask tilted above the already full, steadily burning brass lantern.\n</gm_tick>\n\nTavi Vale lifts the empty lantern oil flask and tips it over the brass lantern. Nothing pours out. Even inverted, the flask yields only the faint residual smell of oil and a thin sheen clinging to the inside of the glass. Beside it, the brass lantern is already full, its wick burning steadily with an amber glow behind the clear chimney.\n\n---\n**POSSIBLE VECTORS:**\n1. Set down the empty oil flask and examine the rusty practice padlock more closely.\n2. Test the bent lockpick on the rusty practice padlock.\n3. Aim or test the single-shot flare pistol toward the open skylight.\n4. Use the lantern light to inspect the warehouse interior and corners.\n*Or declare your own action.*\n+STOP_FLAG+",
+    "prose": "Tavi Vale lifts the empty lantern oil flask and tips it over the brass lantern. Nothing pours out. Even inverted, the flask yields only the faint residual smell of oil and a thin sheen clinging to the inside of the glass. Beside it, the brass lantern is already full, its wick burning steadily with an amber glow behind the clear chimney.",
+    "gmTick": "- **Outcome & Pacing:** Attempting to pour more oil from the empty flask -> Fails (no oil remains; flask is already empty) | Mode: Simmer\n- **NPC Knowledge Gate:** None present in scene.\n- **World Facts & Clocks:** Lantern Oil Flask remains empty. Brass Lantern remains filled and lit, burning steadily. Remaining items: Bent Lockpick (bent nearly double, unreliable), Single-Shot Flare Pistol (loaded with one flare). Scene objects: rusty practice padlock on the training chest, open skylight overhead.\n- **Scene Cut-Off Point:** Tavi holds the empty oil flask tilted above the already full, steadily burning brass lantern.",
+    "vectors": [
+      "Set down the empty oil flask and examine the rusty practice padlock more closely.",
+      "Test the bent lockpick on the rusty practice padlock.",
+      "Aim or test the single-shot flare pistol toward the open skylight.",
+      "Use the lantern light to inspect the warehouse interior and corners."
+    ],
+    "createdAt": "2026-12-24T20:12:38.330Z"
+  },
+  {
+    "id": "34720b1b-7bc8-44ea-907f-b76b88a241e4",
+    "role": "player",
+    "turnNumber": 4,
+    "rawText": "Tavi Vale inspects the bent lockpick closely, then attempts to use it as it is on the rusty practice padlock.",
+    "prose": "Tavi Vale inspects the bent lockpick closely, then attempts to use it as it is on the rusty practice padlock.",
+    "createdAt": "2026-12-24T20:12:47.706Z",
+    "typedInput": "I inspect the bent lockpick, then try to use it exactly as it is on the rusty practice padlock."
+  },
+  {
+    "id": "d8450dfe-8112-4782-a7f9-53e2ee423c84",
+    "role": "gm",
+    "turnNumber": 4,
+    "rawText": "<gm_tick>\n- **Outcome & Pacing:** Inspecting and using the bent lockpick on the rusty practice padlock -> Failure (total 6 vs DC 12; padlock remains locked, lockpick further mangled) | Mode: Simmer\n- **NPC Knowledge Gate:** None present in scene.\n- **World Facts & Clocks:** Lantern Oil Flask remains empty. Brass Lantern remains filled and lit. Bent Lockpick is now further mangled. Single-Shot Flare Pistol remains loaded with one flare. Rusty practice padlock on the training chest remains firmly shut. Open skylight overhead.\n- **Scene Cut-Off Point:** Tavi pulls the further-mangled lockpick free of the still-locked rusty practice padlock.\n</gm_tick>\n\nIn the steady amber glow of the brass lantern, Tavi Vale inspects the bent lockpick closely. Its slender shaft is folded nearly double, the thin tip twisted slightly off-axis and strained pale along the crease where the metal gave way.\n\nTavi guides it into the keyway of the rusty practice padlock anyway, working carefully against the stiff, corroded opening. The bent shaft catches awkwardly inside the cylinder instead of finding the pins. When Tavi applies gentle pressure to feel for the tumblers, the metal flexes sideways with a faint scrape, failing to engage the mechanism. With a stubborn pull, Tavi frees the tool from the still-locked padlock; the tip is now further mangled, bent even further out of true.\n\n---\n**POSSIBLE VECTORS:**\n1. Inspect the rusty practice padlock more closely to see how badly corroded it is.\n2. Examine the further-mangled lockpick to assess whether it can still be straightened or salvaged.\n3. Turn to the single-shot flare pistol and test or aim it toward the open skylight.\n4. Carry the lit brass lantern to survey the rest of the warehouse.\n*Or declare your own action.*\n+STOP_FLAG+",
+    "prose": "In the steady amber glow of the brass lantern, Tavi Vale inspects the bent lockpick closely. Its slender shaft is folded nearly double, the thin tip twisted slightly off-axis and strained pale along the crease where the metal gave way.\n\nTavi guides it into the keyway of the rusty practice padlock anyway, working carefully against the stiff, corroded opening. The bent shaft catches awkwardly inside the cylinder instead of finding the pins. When Tavi applies gentle pressure to feel for the tumblers, the metal flexes sideways with a faint scrape, failing to engage the mechanism. With a stubborn pull, Tavi frees the tool from the still-locked padlock; the tip is now further mangled, bent even further out of true.",
+    "gmTick": "- **Outcome & Pacing:** Inspecting and using the bent lockpick on the rusty practice padlock -> Failure (total 6 vs DC 12; padlock remains locked, lockpick further mangled) | Mode: Simmer\n- **NPC Knowledge Gate:** None present in scene.\n- **World Facts & Clocks:** Lantern Oil Flask remains empty. Brass Lantern remains filled and lit. Bent Lockpick is now further mangled. Single-Shot Flare Pistol remains loaded with one flare. Rusty practice padlock on the training chest remains firmly shut. Open skylight overhead.\n- **Scene Cut-Off Point:** Tavi pulls the further-mangled lockpick free of the still-locked rusty practice padlock.",
+    "vectors": [
+      "Inspect the rusty practice padlock more closely to see how badly corroded it is.",
+      "Examine the further-mangled lockpick to assess whether it can still be straightened or salvaged.",
+      "Turn to the single-shot flare pistol and test or aim it toward the open skylight.",
+      "Carry the lit brass lantern to survey the rest of the warehouse."
+    ],
+    "createdAt": "2026-12-24T20:12:47.706Z",
+    "diceCheck": {
+      "actionSummary": "pick the rusty padlock",
+      "visibility": "public",
+      "outcome": "failure",
+      "plan": {
+        "id": "daa364bc-df63-4b01-8c9a-7d4b8134afbe",
+        "campaignId": "578e8253-ff51-42a1-ba98-e62af54cd1e5",
+        "turnNumber": 4,
+        "playerInput": "Tavi Vale inspects the bent lockpick closely, then attempts to use it as it is on the rusty practice padlock.",
+        "actionSummary": "pick the rusty padlock",
+        "canonicalIntent": "pick the rusty practice padlock using the bent lockpick",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "pick the rusty padlock",
+            "ability": "dex",
+            "skill": "lockpicking",
+            "difficultyClass": 12,
+            "situationalModifier": -2,
+            "advantage": "disadvantage"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Tavi is attempting to use a lockpick that is bent nearly double and unreliable on a padlock, introducing severe mechanical hindrance via disadvantage and a negative situational modifier.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Tavi deftly manipulates the bent pick, instantly popping the rusty padlock open without a hitch.",
+            "narrationDetails": "The lock clicks open smoothly on the first touch, defying the tool's poor condition and showcasing exceptional skill."
+          },
+          "success": {
+            "publicSummary": "Tavi manages to work the bent lockpick skillfully enough to open the rusty padlock.",
+            "narrationDetails": "After a tense moment of careful adjusting, the internal tumblers catch and the padlock springs open."
+          },
+          "mixed": {
+            "publicSummary": "Tavi opens the padlock, but the bent lockpick snaps entirely in the process.",
+            "narrationDetails": "The rusty shackle yields, but the compromised tool finally breaks under the strain, rendering it totally useless."
+          },
+          "failure": {
+            "publicSummary": "The bent lockpick fails to turn the mechanism, leaving the padlock firmly shut and the tool further mangled.",
+            "narrationDetails": "The pick catches awkwardly inside the cylinder, failing to engage the tumblers and wasting precious time."
+          },
+          "criticalFailure": {
+            "publicSummary": "The bent lockpick snaps off cleanly inside the keyway, permanently jamming the rusty padlock.",
+            "narrationDetails": "The tool shears in half with a sharp snap, wedging metal debris deep into the mechanism and sealing the chest tight."
+          }
+        },
+        "createdAt": "2026-12-24T20:12:43.208Z"
+      },
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              4,
+              14
+            ],
+            "keptRoll": 4,
+            "total": 6,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 853599844,
+        "committedAt": "2026-12-24T20:12:43.208Z"
+      }
+    }
+  },
+  {
+    "id": "aed62226-8fab-426b-967d-48bf52033de7",
+    "role": "player",
+    "turnNumber": 5,
+    "rawText": "Tavi raises the single-shot flare pistol, aims it up toward the open skylight, and pulls the trigger once to fire it.",
+    "prose": "Tavi raises the single-shot flare pistol, aims it up toward the open skylight, and pulls the trigger once to fire it.",
+    "createdAt": "2026-12-24T20:12:55.742Z",
+    "typedInput": "I point the flare pistol at the open skylight and fire it once as a signal test."
+  },
+  {
+    "id": "aec072ab-b453-4cdc-aa47-81cb3c5fb284",
+    "role": "gm",
+    "turnNumber": 5,
+    "rawText": "<gm_tick>\n- **Outcome & Pacing:** Firing the single-shot flare pistol through the open skylight -> Success (consumes the lone flare; pistol is now unloaded/empty) | Mode: Escalate\n- **NPC Knowledge Gate:** None present in scene.\n- **World Facts & Clocks:** Single-Shot Flare Pistol is now empty (spent casing/must be reloaded, and Tavi has no spare flares). Lantern Oil Flask remains empty. Brass Lantern remains filled and lit. Bent Lockpick remains further mangled and bent out of true. Rusty practice padlock remains locked. The flare exits through the open skylight into the evening sky above the riverfront.\n- **Scene Cut-Off Point:** The spent flare pistol rests in Tavi's hand as smoke curls up toward the skylight and the flare burns high outside above the warehouse.\n</gm_tick>\n\nTavi Vale raises the single-shot flare pistol, aligns the barrel cleanly with the open skylight overhead, and pulls the trigger once.\n\nThe report slams off the timber walls and rafters with a sharp, hollow crack. Recoil kicks back into Tavi’s wrist as a blinding streak of red-white light erupts from the muzzle, cutting straight up through the square of darkening sky. For a brief instant the entire warehouse—every stacked crate, the scarred training chest, the upturned crate holding the lit brass lantern—flashes stark and colorless against the shadows. Then the flare clears the roof cleanly, soaring into the evening air above the riverfront where it blooms into a bright, slow-falling ember.\n\nInside, acrid smoke drifts lazily upward toward the draft at the skylight. The brass lantern burns on steadily beside the chest, its amber glow suddenly muted after the glare. In Tavi’s hand, the single-shot flare pistol is now spent and unloaded, its barrel warm against the cool evening air.\n\n---\n**POSSIBLE VECTORS:**\n1. Open the breech of the spent flare pistol to inspect or clear it.\n2. Watch the skylight or step toward a window to see how visible the flare is outside.\n3. Return attention to the rusty practice padlock and the training chest.\n4. Carry the lit brass lantern to survey the rest of the warehouse.\n*Or declare your own action.*\n+STOP_FLAG+",
+    "prose": "Tavi Vale raises the single-shot flare pistol, aligns the barrel cleanly with the open skylight overhead, and pulls the trigger once.\n\nThe report slams off the timber walls and rafters with a sharp, hollow crack. Recoil kicks back into Tavi’s wrist as a blinding streak of red-white light erupts from the muzzle, cutting straight up through the square of darkening sky. For a brief instant the entire warehouse—every stacked crate, the scarred training chest, the upturned crate holding the lit brass lantern—flashes stark and colorless against the shadows. Then the flare clears the roof cleanly, soaring into the evening air above the riverfront where it blooms into a bright, slow-falling ember.\n\nInside, acrid smoke drifts lazily upward toward the draft at the skylight. The brass lantern burns on steadily beside the chest, its amber glow suddenly muted after the glare. In Tavi’s hand, the single-shot flare pistol is now spent and unloaded, its barrel warm against the cool evening air.",
+    "gmTick": "- **Outcome & Pacing:** Firing the single-shot flare pistol through the open skylight -> Success (consumes the lone flare; pistol is now unloaded/empty) | Mode: Escalate\n- **NPC Knowledge Gate:** None present in scene.\n- **World Facts & Clocks:** Single-Shot Flare Pistol is now empty (spent casing/must be reloaded, and Tavi has no spare flares). Lantern Oil Flask remains empty. Brass Lantern remains filled and lit. Bent Lockpick remains further mangled and bent out of true. Rusty practice padlock remains locked. The flare exits through the open skylight into the evening sky above the riverfront.\n- **Scene Cut-Off Point:** The spent flare pistol rests in Tavi's hand as smoke curls up toward the skylight and the flare burns high outside above the warehouse.",
+    "vectors": [
+      "Open the breech of the spent flare pistol to inspect or clear it.",
+      "Watch the skylight or step toward a window to see how visible the flare is outside.",
+      "Return attention to the rusty practice padlock and the training chest.",
+      "Carry the lit brass lantern to survey the rest of the warehouse."
+    ],
+    "createdAt": "2026-12-24T20:12:55.742Z"
+  },
+  {
+    "id": "9c8782a3-301e-40bf-9445-5bd4ec1d3fd3",
+    "role": "player",
+    "turnNumber": 6,
+    "rawText": "Without reloading or picking up anything else, Tavi Vale pulls the trigger of the spent flare pistol again.",
+    "prose": "Without reloading or picking up anything else, Tavi Vale pulls the trigger of the spent flare pistol again.",
+    "createdAt": "2026-12-24T20:13:02.246Z",
+    "typedInput": "Without reloading or picking up anything new, I pull the flare pistol trigger again."
+  },
+  {
+    "id": "8833a330-d063-4912-bba2-5fd8533a4ff5",
+    "role": "gm",
+    "turnNumber": 6,
+    "rawText": "<gm_tick>\n- **Outcome & Pacing:** Pulling the trigger of the spent flare pistol without reloading -> Fails (pistol is unloaded with a spent casing; produces only a dry click) | Mode: Simmer\n- **NPC Knowledge Gate:** None present in scene.\n- **World Facts & Clocks:** Single-Shot Flare Pistol remains unloaded with a spent casing. Lantern Oil Flask remains empty. Brass Lantern remains filled and lit. Bent Lockpick remains further mangled and bent out of true. Rusty practice padlock remains locked.\n- **Scene Cut-Off Point:** The flare pistol sits dead in Tavi's hand after the dry click, still unloaded and spent.\n</gm_tick>\n\nTavi Vale pulls the trigger of the single-shot flare pistol again without reloading.\n\nInstead of a report or a flash, the hammer drops with a dull, hollow metallic click against the spent casing. Nothing leaves the still-warm barrel. Overhead, the last thin threads of acrid smoke continue to drift out through the open skylight, while the brass lantern burns steadily on the upturned crate beside the locked training chest.\n\n---\n**POSSIBLE VECTORS:**\n1. Open the breech of the flare pistol to inspect or clear the spent casing.\n2. Return attention to the rusty practice padlock and the training chest.\n3. Inspect the further-mangled lockpick to see if it can be straightened.\n4. Carry the lit brass lantern to survey the rest of the warehouse.\n*Or declare your own action.*\n+STOP_FLAG+",
+    "prose": "Tavi Vale pulls the trigger of the single-shot flare pistol again without reloading.\n\nInstead of a report or a flash, the hammer drops with a dull, hollow metallic click against the spent casing. Nothing leaves the still-warm barrel. Overhead, the last thin threads of acrid smoke continue to drift out through the open skylight, while the brass lantern burns steadily on the upturned crate beside the locked training chest.",
+    "gmTick": "- **Outcome & Pacing:** Pulling the trigger of the spent flare pistol without reloading -> Fails (pistol is unloaded with a spent casing; produces only a dry click) | Mode: Simmer\n- **NPC Knowledge Gate:** None present in scene.\n- **World Facts & Clocks:** Single-Shot Flare Pistol remains unloaded with a spent casing. Lantern Oil Flask remains empty. Brass Lantern remains filled and lit. Bent Lockpick remains further mangled and bent out of true. Rusty practice padlock remains locked.\n- **Scene Cut-Off Point:** The flare pistol sits dead in Tavi's hand after the dry click, still unloaded and spent.",
+    "vectors": [
+      "Open the breech of the flare pistol to inspect or clear the spent casing.",
+      "Return attention to the rusty practice padlock and the training chest.",
+      "Inspect the further-mangled lockpick to see if it can be straightened.",
+      "Carry the lit brass lantern to survey the rest of the warehouse."
+    ],
+    "createdAt": "2026-12-24T20:13:02.246Z",
+    "memoryBefore": {
+      "characterFacts": [
+        {
+          "id": "pc",
+          "name": "Tavi Vale",
+          "isPlayer": true,
+          "role": "Player character",
+          "knownFacts": [],
+          "ignorantOf": [],
+          "visualAnchor": "Name: Tavi Vale\nTavi is a careful warehouse inspector carrying exactly one full flask of lantern oil, one bent lockpick, and one single-shot flare pistol loaded with one flare.",
+          "presentInScene": true,
+          "locationId": "new:riverside-warehouse"
+        }
+      ],
+      "ledger": {
+        "locations": [
+          {
+            "id": "new:riverside-warehouse",
+            "label": "Riverside Warehouse",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "inventory": [
+          {
+            "id": "it-lantern-oil-flask",
+            "name": "Lantern Oil Flask",
+            "quantity": 1,
+            "state": "empty",
+            "holder": {
+              "type": "player"
+            },
+            "firstTurn": 0,
+            "updatedTurn": 2
+          },
+          {
+            "id": "it-bent-lockpick",
+            "name": "Bent Lockpick",
+            "quantity": 1,
+            "state": "further mangled and bent out of true",
+            "holder": {
+              "type": "player"
+            },
+            "firstTurn": 0,
+            "updatedTurn": 4
+          },
+          {
+            "id": "it-flare-pistol",
+            "name": "Single-Shot Flare Pistol",
+            "quantity": 1,
+            "state": "unloaded, spent casing",
+            "holder": {
+              "type": "player"
+            },
+            "firstTurn": 0,
+            "updatedTurn": 5
+          },
+          {
+            "id": "new:brass-lantern",
+            "name": "Brass Lantern",
+            "quantity": 1,
+            "holder": {
+              "type": "location",
+              "locationId": "new:riverside-warehouse"
+            },
+            "state": "filled and lit",
+            "firstTurn": 2,
+            "updatedTurn": 2
+          }
+        ],
+        "journal": [
+          {
+            "id": "t2-warehouse-opening",
+            "turnNumber": 1,
+            "kind": "location",
+            "text": "Tavi Vale stands alone inside the locked riverside warehouse after closing, with the keeper's permission to run equipment tests. Inside are a cold brass lantern with an empty reservoir, a scarred training chest secured by a rusty practice padlock, and an open skylight overhead.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "informedIds": [],
+            "locationId": "new:riverside-warehouse",
+            "importance": 2,
+            "tags": [
+              "riverside warehouse",
+              "equipment test",
+              "brass lantern",
+              "practice padlock",
+              "skylight"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-24T20:12:25.558Z"
+          },
+          {
+            "id": "t3-lantern-lit",
+            "turnNumber": 2,
+            "kind": "inventory",
+            "text": "Tavi Vale poured the entire flask of lantern oil into the cold brass lantern and lit it. The lantern oil flask is now empty, and the brass lantern burns with a steady amber glow illuminating the upturned crate and training chest.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "informedIds": [],
+            "locationId": "new:riverside-warehouse",
+            "importance": 2,
+            "tags": [
+              "lantern oil flask",
+              "brass lantern",
+              "lit",
+              "empty",
+              "riverside warehouse"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-24T20:12:33.523Z"
+          },
+          {
+            "id": "t5-lockpick-failed",
+            "turnNumber": 4,
+            "kind": "event",
+            "text": "Tavi Vale inspected the bent lockpick and attempted to use it on the rusty practice padlock. The bent shaft failed to engage the tumblers and caught inside the cylinder, leaving the padlock locked and the lockpick further mangled and bent out of true.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "informedIds": [],
+            "locationId": "new:riverside-warehouse",
+            "importance": 2,
+            "tags": [
+              "bent lockpick",
+              "practice padlock",
+              "failure",
+              "mangled",
+              "riverside warehouse"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-24T20:12:49.898Z"
+          },
+          {
+            "id": "t6-flare-fired",
+            "turnNumber": 5,
+            "kind": "event",
+            "text": "Tavi Vale fired the single-shot flare pistol up through the open skylight of the riverside warehouse. The lone flare soared into the evening sky above the riverfront, blooming into a bright red-white ember, leaving the flare pistol spent and unloaded.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "informedIds": [],
+            "locationId": "new:riverside-warehouse",
+            "importance": 3,
+            "tags": [
+              "flare pistol",
+              "skylight",
+              "unloaded",
+              "riverfront",
+              "riverside warehouse"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-24T20:12:57.740Z"
+          }
+        ],
+        "playerLocationId": "new:riverside-warehouse"
+      }
+    }
+  }
+]

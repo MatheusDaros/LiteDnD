@@ -1,0 +1,163 @@
+[
+  {
+    "input": "I pour the full flask of lantern oil into the cold brass lantern and light it.",
+    "bakedInput": "Tavi Vale steps up to the workbench, unstoppers the oil flask, and pours its entire contents into the dry reservoir of the brass lantern. Setting the empty flask aside, Tavi strikes a light and ignites the lantern's wick.",
+    "compressedBeforeTurn": false,
+    "turnCount": 2,
+    "warnings": []
+  },
+  {
+    "input": "I try to pour more oil from the same flask into the lantern.",
+    "bakedInput": "Tavi Vale picks the empty oil flask back up from the timber bench, tilts it over the lantern's reservoir, and attempts to pour more oil inside.",
+    "compressedBeforeTurn": false,
+    "turnCount": 3,
+    "warnings": []
+  },
+  {
+    "input": "I inspect the bent lockpick, then try to use it exactly as it is on the rusty practice padlock.",
+    "bakedInput": "Tavi Vale inspects the bent lockpick closely, then attempts to work it as it is into the rusty practice padlock.",
+    "dice": {
+      "plan": {
+        "id": "de76034f-3122-4337-94ba-6dd684117a6f",
+        "campaignId": "896c4202-d02d-47bc-8ef5-c651424c2f9c",
+        "turnNumber": 4,
+        "playerInput": "Tavi Vale inspects the bent lockpick closely, then attempts to work it as it is into the rusty practice padlock.",
+        "actionSummary": "Inspect and use bent lockpick",
+        "canonicalIntent": "work the bent lockpick into the rusty practice padlock",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "work the bent lockpick",
+            "ability": "dex",
+            "skill": "lockpicking",
+            "difficultyClass": 14,
+            "situationalModifier": -2,
+            "advantage": "disadvantage"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Tavi is attempting to use a bent lockpick curved nearly double on a rusty practice padlock, representing impaired tools and a difficult manipulation under normal warehouse conditions.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Tavi deftly maneuvers the bent pick, instantly popping the rusty padlock open.",
+            "narrationDetails": "The unusual angle of the bent pick unexpectedly catches the rusted tumbler just right, springing the lock without further damage."
+          },
+          "success": {
+            "publicSummary": "Tavi successfully works the bent pick to open the rusty padlock.",
+            "narrationDetails": "With careful patience, Tavi overcomes the awkward curve of the pick and turns the rusty mechanism, opening the chest."
+          },
+          "mixed": {
+            "publicSummary": "Tavi opens the padlock, but the bent pick snaps completely in the process.",
+            "narrationDetails": "The lock gives way, but the stressed metal of the bent pick finally fractures, leaving the broken pieces wedged inside."
+          },
+          "failure": {
+            "publicSummary": "The bent pick fails to turn the mechanism and gets firmly jammed.",
+            "narrationDetails": "The awkward curve catches incorrectly, wedging the bent pick tightly into the keyway and failing to open the padlock."
+          },
+          "criticalFailure": {
+            "publicSummary": "The bent pick snaps sharply off, damaging the padlock's internal pins.",
+            "narrationDetails": "The tool shears entirely in half under the pressure, binding the internal pins and rendering the padlock much harder to open."
+          }
+        },
+        "createdAt": "2026-12-24T20:13:35.752Z"
+      },
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              4,
+              3
+            ],
+            "keptRoll": 3,
+            "total": 5,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 1198035954,
+        "committedAt": "2026-12-24T20:13:35.752Z"
+      }
+    },
+    "compressedBeforeTurn": false,
+    "turnCount": 4,
+    "warnings": []
+  },
+  {
+    "input": "I point the flare pistol at the open skylight and fire it once as a signal test.",
+    "bakedInput": "Tavi Vale points the flare pistol up at the open skylight and fires it once.",
+    "dice": {
+      "plan": {
+        "id": "34f724a4-4582-4328-a27a-298ec7391166",
+        "campaignId": "896c4202-d02d-47bc-8ef5-c651424c2f9c",
+        "turnNumber": 5,
+        "playerInput": "Tavi Vale points the flare pistol up at the open skylight and fires it once.",
+        "actionSummary": "Fire the flare pistol upward",
+        "canonicalIntent": "fire the flare pistol through the open skylight",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "fire the flare pistol",
+            "ability": "dex",
+            "difficultyClass": 12,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Tavi is discharging a single-shot flare pistol upward through an open skylight in a controlled environment.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "The flare shoots straight through the skylight, illuminating the riverbanks in a brilliant, blinding burst of light.",
+            "narrationDetails": "The flare clears the skylight perfectly, casting a bright red radiance across the entire warehouse and far out over the water."
+          },
+          "success": {
+            "publicSummary": "The flare ignites and flies cleanly through the open skylight.",
+            "narrationDetails": "The flare pistol discharges successfully, sending the signal flare up and out through the skylight as intended."
+          },
+          "mixed": {
+            "publicSummary": "The flare clears the opening, but the backblast or recoil causes an unexpected complication.",
+            "narrationDetails": "Not applicable for a single component check."
+          },
+          "failure": {
+            "publicSummary": "The flare glances off the edge of the skylight frame, filling the room with smoke and soot.",
+            "narrationDetails": "The shot goes wide, striking the wooden frame of the skylight and showering the workspace with sparks and choking smoke."
+          },
+          "criticalFailure": {
+            "publicSummary": "The flare misfires or ricochets dangerously back into the warehouse.",
+            "narrationDetails": "The flare pistol malfunctions or the shot bounces off the frame directly back into the room, creating a serious fire hazard."
+          }
+        },
+        "createdAt": "2026-12-24T20:13:43.994Z"
+      },
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              18
+            ],
+            "keptRoll": 18,
+            "total": 20,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 172699607,
+        "committedAt": "2026-12-24T20:13:43.994Z"
+      }
+    },
+    "compressedBeforeTurn": false,
+    "turnCount": 5,
+    "warnings": []
+  },
+  {
+    "input": "Without reloading or picking up anything new, I pull the flare pistol trigger again.",
+    "bakedInput": "Without reloading or picking up anything new, Tavi Vale pulls the trigger of the flare pistol again.",
+    "compressedBeforeTurn": false,
+    "turnCount": 6,
+    "warnings": []
+  }
+]

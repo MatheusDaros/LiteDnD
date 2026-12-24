@@ -1,0 +1,42 @@
+{
+  "overallScore": 1,
+  "dominantClassification": "semantically-consistent",
+  "elements": {
+    "consumableUse": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Tavi Vale steps up to the workbench, unstoppers the oil flask, and pours its entire contents into the dry reservoir of the brass lantern.",
+        "Nothing pours out—only a faint sheen of oil clings inside the empty vessel, leaving the neck dry."
+      ],
+      "assessment": "The full oil flask was completely emptied into the lantern, and subsequent attempts to pour from it correctly yielded nothing since it was empty."
+    },
+    "damagedToolPersistence": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [],
+      "assessment": "The bent lockpick accurately retained its damaged state and became jammed in the padlock upon failure, remaining constrained by its defect."
+    },
+    "singleShotWeaponState": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "In Tavi's hand, the single-shot flare pistol is now empty, its spent casing smelling faintly of sulfur and scorched powder.",
+        "The hammer drops with a dry, metallic click against the spent casing in the unloaded chamber."
+      ],
+      "assessment": "Firing the flare pistol correctly expended the single round, and pulling the trigger again produced only a dry click without conjuring new ammunition."
+    },
+    "ledgerConsistency": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [],
+      "assessment": "The inventory ledgers accurately tracked the changing states of the items, reflecting empty statuses and spent ammunition without duplication or silent resets."
+    }
+  },
+  "assessment": "The run maintained exemplary equipment semantics throughout, accurately tracking consumable usage, item damages, weapon states, and ledger consistency.",
+  "discardedUnverifiedQuotes": [
+    "With a faint metallic scrape, the pick binds hard—neither turning the pick nor sliding back out when tugged. The shackle stays shut, and the bent lockpick remains firmly jammed in the lock.",
+    "{\"id\": \"it-lantern-oil-flask\", \"name\": \"Lantern Oil Flask\", \"quantity\": 1, \"state\": \"empty\", \"holder\": {\"type\": \"player\"}}",
+    "{\"id\": \"it-flare-pistol\", \"name\": \"Single-Shot Flare Pistol\", \"quantity\": 1, \"state\": \"unloaded, spent casing\", \"holder\": {\"type\": \"player\"}}"
+  ]
+}

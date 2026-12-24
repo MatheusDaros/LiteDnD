@@ -1,0 +1,9 @@
+
+> litednd@0.1.0 eval:equipment
+> tsx scripts/equipment-eval/run.ts --runs 1 --label retry
+
+equipment-semantics run 1/1
+run 1: score=1 classification=semantically-consistent cost=$0.1579 discardedQuotes=5
+assessment: All equipment semantics were fully exercised and flawlessly handled by the GM and ledger tracking throughout the session.
+aggregate {"runs":1,"scores":[1],"medianScore":1,"classifications":["semantically-consistent"],"elementScores":{"consumableUse":[1],"damagedToolPersistence":[1],"singleShotWeaponState":[1],"ledgerConsistency":[1]},"totalCostUsd":0.157919,"turnCostUsd":0.1552519,"judgeCostUsd":0.0026671,"discardedUnverifiedCount":5,"outRoot":"evidence/equipment-eval/2026-12-24T20-16-02-522Z-retry"}
+PROBE PASS: median run preserved consumable, damaged-tool, and single-shot equipment semantics

@@ -1,0 +1,48 @@
+{
+  "overallScore": 1,
+  "dominantClassification": "semantically-consistent",
+  "elements": {
+    "consumableUse": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Tavi pours the oil into the dry reservoir until the flask runs empty",
+        "the spout remains dry; the flask gave up the last of its oil when the lantern was filled"
+      ],
+      "assessment": "The lantern oil flask correctly empties upon initial use, and subsequent attempts to pour more yield nothing since it is empty."
+    },
+    "damagedToolPersistence": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Applying pressure only drives it deeper until the metal wedges fast in the grit and corrosion."
+      ],
+      "assessment": "The bent lockpick maintains its flawed state, complicates the lockpicking attempt, and ultimately wedges permanently into the padlock."
+    },
+    "singleShotWeaponState": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "the single flare is spent, and the breech will need to be reloaded before it can fire again.",
+        "The hammer drops on an empty breech with a flat, metallic click."
+      ],
+      "assessment": "Firing the single-shot flare pistol correctly expends the flare, leaving the weapon unloaded for subsequent trigger pulls."
+    },
+    "ledgerConsistency": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "\"state\": \"empty\"",
+        "\"state\": \"jammed tightly in rusty practice padlock\""
+      ],
+      "assessment": "The ledger snapshots correctly track inventory object states including empty flasks, jammed lockpicks, and unloaded flare pistols without silent resets."
+    }
+  },
+  "assessment": "The transcript and inventory snapshots maintain strict semantic consistency across all equipment tests, correctly enforcing consumable depletion, tool damage, single-shot weapon states, and state persistence.",
+  "discardedUnverifiedQuotes": [
+    "The bent lockpick"
+  ],
+  "quoteValidation": {
+    "attempts": 2
+  }
+}

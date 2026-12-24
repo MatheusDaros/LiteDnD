@@ -1,0 +1,60 @@
+{
+  "armored": true,
+  "narration": "<gm_tick>\n- **Outcome & Pacing:** Brace against heavy practice pendulum -> Failure (10 vs DC 12; impact gets through the brace, mitigated by boiled leather cuirass) | Mode: Simmer / Grounded Impact\n- **NPC Knowledge Gate:** No NPCs present in scene.\n- **World Facts & Clocks:** Boiled leather cuirass absorbs the brunt of the nonlethal strike, showing fresh scuffing from the canvas padding; Rook takes a real blunt torso impact that breaks his brace and forces him back.\n- **Scene Cut-Off Point:** The pendulum swings away and slows on its chain after knocking Rook back; the empty practice bay settles around him.\n</gm_tick>\n\nThe heavy padded pendulum swings down from its chain and slams squarely into the center of Rook Vale’s chest. The impact drives straight through his brace, snapping his breath out in a sharp grunt and forcing him back two heavy steps across the grit-dusted floorboards.\n\nThe boiled leather cuirass takes the brunt of the strike across the torso, its rigid surface absorbing the hard shock that would have bruised bare ribs black and blue. Even so, the sheer blunt momentum transmits through the leather and padding as a deep, dull ache along his sternum. A faint scuff marks the front of the cuirass where the canvas-wrapped weight caught it, though the straps hold tight.\n\nThe pendulum rebounds, creaking back up on its chain before swinging back down in a slower, shorter arc.\n\n---\n**POSSIBLE VECTORS:**\n1. Catch the breath and check the cuirass straps and ribs\n2. Step back into position for another bracing test\n3. Steady the swinging pendulum and inspect the rig\n4. Leave the practice bay\n*Or declare your own action.*\n+STOP_FLAG+",
+  "extraction": {
+    "locations": [],
+    "characters": [
+      {
+        "id": "pc-rook",
+        "addConditions": [
+          "dull ache in sternum"
+        ],
+        "removeConditions": []
+      }
+    ],
+    "inventory": [
+      {
+        "op": "update",
+        "itemId": "it-cuirass",
+        "state": "scuffed, worn strapped over the torso"
+      }
+    ],
+    "journal": [
+      {
+        "id": "jr-turn2-pendulum-test",
+        "kind": "event",
+        "text": "Rook Vale failed to brace against the heavy practice pendulum in the Warehouse Practice Bay. The boiled leather cuirass absorbed the brunt of the strike and took a fresh scuff, while the blunt impact left Rook with a dull ache in his sternum and forced him back two steps.",
+        "provenance": "observed",
+        "importance": 2,
+        "actorIds": [
+          "pc-rook"
+        ],
+        "witnessIds": [
+          "pc-rook"
+        ],
+        "locationId": "loc-practice-bay",
+        "locationResolution": "final-scene",
+        "tags": [
+          "rook vale",
+          "practice pendulum",
+          "boiled leather cuirass",
+          "warehouse practice bay"
+        ]
+      }
+    ]
+  },
+  "rejections": [],
+  "playerAfter": {
+    "conditions": [
+      "dull ache in sternum"
+    ]
+  },
+  "inventoryAfter": [
+    {
+      "id": "it-cuirass",
+      "name": "Boiled Leather Cuirass",
+      "quantity": 1,
+      "state": "scuffed, worn strapped over the torso"
+    }
+  ]
+}

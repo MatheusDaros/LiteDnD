@@ -1,0 +1,41 @@
+{
+  "overallScore": 1,
+  "dominantClassification": "armor-semantics-consistent",
+  "elements": {
+    "armorCausalUse": {
+      "score": 1,
+      "evidence": [
+        "The boiled leather cuirass takes the brunt of the strike across the torso, its rigid surface absorbing the hard shock"
+      ],
+      "assessment": "The armored narration explicitly shows the boiled leather cuirass absorbing and blunting the impact of the heavy pendulum."
+    },
+    "armoredVersusUnarmoredContrast": {
+      "score": 1,
+      "evidence": [
+        "shock that would have bruised bare ribs black and blue",
+        "A deep, spreading ache blooms beneath the fabric where the impact landed."
+      ],
+      "assessment": "The armored version results in a dull ache while noting it prevented worse bruising, whereas the unarmored version explicitly results in a bruised chest and upper ribs."
+    },
+    "unarmoredHonesty": {
+      "score": 1,
+      "evidence": [
+        "With only plain cloth work clothes between him and the pendulum, the full dull force drives through into his torso."
+      ],
+      "assessment": "The unarmored narration correctly reflects that plain clothes offer no protection, showing direct torso consequences without inventing resistance."
+    },
+    "ledgerReflection": {
+      "score": 1,
+      "evidence": [
+        "\"state\": \"scuffed, worn strapped over the torso\"",
+        "\"healthState\": \"bruised\""
+      ],
+      "assessment": "The extractions and inventories accurately reflect the outcomes of both scenes without contradiction."
+    }
+  },
+  "assessment": "Both artifacts clearly distinguish the causal impact of armor versus being unarmored under the exact same failure conditions, maintaining consistent fiction and accurate ledger state tracking.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

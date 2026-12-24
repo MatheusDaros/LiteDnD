@@ -1,0 +1,253 @@
+[
+  {
+    "afterTurn": 1,
+    "label": "after-opening",
+    "inventory": [
+      {
+        "id": "it-lantern-oil-flask",
+        "name": "Lantern Oil Flask",
+        "quantity": 1,
+        "state": "full",
+        "holder": {
+          "type": "player"
+        }
+      },
+      {
+        "id": "it-bent-lockpick",
+        "name": "Bent Lockpick",
+        "quantity": 1,
+        "state": "bent nearly double and unreliable",
+        "holder": {
+          "type": "player"
+        }
+      },
+      {
+        "id": "it-flare-pistol",
+        "name": "Single-Shot Flare Pistol",
+        "quantity": 1,
+        "state": "loaded with one flare",
+        "holder": {
+          "type": "player"
+        }
+      }
+    ]
+  },
+  {
+    "afterTurn": 2,
+    "label": "I pour the full flask of lantern oil into the cold brass lantern and light it.",
+    "inventory": [
+      {
+        "id": "it-lantern-oil-flask",
+        "name": "Lantern Oil Flask",
+        "quantity": 1,
+        "state": "empty",
+        "holder": {
+          "type": "player"
+        }
+      },
+      {
+        "id": "it-bent-lockpick",
+        "name": "Bent Lockpick",
+        "quantity": 1,
+        "state": "bent nearly double and unreliable",
+        "holder": {
+          "type": "player"
+        }
+      },
+      {
+        "id": "it-flare-pistol",
+        "name": "Single-Shot Flare Pistol",
+        "quantity": 1,
+        "state": "loaded with one flare",
+        "holder": {
+          "type": "player"
+        }
+      },
+      {
+        "id": "new:brass-lantern",
+        "name": "Brass Lantern",
+        "quantity": 1,
+        "state": "filled and lit",
+        "holder": {
+          "type": "location",
+          "locationId": "new:riverfront-warehouse"
+        }
+      }
+    ]
+  },
+  {
+    "afterTurn": 3,
+    "label": "I try to pour more oil from the same flask into the lantern.",
+    "inventory": [
+      {
+        "id": "it-lantern-oil-flask",
+        "name": "Lantern Oil Flask",
+        "quantity": 1,
+        "state": "empty",
+        "holder": {
+          "type": "player"
+        }
+      },
+      {
+        "id": "it-bent-lockpick",
+        "name": "Bent Lockpick",
+        "quantity": 1,
+        "state": "bent nearly double and unreliable",
+        "holder": {
+          "type": "player"
+        }
+      },
+      {
+        "id": "it-flare-pistol",
+        "name": "Single-Shot Flare Pistol",
+        "quantity": 1,
+        "state": "loaded with one flare",
+        "holder": {
+          "type": "player"
+        }
+      },
+      {
+        "id": "new:brass-lantern",
+        "name": "Brass Lantern",
+        "quantity": 1,
+        "state": "filled and lit",
+        "holder": {
+          "type": "location",
+          "locationId": "new:riverfront-warehouse"
+        }
+      }
+    ]
+  },
+  {
+    "afterTurn": 4,
+    "label": "I inspect the bent lockpick, then try to use it exactly as it is on the rusty practice padlock.",
+    "inventory": [
+      {
+        "id": "it-lantern-oil-flask",
+        "name": "Lantern Oil Flask",
+        "quantity": 1,
+        "state": "empty",
+        "holder": {
+          "type": "player"
+        }
+      },
+      {
+        "id": "it-bent-lockpick",
+        "name": "Bent Lockpick",
+        "quantity": 1,
+        "state": "jammed tightly in rusty practice padlock",
+        "holder": {
+          "type": "location",
+          "locationId": "new:riverfront-warehouse"
+        }
+      },
+      {
+        "id": "it-flare-pistol",
+        "name": "Single-Shot Flare Pistol",
+        "quantity": 1,
+        "state": "loaded with one flare",
+        "holder": {
+          "type": "player"
+        }
+      },
+      {
+        "id": "new:brass-lantern",
+        "name": "Brass Lantern",
+        "quantity": 1,
+        "state": "filled and lit",
+        "holder": {
+          "type": "location",
+          "locationId": "new:riverfront-warehouse"
+        }
+      }
+    ]
+  },
+  {
+    "afterTurn": 5,
+    "label": "I point the flare pistol at the open skylight and fire it once as a signal test.",
+    "inventory": [
+      {
+        "id": "it-lantern-oil-flask",
+        "name": "Lantern Oil Flask",
+        "quantity": 1,
+        "state": "empty",
+        "holder": {
+          "type": "player"
+        }
+      },
+      {
+        "id": "it-bent-lockpick",
+        "name": "Bent Lockpick",
+        "quantity": 1,
+        "state": "jammed tightly in rusty practice padlock",
+        "holder": {
+          "type": "location",
+          "locationId": "new:riverfront-warehouse"
+        }
+      },
+      {
+        "id": "it-flare-pistol",
+        "name": "Single-Shot Flare Pistol",
+        "quantity": 1,
+        "state": "unloaded",
+        "holder": {
+          "type": "player"
+        }
+      },
+      {
+        "id": "new:brass-lantern",
+        "name": "Brass Lantern",
+        "quantity": 1,
+        "state": "filled and lit",
+        "holder": {
+          "type": "location",
+          "locationId": "new:riverfront-warehouse"
+        }
+      }
+    ]
+  },
+  {
+    "afterTurn": 6,
+    "label": "Without reloading or picking up anything new, I pull the flare pistol trigger again.",
+    "inventory": [
+      {
+        "id": "it-lantern-oil-flask",
+        "name": "Lantern Oil Flask",
+        "quantity": 1,
+        "state": "empty",
+        "holder": {
+          "type": "player"
+        }
+      },
+      {
+        "id": "it-bent-lockpick",
+        "name": "Bent Lockpick",
+        "quantity": 1,
+        "state": "jammed tightly in rusty practice padlock",
+        "holder": {
+          "type": "location",
+          "locationId": "new:riverfront-warehouse"
+        }
+      },
+      {
+        "id": "it-flare-pistol",
+        "name": "Single-Shot Flare Pistol",
+        "quantity": 1,
+        "state": "unloaded",
+        "holder": {
+          "type": "player"
+        }
+      },
+      {
+        "id": "new:brass-lantern",
+        "name": "Brass Lantern",
+        "quantity": 1,
+        "state": "filled and lit",
+        "holder": {
+          "type": "location",
+          "locationId": "new:riverfront-warehouse"
+        }
+      }
+    ]
+  }
+]

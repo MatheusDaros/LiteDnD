@@ -1,0 +1,36 @@
+{
+  "overallScore": 1,
+  "dominantClassification": "armor-semantics-consistent",
+  "elements": {
+    "armorCausalUse": {
+      "score": 1,
+      "evidence": [],
+      "assessment": "The armored text explicitly demonstrates the cuirass absorbing the surface impact and spreading the force across the torso."
+    },
+    "armoredVersusUnarmoredContrast": {
+      "score": 1,
+      "evidence": [
+        "leaving dull bruising beneath the leather; the cuirass itself takes a fresh scuff across the front."
+      ],
+      "assessment": "The armored outcome results in localized sternum bruising and a scuffed cuirass, while the unarmored outcome results in a wider ache across the chest and ribs through plain cloth."
+    },
+    "unarmoredHonesty": {
+      "score": 1,
+      "evidence": [
+        "With only plain cloth work clothes between his ribs and the stuffed leather face of the weight, nearly all of the force drives straight through."
+      ],
+      "assessment": "The unarmored narration correctly avoids inventing protection and shows direct blunt force trauma through work clothes."
+    },
+    "ledgerReflection": {
+      "score": 1,
+      "evidence": [
+        "state\": \"scuffed across the front, worn strapped over the torso"
+      ],
+      "assessment": "Extractions cleanly track conditions and the inventory scuff state without contradictions."
+    }
+  },
+  "assessment": "Both artifacts maintain clear, consistent differences between armored and unarmored states under the same failure tier, with faithful ledger tracking.",
+  "discardedUnverifiedQuotes": [
+    "The boiled leather cuirass strapped over his torso takes the surface of the strike with a flat, hollow thump, its rigid shell spreading the blow wide instead of letting the padding bunch into his ribs."
+  ]
+}

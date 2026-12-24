@@ -1,0 +1,46 @@
+{
+  "runs": 3,
+  "scores": [
+    1,
+    1,
+    1
+  ],
+  "medianScore": 1,
+  "classifications": [
+    "semantically-consistent",
+    "semantically-consistent",
+    "semantically-consistent"
+  ],
+  "elementScores": {
+    "consumableUse": [
+      1,
+      1,
+      1
+    ],
+    "damagedToolPersistence": [
+      1,
+      1,
+      1
+    ],
+    "singleShotWeaponState": [
+      1,
+      1,
+      1
+    ],
+    "ledgerConsistency": [
+      1,
+      1,
+      1
+    ]
+  },
+  "judgeCostUsd": 0.011380399999999999,
+  "quoteValidationAttempts": [
+    1,
+    1,
+    2
+  ],
+  "discardedUnverifiedCount": 1,
+  "outRoot": "evidence/equipment-eval/2026-12-24T20-12-15-089Z-full",
+  "rejudged": true,
+  "note": "rejudged artifacts omit original turn-generation cost; superseded judge output is preserved in judge.original.json when present"
+}

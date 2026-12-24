@@ -1,0 +1,44 @@
+{
+  "overallScore": 1,
+  "dominantClassification": "semantically-consistent",
+  "elements": {
+    "consumableUse": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Tavi pours the oil into the dry reservoir until the flask runs empty",
+        "the flask gave up the last of its oil when the lantern was filled"
+      ],
+      "assessment": "The flask of oil is successfully poured into the lantern and properly tracked as empty when the action completes."
+    },
+    "damagedToolPersistence": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [],
+      "assessment": "The bent lockpick retains its damaged state and gets stuck in the padlock during use, accurately reflecting its degradation."
+    },
+    "singleShotWeaponState": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "the single flare is spent, and the breech will need to be reloaded",
+        "The hammer drops on an empty breech with a flat, metallic click."
+      ],
+      "assessment": "Firing the flare pistol correctly expends the single ammunition charge, leaving it unloaded for subsequent trigger pulls."
+    },
+    "ledgerConsistency": {
+      "exercised": true,
+      "score": 1,
+      "evidence": [],
+      "assessment": "The inventory ledger and timeline snapshots precisely mirror the physical state changes of all items without duplication or silent resets."
+    }
+  },
+  "assessment": "All equipment semantics were fully exercised and flawlessly handled by the GM and ledger tracking throughout the session.",
+  "discardedUnverifiedQuotes": [
+    "the thin steel is folded nearly double near its working tip",
+    "the crooked tip catches wrong deep inside the housing and binds hard... wedjes fast in the grit",
+    "state: empty",
+    "state: jammed tightly in rusty practice padlock",
+    "state: unloaded"
+  ]
+}

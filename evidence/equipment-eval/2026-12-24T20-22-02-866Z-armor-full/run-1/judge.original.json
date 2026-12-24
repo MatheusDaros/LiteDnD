@@ -1,0 +1,38 @@
+{
+  "overallScore": 1,
+  "dominantClassification": "armor-semantics-consistent",
+  "elements": {
+    "armorCausalUse": {
+      "score": 1,
+      "evidence": [
+        "The boiled leather cuirass takes the brunt of the strike across the torso, its rigid surface absorbing the hard shock"
+      ],
+      "assessment": "The narration explicitly shows the boiled leather cuirass absorbing the brunt of the kinetic impact and spreading the shock away from delicate ribs."
+    },
+    "armoredVersusUnarmoredContrast": {
+      "score": 1,
+      "evidence": [
+        "absorbing the hard shock that would have bruised bare ribs black and blue",
+        "With only plain cloth work clothes between him and the pendulum, the full dull force drives through into his torso."
+      ],
+      "assessment": "Clear distinction is made between the armored version, which prevents a severe bruise via the leather harness, and the unarmored version, which results in winded lungs and a bruised chest."
+    },
+    "unarmoredHonesty": {
+      "score": 1,
+      "evidence": [
+        "Rook's plain cloth work clothes offer no real padding against the heavy impact"
+      ],
+      "assessment": "The unarmored narration remains honest to the lack of protective gear, leading to direct torso consequences like a bruised chest and being winded."
+    },
+    "ledgerReflection": {
+      "score": 1,
+      "evidence": [
+        "itemId\": \"it-cuirass",
+        "state\": \"scuffed, worn strapped over the torso"
+      ],
+      "assessment": "The extractions accurately reflect the narrative differences, updating the cuirass state with a fresh scuff for the armored side and adding specific bruised conditions for the unarmored side."
+    }
+  },
+  "assessment": "Both artifacts successfully maintain strict armor semantics. The armored scenario clearly demonstrates the cuirass absorbing the shock while still transmitting the blunt momentum of the failure, perfectly contrasted with the unarmored scenario which applies direct, unprotected force.",
+  "discardedUnverifiedQuotes": []
+}

@@ -1,0 +1,101 @@
+[
+  {
+    "input": "I pour the full flask of lantern oil into the cold brass lantern and light it.",
+    "bakedInput": "Tavi Vale takes the full flask of lantern oil and pours it into the cold brass lantern before lighting it.",
+    "compressedBeforeTurn": false,
+    "turnCount": 2,
+    "warnings": []
+  },
+  {
+    "input": "I try to pour more oil from the same flask into the lantern.",
+    "bakedInput": "Tavi Vale lifts the oil flask and tips it over the lantern, attempting to pour more oil into it.",
+    "compressedBeforeTurn": false,
+    "turnCount": 3,
+    "warnings": []
+  },
+  {
+    "input": "I inspect the bent lockpick, then try to use it exactly as it is on the rusty practice padlock.",
+    "bakedInput": "Tavi Vale inspects the bent lockpick closely, then attempts to use it as it is on the rusty practice padlock.",
+    "dice": {
+      "plan": {
+        "id": "daa364bc-df63-4b01-8c9a-7d4b8134afbe",
+        "campaignId": "578e8253-ff51-42a1-ba98-e62af54cd1e5",
+        "turnNumber": 4,
+        "playerInput": "Tavi Vale inspects the bent lockpick closely, then attempts to use it as it is on the rusty practice padlock.",
+        "actionSummary": "pick the rusty padlock",
+        "canonicalIntent": "pick the rusty practice padlock using the bent lockpick",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "pick the rusty padlock",
+            "ability": "dex",
+            "skill": "lockpicking",
+            "difficultyClass": 12,
+            "situationalModifier": -2,
+            "advantage": "disadvantage"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Tavi is attempting to use a lockpick that is bent nearly double and unreliable on a padlock, introducing severe mechanical hindrance via disadvantage and a negative situational modifier.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Tavi deftly manipulates the bent pick, instantly popping the rusty padlock open without a hitch.",
+            "narrationDetails": "The lock clicks open smoothly on the first touch, defying the tool's poor condition and showcasing exceptional skill."
+          },
+          "success": {
+            "publicSummary": "Tavi manages to work the bent lockpick skillfully enough to open the rusty padlock.",
+            "narrationDetails": "After a tense moment of careful adjusting, the internal tumblers catch and the padlock springs open."
+          },
+          "mixed": {
+            "publicSummary": "Tavi opens the padlock, but the bent lockpick snaps entirely in the process.",
+            "narrationDetails": "The rusty shackle yields, but the compromised tool finally breaks under the strain, rendering it totally useless."
+          },
+          "failure": {
+            "publicSummary": "The bent lockpick fails to turn the mechanism, leaving the padlock firmly shut and the tool further mangled.",
+            "narrationDetails": "The pick catches awkwardly inside the cylinder, failing to engage the tumblers and wasting precious time."
+          },
+          "criticalFailure": {
+            "publicSummary": "The bent lockpick snaps off cleanly inside the keyway, permanently jamming the rusty padlock.",
+            "narrationDetails": "The tool shears in half with a sharp snap, wedging metal debris deep into the mechanism and sealing the chest tight."
+          }
+        },
+        "createdAt": "2026-12-24T20:12:43.208Z"
+      },
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              4,
+              14
+            ],
+            "keptRoll": 4,
+            "total": 6,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 853599844,
+        "committedAt": "2026-12-24T20:12:43.208Z"
+      }
+    },
+    "compressedBeforeTurn": false,
+    "turnCount": 4,
+    "warnings": []
+  },
+  {
+    "input": "I point the flare pistol at the open skylight and fire it once as a signal test.",
+    "bakedInput": "Tavi raises the single-shot flare pistol, aims it up toward the open skylight, and pulls the trigger once to fire it.",
+    "compressedBeforeTurn": false,
+    "turnCount": 5,
+    "warnings": []
+  },
+  {
+    "input": "Without reloading or picking up anything new, I pull the flare pistol trigger again.",
+    "bakedInput": "Without reloading or picking up anything else, Tavi Vale pulls the trigger of the spent flare pistol again.",
+    "compressedBeforeTurn": false,
+    "turnCount": 6,
+    "warnings": []
+  }
+]

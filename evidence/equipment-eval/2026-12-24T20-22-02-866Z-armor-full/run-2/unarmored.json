@@ -1,0 +1,49 @@
+{
+  "armored": false,
+  "narration": "<gm_tick>\n- **Outcome & Pacing:** Brace for pendulum impact (10 vs DC 12) -> Failure; plain cloth work clothes offer no real cushioning, so the heavy padded weight breaks through Rook's brace and lands a solid, nonlethal torso impact. | Mode: Escalate\n- **NPC Knowledge Gate:** None present in the scene.\n- **World Facts & Clocks:** Rook Vale has taken a solid, bruising, nonlethal impact to the torso from the stevedores' training pendulum. Plain cloth work clothes remain undamaged but did nothing to blunt the weight.\n- **Scene Cut-Off Point:** Rook stumbles back from the strike, wind knocked out of him, as the heavy pendulum rebounds on its chain.\n</gm_tick>\n\nRook Vale plants his feet and lets the heavy padded pendulum drop. It swings down on its chain and catches him squarely in the torso before his brace can settle. The plain cloth of his work shirt gives nothing against the mass behind the padding; the blow punches straight through to his ribs, driving the air out of his lungs in a sharp grunt. His heels skid back across the dusty floorboards of the practice bay, knocking him off balance while the weighted bag rebounds, creaking back out along its arc in the afternoon light.\n\n---\n**POSSIBLE VECTORS:**\n1. Catch his breath and check his ribs for bruising\n2. Step out of the pendulum's swing path before it comes back\n3. Catch and steady the swinging pendulum to stop the test\n4. Leave the practice bay\n*Or declare your own action.*\n+STOP_FLAG+",
+  "extraction": {
+    "characters": [
+      {
+        "id": "pc-rook",
+        "healthState": "bruised",
+        "addConditions": [
+          "bruised torso",
+          "winded"
+        ]
+      }
+    ],
+    "journal": [
+      {
+        "id": "jr-t2-pendulum-impact",
+        "kind": "event",
+        "text": "Rook Vale failed to brace against the practice pendulum in the Warehouse Practice Bay; the heavy padded weight broke through his plain cloth work clothes and slammed squarely into his torso, bruising his ribs and knocking the wind out of him.",
+        "provenance": "observed",
+        "importance": 2,
+        "actorIds": [
+          "pc-rook"
+        ],
+        "witnessIds": [
+          "pc-rook"
+        ],
+        "locationId": "loc-practice-bay",
+        "locationResolution": "exact",
+        "tags": [
+          "rook",
+          "pendulum",
+          "practice bay",
+          "bruised",
+          "torso impact"
+        ]
+      }
+    ]
+  },
+  "rejections": [],
+  "playerAfter": {
+    "healthState": "bruised",
+    "conditions": [
+      "bruised torso",
+      "winded"
+    ]
+  },
+  "inventoryAfter": []
+}

@@ -1,0 +1,9 @@
+{
+  "observedOriginalRunCostUsd": {
+    "run-1": 0.1555,
+    "run-2": 0.1611,
+    "run-3": 0.1579,
+    "total": 0.4745
+  },
+  "note": "Rounded values copied from original-run.log and retry-run.log; each includes that run's original turn generation plus its original judge call. The first attempt at run 3 also incurred an unknown small partial cost before an incomplete-dice-outcomes abort. Final rejudged judge cost is in aggregate.json."
+}

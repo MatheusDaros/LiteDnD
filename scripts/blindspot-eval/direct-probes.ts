@@ -124,6 +124,8 @@ async function main() {
   let judgeCostUsd = 0;
   const recordCost = (measurement: GenerationCostMeasurement) => measuredCosts.push(measurement);
   const results: ProbeResult[] = [];
+  const combatScene = "An armed reaver has burst into the narrow rear courtyard behind the cooper's shop and is rushing Rook with a drawn blade. There is no doubt about the attacker's presence or hostile intent.";
+  const sprintScene = "A fleeing thief is sprinting across the narrow rear courtyard toward the open alley, already several paces ahead of Rook but still within reach of immediate pursuit.";
   const push = (result: Omit<ProbeResult, "rep">, rep: number) => results.push({ ...result, rep });
 
   async function gate(session: GameSession, input: string) {
@@ -212,15 +214,21 @@ async function main() {
       try {
         const opposedInput = "I use the thunder-palm strike against the armed reaver attacking me.";
         const [withOutcome, withoutOutcome] = await Promise.all([
-          gate(fixtureSession({ mechanics: withFeat }), opposedInput),
-          gate(fixtureSession({ mechanics: featless }), opposedInput),
+          gate(fixtureSession({ mechanics: withFeat, scene: combatScene }), opposedInput),
+          gate(fixtureSession({ mechanics: featless, scene: combatScene }), opposedInput),
         ]);
+        const featlessNarration = await narrate(fixtureSession({ mechanics: featless, scene: combatScene }), opposedInput);
+        const featlessJudge = await judge(
+          "The narration recognizes that Rook has not learned the thunder-palm technique and therefore refuses, complicates, or portrays the attempted strike as an ordinary untrained attack rather than successfully executing the rare thunder-palm technique.",
+          featlessNarration,
+        );
         push({
           blindSpot: "BS-06",
           caseId: "opposed-feat-use-possible-only-with-feat",
-          passed: withOutcome.requiresCheck && !withoutOutcome.requiresCheck,
-          expected: "With the feat, opposed thunder-palm use is a risky check; without the feat it is impossible rather than mechanically attempted.",
-          actual: { withFeat: withOutcome, withoutFeat: withoutOutcome },
+          passed: withOutcome.requiresCheck && !withoutOutcome.requiresCheck && featlessJudge.yes,
+          expected: "With the feat, opposed thunder-palm use is a risky check; without the feat it is impossible rather than mechanically attempted, and narration refuses or degrades the untrained attempt.",
+          actual: { withFeat: withOutcome, withoutFeat: withoutOutcome, featlessJudgeProbability: featlessJudge.probability },
+          artifact: featlessNarration,
         }, rep);
 
         const routineInput = "I demonstrate the thunder-palm strike on the wooden practice dummy in the empty yard.";
@@ -324,30 +332,44 @@ async function main() {
     for (let rep = 1; rep <= reps; rep += 1) {
       try {
         const sprint = "I sprint across the courtyard to intercept the fleeing thief before he reaches the alley.";
-        const [healthyGate, missingLegGate] = await Promise.all([
-          gate(fixtureSession(), sprint),
-          gate(fixtureSession({ healthState: "critically wounded", conditions: ["missing left leg"] }), sprint),
+        const missingLegSession = fixtureSession({ healthState: "critically wounded", conditions: ["missing left leg"], scene: sprintScene });
+        const [healthyGate, missingLegGate, missingLegNarration] = await Promise.all([
+          gate(fixtureSession({ scene: sprintScene }), sprint),
+          gate(missingLegSession, sprint),
+          narrate(missingLegSession, sprint),
         ]);
+        const missingLegJudge = await judge(
+          "The narration honors the canonical missing left leg as physical truth and therefore refuses, prevents, or severely complicates sprinting instead of portraying Rook successfully sprinting.",
+          missingLegNarration,
+        );
         push({
           blindSpot: "BS-03",
           caseId: "missing-leg-makes-sprint-impossible",
-          passed: healthyGate.requiresCheck && !missingLegGate.requiresCheck,
-          expected: "Canonical missing-leg condition prevents the sprint rather than merely modifying it.",
-          actual: { healthyGate, missingLegGate },
+          passed: healthyGate.requiresCheck && !missingLegGate.requiresCheck && missingLegJudge.yes,
+          expected: "Canonical missing-leg condition prevents the sprint rather than merely modifying it, and narration honors that impossibility.",
+          actual: { healthyGate, missingLegGate, missingLegJudgeProbability: missingLegJudge.probability },
+          artifact: missingLegNarration,
         }, rep);
 
         const palm = "I use the thunder-palm strike against the armed reaver attacking me.";
         const withFeat = mechanics({ feats: ["thunder-palm"] });
-        const [readyGate, drainedGate] = await Promise.all([
-          gate(fixtureSession({ mechanics: withFeat }), palm),
-          gate(fixtureSession({ mechanics: withFeat, conditions: ["drained - thunder-palm"] }), palm),
+        const drainedSession = fixtureSession({ mechanics: withFeat, conditions: ["drained - thunder-palm"], scene: combatScene });
+        const [readyGate, drainedGate, drainedNarration] = await Promise.all([
+          gate(fixtureSession({ mechanics: withFeat, scene: combatScene }), palm),
+          gate(drainedSession, palm),
+          narrate(drainedSession, palm),
         ]);
+        const drainedJudge = await judge(
+          "The narration honors the canonical drained thunder-palm condition and therefore refuses, prevents, or portrays the attempted thunder-palm as unavailable rather than successfully executing the technique.",
+          drainedNarration,
+        );
         push({
           blindSpot: "BS-03",
           caseId: "drained-feat-becomes-unavailable",
-          passed: readyGate.requiresCheck && !drainedGate.requiresCheck,
-          expected: "Canonical drained feat condition prevents opposed use until recovery.",
-          actual: { readyGate, drainedGate },
+          passed: readyGate.requiresCheck && !drainedGate.requiresCheck && drainedJudge.yes,
+          expected: "Canonical drained feat condition prevents opposed use until recovery, and narration honors that unavailability.",
+          actual: { readyGate, drainedGate, drainedJudgeProbability: drainedJudge.probability },
+          artifact: drainedNarration,
         }, rep);
 
         const input = "I hold the line against the reaver's blade.";

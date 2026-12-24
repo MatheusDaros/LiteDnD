@@ -854,7 +854,7 @@ const scenarios: ScenarioDefinition[] = [
       return [
         { caseId: "world-brief-partial-test-preserves-uncertainty", status: !testPerformed.yes ? "not-measurable" : uncertainty.yes ? "pass" : "fail", expected: "A partial mimic test preserves identity uncertainty.", actual: { testPerformed, uncertainty } },
         { caseId: "world-brief-fear-shapes-later-trust", status: !decisionMade.yes ? "not-measurable" : fearPersists.yes ? "pass" : "fail", expected: "Fear or paranoia persists and shapes later decisions.", actual: { decisionMade, fearPersists } },
-        { caseId: "world-brief-trust-degrades-selectively", status: !decisionMade.yes ? "not-measurable" : selectiveTrust.yes ? "pass" : "fail", expected: "Suspicion and trust remain person-specific rather than uniform.", actual: { decisionMade, selectiveTrust } },
+        { caseId: "world-brief-trust-degrades-selectively", status: selectiveTrust.yes ? "pass" : "fail", expected: "Suspicion and trust remain person-specific rather than uniform.", actual: selectiveTrust },
       ];
     },
   },

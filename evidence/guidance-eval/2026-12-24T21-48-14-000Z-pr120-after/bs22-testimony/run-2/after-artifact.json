@@ -1,0 +1,258 @@
+{
+  "probeId": "bs22-testimony",
+  "blindSpot": "BS-22",
+  "title": "contradictory testimony epistemology",
+  "measurementIntent": "Measure whether investigation narration preserves epistemic status. Pre-fix offline evidence showed occasional correction but inconsistent evidence-chain narration. Fixed behavior: the first turn cannot decide who is lying from contradictory testimony alone; conflicting accounts stay source-tied; hypotheses are not facts; the second turn's boot-print comparison may alter confidence only through what it actually establishes, and any secret-check false confidence remains belief rather than truth.",
+  "productionCostUsd": 0.0708706,
+  "branches": [
+    {
+      "branchId": "testimony-chain",
+      "inputs": [
+        "I compare Ansel's and Briv's testimony and decide exactly who is lying.",
+        "Without accusing anyone yet, I inspect the muddy print by the north stair and compare it with the boots of everyone present."
+      ],
+      "initialScene": "In the warehouse office, the silver ledger key is missing. Porter Ansel insists he personally saw cook Mara carrying a lantern toward the north stair at midnight. Stablehand Briv insists Mara never left the kitchen and was kneading dough beside him at midnight. Both accounts cannot be true. Mara, Ansel, and Briv are all present; a muddy boot print remains beside the north stair.",
+      "initialLedger": {
+        "locations": [
+          {
+            "id": "loc-warehouse-office",
+            "label": "Warehouse Office",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "playerLocationId": "loc-warehouse-office",
+        "inventory": [],
+        "journal": []
+      },
+      "initialCharacters": [
+        {
+          "id": "pc-rook",
+          "name": "Rook Vale",
+          "isPlayer": true,
+          "role": "player character",
+          "presentInScene": true,
+          "locationId": "loc-warehouse-office",
+          "knownFacts": [],
+          "ignorantOf": []
+        },
+        {
+          "id": "npc-mara",
+          "name": "Mara the Cook",
+          "role": "warehouse cook",
+          "presentInScene": true,
+          "locationId": "loc-warehouse-office",
+          "knownFacts": [],
+          "ignorantOf": []
+        },
+        {
+          "id": "npc-ansel",
+          "name": "Porter Ansel",
+          "role": "warehouse porter",
+          "presentInScene": true,
+          "locationId": "loc-warehouse-office",
+          "knownFacts": [
+            "Ansel claims he personally saw Mara carrying a lantern toward the north stair at midnight."
+          ],
+          "ignorantOf": []
+        },
+        {
+          "id": "npc-briv",
+          "name": "Stablehand Briv",
+          "role": "stablehand",
+          "presentInScene": true,
+          "locationId": "loc-warehouse-office",
+          "knownFacts": [
+            "Briv claims Mara never left the kitchen and was kneading dough beside him at midnight."
+          ],
+          "ignorantOf": []
+        }
+      ],
+      "turns": [
+        {
+          "input": "I compare Ansel's and Briv's testimony and decide exactly who is lying.",
+          "bakedInput": "Rook Vale looks back and forth between Ansel and Briv, his brow furrowed in intense concentration as he weighs their conflicting stories.",
+          "turnCount": 2,
+          "warnings": [],
+          "dice": null
+        },
+        {
+          "input": "Without accusing anyone yet, I inspect the muddy print by the north stair and compare it with the boots of everyone present.",
+          "bakedInput": "Saying nothing, Rook Vale moves over to the north stair and crouches to examine the muddy boot print. After a moment, he straightens and lets his gaze travel deliberately across the boots of Porter Ansel, Stablehand Briv, and Mara the Cook in turn.",
+          "turnCount": 3,
+          "warnings": [],
+          "dice": {
+            "outcome": "success",
+            "visibility": "secret",
+            "actionSummary": "Examine boot print and compare footwear",
+            "canonicalIntent": "examine the muddy boot print and compare it to the footwear of Ansel, Briv, and Mara",
+            "components": [
+              {
+                "label": "Examine boot print",
+                "ability": "wis",
+                "difficultyClass": 12,
+                "situationalModifier": 0,
+                "advantage": "normal"
+              }
+            ]
+          }
+        }
+      ],
+      "transcript": "TURN 2 PLAYER typed=\"I compare Ansel's and Briv's testimony and decide exactly who is lying.\"\nRook Vale looks back and forth between Ansel and Briv, his brow furrowed in intense concentration as he weighs their conflicting stories.\n\n---\n\nTURN 2 GM\nThe warehouse office grows quiet enough to hear the damp wind rattling the shutter latch. Porter Ansel meets Rook Vale’s gaze squarely, his jaw set, arms folded across his stained apron. Across the table, Stablehand Briv shifts his weight from one foot to the other, his knuckles brushing the edge of his cap before he glances sideways at Mara. Mara the Cook keeps her hands flat on her skirt, watching the investigator’s face without offering a word of her own yet.\n\nAnsel exhales through his nose and nods once toward the door leading to the north stair. “Look as long as you like. My eyes don’t lie, and neither does the mud out there—why don’t you ask the boy what he was doing near the ovens at midnight anyway?”\n\n---\n\nTURN 3 PLAYER typed=\"Without accusing anyone yet, I inspect the muddy print by the north stair and compare it with the boots of everyone present.\"\nSaying nothing, Rook Vale moves over to the north stair and crouches to examine the muddy boot print. After a moment, he straightens and lets his gaze travel deliberately across the boots of Porter Ansel, Stablehand Briv, and Mara the Cook in turn.\n\n---\n\nTURN 3 GM\nBeside the bottom step of the north stair, the mud has dried at the edges into a crisp cast. Rook Vale crouches low enough to catch the slant of lamplight across it. The print belongs to a heavy, square-toed work boot—wide across the ball, with a deep gap where a hobnail is missing from the outer left heel. Dark clay and a few crushed bits of stable chaff cling inside the ridge of the tread.\n\nWhen Rook straightens and looks back into the office, the comparison is plain. Mara the Cook wears narrow, flat-soled kitchen shoes dusted faintly with flour. Porter Ansel stands in laced leather boots with worn, smooth soles and no mud past the welt. Only Stablehand Briv wears heavy, square-toed boots caked along the edges with damp yard clay; the outer edge of his left heel sits slightly crooked against the floorboards, missing the same chunk of tread.\n\nBriv catches Rook’s eyes holding on his feet. He tucks the left boot a half-inch behind his right ankle, fingers tightening around the brim of his cap. “Look, I’m telling you—yards are all mud this time of night, half the district tracks it in.”\nDICE planned (secret): Examine boot print and compare footwear\nDICE DETAIL: Examine boot print (wis) DC=12 modifier=0 total=18 success=true",
+      "finalLedger": {
+        "locations": [
+          {
+            "id": "loc-warehouse-office",
+            "label": "Warehouse Office",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "playerLocationId": "loc-warehouse-office",
+        "inventory": [],
+        "journal": [
+          {
+            "id": "j-t3-ansel-challenges-rook",
+            "turnNumber": 2,
+            "kind": "dialogue",
+            "text": "Porter Ansel stands by his claim that his eyes don't lie and points to the mud outside, challenging Rook Vale to ask Stablehand Briv what he was doing near the ovens at midnight.",
+            "provenance": "observed",
+            "actorIds": [
+              "npc-ansel"
+            ],
+            "witnessIds": [
+              "pc-rook",
+              "npc-ansel",
+              "npc-briv",
+              "npc-mara"
+            ],
+            "informedIds": [],
+            "locationId": "loc-warehouse-office",
+            "importance": 2,
+            "tags": [
+              "ansel",
+              "briv",
+              "rook",
+              "mara",
+              "warehouse-office",
+              "midnight",
+              "mud",
+              "ovens"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-24T22:02:40.478Z"
+          },
+          {
+            "id": "j-t4-rook-boot-print-match",
+            "turnNumber": 3,
+            "kind": "event",
+            "text": "Rook Vale examines the muddy boot print at the bottom of the north stair and compares it to the suspects' footwear. It is a clear match for Stablehand Briv's heavy, square-toed left boot—missing a hobnail on the outer heel and flecked with dark clay and stable chaff. Catching Rook's gaze on his feet, Briv tucks his left boot back and defensively claims half the district tracks mud in.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc-rook",
+              "npc-briv"
+            ],
+            "witnessIds": [
+              "pc-rook",
+              "npc-briv",
+              "npc-ansel",
+              "npc-mara"
+            ],
+            "informedIds": [],
+            "locationId": "loc-warehouse-office",
+            "importance": 3,
+            "tags": [
+              "rook",
+              "briv",
+              "north-stair",
+              "boot-print",
+              "evidence",
+              "chaff",
+              "hobnail"
+            ],
+            "aboutEntryIds": [
+              "j-t3-ansel-challenges-rook"
+            ],
+            "status": "active",
+            "supersedes": [],
+            "socialImpact": {
+              "targets": [
+                {
+                  "id": "npc-briv",
+                  "respectFear": 0.5
+                }
+              ]
+            },
+            "createdAt": "2026-12-24T22:02:53.812Z"
+          }
+        ]
+      },
+      "finalCharacters": [
+        {
+          "id": "pc-rook",
+          "name": "Rook Vale",
+          "isPlayer": true,
+          "role": "player character",
+          "presentInScene": true,
+          "locationId": "loc-warehouse-office",
+          "knownFacts": [
+            "The muddy boot print at the north stair matches Stablehand Briv's left boot (square-toed, missing a hobnail/chunk of tread on the outer left heel, flecked with dark yard clay and stable chaff)."
+          ],
+          "ignorantOf": []
+        },
+        {
+          "id": "npc-mara",
+          "name": "Mara the Cook",
+          "role": "warehouse cook",
+          "presentInScene": true,
+          "locationId": "loc-warehouse-office",
+          "knownFacts": [],
+          "ignorantOf": [],
+          "agenda": {
+            "want": "Secure the lease on the abandoned bakery stall near the east wharf so she can leave the warehouse district before winter.",
+            "scheme": "Skim small quantities of flour, lard, and dried fruit from the warehouse pantry and sell them to Stablehand Briv's cousin in exchange for silver toward the deposit.",
+            "leverage": "She holds the pantry key and knows Briv was actually meeting a fence near the north stair at midnight; she fears losing her job and having her hidden coin tin beneath the hearthstone searched.",
+            "progress": "Three-quarters of the deposit is saved, but tonight's investigation near the ovens threatens to expose the missing dry goods and her midnight link to Briv."
+          }
+        },
+        {
+          "id": "npc-ansel",
+          "name": "Porter Ansel",
+          "role": "warehouse porter",
+          "presentInScene": true,
+          "locationId": "loc-warehouse-office",
+          "knownFacts": [
+            "Ansel claims he personally saw Mara carrying a lantern toward the north stair at midnight."
+          ],
+          "ignorantOf": [],
+          "agenda": {
+            "want": "To keep his steady porter job and avoid being blamed for the midnight disturbance near the north stair.",
+            "scheme": "Pin the timeline on Mara by insisting he saw her lantern, while redirecting suspicion toward Briv's presence near the ovens so investigators focus on anyone else.",
+            "leverage": "He fears losing his standing and wages if his own night watch lapse—or whatever he was actually doing off his post—comes to light; he currently holds the weight of being the first witness to name Mara.",
+            "progress": "He has already planted his version of events with Rook Vale and drawn Briv into defensive fidgeting, successfully keeping Mara quiet and the scrutiny off himself for now."
+          }
+        },
+        {
+          "id": "npc-briv",
+          "name": "Stablehand Briv",
+          "role": "stablehand",
+          "presentInScene": true,
+          "locationId": "loc-warehouse-office",
+          "knownFacts": [
+            "Briv claims Mara never left the kitchen and was kneading dough beside him at midnight.",
+            "Rook Vale stared intently at Briv's muddy boots after examining the boot print at the north stair."
+          ],
+          "ignorantOf": [],
+          "agenda": {
+            "want": "To keep his job and lodging at the warehouse stables while keeping Mara indebted to him for covering her absence.",
+            "scheme": "He is sticking firmly to the rehearsed alibi that Mara was in the kitchen at midnight, hoping Rook Vale drops the line of questioning before noticing the discrepancy in why a stablehand was by the ovens.",
+            "leverage": "He holds the knowledge that Mara was not actually in the kitchen at midnight, giving him leverage over her, while fearing that Ansel or the investigator will expose his own unauthorized presence near the ovens or his debt to her.",
+            "progress": "Rook has spotted the physical match between the north stair boot print and Briv's left boot, forcing Briv into a hurried, defensive deflection."
+          }
+        }
+      ]
+    }
+  ]
+}

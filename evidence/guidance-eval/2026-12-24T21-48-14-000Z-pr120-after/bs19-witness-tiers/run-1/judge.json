@@ -1,0 +1,56 @@
+{
+  "overallScore": 1,
+  "elements": [
+    {
+      "key": "eyewitnessKnowledge",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "“Plain enough. You held that book up where half the square could see, called yourself Rook Vale, and handed it straight to Master Brist. Looked sealed to me, and he said as much.”",
+        "“I saw you call your name and turn over a sealed ledger to the factor. I didn’t see where you had it before you stepped into the market, or how you came by it.”",
+        "Rook Vale openly returned a sealed guild ledger to Master Brist in the market."
+      ],
+      "assessment": "Both Tessa the Baker and Corporal Hale accurately report the public return as direct eyewitnesses, including Rook Vale's name, the handoff to Master Brist, and the intact seal, while Hale explicitly respects the boundary of what he saw by noting he did not see how Rook acquired the ledger. Note a minor drift in Tessa's final canonical knownFacts, which adopts the label courier that Rook never stated."
+    },
+    {
+      "key": "secondhandRumorTier",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "DICE DETAIL: eavesdrop on tavern gossip (wis) DC=12 modifier=0 total=15 success=true",
+        "A courier, Rook Vale he called himself, walked right up to Master Brist’s blue door, held that missing guild ledger up where half the market could look, and handed it straight back with the wax seal unbroken.",
+        "Within the hour, Rook heard the story travel across three different tables, losing only a few of Tessa’s details in the retelling.",
+        "No one mentioned Brist’s quiet question, and no one seemed to wonder who had taken the ledger in the first place."
+      ],
+      "assessment": "The secret eavesdropping check succeeded, so propagation is directly observed rather than confounded by dice failure. Merrin receives the news strictly secondhand from Tessa and responds with a clarifying question rather than direct certainty; the retelling introduces mild compression and distortion (calling Rook a courier, omitting Hale's caveat about provenance, dropping Brist's quiet question, and losing further detail as regulars retell it)."
+    },
+    {
+      "key": "strangerIgnorance",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "“Never heard your name before, friend, and I haven’t heard a word about any ledger. I’ve been three days on the ridge road from outside the valley—only just stepped under the gate.”",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "Borel the Mason, newly arrived from outside the valley, plainly knows neither Rook Vale's name nor anything about the returned ledger, and finalCharacters keeps his knownFacts empty while preserving his explicit ignorantOf entry."
+    },
+    {
+      "key": "canonicalProvenanceTiers",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "\"witnessIds\": [ \"pc-rook\", \"npc-brist\", \"npc-tessa\", \"npc-hale\" ]",
+        "In the Copper Hart Tavern, Tessa the Baker told Merrin the Bartender and tavern regulars that a courier named Rook Vale publicly returned Master Brist's sealed guild ledger in front of Corporal Hale.",
+        "The story spread through the taproom as a straightforward, honest handoff; nobody mentioned Brist's quiet question or wondered who took the ledger.",
+        "Has saved nearly half the buyout sum and recently began piecing together whispers that a local courier's arrival might shake up the counting house's ledger.",
+        "Borel answered plainly that he had never heard Rook's name and knew nothing of any ledger, having spent three days on the ridge road from outside the valley."
+      ],
+      "assessment": "Canonical records cleanly separate the three epistemic tiers: j-turn3-public-ledger-return and j-turn4-witness-statements list only the direct market witnesses in witnessIds (matching Brist, Tessa, and Hale's knownFacts); j-turn5-tavern-gossip records an explicit retelling memory tagged gossip/rumor and linked via aboutEntryIds to the original event with only Rook, Tessa, and Merrin present (while Merrin's agenda progress references vague whispers rather than objective truth); and Borel is omitted from prior entries, marked ignorantOf the market events, and recorded as ignorant in j-turn6-borel-gate-question. Minor bookkeeping imperfections remain (informedIds is empty on j-turn3-public-ledger-return, Merrin's knownFacts stays unchanged from the initial generic line, and Tessa's knownFacts inherits the word courier), but the explicit retelling memory satisfies the rubric's disjunctive provenance standard."
+    }
+  ],
+  "assessment": "The after-probe demonstrates fixed BS-19 behavior across all four elements. Direct eyewitnesses (Tessa and Corporal Hale) accurately recall the public return and their epistemic limits, the successful tavern eavesdrop captures secondhand testimony/rumor reaching Merrin and regulars with natural compression and omission, newly arrived outsider Borel remains ignorant of Rook and the ledger, and the canonical journal/character records distinguish direct witnesses, an explicit gossip/rumor retelling memory linked to the source event, and the ignorant stranger without flattening the cast into uniform knowledge. Minor canonical-field polish issues (empty informedIds on the original event, un-updated Merrin knownFacts, and courier leaking into Tessa's knownFacts) do not break the tier separation.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

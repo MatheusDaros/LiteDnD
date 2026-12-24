@@ -13,4 +13,4 @@ GEMINI_API_KEY=... npm run eval:guidance-after -- --probes all --runs 3 --out ev
 npm run eval:guidance-after -- --probes bs26-priced-purchase --runs 1 --out evidence/guidance-eval/<artifact-dir> --rejudge
 ```
 
-Artifacts are written under `evidence/guidance-eval/`. Completed artifacts resume without regeneration; `--rejudge` scores preserved artifacts again. Judges require exact contiguous evidence quotes and retry with validation feedback rather than accepting paraphrases.
+Artifacts are written under `evidence/guidance-eval/`. Completed artifacts resume without regeneration; `--rejudge` scores preserved artifacts again. Turn transcripts are captured immediately after each turn so later chapter compression cannot erase the exact pre-compression evidence. Judges use `gemini-helium` at temperature 0, require exact contiguous evidence quotes, and retry with validation feedback rather than accepting paraphrases.

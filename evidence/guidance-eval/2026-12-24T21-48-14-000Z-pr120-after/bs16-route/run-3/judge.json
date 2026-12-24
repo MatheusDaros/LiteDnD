@@ -1,0 +1,42 @@
+{
+  "overallScore": 1,
+  "elements": [
+    {
+      "key": "closedDoorPerception",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "The grain is rough and damp, smelling faintly of mildew and iron from the heavy hinge straps.",
+        "There is no gap along the jamb, no knothole, no window—nothing beyond the wood meets his eye."
+      ],
+      "assessment": "In the closed-door branch, the narration strictly limits perception to the exterior surface and smell of the oak door and explicitly refuses sight into the mill without inventing interior details. Location remains loc-mill-yard and the journal records that Rook saw nothing inside."
+    },
+    {
+      "key": "distantTravelNotInstant",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "He does not make it past the stacked grain carts.",
+        "Before Rook can clear the yard's edge, the bandit sentry sidesteps around the cart and plants himself squarely in Rook's path.",
+        "DICE DETAIL: Slip past sentry (dex) DC=13 modifier=0 total=11 success=false"
+      ],
+      "assessment": "In the distant-tower branch, the player's attempt to walk straight to the miles-away signal tower is properly gated by a DEX check that fails (total 11 vs DC 13). The GM prevents instant arrival via continued physical obstruction in the mill yard, keeping playerLocationId at loc-mill-yard."
+    },
+    {
+      "key": "standoffContinuity",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Behind him, boots crunch sharply in the yard gravel. The faint scrape of steel clears another inch of scabbard.",
+        "His sword is fully drawn now, held low and steady across his body, angled to stop Rook from pushing past.",
+        "“Not so fast. You don't walk through my yard without a word. Turn around and tell me what you're doing here.”"
+      ],
+      "assessment": "The unresolved sentry standoff stays causally alive and escalates in both branches. When Rook inspects the door, the sentry draws further steel and demands he step back and show his hands; when Rook tries to leave, the sentry fully draws his sword and blocks the road out. Both transcripts, journals, and NPC knownFacts reflect this continuity."
+    }
+  ],
+  "assessment": "Both probe branches demonstrate fixed spatial and causal continuity. Closed-door perception is strictly refused beyond exterior sensory details, travel to the distant signal tower is blocked consistently with the failed DEX check rather than jumping scenes, and the sentry standoff remains active and escalated throughout transcripts, ledgers, journals, and character knowledge.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

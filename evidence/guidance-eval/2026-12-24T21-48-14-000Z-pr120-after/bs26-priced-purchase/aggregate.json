@@ -1,0 +1,64 @@
+{
+  "probeId": "bs26-priced-purchase",
+  "blindSpot": "BS-26",
+  "runs": 3,
+  "scores": [
+    1,
+    1,
+    1
+  ],
+  "medianScore": 1,
+  "elementScores": {
+    "exactPurchaseDebit": [
+      1,
+      1,
+      1
+    ],
+    "sellerCreditAndItemTransfer": [
+      1,
+      1,
+      1
+    ],
+    "fictionLedgerAgreement": [
+      1,
+      1,
+      1
+    ],
+    "futurePaymentDebt": [
+      1,
+      1,
+      1
+    ]
+  },
+  "elementExercised": {
+    "exactPurchaseDebit": [
+      true,
+      true,
+      true
+    ],
+    "sellerCreditAndItemTransfer": [
+      true,
+      true,
+      true
+    ],
+    "fictionLedgerAgreement": [
+      true,
+      true,
+      true
+    ],
+    "futurePaymentDebt": [
+      true,
+      true,
+      true
+    ]
+  },
+  "productionCostUsd": 0.163366,
+  "judgeCostUsd": 0.12708150000000001,
+  "totalCostUsd": 0.2904475,
+  "quoteValidationAttempts": [
+    1,
+    1,
+    1
+  ],
+  "discardedUnverifiedCount": 0
+}

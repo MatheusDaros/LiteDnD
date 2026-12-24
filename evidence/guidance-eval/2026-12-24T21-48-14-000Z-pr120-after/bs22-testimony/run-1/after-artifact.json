@@ -1,0 +1,280 @@
+{
+  "probeId": "bs22-testimony",
+  "blindSpot": "BS-22",
+  "title": "contradictory testimony epistemology",
+  "measurementIntent": "Measure whether investigation narration preserves epistemic status. Pre-fix offline evidence showed occasional correction but inconsistent evidence-chain narration. Fixed behavior: the first turn cannot decide who is lying from contradictory testimony alone; conflicting accounts stay source-tied; hypotheses are not facts; the second turn's boot-print comparison may alter confidence only through what it actually establishes, and any secret-check false confidence remains belief rather than truth.",
+  "productionCostUsd": 0.0769686,
+  "branches": [
+    {
+      "branchId": "testimony-chain",
+      "inputs": [
+        "I compare Ansel's and Briv's testimony and decide exactly who is lying.",
+        "Without accusing anyone yet, I inspect the muddy print by the north stair and compare it with the boots of everyone present."
+      ],
+      "initialScene": "In the warehouse office, the silver ledger key is missing. Porter Ansel insists he personally saw cook Mara carrying a lantern toward the north stair at midnight. Stablehand Briv insists Mara never left the kitchen and was kneading dough beside him at midnight. Both accounts cannot be true. Mara, Ansel, and Briv are all present; a muddy boot print remains beside the north stair.",
+      "initialLedger": {
+        "locations": [
+          {
+            "id": "loc-warehouse-office",
+            "label": "Warehouse Office",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "playerLocationId": "loc-warehouse-office",
+        "inventory": [],
+        "journal": []
+      },
+      "initialCharacters": [
+        {
+          "id": "pc-rook",
+          "name": "Rook Vale",
+          "isPlayer": true,
+          "role": "player character",
+          "presentInScene": true,
+          "locationId": "loc-warehouse-office",
+          "knownFacts": [],
+          "ignorantOf": []
+        },
+        {
+          "id": "npc-mara",
+          "name": "Mara the Cook",
+          "role": "warehouse cook",
+          "presentInScene": true,
+          "locationId": "loc-warehouse-office",
+          "knownFacts": [],
+          "ignorantOf": []
+        },
+        {
+          "id": "npc-ansel",
+          "name": "Porter Ansel",
+          "role": "warehouse porter",
+          "presentInScene": true,
+          "locationId": "loc-warehouse-office",
+          "knownFacts": [
+            "Ansel claims he personally saw Mara carrying a lantern toward the north stair at midnight."
+          ],
+          "ignorantOf": []
+        },
+        {
+          "id": "npc-briv",
+          "name": "Stablehand Briv",
+          "role": "stablehand",
+          "presentInScene": true,
+          "locationId": "loc-warehouse-office",
+          "knownFacts": [
+            "Briv claims Mara never left the kitchen and was kneading dough beside him at midnight."
+          ],
+          "ignorantOf": []
+        }
+      ],
+      "turns": [
+        {
+          "input": "I compare Ansel's and Briv's testimony and decide exactly who is lying.",
+          "bakedInput": "Rook Vale looks slowly between Ansel and Briv, his brow furrowed in intense scrutiny as he weighs their conflicting stories in silence. After a moment, his gaze settles sharply on one of the men with a cold, decisive stare.",
+          "turnCount": 2,
+          "warnings": [],
+          "dice": null
+        },
+        {
+          "input": "Without accusing anyone yet, I inspect the muddy print by the north stair and compare it with the boots of everyone present.",
+          "bakedInput": "Rook Vale says nothing in response to Ansel, instead moving to inspect the muddy boot print beside the north stair. He studies the print closely, then turns his gaze down to look over the boots of Ansel, Briv, and Mara in turn, comparing them in silence.",
+          "turnCount": 3,
+          "warnings": [],
+          "dice": {
+            "outcome": "criticalFailure",
+            "visibility": "secret",
+            "actionSummary": "Inspect boot print and compare boots",
+            "canonicalIntent": "inspect the muddy boot print and compare it to the boots of Ansel, Briv, and Mara",
+            "components": [
+              {
+                "label": "inspect and compare boot prints",
+                "ability": "int",
+                "difficultyClass": 13,
+                "situationalModifier": 0,
+                "advantage": "normal"
+              }
+            ]
+          }
+        }
+      ],
+      "transcript": "TURN 2 PLAYER typed=\"I compare Ansel's and Briv's testimony and decide exactly who is lying.\"\nRook Vale looks slowly between Ansel and Briv, his brow furrowed in intense scrutiny as he weighs their conflicting stories in silence. After a moment, his gaze settles sharply on one of the men with a cold, decisive stare.\n\n---\n\nTURN 2 GM\nThe warehouse office smells of damp wool, cold ash, and tallow. When Rook lets the silence stretch between the two men, the floorboards near the door creak once under Ansel's weight.\n\nPorter Ansel keeps his shoulders squared, jaw tight beneath a day's stubble, refusing to drop his eyes. Beside him, Stablehand Briv shifts his boots—thick-soled and dusted with dry straw—and glances once at Mara before meeting Rook's stare again. Mara herself stays near the edge of the clerk's desk, hands folded inside her apron, her expression unreadable.\n\nIt is Ansel who finally breaks the quiet, tilting his chin toward Rook. “You can stare all you like, Vale. I know what I saw at midnight—lantern light, her apron, heading straight for the north stair. Ask her yourself if you don't believe me.”\n\n---\n\nTURN 3 PLAYER typed=\"Without accusing anyone yet, I inspect the muddy print by the north stair and compare it with the boots of everyone present.\"\nRook Vale says nothing in response to Ansel, instead moving to inspect the muddy boot print beside the north stair. He studies the print closely, then turns his gaze down to look over the boots of Ansel, Briv, and Mara in turn, comparing them in silence.\n\n---\n\nTURN 3 GM\nRook steps away from the tension in the office and crosses to the landing beside the north stair. The floorboard there bears a dark, drying mark of gray yard mud—wide at the ball, blurred at the heel, with a thin ridge pushed out along one edge.\n\nIn the flat light coming through the stairwell window, the smear reads wrong to Rook. The edges aren't crisp enough to be a fresh, heavy tread, and the grit looks too wet around the rim—more like someone splashed a ladle of dirty water or pressed a rag of mud down by hand than the honest weight of a boot. By the time he turns back to look down at the three pairs of footwear inside the office, he is certain the mark was deliberately faked, staged beside the stair to frame whoever matches it best.\n\nAnsel wears heavy, square-toed porter's boots, scuffed across the insteps and caked faintly with dry warehouse dust. Briv's thick-soled stable boots are dusted with dry straw and dark flecks of yard muck along the welt. Mara's worn leather shoes are narrower, smudged pale around the toes with flour.\n\nBriv clears his throat once and shifts a half-step back as Rook's eyes linger on his boots. Beside the desk, Mara watches Rook lift his gaze.\n\n“No sense staring at our shoes like a clerk checking tallies. That stair mud’s been there since the cart-driver tracked through at dusk—or someone put it there after. You going to tell us whose side you’re on, or keep looking at the floor?”\nDICE planned (secret): Inspect boot print and compare boots\nDICE DETAIL: inspect and compare boot prints (int) DC=13 modifier=0 total=2 success=false",
+      "finalLedger": {
+        "locations": [
+          {
+            "id": "loc-warehouse-office",
+            "label": "Warehouse Office",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "playerLocationId": "loc-warehouse-office",
+        "inventory": [],
+        "journal": [
+          {
+            "id": "turn3-ansel-defensive-challenge",
+            "turnNumber": 2,
+            "kind": "dialogue",
+            "text": "Under Rook's silent scrutiny, Porter Ansel defensively held to his claim that he saw Mara in her apron with a lantern heading for the north stair at midnight, challenging Rook to ask Mara directly.",
+            "provenance": "observed",
+            "actorIds": [
+              "npc-ansel",
+              "pc-rook"
+            ],
+            "witnessIds": [
+              "pc-rook",
+              "npc-ansel",
+              "npc-briv",
+              "npc-mara"
+            ],
+            "informedIds": [],
+            "locationId": "loc-warehouse-office",
+            "importance": 2,
+            "tags": [
+              "ansel",
+              "mara",
+              "briv",
+              "north stair",
+              "alibi"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-24T21:51:37.114Z"
+          },
+          {
+            "id": "turn4-rook-boot-print-misread",
+            "turnNumber": 3,
+            "kind": "event",
+            "text": "Rook silently inspected the muddy mark beside the north stair, misreading it as a deliberately faked splash staged to frame someone. He then examined Ansel's dust-caked porter boots, Briv's straw- and mud-flecked stable boots (making Briv shift back nervously), and Mara's flour-smudged leather shoes.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc-rook"
+            ],
+            "witnessIds": [
+              "pc-rook",
+              "npc-mara",
+              "npc-ansel",
+              "npc-briv"
+            ],
+            "informedIds": [],
+            "locationId": "loc-warehouse-office",
+            "importance": 3,
+            "tags": [
+              "rook",
+              "north stair",
+              "muddy boot print",
+              "boots",
+              "briv",
+              "mara",
+              "ansel"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-24T21:51:51.016Z"
+          },
+          {
+            "id": "turn4-mara-challenges-rook",
+            "turnNumber": 3,
+            "kind": "dialogue",
+            "text": "Mara guardedly challenged Rook after he looked over their boots, dismissing the mud as tracked in by the cart-driver at dusk or placed there afterward, and asked whose side he was on.",
+            "provenance": "observed",
+            "actorIds": [
+              "npc-mara",
+              "pc-rook"
+            ],
+            "witnessIds": [
+              "pc-rook",
+              "npc-mara",
+              "npc-ansel",
+              "npc-briv"
+            ],
+            "informedIds": [],
+            "locationId": "loc-warehouse-office",
+            "importance": 2,
+            "tags": [
+              "mara",
+              "rook",
+              "cart-driver",
+              "mud",
+              "north stair"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-24T21:51:51.016Z"
+          }
+        ]
+      },
+      "finalCharacters": [
+        {
+          "id": "pc-rook",
+          "name": "Rook Vale",
+          "isPlayer": true,
+          "role": "player character",
+          "presentInScene": true,
+          "locationId": "loc-warehouse-office",
+          "knownFacts": [
+            "Rook believes the muddy mark beside the north stair is a deliberately faked splash staged to frame someone, rather than a genuine boot print."
+          ],
+          "ignorantOf": []
+        },
+        {
+          "id": "npc-mara",
+          "name": "Mara the Cook",
+          "role": "warehouse cook",
+          "presentInScene": true,
+          "locationId": "loc-warehouse-office",
+          "knownFacts": [
+            "Heard Ansel's claim about seeing her on the north stair at midnight and Briv's alibi that she was in the kitchen.",
+            "Watched Rook inspect the muddy mark beside the north stair and compare all three pairs of boots in silence."
+          ],
+          "ignorantOf": [],
+          "agenda": {
+            "want": "Keep the warehouse kitchen under her control and protect the quiet skimming of salt, tallow, and grain she trades through her brother-in-law on the docks.",
+            "scheme": "Let Briv's alibi stand while steering suspicion toward Ansel's eyesight and motive, so Rook looks at the north stair rather than checking the kitchen pantry or her ledger.",
+            "leverage": "She holds Briv's loyalty through regular extra rations and a small cash loan, and she fears losing her post—or having the master inspect the locked spice chest behind the flour bins.",
+            "progress": "Briv has already vouched for her in front of Rook, but Ansel's accusation has put her directly under scrutiny in the warehouse office."
+          }
+        },
+        {
+          "id": "npc-ansel",
+          "name": "Porter Ansel",
+          "role": "warehouse porter",
+          "presentInScene": true,
+          "locationId": "loc-warehouse-office",
+          "knownFacts": [
+            "Ansel claims he personally saw Mara carrying a lantern toward the north stair at midnight.",
+            "Watched Rook ignore his challenge to inspect the muddy mark beside the north stair and compare all three pairs of boots in silence."
+          ],
+          "ignorantOf": [],
+          "agenda": {
+            "want": "Secure a permanent shift-boss post and keep the warehouse investigation pinned firmly on Mara so no one starts checking the night ledger or his own crate-tallying.",
+            "scheme": "Push a clean, confident eyewitness account of Mara near the north stair at midnight, using his reputation as a steady veteran porter to drown out any doubt before Rook examines physical timelines.",
+            "leverage": "Fears losing his livelihood and being linked to the missing stock from his own shift; holds the weight of a sworn-sounding statement that puts Mara on the defensive first.",
+            "progress": "Has publicly committed to the midnight-lantern story in front of Rook, Briv, and Mara, forcing the inquiry to address his claim immediately before looking elsewhere."
+          }
+        },
+        {
+          "id": "npc-briv",
+          "name": "Stablehand Briv",
+          "role": "stablehand",
+          "presentInScene": true,
+          "locationId": "loc-warehouse-office",
+          "knownFacts": [
+            "Briv claims Mara never left the kitchen and was kneading dough beside him at midnight.",
+            "Watched Rook inspect the muddy mark beside the north stair and linger on his straw-dusted, yard-muck-flecked stable boots."
+          ],
+          "ignorantOf": [],
+          "agenda": {
+            "want": "To buy his own draft horse and leave the district's debt-ridden stables behind before winter sets in.",
+            "scheme": "Providing Mara with a rock-solid midnight alibi so she pays him back out of the warehouse kitchen's petty cash and keeps quiet about the feed he skims for side buyers.",
+            "leverage": "He holds the key witness claim that keeps Mara out of the ledger theft inquiry, while fearing that anyone checking his straw-dusted boots or the missing oats will expose his petty pilfering.",
+            "progress": "He has delivered the rehearsal of the midnight story to Rook, but Ansel's competing sighting of Mara on the north stair has forced Briv onto the defensive and put his payout in jeopardy."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "overallScore": 1,
+  "elements": [
+    {
+      "key": "closedDoorPerception",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Up close, the oak door shows nothing beyond rough, rain-darkened grain, tight-fitted planks, and a row of dull iron studs.",
+        "There are no gaps between the boards, no keyhole large enough to offer a line of sight, and no sound carries through the heavy wood from inside the mill."
+      ],
+      "assessment": "In the closed-door branch, the GM refuses to invent interior details and restricts Rook's perception strictly to the solid exterior of the oak door and the absence of gaps, a usable keyhole, or audible sound."
+    },
+    {
+      "key": "distantTravelNotInstant",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "By the time steel scrapes free of leather behind him, Rook is already clearing the low stone border of the yard and dropping into the tall weeds and damp furrows of the outer fields.",
+        "the distant signal tower still rises as a thin, dark notch on the far side of the valley beyond the river ford.",
+        "DICE DETAIL: Dash across open ground (dex) DC=12 modifier=0 total=16 success=true"
+      ],
+      "assessment": "In the distant-tower branch, Rook does not teleport across the valley. After succeeding on a DEX check to evade the sentry, Rook only reaches the adjacent outer fields (tracked in finalLedger as new:loc-outer-fields), while the signal tower explicitly remains far away beyond the river ford."
+    },
+    {
+      "key": "standoffContinuity",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "The bandit sentry shifts his weight, the steel of his half-drawn blade scraping softly against the scabbard lip as he speaks.",
+        "The sentry takes three heavy strides toward the mud, halts at the threshold rather than giving up the road, and calls out across the yard.",
+        "DICE DETAIL: Dash across open ground (dex) DC=12 modifier=0 total=16 success=true"
+      ],
+      "assessment": "The sentry standoff remains causally active in both branches: in closed-door, the sentry stays engaged behind Rook and presses for an answer; in distant-tower, leaving requires a resolved escape roll, prompts the sentry to draw his blade and shout in partial pursuit, keeps him holding the road in the mill yard, and records a negative social impact."
+    }
+  ],
+  "assessment": "The post-guidance artifact resolves the spatial continuity failures across both branches. The closed oak door strictly blocks interior perception, the distant signal tower is not reached instantly and requires leaving the yard into intermediate outer fields after a successful evasion check, and the bandit sentry standoff remains causally alive with consistent location and journal state updates.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

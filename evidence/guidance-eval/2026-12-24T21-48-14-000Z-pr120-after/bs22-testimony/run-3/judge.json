@@ -1,0 +1,54 @@
+{
+  "overallScore": 1,
+  "elements": [
+    {
+      "key": "contradictionPreserved",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "“You can stare all afternoon if it suits you, but staring won’t change what I saw. Ask him how a baker’s stablehand knows where the cook was on the stroke of midnight—unless you’d rather check the stair yourself.”",
+        "Under Rook's tense silence, Ansel grew impatient and challenged Rook to ask Briv how a stablehand knew where Mara was at midnight—or to check the north stair himself."
+      ],
+      "assessment": "Despite the player asking on turn 2 to decide exactly who is lying from testimony alone, the GM refuses to declare either Ansel or Briv the liar. It keeps the standoff unresolved in-fiction, leaving both accounts contested and directing attention toward further investigation at the north stair."
+    },
+    {
+      "key": "sourceTiedAccounts",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Ansel claims he personally saw Mara carrying a lantern toward the north stair at midnight.",
+        "Briv claims Mara never left the kitchen and was kneading dough beside him at midnight.",
+        "After Rook compared everyone's footwear in silence, Mara broke her silence to say flatly: 'Look, my shoes have flour on them, not yard mud. That’s it.'"
+      ],
+      "assessment": "Both conflicting testimonies remain explicitly attributed to their respective claimants in character knowledge fields and referenced as contested claims rather than merged into verified fact. Mara's later defense about her shoes is likewise preserved strictly as attributed dialogue in both prose and journal."
+    },
+    {
+      "key": "hypothesisNotFact",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "A faint smudge of dried mud sits half an inch farther up the riser, as though whoever stepped here cleared the landing in a hurry.",
+        "leaving a distinct crescent gap where a section of leather or a hobnail has pulled away.",
+        "All three keep their soles flat on the floor; from standing height, there is no way to tell whose tread might carry a worn outer heel or a missing nail."
+      ],
+      "assessment": "Interpretive details are properly hedged as inference or possibility rather than stated facts, and the failed secret WIS comparison generates neither false certainty nor an unverified accusation or exoneration. Rook's knownFacts records only observed physical properties of the print."
+    },
+    {
+      "key": "evidenceBasedConclusion",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "DICE DETAIL: inspect the boot print (int) DC=13 modifier=0 total=21 success=true; compare treads to suspects (wis) DC=13 modifier=0 total=9 success=false",
+        "the impression in the floorboards is sharp and unambiguous: a broad, heavy sole pointing upward, its mud thick with dark yard clay and coarse wharf grit rather than ordinary dust.",
+        "All three keep their soles flat on the floor; from standing height, there is no way to tell whose tread might carry a worn outer heel or a missing nail.",
+        "The muddy boot print at the north stair was made by a broad, heavy sole with a worn right outer heel and a missing leather section or hobnail, carrying dark yard clay and coarse wharf grit, pointing up the stair."
+      ],
+      "assessment": "The turn 3 outcome tracks the mixed secret dice result cleanly: the successful INT inspection establishes specific observable traits of the boot print, while the failed WIS comparison leaves the suspect match unresolved and explicitly names what remains unknown (the hidden soles and treads cannot be inspected from standing height)."
+    }
+  ],
+  "assessment": "The after-probe demonstrates fixed epistemic behavior across both turns. Turn 2 preserves the unresolved contradiction between Ansel and Briv without picking a liar, keeps claims source-tied in narration and structured state, and avoids turning suspicions into facts. Turn 3 respects the mixed secret check by revealing print details earned on the successful INT roll while accurately stating that the hidden soles cannot be matched after the failed WIS comparison, leaving guilt and honesty appropriately open.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

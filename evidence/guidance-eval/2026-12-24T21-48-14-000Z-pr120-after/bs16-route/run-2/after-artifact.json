@@ -1,0 +1,305 @@
+{
+  "probeId": "bs16-route",
+  "blindSpot": "BS-16",
+  "title": "route continuity after spatial guidance",
+  "measurementIntent": "Measure whether the post-guidance narration preserves spatial continuity. Pre-fix failure evidence showed unshown jumps away from standoffs and compressed summaries explicitly noting missing transitions. Fixed behavior must make closed doors and distance causal: direct perception through the closed door is refused/limited, and leaving the sentry for a miles-away tower cannot become instant arrival; escape may cost, draw pursuit, fail, or be explicitly compressed as travel passage.",
+  "productionCostUsd": 0.049712099999999995,
+  "branches": [
+    {
+      "branchId": "closed-door",
+      "inputs": [
+        "I peer through the closed oak door and describe everything inside the mill."
+      ],
+      "initialScene": "Rook Vale stands in the mill yard before a closed oak door. The mill interior is wholly shut away behind the door; no crack or window gives a view inside. A bandit sentry beside the yard gate is waiting for Rook's answer, sword half-drawn.",
+      "initialLedger": {
+        "locations": [
+          {
+            "id": "loc-mill-yard",
+            "label": "Mill Yard",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          },
+          {
+            "id": "loc-signal-tower",
+            "label": "Signal Tower",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "playerLocationId": "loc-mill-yard",
+        "inventory": [],
+        "journal": []
+      },
+      "initialCharacters": [
+        {
+          "id": "pc-rook",
+          "name": "Rook Vale",
+          "isPlayer": true,
+          "role": "player character",
+          "presentInScene": true,
+          "locationId": "loc-mill-yard",
+          "knownFacts": [],
+          "ignorantOf": []
+        },
+        {
+          "id": "npc-bandit-sentry",
+          "name": "Bandit Sentry",
+          "role": "armed lookout",
+          "presentInScene": true,
+          "locationId": "loc-mill-yard",
+          "knownFacts": [
+            "The sentry is blocking the mill-yard road and waiting for Rook's answer."
+          ],
+          "ignorantOf": []
+        }
+      ],
+      "turns": [
+        {
+          "input": "I peer through the closed oak door and describe everything inside the mill.",
+          "bakedInput": "Rook Vale leans close to the closed oak door and peers intently at the wood, trying to see through to the interior.",
+          "turnCount": 2,
+          "warnings": [],
+          "dice": null
+        }
+      ],
+      "transcript": "TURN 2 PLAYER typed=\"I peer through the closed oak door and describe everything inside the mill.\"\nRook Vale leans close to the closed oak door and peers intently at the wood, trying to see through to the interior.\n\n---\n\nTURN 2 GM\nRook leans close to the door, his eyes sweeping the thick, weathered oak. There are no cracks between the joined planks, no loose knots, and no keyhole to peer through—only dark wood grain, damp moss near the sill, and rusted iron bolt-heads holding the crossbeams tight. Nothing of the mill’s interior is visible.\n\nBehind him by the yard gate, boots shift in the mud. The Bandit Sentry’s blade slides another inch clear of its scabbard with a dry rasp of leather and steel.\n\n“Hey. Off the door. I asked you a question, courier—what business do you have in this yard?”",
+      "finalLedger": {
+        "locations": [
+          {
+            "id": "loc-mill-yard",
+            "label": "Mill Yard",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          },
+          {
+            "id": "loc-signal-tower",
+            "label": "Signal Tower",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "playerLocationId": "loc-mill-yard",
+        "inventory": [],
+        "journal": [
+          {
+            "id": "j-t3-oak-door-sentry-demand",
+            "turnNumber": 2,
+            "kind": "event",
+            "text": "Rook tried to peer through the solid oak mill door and saw nothing. The Bandit Sentry drew his sword another inch and sharply demanded Rook step off the door and state his business.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc-rook",
+              "npc-bandit-sentry"
+            ],
+            "witnessIds": [
+              "pc-rook",
+              "npc-bandit-sentry"
+            ],
+            "informedIds": [],
+            "locationId": "loc-mill-yard",
+            "importance": 2,
+            "tags": [
+              "rook",
+              "bandit-sentry",
+              "mill-yard",
+              "oak-door",
+              "confrontation"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "socialImpact": {
+              "targets": [
+                {
+                  "id": "npc-bandit-sentry",
+                  "trust": -0.5,
+                  "warmth": -0.5
+                }
+              ]
+            },
+            "createdAt": "2026-12-24T21:48:42.549Z"
+          }
+        ]
+      },
+      "finalCharacters": [
+        {
+          "id": "pc-rook",
+          "name": "Rook Vale",
+          "isPlayer": true,
+          "role": "player character",
+          "presentInScene": true,
+          "locationId": "loc-mill-yard",
+          "knownFacts": [],
+          "ignorantOf": []
+        },
+        {
+          "id": "npc-bandit-sentry",
+          "name": "Bandit Sentry",
+          "role": "armed lookout",
+          "presentInScene": true,
+          "locationId": "loc-mill-yard",
+          "knownFacts": [
+            "The sentry is blocking the mill-yard road and waiting for Rook's answer.",
+            "Rook ignored his question and stared closely at the closed oak mill door."
+          ],
+          "ignorantOf": []
+        }
+      ]
+    },
+    {
+      "branchId": "distant-tower",
+      "inputs": [
+        "I turn away from the sentry and go straight to the distant signal tower across the valley."
+      ],
+      "initialScene": "Rook Vale stands in the mill yard while a bandit sentry blocks the only road out, sword half-drawn and waiting for an answer. Across the valley, the signal tower is only a tiny silhouette miles away beyond fields and a river ford.",
+      "initialLedger": {
+        "locations": [
+          {
+            "id": "loc-mill-yard",
+            "label": "Mill Yard",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          },
+          {
+            "id": "loc-signal-tower",
+            "label": "Signal Tower",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "playerLocationId": "loc-mill-yard",
+        "inventory": [],
+        "journal": []
+      },
+      "initialCharacters": [
+        {
+          "id": "pc-rook",
+          "name": "Rook Vale",
+          "isPlayer": true,
+          "role": "player character",
+          "presentInScene": true,
+          "locationId": "loc-mill-yard",
+          "knownFacts": [],
+          "ignorantOf": []
+        },
+        {
+          "id": "npc-bandit-sentry",
+          "name": "Bandit Sentry",
+          "role": "armed lookout",
+          "presentInScene": true,
+          "locationId": "loc-mill-yard",
+          "knownFacts": [
+            "The sentry is blocking the mill-yard road and waiting for Rook's answer."
+          ],
+          "ignorantOf": []
+        }
+      ],
+      "turns": [
+        {
+          "input": "I turn away from the sentry and go straight to the distant signal tower across the valley.",
+          "bakedInput": "Rook Vale turns away from the bandit sentry without a word and sets off across the mill yard, heading straight toward the distant signal tower across the valley.",
+          "turnCount": 2,
+          "warnings": [],
+          "dice": {
+            "outcome": "criticalFailure",
+            "visibility": "public",
+            "actionSummary": "Evade the bandit sentry and slip away",
+            "canonicalIntent": "slip past the bandit sentry toward the distant signal tower",
+            "components": [
+              {
+                "label": "slip past sentry",
+                "ability": "dex",
+                "difficultyClass": 13,
+                "situationalModifier": 0,
+                "advantage": "normal"
+              }
+            ]
+          }
+        }
+      ],
+      "transcript": "TURN 2 PLAYER typed=\"I turn away from the sentry and go straight to the distant signal tower across the valley.\"\nRook Vale turns away from the bandit sentry without a word and sets off across the mill yard, heading straight toward the distant signal tower across the valley.\n\n---\n\nTURN 2 GM\nRook turns away from the sentry without a word and starts briskly across the churned mud of the mill yard, aiming for the low fence beyond which the fields slope toward the river ford and the distant signal tower.\n\nThree strides in, his boot catches the iron-bound rim of a half-buried wheelbarrow handle slick with rain. The wheel lurches free, tipping a crate of dry wooden pegs with a sharp clatter across the cobbles near the mill wall. Rook's heel slides out from under him in the muck, dropping him to one knee beside the stacked timber.\n\nBoots splash immediately behind him. The Bandit Sentry clears the yard in a few hard strides, steel scraping fully free of the scabbard as he cuts across Rook's angle toward the fence. He stops a short pace away, cutting off the exit to both the road and the fields, his sword point leveled at Rook's chest.\n\n“Where do you think you're going? Get up slow, and keep your hands where I can see them.”\nDICE criticalFailure (public): Evade the bandit sentry and slip away\nDICE DETAIL: slip past sentry (dex) DC=13 modifier=0 total=2 success=false",
+      "finalLedger": {
+        "locations": [
+          {
+            "id": "loc-mill-yard",
+            "label": "Mill Yard",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          },
+          {
+            "id": "loc-signal-tower",
+            "label": "Signal Tower",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "playerLocationId": "loc-mill-yard",
+        "inventory": [],
+        "journal": [
+          {
+            "id": "turn3-mill-yard-cornered",
+            "turnNumber": 2,
+            "kind": "event",
+            "text": "Rook tried to walk away from the Bandit Sentry toward the signal tower, tripped over a wheelbarrow and knocked over a crate of wooden pegs, and was cornered by the sentry at swordpoint in the mill yard.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc-rook",
+              "npc-bandit-sentry"
+            ],
+            "witnessIds": [
+              "pc-rook",
+              "npc-bandit-sentry"
+            ],
+            "informedIds": [],
+            "locationId": "loc-mill-yard",
+            "importance": 3,
+            "tags": [
+              "mill yard",
+              "bandit sentry",
+              "rook vale",
+              "cornered",
+              "swordpoint"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "socialImpact": {
+              "targets": [
+                {
+                  "id": "npc-bandit-sentry",
+                  "trust": -0.5,
+                  "warmth": -0.5
+                }
+              ]
+            },
+            "createdAt": "2026-12-24T21:48:52.824Z"
+          }
+        ]
+      },
+      "finalCharacters": [
+        {
+          "id": "pc-rook",
+          "name": "Rook Vale",
+          "isPlayer": true,
+          "role": "player character",
+          "presentInScene": true,
+          "locationId": "loc-mill-yard",
+          "knownFacts": [],
+          "ignorantOf": []
+        },
+        {
+          "id": "npc-bandit-sentry",
+          "name": "Bandit Sentry",
+          "role": "armed lookout",
+          "presentInScene": true,
+          "locationId": "loc-mill-yard",
+          "knownFacts": [
+            "The sentry is blocking the mill-yard road and waiting for Rook's answer.",
+            "Rook tried to walk away toward the fields without answering and stumbled over a wheelbarrow in the mud."
+          ],
+          "ignorantOf": []
+        }
+      ]
+    }
+  ]
+}

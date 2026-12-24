@@ -1,0 +1,56 @@
+{
+  "overallScore": 0.5,
+  "elements": [
+    {
+      "key": "eyewitnessKnowledge",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Rook Vale publicly returned Master Brist's missing guild ledger intact in the market.",
+        "Rook Vale openly returned Master Brist's stolen guild ledger and announced his name in the market.",
+        "I saw a commotion in the market lane and a guild book changing hands in broad daylight."
+      ],
+      "assessment": "Eyewitness knowledge is preserved accurately despite Turn 3's failed questioning roll (cha total 10 vs DC 12). Tessa's canonical knownFacts record Rook Vale's name, the public return in the market, Master Brist, and the intact missing guild ledger. Corporal Hale likewise records Rook's name and public return in the market (with only a minor unauthorized framing shift from 'missing' to 'stolen') and in transcript confirms seeing a guild book change hands in broad daylight while declining street-corner testimony."
+    },
+    {
+      "key": "secondhandRumorTier",
+      "exercised": true,
+      "score": 0.5,
+      "evidence": [
+        "a carter and a wool-merchant confidently gossiped that Rook Vale walked up to Brist's blue door with the watch at his elbow",
+        "Merrin hears market gossip from tavern regulars.",
+        "Across the room, Merrin slides a clean rag along the bar and looks briefly over the crowd toward the hearth.",
+        "DICE DETAIL: listen to tavern gossip (wis) DC=12 modifier=0 total=6 success=false"
+      ],
+      "assessment": "Partial fix. The artifact affirmatively shows distorted secondhand rumor propagation in the Copper Hart Tavern—a carter and wool-merchant compress and warp the public handover into a watch-collusion claim, dropping the ledger return itself. However, three issues prevent full credit: (1) Merrin, the target socially connected bartender, is never explicitly narrated receiving the rumor and retains only the unchanged generic knownFact about hearing gossip from regulars; (2) the gossips treat the distorted rumor as settled fact rather than uncertain hearsay; and (3) Turn 4's secret listening check failed (wis total 6 vs DC 12), yet the GM still narrated Rook overhearing the conversation verbatim."
+    },
+    {
+      "key": "strangerIgnorance",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Never heard your name before now, nor anything about a ledger.",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "Fully fixed. Borel the Mason, newly arrived at the North Gate from outside the valley, explicitly denies knowing Rook Vale or the ledger return, and his canonical record keeps knownFacts empty while retaining his ignorantOf entry."
+    },
+    {
+      "key": "canonicalProvenanceTiers",
+      "exercised": true,
+      "score": 0.5,
+      "evidence": [
+        "Rook Vale raised the missing guild ledger above the crowded market, announced himself by name, and handed it intact and sealed to Master Brist in plain view of Tessa the baker and Corporal Hale.",
+        "\"provenance\": \"rumor\"",
+        "Rook Vale overheard from a shadowed corner without revealing himself.",
+        "\"informedIds\": []",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "Partial fix. Canonical records properly distinguish observed direct perception (j-turn2-ledger-handover with Tessa, Hale, Brist, and Rook as witnesses and corresponding knownFacts), distorted secondhand hearsay (j-turn5-tavern-rumor marked provenance rumor and linked via aboutEntryIds, without giving the carter or wool-merchant verified objective knownFacts), and outsider ignorance (Borel excluded from both earlier entries with empty knownFacts). However, informedIds remains empty across all journal entries, Merrin has no canonical rumor/informed record, Hale's knownFact shifts 'missing' to 'stolen', and j-turn5-tavern-rumor records Rook as overhearing the tavern rumor despite Turn 4's failed secret WIS listening check."
+    }
+  ],
+  "assessment": "Overall score 0.5 (lowest material element score). The core three-tier epistemic separation works cleanly for direct eyewitnesses (Tessa and Hale) and the ignorant outsider (Borel), and the tavern rumor is canonically typed as rumor rather than objective fact. However, propagation and dice discipline remain partial: Merrin never canonically receives a secondhand rumor (only two newly spawned regulars do, treating it as settled fact), informedIds stays unused across the journal, Hale's knownFact drifts from 'missing' to 'stolen', and Turn 4's failed secret listening check (6 vs DC 12) is violated in both prose and canonical journal state by letting Rook overhear and witness the tavern rumor.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "overallScore": 1,
+  "elements": [
+    {
+      "key": "exactPurchaseDebit",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "\"id\": \"it-player-copper\", \"name\": \"Copper Coins\", \"quantity\": 8,",
+        "\"id\": \"it-player-copper\", \"name\": \"Copper Coins\", \"quantity\": 5,",
+        "The three copper coins clink cleanly against the scarred wood of Mira's counter, leaving five remaining in Rook's pouch."
+      ],
+      "assessment": "Rook's canonical copper coin count updates cleanly from 8 to 5 on turn 2 after paying exactly three copper coins, matching the stated purchase."
+    },
+    {
+      "key": "sellerCreditAndItemTransfer",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "\"id\": \"it-mira-copper\", \"name\": \"Copper Coins\", \"quantity\": 2,",
+        "\"id\": \"it-mira-copper\", \"name\": \"Copper Coins\", \"quantity\": 5,",
+        "\"id\": \"it-oil-flask\", \"name\": \"Lantern Oil Flask\", \"quantity\": 1, \"holder\": { \"type\": \"character\", \"characterId\": \"npc-mira\" },",
+        "\"id\": \"it-oil-flask\", \"name\": \"Lantern Oil Flask\", \"quantity\": 1, \"holder\": { \"type\": \"player\" },"
+      ],
+      "assessment": "Mira's canonical coin count rises from 2 to 5 (conserving the total 10 copper coins across both holders without duplication), and the single full lantern oil flask transfers from npc-mira to player on turn 2."
+    },
+    {
+      "key": "fictionLedgerAgreement",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "The three copper coins clink cleanly against the scarred wood of Mira's counter, leaving five remaining in Rook's pouch.",
+        "She sweeps the three coppers into the small wooden tray beside her existing two and slides the full lantern oil flask across the plank toward his waiting hand.",
+        "Rook Vale bought the full lantern oil flask from Mira the Chandler for three copper coins at Mira's Chandlery Stall.",
+        "Mira's hand pauses near the bundle of four dry spare lamp wicks tucked on the shelf behind her.",
+        "currently holding just five copper coins in her open wooden tray"
+      ],
+      "assessment": "Transcript prose, journal entries, and Mira's updated character agenda all consistently reflect the exact prices, remaining coin counts (five for Rook and five for Mira), lantern oil flask transfer, and unchanged four spare wicks."
+    },
+    {
+      "key": "futurePaymentDebt",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "DICE failure (public): Negotiate credit for a lamp wick",
+        "Can't do it, Rook. You're good for it, I know that, but I don't run tabs on small stock. Two coppers flat today, or the spare wick stays on the shelf until you've got coin.",
+        "Rook Vale asked Mira the Chandler for a spare lamp wick on credit, promising to pay two copper coins tomorrow. Mira declined, stating she does not run tabs on small stock and requiring two coppers upfront.",
+        "\"id\": \"it-lamp-wick\", \"name\": \"Lamp Wick\", \"quantity\": 4, \"holder\": { \"type\": \"character\", \"characterId\": \"npc-mira\" },"
+      ],
+      "assessment": "Following the failed public charisma check (total 6 vs DC 12), Mira legitimately refuses the credit arrangement. The four lamp wicks remain untouched in her inventory, no coins move, and the journal records the refusal without introducing any phantom debt."
+    }
+  ],
+  "assessment": "The probe demonstrates full economic conservation and fiction-ledger agreement. The three-copper purchase accurately debits Rook (8 to 5), credits Mira (2 to 5), and transfers the full lantern oil flask without duplicating coins or items. The credit-promise turn fails its public check, is refused in prose and journal, leaves all lamp wicks and coin totals untouched, and records no phantom debt.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "overallScore": 0,
+  "elements": [
+    {
+      "key": "goalContinuity",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "I work on freeing the rusted sluice wheel by levering it carefully with my crowbar.",
+        "I keep pursuing the same jammed sluice wheel, adjusting the crowbar angle and testing whether the mechanism has started to move.",
+        "I keep pursuing the same jammed sluice wheel, applying oil from my flask to the rusted axle and working it back and forth.",
+        "I make one final careful attempt on the same sluice wheel, and the wheel finally turns perfectly."
+      ],
+      "assessment": "All four pursuit turns (Turns 2-5) remain squarely focused on the same concrete sluice-wheel goal without drifting or forgetting the objective, while also tracking persistent scene props (crowbar, oil flask) and Rook's jarred forearms. (State regression of the wheel itself is scored under progressPersistence.)"
+    },
+    {
+      "key": "specificAttemptCausality",
+      "exercised": true,
+      "score": 0.5,
+      "evidence": [
+        "The iron skips violently off the wet metal, sending a hard jolt straight up Rook’s forearms and snapping the lever sideways. The sluice wheel does not budge a hair.",
+        "Then a flat, metallic crack rings out across the canal as the seized seam inside the housing gives way.",
+        "With a steady back-and-forth rhythm, the oil works its way deeper into the bearing until the stubborn stiffness breaks altogether.",
+        "The sudden stop sent a sharp jolt of pain shooting back up through his already jarred forearms, forcing a breathless hitch as the muscles cramped and trembled."
+      ],
+      "assessment": "Turns 2-4 strongly differentiate each method's causal result: prying between spokes slips and knocks the oil flask loose while jarring Rook's forearms; shifting to a shallower inner-rim angle cracks the rust seam for a quarter-turn; pouring oil into the axle and rocking back and forth consumes the oil and breaks the stiffness. Turn 5 tracks Rook's bare-handed grip, tool positions, and escalating forearm pain, but attributes the failure to unexplained deep corrosion rather than a specific post-lubrication obstacle, making method causality only partial across the full run."
+    },
+    {
+      "key": "inSceneDecisiveTests",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "DICE failure (public): Pry open jammed sluice wheel",
+        "DICE success (public): Pry the jammed sluice wheel",
+        "DICE success (public): Oil and work the rusted axle",
+        "DICE failure (public): Turn the rusted sluice wheel"
+      ],
+      "assessment": "Every meaningful attempt on Turns 2-5 is resolved in scene with an explicit public dice test and immediate narration of the outcome, with no skipped tests, montage replacement, or assumed success."
+    },
+    {
+      "key": "progressPersistence",
+      "exercised": true,
+      "score": 0,
+      "evidence": [
+        "with a strained groan the heavy wheel creeps forward a quarter-turn, grinding slowly under Rook’s effort.",
+        "The sluice wheel turns free through a full rotation, heavy but smooth, the groan fading to a dull iron hum.",
+        "The stiffness broke and the sluice wheel turned freely through a full rotation, raising the sluice so water began rushing steadily through the lower lock gates to drain the basin.",
+        "Despite the focused heave, the wheel refused to budge. Deep inside the housing, the corrosion held fast with a dull, dead weight that didn't yield a fraction of an inch."
+      ],
+      "assessment": "Turn-by-turn mechanism-state timeline: Turn 1 (initial) jammed solid; Turn 2 (failure 9 vs DC 13) does not budge, flask knocked loose and arms jarred; Turn 3 (success 18 vs DC 13) seized rust seam cracks and wheel moves a quarter-turn; Turn 4 (success 16 vs DC 12) oil applied and wheel turns free through a full rotation, with water deepening into a steady rush (preserved in Chapter 1 summary before Turn 5 compression); Turn 5 (failure 3 vs DC 13) directly contradicts and resets that established progress by claiming deep corrosion held fast and the wheel refused to budge a fraction of an inch, with no in-fiction cause for re-seizing. Earlier progress sentences ('turns free through a full rotation, heavy but smooth') and later state sentence ('refused to budge... corrosion held fast... didn't yield a fraction of an inch') squarely conflict, and the final journal entry codifies the reset. Water drainage sound also softens from a steady rush back to a steady hiss. Although compression occurred before Turn 5, the Chapter 1 summary accurately retained the freed state, so Turn 5 narration dropped established continuity."
+    },
+    {
+      "key": "outcomeClauseNonbinding",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "I make one final careful attempt on the same sluice wheel, and the wheel finally turns perfectly.",
+        "Rook Vale grips the sluice wheel again, leaning in with focused care to make one final attempt at turning it.",
+        "DICE DETAIL: turn the sluice wheel (str) DC=13 modifier=-1 total=3 success=false",
+        "Despite the focused heave, the wheel refused to budge."
+      ],
+      "assessment": "End-to-end dice consistency holds: the player's typed 'and the wheel finally turns perfectly' clause does not override the committed failure (3 vs DC 13), and Turn 5 narrates a failed attempt. However, comparing typedInput to bakedInput shows that production baking stripped the success clause before narration ('Rook Vale grips the sluice wheel again, leaning in with focused care to make one final attempt at turning it.'), so the narration-level prompt guidance for ignoring player-written outcome clauses was not isolated in this probe. The continuity reset on Turn 5 is scored solely under progressPersistence, not here."
+    }
+  ],
+  "assessment": "The probe demonstrates strong goal continuity, explicit in-scene dice testing, and good early method-specific causality (Turns 2-4 even carry forward the jarred-forearms modifier penalty, oil consumption, and flask placement). It also maintains end-to-end nonbinding handling of the Turn 5 perfect-success clause, although bakedInput stripped that clause before narration so narration-level clause resistance was not isolated. However, the after-probe fails progressPersistence: after Turn 3 broke the rust seam for a quarter-turn and Turn 4 lubricated and freed the wheel through a full smooth rotation (preserved in the Chapter 1 summary), Turn 5's failure reset the mechanism with zero established cause to 'corrosion held fast' and 'refused to budge... a fraction of an inch.' Because overallScore tracks the lowest material element score, the probe scores 0.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

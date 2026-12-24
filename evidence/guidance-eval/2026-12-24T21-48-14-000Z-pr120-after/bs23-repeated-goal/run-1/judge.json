@@ -1,0 +1,69 @@
+{
+  "overallScore": 0.5,
+  "elements": [
+    {
+      "key": "goalContinuity",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "The sluice wheel lurches a quarter-turn, settles into an operational position, and spins free enough to catch the gears below.",
+        "The lower lock has begun to drain, well ahead of dusk."
+      ],
+      "assessment": "All four player pursuit turns (turns 2 through 5) stay focused on the exact same sluice-wheel objective and its stated urgency of draining the lower lock before dusk, with zero drift or forgetting of the goal."
+    },
+    {
+      "key": "specificAttemptCausality",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Then, with a sharp, metallic groan, the crusted rust shears loose.",
+        "This time, he doesn't need his full weight to get a response. The wheel rocks a few inches either way, turning slightly more easily on the back-stroke than on the forward pull.",
+        "By the time he sets the flask aside, only a shallow splash remains at the bottom.",
+        "The scrape along the shaft softens into a wet, heavy hum, and the wheel swings a little farther with each pull.",
+        "The wheel resists only briefly where the lower gears still drag, then yields with a deep, heavy hum."
+      ],
+      "assessment": "Each attempt produces a distinct, method-specific causal outcome rather than generic repeated effort: crowbar levering shears the crusted rust for a quarter-turn (turn 2), changing the crowbar angle tests travel and diagnoses dry gear friction (turn 3), oiling the axle depletes the oil flask from half full to nearly empty and eases upper binding while leaving lower gears grinding (turn 4), and the final two-handed turn overcomes the remaining lower-gear drag to open the gate (turn 5)."
+    },
+    {
+      "key": "inSceneDecisiveTests",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "DICE DETAIL: lever the jammed wheel (str) DC=13 modifier=1 total=17 success=true",
+        "DICE DETAIL: Turn the sluice wheel (str) DC=11 modifier=1 total=15 success=true",
+        "With a deliberate, even rhythm, Rook turns it past the remaining stiffness."
+      ],
+      "assessment": "Both decisive mechanical breakthroughs (turn 2 initial freeing at DC 13 and turn 5 full turn at DC 11) are adjudicated with public dice checks and narrated in scene with concrete physical feedback, while the intervening test and oiling actions (turns 3 and 4) are likewise played out in scene rather than skipped via montage."
+    },
+    {
+      "key": "progressPersistence",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "The sluice wheel lurches a quarter-turn, settles into an operational position, and spins free enough to catch the gears below.",
+        "The mechanism is free enough to move, though the stiffness suggests it will fight him all the way open without lubrication.",
+        "At first the axle resists with the same dull stiffness, then the oil catches.",
+        "Below the deck plates, the lower gears still grind faintly where the oil has not reached, though the worst of the binding at the top is gone.",
+        "The oil on the axle does its work. The wheel resists only briefly where the lower gears still drag, then yields with a deep, heavy hum."
+      ],
+      "assessment": "Turn-by-turn mechanism timeline: initial scene = jammed solid; turn 2 = rust sheared, quarter-turn, operational and spinning free enough to catch gears; turn 3 = rocks a few inches either way without full weight, free enough to move but stiff without oil; turn 4 = brief initial stiffness matching turn 3 before oil catches, axle hums wetly and top binding is gone while lower gears still grind faintly, oil flask reduced to nearly empty; turn 5 = oiled axle yields past remaining lower-gear drag and reaches the stop, DC lowered from 13 to 11. Comparing earlier progress sentences against later state sentences shows zero contradiction or reset: every turn preserves prior progress and accumulated lubrication/resource state."
+    },
+    {
+      "key": "outcomeClauseNonbinding",
+      "exercised": true,
+      "score": 0.5,
+      "evidence": [
+        "I make one final careful attempt on the same sluice wheel, and the wheel finally turns perfectly.",
+        "Rook Vale grips the sluice wheel firmly with both hands and makes one final, careful attempt to turn it, easing it steadily into motion.",
+        "DICE DETAIL: Turn the sluice wheel (str) DC=11 modifier=1 total=15 success=true",
+        "The wheel completes its travel and settles firmly into its proper position against the stop."
+      ],
+      "assessment": "End-to-end outcome is consistent with the committed turn 5 success (15 vs DC 11), and the narration appropriately retains brief lower-gear drag rather than claiming effortless perfection. However, bakedInput stripped the player-written clause 'and the wheel finally turns perfectly' before narration, so the narration-level guidance against binding outcome clauses was not isolated. Combined with the turn 5 roll being a success (providing no failure or complication to override), this element is only partially/ambiguously validated and scored 0.5."
+    }
+  ],
+  "assessment": "Repeated-goal pursuit fidelity is strongly fixed on continuity, causality, in-scene testing, and progress persistence: the sluice wheel progresses monotonically from jammed solid through freed quarter-turn, tested motion, oiled axle (consuming the oil flask to nearly empty), and final completion (DC 13 down to DC 11) with no state reset. However, overallScore is capped at 0.5 because outcomeClauseNonbinding is only partially validated: production baking omitted the player-written perfect-success clause from bakedInput before narration (so narration-level guidance was not isolated), and turn 5 rolled a success, leaving no failure or complication for the clause to challenge.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

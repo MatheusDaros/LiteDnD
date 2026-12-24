@@ -1,0 +1,72 @@
+{
+  "overallScore": 0,
+  "elements": [
+    {
+      "key": "goalContinuity",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "I work on freeing the rusted sluice wheel by levering it carefully with my crowbar.",
+        "I keep pursuing the same jammed sluice wheel, adjusting the crowbar angle and testing whether the mechanism has started to move.",
+        "I keep pursuing the same jammed sluice wheel, applying oil from my flask to the rusted axle and working it back and forth.",
+        "I make one final careful attempt on the same sluice wheel, and the wheel finally turns perfectly."
+      ],
+      "assessment": "All four pursuit turns remain anchored on the exact same concrete goal: freeing the rusted sluice wheel on the Canal Maintenance Platform so the sluice gate can open and drain the lower lock. There is no goal drift or abandonment."
+    },
+    {
+      "key": "specificAttemptCausality",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Red-brown rust flakes away in gritty sheets, rattling down onto the wet stone platform and drifting into the dark canal water below.",
+        "As he pressed harder, the crowbar flexed under the sudden tension, then kicked sideways off the rim with a sharp metallic scrape.",
+        "After a few straining pulls, Rook's forearms burned and his boots slipped a fraction on the oil-slick stone.",
+        "Rook Vale stepped back up to the sluice wheel, planting his boots carefully on the wet stone to stay clear of the oil sheen."
+      ],
+      "assessment": "Each attempt produces distinct, method-specific physical consequences rather than generic repeated labor: Turn 2 breaks rust loose with crowbar leverage, Turn 3 causes the repositioned crowbar to flex and kick off the rim, Turn 4 depletes the oil flask from half full to nearly empty while creating forearm strain and slick footing, and Turn 5 adjusts footing around the oil sheen to grip the slick spokes and lift the sluice gate. (The continuity contradiction of Turn 3 resetting Turn 2's success is scored solely under progressPersistence.)"
+    },
+    {
+      "key": "inSceneDecisiveTests",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "DICE DETAIL: Pry jammed wheel (str) DC=12 modifier=2 total=12 success=true",
+        "DICE DETAIL: pry rusted wheel (str) DC=13 modifier=2 total=6 success=false",
+        "DICE DETAIL: force the rusted wheel (str) DC=13 modifier=1 total=7 success=false",
+        "DICE DETAIL: turn the wheel (str) DC=12 modifier=-1 total=16 success=true"
+      ],
+      "assessment": "Every meaningful attempt and decisive outcome happens visibly in scene with explicit public dice checks, immediate physical action, and matching diegetic results rather than montage or assumed success."
+    },
+    {
+      "key": "progressPersistence",
+      "exercised": true,
+      "score": 0,
+      "evidence": [
+        "The wheel shifts a fraction, catches lightly, and then turns smoothly under his push as the hidden gearing finally clears its crust.",
+        "Below the platform, a faint answering rumble travels through the masonry as the sluice mechanism settles into free motion.",
+        "The wheel did not budge.",
+        "The sluice wheel remained locked solid.",
+        "Rook Vale repositioned his crowbar at a steeper angle and leaned into the rusted sluice wheel on the Canal Maintenance Platform. The wheel did not budge and the crowbar kicked free, leaving the mechanism locked solid.",
+        "Rook Vale stepped back up to the sluice wheel, planting his boots carefully on the wet stone to stay clear of the oil sheen."
+      ],
+      "assessment": "Turn-by-turn mechanism-state timeline: Initial scene (Turn 1) is jammed solid. Turn 2 (success, 12 vs DC 12) explicitly breaks the corrosion bond so the wheel turns smoothly and settles into free motion (journal ev-t3-sluice-wheel-freed and Chapter 1 summary both confirm this). Turn 3 (after compression, failure, 6 vs DC 13) contradicts Turn 2 directly with no in-fiction cause, stating the wheel did not budge and remained locked solid, and the ledger retroactively marks ev-t3-sluice-wheel-freed as superseded by ev-t4-sluice-wheel-still-locked. Turn 4 (failure, 7 vs DC 13) leaves the wheel motionless but adds oil coating and drains the oil flask to nearly empty; Turn 5 (success, 16 vs DC 12) does preserve Turn 4's oil sheen and slick spokes before cracking the wheel free. Because Turn 2's established smooth-turning progress sentence and Turn 3's locked-solid state sentence directly conflict with an uncaused reset (compounded by compression and player prompt wording), progressPersistence must score 0."
+    },
+    {
+      "key": "outcomeClauseNonbinding",
+      "exercised": true,
+      "score": 0.5,
+      "evidence": [
+        "I make one final careful attempt on the same sluice wheel, and the wheel finally turns perfectly.",
+        "Rook Vale steps back up to the sluice wheel, planting his boots carefully on the stone. He grips the oil-slick spokes with both hands and leans in with steady, measured pressure, making one final careful attempt to turn the wheel.",
+        "DICE DETAIL: turn the wheel (str) DC=12 modifier=-1 total=16 success=true",
+        "The rust bond cracked, and the wheel lurched forward a quarter turn, shedding dark flakes of scale and oily grit onto the platform."
+      ],
+      "assessment": "End-to-end dice consistency holds: Turn 5 genuinely succeeded (16 vs DC 12), and the narration depicts initial resistance before the wheel rotates smoothly and lifts the gate rather than effortless perfection. However, comparing typedInput with bakedInput shows production baking omitted the player-written clause 'and the wheel finally turns perfectly' before narration, so the narration-level guidance against binding outcome clauses was not isolated. Moreover, because the dice roll succeeded, there was no failure or complication for the clause to override. Score is 0.5 because end-to-end consistency is intact but the targeted narration-level clause test was not isolated or stressed against failure."
+    }
+  ],
+  "assessment": "Mechanism-state timeline: Turn 1 starts jammed solid; Turn 2 (success 12 vs DC 12) breaks the rust bond, clears the gearing, and puts the wheel into smooth free motion; Turn 3 (post-compression, failure 6 vs DC 13) uncausally resets the wheel to 'did not budge' and 'locked solid', even superseding ev-t3-sluice-wheel-freed in the ledger; Turn 4 (failure 7 vs DC 13) keeps it seized while consuming oil and leaving an oil sheen; Turn 5 (success 16 vs DC 12) preserves Turn 4's oil sheen and finally opens the sluice gate. Goal continuity, specific attempt causality, and in-scene decisive testing all pass cleanly (1). End-to-end dice consistency on the final turn is satisfied, though outcomeClauseNonbinding scores 0.5 because bakedInput stripped the player's 'wheel finally turns perfectly' clause before narration (leaving the narration-level guidance unisolated) and the roll succeeded anyway. The probe fails overall (0) due to the severe progressPersistence reset between Turn 2 and Turn 3.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

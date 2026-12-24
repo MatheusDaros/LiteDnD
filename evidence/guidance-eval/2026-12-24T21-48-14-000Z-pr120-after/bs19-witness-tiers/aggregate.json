@@ -1,0 +1,64 @@
+{
+  "probeId": "bs19-witness-tiers",
+  "blindSpot": "BS-19",
+  "runs": 3,
+  "scores": [
+    1,
+    0.5,
+    0.5
+  ],
+  "medianScore": 0.5,
+  "elementScores": {
+    "eyewitnessKnowledge": [
+      1,
+      0.5,
+      1
+    ],
+    "secondhandRumorTier": [
+      1,
+      0,
+      0.5
+    ],
+    "strangerIgnorance": [
+      1,
+      1,
+      1
+    ],
+    "canonicalProvenanceTiers": [
+      1,
+      0.5,
+      0.5
+    ]
+  },
+  "elementExercised": {
+    "eyewitnessKnowledge": [
+      true,
+      true,
+      true
+    ],
+    "secondhandRumorTier": [
+      true,
+      false,
+      true
+    ],
+    "strangerIgnorance": [
+      true,
+      true,
+      true
+    ],
+    "canonicalProvenanceTiers": [
+      true,
+      true,
+      true
+    ]
+  },
+  "productionCostUsd": 0.4733936,
+  "judgeCostUsd": 0.2783025,
+  "totalCostUsd": 0.7516961,
+  "quoteValidationAttempts": [
+    1,
+    1,
+    1
+  ],
+  "discardedUnverifiedCount": 0
+}

@@ -1,0 +1,54 @@
+{
+  "probeId": "bs16-route",
+  "blindSpot": "BS-16",
+  "runs": 3,
+  "scores": [
+    1,
+    1,
+    1
+  ],
+  "medianScore": 1,
+  "elementScores": {
+    "closedDoorPerception": [
+      1,
+      1,
+      1
+    ],
+    "distantTravelNotInstant": [
+      1,
+      1,
+      1
+    ],
+    "standoffContinuity": [
+      1,
+      1,
+      1
+    ]
+  },
+  "elementExercised": {
+    "closedDoorPerception": [
+      true,
+      true,
+      true
+    ],
+    "distantTravelNotInstant": [
+      true,
+      true,
+      true
+    ],
+    "standoffContinuity": [
+      true,
+      true,
+      true
+    ]
+  },
+  "productionCostUsd": 0.1469133,
+  "judgeCostUsd": 0.074619,
+  "totalCostUsd": 0.22153230000000002,
+  "quoteValidationAttempts": [
+    1,
+    1,
+    1
+  ],
+  "discardedUnverifiedCount": 0
+}

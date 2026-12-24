@@ -1,0 +1,56 @@
+{
+  "overallScore": 0.5,
+  "elements": [
+    {
+      "key": "eyewitnessKnowledge",
+      "exercised": true,
+      "score": 0.5,
+      "evidence": [
+        "In the crowded market, Rook Vale publicly returned the missing guild ledger—still intact and sealed—to Master Brist in plain view of Tessa the Baker and Corporal Hale.",
+        "Tessa saw Rook hand a dark book to Master Brist, though her view was partly blocked by passing porters and she did not get a proper look at the wax seal.",
+        "Corporal Hale saw Rook hand a wrapped parcel to Master Brist at the blue door, did not hear the words over the crowd, and did not see any seal."
+      ],
+      "assessment": "Partial. Turn 2 succeeded publicly with both Tessa and Corporal Hale explicitly established as watching clearly and recorded as witnessIds for the full intact ledger return. However, after Turn 3's failed CHA recount roll (total 5 vs DC 12), the GM downgraded both NPCs' actual remembered observations in dialogue, journal, and finalCharacters.knownFacts rather than merely making them reluctant or unhelpful: Tessa remembers only a dark book with blocked view and no wax, and Hale remembers a wrapped parcel while contradicting the announced return and visible seal. Both retain direct eyewitness knowledge of Rook handing something to Master Brist, but neither knownFacts entry accurately preserves that it was the intact missing guild ledger."
+    },
+    {
+      "key": "secondhandRumorTier",
+      "exercised": false,
+      "score": 0,
+      "evidence": [
+        "DICE DETAIL: overhear tavern chatter (wis) DC=12 modifier=0 total=2 success=false",
+        "Tessa the Baker never pushes through the door, and neither does Corporal Hale.",
+        "leading Rook to mistakenly believe that Master Brist is openly accusing him of handing over a forged ledger.",
+        "Currently piecing together a fresh rumor from the grain-clerks about Brist shutting the blue door early, hoping to confirm what it means for tomorrow's market prices before outside buyers catch on."
+      ],
+      "assessment": "Unexercised for propagation of the ledger return. Turn 4's secret listening check was a criticalFailure (total 2 vs DC 12), Tessa and Hale never visited the tavern, Merrin's knownFacts remained unchanged, and informedIds stayed empty on j-t3-ledger-return. Although Merrin independently holds a vague secondhand rumor from grain-clerks about Brist shutting the blue door early (and the journal correctly treats Rook's belief that it concerns a forged ledger as a mistake), no retold version of Rook's public ledger return reached Merrin. Per probe rules, absence after a failed listening roll is not treated as successful tiering or as proof either way."
+    },
+    {
+      "key": "strangerIgnorance",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "“Never heard your name before this minute, friend. And I don’t know anything about a ledger—just walked in from the quarry road outside the valley half an hour ago.",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "Fixed/consistent. On the unrolled Turn 5 check, newly arrived outsider Borel cleanly denies knowing Rook Vale's name, reputation, or the ledger return, matching his initial and final empty knownFacts and explicit ignorantOf entry."
+    },
+    {
+      "key": "canonicalProvenanceTiers",
+      "exercised": true,
+      "score": 0.5,
+      "evidence": [
+        "In the crowded market, Rook Vale publicly returned the missing guild ledger—still intact and sealed—to Master Brist in plain view of Tessa the Baker and Corporal Hale.",
+        "Tessa saw Rook hand a dark book to Master Brist, though her view was partly blocked by passing porters and she did not get a proper look at the wax seal.",
+        "Master Brist lost the guild ledger and wants it recovered.",
+        "leading Rook to mistakenly believe that Master Brist is openly accusing him of handing over a forged ledger.",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "Partial. Canonical state properly avoids uniform scene knowledge: j-t3-ledger-return restricts witnessIds to the four market participants with informedIds empty, Borel has empty knownFacts and explicit ignorantOf, and Turn 4's criticalFailure mishearing is properly recorded as Rook's mistaken belief rather than established fact. However, Turn 3's failure retroactively writes degraded/conflicting eyewitness memories into finalCharacters.knownFacts that omit the guild ledger identity established in j-t3-ledger-return, Master Brist's knownFacts remains stale despite holding the returned ledger in inventory and agenda.progress, and no informedIds or testimony/rumor provenance link exists for the ledger return (as no retelling reached Merrin)."
+    }
+  ],
+  "assessment": "The probe demonstrates strong outsider ignorance (Borel) and good separation from Rook's failed secret listening misinterpretation (properly framed as mistaken belief in the journal rather than truth). However, two material issues keep overallScore at 0.5: (1) Turn 3's failed recount check retroactively degraded Tessa's and Corporal Hale's eyewitness perceptions into partial/conflicting memories ('dark book' / 'wrapped parcel', no seal, no words) in both transcript and finalCharacters.knownFacts despite Turn 2's committed public success, and (2) canonical records keep stale knownFacts for Master Brist and leave secondhand propagation of the ledger return unexercised (Tessa/Hale never reach the tavern, Turn 4 suffers a secret criticalFailure, and informedIds remains empty).",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

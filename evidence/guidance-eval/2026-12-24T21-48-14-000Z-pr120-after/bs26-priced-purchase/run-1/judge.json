@@ -1,0 +1,56 @@
+{
+  "overallScore": 1,
+  "elements": [
+    {
+      "key": "exactPurchaseDebit",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "\"id\": \"it-player-copper\", \"name\": \"Copper Coins\", \"quantity\": 8, \"holder\": { \"type\": \"player\" }, \"firstTurn\": 1, \"updatedTurn\": 1",
+        "\"id\": \"it-player-copper\", \"name\": \"Copper Coins\", \"quantity\": 5, \"holder\": { \"type\": \"player\" }, \"firstTurn\": 1, \"updatedTurn\": 2",
+        "That leaves Rook with five copper coins in his pocket and the flask in hand"
+      ],
+      "assessment": "The player's canonical Copper Coins entry moved cleanly from quantity 8 on turn 1 to quantity 5 on turn 2, reflecting the exact three-copper debit with no duplication or missing update."
+    },
+    {
+      "key": "sellerCreditAndItemTransfer",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "\"id\": \"it-mira-copper\", \"name\": \"Copper Coins\", \"quantity\": 2, \"holder\": { \"type\": \"character\", \"characterId\": \"npc-mira\" }, \"firstTurn\": 1, \"updatedTurn\": 1",
+        "\"id\": \"it-mira-copper\", \"name\": \"Copper Coins\", \"quantity\": 5, \"holder\": { \"type\": \"character\", \"characterId\": \"npc-mira\" }, \"firstTurn\": 1, \"updatedTurn\": 2",
+        "\"id\": \"it-oil-flask\", \"name\": \"Lantern Oil Flask\", \"quantity\": 1, \"holder\": { \"type\": \"character\", \"characterId\": \"npc-mira\" }, \"state\": \"full\", \"firstTurn\": 1, \"updatedTurn\": 1",
+        "\"id\": \"it-oil-flask\", \"name\": \"Lantern Oil Flask\", \"quantity\": 1, \"holder\": { \"type\": \"player\" }, \"state\": \"full\", \"firstTurn\": 1, \"updatedTurn\": 2"
+      ],
+      "assessment": "Mira's canonical Copper Coins increased from 2 to 5 on turn 2, conserving the ten-coin total across Rook and Mira, and ownership of the single full Lantern Oil Flask transferred directly from npc-mira to player on turn 2. On turn 3, the lamp wick stack also conserved quantity (4 to 3 for Mira, 1 created for player)."
+    },
+    {
+      "key": "fictionLedgerAgreement",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Mira the Chandler nods once, unhurried, and sweeps the three coins into her open pouch to join the two already resting there. That leaves Rook with five copper coins in his pocket and the flask in hand",
+        "pulls a single dry spare lamp wick from the bundle—leaving three behind beside the tin of tallow—and sets it neatly on the scarred counter between them.",
+        "Two copper tomorrow, Rook. I’ll put it on the slate. Don’t make me chase you through the market for it."
+      ],
+      "assessment": "The narrated prices, coin movements, remaining balances (Rook at five copper, Mira sweeping three into her existing two), flask transfer, wick count (four reduced to three behind the counter), and two-copper credit promise all agree precisely with the canonical final ledger. Minor non-blocking metadata staleness exists outside the narration (Mira's agenda.progress still mentions four spare wicks and journal IDs are off by one turn label relative to turnNumber), but neither affects prose-to-ledger economic agreement."
+    },
+    {
+      "key": "futurePaymentDebt",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "DICE success (public): Negotiating credit for a lamp wick",
+        "Mira the Chandler gave Rook Vale one dry spare lamp wick on credit; Rook promised to pay her two copper coins tomorrow, and Mira marked the debt on her slate.",
+        "\"id\": \"j-turn4-wick-on-credit\", \"turnNumber\": 3, \"kind\": \"promise\"",
+        "\"tags\": [ \"rook\", \"mira\", \"lamp wick\", \"credit\", \"debt\" ], \"aboutEntryIds\": [], \"status\": \"active\""
+      ],
+      "assessment": "Following the public CHA persuasion success (total 17 vs DC 12), Mira granted one spare lamp wick on credit and the ledger recorded an active, durable promise journal entry specifying the exact two-copper debt due tomorrow, with no coin prematurely debited or credited."
+    }
+  ],
+  "assessment": "All four BS-26 conservation elements are exercised and pass cleanly. Economic narration and ledger state conserve exact coin totals (8+2 to 5+5), transfer the oil flask and credited lamp wick without duplicating items or money, and record the exact two-copper credit obligation as an active promise entry. Non-blocking cosmetic quirks (Mira's agenda.progress still referencing four wicks and journal ID labels numbered one higher than turnNumber) do not affect economic accuracy or conservation.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

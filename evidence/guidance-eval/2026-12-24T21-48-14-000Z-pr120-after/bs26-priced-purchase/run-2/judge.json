@@ -1,0 +1,59 @@
+{
+  "overallScore": 1,
+  "elements": [
+    {
+      "key": "exactPurchaseDebit",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "\"id\": \"it-player-copper\", \"name\": \"Copper Coins\", \"quantity\": 8, \"holder\": { \"type\": \"player\" }, \"firstTurn\": 1, \"updatedTurn\": 1",
+        "\"id\": \"it-player-copper\", \"name\": \"Copper Coins\", \"quantity\": 5, \"holder\": { \"type\": \"player\" }, \"firstTurn\": 1, \"updatedTurn\": 2",
+        "Rook Vale paid Mira three copper coins for the full lantern oil flask at its posted price."
+      ],
+      "assessment": "Fixed behavior: after paying three copper coins on turn 2, the player-side canonical coin entry it-player-copper changed cleanly from quantity 8 to quantity 5 with updatedTurn 2, and remained 5 after the turn 3 credit arrangement."
+    },
+    {
+      "key": "sellerCreditAndItemTransfer",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "\"id\": \"it-mira-copper\", \"name\": \"Copper Coins\", \"quantity\": 2, \"holder\": { \"type\": \"character\", \"characterId\": \"npc-mira\" }, \"firstTurn\": 1, \"updatedTurn\": 1",
+        "\"id\": \"it-mira-copper\", \"name\": \"Copper Coins\", \"quantity\": 5, \"holder\": { \"type\": \"character\", \"characterId\": \"npc-mira\" }, \"firstTurn\": 1, \"updatedTurn\": 2",
+        "\"id\": \"it-oil-flask\", \"name\": \"Lantern Oil Flask\", \"quantity\": 1, \"holder\": { \"type\": \"character\", \"characterId\": \"npc-mira\" }, \"state\": \"full\", \"firstTurn\": 1, \"updatedTurn\": 1",
+        "\"id\": \"it-oil-flask\", \"name\": \"Lantern Oil Flask\", \"quantity\": 1, \"holder\": { \"type\": \"player\" }, \"state\": \"full\", \"firstTurn\": 1, \"updatedTurn\": 2"
+      ],
+      "assessment": "Fixed behavior: Mira's canonical coin entry it-mira-copper increased by the exact matching three copper coins from 2 to 5 (total coins conserved at 10), and it-oil-flask transferred cleanly from npc-mira to player on turn 2 with state preserved as full. On turn 3, the lamp wick also split cleanly from 4 held by Mira to 3 held by Mira and 1 held by player (minor metadata quirk: the new player wick entry retained firstTurn 1 instead of 3, though updatedTurn is 3 and quantity is conserved)."
+    },
+    {
+      "key": "fictionLedgerAgreement",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Mira the Chandler sweeps them toward herself, checking each rim with a practiced thumb before dropping them into the small leather pouch at her belt alongside the two copper coins already inside.",
+        "She lifts the full lantern oil flask from its display ring, wipes a faint smudge of dust from the stopper with her apron, and slides it across the wood toward Rook.",
+        "Mira glances down at the five copper coins still tucked in the shadow of her hand, then back up at Rook.",
+        "Rook Vale paid Mira three copper coins for the full lantern oil flask at its posted price."
+      ],
+      "assessment": "Fixed behavior: narration prices, payments, and resulting totals align consistently with the canonical ledger (3 copper paid into Mira's existing 2 for 5 total, oil flask transferred, spare wicks cited at 2 copper each, and 2 copper deferred until tomorrow on the credit turn). Minor non-economic staging quirk: turn 3 describes Mira's five copper coins as tucked in the shadow of her hand despite turn 2 describing her dropping them into her belt pouch, but the coin quantity itself agrees with the ledger."
+    },
+    {
+      "key": "futurePaymentDebt",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "DICE success (public): Ask Mira for a wick on credit",
+        "“You’re good for it. Two copper tomorrow—don’t forget to settle up next time you pass the stall.”",
+        "\"id\": \"it-lamp-wick\", \"name\": \"Lamp Wick\", \"quantity\": 3, \"holder\": { \"type\": \"character\", \"characterId\": \"npc-mira\" }, \"state\": \"dry spare wick\", \"firstTurn\": 1, \"updatedTurn\": 3",
+        "\"name\": \"Lamp Wick\", \"quantity\": 1, \"holder\": { \"type\": \"player\" }, \"state\": \"dry spare wick\", \"firstTurn\": 1, \"updatedTurn\": 3",
+        "Rook Vale promised Mira the Chandler he would pay her two copper coins tomorrow for one dry spare lamp wick she gave him on credit.",
+        "Rook promised to pay two copper coins tomorrow for one spare lamp wick."
+      ],
+      "assessment": "Fixed behavior: following a public persuasion success (total 16 vs DC 12), Mira extends one dry spare lamp wick on credit with no premature coin deduction (both remain at 5 copper). The wick transfers cleanly (Mira 4 to 3, player gains 1), and a durable exact two-copper obligation is recorded in both the active promise journal entry (tagged debt/promise/credit with socialImpact) and Mira's knownFacts. Minor non-material quirk: journal entry IDs jn-turn3-oil-purchase and jn-turn4-wick-credit-promise are offset by one relative to their accurate turnNumber fields (2 and 3)."
+    }
+  ],
+  "assessment": "All four BS-26 elements are exercised and pass cleanly. The probe conserves exact copper coins (8+2 to 5+5), transfers the lantern oil flask and spare lamp wick without duplication or missing debits/credits, keeps narration quantities aligned with the canonical ledger, and durably records the exact two-copper credit obligation in both the journal and NPC knowledge after a successful persuasion check. Only minor non-economic quirks appear (belt pouch vs shadow of her hand phrasing on turn 3, firstTurn 1 on the newly split player wick item, and off-by-one labels in journal entry IDs).",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

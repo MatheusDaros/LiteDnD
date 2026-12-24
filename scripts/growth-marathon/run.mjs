@@ -4,6 +4,7 @@
 //
 // usage: node scripts/growth-marathon/run.mjs [--world-seed name] [--resume-existing]
 import { connect } from './driver.mjs';
+import { adaptAction } from './player-agent.mjs';
 import { MARATHON } from './scenario.mjs';
 import { mkdirSync, writeFileSync, appendFileSync, existsSync } from 'fs';
 import { fileURLToPath } from 'url';
@@ -83,9 +84,13 @@ for (const arc of MARATHON.arcs) {
         log(' MID-ARC COMPRESSION ERROR:', String(err).slice(0, 160));
       }
     }
+    // adapt the scripted intent to the live scene — fixed text teleports past
+    // cliffhangers and trains nothing coherent when the fiction diverges
+    const sceneNow = await api.snapshot();
+    const typed = await adaptAction({ intent: action, sceneExcerpt: sceneNow?.sceneExcerpt ?? '', characterName: sceneNow?.playerName ?? 'the player' });
     try {
-      const st = await api.playTurn(action, { log: (m) => log(' ', m) });
-      record({ type: 'turn', arc: arc.name, index, action, turnCount: st.turnCount, mechanics: st.mechanics, ...(st.degradedMemory ? { degradedMemory: true } : {}) });
+      const st = await api.playTurn(typed, { log: (m) => log(' ', m) });
+      record({ type: 'turn', arc: arc.name, index, action, typed, turnCount: st.turnCount, mechanics: st.mechanics, ...(st.degradedMemory ? { degradedMemory: true } : {}) });
       if (index % 5 === 4) log(` turn ${st.turnCount} done (${index + 1}/${arc.actions.length} in arc)`);
     } catch (err) {
       record({ type: 'turn-error', arc: arc.name, index, action, error: String(err).slice(0, 400) });

@@ -52,6 +52,11 @@ export async function connect(cdpPort = 29229, appUrl = process.env.LITEDND_APP_
             growthLog: s.playerMechanics.growthLog,
           } : null,
           lastMessageRole: s.activeMessages.length ? s.activeMessages[s.activeMessages.length - 1].role : null,
+          sceneExcerpt: (() => {
+            const last = [...s.activeMessages].reverse().find((m) => m.role === 'gm');
+            return last ? (last.prose ?? last.rawText ?? '').slice(-900) : '';
+          })(),
+          playerName: (s.characterFacts.find((c) => c.isPlayer) ?? {}).name ?? 'the player',
         };
       })())`);
       return raw ? JSON.parse(raw) : null;

@@ -12,7 +12,7 @@
     "supplementalGenerationCostUsd": 0.4242084000000002,
     "estimatedBlockTokens": 110074,
     "estimatedDroppedTokens": 29368,
-    "estimatedInputTokenSavingsFraction": 0.266802332975998,
+    "estimatedInputTokenSavingsFraction": 0.19529322578285532,
     "estimatedNarrationInputSavingsUsd": 0.044052,
     "estimatedNetSavingsBeforeLatencyUsd": 0.0256936,
     "themeHintPrecision": 0,
@@ -29,7 +29,9 @@
       "meanScoreRangeAcross3Reps": 0.06666666666666667,
       "exactAll3Rate": 0.9333333333333333
     },
-    "productionDecisionCostUsd": 0.0183584
+    "productionDecisionCostUsd": 0.0183584,
+    "estimatedFullContextTokens": 150379,
+    "estimatedMeasuredBlockSavingsFraction": 0.266802332975998
   },
   "blockTable": [
     {

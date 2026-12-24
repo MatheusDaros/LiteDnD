@@ -83,7 +83,7 @@ function lastJsonPayload(section: string): string {
   return [...section.split(/\r?\n/)].reverse().map((line) => line.trim()).find((line) => line.startsWith("{")) ?? "";
 }
 
-function extractBlocks(session: GameSession, input: string): { blocks: ContextBlock[]; journalMemories: JournalEntry[] } {
+function extractBlocks(session: GameSession, input: string): { blocks: ContextBlock[]; journalMemories: JournalEntry[]; fullContextEstimatedTokens: number } {
   const journalMemories = retrievePreciseJournal(session, input, 12);
   const fullContext = buildNarrationContext(session, input, false, { journalMemories });
   const sections = sectionMap(fullContext);
@@ -117,6 +117,7 @@ function extractBlocks(session: GameSession, input: string): { blocks: ContextBl
   };
   return {
     journalMemories,
+    fullContextEstimatedTokens: estimateTokens(fullContext),
     blocks: blockTypes.map((type) => ({
       type,
       description: descriptions[type],
@@ -291,6 +292,7 @@ async function main() {
   let totalDecisionCalls = 0;
   let totalJudgeCost = 0;
   let totalBlockTokens = 0;
+  let totalFullContextTokens = 0;
   let totalDroppedTokens = 0;
   let totalHints = 0;
   let correctHints = 0;
@@ -304,7 +306,7 @@ async function main() {
   const evaluatedTurns = turnLimit ? fixtureTurns.slice(0, turnLimit) : fixtureTurns;
 
   for (const [index, turn] of evaluatedTurns.entries()) {
-    const { blocks, journalMemories } = extractBlocks(turn.preState, turn.input);
+    const { blocks, journalMemories, fullContextEstimatedTokens } = extractBlocks(turn.preState, turn.input);
     const repetitions = index < repeatSubsetSize ? 3 : 1;
     const decisions: DecisionResult[] = [];
     for (let rep = 0; rep < repetitions; rep += 1) {
@@ -317,6 +319,7 @@ async function main() {
     productionDecisionCost += decision.costUsd;
     const judge = await judgeTurn(turn, blocks, journalMemories, decision);
     totalJudgeCost += judge.costUsd;
+    totalFullContextTokens += fullContextEstimatedTokens;
 
     if (repetitions === 3) {
       for (const type of blockTypes) {
@@ -374,7 +377,8 @@ async function main() {
     console.log(`[${index + 1}/${evaluatedTurns.length}] ${turn.id}`);
   }
 
-  const savingsFraction = totalBlockTokens ? totalDroppedTokens / totalBlockTokens : 0;
+  const measuredBlockSavingsFraction = totalBlockTokens ? totalDroppedTokens / totalBlockTokens : 0;
+  const savingsFraction = totalFullContextTokens ? totalDroppedTokens / totalFullContextTokens : 0;
   const heliumInputSavingsUsd = totalDroppedTokens * 1.5 / 1_000_000;
   const perTurnOverheadUsd = productionDecisionCost / Math.max(1, evaluatedTurns.length);
   const blockTable = blockTypes.map((type) => {
@@ -415,7 +419,9 @@ async function main() {
     productionDecisionCostUsd: productionDecisionCost,
     supplementalGenerationCostUsd,
     estimatedBlockTokens: totalBlockTokens,
+    estimatedFullContextTokens: totalFullContextTokens,
     estimatedDroppedTokens: totalDroppedTokens,
+    estimatedMeasuredBlockSavingsFraction: measuredBlockSavingsFraction,
     estimatedInputTokenSavingsFraction: savingsFraction,
     estimatedNarrationInputSavingsUsd: heliumInputSavingsUsd,
     estimatedNetSavingsBeforeLatencyUsd: heliumInputSavingsUsd - productionDecisionCost,
@@ -452,7 +458,7 @@ async function main() {
     `- Overall Pearson correlation (decision vs judge block scores): ${metrics.overallPearson?.toFixed(3) ?? "n/a"}`,
     `- Exact agreement: ${(metrics.exactAgreement * 100).toFixed(1)}%; within-one agreement: ${(metrics.withinOneAgreement * 100).toFixed(1)}%`,
     `- Mean decision cost/call: $${metrics.meanDecisionCostUsd.toFixed(5)}; per-turn overhead: $${metrics.perTurnDecisionOverheadUsd.toFixed(5)}`,
-    `- Estimated input-token savings if score 0-1 blocks were dropped: ${(metrics.estimatedInputTokenSavingsFraction * 100).toFixed(1)}% (${totalDroppedTokens}/${totalBlockTokens} est. tokens)`,
+    `- Estimated full-input token savings if score 0-1 blocks were dropped: ${(metrics.estimatedInputTokenSavingsFraction * 100).toFixed(1)}% (${totalDroppedTokens}/${totalFullContextTokens} est. tokens; ${(measuredBlockSavingsFraction * 100).toFixed(1)}% within measured semantic blocks)`,
     `- Estimated narration input savings at helium input price: $${metrics.estimatedNarrationInputSavingsUsd.toFixed(4)}; net after decision calls: $${metrics.estimatedNetSavingsBeforeLatencyUsd.toFixed(4)}`,
     `- Missing-theme precision: ${metrics.themeHintPrecision === null ? "n/a" : (metrics.themeHintPrecision * 100).toFixed(1) + "%"}; recall: ${metrics.themeHintRecall === null ? "n/a" : (metrics.themeHintRecall * 100).toFixed(1) + "%"}`,
     `- Unsafe gate drops: ${falseDrops}/${judgeHighCount} load-bearing blocks would score 0-1 (${metrics.falseDropRateAmongLoadBearing === null ? "n/a" : (metrics.falseDropRateAmongLoadBearing * 100).toFixed(1) + "%"})`,
@@ -464,7 +470,7 @@ async function main() {
     "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ...blockTable.map((row) => `| ${row.type} | ${row.meanDecision.toFixed(2)} | ${row.meanJudge.toFixed(2)} | ${(row.exactAgreement * 100).toFixed(0)}% | ${(row.withinOneAgreement * 100).toFixed(0)}% | ${row.meanEstimatedTokens?.toFixed(0)} | ${(row.estimatedSavingsFraction * 100).toFixed(0)}% | ${row.falseDrops}/${row.judgeHigh} |`),
     "",
-    "Method note: pre-turn states are exact snapshots for battle turns. Static narration instructions/guidance are excluded because the measurement targets semantic context blocks rather than fixed prompt policy. Judge scores use the strict unique-load-bearing definition: a fact duplicated in another loaded block is redundant rather than unique to that block. Journal retrieval in this reconstruction uses the deterministic precise-retrieval fallback rather than replaying the production posterior recall cache; unloaded journal candidates are judged from the canonical active journal. Token block sizes are chars/4 estimates; decision and judge costs use measured API usage.",
+    "Method note: pre-turn states are exact snapshots for battle turns. Static narration instructions/guidance are excluded because the measurement targets semantic context blocks rather than fixed prompt policy. Judge scores use the strict unique-load-bearing definition: a fact duplicated in another loaded block is redundant rather than unique to that block. Journal retrieval in this reconstruction uses the deterministic precise-retrieval fallback rather than replaying the production posterior recall cache; unloaded journal candidates are judged from the canonical active journal. Token sizes are chars/4 estimates; full-input savings include fixed prompt policy/instructions in the denominator, while measured-block savings do not. Decision and judge costs use measured API usage.",
   ].join("\n") + "\n";
 
   await mkdir(outDir, { recursive: true });

@@ -111,6 +111,9 @@ function CharacterPanel({ session, busy, tweakBusy, onChangeDifficulty, onTweakS
   const [error, setError] = useState("");
   const difficultyButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const mechanics = session.playerMechanics;
+  const playerFacts = session.characterFacts?.find((character) => character.isPlayer);
+  const playerHealth = playerFacts?.healthState;
+  const playerConditions = playerFacts?.conditions ?? [];
   const carriedInventory = session.ledger.inventory
     .filter((item) => item.holder.type === "player")
     .map((item) => ({ name: item.name, quantity: item.quantity, description: item.state ?? "" }));
@@ -158,6 +161,14 @@ function CharacterPanel({ session, busy, tweakBusy, onChangeDifficulty, onTweakS
         })}
       </div>
     </section>
+
+    {(playerHealth || playerConditions.length) ? <section className="space-y-2 border-t border-stone-800 pt-4">
+      <h3 className="text-sm font-semibold text-stone-100">Condition</h3>
+      {playerHealth ? <p className="text-xs"><span className="text-stone-500">Health: </span><span className={`font-medium ${/critically|incapacitat/i.test(playerHealth) ? "text-red-300" : "text-amber-200"}`}>{playerHealth}</span></p> : null}
+      {playerConditions.length ? <ul className="flex flex-wrap gap-1.5">
+        {playerConditions.map((condition) => <li key={condition} className="rounded-full border border-red-900/60 bg-red-950/30 px-2.5 py-1 text-xs text-red-200">{condition}</li>)}
+      </ul> : null}
+    </section> : null}
 
     {mechanics ? <>
       <section className="space-y-3 border-t border-stone-800 pt-4">

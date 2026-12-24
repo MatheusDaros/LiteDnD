@@ -123,6 +123,10 @@ export function SideDrawer({ session, onClose, savePortrait, locked, focusCharac
               <p className="mt-1 text-xs text-stone-500">
                 {character.locationId ? (session.ledger.locations.find(({ id }) => id === character.locationId)?.label ?? character.locationId) : "Location unknown"} · {presenceLabel(character.presentInScene)}
               </p>
+              {(character.healthState || character.conditions?.length) ? <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                {character.healthState ? <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${/critically|incapacitat/i.test(character.healthState) ? "border-red-700/60 bg-red-950/40 text-red-300" : "border-amber-700/50 bg-amber-950/30 text-amber-200"}`}>{character.healthState}</span> : null}
+                {(character.conditions ?? []).map((condition) => <span key={condition} className="rounded-full border border-red-900/50 bg-red-950/25 px-2 py-0.5 text-xs text-red-200/90">{condition}</span>)}
+              </div> : null}
             </div>
             <CharacterPortrait character={character} savePortrait={savePortrait} locked={locked} />
             {!character.isPlayer && <RelationshipCard session={session} npcId={character.id} />}

@@ -1368,6 +1368,10 @@ export const ledgerPatchJsonSchema = {
           locationId: stringSchema,
           clearLocation: { type: "boolean" },
           presence: { ...stringSchema, enum: ["present", "absent", "unknown"] },
+          healthState: stringSchema,
+          clearHealthState: { type: "boolean" },
+          addConditions: stringArraySchema,
+          removeConditions: stringArraySchema,
           agenda: {
             type: "object",
             properties: { want: stringSchema, scheme: stringSchema, leverage: stringSchema, progress: stringSchema },

@@ -90,7 +90,7 @@ export async function connect(cdpPort = 29229) {
 
     // fire-and-forget action submission, then poll until the turn fully lands
     // (dice auto-confirmed — the driver is the player). returns the post-turn snapshot.
-    async playTurn(action, { timeoutMs = 240000, log = () => {} } = {}) {
+    async playTurn(action, { timeoutMs = 480000, log = () => {} } = {}) {
       const before = await this.snapshot();
       if (!before) throw new Error('no active campaign');
       if (before.compressionPending) throw new Error('compression pending — resolve before playing');

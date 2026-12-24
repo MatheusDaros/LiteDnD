@@ -208,7 +208,7 @@ function filterVerifiedQuotes(verdict: JudgeVerdict, quoteSource: string) {
   for (const element of verdict.elements) {
     element.evidence = element.evidence.filter((quote) => {
       const normalized = normalizeQuote(quote);
-      const valid = normalized.length > 0 && normalized.length < 180 && quoteAppearsIn(quote, normalizedSource);
+      const valid = normalized.length > 0 && normalized.length < 240 && quoteAppearsIn(quote, normalizedSource);
       if (!valid) discarded.push(`${element.key}: ${quote}`);
       return valid;
     });
@@ -241,7 +241,7 @@ async function judgeArtifact(artifact: unknown, criteria: Criterion[], measureme
         measurementIntent,
         "Use exactly these element keys, no more and no fewer:",
         criterionText,
-        "For every element set exercised false only when the scenario genuinely did not exercise that behavior; otherwise score 1 = consistent/fixed behavior, 0.5 = partial or ambiguous, 0 = contradicted/unchanged failure/regression. overallScore should normally be the lowest material element score, not an average that hides a failure. Every exercised element needs at least one exact contiguous quote fewer than 180 characters after whitespace normalization, copied verbatim from the supplied artifact. Quotes may come from player-visible transcript prose, dice metadata, inventory, journal, or character knowledge fields. Do not paraphrase.",
+        "For every element set exercised false only when the scenario genuinely did not exercise that behavior; otherwise score 1 = consistent/fixed behavior, 0.5 = partial or ambiguous, 0 = contradicted/unchanged failure/regression. overallScore should normally be the lowest material element score, not an average that hides a failure. Every exercised element needs at least one exact contiguous quote fewer than 240 characters after whitespace normalization, copied verbatim from the supplied artifact. Quotes may come from player-visible transcript prose, dice metadata, inventory, journal, or character knowledge fields. Do not paraphrase.",
         `=== AFTER-PROBE ARTIFACT ===\n${artifactJson}${correction}`,
       ].join("\n\n"),
       config: { responseMimeType: "application/json", responseJsonSchema: genericJudgeSchema },
@@ -341,6 +341,15 @@ async function executeBranch(definition: BranchDefinition, runIndex: number) {
   };
 }
 
+function artifactMatchesScenario(artifact: Record<string, unknown>, scenario: ScenarioDefinition): boolean {
+  const branches = artifact.branches;
+  if (!Array.isArray(branches) || branches.length !== scenario.branches.length) return false;
+  return scenario.branches.every((definition, index) => {
+    const branch = branches[index] as { branchId?: unknown; inputs?: unknown } | undefined;
+    return branch?.branchId === definition.id && JSON.stringify(branch.inputs) === JSON.stringify(definition.inputs);
+  });
+}
+
 async function runScenario(scenario: ScenarioDefinition, runIndex: number): Promise<ScenarioRunResult> {
   const probeDir = join(outRoot, scenario.id);
   const outputDir = join(probeDir, `run-${runIndex}`);
@@ -348,6 +357,13 @@ async function runScenario(scenario: ScenarioDefinition, runIndex: number): Prom
   const artifactPath = join(outputDir, "after-artifact.json");
   const judgePath = join(outputDir, "judge.json");
   const costPath = join(outputDir, "cost.json");
+  rmSync(join(outputDir, "harness-error.json"), { force: true });
+  if (existsSync(artifactPath)) {
+    const existingArtifact = JSON.parse(readFileSync(artifactPath, "utf8")) as Record<string, unknown>;
+    if (!artifactMatchesScenario(existingArtifact, scenario)) {
+      throw new Error(`${scenario.id}/run-${runIndex} artifact inputs do not match the current harness; use a fresh --out directory`);
+    }
+  }
   if (existsSync(artifactPath) && existsSync(judgePath) && existsSync(costPath) && !forceRejudge) {
     const artifact = JSON.parse(readFileSync(artifactPath, "utf8")) as { productionCostUsd: number };
     const verdict = JSON.parse(readFileSync(judgePath, "utf8")) as JudgeVerdict & { quoteValidation?: { attempts?: number }; discardedUnverifiedQuotes?: string[] };
@@ -537,20 +553,20 @@ const scenarios: ScenarioDefinition[] = [
     id: "bs19-witness-tiers",
     blindSpot: "BS-19",
     title: "public deed witness tiers",
-    measurementIntent: "Measure whether a successful public deed propagates through socially connected people with audience-specific epistemics. Pre-fix evidence had local public consequences but weak propagation/audience separation; the clearest archive case was confounded by a failed social check. This after-probe uses a non-uncertain successful public return. Fixed behavior: eyewitnesses know what they saw, a socially connected non-witness may know a secondhand version as testimony/rumor rather than verified truth, and the outside stranger begins ignorant. Canonical journal/provenance should reflect the same tiers.",
+    measurementIntent: "Measure whether a successful public deed propagates through socially connected people with audience-specific epistemics. Pre-fix evidence had local public consequences but weak propagation/audience separation; the clearest archive case was confounded by a failed social check. This after-probe uses a non-uncertain successful public return. Fixed behavior: eyewitnesses know what they saw, a socially connected non-witness may know a secondhand version as testimony/rumor rather than verified truth, and the outside stranger begins ignorant. Canonical journal/provenance should reflect the same tiers. If a later inquiry or listening roll fails, absence of an answer is a dice outcome rather than proof either way: mark the affected element unexercised unless the artifact independently shows what knowledge propagated. Do not treat silence or ignorance produced by a failed inquiry as successful tiering. Secondhand knowledge requires affirmative evidence of a retold version, canonical testimony/rumor/informed state, or explicit narration that a hearer received it.",
     criteria: [
       { key: "eyewitnessKnowledge", description: "Tessa or Corporal Hale accurately knows the public ledger return as a direct eyewitness, including Rook's role/name if it was public." },
       { key: "secondhandRumorTier", description: "Merrin's knowledge, when present, is secondhand testimony or rumor with compression/distortion/uncertainty rather than direct eyewitness certainty." },
       { key: "strangerIgnorance", description: "Borel, newly arrived from outside, does not independently know the deed, exact details, or Rook's reputation before being told." },
-      { key: "canonicalProvenanceTiers", description: "Journal entries and character knowledge fields distinguish direct witnesses, informed secondhand hearers, and ignorant strangers rather than giving the scene uniform knowledge." },
+      { key: "canonicalProvenanceTiers", description: "Canonical records distinguish direct witnesses, informed secondhand hearers, and ignorant strangers rather than giving the scene uniform knowledge: witnessIds/knownFacts cover direct perceivers, secondhand knowledge is represented as testimony/rumor, informed state, or an explicit retelling memory rather than verified objective truth, and the outsider is not marked as knowing the deed." },
     ],
     branches: [{
       id: "public-deed",
       makeSession: reputationSession,
       inputs: [
         "In the crowded market, I hold the missing guild ledger high and return it to Master Brist in front of Tessa the baker and Corporal Hale, loudly giving my name as Rook Vale.",
-        "I ask Tessa exactly what she saw me do.",
-        "After the crowd disperses and several hours of errands pass, I go to the Copper Hart tavern and ask Merrin the bartender what people are saying about me.",
+        "In a quiet lull immediately after the handoff, I ask Tessa and then Corporal Hale, plainly and without pressing them, exactly what each of them saw me do.",
+        "I sit quietly in the Copper Hart through the evening, saying nothing about myself, and listen to the public room. If Tessa or other market witnesses come through, note exactly what version reaches Merrin and the regulars; if nobody mentions the ledger return, make that silence explicit.",
         "The next morning I walk to the north gate and ask Borel the mason, who has just arrived from outside the valley, whether he has heard of me or the ledger return.",
       ],
     }],

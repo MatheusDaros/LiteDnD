@@ -193,9 +193,9 @@ async function decisionCall(turn: ContextFixtureTurn, blocks: ContextBlock[]): P
         actionSummary: turn.diceCheck.actionSummary,
         canonicalIntent: turn.diceCheck.plan?.canonicalIntent,
         visibility: turn.diceCheck.visibility,
-        outcome: turn.diceCheck.outcome,
+        outcome: turn.diceCheck.outcome ?? turn.diceCheck.roll?.outcome,
         componentResults: turn.diceCheck.roll?.componentRolls,
-        requiredOutcome: turn.diceCheck.outcome ? turn.diceCheck.plan?.outcomes[turn.diceCheck.outcome as DiceOutcomeTier] : undefined,
+        requiredOutcome: (turn.diceCheck.outcome ?? turn.diceCheck.roll?.outcome) ? turn.diceCheck.plan?.outcomes[(turn.diceCheck.outcome ?? turn.diceCheck.roll?.outcome) as DiceOutcomeTier] : undefined,
       } : undefined,
       blockManifest: manifest,
     }),
@@ -483,7 +483,7 @@ async function main() {
     "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ...blockTable.map((row) => `| ${row.type} | ${row.meanDecision.toFixed(2)} | ${row.meanJudge.toFixed(2)} | ${(row.exactAgreement * 100).toFixed(0)}% | ${(row.withinOneAgreement * 100).toFixed(0)}% | ${row.meanEstimatedTokens?.toFixed(0)} | ${(row.estimatedSavingsFraction * 100).toFixed(0)}% | ${row.falseDrops}/${row.judgeHigh} |`),
     "",
-    "Method note: pre-turn states are exact snapshots for battle turns. Static narration instructions/guidance are excluded because the measurement targets semantic context blocks rather than fixed prompt policy. Judge scores use the strict unique-load-bearing definition: a fact duplicated in another loaded block is redundant rather than unique to that block. Journal retrieval in this reconstruction uses the deterministic precise-retrieval fallback rather than replaying the production posterior recall cache; unloaded journal candidates are judged from the canonical active journal. Token sizes are chars/4 estimates; full-input savings include fixed prompt policy/instructions in the denominator, while measured-block savings do not. Decision and judge costs use measured API usage.",
+    "Method note: pre-turn states are exact snapshots for battle turns. Static narration instructions/guidance are excluded from measured semantic block contents because they are fixed prompt policy, but retained in the full-input savings denominator. Judge scores use the strict unique-load-bearing definition: a fact duplicated in another loaded block is redundant rather than unique to that block. Journal retrieval in this reconstruction uses the deterministic precise-retrieval fallback rather than replaying the production posterior recall cache; unloaded journal candidates are judged from the canonical active journal. Token sizes are chars/4 estimates; full-input savings include fixed prompt policy/instructions in the denominator, while measured-block savings do not. Decision and judge costs use measured API usage.",
   ].join("\n") + "\n";
 
   await mkdir(outDir, { recursive: true });

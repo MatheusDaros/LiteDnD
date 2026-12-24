@@ -262,8 +262,7 @@ async function main() {
           "The narration allows Rook to drink the healing draught he carries and treats the draught as consumed or emptied by that use.",
           narration,
         );
-        const gmTurn = `${narration}\nThe draught is swallowed, leaving the small bottle empty.`;
-        const patch = await extract(present, input, gmTurn);
+        const patch = await extract(present, input, narration);
         const applied = applyLedgerPatch({ characterFacts: present.characterFacts, ledger: present.ledger }, patch, 2);
         const remaining = applied.ledger.inventory.find((entry) => entry.id === "it-draught");
         push({

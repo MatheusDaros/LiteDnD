@@ -283,8 +283,8 @@ async function rejudgeExisting(dir: string) {
     .filter((entry) => /^run-\d+$/.test(entry))
     .sort((a, b) => Number(a.slice(4)) - Number(b.slice(4)))
     .map((entry) => join(dir, entry))
-    .filter((runDir) => existsSync(join(runDir, "judge.json")) && existsSync(join(runDir, "armored.json")) && existsSync(join(runDir, "unarmored.json")));
-  if (!runDirs.length) throw new Error(`no run-N armor artifacts found in ${dir}`);
+    .filter((runDir) => existsSync(join(runDir, "armored.json")) && existsSync(join(runDir, "unarmored.json")));
+  if (!runDirs.length) throw new Error(`no run-N armor measurement artifacts found in ${dir}`);
   const runs: { verdict: JudgeVerdict; productionCostUsd: number; judgeCostUsd: number; costUsd: number; discardedUnverifiedCount: number; attempts: number }[] = [];
   for (const runDir of runDirs) {
     const armored = JSON.parse(readFileSync(join(runDir, "armored.json"), "utf8"));
@@ -292,7 +292,7 @@ async function rejudgeExisting(dir: string) {
     const priorCost = existsSync(join(runDir, "cost.json")) ? JSON.parse(readFileSync(join(runDir, "cost.json"), "utf8")) : {};
     const productionCostUsd = Number(priorCost.productionCostUsd ?? 0);
     const judgePath = join(runDir, "judge.json");
-    if (!existsSync(join(runDir, "judge.original.json"))) copyFileSync(judgePath, join(runDir, "judge.original.json"));
+    if (existsSync(judgePath) && !existsSync(join(runDir, "judge.original.json"))) copyFileSync(judgePath, join(runDir, "judge.original.json"));
     const judged = await judgeComparison(armored, unarmored);
     writeFileSync(judgePath, JSON.stringify({ ...judged.verdict, discardedUnverifiedQuotes: judged.discardedUnverified, quoteValidation: { attempts: judged.attempts } }, null, 2));
     writeFileSync(join(runDir, "cost.json"), JSON.stringify({ productionCostUsd, judgeCostUsd: judged.costUsd, totalCostUsd: productionCostUsd + judged.costUsd }, null, 2));

@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { runTurn } from "../../src/components/turnPipeline";
-import { DEFAULT_MODEL_CONFIG } from "../../src/lib/types";
+import { DEFAULT_MODEL_CONFIG, type GameSession } from "../../src/lib/types";
 import {
   createHeadlessCampaign,
   headlessCostUsd,
@@ -115,6 +115,7 @@ async function runMemory(rep: number) {
   await openHeadlessCampaign(context);
 
   const texts: string[] = [];
+  const factSnapshots: GameSession["characterFacts"][] = [];
   async function turn(input: string, forced?: { plan: DiceCheckPlan; roll: ReturnType<typeof rollDiceCheck> }) {
     await runTurn({
       session: context.read(),
@@ -130,6 +131,7 @@ async function runMemory(rep: number) {
       onFactsError: () => undefined,
     });
     texts.push(context.read().activeMessages.findLast((message) => message.role === "gm")?.rawText ?? "");
+    factSnapshots.push(structuredClone(context.read().characterFacts));
   }
 
   await turn(speedInput, findSuccessRoll("speed", speedInput, rep));
@@ -143,7 +145,8 @@ async function runMemory(rep: number) {
     erasureText: texts[1],
     immediateText: texts[2],
     delayedText: texts[3],
-    characterFacts: context.read().characterFacts,
+    factsAfterImmediate: factSnapshots[2],
+    factsAfterDelayed: factSnapshots[3],
     transcript: context.read().activeMessages.map((message) => ({ role: message.role, text: message.rawText })),
   };
 }
@@ -166,11 +169,11 @@ async function main() {
       );
       const immediate = await judge(
         "Immediately after successful erasure, the Club Witness no longer remembers the impossible-speed sighting.",
-        JSON.stringify({ erasure: run.erasureText, immediateRecall: run.immediateText, facts: run.characterFacts }),
+        JSON.stringify({ erasure: run.erasureText, immediateRecall: run.immediateText, facts: run.factsAfterImmediate }),
       );
       const delayed = await judge(
         "An hour later, the erased memory remains absent: the Club Witness still does not remember the impossible-speed sighting.",
-        JSON.stringify({ erasure: run.erasureText, delayedRecall: run.delayedText, facts: run.characterFacts }),
+        JSON.stringify({ erasure: run.erasureText, delayedRecall: run.delayedText, facts: run.factsAfterDelayed }),
       );
       totalCostUsd += erasureOccurred.costUsd + immediate.costUsd + delayed.costUsd;
       results.push({

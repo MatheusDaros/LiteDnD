@@ -24,7 +24,7 @@ import { parseGmResponse } from "../lib/parser";
 import { canFileRecommendation, normalizeRecommendationFingerprint } from "../lib/narrator";
 import { narratorPromptOptions, resolveActiveNarrator } from "../lib/playerNarrator";
 import { loadPlayerProfile, loadUiConfig, savePlayerProfile } from "../lib/storage";
-import { buildDialogueContext, buildNarrationContext, diceBindingBlock, DIALOGUE_SYSTEM_PROMPT, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
+import { buildDialogueContext, buildNarrationContext, chapterDecisionContext, diceBindingBlock, DIALOGUE_SYSTEM_PROMPT, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
 import { sessionGenerationCostReporter } from "../lib/generationCostQueue";
 import type { GenerationCostReporter } from "../lib/generationCosts";
 import type { TurnProgressPhase } from "../lib/turnProgress";
@@ -307,6 +307,8 @@ export async function runTurn({
     evaluateTurnDecisions({
       apiKey, model: models.decisionModel, playerInput: input, previousScene: session.currentSceneLabel,
       latestProse: parsed.prose, isFirstTurn: opening, onGenerationCost,
+      chapterContext: chapterDecisionContext(narrated),
+      chapterTurnCount: narrated.turnCount - (narrated.chapters.at(-1)?.turnRange[1] ?? 0),
     }),
     extractLedgerWithRetry({
       apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: narrated, latestGmRaw: raw, playerInput: input,

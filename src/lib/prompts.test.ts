@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildNarrationContext } from "./prompts";
+import { buildNarrationContext, chapterDecisionContext } from "./prompts";
 import { createEmptyCampaignLedger, type GameSession, type JournalEntry } from "./types";
 
 function journal(partial: Partial<JournalEntry> & Pick<JournalEntry, "id" | "text" | "turnNumber" | "importance">): JournalEntry {
@@ -108,6 +108,21 @@ it("keeps extraction input compact instead of resending the whole chapter transc
   // → 12100 for contextual magnitude judgment guidance + socialImpact visibility in the
   // journal slice — the model cannot judge repetition against history it cannot see
   expect(prompt.length).toBeLessThan(12100);
+});
+
+
+it("keeps the opening goal and recent aftermath in chapter decision context", async () => {
+  const session = fixture();
+  session.activeMessages = [
+    { id: "p1", role: "player", turnNumber: 1, rawText: "I carry the sealed token east.", prose: "I carry the sealed token east.", createdAt: "" },
+    { id: "g1", role: "gm", turnNumber: 1, rawText: "<gm_tick>private</gm_tick>The road stretches on.", prose: "", createdAt: "" },
+    { id: "p2", role: "player", turnNumber: 2, rawText: "I continue.", prose: "I continue.", createdAt: "" },
+  ];
+  expect(chapterDecisionContext(session, 10, 20)).toContain("[...middle of active chapter omitted");
+  const compact = chapterDecisionContext({ ...session, activeMessages: session.activeMessages.slice(0, 2) });
+  expect(compact).toContain("turn 1 player: I carry the sealed token east.");
+  expect(compact).toContain("turn 1 gm: The road stretches on.");
+  expect(compact).not.toContain("gm_tick");
 });
 
 it("keeps canonical inventory and durable memories available to chapter compression", async () => {

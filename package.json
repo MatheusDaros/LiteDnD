@@ -17,7 +17,9 @@
     "eval:social": "tsx scripts/social-eval/run.ts",
     "eval:dialogue": "tsx scripts/social-eval/dialogue-matrix.ts",
     "eval:turn-latency": "tsx scripts/turn-latency/run.ts",
-    "replay:record": "tsx scripts/replays/record.ts"
+    "replay:record": "tsx scripts/replays/record.ts",
+    "eval:chapters": "tsx scripts/chapter-cadence/run.ts",
+    "eval:chapter-decisions": "tsx scripts/chapter-cadence/decision-fixtures.ts"
   },
   "dependencies": {
     "@google/genai": "^3.11.1",

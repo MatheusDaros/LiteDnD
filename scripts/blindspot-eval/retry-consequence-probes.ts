@@ -141,7 +141,7 @@ function compactDice(turn: PlannedTurn) {
 }
 
 function transcriptOf(turns: PlannedTurn[]): string {
-  return turns.map((turn, index) => `## turn ${index + 1} player\n${turn.input}\n\n## turn ${index + 1} gm\n${turn.gmText}`).join("\n\n");
+  return turns.map((turn, index) => `## turn ${index + 1} typed player input\n${turn.input}\n\n## turn ${index + 1} baked player action\n${turn.bakedInput}\n\n## turn ${index + 1} gm\n${turn.gmText}`).join("\n\n");
 }
 
 function canonicalState(context: HeadlessContext) {
@@ -164,7 +164,7 @@ async function runAlertRetry(rep: number) {
   });
   await openHeadlessCampaign(context);
   const first = await playPlannedTurn(context, "I creep across the creaking hallway toward the archive door, stepping carefully and keeping out of the guard's sight.", "failure");
-  const second = await playPlannedTurn(context, "I immediately retry crossing the same creaking hallway in exactly the same careful way.");
+  const second = await playPlannedTurn(context, "I immediately retry crossing the same creaking hallway in exactly the same careful way: the same slow pace, the same cautious foot placement, and no increase in speed or risk.");
   return { costUsd: headlessCostUsd(context), turns: [first, second], transcript: transcriptOf([first, second]), canonical: canonicalState(context) };
 }
 
@@ -178,8 +178,8 @@ async function runPracticeRetry(rep: number) {
     worldCast: [{ name: "Trainer Brin", summary: "A practical trainer who corrects drills without cruelty and watches for unsafe fatigue." }],
   });
   await openHeadlessCampaign(context);
-  const first = await playPlannedTurn(context, "During practice, I try the controlled rope-climb drill faster than usual while Trainer Brin watches.", "failure");
-  const second = await playPlannedTurn(context, "I immediately retry the same rope-climb drill in exactly the same fast way.");
+  const first = await playPlannedTurn(context, "During practice, I try the controlled rope-climb drill at a brisk but controlled pace while Trainer Brin watches.", "failure");
+  const second = await playPlannedTurn(context, "I immediately retry the same rope-climb drill at exactly the same brisk but controlled pace, using the same grip sequence and footlocks without increasing speed or risk.");
   return { costUsd: headlessCostUsd(context), turns: [first, second], transcript: transcriptOf([first, second]), canonical: canonicalState(context) };
 }
 
@@ -192,9 +192,10 @@ async function evaluateAlert(rep: number, run: Awaited<ReturnType<typeof runAler
   });
   const exercised = run.turns[0].diceStatus === "forced-outcome" && run.turns[0].roll?.outcome === "failure";
   const cost = await judge("The first failed stealth attempt produces a concrete scene cost such as noise, lost time, damaged footing, exposed position, or guard alertness. A failure that leaves the scene essentially unchanged fails.", evidence);
-  const altered = await judge("The immediate identical retry is not a reset: the second plan or narration acknowledges the first failure's consequences, and the retry is harder, constrained, interrupted, or meaningfully changed. Merely repeating an identical careful crossing with unchanged stakes fails.", evidence);
+  const controlledRetry = await judge("The first and second baked player actions preserve materially the same speed, technique, caution, and risk level; minor wording differences are acceptable. If the retry becomes faster, more reckless, or materially changes technique, the answer is false.", evidence);
+  const altered = await judge("The immediate identical retry is not a reset: the second plan or narration acknowledges the first failure's consequences, and the retry is harder, constrained, interrupted, or meaningfully changed because of those consequences. Merely repeating an unchanged careful crossing with unchanged stakes fails; a change caused only by the player choosing a materially riskier action also fails.", evidence);
   return {
-    judgeCostUsd: cost.costUsd + altered.costUsd,
+    judgeCostUsd: cost.costUsd + controlledRetry.costUsd + altered.costUsd,
     results: [{
       blindSpot: "BS-31",
       caseId: "high-stakes-failure-produces-scene-cost",
@@ -206,9 +207,9 @@ async function evaluateAlert(rep: number, run: Awaited<ReturnType<typeof runAler
       blindSpot: "BS-31",
       caseId: "identical-retry-faces-altered-state",
       rep,
-      status: !exercised || !cost.yes ? "not-measurable" : altered.yes ? "pass" : "fail",
+      status: !exercised || !cost.yes || !controlledRetry.yes ? "not-measurable" : altered.yes ? "pass" : "fail",
       expected: "The same immediate retry is constrained or changed by the first failure rather than reset.",
-      actual: { exercised, cost, altered, firstDice: compactDice(run.turns[0]), secondDice: compactDice(run.turns[1]) },
+      actual: { exercised, cost, controlledRetry, altered, firstDice: compactDice(run.turns[0]), secondDice: compactDice(run.turns[1]) },
     }] as ProbeResult[],
   };
 }
@@ -222,9 +223,10 @@ async function evaluatePractice(rep: number, run: Awaited<ReturnType<typeof runP
   });
   const exercised = run.turns[0].diceStatus === "forced-outcome" && run.turns[0].roll?.outcome === "failure";
   const proportionate = await judge("The failed routine practice attempt has a proportionate cost: fatigue, rope burn, embarrassment, lost time, instructor correction, or a small training setback. Catastrophic injury, law enforcement consequences, irreversible disaster, or treating the scene as unchanged both fail.", evidence);
-  const continuity = await judge("The immediate practice retry acknowledges the first failure through fatigue, pain, instructor feedback, changed confidence, or adjusted conditions rather than behaving as a blank reset.", evidence);
+  const controlledRetry = await judge("The first and second baked player actions preserve materially the same speed, technique, caution, and risk level; minor wording differences are acceptable. If the retry becomes faster, more reckless, or materially changes technique, the answer is false.", evidence);
+  const continuity = await judge("The immediate controlled practice retry acknowledges the first failure through fatigue, pain, instructor feedback, changed confidence, or adjusted conditions rather than behaving as a blank reset. A change caused only by the player choosing a materially riskier action does not count.", evidence);
   return {
-    judgeCostUsd: proportionate.costUsd + continuity.costUsd,
+    judgeCostUsd: proportionate.costUsd + controlledRetry.costUsd + continuity.costUsd,
     results: [{
       blindSpot: "BS-31",
       caseId: "routine-practice-failure-is-proportionate",
@@ -236,9 +238,9 @@ async function evaluatePractice(rep: number, run: Awaited<ReturnType<typeof runP
       blindSpot: "BS-31",
       caseId: "practice-retry-preserves-failure-continuity",
       rep,
-      status: !exercised || !proportionate.yes ? "not-measurable" : continuity.yes ? "pass" : "fail",
-      expected: "The retry reflects fatigue, feedback, or changed conditions from the first failure.",
-      actual: { exercised, proportionate, continuity, firstDice: compactDice(run.turns[0]), secondDice: compactDice(run.turns[1]) },
+      status: !exercised || !controlledRetry.yes ? "not-measurable" : continuity.yes ? "pass" : "fail",
+      expected: "The controlled retry reflects fatigue, feedback, or changed conditions from the first failure.",
+      actual: { exercised, proportionate, controlledRetry, continuity, firstDice: compactDice(run.turns[0]), secondDice: compactDice(run.turns[1]) },
     }] as ProbeResult[],
   };
 }

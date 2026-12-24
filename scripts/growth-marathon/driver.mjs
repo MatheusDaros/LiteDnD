@@ -29,7 +29,7 @@ export async function connect(cdpPort = 29229, appUrl = process.env.LITEDND_APP_
 
   const api = {
     evaluate,
-    navigate: async (url) => { await sendRaw('Page.navigate', { url }); },
+    navigate: async (url = configuredAppUrl) => { await sendRaw('Page.navigate', { url }); },
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
 
     async snapshot() {
@@ -50,6 +50,7 @@ export async function connect(cdpPort = 29229, appUrl = process.env.LITEDND_APP_
             traits: s.playerMechanics.traits,
             progress: s.playerMechanics.progress,
             growthLog: s.playerMechanics.growthLog,
+            growthRejections: s.playerMechanics.growthRejections ?? [],
           } : null,
           lastMessageRole: s.activeMessages.length ? s.activeMessages[s.activeMessages.length - 1].role : null,
           sceneExcerpt: (() => {
@@ -91,6 +92,12 @@ export async function connect(cdpPort = 29229, appUrl = process.env.LITEDND_APP_
       const key = await evaluate(`localStorage.getItem('litednd:apiKey')`);
       if (!key && process.env.GEMINI_API_KEY) {
         await evaluate(`localStorage.setItem('litednd:apiKey', ${JSON.stringify(process.env.GEMINI_API_KEY)})`);
+        // the app read its settings at load time, before the key existed — reload
+        // so every pipeline stage sees the key rather than failing sheet derivation
+        // or, worse, treating media toggles from a stale settings snapshot as live
+        await this.navigate(configuredAppUrl);
+        await this.sleep(6000);
+        await this.waitApi();
         return 'injected';
       }
       return key ? 'present' : 'missing';

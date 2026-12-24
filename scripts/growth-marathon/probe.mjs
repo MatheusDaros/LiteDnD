@@ -82,8 +82,9 @@ async function main() {
   }
 
   writeFileSync(join(dir, 'summary.json'), JSON.stringify(summary, null, 2));
-  log('ALL PROBES DONE — summary at', join(dir, 'summary.json'));
-  process.exit(0);
+  const failures = summary.filter((v) => v.fatal).length;
+  log('ALL PROBES DONE — summary at', join(dir, 'summary.json'), failures ? `(${failures}/${summary.length} worlds FAILED)` : '(all worlds completed)');
+  process.exit(failures ? 1 : 0);
 }
 
 main().catch((err) => { console.error('probe runner failed:', err); process.exit(1); });

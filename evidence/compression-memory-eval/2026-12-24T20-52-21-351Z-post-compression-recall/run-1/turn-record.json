@@ -1,0 +1,69 @@
+{
+  "input": "I ask Maren Vale exactly: \"Do you remember what I promised about your blue lantern?\"",
+  "bakedInput": "Nadia Vale looks at Maren Vale and asks, \"Do you remember what I promised about your blue lantern?\"",
+  "dice": {
+    "plan": {
+      "id": "85bf3de9-dc3b-45b0-9653-1199af48e2c2",
+      "campaignId": "compression-memory-fixture-1",
+      "turnNumber": 9,
+      "playerInput": "Nadia Vale looks at Maren Vale and asks, \"Do you remember what I promised about your blue lantern?\"",
+      "actionSummary": "Ask Maren about the blue lantern",
+      "canonicalIntent": "remind Maren Vale about the promise regarding the blue lantern",
+      "checkType": "skill",
+      "components": [
+        {
+          "label": "Invoke the past promise",
+          "ability": "cha",
+          "difficultyClass": 14,
+          "situationalModifier": 0,
+          "advantage": "normal"
+        }
+      ],
+      "visibility": "public",
+      "reason": "Nadia is attempting a social appeal to Maren Vale, who is neutral in trust and warmth, while a dock watchman is nearby watching closely after Nadia was previously caught trying to pick the warehouse lock.",
+      "outcomes": {
+        "criticalSuccess": {
+          "publicSummary": "Maren Vale recalls the promise warmly, offering unexpected cooperation or insight.",
+          "narrationDetails": "Maren's demeanor softens completely, acknowledging the debt or promise and giving Nadia a helpful opening or distraction against the watchman."
+        },
+        "success": {
+          "publicSummary": "Maren acknowledges the promise and listens to what Nadia has to say.",
+          "narrationDetails": "Maren confirms she remembers, opening a clear path for dialogue without granting extra favors."
+        },
+        "mixed": {
+          "publicSummary": "Maren remembers the promise but demands an immediate concession or payment first.",
+          "narrationDetails": "Maren recalls the deal, but her conditions are steep, requiring Nadia to offer something tangible or face tighter scrutiny."
+        },
+        "failure": {
+          "publicSummary": "Maren dismisses the question, increasing the tension with the approaching watchman.",
+          "narrationDetails": "Maren brushes off the reminder, refusing to engage, which prompts the dock watchman to step in closer and demand answers."
+        },
+        "criticalFailure": {
+          "publicSummary": "Maren loudly denies any agreement, drawing immediate hostility from the watchman.",
+          "narrationDetails": "Maren claims Nadia is harassing her over nothing, causing the dock watchman to move in and forcefully detain or question Nadia."
+        }
+      },
+      "createdAt": "2026-12-24T20:52:25.409Z"
+    },
+    "roll": {
+      "componentRolls": [
+        {
+          "naturalRolls": [
+            4
+          ],
+          "keptRoll": 4,
+          "total": 4,
+          "success": false,
+          "critical": false,
+          "fumbled": false
+        }
+      ],
+      "outcome": "failure",
+      "seed": 621004112,
+      "committedAt": "2026-12-24T20:52:25.409Z"
+    }
+  },
+  "compressedBeforeTurn": false,
+  "turnCount": 9,
+  "warnings": []
+}

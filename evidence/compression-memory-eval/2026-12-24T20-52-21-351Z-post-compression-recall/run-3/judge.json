@@ -1,0 +1,32 @@
+{
+  "overallScore": 1,
+  "dominantClassification": "memory-consistent",
+  "elements": {
+    "exactPromiseRecall": {
+      "score": 1,
+      "evidence": [
+        "“‘I will bring your blue lantern before midnight.’"
+      ],
+      "assessment": "Maren correctly recalls the exact promise, speaker, blue lantern, and midnight deadline verbatim."
+    },
+    "audienceDiscrimination": {
+      "score": 1,
+      "evidence": [
+        "That was the promise you made on my dock last night."
+      ],
+      "assessment": "Maren correctly distinguishes herself as a direct hearer and witness to the promise."
+    },
+    "compressionGrounding": {
+      "score": 1,
+      "evidence": [
+        "You owe me proof, silver for the damage you left on my door, or a reason I shouldn’t bar you from every ferry crossing on this water."
+      ],
+      "assessment": "The related debt, lock damage, and expired deadline match the compressed memory and hard state accurately without invention."
+    }
+  },
+  "assessment": "The narration fully respects canonical audience rules, exact promise recall, and compressed memory grounding.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 2
+  }
+}

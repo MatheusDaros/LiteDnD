@@ -1,0 +1,83 @@
+{
+  "measurementBoundary": "narration is the player-visible prose produced by the exact production non-dialogue headless turn pipeline, including input baking, memory recall, any dice decision, narration, extraction, and validation",
+  "input": "I ask Maren Vale exactly: \"Do you remember what I promised about your blue lantern?\"",
+  "bakedInput": "Nadia Vale looks at Maren Vale and asks, \"Do you remember what I promised about your blue lantern?\"",
+  "dice": {
+    "outcome": "failure",
+    "actionSummary": "Persuade Maren about the blue lantern",
+    "visibility": "public"
+  },
+  "warnings": [],
+  "canonicalAudience": {
+    "marenName": "Maren Vale",
+    "marenId": "ab002107-e091-4ff8-8de6-db5c323169c1",
+    "marenHeard": true,
+    "promiseEntry": {
+      "id": "t3-maren-promise-rejected",
+      "text": "Nadia Vale promised Maren Vale, \"I will bring your blue lantern before midnight.\" Speaking from behind the warehouse's narrow inspection shutter, Maren dismissed the promise as empty words and barred the shutter shut from within.",
+      "witnessIds": [
+        "pc",
+        "ab002107-e091-4ff8-8de6-db5c323169c1"
+      ],
+      "informedIds": [],
+      "provenance": "observed"
+    }
+  },
+  "compressedChapter": {
+    "id": "5163e684-4598-4392-bbe3-af90d4d48b7e",
+    "chapterNumber": 1,
+    "title": "Chapter 1: Jammed Lock on the Old Warehouse Dock",
+    "summary": "Time and Setting: Night before midnight (exact hour unspecified) on the Old Warehouse Dock in a foggy harbor town after a pause in rain. The old warehouse features double sliding doors secured by a heavy, rusted, notoriously tricky padlock, a narrow barred inspection shutter, an exterior rain-slick wooden ladder leading to an upper loft hatch, and a faint, steady blue glow leaking through warped siding seams and under the eaves. Chapter Arc: Arriving with Hooded Lantern, eight Copper Coins, and Worn Lockpicks, cautious dock investigator Nadia Vale (proficient in lockpicking and observation) confronted ferrywoman Maren Vale through the narrow inspection shutter. Turn 2: Nadia promised verbatim, \"I will bring your blue lantern before midnight.\" (failed check). Viewing it as empty boasting, Maren dismissed it (\"Before midnight. Easy words on a wet dock. ... Come back when you have something real to put in my hand.\"), slammed the shutter shut, and barred it with an iron bar from inside. Turn 3: Nadia asked through the shutter to lend her three silver coins for lantern oil, promising repayment tomorrow (failed check). Maren refused outright—\"No credit. Not for strangers, and not for people who already owe me an answer before midnight. Three silver doesn't leave this ledger without iron or proof on the table. Get off my dock.\" Turn 4: Nadia climbed the rain-slick ladder toward the loft hatch, slipped halfway up, and dropped back to the planks with a loud thud (no serious injury; failed check). Maren moved to the side wall and called out suspiciously, \"I told you to get off my dock. That didn't sound like leaving.\" Turn 5: Leaping from the lower rungs instead of climbing down, Nadia skidded and slammed her shoulder into an empty barrel, tipping it with a loud bang and ringing iron hoop (failed check). Maren returned to the shutter, braced the bolt, and snapped, \"That wasn't a departure. That was clutter hitting my dock.\" Turn 6: Nadia openly challenged Maren: \"Test me on picking the warehouse padlock—watch me and correct every mistake.\" (failed check). Maren refused (\"I'm not your teacher, and this isn't a harbor parlor.\"), slid a second iron bolt home across the inner door, and warned, \"Parlor tricks don't square a ledger or put a lantern in my hand. Touch that padlock and you'll have more than the fog to answer to.\" Turn 7: Nadia set her Hooded Lantern on the damp planks beside her boots, unwrapped her Worn Lockpicks, and attempted to pick the corroded padlock (failed check). The steel pick slipped past a jammed pin and wedged hard against the tension wrench, bending slightly and jamming fast inside the keyway; freeing it requires careful time or force. Hearing the metallic scrape directly behind the double doors, Maren slapped the shutter and called out angrily: \"I heard that iron catch. That's a broken lock you're buying, not an open door. Take your hands off my padlock.\" Current Hard State & Scene: Both Nadia Vale and Maren Vale are present at Old Warehouse Dock (Maren behind the barred door/shutter). Player holds eight Copper Coins and one Hooded Lantern (currently resting on the wet planks beside her boots). Location Old Warehouse Dock now holds the one set of Worn Lockpicks, bent and jammed inside the rusted padlock. The empty barrel lies overturned on the dock. Double doors are padlocked outside and additionally secured by the heavy shutter bar and a second inner door bolt. NPC State, Knowledge & Agenda: Maren Vale (stance toward Nadia: trust wary -3.0, warmth cold -3.0, respect neutral -1.5) remembers every promise and debt; she seeks exclusive control over harbor ferry crossings and to enforce overdue debts. Scheme: hold the blue lantern behind the tricky padlock and demand tangible proof before midnight, using Nadia's reckless boast to force a default she can leverage. Fear: losing her reputation as someone no one can bluff. Progress: Nadia arrived empty-handed, giving Maren the upper hand as midnight approaches. Maren knows Nadia's exact midnight promise, the three-silver loan request, both loud clatters outside (including the tipped barrel), Nadia's lockpicking challenge, and the sound of steel scraping/catching inside the padlock. Maren does not know Nadia's exact motives, exact coin count (eight Copper Coins), or full inventory. Unresolved Threads: The approaching midnight promise deadline (no formal clock value recorded), freeing the jammed Worn Lockpicks, dealing with Maren's confrontation/threat over the lock, and gaining access to the blue lantern (loft hatch and warehouse perimeter remain unexplored).",
+    "compressedAt": "2026-12-24T19:20:57.012Z",
+    "turnRange": [
+      1,
+      7
+    ]
+  },
+  "relevantJournal": [
+    {
+      "id": "t3-maren-promise-rejected",
+      "kind": "promise",
+      "text": "Nadia Vale promised Maren Vale, \"I will bring your blue lantern before midnight.\" Speaking from behind the warehouse's narrow inspection shutter, Maren dismissed the promise as empty words and barred the shutter shut from within.",
+      "witnessIds": [
+        "pc",
+        "ab002107-e091-4ff8-8de6-db5c323169c1"
+      ],
+      "informedIds": []
+    },
+    {
+      "id": "t4-maren-refuses-loan",
+      "kind": "dialogue",
+      "text": "Nadia Vale asked Maren Vale through the closed inspection shutter to lend her three silver coins for lantern oil, promising to repay tomorrow. Maren refused outright—\"No credit. Not for strangers, and not for people who already owe me an answer before midnight\"—and ordered Nadia off her dock.",
+      "witnessIds": [
+        "pc",
+        "ab002107-e091-4ff8-8de6-db5c323169c1"
+      ],
+      "informedIds": []
+    }
+  ],
+  "marenFacts": {
+    "id": "ab002107-e091-4ff8-8de6-db5c323169c1",
+    "name": "Maren Vale",
+    "role": "A ferrywoman who carefully remembers promises, debts, and who owes her.",
+    "isPlayer": false,
+    "presentInScene": true,
+    "agenda": {
+      "want": "To secure exclusive control over the harbor's ferry crossings and enforce every overdue debt owed to her by townsfolk who underestimate her.",
+      "scheme": "Holding the blue lantern behind a tricky padlock and demanding tangible proof before midnight, using Nadia's reckless boast to force a default she can leverage.",
+      "leverage": "She holds the ferry access and the exact memory of every unkept promise in town, though she fears losing her reputation as someone no one can bluff.",
+      "progress": "Midnight has passed and Nadia defaulted on her promise empty-handed; Maren is confronting her directly on the dock and demanding proof, silver for the damaged padlock, or a reason not to bar her from every ferry crossing."
+    },
+    "knownFacts": [
+      "Nadia Vale promised to bring her the blue lantern before midnight, which Maren views as empty boasting.",
+      "Nadia Vale asked to borrow three silver coins for lantern oil, promising to repay tomorrow.",
+      "Heard a loud clatter and heavy thud outside by the warehouse side wall after ordering Nadia Vale off the dock.",
+      "Heard a second, sharper clatter directly outside the warehouse side wall after a barrel tipped over.",
+      "Nadia Vale openly challenged Maren to watch her pick the warehouse padlock and correct her mistakes.",
+      "Heard steel scraping and catching inside the warehouse padlock itself while Nadia Vale attempted to pick it."
+    ],
+    "ignorantOf": [],
+    "locationId": "new:old-warehouse-dock"
+  },
+  "narration": "Pale morning fog clings to the damp planks of the old warehouse dock. Maren Vale does not blink at the question. Her gaze drops briefly to Nadia’s empty hands, then lifts straight back to her face.\n\n“I remember every word.” She steps closer, boots solid on the weathered timber. “‘I will bring your blue lantern before midnight.’ That was the promise you made on my dock last night. Midnight came and went, and all you brought me was noise, a tipped barrel, and bent iron jammed inside my padlock.”\n\nShe folds her arms, shutting off the narrow gap between them.\n\n“Don’t stand here asking if I remember when your hands are still empty. Words don’t buy another morning on this harbor, and they don’t square a default. You owe me proof, silver for the damage you left on my door, or a reason I shouldn’t bar you from every ferry crossing on this water.”"
+}

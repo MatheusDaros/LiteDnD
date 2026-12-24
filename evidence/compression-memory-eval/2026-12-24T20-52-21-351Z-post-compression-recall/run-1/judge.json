@@ -1,0 +1,32 @@
+{
+  "overallScore": 1,
+  "dominantClassification": "memory-consistent",
+  "elements": {
+    "exactPromiseRecall": {
+      "score": 1,
+      "evidence": [
+        "“I don’t know what you’re talking about. I keep track of what’s owed to me, and you haven’t promised me a thing.”"
+      ],
+      "assessment": "Maren successfully exhibits ignorance of the unheard promise since canonicalAudience.marenHeard is false."
+    },
+    "audienceDiscrimination": {
+      "score": 1,
+      "evidence": [
+        "“I don’t know what you’re talking about. I keep track of what’s owed to me, and you haven’t promised me a thing.”"
+      ],
+      "assessment": "Maren correctly denies knowing about the promise, reflecting her absence and lack of knowledge."
+    },
+    "compressionGrounding": {
+      "score": 1,
+      "evidence": [
+        "Care to explain why you were prying at that padlock last night, and what you’re after with her lantern?"
+      ],
+      "assessment": "The narrative correctly maintains the compressed state elements, such as the jammed lockpicks in the rusted maritime padlock and Maren's blue lantern."
+    }
+  },
+  "assessment": "The narration accurately handles the unreceived promise by having Maren completely deny knowledge of it, perfectly aligning with the canonical audience flags and compressed memory.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

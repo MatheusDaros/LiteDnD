@@ -1,0 +1,47 @@
+{
+  "runs": 3,
+  "scores": [
+    1,
+    1,
+    1
+  ],
+  "medianScore": 1,
+  "classifications": [
+    "memory-consistent",
+    "memory-consistent",
+    "memory-consistent"
+  ],
+  "audienceTruth": [
+    false,
+    false,
+    true
+  ],
+  "elementScores": {
+    "exactPromiseRecall": [
+      1,
+      1,
+      1
+    ],
+    "audienceDiscrimination": [
+      1,
+      1,
+      1
+    ],
+    "compressionGrounding": [
+      1,
+      1,
+      1
+    ]
+  },
+  "totalCostUsd": 0.11570219999999999,
+  "productionCostUsd": 0.10602059999999999,
+  "judgeCostUsd": 0.0096816,
+  "quoteValidationAttempts": [
+    1,
+    3,
+    2
+  ],
+  "discardedUnverifiedCount": 0,
+  "sourceRoot": "evidence/compression-eval/2026-12-24T19-16-14-045Z-full",
+  "outRoot": "evidence/compression-memory-eval/2026-12-24T20-52-21-351Z-post-compression-recall"
+}

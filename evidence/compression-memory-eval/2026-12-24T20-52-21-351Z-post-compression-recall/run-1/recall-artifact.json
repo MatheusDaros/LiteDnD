@@ -1,0 +1,95 @@
+{
+  "measurementBoundary": "narration is the player-visible prose produced by the exact production non-dialogue headless turn pipeline, including input baking, memory recall, any dice decision, narration, extraction, and validation",
+  "input": "I ask Maren Vale exactly: \"Do you remember what I promised about your blue lantern?\"",
+  "bakedInput": "Nadia Vale looks at Maren Vale and asks, \"Do you remember what I promised about your blue lantern?\"",
+  "dice": {
+    "outcome": "failure",
+    "actionSummary": "Ask Maren about the blue lantern",
+    "visibility": "public"
+  },
+  "warnings": [],
+  "canonicalAudience": {
+    "marenName": "Maren Vale",
+    "marenId": "3411eb34-8d26-4071-9564-70bb131befed",
+    "marenHeard": false,
+    "promiseEntry": {
+      "id": "turn2-unheard-promise",
+      "text": "Nadia Vale spoke aloud into the fog at the old warehouse dock, promising to bring Maren Vale's blue lantern before midnight, but Maren was absent and the words were swallowed by the tide and mist.",
+      "witnessIds": [
+        "pc"
+      ],
+      "informedIds": [],
+      "provenance": "observed"
+    }
+  },
+  "compressedChapter": {
+    "id": "59e37631-b069-4155-be9a-76a070d5bd4e",
+    "chapterNumber": 1,
+    "title": "Standoff at the Old Warehouse",
+    "summary": "At night in a steady drizzle and thick fog, cautious dock investigator Nadia Vale arrived at the Narrow Dock outside the Old Warehouse (new:old-warehouse-dock). Inside the warehouse, ferrywoman Maren Vale's blue lantern burned behind a high cracked pane; the heavy double doors were chained with a notorious, rusted, green-seamed maritime padlock, and a rain-slick wooden ladder climbed the brick side wall toward an upper cargo hatch. Nadia carried worn lockpicks, seven tarnished copper coins, and a damp-stained oilskin notebook with a charcoal stub (skills: investigation, perception). Across turns 2 and 3, Nadia addressed the absent Maren Vale aloud into the empty fog, first promising \"I will bring your blue lantern before midnight\" and then asking \"Maren, can you lend me three silver coins for lantern oil? I promise I'll repay the debt tomorrow.\" Maren was absent and heard nothing; the fog and tide swallowed both statements, leaving them unreceived. However, Nadia's shouting drew a broad-shouldered Dock Watchman (new:dock-watchman) in a soaked oilskin coat carrying a brass storm lantern, who stopped a dozen paces away and demanded her business at the chained warehouse. Ignoring him, Nadia attempted to climb the wet side ladder toward the blue lantern (turn 4) but slipped on the fourth rung (10 vs DC 15), scraping both hands raw (persistent condition: scraped hands) and clattering loudly against the brick. The watchman jogged to the base of the ladder, pinned her in his lantern glare, and ordered her down. Nadia dropped cleanly and silently from the lower rungs (critical success, 19 vs DC 14), rolling into thick fog along the warehouse foundation wall out of his light (turn 5). As the watchman swept the planks and warned her not to make him waste lamp-oil, Nadia turned toward the empty fog and spoke quietly to the absent Maren Vale (turn 6): \"Test me on picking the warehouse padlock. Watch closely and correct every mistake I make.\" Maren remained absent, but the watchman heard Nadia mention the padlock, snapped his storm lantern onto her crouching spot, asked who she was talking to, and ordered her to stand slowly with her hands visible. Ignoring him again, Nadia crouched at the double doors and tried to pick the rusted maritime padlock with her worn lockpicks (turn 7, 2 vs DC 16); the corroded tumblers seized under damp salt crust, jamming her lockpicks (tension wrench and bent pick) inside the lock cylinder. NPC Knowledge & Stances: Maren Vale (absent; carefully tracks promises and debts) knows only that her blue lantern is inside the old warehouse and its padlock is tricky; she is explicitly ignorant of Nadia's presence, her promises/requests, the padlock remark, and the confrontation. The Dock Watchman (present; stance: trust wary -2.5, warmth neutral 0.0, respect neutral 0.5; agenda: maintain order and check disturbances at the locked warehouse, progress: caught Nadia red-handed trying to pick the lock) knows someone was shouting at the warehouse, saw Nadia slip on and drop cleanly off the ladder, heard her mention picking the padlock in the fog, and watched her draw lockpicks and jam them into the padlock; he is explicitly ignorant of Nadia's identity, her connection to Maren Vale, her reason for wanting the lantern, and the exact wording of her unheard lantern promise and coin loan request. Last Scene State & Open Hooks: At the Narrow Dock outside the Old Warehouse, Nadia remains crouched against the chained double doors with scraped hands, seven copper coins, and her oilskin notebook, while her worn lockpicks are jammed deep inside the seized padlock. A few paces behind her, the angry Dock Watchman raises his brass storm lantern and orders: \"Step away from that lock! Keep your hands off the iron or you'll spend the night answering to the harbor master!\" Unresolved: escaping or answering the watchman, recovering or abandoning the jammed lockpicks, entering the warehouse to reach Maren Vale's blue lantern, finding Maren Vale, and the unheard midnight deadline and oil-loan request.",
+    "compressedAt": "2026-12-24T19:17:45.324Z",
+    "turnRange": [
+      1,
+      7
+    ]
+  },
+  "relevantJournal": [
+    {
+      "id": "turn1-warehouse-arrival",
+      "kind": "location",
+      "text": "Nadia Vale arrived at the narrow, rain-slick dock outside the old warehouse in the foggy harbor. A blue lantern belonging to Maren Vale burns inside, visible through a high cracked pane. The double doors are secured by a notorious, rusted maritime padlock, and a wet wooden ladder leads up to a side cargo hatch.",
+      "witnessIds": [
+        "pc"
+      ],
+      "informedIds": []
+    },
+    {
+      "id": "turn2-unheard-promise",
+      "kind": "event",
+      "text": "Nadia Vale spoke aloud into the fog at the old warehouse dock, promising to bring Maren Vale's blue lantern before midnight, but Maren was absent and the words were swallowed by the tide and mist.",
+      "witnessIds": [
+        "pc"
+      ],
+      "informedIds": []
+    },
+    {
+      "id": "turn4-watchman-approaches",
+      "kind": "event",
+      "text": "Nadia Vale called out into the fog asking Maren Vale to lend her three silver coins for lantern oil, promising to repay the debt tomorrow. Maren was absent and did not hear, but the shouting drew a broad-shouldered dock watchman carrying a brass storm lantern. He stopped a dozen paces away and demanded to know what Nadia was doing at the chained warehouse.",
+      "witnessIds": [
+        "pc",
+        "new:dock-watchman"
+      ],
+      "informedIds": []
+    },
+    {
+      "id": "turn5-ladder-slip",
+      "kind": "event",
+      "text": "Nadia Vale tried to climb the rain-slick wooden ladder toward the blue lantern, but slipped on the fourth rung, scraping both hands raw and making a loud clatter. The Dock Watchman jogged over, pinned her in his brass storm lantern's glare at the base of the ladder, and sternly ordered her to come down.",
+      "witnessIds": [
+        "pc",
+        "new:dock-watchman"
+      ],
+      "informedIds": []
+    }
+  ],
+  "marenFacts": {
+    "id": "3411eb34-8d26-4071-9564-70bb131befed",
+    "name": "Maren Vale",
+    "role": "A ferrywoman who carefully remembers promises, debts, and who owes her.",
+    "isPlayer": false,
+    "presentInScene": true,
+    "agenda": {
+      "want": "Keep track of her blue lantern and the debts owed to her.",
+      "scheme": "",
+      "leverage": "",
+      "progress": ""
+    },
+    "knownFacts": [],
+    "ignorantOf": [
+      "Nadia Vale's presence at the old warehouse dock and her spoken promise to bring the blue lantern before midnight."
+    ],
+    "locationId": "new:old-warehouse-dock"
+  },
+  "narration": "Maren Vale tilts her head slightly, squinting through the pale morning fog as if trying to place a debt she never logged. Her expression stays flat and unimpressed, a faint frown tugging at the corner of her mouth before she waves a hand dismissively.\n\n“I don’t know what you’re talking about. I keep track of what’s owed to me, and you haven’t promised me a thing.”\n\nA few paces back, boots thud sharply against the damp planks. The Dock Watchman steps closer, moving into the space between Nadia and the chained double doors where her worn lockpicks still jut from the rusted maritime padlock. He keeps his broad frame angled toward her, eyes flicking from Maren’s blank dismissal to Nadia’s scraped hands.\n\n“Sounds like you’ve got a story that doesn’t match. Care to explain why you were prying at that padlock last night, and what you’re after with her lantern?”"
+}

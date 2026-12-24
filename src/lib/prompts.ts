@@ -264,7 +264,7 @@ function gameContext(session: GameSession, ledgerQueryText = "", budgetTranscrip
     ledgerNarrationContext(session, ledgerQueryText, journalMemories),
     ...(session.playerMechanics ? [
       "## Player Character Capabilities (canonical — binding)\n" +
-      "The character genuinely has every capability listed here; treat them as fact exactly as written. Feats are discrete powers or techniques the character can reliably exercise — ordinary use is simply what happens in the fiction, and the dice system alone decides when a use is risky enough to check. Skills are trained proficiencies. Never have the character fail to possess, forget, or doubt a listed capability, and never grant them unlisted powers.\n" +
+      "The character genuinely has every capability listed here; treat them as fact exactly as written. Feats are discrete powers or techniques the character can reliably exercise — ordinary use is simply what happens in the fiction, and the dice system alone decides when a use is risky enough to check. Skills are trained proficiencies. Never have the character fail to possess, forget, or doubt a listed capability, and The feats list is the authoritative enumeration; powerSummary is texture that only ever restates it. Never grant them unlisted powers.\n" +
       JSON.stringify({
         powerSummary: session.playerMechanics.powerSummary,
         feats: session.playerMechanics.feats,
@@ -344,6 +344,7 @@ export function buildDialogueContext(
       gender: session.playerProperties?.gender,
       description: characterSetupSlice(session, 500),
       facts: player.knownFacts.slice(0, 6),
+      ...(session.playerMechanics?.feats.length ? { feats: session.playerMechanics.feats, featsAreCanon: "every feat listed is an established capability the player character genuinely has — feat use in conversation is fact, not a claim" } : {}),
     } : {}),
     "## Participants (voice cards and agendas are binding)\n" + JSON.stringify(participants.map((character) => ({
       ...identityPayload(character, true),

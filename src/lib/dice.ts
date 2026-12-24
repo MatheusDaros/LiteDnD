@@ -25,13 +25,14 @@ export function normalizeSkillLabel(value: unknown): string | undefined {
 
 export function normalizeFeat(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
-  const cleaned = value.replace(/\s+/g, " ").trim().slice(0, 120);
+  const cleaned = value.toLowerCase().replace(/\s+/g, " ").trim().slice(0, 120);
   return cleaned || undefined;
 }
 
 export function normalizeGrowthTarget(kind: ProgressAccumulator["kind"], target: string): string {
   if (kind === "ability") return target.toLowerCase().trim();
   if (kind === "skill") return normalizeSkillLabel(target) ?? "";
+  if (kind === "feat") return normalizeFeat(target) ?? "";
   return target.trim().slice(0, 120);
 }
 

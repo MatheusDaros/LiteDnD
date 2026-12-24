@@ -7,7 +7,7 @@
 
 import { GoogleGenAI } from "@google/genai";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { createSessionAccess, headlessCostUsd, playHeadlessTurn, settleHeadlessCampaign } from "../headless-engine/driver";
 import { calculateGenerationCostUsd, generationUsageFromMetadata } from "../../src/lib/generationCosts";
 import { emptyPlayerMechanics } from "../../src/lib/dice";
@@ -23,6 +23,7 @@ const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 const outArg = process.argv.indexOf("--out");
 const forceRejudge = process.argv.includes("--rejudge");
 const outRoot = outArg >= 0 ? process.argv[outArg + 1] : join("evidence/compression-memory-eval", `${stamp}-post-compression-recall`);
+if (resolve(outRoot) === resolve(sourceRoot)) throw new Error("--out must differ from --source; recall artifacts would overwrite compression evidence");
 const models = DEFAULT_MODEL_CONFIG;
 const exactPromise = "I will bring your blue lantern before midnight.";
 

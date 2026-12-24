@@ -161,11 +161,16 @@ export function aggregateVerdicts(runs) {
     const byProperty = {};
     for (const property of BATTLE_PROPERTIES) {
       const verdict = run.judge?.verdict?.properties?.[property];
-      byProperty[property] = verdict?.exercised ? {
+      byProperty[property] = !run.judge?.verdict ? {
+        judged: false,
+        exercised: false,
+        tracked: "not-applicable",
+      } : verdict?.exercised ? {
+        judged: true,
         score: verdict.score,
         tracked: verdict.tracked,
         exercised: true,
-      } : { exercised: false, tracked: "not-applicable" };
+      } : { judged: true, exercised: false, tracked: "not-applicable" };
     }
     matrix[run.scenarioId] = matrix[run.scenarioId] ?? [];
     matrix[run.scenarioId].push(byProperty);

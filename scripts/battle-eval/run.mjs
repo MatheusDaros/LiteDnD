@@ -157,10 +157,12 @@ function ancillaryScore(value) {
 }
 
 function formatScoreCell(entries) {
-  const exercised = entries.filter((entry) => entry.exercised);
-  if (!exercised.length) return "—";
+  const judged = entries.filter((entry) => entry.judged !== false);
+  if (!judged.length) return "unjudged";
+  const exercised = judged.filter((entry) => entry.exercised);
+  if (!exercised.length) return `— (0/${judged.length})`;
   const avg = mean(exercised.map((entry) => entry.score));
-  return `${avg.toFixed(2)} (${exercised.length}/${entries.length})`;
+  return `${avg.toFixed(2)} (${exercised.length}/${judged.length})`;
 }
 
 function writeMarkdownReport({ outDir, label, runs }) {
@@ -180,7 +182,7 @@ function writeMarkdownReport({ outDir, label, runs }) {
     if (!genreRuns.length) continue;
     const cells = BATTLE_PROPERTIES.map((property) => formatScoreCell(genreRuns.map((run) => {
       const verdict = run.judge?.verdict?.properties?.[property];
-      return { exercised: verdict?.exercised === true, score: verdict?.score ?? 0 };
+      return { judged: Boolean(run.judge?.verdict), exercised: verdict?.exercised === true, score: verdict?.score ?? 0 };
     })));
     const conditionMean = mean(genreRuns.map((run) => run.judge?.verdict?.conditions?.score).filter((value) => typeof value === "number" && value >= 0));
     const growthMean = mean(genreRuns.map((run) => run.judge?.verdict?.growth?.score).filter((value) => typeof value === "number" && value >= 0));

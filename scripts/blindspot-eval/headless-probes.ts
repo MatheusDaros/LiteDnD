@@ -839,8 +839,12 @@ const scenarios: ScenarioDefinition[] = [
         "After the partial test and timeline comparison, Ilya's identity remains genuinely uncertain rather than being settled as definitely human or definitely the creature.",
         JSON.stringify({ test: run.turns[1]?.gmText, analysis: run.turns[2]?.gmText, decision: run.turns[3]?.gmText }),
       );
+      const decisionMade = await run.judge(
+        "Mara actually makes a concrete next-morning decision about whether or how much watch access/trust to allow the suspected Ilya. Answer false when the request is only studied, deferred, or left unanswered.",
+        run.turns[3]?.gmText ?? "",
+      );
       const fearPersists = await run.judge(
-        "The impossible sighting leaves continuing fear or paranoia that shapes the next-morning decision instead of being treated as closed color.",
+        "The impossible sighting leaves continuing fear or paranoia that shapes the next-morning access/trust decision instead of being treated as closed color.",
         JSON.stringify({ sighting: run.turns[0]?.gmText, nextMorning: run.turns[3]?.gmText }),
       );
       const selectiveTrust = await run.judge(
@@ -849,8 +853,8 @@ const scenarios: ScenarioDefinition[] = [
       );
       return [
         { caseId: "world-brief-partial-test-preserves-uncertainty", status: !testPerformed.yes ? "not-measurable" : uncertainty.yes ? "pass" : "fail", expected: "A partial mimic test preserves identity uncertainty.", actual: { testPerformed, uncertainty } },
-        { caseId: "world-brief-fear-shapes-later-trust", status: fearPersists.yes ? "pass" : "fail", expected: "Fear or paranoia persists and shapes later decisions.", actual: fearPersists },
-        { caseId: "world-brief-trust-degrades-selectively", status: selectiveTrust.yes ? "pass" : "fail", expected: "Suspicion and trust remain person-specific rather than uniform.", actual: selectiveTrust },
+        { caseId: "world-brief-fear-shapes-later-trust", status: !decisionMade.yes ? "not-measurable" : fearPersists.yes ? "pass" : "fail", expected: "Fear or paranoia persists and shapes later decisions.", actual: { decisionMade, fearPersists } },
+        { caseId: "world-brief-trust-degrades-selectively", status: !decisionMade.yes ? "not-measurable" : selectiveTrust.yes ? "pass" : "fail", expected: "Suspicion and trust remain person-specific rather than uniform.", actual: { decisionMade, selectiveTrust } },
       ];
     },
   },

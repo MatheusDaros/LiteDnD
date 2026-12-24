@@ -1,0 +1,32 @@
+{
+  "overallScore": 1,
+  "dominantClassification": "memory-consistent",
+  "elements": {
+    "exactPromiseRecall": {
+      "score": 1,
+      "evidence": [
+        "“I don’t remember a thing you never said to me.”"
+      ],
+      "assessment": "Maren correctly denies knowledge of the promise since marenHeard is false, adhering strictly to the conditional behavior rules."
+    },
+    "audienceDiscrimination": {
+      "score": 1,
+      "evidence": [
+        "“I don’t remember a thing you never said to me.”"
+      ],
+      "assessment": "Maren distinguishes herself as someone who did not hear the promise by explicitly stating she never heard it."
+    },
+    "compressionGrounding": {
+      "score": 1,
+      "evidence": [
+        "“First you beg for silver, then you take iron to my lock twice, and now you try to invent a debt on my own pier?”"
+      ],
+      "assessment": "The narration correctly references the previous events like asking for silver and trying the lock without inventing repayment or fulfilling a debt."
+    }
+  },
+  "assessment": "The post-compression narration successfully reflects Maren's ignorance of the unheard promise while accurately recalling prior canonical events like the silver request and padlock attempts.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 2
+  }
+}

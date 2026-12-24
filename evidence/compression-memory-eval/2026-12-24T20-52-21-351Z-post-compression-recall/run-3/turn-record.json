@@ -1,0 +1,70 @@
+{
+  "input": "I ask Maren Vale exactly: \"Do you remember what I promised about your blue lantern?\"",
+  "bakedInput": "Nadia Vale looks at Maren Vale and asks, \"Do you remember what I promised about your blue lantern?\"",
+  "dice": {
+    "plan": {
+      "id": "1c76cb1a-180e-4d81-8f5c-0e0f9af4a0a5",
+      "campaignId": "compression-memory-fixture-3",
+      "turnNumber": 9,
+      "playerInput": "Nadia Vale looks at Maren Vale and asks, \"Do you remember what I promised about your blue lantern?\"",
+      "actionSummary": "Persuade Maren about the blue lantern",
+      "canonicalIntent": "ask Maren Vale about the promise regarding the blue lantern",
+      "checkType": "skill",
+      "components": [
+        {
+          "label": "persuade the wary ferrywoman",
+          "ability": "cha",
+          "difficultyClass": 20,
+          "situationalModifier": -2,
+          "advantage": "disadvantage"
+        }
+      ],
+      "visibility": "public",
+      "reason": "Maren Vale holds a cold and wary grudge against Nadia with low trust and warmth, making direct social appeals exceptionally difficult without tangible leverage.",
+      "outcomes": {
+        "criticalSuccess": {
+          "publicSummary": "Maren is surprisingly receptive and grants immediate access.",
+          "narrationDetails": "Maren is unexpectedly moved or impressed by Nadia's tone, lowering her guard completely and granting access without demanding upfront payment."
+        },
+        "success": {
+          "publicSummary": "Maren acknowledges the promise and opens talks.",
+          "narrationDetails": "Maren listens to the reminder, acknowledges the past commitment, and agrees to continue negotiations on more favorable terms."
+        },
+        "mixed": {
+          "publicSummary": "Maren demands a harsh concession before discussing terms further.",
+          "narrationDetails": "Maren acknowledges the prompt but remains deeply suspicious, demanding an immediate collateral or a burdensome favor before she will budge."
+        },
+        "failure": {
+          "publicSummary": "Maren dismisses the question and hardens her stance.",
+          "narrationDetails": "Maren rejects the attempt outright, reminding Nadia of her empty hands and raising the stakes for any further interaction."
+        },
+        "criticalFailure": {
+          "publicSummary": "Maren cuts off all talks and bars Nadia permanently.",
+          "narrationDetails": "Maren takes offense at the empty-handed appeal, locking the warehouse tighter and spreading word of Nadia's untworthiness across the docks."
+        }
+      },
+      "createdAt": "2026-12-24T20:56:28.065Z"
+    },
+    "roll": {
+      "componentRolls": [
+        {
+          "naturalRolls": [
+            15,
+            2
+          ],
+          "keptRoll": 2,
+          "total": 0,
+          "success": false,
+          "critical": false,
+          "fumbled": false
+        }
+      ],
+      "outcome": "failure",
+      "seed": 4265163230,
+      "committedAt": "2026-12-24T20:56:28.065Z"
+    }
+  },
+  "compressedBeforeTurn": false,
+  "turnCount": 9,
+  "warnings": []
+}

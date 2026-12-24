@@ -906,7 +906,7 @@ async function main() {
     summaryMap.set(key, summary);
   }
   const summaries = [...summaryMap.values()];
-  const report = [
+  const reportLines = [
     "# Headless blind-spot probe results",
     "",
     `Label: ${label}`,
@@ -916,7 +916,18 @@ async function main() {
     "| Blind spot | Case | Passes/measurable | Not measurable | Verdict |",
     "| --- | --- | ---: | ---: | --- |",
     ...summaries.map((summary) => `| ${summary.blindSpot} | ${summary.caseId} | ${summary.passes}/${summary.measurable} | ${summary.notMeasurable} | ${summary.verdict} |`),
-  ].join("\n") + "\n";
+  ];
+  if (harnessErrors.length > 0) {
+    reportLines.push(
+      "",
+      "## Harness errors",
+      "",
+      "| Scenario | Rep | Error |",
+      "| --- | ---: | --- |",
+      ...harnessErrors.map((error) => `| ${error.scenario} | ${error.rep} | ${error.error.replaceAll("|", "\\|").replaceAll("\n", " ")} |`),
+    );
+  }
+  const report = reportLines.join("\n") + "\n";
   await writeFile(join(outDir, "results.json"), JSON.stringify({ label, reps, totalCostUsd, summaries, results, harnessErrors, runs: runsOut }, null, 2));
   await writeFile(join(outDir, "report.md"), report);
   console.log(report);

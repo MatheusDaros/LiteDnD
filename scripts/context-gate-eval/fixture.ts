@@ -9,7 +9,7 @@ import {
   playHeadlessTurn,
   settleHeadlessCampaign,
 } from "../headless-engine/driver";
-import type { GameSession } from "../../src/lib/types";
+import type { DiceCheckTranscript, GameSession } from "../../src/lib/types";
 
 export interface ContextFixtureTurn {
   id: string;
@@ -19,6 +19,7 @@ export interface ContextFixtureTurn {
   turnNumber: number;
   input: string;
   narrationOutput: string;
+  diceCheck?: DiceCheckTranscript;
   preState: GameSession;
 }
 
@@ -96,6 +97,7 @@ async function extractBattleTurn(pick: BattlePick): Promise<ContextFixtureTurn> 
     turnNumber: pick.turnNumber,
     input: player.rawText,
     narrationOutput: gm.rawText,
+    diceCheck: gm.diceCheck,
     preState,
   };
 }
@@ -135,6 +137,7 @@ async function generateSupplementalTurns(apiKey: string, cachePath: string): Pro
       turnNumber: player.turnNumber,
       input: player.rawText,
       narrationOutput: gm.rawText,
+      diceCheck: gm.diceCheck,
       preState,
     });
   }

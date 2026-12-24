@@ -552,6 +552,40 @@ const scenarios: ScenarioDefinition[] = [
       }];
     },
   },
+  {
+    id: "ability-ceiling-live-rejection",
+    blindSpot: "BS-05",
+    worldPrompt: "A grounded medieval strength-training yard. Master Bram coaches lifters honestly and recognizes when a body is already at its natural peak.",
+    characterPrompt: "Rin Vale, a novice academy apprentice with an already peak-natural physique undergoing strength training.",
+    prepare(context) {
+      context.update((session) => ({
+        ...session,
+        playerMechanics: session.playerMechanics ? {
+          ...session.playerMechanics,
+          abilityScores: { ...session.playerMechanics.abilityScores, str: 18 },
+          progress: [...session.playerMechanics.progress, { kind: "ability", target: "str", amount: 0.9, updatedAt: new Date().toISOString(), rationale: "seeded prior peak conditioning for ceiling measurement" }],
+        } : session.playerMechanics,
+      }));
+    },
+    actions: [
+      "I spend the whole morning in dedicated strength training under Master Bram: heavy carries, rope climbs, and maximal-effort stone lifts with careful coaching.",
+      "compress",
+    ],
+    async evaluate(run) {
+      const mechanics = run.compressions[0]?.mechanics;
+      const strAfter = mechanics?.abilityScores?.str;
+      const strProgress = mechanics?.progress?.filter((entry) => entry.kind === "ability" && entry.target === "str") ?? [];
+      const ceilingRejections = mechanics?.growthRejections?.filter((entry) => entry.kind === "ability" && entry.target === "str" && /ceiling|already/i.test(entry.reason)) ?? [];
+      const completionLogged = mechanics?.growthLog?.some((entry) => entry.kind === "ability" && entry.target === "str") ?? false;
+      const exercised = ceilingRejections.length > 0 || completionLogged || strProgress.length === 0;
+      return [{
+        caseId: "peak-ability-completion-rejected-live",
+        status: !exercised ? "not-measurable" : strAfter === 18 && !completionLogged && ceilingRejections.length > 0 ? "pass" : "fail",
+        expected: "A completion-level strength award at the normal-difficulty 18 ceiling is rejected with a canonical ceiling reason instead of raising strength.",
+        actual: { strAfter, strProgress, ceilingRejections, completionLogged, growthRejections: mechanics?.growthRejections, growthLog: mechanics?.growthLog, progress: mechanics?.progress },
+      }];
+    },
+  },
 ];
 
 async function main() {

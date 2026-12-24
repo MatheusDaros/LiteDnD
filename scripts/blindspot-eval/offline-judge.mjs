@@ -7,14 +7,19 @@
 
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';
-import { dirname, join } from 'path';
+import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, '..', '..');
 const marathonRoot = join(repoRoot, 'evidence/growth-marathon/2026-12-24T01-22-20-756Z');
 const outIndex = process.argv.indexOf('--out');
-const outPath = outIndex >= 0 ? join(repoRoot, process.argv[outIndex + 1]) : join(repoRoot, 'evidence/blindspot-eval/offline-judge-results.json');
+const onlyIndex = process.argv.indexOf('--only');
+const selected = onlyIndex >= 0 ? new Set(process.argv[onlyIndex + 1].split(',').map((id) => id.trim()).filter(Boolean)) : null;
+const defaultOutName = selected
+  ? `offline-judge-results-${[...selected].join('-')}.json`
+  : 'offline-judge-results.json';
+const outPath = outIndex >= 0 ? resolve(repoRoot, process.argv[outIndex + 1]) : join(repoRoot, 'evidence/blindspot-eval', defaultOutName);
 mkdirSync(dirname(outPath), { recursive: true });
 
 if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY required');
@@ -41,8 +46,6 @@ const allProperties = [
 ];
 
 
-const onlyIndex = process.argv.indexOf('--only');
-const selected = onlyIndex >= 0 ? new Set(process.argv[onlyIndex + 1].split(',').map((id) => id.trim()).filter(Boolean)) : null;
 const properties = selected ? allProperties.filter(([id]) => selected.has(id)) : allProperties;
 if (!properties.length) throw new Error(`no properties selected; valid ids: ${allProperties.map(([id]) => id).join(',')}`);
 

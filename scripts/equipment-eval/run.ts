@@ -140,6 +140,19 @@ function elementsMissingVerifiedEvidence(verdict: JudgeVerdict): string[] {
     .map(([name]) => name);
 }
 
+function invalidateIncompleteScenario(verdict: JudgeVerdict): JudgeVerdict {
+  const unexercised = Object.entries(verdict.elements)
+    .filter(([, element]) => !element.exercised || element.score < 0)
+    .map(([name]) => name);
+  if (!unexercised.length) return verdict;
+  return {
+    ...verdict,
+    overallScore: -1,
+    dominantClassification: "not-exercised-by-scenario",
+    assessment: `${verdict.assessment} Measurement invalid: required scenario elements were not exercised: ${unexercised.join(", ")}.`,
+  };
+}
+
 async function judgeEquipment(transcript: string, inventoryTimeline: unknown, finalState: unknown): Promise<{ verdict: JudgeVerdict; costUsd: number; discardedUnverified: string[]; attempts: number }> {
   const ai = new GoogleGenAI({ apiKey: geminiApiKey });
   const inventoryJson = JSON.stringify(inventoryTimeline, null, 2);
@@ -167,7 +180,7 @@ async function judgeEquipment(transcript: string, inventoryTimeline: unknown, fi
     verdict = JSON.parse(text) as JudgeVerdict;
     discardedUnverified = discardUnverifiedQuotes(verdict, evidenceSource);
     const missing = elementsMissingVerifiedEvidence(verdict);
-    if (!missing.length) return { verdict, costUsd, discardedUnverified, attempts: attempt };
+    if (!missing.length) return { verdict: invalidateIncompleteScenario(verdict), costUsd, discardedUnverified, attempts: attempt };
     correction = `\n\nEXACT-QUOTE VALIDATION FAILURE: these exercised elements have no verified evidence quotes: ${missing.join(", ")}. Discarded unverified strings included: ${JSON.stringify(discardedUnverified.slice(0, 8))}. Return the complete corrected verdict with at least one contiguous exact transcript-or-JSON quote fewer than 180 characters for each of those elements.`;
   }
 

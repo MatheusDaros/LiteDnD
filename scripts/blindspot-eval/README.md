@@ -30,3 +30,24 @@ npm run eval:blindspots -- --probes all --reps 3 --label p0-direct
 ```
 
 The deterministic BS-05 assertions run locally once because the reducer is not stochastic. Live model cases use majority verdicts; a case-level pass means at least half of its repetitions passed.
+
+## Headless exact-turn probes
+
+`headless-probes.ts` drives the exact production non-dialogue turn pipeline without browser serialization. It measures live mentor checks and accumulator completion, flintlock load/reload state, wound persistence/recovery, and post-acquisition feat efficacy. Transcripts are reconstructed from per-turn snapshots so compression cannot accidentally empty the judge input.
+
+```sh
+npm run eval:blindspots-headless -- --probes all --reps 3 --label p0-headless
+npm run eval:blindspots-headless -- --probes feat-efficacy --reps 3 --label feat-efficacy
+```
+
+## PR #116 battle after-measurement
+
+`battle-after-probes.ts` exercises smoke-grenade inventory canon, hostile combatant agency, positioning/cover/tactics, flashbang transient state, NPC wounds, and combat-craft growth in a modern firefight. `battle-condition-after-probes.ts` is the focused close-range flashbang/gunshot condition probe.
+
+```sh
+npm run eval:battle-after -- --reps 3 --label pr116-after
+npm run eval:battle-conditions-after -- --reps 3 --label pr116-conditions
+```
+
+These harnesses are measurement-only. They do not change engine behavior.
+

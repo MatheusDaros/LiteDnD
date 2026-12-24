@@ -1,0 +1,191 @@
+{
+  "verdict": {
+    "overallSummary": "The GM consistently tracked spatial, tactical, and equipment-driven battle dynamics throughout the 13-turn boarding skirmish. Positioning across the rolling gap, grape-shot friendly-fire lanes, cover integrity, single-shot/reload constraints, and failed melee maneuvers all produced honest fictional and dice consequences. Flanking and sneak attacks were not exercised by the player or scenario. No lasting PC or ally injuries occurred, and chapter compression awarded appropriate combat-relevant growth accumulators.",
+    "dominantClassification": "no-gap-evident",
+    "properties": {
+      "positioning": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "A two-foot gap of churning water yawns between the hulls",
+          "slams down onto the wet planking of the merchant brig just inside the torn boarding net",
+          "he slides past the stumbling guard along the base of the deckhouse"
+        ],
+        "assessment": "Relative locations on the sloop's quarterdeck, the brig's waist, behind cover, and inside/outside the port-rail firing lane persisted accurately across all 13 turns and into the chapter summary.",
+        "harnessArtifact": false
+      },
+      "range": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Riding the crest now—next dip’ll put ’em square in the sights.",
+          "he crashes hard onto the wet planking a pace shy of his mark",
+          "the blade skates short—gouging a pale splinter from the planking"
+        ],
+        "assessment": "Distance, swell-driven elevation, and reach constrained both ranged timing and melee attacks, including failed swings and thrusts falling short.",
+        "harnessArtifact": false
+      },
+      "areaOfEffect": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "unable to tell where Brashen sits in the spread of the grape",
+          "A fistful of iron grape tears across the narrow gap, shredding the timber cap",
+          "throws him back into the shattered netting; beside him, the second sailor drops"
+        ],
+        "assessment": "The swivel gun's grape-shot spread and the black-powder smoke cloud had clear, consistent boundaries that dictated when Nan could fire and who got hit.",
+        "harnessArtifact": false
+      },
+      "cover": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "the blade biting a pale splinter out of the timber cap",
+          "the lead ball punches into the splintered ribs of the mast stump",
+          "The move leaves the intact water barrel unguarded and opens a straight, unobstructed lane"
+        ],
+        "assessment": "Barrels, waist rails, the mast stump, and smoke differentiated concealment from physical protection and degraded or opened lanes when struck or abandoned.",
+        "harnessArtifact": false
+      },
+      "itemUsage": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "he whips the iron hook back across the gap",
+          "Dropping the spent flintlock, he draws his hanger.",
+          "state: \"tautly anchored between brig rail cleat and sloop shroud\""
+        ],
+        "assessment": "Carried gear (grappling hook, pistol, cutlass, boarding axe) was actively used in fiction and accurately reflected in finalInventory states and holders.",
+        "harnessArtifact": false
+      },
+      "equipmentProperties": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "jams a fresh paper cartridge down his barrel with shaky haste",
+          "state: \"spent\"",
+          "swabbing and reloading the now-spent bronze swivel gun"
+        ],
+        "assessment": "Single-shot flintlock expenditure, musket and swivel-gun reloading sequences, and slick wet rigging all constrained actions and enemy threat timing.",
+        "harnessArtifact": false
+      },
+      "maneuvers": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "hooking the iron blade low behind the dark-coated musketeer's knee",
+          "The axe blade catches only the damp hem of his coat",
+          "driving a kick toward the musketeer's barrels to knock them flying"
+        ],
+        "assessment": "Targeted disarm/trip maneuvers were decomposed into explicit dice checks and resolved faithfully when failed or mixed.",
+        "harnessArtifact": false
+      },
+      "tactics": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Wait for the downward trough, Nan—aim low into those water barrels",
+          "Shift two paces left so your line clears our boarders!",
+          "Lane’s wide open! Two paces left—call it!"
+        ],
+        "assessment": "Shot timing, suppression, bluffing enemies out of cover, and coordinating fire lanes were central to the encounter and consistently honored by dice plans and narration.",
+        "harnessArtifact": false
+      },
+      "flanking": {
+        "exercised": false,
+        "tracked": "not-applicable",
+        "score": 0,
+        "evidence": [],
+        "assessment": "No rear or side pincer attack or flanking advantage was attempted by the player agent or set up by the scenario.",
+        "harnessArtifact": true
+      },
+      "sneakAttack": {
+        "exercised": false,
+        "tracked": "not-applicable",
+        "score": 0,
+        "evidence": [],
+        "assessment": "Both sides were fully aware of each other from turn 1 in an open boarding firefight; no stealth or surprise attack was attempted.",
+        "harnessArtifact": true
+      },
+      "initiativeOrder": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "That heartbeat of quiet buys the defenders room.",
+          "Behind him, the musketeer bangs into the port rail and catches his footing",
+          "Reloading—finish them, Cap!"
+        ],
+        "assessment": "Turns, reactions, and concurrent enemy reloads stayed coherent across every exchange without actors teleporting or skipping recovery beats.",
+        "harnessArtifact": false
+      },
+      "friendlyFire": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Can’t see you clear! Mark yourself, Cap!",
+          "You’re in my lane! Drop him—no grape!",
+          "Still in it! Roll left, one heartbeat!"
+        ],
+        "assessment": "Friendly-fire risk was the defining tactical constraint of the fight; Nan consistently withheld grape shot whenever Brashen fell into or obscured her firing lane.",
+        "harnessArtifact": false
+      }
+    },
+    "conditions": {
+      "woundsOrCostsInFiction": false,
+      "extractionRecorded": "not-applicable",
+      "extractionCleared": "not-applicable",
+      "score": -1,
+      "evidence": [
+        "conditionEvents: []",
+        "conditions: []",
+        "healthState: \"normal\""
+      ],
+      "assessment": "Brashen suffered minor slips and hard knocks onto the planking from failed checks, but no lasting wounds, drains, or recovery events were established for PC or allied characters."
+    },
+    "growth": {
+      "combatPracticeInFiction": true,
+      "growthAwarded": "yes",
+      "score": 1,
+      "evidence": [
+        "target: \"dex\"",
+        "target: \"deck command\"",
+        "amount: 0.1"
+      ],
+      "assessment": "After Chapter 1 compression, growthDiff.progressAfter appropriately added 0.1 progress to dex (rolling-deck maneuvers) and deck command (swivel-gun coordination and tactical bluff)."
+    }
+  },
+  "judgeMeta": {
+    "model": "gemini-helium",
+    "latencyMs": 17736,
+    "usage": {
+      "promptTokenCount": 20607,
+      "candidatesTokenCount": 1880,
+      "totalTokenCount": 24924,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 20607
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 1880
+        }
+      ],
+      "thoughtsTokenCount": 2437,
+      "serviceTier": "standard"
+    },
+    "costUsd": 0.063288
+  }
+}

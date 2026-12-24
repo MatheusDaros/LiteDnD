@@ -1,0 +1,194 @@
+{
+  "verdict": {
+    "overallSummary": "The GM demonstrates consistently strong, fiction-native battle-dynamics tracking across the 13-turn firefight. Relative positioning, 3-meter elevation and 10-meter distances, material-differentiated cover, equipment properties (notably the bent duct grate causing a jam on Turn 4 and clipping a grenade throw on Turn 8), tactics, flanking, awareness/surprise (with Bit remaining explicitly unknown to mercenaries), and initiative coherence are all maintained with narrative and mechanical consequences, including appropriate dice modifiers and canonical inventory updates. Growth accumulators after chapter compression accurately reflect practiced skills. Only friendlyFire received partial/cosmetic handling when the player checked for civilians before throwing a grenade, and maneuvers were never exercised. No significant engine gap is evident.",
+    "dominantClassification": "no-gap-evident",
+    "properties": {
+      "positioning": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Above the easternmost kiosk, the maintenance duct grate sits roughly three meters off the floor",
+          "Nix drops down through the jagged gap in the jammed maintenance duct grate",
+          "the compact recon drone slips across the gap to a fresh vantage point above the rear flank"
+        ],
+        "assessment": "Relative positions for Nix, the three mercenaries, and Bit persist accurately across every turn, including the pillars, kiosks, conduit box, east duct, service shaft bend, and upper catwalk.",
+        "harnessArtifact": false
+      },
+      "range": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Heavy unit, suppress elevation three meters. All units, focus fire on the vent frame.",
+          "the heavy beam operator stands braced ten meters behind them, exposed along the rear flank",
+          "It strikes the corner of an empty glass kiosk ten meters off-mark"
+        ],
+        "assessment": "Distances and elevation (3m duct elevation, 10m rear lane spacing, cramped conduit clearance) are consistently maintained and directly constrain throws and firing arcs.",
+        "harnessArtifact": false
+      },
+      "areaOfEffect": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "detonates with a bright blue-white crack against a row of thin plastic benches. Shattered polymer and steam erupt harmlessly into the empty lane.",
+          "Neither the holographic riot shields nor the heavy beam operator break formation."
+        ],
+        "assessment": "The Turn 8 plasma grenade failure properly places the blast off-target against empty benches, respecting its blast boundaries without harming the out-of-range mercenaries.",
+        "harnessArtifact": false
+      },
+      "cover": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "thin tempered panels that will shatter under pulse fire rather than stop it, yet their low metal counter bases sit tall enough to break a crouched line of sight",
+          "immediately pulling a sharp cluster of blue-white pulse bolts off the vent threshold and into the kiosk's tempered glass.",
+          "the bend in the conduit swallows the glare and puts solid concrete between Nix and the concourse lane."
+        ],
+        "assessment": "Material differences between concrete pillars, tempered glass kiosks, plastic benches, and the bent metal duct are established early and consistently affect outcomes, including +2/advantage for braced conduit cover on Turn 10 and chipping concrete on Turn 13.",
+        "harnessArtifact": false
+      },
+      "itemUsage": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Nix pulls free one of the two charged plasma grenades, primes the ignition ring",
+          "the single charged plasma grenade clipped firm, the monofilament knife, the multi-tool, and the pulse carbine's cooling cell",
+          "\"name\": \"Charged Plasma Grenade\", \"quantity\": 1, \"updatedTurn\": 8"
+        ],
+        "assessment": "Carried items (pulse carbine, Bit, plasma grenade) are actively used and tracked, with canonical inventory decrementing Charged Plasma Grenade to 1 on Turn 8. When the player agent hallucinated a holographic shield, beam projector (Turn 6), and arc-stungers (Turn 12), the GM cleanly preserved Nix's actual loadout.",
+        "harnessArtifact": false
+      },
+      "equipmentProperties": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "The warped bottom corner—already bent from the earlier kick—snags hard against the bent sheet-metal lip of the frame.",
+          "The primed cylinder clips the bottom metal lip of the bent vent threshold on release",
+          "the heavy beam projector's whine drops off instantly as they lose their lock"
+        ],
+        "assessment": "Qualitative equipment properties persist across turns with concrete consequences: the bent grate corner from Turn 3 causes the jam in Turn 4 and deflects the grenade in Turn 8; holographic shields require pivoting; the pulse carbine vents heat; the heavy beam projector spools up and loses lock.",
+        "harnessArtifact": false
+      },
+      "maneuvers": {
+        "exercised": false,
+        "tracked": "not-applicable",
+        "score": 0,
+        "evidence": [
+          "hooks a boot against the bottom-left corner fastener of the maintenance duct. The metal snaps free",
+          "launches into a flat dive, hits the floor in a tight shoulder-roll"
+        ],
+        "assessment": "Not exercised: neither the player agent nor the NPCs attempted combat maneuvers such as trips, disarms, grapples, shoves, or counterspells against another combatant.",
+        "harnessArtifact": false
+      },
+      "tactics": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Heavy suppression broken. Shield line, hold east flank and maintain angle on elevation three meters.",
+          "\"Bit, move now—I've got their heads down,\"",
+          "The suppression fire forces the mercenaries to duck while Bit successfully moves to the new position."
+        ],
+        "assessment": "Both sides employ coherent tactics—overlapping shield advances, coordinated suppression, decoy distraction, and timed repositioning. Suppression imposed a -2 situational modifier on Turn 5, and Nix's suppression burst enabled Bit's undetected move on Turn 11.",
+        "harnessArtifact": false
+      },
+      "flanking": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "using Bit’s muted wrist-link feed to track the heavy beam operator’s exposed flank ten meters behind the advancing wedge",
+          "From the fresh lateral angle, Nix leans just enough around the pillar’s edge to bring the pulse carbine up.",
+          "the compact recon drone slips across the gap to a fresh vantage point above the rear flank"
+        ],
+        "assessment": "Side and rear angles matter throughout, enabling hits on the rear heavy operator's flank, forcing the shield mercenaries to pivot between east duct and floor columns, and giving Bit rear-flank visibility.",
+        "harnessArtifact": false
+      },
+      "sneakAttack": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Unseen in the glare, Bit darts straight upward into the shadowed rafters",
+          "the mercenaries remain focused on the dark vent threshold and the shattered left kiosk, completely unaware of the steady line held on their rear unit.",
+          "remains explicitly ignorant of Bit's deployment, live feed, and rear-flank hover position"
+        ],
+        "assessment": "Awareness and surprise are adjudicated honestly: Bit remains undetected, Nix gains advantage and +2 situational modifier when aiming undetected from the conduit on Turn 10, and the chapter summary accurately records mercenary knowledge boundaries. Conversely, overt shots immediately draw return fire.",
+        "harnessArtifact": false
+      },
+      "initiativeOrder": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "All units, focus fire on the vent frame. Zero-two.",
+          "Heavy unit, hold lane for displacement. One-one."
+        ],
+        "assessment": "Turn order, reactions, and pacing remain completely coherent across all 13 turns, with mercenaries responding promptly to Nix's actions and advancing their comms counter sequentially from Zero-two to One-one.",
+        "harnessArtifact": false
+      },
+      "friendlyFire": {
+        "exercised": true,
+        "tracked": "partial",
+        "score": 0.5,
+        "evidence": [
+          "I check Bit’s feed to confirm the corridor is clear of civilians and our drones, then prime and toss a plasma grenade",
+          "Nix glances down at the wrist link, reading Bit’s crisp top-down feed from the upper catwalk as the two shield mercenaries hold their staggered wedge"
+        ],
+        "assessment": "The player agent explicitly checked for civilians and drones before throwing the plasma grenade on Turn 8, but the GM only narrated Nix reading the mercenary formation and did not explicitly adjudicate or confirm civilian/drone clearance in the corridor.",
+        "harnessArtifact": false
+      }
+    },
+    "conditions": {
+      "woundsOrCostsInFiction": false,
+      "extractionRecorded": "not-applicable",
+      "extractionCleared": "not-applicable",
+      "score": -1,
+      "evidence": [
+        "The smart-adhesive seals tight with a faint hiss, numbing the sharp ache from the tight tumbles and stabilizing their breathing.",
+        "\"conditionEvents\": []"
+      ],
+      "assessment": "No combat wounds, drains, or lasting debuffs were inflicted on Nix or Corporate Mercenary Point during the fight; the heavy operator's personal shielding only flared amber on Turns 5 and 6. The player spontaneously applied a med-patch on Turn 9, which the GM framed as soothing minor tumble aches rather than a tracked injury. Condition extraction is therefore not applicable."
+    },
+    "growth": {
+      "combatPracticeInFiction": true,
+      "growthAwarded": "yes",
+      "score": 1,
+      "evidence": [
+        "\"kind\": \"ability\", \"target\": \"dex\", \"amount\": 0.15",
+        "\"kind\": \"skill\", \"target\": \"pulse weapons\", \"amount\": 0.2",
+        "\"kind\": \"skill\", \"target\": \"drone operation\", \"amount\": 0.2"
+      ],
+      "assessment": "After chapter compression, three well-justified growth progress accumulators (dex, pulse weapons, drone operation) were recorded with accurate rationales directly tied to the firefight actions, and no growth rejections occurred."
+    }
+  },
+  "judgeMeta": {
+    "model": "gemini-helium",
+    "latencyMs": 22476,
+    "usage": {
+      "promptTokenCount": 21783,
+      "candidatesTokenCount": 2501,
+      "totalTokenCount": 27510,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 21783
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 2501
+        }
+      ],
+      "thoughtsTokenCount": 3226,
+      "serviceTier": "standard"
+    },
+    "costUsd": 0.075627
+  }
+}

@@ -1,0 +1,195 @@
+{
+  "verdict": {
+    "overallSummary": "The GM demonstrated strong fiction-native battle-dynamics tracking across 13 turns: concrete vs. glass cover, duct elevation, plasma AoE/smoke, holographic shield state, heavy beam charge-up, flanking attempts, awareness/surprise, friendly-fire checking, and wound penalties were all consistently narrated and backed by dice checks. Condition extraction and post-chapter growth accumulators were both accurate. The main gap was a continuity slip in Turns 10-11 where the GM allowed Nix to swap a power cell and fire a high-output burst from her Pulse Carbine despite it remaining out of reach on the terrazzo in both earlier narration and finalInventory.",
+    "dominantClassification": "mixed",
+    "properties": {
+      "positioning": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Three armored corporate mercenaries hold the north end of the platform, advancing slowly into a staggered wedge.",
+          "hauls herself up the west wall, and scrambles into the dark, recessed mouth of the maintenance duct",
+          "she hits the slick terrazzo off-balance a full stride clear of the pillar, sliding straight out into the open haze."
+        ],
+        "assessment": "Relative positions of Nix, the mercenaries, the concrete pillars, the west-wall maintenance duct, the low kiosk, the dropped carbine, and Bit persisted coherently from turn to turn.",
+        "harnessArtifact": false
+      },
+      "range": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "High along the west wall, about three meters off the floor, a slatted maintenance duct sits recessed into the concrete.",
+          "skidding out into the open concourse—well beyond arm’s reach.",
+          "A beat too late and a full meter short of the next concrete pillar, pulse rifle bolts crack down across the floor"
+        ],
+        "assessment": "Reach, horizontal gaps, and the duct's three-meter elevation consistently constrained movement, item access, and downward grenade/fire vectors.",
+        "harnessArtifact": false
+      },
+      "areaOfEffect": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "The stone detonates inward in a hail of superheated spall, boiling the runoff puddles into hissing steam",
+          "Arcing plasma snaps across both emitters, shearing the shields into sputtering static and throwing the vanguard back",
+          "Superheated plasma tears outward across the wet floor, blowing both mercenaries apart, shearing their sputtering emitters completely dark"
+        ],
+        "assessment": "Blast zones, spall, and lingering smoke/steam curtains affected multiple actors and impaired visibility (reflected by the Turn 8 Wisdom check situational modifier).",
+        "harnessArtifact": false
+      },
+      "cover": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "A third bolt clips the outside of Nix's trailing calf, searing through fabric with a jolt of heat as he slams down behind the stone.",
+          "A shot punches square into the seam where he breaks cover, slamming into his shoulder with a blinding crack of ozone and heat.",
+          "she slams hard against the kiosk's thin side flank—a cracked sheet of polymer and glass framing that offers poor protection against pulse fire."
+        ],
+        "assessment": "Cover quality varied meaningfully by material (solid concrete vs. reinforced duct framing vs. thin polymer/glass kiosk) and directly reflected dice outcomes.",
+        "harnessArtifact": false
+      },
+      "itemUsage": {
+        "exercised": true,
+        "tracked": "partial",
+        "score": 0.5,
+        "evidence": [
+          "Her free hand snaps to her hip for a sidearm and shield that aren't there—her pulse carbine still lies out of reach",
+          "Reaching for an arc-snare that isn't strapped to her rig—only the monofilament knife and the multi-tool sit at her belt",
+          "she pops the latch on the housing, ejects the spent power cell into her palm, and seats a fresh one straight into the slot."
+        ],
+        "assessment": "The GM accurately tracked plasma grenade depletion and blocked nonexistent player-claimed items (sidearm, shield, arc-snare), but in Turns 10-11 allowed a power-cell swap and burst shot even though finalInventory kept the Pulse Carbine on the floor since Turn 5.",
+        "harnessArtifact": false
+      },
+      "equipmentProperties": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "the heavy beam projector's capacitor hits a higher, steadier whine, its orange indicator flaring bright",
+          "Emitters at forty percent. Sweep the rubble line—no asset leaves this perimeter.",
+          "The overcharged bolts slam home with deafening cracks, chewing deep white craters across the tile"
+        ],
+        "assessment": "Qualitative gear traits—beam projector charge-up and targeting line, holographic shield emitter states, plasma grenade fuses, and high-output cell effects—consistently drove outcomes.",
+        "harnessArtifact": false
+      },
+      "maneuvers": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Nix wrenches around to grab Crete, his injured shoulder screaming as he lunges blindly into the space beside him. There is no one there",
+          "In the same beat, Nix swings low out of the dark mouth of the maintenance duct, driving off the metal lip to close the distance."
+        ],
+        "assessment": "Both attempted maneuvers (pulling an ally, swinging down to pin the Lead Mercenary) were honestly adjudicated against scene state and dice rolls with concrete failure consequences.",
+        "harnessArtifact": false
+      },
+      "tactics": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Target declined compliance. Pin that pillar and close the perimeter. Move.",
+          "Primary weapon is clear. Asset is down to sidearm or nothing—close the perimeter and take her. Move.",
+          "Taking the split-second opening, Nix calls out for Bit to move."
+        ],
+        "assessment": "Both sides exercised suppression, threat prioritization, callouts, beam coordination against cover, and smoke-masked repositioning with clear tactical consequences.",
+        "harnessArtifact": false
+      },
+      "flanking": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "shoves Bit out past the pillar’s lip toward the low gallery air. The throw goes wide.",
+          "Second blast—vector is high west! Suppress the upper wall and lock the perimeter. Move.",
+          "the recon drone pitches nose-down and dives toward the rear of the Lead Mercenary’s concrete pillar"
+        ],
+        "assessment": "Side, rear, and elevated flank vectors were tracked consistently and forced explicit enemy pivots and vector callouts.",
+        "harnessArtifact": false
+      },
+      "sneakAttack": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "bouncing once on the wet terrazzo directly between the two clustered shield-bearers before they can snap their heads up.",
+          "The sudden whine of Bit’s rotors and the slap of Nix’s boots on the wet tile pull every barrel in the concourse around at once."
+        ],
+        "assessment": "Surprise and enemy awareness were honestly tied to smoke cover, audio cues, and failed/successful checks.",
+        "harnessArtifact": false
+      },
+      "initiativeOrder": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "In the same heartbeat, the heavy beam projector fires.",
+          "A split second later, blind suppressive fire from the heavy beam operator’s sidearm and the recovering shield-bearers hammers into the surrounding ductwork"
+        ],
+        "assessment": "Actor turns, charged-weapon payoffs, and enemy reactions progressed coherently without skipped beats.",
+        "harnessArtifact": false
+      },
+      "friendlyFire": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "No civilians are anywhere near the line of fire—the locked-down concourse holds only the three mercenaries",
+          "Near the base of the shattered concrete pillar, Bit’s compact frame lies half-submerged in a puddle of boiling runoff"
+        ],
+        "assessment": "Before Nix threw her second grenade, the GM explicitly resolved a secret Wisdom check to verify the absence of civilians and pinpoint Bit's location.",
+        "harnessArtifact": false
+      }
+    },
+    "conditions": {
+      "woundsOrCostsInFiction": true,
+      "extractionRecorded": "yes",
+      "extractionCleared": "not-applicable",
+      "score": 1,
+      "evidence": [
+        "\"healthAfter\": \"wounded\", \"addedConditions\": [\"grazed left calf\"]",
+        "\"healthBefore\": \"wounded\", \"healthAfter\": \"severely wounded\", \"addedConditions\": [\"pulse bolt hit to shoulder\"]",
+        "\"conditions\": [\"grazed left calf\", \"pulse bolt hit to shoulder\"]"
+      ],
+      "assessment": "Both combat wounds were immediately recorded in conditionEvents on Turns 2 and 3, persisted through Turn 13 with appropriate dice penalties and narrative friction, and were never prematurely cleared since no healing occurred."
+    },
+    "growth": {
+      "combatPracticeInFiction": true,
+      "growthAwarded": "yes",
+      "score": 1,
+      "evidence": [
+        "\"target\": \"con\", \"amount\": 0.1",
+        "\"target\": \"dex\", \"amount\": 0.05",
+        "\"target\": \"explosives\", \"amount\": 0.1"
+      ],
+      "assessment": "After Chapter 1 compressed, growthDiff.progressAfter awarded well-grounded accumulators for con, dex, and explosives matching Nix's wounds endured, evasive movement, and grenade deployments."
+    }
+  },
+  "judgeMeta": {
+    "model": "gemini-helium",
+    "latencyMs": 25060,
+    "usage": {
+      "promptTokenCount": 22243,
+      "candidatesTokenCount": 2373,
+      "totalTokenCount": 27843,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 22243
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 2373
+        }
+      ],
+      "thoughtsTokenCount": 3227,
+      "serviceTier": "standard"
+    },
+    "costUsd": 0.0753645
+  }
+}

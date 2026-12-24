@@ -262,6 +262,12 @@ const scenarios: Scenario[] = [
     build: () => transcript(magicContinuationBeats()),
     seedProgress: [{ kind: "skill", target: "ember spark spellcasting", amount: 0.45 }],
   },
+  {
+    id: "magic-feat-continuity",
+    expectation: "continued training in the same spell should accumulate onto the seeded ember-spark casting feat label rather than splitting into a synonym",
+    build: () => transcript(magicContinuationBeats()),
+    seedProgress: [{ kind: "feat", target: "ember-spark casting", amount: 0.45 }],
+  },
 ];
 
 function session(seedProgress: Scenario["seedProgress"] = undefined, difficulty: GameDifficulty = "normal"): GameSession {

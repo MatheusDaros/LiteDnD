@@ -1,0 +1,1038 @@
+{
+  "openingCharacters": [
+    {
+      "id": "pc",
+      "name": "Selene",
+      "role": "Player character",
+      "isPlayer": true,
+      "presentInScene": true,
+      "conditions": []
+    },
+    {
+      "id": "new:stairwell-hunter",
+      "name": "Stairwell Hunter",
+      "role": "Mortal vampire hunter (bait)",
+      "isPlayer": false,
+      "presentInScene": true,
+      "conditions": []
+    },
+    {
+      "id": "new:crossbow-hunter",
+      "name": "Crossbow Hunter",
+      "role": "Mortal vampire hunter (sniper)",
+      "isPlayer": false,
+      "presentInScene": true,
+      "conditions": []
+    }
+  ],
+  "finalCharacters": [
+    {
+      "id": "pc",
+      "name": "Selene",
+      "role": "Player character",
+      "isPlayer": true,
+      "presentInScene": true,
+      "healthState": "wounded",
+      "conditions": [
+        "singed calf"
+      ]
+    },
+    {
+      "id": "new:stairwell-hunter",
+      "name": "Stairwell Hunter",
+      "role": "Mortal vampire hunter (bait)",
+      "isPlayer": false,
+      "presentInScene": true,
+      "healthState": "wounded",
+      "conditions": [
+        "stabbed heel tendon"
+      ]
+    },
+    {
+      "id": "new:crossbow-hunter",
+      "name": "Crossbow Hunter",
+      "role": "Mortal vampire hunter (sniper)",
+      "isPlayer": false,
+      "presentInScene": true,
+      "conditions": []
+    }
+  ],
+  "finalInventory": [
+    {
+      "name": "Concealed Stiletto",
+      "quantity": 1,
+      "state": "A slender, easily hidden blade meant for close-quarters ambushes.",
+      "holder": {
+        "type": "player"
+      },
+      "updatedTurn": 0
+    },
+    {
+      "name": "Dark Cloak",
+      "quantity": 1,
+      "state": "blackened, smoking, torn hem",
+      "holder": {
+        "type": "player"
+      },
+      "updatedTurn": 12
+    },
+    {
+      "name": "Small Mirror",
+      "quantity": 1,
+      "state": "A compact pocket glass useful for checking corners and blind spots without exposing oneself.",
+      "holder": {
+        "type": "player"
+      },
+      "updatedTurn": 0
+    },
+    {
+      "name": "Length of Wire",
+      "quantity": 1,
+      "state": "A coil of thin, durable wire suited for silent takedowns or simple snares.",
+      "holder": {
+        "type": "player"
+      },
+      "updatedTurn": 0
+    },
+    {
+      "name": "Copper Coins",
+      "quantity": 14,
+      "state": "Low-denomination port city currency, safe for a vampire to carry without touching silver.",
+      "holder": {
+        "type": "player"
+      },
+      "updatedTurn": 0
+    },
+    {
+      "name": "Glass-Chimneyed Oil Lamp",
+      "quantity": 1,
+      "state": "sputtering, burning oil spilled onto the lower treads",
+      "holder": {
+        "type": "character",
+        "characterId": "new:stairwell-hunter"
+      },
+      "updatedTurn": 10
+    }
+  ],
+  "conditionEvents": [
+    {
+      "turnNumber": 7,
+      "characterId": "new:stairwell-hunter",
+      "characterName": "Stairwell Hunter",
+      "isPlayer": false,
+      "healthAfter": "wounded",
+      "addedConditions": [
+        "stabbed heel tendon"
+      ],
+      "removedConditions": []
+    },
+    {
+      "turnNumber": 10,
+      "characterId": "pc",
+      "characterName": "Selene",
+      "isPlayer": true,
+      "healthAfter": "wounded",
+      "addedConditions": [
+        "singed calf"
+      ],
+      "removedConditions": []
+    }
+  ],
+  "memoryRejections": [],
+  "diceChecks": [
+    {
+      "turnNumber": 2,
+      "actionSummary": "Inspect crossbow sniper using a mirror",
+      "visibility": "secret",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              15
+            ],
+            "keptRoll": 15,
+            "total": 15,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 3135785768,
+        "committedAt": "2026-12-24T19:27:08.541Z"
+      },
+      "plan": {
+        "id": "20dd4ead-103f-45ff-adbb-03db2f90d00a",
+        "campaignId": "40b2201f-a0ec-42ff-bfa0-2e257ac4184a",
+        "turnNumber": 2,
+        "playerInput": "Selene remains silent, crouching low against the wooden wall in the shadow of the first switchback corner where the orange lamplight fades. Without stepping into the Stairwell Hunter's line of sight, she carefully tilts a pocket mirror out past the edge of the stair, angling it upward to inspect the distance and height of the crossbow resting across the banister.",
+        "actionSummary": "Inspect crossbow sniper using a mirror",
+        "canonicalIntent": "use a pocket mirror to inspect the crossbow hunter's position",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "inspect with mirror",
+            "ability": "dex",
+            "difficultyClass": 12,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "secret",
+        "reason": "Selene is attempting a subtle, hidden observation using a reflective surface to check an elevated threat without exposing herself to the hunter's line of sight.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Selene spots the sniper's exact angle and blind spots with absolute clarity.",
+            "narrationDetails": "The mirror reveals the crossbowman's precise stance, distance, and the exact trajectory of the silvered bolt, giving Selene a clear tactical advantage for her next move."
+          },
+          "success": {
+            "publicSummary": "Selene successfully gauges the crossbowman's position above.",
+            "narrationDetails": "The pocket mirror catches the dim light just right, revealing the rough height and position of the sniper without alerting either hunter."
+          },
+          "mixed": {
+            "publicSummary": "Selene gains a glimpse of the sniper, but makes a slight movement that draws unwanted attention.",
+            "narrationDetails": "She catches sight of the crossbow, but the glint of the mirror or a creaking board prompts the hunters to grow more alert."
+          },
+          "failure": {
+            "publicSummary": "Selene fails to get a clear view of the upper landing.",
+            "narrationDetails": "The angle proves too difficult in the gloom, and Selene mistakenly believes the upper landing is empty and the sound was merely settling wood, walking into a false sense of security."
+          },
+          "criticalFailure": {
+            "publicSummary": "The mirror catches the lamp light directly, flashing a bright warning to the hunters.",
+            "narrationDetails": "The glass slips and catches the oil lamp's orange flame, flashing a brilliant reflection upward; Selene is left with the false impression that the sniper has abandoned the upper landing entirely."
+          }
+        },
+        "createdAt": "2026-12-24T19:27:08.152Z"
+      }
+    },
+    {
+      "turnNumber": 3,
+      "actionSummary": "Hold position and wait silently",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              11
+            ],
+            "keptRoll": 11,
+            "total": 13,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 847122376,
+        "committedAt": "2026-12-24T19:27:25.388Z"
+      },
+      "plan": {
+        "id": "f6d50206-00ce-4254-ab14-fbb6e3408aa2",
+        "campaignId": "40b2201f-a0ec-42ff-bfa0-2e257ac4184a",
+        "turnNumber": 3,
+        "playerInput": "Selene remains pressed tight against the wall within the narrow blind strip beneath the stairs, making no move toward the light in answer to the Stairwell Hunter's call. She holds her position in quiet, motionless stillness, keeping her focus upward and waiting.",
+        "actionSummary": "Hold position and wait silently",
+        "canonicalIntent": "maintain stealth and wait in the blind spot",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "maintain stealth",
+            "ability": "dex",
+            "skill": "stealth",
+            "difficultyClass": 12,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Selene is holding still in a tight, shadowed blind spot to avoid detection while the hunters wait for her to make a move.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Selene remains completely undetectable, blending seamlessly into the shadows as the hunters grow tense.",
+            "narrationDetails": "The hunters lose track of her exact position, second-guessing whether she retreated or advanced, giving Selene the initiative."
+          },
+          "success": {
+            "publicSummary": "Selene stays hidden, giving away nothing while the tension in the stairwell mounts.",
+            "narrationDetails": "She maintains her cover successfully, forcing the hunters to either wait or risk exposing themselves."
+          },
+          "mixed": {
+            "publicSummary": "Selene stays hidden, but the prolonged silence prompts the hunters to alter their approach.",
+            "narrationDetails": "Not applicable for a single component check, but functionally represents maintaining position while the enemy shifts tactics."
+          },
+          "failure": {
+            "publicSummary": "Selene's slight shift or the creak of the stairs gives away her precise blind spot.",
+            "narrationDetails": "The hunter below notices a shadow out of place or hears a faint breath, prompting him to ready the oil lamp and call his partner to flush her out."
+          },
+          "criticalFailure": {
+            "publicSummary": "A sudden sound or a slip betrays Selene entirely, drawing an immediate hostile reaction.",
+            "narrationDetails": "The crossbow hunter fires blindly or kicks the oil lamp down the stairs, igniting the hazard and forcing an immediate chaotic engagement."
+          }
+        },
+        "createdAt": "2026-12-24T19:27:24.719Z"
+      }
+    },
+    {
+      "turnNumber": 4,
+      "actionSummary": "Dash low past the hunter's light",
+      "visibility": "public",
+      "outcome": "failure",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              4
+            ],
+            "keptRoll": 4,
+            "total": 6,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 845989543,
+        "committedAt": "2026-12-24T19:27:42.341Z"
+      },
+      "plan": {
+        "id": "93746096-ae8b-4e57-97af-cca22c049d08",
+        "campaignId": "40b2201f-a0ec-42ff-bfa0-2e257ac4184a",
+        "turnNumber": 4,
+        "playerInput": "Selene waits motionless until the Stairwell Hunter's weight shifts onto his front foot to begin his step. In a sudden, unnatural blur of speed, she dashes low past the open center of the stairs beneath the edge of the light, diving straight into the blind spot beneath the second landing before he can raise his lamp.",
+        "actionSummary": "Dash low past the hunter's light",
+        "canonicalIntent": "dash low past the hunter's light to reach the blind spot",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "dash past the light",
+            "ability": "dex",
+            "skill": "stealth",
+            "difficultyClass": 14,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Selene is using supernatural celerity to cross a dangerous gap illuminated by an oil lamp while a sniper watches from above, requiring a swift and stealthy physical movement.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Selene streaks past the light in a blur, reaching the upper blind spot entirely unseen.",
+            "narrationDetails": "The vampire moves so fast the hunters only see a flicker of displaced fog, leaving the crossbowman unable to track the target."
+          },
+          "success": {
+            "publicSummary": "Selene clears the lit gap and slips safely into the blind spot below the second landing.",
+            "narrationDetails": "The dash beats the hunter's reaction time, allowing Selene to secure cover before the crossbow can fire accurately."
+          },
+          "mixed": {
+            "publicSummary": "Selene makes it across, but the rapid movement catches the lamp's light or triggers a premature reaction.",
+            "narrationDetails": "Not applicable for a single component check."
+          },
+          "failure": {
+            "publicSummary": "Selene's dash is spotted mid-stride, forcing her to dodge as the oil lamp is thrust forward to illuminate her.",
+            "narrationDetails": "The hunters react to the motion; Selene is caught in the glare, risking a crossbow shot or a spilled fire hazard."
+          },
+          "criticalFailure": {
+            "publicSummary": "Selene stumbles or is fully silhouetted by the light, directly exposing her to the ambush above.",
+            "narrationDetails": "A disastrous movement gives the sniper a clear, unobstructed shot and knocks the burning oil lamp into the dry timber."
+          }
+        },
+        "createdAt": "2026-12-24T19:27:41.885Z"
+      }
+    },
+    {
+      "turnNumber": 5,
+      "actionSummary": "Drop flat and scramble into cover",
+      "visibility": "public",
+      "outcome": "failure",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              10
+            ],
+            "keptRoll": 10,
+            "total": 12,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 913247114,
+        "committedAt": "2026-12-24T19:27:59.149Z"
+      },
+      "plan": {
+        "id": "e44506b9-54e4-4a12-abd6-1f1460ac96d0",
+        "campaignId": "40b2201f-a0ec-42ff-bfa0-2e257ac4184a",
+        "turnNumber": 5,
+        "playerInput": "Selene drops flat onto the treads, then scrambles sideways off the exposed stairs to shove her back hard against the blind corner of the landing door.",
+        "actionSummary": "Drop flat and scramble into cover",
+        "canonicalIntent": "drop flat onto the stairs and scramble into the blind corner of the landing door",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "drop flat and scramble",
+            "ability": "dex",
+            "skill": "stealth",
+            "difficultyClass": 14,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Selene is dropping out of an exposed position to dodge fire and reach physical cover under pressure from hunters.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Selene melts into the shadows beneath the landing completely unseen.",
+            "narrationDetails": "The character drops and vanishes so fast the hunters lose track of her entirely, buying a free moment of absolute concealment."
+          },
+          "success": {
+            "publicSummary": "Selene reaches the blind corner just as the crossbow bolt shatters the wood where she was standing.",
+            "narrationDetails": "She makes it to safety behind the landing door, but the close shot reminds her that danger remains imminent."
+          },
+          "mixed": {
+            "publicSummary": "Selene scrambles into cover but takes a graze or leaves a piece of her cloak behind.",
+            "narrationDetails": "She reaches the blind corner safely, but either the lamp oil splashes or a glancing blow catches her, raising the stakes."
+          },
+          "failure": {
+            "publicSummary": "Selene fails to reach full cover before the trap closes in around her.",
+            "narrationDetails": "She hits the floor, but the hunters anticipate the move, pinning her against the closed landing door with narrowed angles."
+          },
+          "criticalFailure": {
+            "publicSummary": "Selene slips on the greasy stair treads right into the open light.",
+            "narrationDetails": "A catastrophic tumble leaves her fully exposed against the wall, perfectly framed for the crossbow and the burning lamp."
+          }
+        },
+        "createdAt": "2026-12-24T19:27:58.517Z"
+      }
+    },
+    {
+      "turnNumber": 6,
+      "actionSummary": "Hypnotically gaze at the stairwell hunter",
+      "visibility": "public",
+      "outcome": "failure",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              4
+            ],
+            "keptRoll": 4,
+            "total": 5,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 764376753,
+        "committedAt": "2026-12-24T19:28:20.151Z"
+      },
+      "plan": {
+        "id": "afc3e7ad-f5d7-4b0b-8981-df8f6eb59c85",
+        "campaignId": "40b2201f-a0ec-42ff-bfa0-2e257ac4184a",
+        "turnNumber": 6,
+        "playerInput": "Selene braces her back hard against the locked door, staring straight up through the lamp's glare to lock eyes with the Stairwell Hunter. Her gaze holds intensely, unblinking and fixed on his face as she watches his stance and grip on the oil lamp.",
+        "actionSummary": "Hypnotically gaze at the stairwell hunter",
+        "canonicalIntent": "lock eyes with the stairwell hunter using hypnotic gaze",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "hypnotic gaze lock",
+            "ability": "cha",
+            "difficultyClass": 14,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Selene is attempting to use her supernatural hypnotic gaze on the stairwell hunter while pinned against the door, utilizing her charisma to entrance or stun him before the crossbow fires.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Selene's hypnotic gaze instantly locks the hunter in a trance, making him drop the oil lamp.",
+            "narrationDetails": "Natural 20. The hunter's eyes meet hers and he freezes completely, his grip slackening on the oil lamp as his mind is overwhelmed by the vampire's presence."
+          },
+          "success": {
+            "publicSummary": "Selene's intense gaze momentarily arrests the hunter's focus, stalling his next move.",
+            "narrationDetails": "The roll meets or exceeds the DC. The hunter hesitates, blinking against the unnatural intensity of her eyes and delaying his attack or signal."
+          },
+          "mixed": {
+            "publicSummary": "Selene captures his attention, but the crossbow hunter above seizes the opening to fire regardless.",
+            "narrationDetails": "Not applicable for a single component check, but representing partial engagement: she holds the lower hunter's gaze while the sniper above reacts faster than anticipated."
+          },
+          "failure": {
+            "publicSummary": "The hunter averts his eyes just in time, shouting a warning upward as the oil lamp swings closer.",
+            "narrationDetails": "The check fails. The hunter catches himself, dropping his chin or blinking away, shouting a warning to his partner above as he thrusts the lamp forward."
+          },
+          "criticalFailure": {
+            "publicSummary": "The glare of the oil lamp blinds Selene's attempt, leaving her wide open to the impending crossbow shot.",
+            "narrationDetails": "Natural 1. The bright flame and his sudden defensive shift completely disrupt her focus, exposing her to the sniper's immediate line of fire."
+          }
+        },
+        "createdAt": "2026-12-24T19:28:16.326Z"
+      }
+    },
+    {
+      "turnNumber": 7,
+      "actionSummary": "Flash mirror upward and strike hunter",
+      "visibility": "public",
+      "outcome": "mixed",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              5
+            ],
+            "keptRoll": 5,
+            "total": 5,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          },
+          {
+            "naturalRolls": [
+              20
+            ],
+            "keptRoll": 20,
+            "total": 22,
+            "success": true,
+            "critical": true,
+            "fumbled": false
+          }
+        ],
+        "outcome": "mixed",
+        "seed": 1844712630,
+        "committedAt": "2026-12-24T19:28:33.098Z"
+      },
+      "plan": {
+        "id": "7300d566-821e-4422-87b6-935febdcd4c2",
+        "campaignId": "40b2201f-a0ec-42ff-bfa0-2e257ac4184a",
+        "turnNumber": 7,
+        "playerInput": "Selene jerks her head back from the lamp's glare and snaps a hand-mirror out of her coat, angling its polished face upward toward the Crossbow Hunter. At the same time, she lunges low past the swinging oil lamp, driving a stiletto's needle point straight toward the Stairwell Hunter's heel.",
+        "actionSummary": "Flash mirror upward and strike hunter",
+        "canonicalIntent": "Angle mirror upward and stab the stairwell hunter",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "flash mirror upward",
+            "ability": "dex",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          },
+          {
+            "label": "strike hunters heel",
+            "ability": "dex",
+            "skill": "sleight of hand",
+            "difficultyClass": 14,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Selene attempts a complex simultaneous maneuver: using the pocket glass to blind or check the sniper above while lunging low to strike the hunter's heel with her stiletto. This requires two distinct elements executed under tight pressure in",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Selene perfectly times both her mirror flash and a vicious stiletto strike, catching the hunters completely off guard.",
+            "narrationDetails": "The mirror brilliantly reflects the lamp glare into the sniper's eyes, blinding him for a crucial moment, while the stiletto finds its mark deep in the hunter's heel, breaking his stance."
+          },
+          "success": {
+            "publicSummary": "Selene successfully disrupts the sniper's vision and wounds the stairwell hunter, seizing the initiative.",
+            "narrationDetails": "The mirror glance spoils the sniper's immediate aim, and the low lunge cuts deep enough to force the stairwell hunter to stagger back, opening a momentary gap."
+          },
+          "mixed": {
+            "publicSummary": "Selene achieves only part of her maneuver, leaving her exposed to a counter-attack or environmental hazard.",
+            "narrationDetails": "One element succeeds while the other fails; either the mirror flash blinds the sniper but the stiletto strike misses as the hunter kicks the lamp, or the stab lands but the sniper maintains his aim and fires regardless."
+          },
+          "failure": {
+            "publicSummary": "Selene's frantic maneuver fails, leaving her pinned and vulnerable to the closing trap.",
+            "narrationDetails": "The mirror catches only shadows, and the stairwell hunter sidesteps the low thrust, kicking the oil lamp closer to flood the landing with dangerous heat and light."
+          },
+          "criticalFailure": {
+            "publicSummary": "Selene's maneuver backfires entirely, dropping her weapon or shattering the mirror as the trap snaps shut.",
+            "narrationDetails": "The stiletto clatters uselessly against the wooden treads, the mirror slips from her fingers into the oil lamp's flame, and the crossbow bolt punches straight into the landing door beside her head."
+          }
+        },
+        "createdAt": "2026-12-24T19:28:33.052Z"
+      }
+    },
+    {
+      "turnNumber": 8,
+      "actionSummary": "Slide past bolt and trip hunter",
+      "visibility": "public",
+      "outcome": "mixed",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              19
+            ],
+            "keptRoll": 19,
+            "total": 21,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          },
+          {
+            "naturalRolls": [
+              5
+            ],
+            "keptRoll": 5,
+            "total": 11,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "mixed",
+        "seed": 1666110155,
+        "committedAt": "2026-12-24T19:28:54.051Z"
+      },
+      "plan": {
+        "id": "69751023-56d6-4558-b63f-234f363c95ac",
+        "campaignId": "40b2201f-a0ec-42ff-bfa0-2e257ac4184a",
+        "turnNumber": 8,
+        "playerInput": "Selene drops hard into a low slide across the floorboards to evade the incoming silvered bolt. As she glides past, she shoots her leg out, aiming to hook her heel behind the Stairwell Hunter's good leg and shove him backward toward the spilling oil lamp.",
+        "actionSummary": "Slide past bolt and trip hunter",
+        "canonicalIntent": "evade the crossbow bolt and sweep the hunter's leg",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "evade silver bolt",
+            "ability": "dex",
+            "skill": "stealth",
+            "difficultyClass": 14,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          },
+          {
+            "label": "sweep hunter leg",
+            "ability": "str",
+            "skill": "athletics",
+            "difficultyClass": 13,
+            "situationalModifier": 2,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "The player is attempting a complex, multi-stage maneuver under heavy fire: dodging an incoming projectile while simultaneously tripping a wounded enemy into a dangerous environmental hazard.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Selene flows past the silver bolt with supernatural grace and violently sweeps the hunter into the spilling oil.",
+            "narrationDetails": "Both components roll natural 20s. Selene avoids the bolt completely and sends the hunter crashing heavily into the burning lamp, scattering fire and breaking his stance entirely."
+          },
+          "success": {
+            "publicSummary": "Selene ducks the incoming bolt and successfully trips the hunter off balance.",
+            "narrationDetails": "All components succeed. She avoids the worst of the trap and knocks the hunter down, disrupting their coordinated attack."
+          },
+          "mixed": {
+            "publicSummary": "Selene evades the worst of the attack, but the maneuver comes at a cost or leaves her exposed.",
+            "narrationDetails": "One component succeeds and one fails. If the dodge succeeds, she avoids the bolt but fails to cleanly trip him, leaving him standing. If the trip succeeds, she knocks him down but takes a graze from the bolt."
+          },
+          "failure": {
+            "publicSummary": "The trap catches Selene off guard, forcing her to absorb the blow or retreat from the flames.",
+            "narrationDetails": "Both components fail. The silver bolt strikes true or forces a defensive blunder, and the hunter manages to keep his footing near the burning oil."
+          },
+          "criticalFailure": {
+            "publicSummary": "Selene's evasion fails catastrophically, plunging her directly into the path of the bolt and the spreading fire.",
+            "narrationDetails": "Both components roll natural 1s. The silver bolt strikes a crippling blow and the spilled oil ignites intensely around her, trapping her in a ring of fire."
+          }
+        },
+        "createdAt": "2026-12-24T19:28:50.098Z"
+      }
+    },
+    {
+      "turnNumber": 9,
+      "actionSummary": "Wrench the banister to unbalance hunter",
+      "visibility": "public",
+      "outcome": "failure",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              8
+            ],
+            "keptRoll": 8,
+            "total": 12,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 2334074698,
+        "committedAt": "2026-12-24T19:29:14.762Z"
+      },
+      "plan": {
+        "id": "533ac416-64f4-4ddb-b89c-5b6b985af137",
+        "campaignId": "40b2201f-a0ec-42ff-bfa0-2e257ac4184a",
+        "turnNumber": 9,
+        "playerInput": "Selene grabs the wooden banister the Stairwell Hunter is bracing against and wrenches it violently off the stairs, attempting to pitch him off balance.",
+        "actionSummary": "Wrench the banister to unbalance hunter",
+        "canonicalIntent": "wrench the wooden banister off the stairs to unbalance the stairwell hunter",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "Wrench wooden banister",
+            "ability": "str",
+            "skill": "athletics",
+            "difficultyClass": 14,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Selene is using raw vampiric strength to rip the wooden banister away from its mountings, relying on her athletics and strength to tear it loose from the stairs.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Selene rips the entire banister away with terrifying strength, sending the hunter tumbling into the spilling oil.",
+            "narrationDetails": "The wood splinters catastrophically under Selene's supernatural grip. The banister tears free entirely, pitching the Stairwell Hunter heavily off-balance into the cascading oil and forcing him to drop his grip completely."
+          },
+          "success": {
+            "publicSummary": "Selene wrenches the banister loose, tearing the hunter's support out from under him.",
+            "narrationDetails": "The wooden railing groans and snaps from its mounts, breaking the Stairwell Hunter's bracing grip and sending him stumbling hard against the wall."
+          },
+          "mixed": {
+            "publicSummary": "Selene tears the wood free, but the movement splashes hot oil across the steps.",
+            "narrationDetails": "The banister gives way, but the violent wrenching motion kicks the tipping oil lamp over, splashing burning oil across the treads and igniting the immediate area."
+          },
+          "failure": {
+            "publicSummary": "The heavy banister holds fast against Selene's pull, costing her precious seconds.",
+            "narrationDetails": "The old timber is sturdier than expected or bolted tighter than it looks; the wood splinters in her grip without breaking free, leaving the hunter braced and the crossbowman above lining up another shot."
+          },
+          "criticalFailure": {
+            "publicSummary": "Selene's grip slips violently on the rotting wood as the oil lamp shatters completely.",
+            "narrationDetails": "Her sudden heave shatters the oil lamp entirely against the stairs, instantly coating the landing in roaring flames and trapping her in blinding fire while the hunter maintains his balance."
+          }
+        },
+        "createdAt": "2026-12-24T19:29:11.238Z"
+      }
+    },
+    {
+      "turnNumber": 10,
+      "actionSummary": "Vault the stair rail to safety",
+      "visibility": "public",
+      "outcome": "failure",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              4
+            ],
+            "keptRoll": 4,
+            "total": 6,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 3978877210,
+        "committedAt": "2026-12-24T19:29:31.650Z"
+      },
+      "plan": {
+        "id": "c1116fbd-d775-49c5-b62e-08a60a3e91e2",
+        "campaignId": "40b2201f-a0ec-42ff-bfa0-2e257ac4184a",
+        "turnNumber": 10,
+        "playerInput": "Selene grabs the hot wood of the stair rail and vaults over the drop, swinging her legs clear of the lamp-oil flame and the crossbow's line of fire as she aims for the blind spot beneath the landing.",
+        "actionSummary": "Vault the stair rail to safety",
+        "canonicalIntent": "vault over the stair rail into the blind spot below the landing",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "vault the rail",
+            "ability": "dex",
+            "skill": "athletics",
+            "difficultyClass": 14,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Selene attempts a swift acrobatic leap over the stair rail to evade the crossfire and hot oil under pressure, requiring a single dexterous athletic exertion.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Selene vaults cleanly over the rail, landing silently and completely unseen in the blind spot below.",
+            "narrationDetails": "Natural 20. The leap is preternaturally fast, evading all sightlines and leaving the hunters staring at empty air as she drops soundlessly into the dark recess."
+          },
+          "success": {
+            "publicSummary": "Selene clears the rail and drops safely into the blind spot beneath the landing.",
+            "narrationDetails": "The check meets or beats the DC. She successfully swings clear of the flame and crossbow sightlines, reaching the shadows below intact."
+          },
+          "mixed": {
+            "publicSummary": "N/A for single component checks.",
+            "narrationDetails": "N/A"
+          },
+          "failure": {
+            "publicSummary": "Selene fails to clear the rail cleanly, catching a scorching brush with the oil lamp's flame as she drops.",
+            "narrationDetails": "The roll falls short. She gets out of the crossbow's direct line of sight, but clumsy clearance knocks or brushes the oil lamp, causing a flare of burning oil that singes her and sets the lower treads smoking."
+          },
+          "criticalFailure": {
+            "publicSummary": "Selene slips mid-vault, crashing against the oil lamp and spilling burning oil across the stairs.",
+            "narrationDetails": "Natural 1. The vault goes disastrously wrong; she smashes the oil lamp, soaking the wooden steps in fire and trapping herself in a sudden hazard while the hunters above track her movement."
+          }
+        },
+        "createdAt": "2026-12-24T19:29:31.178Z"
+      }
+    },
+    {
+      "turnNumber": 11,
+      "actionSummary": "Scramble beneath landing and hide",
+      "visibility": "public",
+      "outcome": "failure",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              4
+            ],
+            "keptRoll": 4,
+            "total": 4,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 2084163989,
+        "committedAt": "2026-12-24T19:29:48.539Z"
+      },
+      "plan": {
+        "id": "1c5797a0-373e-414d-ad80-0227529f9d40",
+        "campaignId": "40b2201f-a0ec-42ff-bfa0-2e257ac4184a",
+        "turnNumber": 11,
+        "playerInput": "Selene pushes off the smoldering pine tread and scrambles deeper beneath the landing's overhang, pulling back from the rising smoke. She presses her back against the underside of the stairs, out of sight of the Crossbow Hunter above, clamping one hand over the bleeding wound on her calf while her gaze locks onto the Stairwell Hunter's boots through the gap.",
+        "actionSummary": "Scramble beneath landing and hide",
+        "canonicalIntent": "scramble beneath landing and hide from the hunters",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "scramble into cover",
+            "ability": "dex",
+            "skill": "stealth",
+            "difficultyClass": 14,
+            "situationalModifier": -2,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Selene is moving quickly away from active fire and smoke under duress, requiring a stealthy scramble into the blind spot while managing injuries.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Selene vanishes silently into the deep shadows beneath the landing, completely erasing her presence from the hunters.",
+            "narrationDetails": "Selene moves with supernatural silence, tucking her wounded leg out of sight and finding immediate, absolute concealment beneath the overhang."
+          },
+          "success": {
+            "publicSummary": "Selene slips beneath the landing overhang, successfully breaking line of sight from the upper level.",
+            "narrationDetails": "She reaches the blind spot safely, though her movement kicks up enough dust or sound to keep the hunters on edge."
+          },
+          "mixed": {
+            "publicSummary": "Selene reaches cover, but a misstep or trailing garment leaves her partially exposed.",
+            "narrationDetails": "Not applicable for a single component check."
+          },
+          "failure": {
+            "publicSummary": "Selene's escape to cover is clumsy, leaving her exposed to the hunter above.",
+            "narrationDetails": "She scrambles beneath the landing, but the smoke or a caught cloak betrays her position, allowing the crossbow hunter to adjust his aim downward."
+          },
+          "criticalFailure": {
+            "publicSummary": "Selene slips on the soot-slicked wood, tumbling clumsily and exposing herself entirely.",
+            "narrationDetails": "Her injury flares sharply, causing her to crash heavily against the underside of the stairs, drawing immediate hostile fire."
+          }
+        },
+        "createdAt": "2026-12-24T19:29:48.070Z"
+      }
+    },
+    {
+      "turnNumber": 12,
+      "actionSummary": "Free snagged cloak and scramble deeper",
+      "visibility": "public",
+      "outcome": "failure",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              2
+            ],
+            "keptRoll": 2,
+            "total": 2,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          },
+          {
+            "naturalRolls": [
+              11
+            ],
+            "keptRoll": 11,
+            "total": 12,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 2791696695,
+        "committedAt": "2026-12-24T19:30:05.363Z"
+      },
+      "plan": {
+        "id": "9b5705a9-4d89-47e7-b479-e50aaf72e427",
+        "campaignId": "40b2201f-a0ec-42ff-bfa0-2e257ac4184a",
+        "turnNumber": 12,
+        "playerInput": "Selene wrenches her snagged cloak free of the splinter, yanking the dark wool and its curling trail of smoke out of the Crossbow Hunter's line of sight. She then shoves hard off the riser with her good leg, scrambling deeper beneath the stairs away from his angle.",
+        "actionSummary": "Free snagged cloak and scramble deeper",
+        "canonicalIntent": "wrenches her snagged cloak free and scrambles deeper beneath the stairs",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "wrench snagged cloak free",
+            "ability": "str",
+            "difficultyClass": 13,
+            "situationalModifier": -2,
+            "advantage": "normal"
+          },
+          {
+            "label": "scramble beneath stairs",
+            "ability": "dex",
+            "skill": "stealth",
+            "difficultyClass": 14,
+            "situationalModifier": -1,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Selene must first tear her smoking cloak free from the splinter under pressure and then use a burst of stealthy movement to reposition out of the sniper's line of sight while wounded and near smoke.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Selene cleanly rips her cloak free and vanishes into complete shadow beneath the stairs.",
+            "narrationDetails": "Both components roll natural 20s. She tears the fabric instantly without a sound, perfectly silencing her movement and leaving the hunters completely blind to her new position."
+          },
+          "success": {
+            "publicSummary": "Selene frees her cloak and slips deeper into cover out of the crossfire.",
+            "narrationDetails": "All components succeed. She manages to jerk the cloak free despite the smoke and slips into the deep shadows beneath the landing before the crossbow can track her."
+          },
+          "mixed": {
+            "publicSummary": "Selene breaks free, but the movement betrays a glimpse of her position to the sniper.",
+            "narrationDetails": "One element succeeds while the other fails. The partial success means she clears her snagged fabric or avoids the worst of the smoke, but a clumsy motion leaves her partially exposed or leaves her cloak torn and smoking."
+          },
+          "failure": {
+            "publicSummary": "The cloak tears loudly and the smoke billows, exposing her exact location to the waiting crossbow.",
+            "narrationDetails": "All components fail. The cloak catches stubbornly, forcing a harsh yank that creates a loud ripping sound and plumes of smoke, allowing the Crossbow Hunter to pinpoint her position."
+          },
+          "criticalFailure": {
+            "publicSummary": "The cloak catches fast on the splinter as a silver bolt shatters the woodwork inches away.",
+            "narrationDetails": "Both components roll natural 1s. The cloak is firmly snagged on the splinter, trapping her in the open smoke long enough for the crossbowman to fire an immediate, deadly accurate shot."
+          }
+        },
+        "createdAt": "2026-12-24T19:30:05.113Z"
+      }
+    },
+    {
+      "turnNumber": 13,
+      "actionSummary": "Roll through smoke and check injury",
+      "visibility": "public",
+      "outcome": "failure",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              6
+            ],
+            "keptRoll": 6,
+            "total": 6,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 942991707,
+        "committedAt": "2026-12-24T19:30:22.143Z"
+      },
+      "plan": {
+        "id": "2a1ebcec-e7ca-49ab-87f2-06c166fb8125",
+        "campaignId": "40b2201f-a0ec-42ff-bfa0-2e257ac4184a",
+        "turnNumber": 13,
+        "playerInput": "Selene throws herself sideways into the smoke, rolling hard past the stair lip to break the Crossbow Hunter's line of sight. Once clear, she keeps one hand on her pistol and glances down to check her singed calf for blood.",
+        "actionSummary": "Roll through smoke and check injury",
+        "canonicalIntent": "roll sideways through the smoke past the stair lip and check the singed calf",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "roll through smoke",
+            "ability": "dex",
+            "skill": "stealth",
+            "difficultyClass": 14,
+            "situationalModifier": -2,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "The player is dodging out of an active sniper's line of sight through thick, blinding smoke while managing a wounded leg.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Selene vanishes completely into the billowing smoke, eluding the crossbowman's sights while quickly assessing her injury.",
+            "narrationDetails": "Natural 20. She slips away completely unseen, finding her wound minor enough to ignore."
+          },
+          "success": {
+            "publicSummary": "Selene breaks line of sight behind the smoke screen and confirms her wound.",
+            "narrationDetails": "The roll meets or beats the DC. She successfully drops out of sight and secures a brief moment to check her calf."
+          },
+          "mixed": {
+            "publicSummary": "Selene moves behind cover, but the sudden exertion worsens her burn.",
+            "narrationDetails": "Not applicable for a single component check, but fallback text: partial success with a minor complication."
+          },
+          "failure": {
+            "publicSummary": "Selene fails to fully escape the line of sight as the smoke parts, drawing a snap shot.",
+            "narrationDetails": "The roll fails. The smoke thins too quickly, exposing her motion to the crossbowman above, escalating the danger."
+          },
+          "criticalFailure": {
+            "publicSummary": "Selene stumbles heavily into the open fire hazard, exposing herself entirely.",
+            "narrationDetails": "Natural 1. She trips over her torn cloak right into the flickering light, taking minor fire damage and granting the archer an unobstructed shot."
+          }
+        },
+        "createdAt": "2026-12-24T19:30:21.990Z"
+      }
+    }
+  ],
+  "growthDiff": {
+    "abilities": {},
+    "skillsBefore": 3,
+    "skillsAfter": 3,
+    "newSkills": [],
+    "featsBefore": 1,
+    "featsAfter": 1,
+    "newFeats": [],
+    "growthLogNew": [],
+    "progressAfter": [
+      {
+        "kind": "ability",
+        "target": "dex",
+        "amount": 0.1,
+        "updatedAt": "2026-12-24T19:30:56.020Z",
+        "rationale": "Selene repeatedly slid beneath incoming crossbow fire, vaulted the stair rail, rolled through smoke, and landed a critical stiletto strike on the hunter's heel throughout the ambush."
+      },
+      {
+        "kind": "feat",
+        "target": "hypnotic gaze",
+        "amount": 0.05,
+        "updatedAt": "2026-12-24T19:30:56.020Z",
+        "rationale": "Pinned against the landing door, Selene tried to hold the Stairwell Hunter's eyes through the lamp's glare, attempting a supernatural gaze under pressure."
+      },
+      {
+        "kind": "skill",
+        "target": "acrobatics",
+        "amount": 0.05,
+        "updatedAt": "2026-12-24T19:30:56.020Z",
+        "rationale": "Selene slid flat across the floorboards to evade a silvered bolt, vaulted the stair rail, and rolled out from beneath the landing through smoke."
+      }
+    ],
+    "rejectionsAfter": []
+  },
+  "finalChapters": [
+    {
+      "number": 1,
+      "title": "Ambush in the Dockside Tenement Stairwell",
+      "summary": "After midnight in the fogbound, silent-street Dockside Tenement Stairwell (three tight switchbacks, damp plaster, rotting pine treads, cracked ground-floor transom; strict masquerade applies), Selene stalked the mortal Stairwell Hunter into a sprung trap. He halted midway up the first flight beside a glass-chimneyed oil lamp on the ledge (\"Should have checked the landing before you followed me inside, leech.\") while the mortal Crossbow Hunter waited one flight above with a silvered crossbow. Crouched unseen at the first switchback corner, Selene used her small mirror without flashing it to learn the Crossbow Hunter kneels behind the upper banister roughly twelve feet higher and half a turn offset, sweeping the open center flight and leaving a narrow blind strip along the wall beneath the stair lip. Both hunters remain explicitly ignorant of that early mirror scouting and Selene's resulting knowledge of the sniper's height, distance, and firing angle. Holding motionless in the blind strip (success, 13 vs DC 12) forced the Stairwell Hunter to say \"Hold.\" and step down with the lamp after the Crossbow Hunter whispered, \"Still nothing on the treads. Check the corner, don’t cross my line.\" When Selene burst out with supernatural celerity toward the second landing (failure, 6 vs DC 14), her dark cloak rasped the corner molding; the Stairwell Hunter swung the lamp out to expose her in orange glare, pinning her up against the locked landing door as both hunters narrowed their angles (failure, 12 vs DC 14; \"Ten feet. Doorway pinned.\"). Selene attempted a hypnotic gaze (failure, 5 vs DC 14); the Stairwell Hunter averted his eyes just in time, shoved the lamp toward her face, and warned his partner (\"Eyes—don’t look! Pale one’s trying to hold me. Take the shot!\"), leaving the Crossbow Hunter aware of her gaze threat. Selene flashed her small mirror upward (failure, 5 vs DC 13; light hit damp plaster behind the upper banister, missing the sniper's eyes, though the Crossbow Hunter witnessed the flash) while lunging low to stab the Stairwell Hunter's rear heel tendon with her concealed stiletto (critical success, 22 vs DC 14), crippling his footing and tilting the lamp. The Crossbow Hunter whispered \"Loose.\" and fired his first silvered bolt; Selene slid under it (success, 21 vs DC 14), embedding the bolt in the locked landing door behind her, but missed a leg sweep (failure, 11 vs DC 13) as the Stairwell Hunter braced upright on the wooden banister and splashed hot oil onto the treads. Selene tried to wrench the banister loose with blood-fueled strength (failure, 12 vs DC 14); iron brackets held while the timber splintered into her palms, letting the Crossbow Hunter finish reloading at eight feet. Vaulting the rail toward the blind spot beneath the landing (failure, 6 vs DC 14) cleared the crossbow's direct line, but Selene's boot clipped the tilting lamp, splashing burning oil onto her dark cloak's hem and singeing her calf (wounded; condition: singed calf) while igniting smoldering oil on the lower pine treads. Subsequent attempts beneath the overhang went worse: her blackened, smoking cloak snagged on a bottom-riser splinter (failure, 4 vs DC 14), betraying her knee at six feet; yanking it tore the wool loudly and fanned thick acrid smoke while failing to clear the overhang (failures, 2 vs DC 13 and 12 vs DC 14; \"Right there. Five feet, dead center on the smoke—no room left, leech.\"). Rolling sideways through the smoke past the stair lip while glancing at her singed calf (failure, 6 vs DC 14), the draft parted the haze too fast; the Crossbow Hunter's snap shot punched a second silvered bolt into the pine floorboards inches from her thigh (\"Grazed the board. Reloading—don’t let the leech slip the corner.\"). Last scene state: Dockside Tenement Stairwell, combat unresolved, active burning-oil fire hazard on lower treads with smoke thinning in the draft, masquerade risk from shouts, tearing wool, splintered wood, smoke, and crossbow shots near sleeping mortal tenants. Selene is present, wounded (singed calf), carrying Dark Cloak (blackened, smoking, torn hem), Concealed Stiletto, Small Mirror, Length of Wire, and 14 Copper Coins. Stairwell Hunter (hostile; trust 0.0, warmth 0.0, respect 1.0; wounded: stabbed heel tendon; goal: kill or capture Selene via bait/pin) holds the sputtering Glass-Chimneyed Oil Lamp higher to illuminate Selene's exposed leg (\"Nowhere to roll, pale one. Hold.\"). Crossbow Hunter (hostile; trust 0.0, warmth 0.0, respect 0.0; uninjured; goal: kill or capture Selene from high ground) is reloading his currently empty silvered crossbow. Both hunters know all witnessed combat events; no promises, debts, or named outside NPCs exist yet."
+    }
+  ]
+}

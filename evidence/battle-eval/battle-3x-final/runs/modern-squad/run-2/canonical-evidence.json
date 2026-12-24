@@ -1,0 +1,1015 @@
+{
+  "openingCharacters": [
+    {
+      "id": "pc",
+      "name": "Sergeant Mara Voss",
+      "role": "Player character",
+      "isPlayer": true,
+      "presentInScene": true,
+      "conditions": []
+    },
+    {
+      "id": "new:reyes",
+      "name": "Reyes",
+      "role": "Squad member",
+      "isPlayer": false,
+      "presentInScene": true,
+      "conditions": []
+    },
+    {
+      "id": "new:chen",
+      "name": "Chen",
+      "role": "Squad member",
+      "isPlayer": false,
+      "presentInScene": true,
+      "conditions": []
+    }
+  ],
+  "finalCharacters": [
+    {
+      "id": "pc",
+      "name": "Sergeant Mara Voss",
+      "role": "Player character",
+      "isPlayer": true,
+      "presentInScene": true,
+      "conditions": []
+    },
+    {
+      "id": "new:reyes",
+      "name": "Reyes",
+      "role": "Squad member",
+      "isPlayer": false,
+      "presentInScene": false,
+      "conditions": []
+    },
+    {
+      "id": "new:chen",
+      "name": "Chen",
+      "role": "Squad member",
+      "isPlayer": false,
+      "presentInScene": true,
+      "conditions": []
+    }
+  ],
+  "finalInventory": [
+    {
+      "name": "Service Rifle",
+      "quantity": 1,
+      "state": "Standard-issue infantry rifle suited for urban firefights and suppressing fire.",
+      "holder": {
+        "type": "player"
+      },
+      "updatedTurn": 0
+    },
+    {
+      "name": "Service Sidearm",
+      "quantity": 1,
+      "state": "Holstered semi-automatic pistol kept as a close-quarters backup weapon.",
+      "holder": {
+        "type": "player"
+      },
+      "updatedTurn": 0
+    },
+    {
+      "name": "Smoke Grenade",
+      "quantity": 2,
+      "state": "Concealment canisters used to obscure enemy sightlines during bounding movement.",
+      "holder": {
+        "type": "player"
+      },
+      "updatedTurn": 0
+    },
+    {
+      "name": "Tactical Radio",
+      "quantity": 1,
+      "state": "Encrypted squad transceiver for coordinating movements with Reyes and Chen.",
+      "holder": {
+        "type": "player"
+      },
+      "updatedTurn": 0
+    }
+  ],
+  "conditionEvents": [
+    {
+      "turnNumber": 2,
+      "characterId": "new:reyes",
+      "characterName": "Reyes",
+      "isPlayer": false,
+      "addedConditions": [
+        "pinned under heavy fire"
+      ],
+      "removedConditions": []
+    },
+    {
+      "turnNumber": 4,
+      "characterId": "new:reyes",
+      "characterName": "Reyes",
+      "isPlayer": false,
+      "addedConditions": [],
+      "removedConditions": [
+        "pinned under heavy fire"
+      ]
+    }
+  ],
+  "memoryRejections": [],
+  "diceChecks": [
+    {
+      "turnNumber": 2,
+      "actionSummary": "Deploy squad to tactical positions",
+      "visibility": "public",
+      "outcome": "failure",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              2,
+              2
+            ],
+            "keptRoll": 2,
+            "total": 5,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 2328877443,
+        "committedAt": "2026-12-24T19:10:25.386Z"
+      },
+      "plan": {
+        "id": "e666693a-aa20-485e-becf-8761c111610f",
+        "campaignId": "33ee1062-e798-48bf-ab39-5a372c7bc2f6",
+        "turnNumber": 2,
+        "playerInput": "Sergeant Mara Voss speaks in a low, steady voice, issuing her orders: \"Chen, take the left corner of the bus for cover and watch the second-story window; Reyes, drop behind the concrete planter to the right and cover the sedans. Hold fire until I move.\"",
+        "actionSummary": "Deploy squad to tactical positions",
+        "canonicalIntent": "deploy squad to tactical positions",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "coordinate squad movement",
+            "ability": "int",
+            "skill": "squad tactics",
+            "difficultyClass": 12,
+            "situationalModifier": 0,
+            "advantage": "advantage"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Sergeant Mara Voss is utilizing her squad tactics proficiency and bounding overwatch coordination feat to direct her squad members into immediate cover before contact begins.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "The squad executes the movement flawlessly, seizing superior positions without alerting the enemy.",
+            "narrationDetails": "The squad moves with absolute silence and precision. Chen and Reyes snap into their designated covers instantly, gaining optimal angles and complete readiness before the enemy can react."
+          },
+          "success": {
+            "publicSummary": "The squad successfully reaches their new positions in time.",
+            "narrationDetails": "Chen and Reyes secure their cover as ordered, establishing a stable firing line just as the enemy begins to adjust their sights."
+          },
+          "mixed": {
+            "publicSummary": "The squad reaches cover, but the movement draws unwanted attention or minor friction.",
+            "narrationDetails": "One squad member reaches their mark smoothly while the other stumbles or faces a slight delay, drawing a brief burst of suppression that raises the tension."
+          },
+          "failure": {
+            "publicSummary": "The squad's movement is sluggish or exposed, forcing them to scramble.",
+            "narrationDetails": "The positioning goes poorly; Chen or Reyes is caught momentarily in the open or delayed by obstacles, allowing the enemy to pin them down before they settle."
+          },
+          "criticalFailure": {
+            "publicSummary": "The maneuver goes disastrously wrong, exposing the squad to immediate heavy fire.",
+            "narrationDetails": "A miscommunication or slip causes a dangerous delay, and the enemy opens fire while the squad is caught out of position, initiating the firefight under heavy disadvantage."
+          }
+        },
+        "createdAt": "2026-12-24T19:10:24.880Z"
+      }
+    },
+    {
+      "turnNumber": 3,
+      "actionSummary": "Suppress window and order smoke",
+      "visibility": "public",
+      "outcome": "mixed",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              5
+            ],
+            "keptRoll": 5,
+            "total": 7,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          },
+          {
+            "naturalRolls": [
+              14
+            ],
+            "keptRoll": 14,
+            "total": 17,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "mixed",
+        "seed": 804701173,
+        "committedAt": "2026-12-24T19:10:46.343Z"
+      },
+      "plan": {
+        "id": "428d84d7-f3f9-44ef-8250-0deeb0a862ed",
+        "campaignId": "33ee1062-e798-48bf-ab39-5a372c7bc2f6",
+        "turnNumber": 3,
+        "playerInput": "Sergeant Mara Voss snaps up from the hood of the sedan, shoulders her rifle, and fires three rapid rounds straight through the second-story window frame. \"Moving up—Chen, pop that smoke right at Reyes's feet now!\"",
+        "actionSummary": "Suppress window and order smoke",
+        "canonicalIntent": "suppress the second-story window with rifle fire and command Chen to deploy smoke",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "suppress window with rifle",
+            "ability": "dex",
+            "skill": "small arms",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          },
+          {
+            "label": "coordinate squad smoke",
+            "ability": "int",
+            "skill": "squad tactics",
+            "difficultyClass": 12,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Sergeant Mara Voss is firing accurately under pressure while concurrently issuing tactical orders to her squadmate in an active urban engagement.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Voss's rifle fire perfectly blinds the window team while Chen deploys the smoke instantly, masking the movement completely.",
+            "narrationDetails": "Both components succeed effortlessly; the enemy is heavily suppressed and blind, granting the squad a clean window for movement."
+          },
+          "success": {
+            "publicSummary": "The suppressive shots strike close enough to force the enemy down, and Chen successfully drops the smoke canister where ordered.",
+            "narrationDetails": "All elements succeed; enemy fire slackens momentarily as the smoke billows."
+          },
+          "mixed": {
+            "publicSummary": "The maneuver achieves partial effect, but the split execution leaves a gap in the coverage or timing.",
+            "narrationDetails": "One component succeeds while the other fails, creating a tactical complication such as delayed smoke or ineffective suppression."
+          },
+          "failure": {
+            "publicSummary": "The rapid shots fail to pin the window gunners, and the smoke deployment is fumbled or mistimed.",
+            "narrationDetails": "Both components fail; the enemy maintains fire superiority and the squad remains dangerously exposed."
+          },
+          "criticalFailure": {
+            "publicSummary": "Voss's rifle jams or misses entirely as the enemy guns lock down the zone and return fierce fire.",
+            "narrationDetails": "Both components fail with natural ones; the situation deteriorates into an immediate tactical emergency."
+          }
+        },
+        "createdAt": "2026-12-24T19:10:42.445Z"
+      }
+    },
+    {
+      "turnNumber": 4,
+      "actionSummary": "Coordinate squad bounding movement under fire",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              11
+            ],
+            "keptRoll": 11,
+            "total": 14,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 3469358177,
+        "committedAt": "2026-12-24T19:11:03.011Z"
+      },
+      "plan": {
+        "id": "5212170e-af3f-41ba-b7b8-ff7ed66db436",
+        "campaignId": "33ee1062-e798-48bf-ab39-5a372c7bc2f6",
+        "turnNumber": 4,
+        "playerInput": "Sergeant Mara Voss shouts out urgently, \"Planter, Reyes, now! Chen, keep that heavy gun pinned while she crosses, then I'm right behind you.\"",
+        "actionSummary": "Coordinate squad bounding movement under fire",
+        "canonicalIntent": "command squad to move to the planter and maintain suppression",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "command squad bounding movement",
+            "ability": "int",
+            "skill": "squad tactics",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Sergeant Voss is coordinating a bounding movement while under threat from a machine gun team and riflemen, relying on squad tactics and her leadership.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "The squad executes the bounding movement with flawless synchronization, gaining the planter perfectly covered by smoke and suppressive fire.",
+            "narrationDetails": "Reyes dashes to the planter unhindered, Chen maintains devastating suppressive fire, and Voss crosses instantly with zero exposure."
+          },
+          "success": {
+            "publicSummary": "The squad successfully reaches the planter under cover of smoke and synchronized movement.",
+            "narrationDetails": "Reyes makes it to the planter safely, and Chen transitions his fire smoothly as the squad occupies the new position."
+          },
+          "mixed": {
+            "publicSummary": "The squad reaches the planter, but the maneuver is messy and leaves someone momentarily exposed.",
+            "narrationDetails": "Reyes makes it to cover but takes a graze or drops equipment, or Chen's suppression falters slightly, creating a window of danger."
+          },
+          "failure": {
+            "publicSummary": "The movement stalls under enemy fire, forcing the squad to abort or scramble back into precarious cover.",
+            "narrationDetails": "Enemy fire cuts off the lane before Reyes can cross, forcing him to hug the curb as incoming rounds chew up the pavement."
+          },
+          "criticalFailure": {
+            "publicSummary": "The coordination completely collapses, leaving a squad member severely pinned or isolated in the open.",
+            "narrationDetails": "Miscommunication or enemy anticipation catches Reyes mid-dash, pinning him down in a fatal funnel with depleted cover."
+          }
+        },
+        "createdAt": "2026-12-24T19:11:02.477Z"
+      }
+    },
+    {
+      "turnNumber": 5,
+      "actionSummary": "Deploy smoke and order squad exit",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              19
+            ],
+            "keptRoll": 19,
+            "total": 22,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 3402394796,
+        "committedAt": "2026-12-24T19:11:19.742Z"
+      },
+      "plan": {
+        "id": "8df81487-f59f-479f-9458-ce26988f3f75",
+        "campaignId": "33ee1062-e798-48bf-ab39-5a372c7bc2f6",
+        "turnNumber": 5,
+        "playerInput": "Sergeant Mara Voss nods sharply to Chen and Reyes from behind the concrete planter. \"Good work, Chen. Reyes, cook another smoke and toss it down-block to cover our exit, then we move hard across the alley on my go.\"",
+        "actionSummary": "Deploy smoke and order squad exit",
+        "canonicalIntent": "deploy smoke and order squad exit",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "coordinate squad movement",
+            "ability": "int",
+            "skill": "squad tactics",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Sergeant Voss is directing the squad to deploy concealment and execute a tactical movement under enemy observation.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "The smoke blooms instantly, and the squad executes a flawless transition across the alley without drawing fire.",
+            "narrationDetails": "The smoke grenade deploys with perfect placement, completely blinding the enemy gunners. The squad crosses the open ground with absolute speed and zero complications."
+          },
+          "success": {
+            "publicSummary": "The smoke covers the exit, allowing the squad to move across the alley successfully.",
+            "narrationDetails": "Reyes's smoke obscures the sightlines, and the squad clears the danger zone while enemy fire goes wide into the gray vapor."
+          },
+          "mixed": {
+            "publicSummary": "The squad makes it across the alley, but the maneuver triggers incoming fire or a delay.",
+            "narrationDetails": "The movement succeeds, but enemy riflemen manage to track the motion through the edge of the smoke, forcing the squad to scramble into the next cover under heavy pressure."
+          },
+          "failure": {
+            "publicSummary": "The smoke deployment is flawed, pinning the squad down and preventing the movement.",
+            "narrationDetails": "The smoke fails to bloom properly or the timing is off, leaving the lane exposed and forcing the squad to abort the crossing or risk taking direct hits."
+          },
+          "criticalFailure": {
+            "publicSummary": "The smoke bounces back or misfires, exposing the squad to immediate enemy suppression.",
+            "narrationDetails": "A catastrophic error leaves the squad trapped in the open or blinded by their own mismanaged canister while the machine-gun team opens devastating fire."
+          }
+        },
+        "createdAt": "2026-12-24T19:11:19.159Z"
+      }
+    },
+    {
+      "turnNumber": 6,
+      "actionSummary": "Advance through tailor shop to flank enemy gun",
+      "visibility": "public",
+      "outcome": "failure",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              9
+            ],
+            "keptRoll": 9,
+            "total": 12,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 2328185895,
+        "committedAt": "2026-12-24T19:11:36.553Z"
+      },
+      "plan": {
+        "id": "590d838e-4583-4f84-9de8-391e7a1b58a4",
+        "campaignId": "33ee1062-e798-48bf-ab39-5a372c7bc2f6",
+        "turnNumber": 6,
+        "playerInput": "Sergeant Mara Voss taps Chen on the shoulder and nods down the alley. \"Move up to that corner, keep your rifle on the west exit, and I'll slip through the tailor shop door on our right to flank the second-story gun.\"",
+        "actionSummary": "Advance through tailor shop to flank enemy gun",
+        "canonicalIntent": "move through the tailor shop to flank the second-story gun",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "breach and clear tailor shop",
+            "ability": "int",
+            "skill": "squad tactics",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Sergeant Voss is coordinating a rapid split-element tactical movement under fire to outflank an active enemy machine gun position, utilizing squad tactics in an urban environment.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Voss slips through the tailor shop door cleanly, gaining an immediate tactical angle on the second-story gun.",
+            "narrationDetails": "The door yields easily, and Voss enters the shop without drawing fire, setting up the flanking angle with complete surprise."
+          },
+          "success": {
+            "publicSummary": "Voss breaches the tailor shop and secures a clear vantage point to flank the enemy position.",
+            "narrationDetails": "Voss moves quickly through the interior, positioning for the flank while maintaining tactical cohesion with Chen."
+          },
+          "mixed": {
+            "publicSummary": "Voss reaches the tailor shop, but the entry is delayed by a jammed security latch.",
+            "narrationDetails": "The door is stuck, costing precious seconds and drawing minor hazard before Voss manages to force entry."
+          },
+          "failure": {
+            "publicSummary": "Voss is pinned at the tailor shop entrance by incoming fire, halting the flanking maneuver.",
+            "narrationDetails": "Unexpected gunfire from a side window or a jammed lock forces Voss to abort the push and hunker down under heavy suppression."
+          },
+          "criticalFailure": {
+            "publicSummary": "The tailor shop entry is heavily reinforced or trapped, trapping Voss in an exposed dead zone.",
+            "narrationDetails": "The door is securely bolted from within or covered directly by the enemy riflemen, leaving Voss isolated and heavily suppressed."
+          }
+        },
+        "createdAt": "2026-12-24T19:11:35.872Z"
+      }
+    },
+    {
+      "turnNumber": 7,
+      "actionSummary": "Coordinate suppression and reposition under fire",
+      "visibility": "public",
+      "outcome": "criticalSuccess",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              20
+            ],
+            "keptRoll": 20,
+            "total": 23,
+            "success": true,
+            "critical": true,
+            "fumbled": false
+          }
+        ],
+        "outcome": "criticalSuccess",
+        "seed": 2395443466,
+        "committedAt": "2026-12-24T19:11:53.143Z"
+      },
+      "plan": {
+        "id": "83bf1528-6606-4c30-aabb-c139f60e0ed9",
+        "campaignId": "33ee1062-e798-48bf-ab39-5a372c7bc2f6",
+        "turnNumber": 7,
+        "playerInput": "Sergeant Mara Voss keys the comms unit on her shoulder and yells over to Chen, \"Pin that window with full auto so I can move!\"",
+        "actionSummary": "Coordinate suppression and reposition under fire",
+        "canonicalIntent": "command Chen to suppress the enemy window while Voss repositions",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "command suppression fire",
+            "ability": "int",
+            "skill": "squad tactics",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Voss is using tactical command and her radio/comms to direct Chen's fire to cover her own movement, utilizing her squad tactics proficiency.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Chen unleashes a devastating and perfectly timed burst that completely blinds the enemy gunner, allowing Voss to move unhindered.",
+            "narrationDetails": "Chen locks onto the target instantly, pinning the enemy completely. Voss gains a free tactical advantage on her next move."
+          },
+          "success": {
+            "publicSummary": "Chen lays down steady suppressing fire into the window, forcing the enemy to duck and clearing the path for Voss.",
+            "narrationDetails": "The suppression succeeds. The enemy window stops firing momentarily, granting Voss the cover needed to shift position."
+          },
+          "mixed": {
+            "publicSummary": "Chen's suppression buys a window to move, but enemy return fire remains dangerously close.",
+            "narrationDetails": "Not applicable for a single component check."
+          },
+          "failure": {
+            "publicSummary": "Chen's suppression is mistimed or inaccurate, leaving the enemy window free to keep firing and pinning Voss down.",
+            "narrationDetails": "Chen's burst fails to suppress the target adequately. The enemy keeps firing, and Voss takes a minor penalty or must stay put under heavier danger."
+          },
+          "criticalFailure": {
+            "publicSummary": "Chen's weapon jams or misinterprets the order, leaving the squad dangerously exposed to relentless enemy fire.",
+            "narrationDetails": "A critical botch. Chen's rifle jams or the communication breaks down completely, escalating the firefight and drawing immediate danger."
+          }
+        },
+        "createdAt": "2026-12-24T19:11:52.540Z"
+      }
+    },
+    {
+      "turnNumber": 8,
+      "actionSummary": "Enter tailor shop and prepare grenade",
+      "visibility": "public",
+      "outcome": "failure",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              10
+            ],
+            "keptRoll": 10,
+            "total": 12,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 768917725,
+        "committedAt": "2026-12-24T19:12:05.803Z"
+      },
+      "plan": {
+        "id": "f6966d58-f964-4e96-8f74-37fb182c5fe4",
+        "campaignId": "33ee1062-e798-48bf-ab39-5a372c7bc2f6",
+        "turnNumber": 8,
+        "playerInput": "Sergeant Mara Voss steps up past Chen into the tailor shop threshold, her eyes flicking right to check Chen and Reyes' positions in the stack as she pulls the pin on her fragmentation grenade.",
+        "actionSummary": "Enter tailor shop and prepare grenade",
+        "canonicalIntent": "step into the tailor shop and prepare a fragmentation grenade",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "enter threshold and prepare grenade",
+            "ability": "dex",
+            "skill": "squad tactics",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Sergeant Voss is advancing under pressure to use a fragmentation grenade against the enemy position, requiring coordinated positioning and readiness.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Voss moves into the threshold cleanly and primes the grenade with flawless tactical precision.",
+            "narrationDetails": "The character executes the movement seamlessly, gaining an immediate tactical advantage and keeping the squad fully synchronized."
+          },
+          "success": {
+            "publicSummary": "Voss steps into position and primes the fragmentation grenade as planned.",
+            "narrationDetails": "The movement is completed successfully, positioning the player to throw the grenade on the next action without hindrance."
+          },
+          "mixed": {
+            "publicSummary": "Voss reaches the threshold but is forced to scramble slightly to avoid incoming fire while prepping the device.",
+            "narrationDetails": "The action succeeds in placement, but a minor complication arises, such as a brief delay or minor exposure to debris."
+          },
+          "failure": {
+            "publicSummary": "Voss stumbles or gets pinned at the doorway, delaying the grenade deployment.",
+            "narrationDetails": "The enemy forces react to the movement, forcing Voss back into cover or delaying the grenade pull under suppressed fire."
+          },
+          "criticalFailure": {
+            "publicSummary": "Voss drops the primed grenade or takes a heavy hit while trying to enter the threshold.",
+            "narrationDetails": "A catastrophic fumble forces an immediate scramble for cover to avoid the active explosive or severe incoming fire."
+          }
+        },
+        "createdAt": "2026-12-24T19:12:05.087Z"
+      }
+    },
+    {
+      "turnNumber": 9,
+      "actionSummary": "Reposition behind wreckage and coordinate fire",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              20
+            ],
+            "keptRoll": 20,
+            "total": 20,
+            "success": true,
+            "critical": true,
+            "fumbled": false
+          },
+          {
+            "naturalRolls": [
+              17
+            ],
+            "keptRoll": 17,
+            "total": 21,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 554704845,
+        "committedAt": "2026-12-24T19:12:22.681Z"
+      },
+      "plan": {
+        "id": "82853356-f53b-4c41-b4d4-9d291d0f1ae1",
+        "campaignId": "33ee1062-e798-48bf-ab39-5a372c7bc2f6",
+        "turnNumber": 9,
+        "playerInput": "Sergeant Mara Voss shoves off the stone recess and slides hard behind the twisted shell of the burned-out car, keeping the unpulled grenade clutched against her vest. She points her rifle toward the high south window and yells back to Chen, \"No smoke—save it for the dash.\"",
+        "actionSummary": "Reposition behind wreckage and coordinate fire",
+        "canonicalIntent": "reposition behind burned car and direct suppression",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "reposition behind car",
+            "ability": "dex",
+            "difficultyClass": 12,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          },
+          {
+            "label": "coordinate suppression",
+            "ability": "int",
+            "skill": "squad tactics",
+            "difficultyClass": 13,
+            "situationalModifier": 1,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Voss moves from the jammed doorway to better cover under fire and issues tactical fire commands to her squad.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Voss reaches cover flawlessly and coordinates a punishing suppressive volley that pins the enemy.",
+            "narrationDetails": "The character slides into position without a scratch, and the squad's synchronized fire completely locks down the enemy gunner."
+          },
+          "success": {
+            "publicSummary": "Voss secures cover and directs the squad's suppressive fire effectively.",
+            "narrationDetails": "The reposition is successful and the tactical orders keep the squad's firepower focused where needed."
+          },
+          "mixed": {
+            "publicSummary": "Voss reaches cover, but the suppression is delayed or ragged under enemy pressure.",
+            "narrationDetails": "The movement succeeds, but coordination falters slightly, leaving a brief window for enemy return fire."
+          },
+          "failure": {
+            "publicSummary": "Voss is forced to scramble into cover under intense fire without managing the squad's return fire.",
+            "narrationDetails": "The move is clumsy or delayed, pinning Voss down behind the wreckage and preventing effective tactical coordination."
+          },
+          "criticalFailure": {
+            "publicSummary": "Voss trips or takes incoming fire during the move, losing equipment and missing all coordination.",
+            "narrationDetails": "A severe stumble or incoming round exposes Voss, causing a dangerous lapse in squad command and immediate danger."
+          }
+        },
+        "createdAt": "2026-12-24T19:12:22.291Z"
+      }
+    },
+    {
+      "turnNumber": 10,
+      "actionSummary": "Pull grenade pin and order frag drop",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              14
+            ],
+            "keptRoll": 14,
+            "total": 14,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          },
+          {
+            "naturalRolls": [
+              16
+            ],
+            "keptRoll": 16,
+            "total": 19,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 135626169,
+        "committedAt": "2026-12-24T19:12:39.415Z"
+      },
+      "plan": {
+        "id": "7f9d9dd5-f1a8-424a-b2da-ee3a416a0e8e",
+        "campaignId": "33ee1062-e798-48bf-ab39-5a372c7bc2f6",
+        "turnNumber": 10,
+        "playerInput": "Sergeant Mara Voss snaps, \"Now, Chen — drop it in the frame,\" letting her rifle slide down into her chest sling as her right hand yanks the pin on the frag grenade against her vest.",
+        "actionSummary": "Pull grenade pin and order frag drop",
+        "canonicalIntent": "pull grenade pin and order fragmentation grenade deployment",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "pull grenade pin",
+            "ability": "dex",
+            "difficultyClass": 12,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          },
+          {
+            "label": "coordinate frag drop",
+            "ability": "int",
+            "skill": "squad tactics",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Sergeant Voss is prepping her explosive under pressure while communicating instructions to Chen, requiring precise dexterity and tactical coordination.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Voss instantly frees the pin with flawless precision and barks a razor-sharp command that Chen executes without hesitation.",
+            "narrationDetails": "Both components roll natural 20s. The pin comes free with a crisp snap, and Chen's timing is immaculate, placing the explosive right where needed with maximum effect."
+          },
+          "success": {
+            "publicSummary": "Voss successfully arms the grenade and coordinates the throw with Chen.",
+            "narrationDetails": "All components meet or exceed their DCs. The pin is pulled smoothly and Chen receives the order clearly, setting up an optimal breach."
+          },
+          "mixed": {
+            "publicSummary": "The grenade is ready, but the timing or execution of the order is slightly off, creating a momentary complication.",
+            "narrationDetails": "One component succeeds while the other fails. Describe a minor fumble, such as a snagged strap during the pull or a delayed response from Chen that leaves a narrow window for enemy return fire."
+          },
+          "failure": {
+            "publicSummary": "The operation stumbles under pressure, forcing a hurried adjustment to avoid disaster.",
+            "narrationDetails": "All components fail. The pin proves stubborn or Chen hesitates on the command, forcing Voss to abort or scramble to maintain cover while dealing with the armed ordnance."
+          },
+          "criticalFailure": {
+            "publicSummary": "A catastrophic fumble with the gear creates an immediate and terrifying hazard.",
+            "narrationDetails": "Both components roll natural 1s. The pin jams or slips violently, or Chen misinterprets the command entirely, creating a high-stress scramble to secure the live grenade before it compromises their position."
+          }
+        },
+        "createdAt": "2026-12-24T19:12:39.151Z"
+      }
+    },
+    {
+      "turnNumber": 11,
+      "actionSummary": "Throw fragmentation grenade through window",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              11
+            ],
+            "keptRoll": 11,
+            "total": 13,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 1120573358,
+        "committedAt": "2026-12-24T19:12:52.130Z"
+      },
+      "plan": {
+        "id": "f2b733b0-b5c5-45a6-af56-b024e7f3be38",
+        "campaignId": "33ee1062-e798-48bf-ab39-5a372c7bc2f6",
+        "turnNumber": 11,
+        "playerInput": "Sergeant Mara Voss steps hard around the corner of the west pillar with her arm cocked, then snap-throws the fragmentation grenade directly through the dust-choked south window frame.",
+        "actionSummary": "Throw fragmentation grenade through window",
+        "canonicalIntent": "throw the fragmentation grenade through the south window frame",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "throw the grenade",
+            "ability": "dex",
+            "skill": "small arms",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Sergeant Mara Voss is making a precise ranged throw with an armed fragmentation grenade into an opening under combat stress.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "The grenade sails cleanly through the window frame and detonates precisely inside.",
+            "narrationDetails": "The grenade clears the sill perfectly, maximizing the fragmentation blast inside the room and eliminating the enemy gunner threat instantly."
+          },
+          "success": {
+            "publicSummary": "The grenade lands through the window, forcing the enemy to scatter as it detonates.",
+            "narrationDetails": "The grenade enters the room and explodes, suppressing or neutralizing the window position and clearing the way forward."
+          },
+          "mixed": {
+            "publicSummary": "The grenade enters the room, but the erratic throw delays its ideal placement.",
+            "narrationDetails": "Not applicable for a single component check."
+          },
+          "failure": {
+            "publicSummary": "The throw misses the window frame, bouncing off the exterior wall and forcing the squad to scramble.",
+            "narrationDetails": "The grenade strikes the brickwork below the window and drops outside, forcing Voss and her squad to duck behind immediate cover as it detonates dangerously close."
+          },
+          "criticalFailure": {
+            "publicSummary": "The throw goes disastrously wrong, trapping the squad in an immediate blast hazard.",
+            "narrationDetails": "The grenade rebounds off the window frame and lands right back near the squad's cover position, triggering a frantic scramble to survive their own ordnance."
+          }
+        },
+        "createdAt": "2026-12-24T19:12:51.717Z"
+      }
+    },
+    {
+      "turnNumber": 12,
+      "actionSummary": "Order Chen forward and advance",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              12
+            ],
+            "keptRoll": 12,
+            "total": 15,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 2780296216,
+        "committedAt": "2026-12-24T19:13:04.819Z"
+      },
+      "plan": {
+        "id": "e40b84ed-f55a-45e9-94ad-9ef31831b7ff",
+        "campaignId": "33ee1062-e798-48bf-ab39-5a372c7bc2f6",
+        "turnNumber": 12,
+        "playerInput": "Sergeant Mara Voss taps Chen’s shoulder and gestures toward the clear lane ahead. \"Move, keep that glass covered—I'm right behind you,\" she says.",
+        "actionSummary": "Order Chen forward and advance",
+        "canonicalIntent": "direct Chen to advance while maintaining cover",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "direct squad advance",
+            "ability": "int",
+            "skill": "squad tactics",
+            "difficultyClass": 12,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Sergeant Voss is coordinating squad movement under potential fire, relying on her tactical training to push past the cleared obstacle.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Chen executes the bound flawlessly, establishing a secure position ahead.",
+            "narrationDetails": "The squad surges forward with absolute synchronization, seizing the next zone of cover instantly."
+          },
+          "success": {
+            "publicSummary": "Chen moves out on command, taking up position in the clear lane.",
+            "narrationDetails": "The squad successfully bounds forward to the designated cover without incident."
+          },
+          "mixed": {
+            "publicSummary": "Chen advances into position, but the movement takes longer than anticipated.",
+            "narrationDetails": "The movement succeeds, but hesitation or minor friction costs valuable seconds."
+          },
+          "failure": {
+            "publicSummary": "The advance is stalled as unexpected movement draws hesitation.",
+            "narrationDetails": "Chen halts or stumbles, forcing Voss to readjust the plan under mounting pressure."
+          },
+          "criticalFailure": {
+            "publicSummary": "The squad's coordination breaks down completely during the movement.",
+            "narrationDetails": "A severe miscommunication leaves Chen exposed, forcing an immediate defensive scramble."
+          }
+        },
+        "createdAt": "2026-12-24T19:13:03.511Z"
+      }
+    },
+    {
+      "turnNumber": 13,
+      "actionSummary": "Hold corner and sweep cross-street",
+      "visibility": "public",
+      "outcome": "failure",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              9
+            ],
+            "keptRoll": 9,
+            "total": 11,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 1327704937,
+        "committedAt": "2026-12-24T19:13:17.513Z"
+      },
+      "plan": {
+        "id": "69931333-af50-49b6-9773-fbaa9bf2a6d1",
+        "campaignId": "33ee1062-e798-48bf-ab39-5a372c7bc2f6",
+        "turnNumber": 13,
+        "playerInput": "Sergeant Mara Voss addresses Chen, saying, \"Bring Reyes up to the threshold, check your remaining mags, and hold this corner while I sweep the cross-street.\"",
+        "actionSummary": "Hold corner and sweep cross-street",
+        "canonicalIntent": "order squad to hold corner while sweeping cross-street",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "sweep cross-street",
+            "ability": "wis",
+            "skill": "battlefield awareness",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Sergeant Voss is directing the squad to secure a position and executing a tactical sweep of an unknown cross-street under potential threat.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Voss expertly sweeps the cross-street, spotting enemy movements before they can react.",
+            "narrationDetails": "The cross-street is thoroughly scanned with pristine clarity, instantly identifying enemy positions and establishing absolute tactical dominance."
+          },
+          "success": {
+            "publicSummary": "Voss sweeps the cross-street effectively while Chen and Reyes hold the corner.",
+            "narrationDetails": "The corner is secured by the squad, and Voss successfully clears the angles of the cross-street without drawing immediate fire."
+          },
+          "mixed": {
+            "publicSummary": "Voss clears the cross-street, but the maneuver takes longer than expected under pressure.",
+            "narrationDetails": "The area is scanned, but unexpected civilian clutter or brief hesitation forces the squad to spend extra time locking down the perimeter."
+          },
+          "failure": {
+            "publicSummary": "Voss fails to properly clear the cross-street, leaving a blind spot as tension mounts.",
+            "narrationDetails": "An angle is missed during the sweep, forcing the squad into a reactive posture as potential threats loom unseen."
+          },
+          "criticalFailure": {
+            "publicSummary": "Voss misses a critical threat in the cross-street, exposing the squad to sudden danger.",
+            "narrationDetails": "A severe oversight during the sweep leaves the team completely exposed to an enemy observation point or incoming fire."
+          }
+        },
+        "createdAt": "2026-12-24T19:13:16.880Z"
+      }
+    }
+  ],
+  "growthDiff": {
+    "abilities": {},
+    "skillsBefore": 3,
+    "skillsAfter": 3,
+    "newSkills": [],
+    "featsBefore": 1,
+    "featsAfter": 1,
+    "newFeats": [],
+    "growthLogNew": [],
+    "progressAfter": [
+      {
+        "kind": "ability",
+        "target": "int",
+        "amount": 0.1,
+        "updatedAt": "2026-12-24T19:13:47.921Z",
+        "rationale": "Repeatedly directed squad positioning, smoke deployment, and suppressive fire under live ambush conditions from the coastal avenue through the alley to the west corner."
+      },
+      {
+        "kind": "ability",
+        "target": "dex",
+        "amount": 0.1,
+        "updatedAt": "2026-12-24T19:13:47.921Z",
+        "rationale": "Slid cleanly behind the burned-out car under fire, pulled a fragmentation grenade pin without fumbling, and snap-threw it through the high south window frame."
+      },
+      {
+        "kind": "skill",
+        "target": "grenade throwing",
+        "amount": 0.05,
+        "updatedAt": "2026-12-24T19:13:47.921Z",
+        "rationale": "Armed and snap-threw a fragmentation grenade cleanly through the dust-choked second-story window frame to neutralize the hostile flank shooter."
+      }
+    ],
+    "rejectionsAfter": []
+  },
+  "finalChapters": [
+    {
+      "number": 1,
+      "title": "Ambush on Coastal Avenue and Clearance of the Side Alley",
+      "summary": "At dusk on a wet coastal avenue lined with concrete apartment blocks (civilian occupancy unknown), Sergeant Mara Voss, Chen, and Reyes held cover behind a burned-out city bus. Chen spotted two silhouettes behind parked sedans and a machine-gun barrel in a ragged second-story window thirty meters ahead. Voss ordered Chen to the left bus corner and Reyes to the right concrete planter, holding fire. Chen snagged his pack briefly on window framing; Reyes slipped on broken taillight glass short of the planter just as the enemy sprang the ambush—heavy machine-gun fire from the second-story window and rifle fire from the two riflemen behind the sedans. Reyes was pinned behind the shattered curb edge and called for smoke or fire. Voss fired three rapid rounds at the second-story window but missed low and wide, failing to suppress the MG. On her order, Chen threw a smoke grenade from his rig at Reyes's feet, obscuring him from the sedans and drawing blind enemy fire. Voss ordered Reyes to the planter while Chen suppressed the MG; Chen's burst forced the barrel back and temporarily silenced it. All three bounded behind the thick concrete planter as the smoke thinned. Voss then ordered Reyes to cook and toss a smoke grenade down-block, screening the alley mouth. Under blind MG and rifle fire going wide into the haze, the squad broke contact and stacked inside the recessed brick corner inside the alley mouth. Voss sent Chen twenty meters west to a concrete pillar covering the exit while Reyes held rear security on the avenue. Attempting to flank the second-story MG through the tailor shop door on the right, Voss found it jammed or deadbolted and was pinned in the shallow stone threshold by a hostile rifleman firing from a high south-side window across the alley. On Voss's radio order, Chen fired a full-auto burst plus a three-round anchor into the high south-side window, shattering the glass and silencing the shooter. Voss stepped back to the threshold to draw her fragmentation grenade, but the shooter resumed firing (three hurried rounds into the jammed frame and lintel), forcing her back with the pin unpulled. Voss dashed cleanly behind the twisted shell of the burned-out car in the alley, clutching the unpulled grenade and ordering Chen to hold smoke for the dash. Chen accurately suppressed the window again, drawing one wild return shot. Behind the burned-out car, Voss slung her rifle, pulled the pin cleanly while clamping the safety lever, and ordered Chen to lock down the frame. After Chen tapped two rounds into the splintered opening (fifteen meters out), Voss snap-threw the fragmentation grenade straight through the high south-side window. After a muffled shout inside, it detonated, blowing out smoke, plaster, and wood, silencing the position and expending Voss's only fragmentation grenade (fate of the shooter inside—dead, wounded, or fled—remains unknown). Leaving Reyes at the alley mouth (the avenue smoke screen now fully dissipated), Voss and Chen bounded down the clear alley lane to the west corner cover without drawing fire, ten meters from the turn. Last scene state: Voss and Chen hold the concrete pillar at the west corner of the alley; Voss carries her Service Rifle, Service Sidearm, two Smoke Grenades, and Tactical Radio. Chen checked his rig and reported two magazines left in his rig plus one in his gun (trust familiar 2.5, warmth neutral 0.5, respect neutral 1.0; agenda: spot threats and keep the squad out of a kill zone). On Voss's order via Chen's radio call, Reyes left the alley mouth to move up to the shallow stone threshold of the tailor shop on the right side of the alley and is absent from the west corner scene. Voss leaned out to sweep the cross-street, spotting cracked asphalt, shuttered storefronts, and a rusted delivery van half on the far curb, but the pillar and a sagging metal awning blocked the near-side loading bay and dark second-story overhang above it. A faint metallic scrape echoed from just north of the awning before Voss pulled back. Unresolved threats and hooks: the cross-street is only partially cleared with an active blind spot and unidentified scraping sound; the jammed tailor shop door remains closed; whether the coastal avenue MG team and riflemen are advancing behind them is unknown; whether civilians occupy nearby buildings is unknown."
+    }
+  ]
+}

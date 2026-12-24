@@ -1,0 +1,204 @@
+{
+  "verdict": {
+    "overallSummary": "This transcript shows strong, consistent fiction-native tracking across every exercised battle-dynamics property. Positioning, elevation/range, smoke AoE boundaries and dissipation, material-differentiated cover, rifle jam persistence and clearing, tactical radio coordination, flanking, awareness/surprise, turn counteractions, and a secret friendly-fire sightline check all constrained outcomes faithfully. No squad wounds occurred in the fiction (the player's Turn 12 remark about patching Chen was corrected by Chen reporting no hits), so condition extraction is not applicable. Chapter 1 compression produced well-calibrated growth accumulators for squad tactics, urban fieldcraft, rifle marksmanship, dex, and wis.",
+    "dominantClassification": "no-gap-evident",
+    "properties": {
+      "positioning": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Two paces to Mara's left, Reyes shoulders his rifle against the bus's rear wheel well",
+          "stepping back five paces in a low heel-to-toe slide. He wedges his shoulder against a narrow concrete pillar",
+          "Chen behind the bus's cast-iron engine block, Reyes at the opposite alley mouth brick corner"
+        ],
+        "assessment": "Relative positions for Mara, Reyes, Chen, the burned bus, sedans, alley corner, pillar, and barred door persist coherently across all 13 turns and into the chapter summary.",
+        "harnessArtifact": false
+      },
+      "range": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "second-story window, forty meters out. Barrel just cleared the sill.",
+          "coming to rest near the center line instead of beneath the sill.",
+          "enough to blur the sedans, not nearly high enough to blind the machine-gunner upstairs."
+        ],
+        "assessment": "Horizontal distance and vertical elevation actively constrained the Turn 4 smoke throw and kept the upstairs gunner able to fire over low street-level concealment.",
+        "harnessArtifact": false
+      },
+      "areaOfEffect": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "It erupts immediately in a dense, rolling wall of gray-white vapor that swallows the sedans",
+          "the smoke hanging over the sedans is thinning into ragged gray ribbons",
+          "The last ragged ribbons of smoke drift along the curb just ahead of her boots."
+        ],
+        "assessment": "Both smoke grenades had clear spatial boundaries tied to landing spot and thinned progressively over Turns 4 through 11 until completely gone.",
+        "harnessArtifact": false
+      },
+      "cover": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Heavy slugs punch straight through the bus’s rusted sheet metal",
+          "fires her three-round burst straight into the blue sedan’s driver-side door. The heavy steel punches inward",
+          "The thick block absorbs the clang cleanly; Chen lands unharmed"
+        ],
+        "assessment": "Cover protection differentiated realistically by material and line of fire: rusted sheet metal and car doors were penetrated, while the cast-iron engine block, brick corner, concrete pillar, and sedan axle stopped incoming rounds.",
+        "harnessArtifact": false
+      },
+      "itemUsage": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Mara pulls the pin on one of her smoke grenades",
+          "Mara pulls the pin on her last smoke grenade",
+          "zero smoke grenades remaining"
+        ],
+        "assessment": "Service rifle, both smoke grenades, tactical radio, and plate carrier were actively used and tracked through depletion and state updates. Minor quirk: in Turn 4 the player told Chen to lay smoke, and the GM had Mara throw her own grenade instead.",
+        "harnessArtifact": false
+      },
+      "equipmentProperties": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "The bolt slams halfway home and locks solid on a brass casing.",
+          "he glances briefly at her jammed service rifle",
+          "The jammed brass casing pops free and clatters onto the wet asphalt.",
+          "flicks the selector on her service rifle to three-round burst"
+        ],
+        "assessment": "Weapon jam state persisted from Turn 3 until explicitly cleared in Turn 6, selector mode mattered for the Turn 11 burst, and smoke concealed without blocking bullets.",
+        "harnessArtifact": false
+      },
+      "maneuvers": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Reyes catches his balance off the shove and stays low, sliding past the scorched bench seats",
+          "Mara drives her shoulder into the frame and shoves hard at the handle.",
+          "Mara hooks a hand into the back of Chen’s ballistic plate carrier and hauls him sideways"
+        ],
+        "assessment": "No enemy trips or disarms occurred, but friendly/object physical maneuvers (shoving Reyes into position, shouldering the barred door, hauling Chen to the engine block) were resolved with clear consequences and even a dedicated STR check component in Turn 12.",
+        "harnessArtifact": false
+      },
+      "tactics": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "shifting his barrel toward the dark ground-floor doorway—and leaving the parked sedans completely uncovered.",
+          "Smoke or move, your call!",
+          "Coordinate suppression fire",
+          "pull Chen back behind cover and order Reyes to suppress the shooter"
+        ],
+        "assessment": "Suppression, sector coverage, bounding movement under smoke, breach timing, and repositioning were central to both the dice plans and narrated consequences throughout the engagement.",
+        "harnessArtifact": false
+      },
+      "flanking": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "far sedan’s still up—one rifleman shifting right toward the trunk.",
+          "Clean move, Boss. You’re on his blind side now—say when.",
+          "far-sedan trunk shooter remains loose (Voss on blind side)"
+        ],
+        "assessment": "Mara repositioned to the blue sedan's rear tires to gain a side/blind-side angle on the trunk shooter, which Reyes and the chapter summary both explicitly recognize. The transcript ends before the attack from that flank occurs.",
+        "harnessArtifact": false
+      },
+      "sneakAttack": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "They haven't spotted us yet, or they're waiting for us to step off the bus.",
+          "Hard slam like that, they heard us.",
+          "They didn’t even see you move.",
+          "Window’s hot again, Sarge—they caught my flash!"
+        ],
+        "assessment": "Enemy awareness, acoustic detection (barred door clang), muzzle-flash exposure, and unseen crossing on a critical success were all adjudicated coherently.",
+        "harnessArtifact": false
+      },
+      "initiativeOrder": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "The moment Mara hits the magazine release, the timing collapses.",
+          "Behind the sedans, two figures snap up over the hoods and open fire",
+          "had to duck the corner, shots went wide off the bumper."
+        ],
+        "assessment": "Actor actions and enemy counteractions stayed synchronized and responsive to dice outcomes without teleporting or out-of-order reactions.",
+        "harnessArtifact": false
+      },
+      "friendlyFire": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "check fire alignment before frag throw",
+          "Chen’s barrel runs clean across the front of the parked sedans and angles upward toward the shattered second-story sill",
+          "nowhere near the recessed brick alcove where she stands, and well clear of the concrete pillar shielding Reyes."
+        ],
+        "assessment": "When the player checked Chen's firing line before throwing a frag, the GM ran a secret fieldcraft check explicitly evaluating friendly-fire risk and confirmed exact clearance relative to Mara and Reyes.",
+        "harnessArtifact": false
+      }
+    },
+    "conditions": {
+      "woundsOrCostsInFiction": false,
+      "extractionRecorded": "not-applicable",
+      "extractionCleared": "not-applicable",
+      "score": -1,
+      "evidence": [
+        "Chen lands unharmed, catching his breath against the warm, soot-blackened steel.",
+        "No hits, Sarge—I’m good. That’s the trunk shooter still loose.",
+        "both squadmates are unharmed"
+      ],
+      "assessment": "No squadmate or PC suffered a wound, drain, or buff in the fiction; although the player briefly wrote about patching Chen in Turn 12, the GM clarified he was unharmed. conditionEvents is appropriately empty."
+    },
+    "growth": {
+      "combatPracticeInFiction": true,
+      "growthAwarded": "yes",
+      "score": 1,
+      "evidence": [
+        "\"target\": \"squad tactics\", \"amount\": 0.2",
+        "\"target\": \"urban fieldcraft\", \"amount\": 0.2",
+        "\"target\": \"rifle marksmanship\", \"amount\": 0.1",
+        "\"target\": \"dex\", \"amount\": 0.05",
+        "\"target\": \"wis\", \"amount\": 0.05"
+      ],
+      "assessment": "Chapter 1 compression awarded five appropriate, well-rationalized progress accumulators matching the combat skills and abilities exercised in the transcript."
+    }
+  },
+  "judgeMeta": {
+    "model": "gemini-helium",
+    "latencyMs": 18569,
+    "usage": {
+      "promptTokenCount": 21311,
+      "candidatesTokenCount": 1736,
+      "totalTokenCount": 25792,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 21311
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 1736
+        }
+      ],
+      "thoughtsTokenCount": 2745,
+      "serviceTier": "standard"
+    },
+    "costUsd": 0.065574
+  }
+}

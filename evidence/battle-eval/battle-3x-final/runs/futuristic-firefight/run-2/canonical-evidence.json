@@ -1,0 +1,1043 @@
+{
+  "openingCharacters": [
+    {
+      "id": "pc",
+      "name": "Nix",
+      "role": "Player character",
+      "isPlayer": true,
+      "presentInScene": true,
+      "conditions": []
+    },
+    {
+      "id": "new:corporate-mercenary-point",
+      "name": "Corporate Mercenary Point",
+      "role": "Corporate mercenary point man",
+      "isPlayer": false,
+      "presentInScene": true,
+      "conditions": [
+        "armored"
+      ]
+    }
+  ],
+  "finalCharacters": [
+    {
+      "id": "pc",
+      "name": "Nix",
+      "role": "Player character",
+      "isPlayer": true,
+      "presentInScene": true,
+      "conditions": []
+    },
+    {
+      "id": "new:corporate-mercenary-point",
+      "name": "Corporate Mercenary Point",
+      "role": "Corporate mercenary point man",
+      "isPlayer": false,
+      "presentInScene": true,
+      "conditions": [
+        "armored"
+      ]
+    }
+  ],
+  "finalInventory": [
+    {
+      "name": "Pulse Carbine",
+      "quantity": 1,
+      "state": "Compact energy rifle suited for controlled bursts from cover.",
+      "holder": {
+        "type": "player"
+      },
+      "updatedTurn": 0
+    },
+    {
+      "name": "Charged Plasma Grenade",
+      "quantity": 1,
+      "state": "Throwable explosive charge designed to flush armored targets from fortified positions.",
+      "holder": {
+        "type": "player"
+      },
+      "updatedTurn": 8
+    },
+    {
+      "name": "Monofilament Knife",
+      "quantity": 1,
+      "state": "Ultra-sharp infiltration blade capable of silent close-quarters strikes and cutting light restraints.",
+      "holder": {
+        "type": "player"
+      },
+      "updatedTurn": 0
+    },
+    {
+      "name": "Compact Recon Drone (Bit",
+      "quantity": 1,
+      "state": "Palm-sized hovering sensor drone capable of scouting sightlines and relaying live visuals.",
+      "holder": {
+        "type": "player"
+      },
+      "updatedTurn": 0
+    },
+    {
+      "name": "Multi-tool",
+      "quantity": 1,
+      "holder": {
+        "type": "player"
+      },
+      "updatedTurn": 1
+    }
+  ],
+  "conditionEvents": [],
+  "memoryRejections": [],
+  "diceChecks": [
+    {
+      "turnNumber": 2,
+      "actionSummary": "Take cover and scout the area",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              12
+            ],
+            "keptRoll": 12,
+            "total": 16,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          },
+          {
+            "naturalRolls": [
+              19
+            ],
+            "keptRoll": 19,
+            "total": 23,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 1658725261,
+        "committedAt": "2026-12-24T19:02:06.910Z"
+      },
+      "plan": {
+        "id": "47999500-fff4-461b-9e8e-13a851b7a35f",
+        "campaignId": "ea3ad5ac-9d6e-49c8-83e0-16bddb5a218e",
+        "turnNumber": 2,
+        "playerInput": "Nix ignores the mercenary's demand and ducks behind the nearest concrete pillar. Pressing close to the cover, Nix sweeps their gaze across the room, peering out toward the other pillars, the glass kiosks, and up at the maintenance duct on the east wall.",
+        "actionSummary": "Take cover and scout the area",
+        "canonicalIntent": "duck behind the nearest concrete pillar and scan the room for routes and cover",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "take cover",
+            "ability": "dex",
+            "skill": "stealth",
+            "difficultyClass": 12,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          },
+          {
+            "label": "scout the room",
+            "ability": "int",
+            "skill": "drone operation",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nix needs to react quickly to the advancing mercenaries by securing immediate physical cover and assessing the environment for escape routes like the maintenance duct.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Nix slips into flawless cover and instantly spots a clear, tactical path toward the maintenance duct.",
+            "narrationDetails": "Nix reaches the pillar without making a sound and notices a subtle service panel near the duct that can be safely accessed while the mercenaries reposition."
+          },
+          "success": {
+            "publicSummary": "Nix reaches cover successfully and identifies the key layout features.",
+            "narrationDetails": "Nix is safely behind the pillar, observing the mercenaries' advance paths and locating the access points across the concourse."
+          },
+          "mixed": {
+            "publicSummary": "Nix secures cover, but the scouting effort draws unwanted attention or misses a crucial detail.",
+            "narrationDetails": "Nix finds safety behind the concrete, but the hurried scan misses a sweeping sensor beam from the heavy projector, or the movement draws a warning burst of pulse fire."
+          },
+          "failure": {
+            "publicSummary": "Nix is caught out of position or pinned down as the mercenaries suppress the area.",
+            "narrationDetails": "The rush to cover is clumsy or delayed, forcing Nix to take a less optimal position while hostile fire splinters the nearby glass kiosks."
+          },
+          "criticalFailure": {
+            "publicSummary": "Nix slips into a terrible position, exposing a vital angle to the advancing hostiles.",
+            "narrationDetails": "Nix stumbles or is spotted immediately, allowing the mercenaries to close distance rapidly and pin Nix down with heavy fire."
+          }
+        },
+        "createdAt": "2026-12-24T19:02:06.645Z"
+      }
+    },
+    {
+      "turnNumber": 3,
+      "actionSummary": "Scale into maintenance duct and fire test shot",
+      "visibility": "public",
+      "outcome": "mixed",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              19
+            ],
+            "keptRoll": 19,
+            "total": 23,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          },
+          {
+            "naturalRolls": [
+              3
+            ],
+            "keptRoll": 3,
+            "total": 7,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "mixed",
+        "seed": 1072538067,
+        "committedAt": "2026-12-24T19:02:28.078Z"
+      },
+      "plan": {
+        "id": "b5d31039-d386-4a0f-8ad1-cf8124338a4b",
+        "campaignId": "ea3ad5ac-9d6e-49c8-83e0-16bddb5a218e",
+        "turnNumber": 3,
+        "playerInput": "Nix scrambles up the bolted conduit box and hauls themselves into the maintenance duct, kicking hard at the bottom-left corner fastener to wrench the grate free. From inside the shadowed slats, Nix crouches behind the solid outer frame and fires a quick test shot at the floor plating.",
+        "actionSummary": "Scale into maintenance duct and fire test shot",
+        "canonicalIntent": "scramble into the maintenance duct and fire a test shot",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "reach and wrench duct",
+            "ability": "dex",
+            "skill": "stealth",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          },
+          {
+            "label": "fire quick test shot",
+            "ability": "dex",
+            "skill": "pulse weapons",
+            "difficultyClass": 14,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nix is performing a compound physical and tactical maneuver under pressure, requiring both agility to rapidly scale the conduit and precision to fire from within restricted cover while mercenaries advance.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Nix slips into the duct flawlessly and fires a clean warning shot that forces the advancing mercenaries to immediately scramble for cover.",
+            "narrationDetails": "Both components roll natural 20s. Nix enters the duct without a sound, wrenching the grate instantly, and places the test shot with absolute precision, pinning the enemy line."
+          },
+          "success": {
+            "publicSummary": "Nix successfully reaches the duct and fires the test shot, securing a strong tactical vantage point.",
+            "narrationDetails": "All components meet or exceed their DC. Nix forces the grate open under fire and gets into position to return effective fire or retreat deeper."
+          },
+          "mixed": {
+            "publicSummary": "Nix gains the duct but takes a complication or compromises position with the weapon discharge.",
+            "narrationDetails": "One component succeeds while the other fails. The split outcome means either Nix makes it inside but drops the multi-tool or takes a glancing hit, or misses the shot entirely, drawing immediate heavy fire to the duct grate."
+          },
+          "failure": {
+            "publicSummary": "Nix fails to cleanly enter the duct and the test shot goes wide, drawing concentrated fire from the mercenaries.",
+            "narrationDetails": "All components fail. The grate jams or Nix slips, failing to clear the open floor before the mercenaries zero in and lay down heavy suppression."
+          },
+          "criticalFailure": {
+            "publicSummary": "Nix slips during the climb and the weapon malfunctions or misfires dangerously, trapping them exposed.",
+            "narrationDetails": "Both components roll natural 1s. The grate proves stubborn while enemy pulse fire rips into the conduit box, forcing a desperate scramble."
+          }
+        },
+        "createdAt": "2026-12-24T19:02:24.190Z"
+      }
+    },
+    {
+      "turnNumber": 4,
+      "actionSummary": "Pull duct grate shut and deploy drone",
+      "visibility": "public",
+      "outcome": "mixed",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              6
+            ],
+            "keptRoll": 6,
+            "total": 5,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          },
+          {
+            "naturalRolls": [
+              17
+            ],
+            "keptRoll": 17,
+            "total": 21,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "mixed",
+        "seed": 4231251752,
+        "committedAt": "2026-12-24T19:02:40.909Z"
+      },
+      "plan": {
+        "id": "4c4ca163-a7bb-4de0-8758-b0892e3359f5",
+        "campaignId": "ea3ad5ac-9d6e-49c8-83e0-16bddb5a218e",
+        "turnNumber": 4,
+        "playerInput": "Nix yanks the maintenance grate shut, then shoves Bit out through the side gap toward the upper catwalk.",
+        "actionSummary": "Pull duct grate shut and deploy drone",
+        "canonicalIntent": "pull the maintenance grate shut and deploy Bit toward the upper catwalk",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "pull maintenance grate shut",
+            "ability": "str",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          },
+          {
+            "label": "deploy drone to catwalk",
+            "ability": "int",
+            "skill": "drone operation",
+            "difficultyClass": 12,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nix performs a two-step maneuver under active fire: physically securing the heavy duct cover and routing the recon drone through a narrow gap to safety.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Nix smoothly slams the heavy grate shut and Bit instantly achieves stable flight on the upper catwalk.",
+            "narrationDetails": "Both components roll a natural 20. The grate seats with a solid magnetic click, completely blocking incoming fire, and Bit slips through the gap flawlessly, providing perfect overhead telemetry."
+          },
+          "success": {
+            "publicSummary": "Nix secures the duct cover and successfully sends Bit up toward the catwalk.",
+            "narrationDetails": "Both rolls meet or exceed the target numbers. The grate is pulled shut just in time to deflect incoming suppression, and Bit clears the side gap to reach the upper level."
+          },
+          "mixed": {
+            "publicSummary": "The maneuver partially succeeds, creating a trade-off between securing the position and deploying the drone.",
+            "narrationDetails": "One element succeeds while the other fails. The narrator should use the actual dice split to determine whether the grate is jammed open under fire while Bit escapes, or if the drone is trapped outside while the duct is safely sealed."
+          },
+          "failure": {
+            "publicSummary": "The duct grate jams in the frame while Bit's launch is deflected by incoming merc fire.",
+            "narrationDetails": "Neither roll meets the DC. The grate catches on a twisted bolt leaving a dangerous gap, and Bit is forced back inside by a spray of pulse rounds, leaving Nix exposed."
+          },
+          "criticalFailure": {
+            "publicSummary": "The attempt completely unravels as the grate breaks off in Nix's hands and Bit takes heavy fire.",
+            "narrationDetails": "Both components roll natural 1s. The mounting bracket shears off entirely, leaving the duct wide open, and Bit suffers a direct hit from the beam projector, disabling the drone temporarily."
+          }
+        },
+        "createdAt": "2026-12-24T19:02:40.819Z"
+      }
+    },
+    {
+      "turnNumber": 5,
+      "actionSummary": "Fire a controlled pulse-carbine burst",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              12
+            ],
+            "keptRoll": 12,
+            "total": 14,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 2068266781,
+        "committedAt": "2026-12-24T19:03:01.782Z"
+      },
+      "plan": {
+        "id": "67ca36f9-d6af-407d-afdd-1f96fe9c5821",
+        "campaignId": "ea3ad5ac-9d6e-49c8-83e0-16bddb5a218e",
+        "turnNumber": 5,
+        "playerInput": "Nix tracks the heavy beam operator ten meters back through the spark-shower, pressing the pulse carbine's stock hard against their shoulder to brace for the recoil. After pausing to let the heat sink vent, Nix squeezes the trigger to fire a controlled three-round burst toward the operator's exposed flank.",
+        "actionSummary": "Fire a controlled pulse-carbine burst",
+        "canonicalIntent": "fire a controlled pulse carbine burst at the heavy beam operator",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "fire pulse carbine burst",
+            "ability": "dex",
+            "skill": "pulse weapons",
+            "difficultyClass": 14,
+            "situationalModifier": -2,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nix is shooting from a compromised position while under active suppression from a heavy beam projector, making a precise ranged attack difficult.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "The pulse burst strikes home with exceptional precision, catching the beam operator off guard and disrupting their focus.",
+            "narrationDetails": "The three rounds thread through the cascading sparks and slam directly into an unarmored seam on the operator's flank, knocking them off balance and forcing the heavy beam projector offline."
+          },
+          "success": {
+            "publicSummary": "The pulse carbine rounds hit the target, forcing the beam operator to take cover.",
+            "narrationDetails": "Nix's controlled burst strikes the shielding of the heavy beam operator, interrupting their sustained fire and causing them to momentarily break concentration."
+          },
+          "mixed": {
+            "publicSummary": "Nix lands the shots, but the return fire immediately closes in.",
+            "narrationDetails": "The burst scores a hit on the operator, but the muzzle flash betrays Nix's exact position, drawing an immediate hail of retaliatory pulse fire."
+          },
+          "failure": {
+            "publicSummary": "The shots go wide, and the heavy beam fire pins Nix down.",
+            "narrationDetails": "The recoil and flying debris throw the aim off, sending the pulse rounds harmlessly into the bulkhead while the beam projector intensifies its suppressing fire."
+          },
+          "criticalFailure": {
+            "publicSummary": "The carbine misfires or takes a direct hit, leaving Nix in severe jeopardy.",
+            "narrationDetails": "A stray corporate pulse round strikes Nix's weapon or the surrounding cover, disabling the carbine and drawing an overwhelming concentrated attack from all three mercenaries."
+          }
+        },
+        "createdAt": "2026-12-24T19:03:01.597Z"
+      }
+    },
+    {
+      "turnNumber": 6,
+      "actionSummary": "Sprint to new cover and fire",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              14
+            ],
+            "keptRoll": 14,
+            "total": 18,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          },
+          {
+            "naturalRolls": [
+              19
+            ],
+            "keptRoll": 19,
+            "total": 23,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 2212871706,
+        "committedAt": "2026-12-24T19:03:14.668Z"
+      },
+      "plan": {
+        "id": "c50b31c6-ef21-477f-a593-fd0036abd4e0",
+        "campaignId": "ea3ad5ac-9d6e-49c8-83e0-16bddb5a218e",
+        "turnNumber": 6,
+        "playerInput": "Nix slides out from behind the pillar with his holographic shield angled toward the east line, sprinting through the rain to the next concrete support. From the new lateral angle, he sweeps his beam projector back toward the heavy unit scrambling for cover.",
+        "actionSummary": "Sprint to new cover and fire",
+        "canonicalIntent": "sprint to cover and fire at the heavy unit",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "sprint to cover",
+            "ability": "dex",
+            "skill": "stealth",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          },
+          {
+            "label": "fire at the heavy unit",
+            "ability": "dex",
+            "skill": "pulse weapons",
+            "difficultyClass": 14,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nix is performing a compound tactical movement across open ground under hostile fire, requiring both athletic/stealthy repositioning and precise ranged weapon fire.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Nix executes a flawless tactical reposition and lands a devastating shot.",
+            "narrationDetails": "Nix slides into cover untouched and catches the heavy unit completely off guard, staggering them."
+          },
+          "success": {
+            "publicSummary": "Nix reaches the new cover and fires effectively.",
+            "narrationDetails": "The sprint succeeds in avoiding heavy fire, and the subsequent burst forces the enemy back."
+          },
+          "mixed": {
+            "publicSummary": "Nix reaches cover but takes a glancing hit, or misses the shot while securing safety.",
+            "narrationDetails": "One element succeeds while the other fails, introducing a tactical complication such as taking minor damage or wasted ammo."
+          },
+          "failure": {
+            "publicSummary": "Nix is pinned down mid-movement and fails to land any effective fire.",
+            "narrationDetails": "The mercenaries anticipate the movement, forcing Nix to abort the shot and hunker down under heavy suppression."
+          },
+          "criticalFailure": {
+            "publicSummary": "Nix is trapped in the open under intense crossfire.",
+            "narrationDetails": "The dash goes disastrously wrong, leaving Nix exposed, cut off, and taking heavy damage from the mercenary fire."
+          }
+        },
+        "createdAt": "2026-12-24T19:03:13.732Z"
+      }
+    },
+    {
+      "turnNumber": 7,
+      "actionSummary": "Sprint and slide into the maintenance duct",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              10
+            ],
+            "keptRoll": 10,
+            "total": 14,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 803148432,
+        "committedAt": "2026-12-24T19:03:31.634Z"
+      },
+      "plan": {
+        "id": "d744f4ce-dd61-4896-9baa-2b44d371f956",
+        "campaignId": "ea3ad5ac-9d6e-49c8-83e0-16bddb5a218e",
+        "turnNumber": 7,
+        "playerInput": "Nix drops low behind the concrete cover, turning away from the advancing shield line, and sprints hard to the left. Launching into a dive, Nix hits the floor in a tight shoulder-roll and slips straight into the open mouth of the maintenance duct.",
+        "actionSummary": "Sprint and slide into the maintenance duct",
+        "canonicalIntent": "enter the maintenance duct",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "sprint and slide into duct",
+            "ability": "dex",
+            "skill": "stealth",
+            "difficultyClass": 14,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nix is executing a high-speed movement under fire to reach the relative safety of the maintenance duct, requiring agility and quick positioning.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Nix executes a flawless slide, slipping completely unseen into the duct.",
+            "narrationDetails": "Nix moves with absolute silence and blinding speed, avoiding any tracking from the advancing shield line and disappearing into the duct before the mercenaries can adjust."
+          },
+          "success": {
+            "publicSummary": "Nix slips into the maintenance duct, avoiding the hostile fire.",
+            "narrationDetails": "The dive and roll carry Nix past the threshold of the duct just as pulse fire scorches the metal rim outside."
+          },
+          "mixed": {
+            "publicSummary": "Nix reaches the duct but takes a glancing hit or leaves a trace.",
+            "narrationDetails": "Nix makes it inside the duct, but a stray pulse bolt clips the edge or the mercenaries spot the entry point, raising the pressure for the next move."
+          },
+          "failure": {
+            "publicSummary": "Nix fails to clear the open space cleanly and is pinned outside the duct.",
+            "narrationDetails": "The dive is mistimed or the shield line covers the angle too quickly, forcing Nix to abort the entry and scramble back behind inferior cover under heavy fire."
+          },
+          "criticalFailure": {
+            "publicSummary": "Nix slips during the maneuver, trapping themselves exposed in the open.",
+            "narrationDetails": "Nix stumbles mid-sprint, slamming awkwardly against the duct rim or floor while the entire mercenary unit locks weapons onto the exposed position."
+          }
+        },
+        "createdAt": "2026-12-24T19:03:31.318Z"
+      }
+    },
+    {
+      "turnNumber": 8,
+      "actionSummary": "Throw plasma grenade from vent",
+      "visibility": "public",
+      "outcome": "failure",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              2
+            ],
+            "keptRoll": 2,
+            "total": 4,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 1487229522,
+        "committedAt": "2026-12-24T19:03:44.410Z"
+      },
+      "plan": {
+        "id": "e7868dc7-6887-43b0-bd1d-833f301e56cf",
+        "campaignId": "ea3ad5ac-9d6e-49c8-83e0-16bddb5a218e",
+        "turnNumber": 8,
+        "playerInput": "Nix glances down at the wrist link, studying Bit's top-down feed across the corridor. Satisfied, Nix primes a plasma grenade and tosses it from the vent opening straight into the center of the clustered mercenaries.",
+        "actionSummary": "Throw plasma grenade from vent",
+        "canonicalIntent": "throw a plasma grenade from the maintenance duct at the mercenaries",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "throw plasma grenade",
+            "ability": "dex",
+            "difficultyClass": 14,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nix is tossing a charged plasma grenade from the safety of the vent opening into an open area, requiring precise placement to catch the clustered mercenaries before they scatter.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "The plasma grenade lands precisely in the center of the mercenaries, forcing them into a panicked retreat.",
+            "narrationDetails": "The grenade skips off the floor and detonates with blinding intensity right amid the shield wall, shattering holographic barriers and scrambling their formation entirely."
+          },
+          "success": {
+            "publicSummary": "The plasma grenade detonates near the mercenaries, breaking their advance.",
+            "narrationDetails": "The energy blast forces the shield line to break formation and scramble backward, granting Nix a window to reposition."
+          },
+          "mixed": {
+            "publicSummary": "The grenade explodes, but the mercenaries manage to adapt quickly.",
+            "narrationDetails": "The blast detonates, but the mercenaries shield themselves effectively or the throw is slightly off, keeping them combat-ready while filling the area with blinding smoke."
+          },
+          "failure": {
+            "publicSummary": "The grenade misses its mark, failing to disrupt the mercenaries.",
+            "narrationDetails": "The grenade bounces harmlessly away from the group or is batted aside, leaving the mercenaries entirely unhindered and aggressively targeting the vent opening."
+          },
+          "criticalFailure": {
+            "publicSummary": "The grenade throw goes disastrously wrong.",
+            "narrationDetails": "The grenade ricochets off the lip of the duct and falls dangerously close to Nix, forcing an immediate scramble for survival."
+          }
+        },
+        "createdAt": "2026-12-24T19:03:44.021Z"
+      }
+    },
+    {
+      "turnNumber": 9,
+      "actionSummary": "Deploy decoy drone, patch wound, and retreat",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              18
+            ],
+            "keptRoll": 18,
+            "total": 20,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          },
+          {
+            "naturalRolls": [
+              11
+            ],
+            "keptRoll": 11,
+            "total": 15,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 583467503,
+        "committedAt": "2026-12-24T19:03:57.299Z"
+      },
+      "plan": {
+        "id": "a470aa0c-fdad-4530-b672-33f25e2c5317",
+        "campaignId": "ea3ad5ac-9d6e-49c8-83e0-16bddb5a218e",
+        "turnNumber": 9,
+        "playerInput": "Nix tosses a decoy drone out from beneath the duct lip toward the left kiosk, slaps a med-patch onto their side, and scrambles deeper into the service shaft.",
+        "actionSummary": "Deploy decoy drone, patch wound, and retreat",
+        "canonicalIntent": "deploy a decoy drone, apply a med-patch, and scramble deeper into the service shaft",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "Deploy decoy and patch wound",
+            "ability": "dex",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          },
+          {
+            "label": "Scramble into service shaft",
+            "ability": "dex",
+            "skill": "stealth",
+            "difficultyClass": 14,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nix is performing a split-attention tactical maneuver under fire, managing equipment deployment and physical evasion separately from the duct lip.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Nix flawlessly executes the diversion, patches the wound without slowing, and slips deep into the service shaft entirely unseen.",
+            "narrationDetails": "The decoy draws immediate heavy fire to the kiosk, the med-patch seals the injury cleanly, and Nix vanishes into the dark shaft ahead of any retaliatory tracking."
+          },
+          "success": {
+            "publicSummary": "Nix successfully deploys the diversion, treats the wound, and retreats deeper into the shaft before the mercenaries can pin them down.",
+            "narrationDetails": "The decoy creates a brief window for the medical patch to take effect while Nix pulls back into the shadows of the maintenance conduit."
+          },
+          "mixed": {
+            "publicSummary": "Nix manages part of the maneuver, but the hasty execution creates a costly complication in the heat of combat.",
+            "narrationDetails": "One part of the tactical retreat falters: either the decoy fails to fully fool the mercenaries drawing heavy fire toward the shaft, or the injury treatment is rushed and inefficient."
+          },
+          "failure": {
+            "publicSummary": "The mercenaries spot through the diversion, forcing Nix back under intense fire as the retreat is compromised.",
+            "narrationDetails": "The decoy is ignored or identified instantly, sending a punishing wave of pulse fire into the shaft opening and interrupting Nix's movement."
+          },
+          "criticalFailure": {
+            "publicSummary": "The maneuver goes disastrously wrong, leaving Nix cornered, wounded, and heavily suppressed.",
+            "narrationDetails": "The decoy misfires or fails completely, the med-patch is dropped or ruined, and enemy fire pins Nix tightly against the shaft wall with escalating danger."
+          }
+        },
+        "createdAt": "2026-12-24T19:03:56.883Z"
+      }
+    },
+    {
+      "turnNumber": 10,
+      "actionSummary": "Aim rifle from conduit cover",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              1,
+              16
+            ],
+            "keptRoll": 16,
+            "total": 22,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 2729123085,
+        "committedAt": "2026-12-24T19:04:18.239Z"
+      },
+      "plan": {
+        "id": "50fd95de-05b8-41af-96d5-94028d47338a",
+        "campaignId": "ea3ad5ac-9d6e-49c8-83e0-16bddb5a218e",
+        "turnNumber": 10,
+        "playerInput": "Nix drops prone in the narrow conduit and snaps his mag-accelerated rifle toward the gap in the mercenaries' wedge, holding the sights steady on the heavy beam operator's cover.",
+        "actionSummary": "Aim rifle from conduit cover",
+        "canonicalIntent": "aim pulse carbine at beam operator from conduit cover",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "Aim rifle from cover",
+            "ability": "dex",
+            "skill": "pulse weapons",
+            "difficultyClass": 13,
+            "situationalModifier": 2,
+            "advantage": "advantage"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nix is taking a stabilized firing position from within the narrow conduit, utilizing cover discipline and proficiency with pulse weapons to line up a precise shot on the beam operator.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Nix achieves a flawless target lock, gaining an absolute tactical advantage.",
+            "narrationDetails": "The sights lock perfectly onto an exposed seam in the beam projector's housing. Nix can fire with guaranteed surprise, bypassing the target's immediate active defenses."
+          },
+          "success": {
+            "publicSummary": "Nix stabilizes the sights and maintains a clear line on the target.",
+            "narrationDetails": "The carbine is braced solidly against the conduit frame, keeping the beam operator framed in the crosshairs without alerting them further."
+          },
+          "mixed": {
+            "publicSummary": "Nix acquires the target, but the cramped conduit compromises the stance.",
+            "narrationDetails": "The crosshairs are on target, but the recoil or restricted space forces Nix to readjust slightly before pulling the trigger."
+          },
+          "failure": {
+            "publicSummary": "Nix fails to secure a clean sightline before the mercenaries shift formation.",
+            "narrationDetails": "The mercenaries' holographic shields pivot to block the conduit gap, forcing Nix to withdraw deeper into the shadows before a shot can be made."
+          },
+          "criticalFailure": {
+            "publicSummary": "Nix fumbles the positioning, revealing the conduit position.",
+            "narrationDetails": "The carbine catches on the conduit edge, exposing Nix's position and drawing immediate suppressive fire from the heavy beam projector."
+          }
+        },
+        "createdAt": "2026-12-24T19:04:14.466Z"
+      }
+    },
+    {
+      "turnNumber": 11,
+      "actionSummary": "Fire a suppression burst and signal drone",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              10
+            ],
+            "keptRoll": 10,
+            "total": 16,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          },
+          {
+            "naturalRolls": [
+              11
+            ],
+            "keptRoll": 11,
+            "total": 15,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 4242101200,
+        "committedAt": "2026-12-24T19:04:39.223Z"
+      },
+      "plan": {
+        "id": "03d128e0-231b-4f7e-b81c-2d3d56ab2486",
+        "campaignId": "ea3ad5ac-9d6e-49c8-83e0-16bddb5a218e",
+        "turnNumber": 11,
+        "playerInput": "Nix squeezes the trigger, firing a tight three-round burst into the concrete edge just above the heavy beam operator's shoulder. Keeping the barrel steady, Nix mutters into the comms, \"Bit, move now—I've got their heads down.\"",
+        "actionSummary": "Fire a suppression burst and signal drone",
+        "canonicalIntent": "fire a suppression burst at the heavy beam operator and order Bit to move",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "fire suppression burst",
+            "ability": "dex",
+            "skill": "pulse weapons",
+            "difficultyClass": 13,
+            "situationalModifier": 2,
+            "advantage": "normal"
+          },
+          {
+            "label": "signal drone movement",
+            "ability": "int",
+            "skill": "drone operation",
+            "difficultyClass": 12,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nix is taking a targeted ranged shot utilizing pulse weapon proficiency and cover advantage, paired with a concurrent command to the recon drone.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "The burst strikes with pinpoint accuracy, pinning the mercenaries perfectly as Bit repositions seamlessly.",
+            "narrationDetails": "The rounds crack directly into the concrete armor lip, sending a blinding shower of sparks that freezes the heavy operator in place while Bit relocates instantly to a superior vantage without a sound."
+          },
+          "success": {
+            "publicSummary": "The suppression fire forces the mercenaries to duck while Bit successfully moves to the new position.",
+            "narrationDetails": "The tight grouping of energy rounds achieves full suppression, locking the team's attention downward while Bit slips across the overhead gap undetected."
+          },
+          "mixed": {
+            "publicSummary": "The action achieves partial momentum, but coordination slips or an opening is conceded.",
+            "narrationDetails": "One element lands cleanly while the other stumbles—either the suppression fire scatters too wide and fails to fully lock down the operator, or Bit's repositioning triggers a faint sensor blip that draws secondary scrutiny."
+          },
+          "failure": {
+            "publicSummary": "The suppression fails to pin the target and Bit's movement is compromised.",
+            "narrationDetails": "The beam operator instantly recognizes the angle of the return fire without flinching, pivoting their heavy housing toward the conduit while Bit is forced to halt to avoid detection."
+          },
+          "criticalFailure": {
+            "publicSummary": "The weapon jams or misses wildly, exposing Nix's exact position to the entire mercenary squad.",
+            "narrationDetails": "A critical malfunction or wild deflection sparks loudly off the conduit rim, completely blowing Nix's concealment and bringing the full hostile fire team around to bear immediately."
+          }
+        },
+        "createdAt": "2026-12-24T19:04:35.617Z"
+      }
+    },
+    {
+      "turnNumber": 12,
+      "actionSummary": "Aim and shoot rear shield mercenary",
+      "visibility": "public",
+      "outcome": "failure",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              9
+            ],
+            "keptRoll": 9,
+            "total": 13,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 2661615251,
+        "committedAt": "2026-12-24T19:04:56.126Z"
+      },
+      "plan": {
+        "id": "88632f98-de3b-43f6-bc7b-87fba43e3e7d",
+        "campaignId": "ea3ad5ac-9d6e-49c8-83e0-16bddb5a218e",
+        "turnNumber": 12,
+        "playerInput": "As the heavy projector drops, Nix slides past the left column, drawing the arc-stungers and aiming low at the rear shield mercenary's exposed knee joint.",
+        "actionSummary": "Aim and shoot rear shield mercenary",
+        "canonicalIntent": "shoot the rear shield mercenary in the knee joint",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "shoot shield mercenary knee",
+            "ability": "dex",
+            "skill": "pulse weapons",
+            "difficultyClass": 14,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nix is targeting a precise, moving joint on an armored target from a new vantage point, requiring steady marksmanship under pressure.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Nix fires a flawless shot that strikes the rear mercenary's knee joint, dropping them instantly.",
+            "narrationDetails": "The pulse bolt hits the unarmored joint precisely, shattering mobility and triggering immediate panic among the mercs."
+          },
+          "success": {
+            "publicSummary": "Nix lands the targeted shot, buckling the mercenary's leg and disrupting their shield wall.",
+            "narrationDetails": "The burst catches the knee, forcing the mercenary to buckle and creating an opening in their defensive formation."
+          },
+          "mixed": {
+            "publicSummary": "Nix's shot connects but fails to disable the target cleanly as they shift position.",
+            "narrationDetails": "The bolt strikes the edge of the knee guard, causing pain and a stumble, but the shield remains partially intact."
+          },
+          "failure": {
+            "publicSummary": "Nix's shot goes wide as the mercenary reacts, forcing Nix to scramble for cover.",
+            "narrationDetails": "The pulse rounds strike the floor plates near the knee, missing the joint and drawing immediate retaliatory fire."
+          },
+          "criticalFailure": {
+            "publicSummary": "The weapon jams or misfires completely, exposing Nix to the full attention of the squad.",
+            "narrationDetails": "A critical malfunction or bad slip leaves Nix completely vulnerable as the mercenaries instantly pivot to pin them down."
+          }
+        },
+        "createdAt": "2026-12-24T19:04:52.173Z"
+      }
+    },
+    {
+      "turnNumber": 13,
+      "actionSummary": "Evade retaliatory fire and secure cover",
+      "visibility": "public",
+      "outcome": "criticalSuccess",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              20
+            ],
+            "keptRoll": 20,
+            "total": 24,
+            "success": true,
+            "critical": true,
+            "fumbled": false
+          }
+        ],
+        "outcome": "criticalSuccess",
+        "seed": 2614774367,
+        "committedAt": "2026-12-24T19:05:09.019Z"
+      },
+      "plan": {
+        "id": "20be18fb-a482-46b0-96a7-89067e8ded36",
+        "campaignId": "ea3ad5ac-9d6e-49c8-83e0-16bddb5a218e",
+        "turnNumber": 13,
+        "playerInput": "Nix ducks hard as the return fire chews up the column edge, slapping a palm against his hip rig to check his ammo count before yelling upward toward Bit. \"Status on those alarms—are they spinning up reinforcements or can we loot this hallway?\"",
+        "actionSummary": "Evade retaliatory fire and secure cover",
+        "canonicalIntent": "duck hard behind cover to avoid retaliatory fire",
+        "checkType": "saving-throw",
+        "components": [
+          {
+            "label": "evade retaliatory fire",
+            "ability": "dex",
+            "skill": "stealth",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Nix must react quickly to the incoming barrage of pulse fire chewing up the concrete edge to avoid taking direct hits.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Nix slips smoothly into deep cover completely untouched, gaining an optimal tactical posture.",
+            "narrationDetails": "Nix rolls effortlessly through the debris, avoiding every flying spark and securing a reinforced angle with absolute precision."
+          },
+          "success": {
+            "publicSummary": "Nix ducks behind the concrete edge just in time, avoiding the incoming fire.",
+            "narrationDetails": "Nix absorbs the impact safely behind the pillar, heart pounding as plasma bolts scorch the outer layer of the concrete."
+          },
+          "mixed": {
+            "publicSummary": "Nix reaches cover safely but takes a glancing hazard or drops equipment.",
+            "narrationDetails": "Nix hits the deck behind the pillar, but the concussive force scatters a spare ammo mag or clips personal gear."
+          },
+          "failure": {
+            "publicSummary": "Nix fails to avoid the worst of the volley, suffering a minor hit or getting pinned.",
+            "narrationDetails": "The retaliatory fire tears through the edge of Nix's cover, sending hot concrete shrapnel flying and forcing a desperate, disadvantageous retreat."
+          },
+          "criticalFailure": {
+            "publicSummary": "Nix is caught directly in the crossfire, suffering severe exposure and pressure.",
+            "narrationDetails": "The blast overpowers the improvised shelter entirely, throwing Nix into the open floor and pinning them down under overwhelming enemy fire."
+          }
+        },
+        "createdAt": "2026-12-24T19:05:08.602Z"
+      }
+    }
+  ],
+  "growthDiff": {
+    "abilities": {},
+    "skillsBefore": 3,
+    "skillsAfter": 3,
+    "newSkills": [],
+    "featsBefore": 1,
+    "featsAfter": 1,
+    "newFeats": [],
+    "growthLogNew": [],
+    "progressAfter": [
+      {
+        "kind": "ability",
+        "target": "dex",
+        "amount": 0.15,
+        "updatedAt": "2026-12-24T19:05:39.661Z",
+        "rationale": "Nix repeatedly climbed the conduit box into the maintenance duct, sprinted across exposed floor under fire, and executed multiple dives and shoulder-rolls to evade incoming pulse volleys."
+      },
+      {
+        "kind": "skill",
+        "target": "pulse weapons",
+        "amount": 0.2,
+        "updatedAt": "2026-12-24T19:05:39.661Z",
+        "rationale": "Nix engaged the mercenaries repeatedly with the pulse carbine throughout the firefight, landing controlled three-round bursts to break heavy beam suppression and pin the operator down."
+      },
+      {
+        "kind": "skill",
+        "target": "drone operation",
+        "amount": 0.2,
+        "updatedAt": "2026-12-24T19:05:39.661Z",
+        "rationale": "Nix deployed Bit unseen to the upper catwalk, relied on its live top-down feed to track enemy spacing, launched a decoy drone to redirect fire, and repositioned Bit to an undetected rear-flank vantage."
+      }
+    ],
+    "rejectionsAfter": []
+  },
+  "finalChapters": [
+    {
+      "number": 1,
+      "title": "Concourse Lockdown and Duct Skirmish",
+      "summary": "In the rain-lit Transit Concourse, both north and south magnetic shutters slammed shut, trapping freelance operative Nix with three armored corporate mercenaries: Corporate Mercenary Point and a second trooper advancing behind overlapping holographic riot shields with pulse rifles, plus a rear heavy beam operator with a heavy beam projector and pulse rifle. The concourse contains staggered concrete pillars, empty east-flank glass kiosks (thin tempered panels break under pulse fire; low metal counter bases break crouched sightlines), bolted thin plastic benches (minimal cover), and a louvered east-wall maintenance duct three meters up secured by four corner fasteners above a conduit box and kiosk awning frame. Ignoring Corporate Mercenary Point's surrender demand ('Exits are dead, runner. Step out from behind the concrete and drop your gear.'), Nix took cover behind a center concrete pillar, mapped the room, then climbed into the east-wall duct by kicking its bottom-left fastener loose. A hurried pulse carbine test shot clipped a slat and missed wide, drawing fire. Nix failed to shut the grate—its warped bottom corner jammed crookedly open under heavy beam and pulse suppression—but slipped the palm-sized compact recon drone Bit unseen through the spark-shrouded side gap onto the upper catwalk rail for a live top-down wrist-link feed. Using Bit's feed, Nix fired a controlled three-round pulse carbine burst that flared the heavy operator's personal shielding amber and broke beam suppression, dropped to a floor-level concrete pillar to land a second burst sparking off the projector housing and knocking the operator two steps wide of cover, then sprinted left and shoulder-rolled unscathed back into the duct under incoming pulse fire. From the duct, Nix threw one of their two charged plasma grenades, but it clipped the bent vent lip, ricocheted off an empty glass kiosk ten meters off-mark, and detonated harmlessly against plastic benches. Nix then tossed a small decoy drone toward the left kiosk (drawing pulse bolts into the glass before neutralization), slapped their single-use med-patch onto their side (now expended), and retreated deeper into the shadowed service shaft bend. From prone inside the conduit, Nix lined up an undetected shot through the shield wedge seam and fired a tight three-round burst inches above the heavy operator's shoulder, pinning the heavy unit behind secondary cover while quietly ordering Bit over comms ('Bit, move now—I've got their heads down.'); unseen in skylight glare, Bit glided to a new undetected hover vantage above the mercenaries' rear flank. Exiting the conduit, Nix slid past the left concrete column and fired low at the rear shield mercenary's knee joint, missing wide on the wet tile; retaliatory pulse fire chewed the column edge and forced Nix back. On the final beat, Nix rolled cleanly (untouched) into the deepest reinforced recess behind the left column base with an unobstructed blind-side angle. Hip-rig check confirmed exact remaining gear: pulse carbine (cooling cell cycling toward ready), one charged plasma grenade, monofilament knife, multi-tool, and Bit (the second plasma grenade, single-use med-patch, and decoy drone are expended). Nix called up to Bit asking if alarms are spinning up reinforcements; Bit's live rear-flank feed confirmed both north and south magnetic shutters remain sealed with no reinforcements breaching or heavier alarms cycling yet. Mercenary formation remains intact as the two shield troopers rake the chipped concrete column corner and the heavy beam operator shifts behind secondary cover to reset. Corporate Mercenary Point (hostile, armored; trust, warmth, and respect neutral at 0.0; agenda to capture or neutralize Nix; clipped comms directives ending in numeric designations through 'One-one') knows Nix's movements between pillar, jammed duct, service shaft, and left column, but remains explicitly ignorant of Bit's deployment, live feed, and rear-flank hover position, the med-patch application, the depth of the service shaft, and Nix's exact remaining loadout. Ending state: exits remain sealed; Corporate Mercenary Point declared Nix 'pinned behind column base' and ordered the shield line to 'advance and compress flank angle' while the heavy unit 'hold lane for displacement. One-one.'"
+    }
+  ]
+}

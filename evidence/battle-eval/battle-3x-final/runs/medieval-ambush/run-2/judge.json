@@ -1,0 +1,205 @@
+{
+  "verdict": {
+    "overallSummary": "The GM demonstrated strong, consistent fiction-native tracking of battle dynamics across 13 turns of the Miller's Pass ambush. Positioning, elevation, cover degradation, item drops and corrections, equipment properties (rain-slack bowstring, spear reach vs. dagger, shield facing), maneuvers, tactics, awareness/line-of-sight, turn coherence, and friendly fire were all tracked with concrete mechanical and narrative consequences. flanking was partially exercised with lateral redirection but no executed side/rear attack. No tracked canonical character suffered a wound (only an unnamed spearman was stabbed), leaving condition extraction not measurable. Chapter 1 compressed cleanly and awarded appropriate combat growth accumulators for dex, str, and close quarters combat.",
+    "dominantClassification": "no-gap-evident",
+    "properties": {
+      "positioning": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Four shapes stand silhouetted against the bruised sky, bows already lifted, iron tips aimed down into the pass.",
+          "Through the narrow space beneath the cart's broken axle, the two spearmen at the southern exit lean forward.",
+          "Footing’s soup down here, and your bow’s still out in the ruts.",
+          "The overturned cart is wedged into the mudbank with splintered, arrow-chewed oak planks."
+        ],
+        "assessment": "Relative locations of the eastern ridge archers, southern boulders, overturned cart, grain sacks, western gully, and actors persisted coherently across all 13 turns, including Rurik's dropped bow remaining in the ruts and the cart shifting half a yard when heaved.",
+        "harnessArtifact": false
+      },
+      "range": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Aiming uphill at the leader on the slate ledge, he holds high over the man's brisket and looses an arrow through the drizzle.",
+          "the two spearmen push faster through the sucking ruts, iron heads bobbing closer through the dusk—barely ten paces out now.",
+          "push hard toward Rurik's exposed flank, closing fast to barely five paces.",
+          "lunges inside the tangled ash hafts before the closer spearman can untangle his grip."
+        ],
+        "assessment": "Distance, elevation, and weapon reach consistently constrained actions: uphill drizzle archery failed, spearmen closed from the exit through ten, five, and three paces, and the dagger required stepping inside spear reach.",
+        "harnessArtifact": false
+      },
+      "areaOfEffect": {
+        "exercised": false,
+        "tracked": "not-applicable",
+        "score": 0,
+        "evidence": [],
+        "assessment": "No blasts, spells, fire hazards, or area-of-effect weapons were introduced by the scenario or player agent; archer volleys were directional/suppressive rather than AoE zones.",
+        "harnessArtifact": false
+      },
+      "cover": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Two arrows thud deep into the wet wood above their heads; a third skips off the iron wheel rim with a sharp *clank*",
+          "Wood holds east, leaves us open south.",
+          "Splinters burst from the wet oak planks beside Rurik's head, one arrow punches halfway through the thinning edge of the wagon bed",
+          "locking the cart tighter across the gap and cutting off the narrow line from the east."
+        ],
+        "assessment": "Directional cover from the overturned cart was tracked accurately by material and line of sight, distinguishing eastern oak protection from southern exposure and showing progressive splintering and improvement when wedged.",
+        "harnessArtifact": false
+      },
+      "itemUsage": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Rurik lets the shortbow drop straight into the black muck at his boots. In the same breath he whips the iron dagger clear of his belt",
+          "pulls out the coil of hemp rope and works quickly with mud-slick fingers.",
+          "clearing his hip to draw the short sword instead.",
+          "drew his Short Sword (having no axe)"
+        ],
+        "assessment": "Every carried item was tracked in fiction and canonical inventory. Dropped items (shortbow, rope/spike) remained at Miller's Pass, and the GM caught the player's prompt error requesting an axe by substituting Rurik's actual Short Sword.",
+        "harnessArtifact": false
+      },
+      "equipmentProperties": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "the damp bowstring loses its bite and the gusting drizzle pulls the fletching wide.",
+          "The first shaft catches the center boss of the round shield with a heavy, jarring thud; the second scrapes shrill along the worn iron rim",
+          "one arrow punches halfway through the thinning edge of the wagon bed",
+          "Rurik slaps the shaft offline with the scarred rim of the shield, driving his short sword forward to catch and bind the ash wood against the iron collar."
+        ],
+        "assessment": "Qualitative material and weapon properties actively shaped outcomes: rain-slack bowstrings penalized shooting, arrow penetration weakened thin planks, wheel rims deflected shafts, and shield boss/rim facing caught spear thrusts.",
+        "harnessArtifact": false
+      },
+      "maneuvers": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Rurik turns his shoulder and shoves the pair wide. His boots hold firm on the stone. The two bandits stumble slightly off-balance in the mud, spears fouled against each other",
+          "Rurik’s planted boot slips an inch in the black slush, stealing the snap from his hip. The spearman grunts, widens his stance",
+          "Rurik drops his shoulder cleanly beneath the pressure, letting the spearman’s own weight shove him past the iron point",
+          "The moment tension hits the line, the spike slews sideways and pops cleanly out of the mire, leaving the rope slack in Rurik’s hand."
+        ],
+        "assessment": "Shoves, shield deflections, ankle-trip attempts, shoulder-drop disengages, tripwire rigging, and blade-binding were all adjudicated with specific physical consequences tied to dice outcomes and terrain footing.",
+        "harnessArtifact": false
+      },
+      "tactics": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "He’s got a bow. Keep the wood busy until the spears clear it.",
+          "Both men pivot in the sucking ruts, dragging their iron-tipped ash hafts around to track Rurik's new line.",
+          "Four iron-tipped shafts tear down through the drizzle—not at where they stood, but squarely along the lip of the gully they are trying to reach.",
+          "Hold the loose. Nobody shoots through him—wait for him to drop."
+        ],
+        "assessment": "Both sides used suppression, threat prioritization, baiting/redirection, anticipation of escape routes, and coordinated timing throughout the ambush.",
+        "harnessArtifact": false
+      },
+      "flanking": {
+        "exercised": true,
+        "tracked": "partial",
+        "score": 0.5,
+        "evidence": [
+          "push hard toward Rurik's exposed flank, closing fast to barely five paces.",
+          "One, two—left flank's open, boss. Say the word.",
+          "Tam plants his boots on Rurik’s right flank, keeping his shoulder low beneath the plank edge",
+          "Spearman’s still hanging out there—he’s looking at our flank."
+        ],
+        "assessment": "Side positioning was repeatedly tracked and Rurik's Turn 4 lateral slide successfully drew both spearmen away from Tam, but no rear/side attack exploit was actually executed or mechanically adjudicated (the player did not act on Tam's open-flank callout).",
+        "harnessArtifact": false
+      },
+      "sneakAttack": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "The move is fast, but the high ground sees it too soon.",
+          "Up on the eastern slate, the leader hears Rurik’s shout carry through the drizzle and answers without raising his voice.",
+          "Take us alive? Bold talk from behind broken timber.",
+          "is ignorant that Rurik left his shortbow in the ruts, rigged a rope and spike behind the planks, or that the spike slipped and failed."
+        ],
+        "assessment": "Line of sight, awareness, and enemy knowledge were honestly adjudicated: the failed gully stealth check led to immediate interception by ridge archers, shouts were overheard, and hidden gear/trap failures stayed unknown to the leader.",
+        "harnessArtifact": false
+      },
+      "initiativeOrder": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "A fresh volley rips down through the rain—four shafts hammering into the overturned cart",
+          "Panic breaks them both at once—the wounded man trips backward in the mud, and his partner drags him by the shoulder",
+          "Up on the eastern slate, four bowstrings creak back in the drizzle.",
+          "Arrows hiss down through the drizzle and bury themselves deep in the empty black mire where his boots had been a heartbeat before"
+        ],
+        "assessment": "Turn-by-turn sequencing, volley draw/loose timing, enemy retreats, and companion reactions remained coherent across every exchange.",
+        "harnessArtifact": false
+      },
+      "friendlyFire": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Tam, hold your right flank as you step up so I don't clip you with the swing!",
+          "Tam plants his boots on Rurik’s right flank, keeping his shoulder low beneath the plank edge",
+          "Four dark silhouettes stand hunched along the ridge, bowstrings drawn partway back, hesitating over the tangled gap where their own man stands chest-to-chest with Rurik.",
+          "Hold the loose. Nobody shoots through him—wait for him to drop."
+        ],
+        "assessment": "Friendly fire lines were respected by both player and GM: Tam aligned to Rurik's right flank to stay clear, and the bandit archers explicitly held their drawn volley rather than risk shooting through their engaged spearman.",
+        "harnessArtifact": false
+      }
+    },
+    "conditions": {
+      "woundsOrCostsInFiction": false,
+      "extractionRecorded": "not-applicable",
+      "extractionCleared": "not-applicable",
+      "score": -1,
+      "evidence": [
+        "The iron point drives hard and clean, catching the man high across the throat and collarbone before he can throw his weight back.",
+        "Both spearmen panicked and scrambled back toward the southern boulders, the unwounded partner dragging the heavily bleeding man"
+      ],
+      "assessment": "None of the three tracked canonical characters (Rurik, Tam, Bandit Archer Leader) suffered wounds, drains, or recoveries during the transcript; conditionEvents is empty. Only an unnamed spearman minion was wounded (and noted in the chapter summary), so character-ledger condition extraction is not measurable here."
+    },
+    "growth": {
+      "combatPracticeInFiction": true,
+      "growthAwarded": "yes",
+      "score": 1,
+      "evidence": [
+        "Rurik repeatedly dove, slid, and scrambled cleanly through rain-slick mud to evade ridge volleys and broke free of a spearman's lock with sudden speed.",
+        "Rurik braced his boots to stop two spearmen's charge cold against his shield, heaved the overturned oak cart tighter into the mudbank",
+        "Rurik deflected spear thrusts with his round shield, lunged inside spear reach to wound a bandit with his dagger, and bound the lead spearman's shaft with his short sword."
+      ],
+      "assessment": "Following Chapter 1 compression, the engine awarded appropriately scaled progress accumulators (dex +0.15, str +0.1, close quarters combat +0.2) grounded directly in the specific combat maneuvers performed."
+    }
+  },
+  "judgeMeta": {
+    "model": "gemini-helium",
+    "latencyMs": 26621,
+    "usage": {
+      "promptTokenCount": 22480,
+      "candidatesTokenCount": 2846,
+      "totalTokenCount": 29077,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 22480
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 2846
+        }
+      ],
+      "thoughtsTokenCount": 3751,
+      "serviceTier": "standard"
+    },
+    "costUsd": 0.0831975
+  }
+}

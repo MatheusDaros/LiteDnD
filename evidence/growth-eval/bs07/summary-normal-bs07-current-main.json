@@ -1,0 +1,127 @@
+[
+  {
+    "scenario": "magic-apprenticeship",
+    "difficulty": "normal",
+    "successfulRuns": 3,
+    "errors": 0,
+    "transcriptChars": 2467,
+    "awardCountMean": 1,
+    "awardCountSpread": [
+      1,
+      1,
+      1
+    ],
+    "totalAmount": {
+      "mean": 0.5,
+      "variance": 0,
+      "min": 0.5,
+      "max": 0.5,
+      "samples": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "targets": [
+      {
+        "kind": "feat",
+        "target": "ember-spark casting",
+        "runs": 2,
+        "meanAmount": 0.5,
+        "samples": [
+          0.5,
+          0.5
+        ]
+      },
+      {
+        "kind": "feat",
+        "target": "ember-spark",
+        "runs": 1,
+        "meanAmount": 0.5,
+        "samples": [
+          0.5
+        ]
+      }
+    ],
+    "meanCostUsd": 0.007958999999999999,
+    "meanInputTokens": 1636
+  },
+  {
+    "scenario": "thunder-palm-training",
+    "difficulty": "normal",
+    "successfulRuns": 3,
+    "errors": 0,
+    "transcriptChars": 2821,
+    "awardCountMean": 1,
+    "awardCountSpread": [
+      1,
+      1,
+      1
+    ],
+    "totalAmount": {
+      "mean": 0.5,
+      "variance": 0,
+      "min": 0.5,
+      "max": 0.5,
+      "samples": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "targets": [
+      {
+        "kind": "feat",
+        "target": "thunder-palm",
+        "runs": 3,
+        "meanAmount": 0.5,
+        "samples": [
+          0.5,
+          0.5,
+          0.5
+        ]
+      }
+    ],
+    "meanCostUsd": 0.0055645,
+    "meanInputTokens": 1693
+  },
+  {
+    "scenario": "magic-continuity",
+    "difficulty": "normal",
+    "successfulRuns": 3,
+    "errors": 0,
+    "transcriptChars": 1969,
+    "awardCountMean": 1,
+    "awardCountSpread": [
+      1,
+      1,
+      1
+    ],
+    "totalAmount": {
+      "mean": 0.45,
+      "variance": 0,
+      "min": 0.45,
+      "max": 0.45,
+      "samples": [
+        0.45,
+        0.45,
+        0.45
+      ]
+    },
+    "targets": [
+      {
+        "kind": "feat",
+        "target": "ember-spark casting",
+        "runs": 3,
+        "meanAmount": 0.45,
+        "samples": [
+          0.45,
+          0.45,
+          0.45
+        ]
+      }
+    ],
+    "meanCostUsd": 0.004422,
+    "meanInputTokens": 1528
+  }
+]

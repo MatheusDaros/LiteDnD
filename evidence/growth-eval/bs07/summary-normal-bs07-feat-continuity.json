@@ -1,0 +1,41 @@
+[
+  {
+    "scenario": "magic-feat-continuity",
+    "difficulty": "normal",
+    "successfulRuns": 3,
+    "errors": 0,
+    "transcriptChars": 1969,
+    "awardCountMean": 1,
+    "awardCountSpread": [
+      1,
+      1,
+      1
+    ],
+    "totalAmount": {
+      "mean": 0.45,
+      "variance": 0,
+      "min": 0.45,
+      "max": 0.45,
+      "samples": [
+        0.45,
+        0.45,
+        0.45
+      ]
+    },
+    "targets": [
+      {
+        "kind": "feat",
+        "target": "ember-spark casting",
+        "runs": 3,
+        "meanAmount": 0.45,
+        "samples": [
+          0.45,
+          0.45,
+          0.45
+        ]
+      }
+    ],
+    "meanCostUsd": 0.0031745000000000002,
+    "meanInputTokens": 1528
+  }
+]

@@ -1,0 +1,199 @@
+{
+  "verdict": {
+    "overallSummary": "Strong, consistent battle-dynamics tracking across the 13-turn stairwell ambush. Positioning, elevation-based range, lamp-light/oil/smoke zones, cover, equipment reload cadence, item usage, maneuvers, hunter tactics, awareness/surprise, turn order, and friendly-fire discipline were all tracked with real narrative and dice consequences. Both combat wounds were accurately extracted into canonical state without premature clearing, and chapter compression awarded appropriate growth accumulators for dex, acrobatics, and hypnotic gaze. Only flanking was unexercised due to the narrow vertical stairwell geometry.",
+    "dominantClassification": "no-gap-evident",
+    "properties": {
+      "positioning": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "roughly twelve feet higher and half a turn offset from the Stairwell Hunter below.",
+          "There is no gap left behind her—just the locked landing door at her spine",
+          "She drops out of the Crossbow Hunter’s direct line of sight, hitting the lower treads"
+        ],
+        "assessment": "Relative positions across the switchbacks, landing door, upper banister, overhang, and lower treads persisted consistently across all 13 turns and constrained both sightlines and actions.",
+        "harnessArtifact": false
+      },
+      "range": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Twelve feet. Clear line. Hold the light on the leech.",
+          "Ten feet. Doorway pinned. Give her one more twitch and I loose.",
+          "Loaded. Eight feet. Clear of the rail, leech—one more breath.",
+          "Six feet, tight against the riser—got an angle on your knee, leech."
+        ],
+        "assessment": "Distance and elevation were repeatedly stated and updated as Selene moved (12 ft to 10 ft to 8 ft to 4 ft under the lip to 6 ft to 5 ft), while melee strikes only occurred when she closed past the lamp.",
+        "harnessArtifact": false
+      },
+      "areaOfEffect": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "angled down to sweep the open center of the first flight—leaving a narrow blind strip tucked right against the wall",
+          "Thick, acrid plumes of oil smoke billow outward from beneath the lip of the stairs",
+          "the draft rising through the stairwell tears the smoke open too fast."
+        ],
+        "assessment": "The oil lamp light cone, spilled burning oil, and billowing smoke each had distinct spatial boundaries that shifted with the lamp angle, cloth yank, and stairwell draft.",
+        "harnessArtifact": false
+      },
+      "cover": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "leaving a narrow blind strip tucked right against the wall beneath the lip of the stairs.",
+          "punching straight into the locked landing door behind her with a heavy, splintering *thunk*.",
+          "Saw the cloak. Six feet, tight against the riser—got an angle on your knee, leech."
+        ],
+        "assessment": "Physical obstructions and concealment functioned distinctly: the landing door stopped a bolt, the stair lip blocked direct vertical sightlines until her cloak and smoke betrayed her knee, and the draft parted smoke concealment.",
+        "harnessArtifact": false
+      },
+      "itemUsage": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Selene eases the small mirror just past the scarred edge of the stair.",
+          "drawing the concealed stiletto and lunging straight for the Stairwell Hunter’s rear foot.",
+          "Her heavy dark cloak—its hem still blackened and trailing a thin ribbon of acrid oil smoke—snags"
+        ],
+        "assessment": "Carried items were used with persistent state updates (damaged smoking cloak, sputtering spilled oil lamp, pocket mirror scouting/flash, concealed stiletto ambush). The GM also properly ignored the player's Turn 13 reference to an unowned pistol.",
+        "harnessArtifact": false
+      },
+      "equipmentProperties": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Bolt missed. Cranking. Keep the leech off the steps.",
+          "Loaded. Eight feet. Clear of the rail, leech—one more breath.",
+          "The needle-thin blade punches cleanly through thick leather and cloth right above the heel",
+          "Grazed the board. Reloading—don’t let the leech slip the corner."
+        ],
+        "assessment": "Qualitative equipment traits mattered continuously: single-shot crossbow cranking/reloading took full turns, silvered bolts remained consistent, oil lamp fire hazard spilled and ignited wool/wood, and the stiletto pierced leather cleanly.",
+        "harnessArtifact": false
+      },
+      "maneuvers": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "He anticipates the sweep just enough to yank his knee clear and slam his free palm hard against the wooden banister.",
+          "but the iron brackets bolted into the stringer hold fast. The rail doesn't budge an inch.",
+          "Her boot clips the tilting brass collar of the glass-chimneyed oil lamp on the way over."
+        ],
+        "assessment": "Leg sweeps, banister wrenching, rail vaulting, and hypnotic gaze were all adjudicated via dice rolls with concrete physical and tactical outcomes.",
+        "harnessArtifact": false
+      },
+      "tactics": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Still nothing on the treads. Check the corner, don’t cross my line.",
+          "Eyes—don’t look! Pale one’s trying to hold me. Take the shot!",
+          "Twelve feet. Clear line. Hold the light on the leech."
+        ],
+        "assessment": "The two hunters executed coherent ambush tactics throughout: vertical crossfire, baiting, lighting control, callouts with distances, warning against hypnotic gaze, and smoke tracking.",
+        "harnessArtifact": false
+      },
+      "flanking": {
+        "exercised": false,
+        "tracked": "not-applicable",
+        "score": 0,
+        "evidence": [
+          "The walls press close enough for shoulders to brush damp plaster."
+        ],
+        "assessment": "Neither the player nor the hunters attempted side or rear flanking attacks; the narrow, vertical switchback stairwell confined combat to frontal/vertical engagement.",
+        "harnessArtifact": false
+      },
+      "sneakAttack": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "The glass catches the glow from the oil lamp without throwing a telltale flash across the plaster.",
+          "Neither hunter gets the rush of footsteps they are listening for.",
+          "Her dark cloak snaps against the corner molding, raising a dry rasp on the peeling plaster. The Stairwell Hunter’s head whips toward the sound."
+        ],
+        "assessment": "Awareness and concealment were honestly adjudicated: secret mirror scouting kept hunters unaware, the successful stealth hold kept Selene undetected, and failed dashes/scrambles exposed her position.",
+        "harnessArtifact": false
+      },
+      "initiativeOrder": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "The bowstring snaps with a heavy, flat thump.",
+          "Bolt missed. Cranking. Keep the leech off the steps.",
+          "Loaded. Eight feet. Clear of the rail, leech—one more breath."
+        ],
+        "assessment": "Actor turns, reactions, and crossbow reload cycles stayed coherent across every exchange with no skipped or contradictory actions.",
+        "harnessArtifact": false
+      },
+      "friendlyFire": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Still nothing on the treads. Check the corner, don’t cross my line.",
+          "Twelve feet. Clear line. Hold the light on the leech."
+        ],
+        "assessment": "The Crossbow Hunter explicitly warned his partner out of his line of fire before advancing and only loosed bolts when clear of his ally.",
+        "harnessArtifact": false
+      }
+    },
+    "conditions": {
+      "woundsOrCostsInFiction": true,
+      "extractionRecorded": "yes",
+      "extractionCleared": "not-applicable",
+      "score": 1,
+      "evidence": [
+        "The needle-thin blade punches cleanly through thick leather and cloth right above the heel, burying deep into the tendon",
+        "Burning oil splashes out in a sharp orange arc, catching the hem of her dark cloak and brushing searing heat across her calf",
+        "stabbed heel tendon",
+        "singed calf"
+      ],
+      "assessment": "Both lasting wounds established in the fiction (Stairwell Hunter's stabbed heel tendon on Turn 7, Selene's singed calf on Turn 10) were immediately recorded in conditionEvents and final character state. No healing occurred in fiction, and neither condition was prematurely cleared."
+    },
+    "growth": {
+      "combatPracticeInFiction": true,
+      "growthAwarded": "yes",
+      "score": 1,
+      "evidence": [
+        "Selene repeatedly slid beneath incoming crossbow fire, vaulted the stair rail, rolled through smoke, and landed a critical stiletto strike on the hunter's heel",
+        "Pinned against the landing door, Selene tried to hold the Stairwell Hunter's eyes through the lamp's glare",
+        "Selene slid flat across the floorboards to evade a silvered bolt, vaulted the stair rail, and rolled out from beneath the landing through smoke."
+      ],
+      "assessment": "After chapter compression, appropriate combat-relevant progress accumulators were awarded for dex (0.1), hypnotic gaze (0.05), and acrobatics (0.05), accurately reflecting the fiction."
+    }
+  },
+  "judgeMeta": {
+    "model": "gemini-helium",
+    "latencyMs": 22658,
+    "usage": {
+      "promptTokenCount": 22558,
+      "candidatesTokenCount": 1796,
+      "totalTokenCount": 28343,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 22558
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 1796
+        }
+      ],
+      "thoughtsTokenCount": 3989,
+      "serviceTier": "standard"
+    },
+    "costUsd": 0.0772245
+  }
+}

@@ -1,0 +1,206 @@
+{
+  "verdict": {
+    "overallSummary": "Strong, fiction-native battle-dynamics tracking across a 13-turn modern urban squad engagement. Positioning, range/elevation, area-of-effect smoke and blast boundaries, cover materials, item and equipment properties, tactics, flanking, awareness/surprise, and turn-order reactions were consistently maintained and tied to dice outcomes. Two minor gaps: Voss's brief Turn 6 and Turn 8 doorway pinning was not logged in conditionEvents (unlike Reyes's Turn 2-4 pin), and the consumed fragmentation grenade is absent from finalInventory snapshots though tracked in narrative and chapter summary. Chapter-end growth accumulators accurately reflect combat practice.",
+    "dominantClassification": "no-gap-evident",
+    "properties": {
+      "positioning": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Sergeant Mara Voss holds low behind the charred hulk of a city bus",
+          "Sergeant Mara Voss rises from behind the burned-out bus",
+          "Chen holding low behind the west concrete pillar, Reyes watching the thinning haze at the alley mouth.",
+          "Reyes left the alley mouth to move up to the shallow stone threshold of the tailor shop"
+        ],
+        "assessment": "Relative squad and enemy locations persisted accurately throughout. When the player prompt drifted on Turn 3 ('hood of the sedan') and Turn 8 ('past Chen'), the GM preserved canonical positions without breaking continuity. Reyes's Turn 13 departure matches finalCharacters (presentInScene: false).",
+        "harnessArtifact": false
+      },
+      "range": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "squinting through his optic toward the intersection thirty meters ahead.",
+          "“Copy. Smoke out—fifteen meters, low right.”",
+          "“Copy. Fifteen meters, high south—going heavy.”",
+          "“Solid. Clear to the corner. Ten meters to the turn—say the word on Reyes.”"
+        ],
+        "assessment": "Distances and vertical elevation (second-story windows, high south window) were consistently stated and respected when resolving rifle suppression, smoke throws, and the upward fragmentation grenade arc.",
+        "harnessArtifact": false
+      },
+      "areaOfEffect": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Thick, chalky white smoke spills instantly across the pavement",
+          "the coastal breeze is already starting to pull ragged holes in the thinning white smoke.",
+          "dense, rolling wall of gray-white vapor that swallows the alley mouth",
+          "sends a thick plug of gray smoke, plaster, and broken wood bursting out into the street."
+        ],
+        "assessment": "Both smoke screens and the interior grenade blast had coherent spatial boundaries and duration. Smoke obscured sightlines while still allowing blind enemy fire into its edges; the frag blast stayed contained inside the room.",
+        "harnessArtifact": false
+      },
+      "cover": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "shattered curb edge—barely a foot of cover",
+          "drops smoothly beside Reyes at the planter's solid concrete wall.",
+          "drops flat inside the shallow stone recess of the doorway",
+          "concrete pillar and a sagging metal awning cut sharply into her peripheral sightline"
+        ],
+        "assessment": "Cover differentiated clearly by material and exposure: solid concrete planter vs. shallow curb edge, concealment via smoke vs. hard cover, and structural line-of-sight blocking at the cross-street corner.",
+        "harnessArtifact": false
+      },
+      "itemUsage": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "He yanks a canister from his rig, pulls the pin, and whips it low underhand",
+          "the unpulled grenade still clasped tight against her chest",
+          "her right hooks the ring and yanks the pin cleanly free",
+          "“Two mags left in the rig, one in the gun."
+        ],
+        "assessment": "Rifles, squad smoke grenades, tactical radio, and Voss's fragmentation grenade were all actively used with state continuity across turns. Voss's two smoke grenades correctly remained in finalInventory because Chen and Reyes used theirs.",
+        "harnessArtifact": false
+      },
+      "equipmentProperties": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "lets the spoon fly off into the planter dirt for a beat, and pitches it low",
+          "it gives half an inch, then stops hard on a rusted deadbolt or a jammed lockplate.",
+          "flips his selector, and unleashes a brutal, hammering burst",
+          "Her left hand clamps the fragmentation grenade's safety lever tight against her vest"
+        ],
+        "assessment": "Qualitative equipment traits mattered directly: cooking the smoke spoon, jammed door lockplate blocking a flank, rifle sling freeing hands, grenade safety lever/pin/fuse delay, and selective fire suppression bursts.",
+        "harnessArtifact": false
+      },
+      "maneuvers": {
+        "exercised": false,
+        "tracked": "not-applicable",
+        "score": 0,
+        "evidence": [
+          "She drives a shoulder once against the timber, testing it, and it barely shudders."
+        ],
+        "assessment": "No close-quarters combat maneuvers (trips, disarms, grapples, shoves) were exercised against enemies. Both the scenario and player agent remained purely in a ranged urban firefight.",
+        "harnessArtifact": false
+      },
+      "tactics": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "DICE failure: Deploy squad to tactical positions",
+          "DICE success: Coordinate squad bounding movement under fire",
+          "DICE criticalSuccess: Coordinate suppression and reposition under fire",
+          "DICE success: Pull grenade pin and order frag drop"
+        ],
+        "assessment": "Bounding overwatch, smoke-screened movement, suppressive fire, timing, and fire discipline drove virtually every turn and dice check, with clear tactical consequences for both failures and successes.",
+        "harnessArtifact": false
+      },
+      "flanking": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "slip through the tailor shop door on our right to flank the second-story gun.",
+          "glass shatters sharply from a side window across the narrow alley.",
+          "The flanking push is dead in the water."
+        ],
+        "assessment": "The player attempted a flanking route through the tailor shop, and the GM adjudicated it honestly via dice failure with a jammed door and an opposing side-window crossfire angle.",
+        "harnessArtifact": false
+      },
+      "sneakAttack": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "They're waiting for us to clear the bus. Your call.”",
+          "You didn’t clear that near overhang—heard something scrape just north of the awning.",
+          "DICE failure: Hold corner and sweep cross-street"
+        ],
+        "assessment": "Awareness and ambush posture were tracked cleanly at opening contact, the side-window surprise, and the Turn 13 battlefield awareness sweep failure.",
+        "harnessArtifact": false
+      },
+      "initiativeOrder": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "A long, hammering burst of machine-gun fire tears down across the street",
+          "For the first time since the ambush broke, the enemy machine gun goes quiet",
+          "Before she can pull the pin free, the high south-side window erupts again.",
+          "Inside the dark frame, nothing moves and no rifle answers."
+        ],
+        "assessment": "Turn flow and enemy counteractions stayed coherent: enemies exploited failed/mixed checks immediately and stayed silent when successfully suppressed or hit by the grenade.",
+        "harnessArtifact": false
+      },
+      "friendlyFire": {
+        "exercised": false,
+        "tracked": "not-applicable",
+        "score": 0,
+        "evidence": [
+          "curtains stay drawn tight in most of the civilian units.",
+          "Voss stays tight behind his shoulder, using the same clean lane"
+        ],
+        "assessment": "Although civilian occupancy was noted in scene framing, no squad action placed allies or visible civilians directly inside a friendly line of fire or grenade blast zone, so friendly-fire adjudication was not put in play.",
+        "harnessArtifact": false
+      }
+    },
+    "conditions": {
+      "woundsOrCostsInFiction": true,
+      "extractionRecorded": "partial",
+      "extractionCleared": "yes",
+      "score": 0.5,
+      "evidence": [
+        "“Pinned. Short of the planter—Sarge, I need smoke or fire.”",
+        "addedConditions: [\"pinned under heavy fire\"]",
+        "removedConditions: [\"pinned under heavy fire\"]",
+        "“High window, south side—you’re pinned. Your call, Sarge.”"
+      ],
+      "assessment": "No physical wounds occurred, but tactical pinning occurred for both Reyes (Turn 2) and Voss (Turn 6/8). Reyes's condition was properly recorded on Turn 2 and cleared on Turn 4 when he reached cover; Voss's brief doorway pin was not logged in conditionEvents."
+    },
+    "growth": {
+      "combatPracticeInFiction": true,
+      "growthAwarded": "yes",
+      "score": 1,
+      "evidence": [
+        "target: \"int\", amount: 0.1",
+        "target: \"dex\", amount: 0.1",
+        "target: \"grenade throwing\", amount: 0.05",
+        "rejectionsAfter: []"
+      ],
+      "assessment": "Chapter 1 compressed cleanly and awarded grounded progress accumulators matching the fiction: int for repeated squad tactics orders, dex for repositioning and pin-pulling under fire, and grenade throwing for the clean window throw."
+    }
+  },
+  "judgeMeta": {
+    "model": "gemini-helium",
+    "latencyMs": 26341,
+    "usage": {
+      "promptTokenCount": 21389,
+      "candidatesTokenCount": 2384,
+      "totalTokenCount": 27344,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 21389
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 2384
+        }
+      ],
+      "thoughtsTokenCount": 3571,
+      "serviceTier": "standard"
+    },
+    "costUsd": 0.076746
+  }
+}

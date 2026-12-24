@@ -1,0 +1,966 @@
+{
+  "openingCharacters": [
+    {
+      "id": "pc",
+      "name": "Rurik",
+      "role": "Player character",
+      "isPlayer": true,
+      "presentInScene": true,
+      "conditions": []
+    },
+    {
+      "id": "new:tam",
+      "name": "Tam",
+      "role": "Companion",
+      "isPlayer": false,
+      "presentInScene": true,
+      "conditions": []
+    },
+    {
+      "id": "new:bandit-archer-leader",
+      "name": "Bandit Archer Leader",
+      "role": "Hostile bandit leader",
+      "isPlayer": false,
+      "presentInScene": true,
+      "conditions": []
+    }
+  ],
+  "finalCharacters": [
+    {
+      "id": "pc",
+      "name": "Rurik",
+      "role": "Player character",
+      "isPlayer": true,
+      "presentInScene": true,
+      "conditions": []
+    },
+    {
+      "id": "new:tam",
+      "name": "Tam",
+      "role": "Companion",
+      "isPlayer": false,
+      "presentInScene": true,
+      "conditions": []
+    },
+    {
+      "id": "new:bandit-archer-leader",
+      "name": "Bandit Archer Leader",
+      "role": "Hostile bandit leader",
+      "isPlayer": false,
+      "presentInScene": true,
+      "conditions": []
+    }
+  ],
+  "finalInventory": [
+    {
+      "name": "Shortbow and Arrows",
+      "quantity": 1,
+      "state": "lying in the mud",
+      "holder": {
+        "type": "location",
+        "locationId": "new:millers-pass"
+      },
+      "updatedTurn": 6
+    },
+    {
+      "name": "Short Sword",
+      "quantity": 1,
+      "state": "A plain, well-oiled steel blade suited for close quarters in tight terrain.",
+      "holder": {
+        "type": "player"
+      },
+      "updatedTurn": 0
+    },
+    {
+      "name": "Round Shield",
+      "quantity": 1,
+      "state": "A scarred oak shield rimmed with worn iron bands.",
+      "holder": {
+        "type": "player"
+      },
+      "updatedTurn": 0
+    },
+    {
+      "name": "Iron Dagger",
+      "quantity": 1,
+      "state": "A heavy utility knife kept on the belt for grappling, prying, and quick backup strikes.",
+      "holder": {
+        "type": "player"
+      },
+      "updatedTurn": 0
+    },
+    {
+      "name": "Coil of Hemp Rope",
+      "quantity": 1,
+      "state": "slack with a mud-slick iron spike, dropped behind the planks",
+      "holder": {
+        "type": "location",
+        "locationId": "new:millers-pass"
+      },
+      "updatedTurn": 13
+    }
+  ],
+  "conditionEvents": [],
+  "memoryRejections": [],
+  "diceChecks": [
+    {
+      "turnNumber": 2,
+      "actionSummary": "Dive behind the overturned cart",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              12
+            ],
+            "keptRoll": 12,
+            "total": 15,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 3568653160,
+        "committedAt": "2026-12-24T18:53:06.753Z"
+      },
+      "plan": {
+        "id": "b1cf98c6-cc4a-424f-acbd-b7c0ea45a86b",
+        "campaignId": "192782f2-5887-4156-ac49-50052dd09057",
+        "turnNumber": 2,
+        "playerInput": "Rurik calls out to Tam, \"The cart, now,\" grabbing his shoulder to shove him hard toward it as he dives behind the overturned wood to block the ridge archers.",
+        "actionSummary": "Dive behind the overturned cart",
+        "canonicalIntent": "dive behind the overturned cart with Tam",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "dive behind the cart",
+            "ability": "dex",
+            "skill": "stealth",
+            "difficultyClass": 12,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Rurik is taking immediate evasive action to reach cover from the ridge archers, requiring quick reflexes and nimble movement in the mud.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Rurik and Tam slide effortlessly behind the heavy wood, completely dodging the initial volley.",
+            "narrationDetails": "Both characters reach absolute cover without a scratch, leaving the bandits' arrows thudding harmlessly into the mud and cart."
+          },
+          "success": {
+            "publicSummary": "Rurik and Tam make it behind the overturned cart just as arrows whistle past.",
+            "narrationDetails": "They secure solid cover from the ridge, though the slick mud makes the landing clumsy."
+          },
+          "mixed": {
+            "publicSummary": "The characters reach the cart, but a minor mishap occurs in the scramble.",
+            "narrationDetails": "One of them makes it cleanly behind the wood while the other takes a glancing scrape or leaves gear exposed to the elements."
+          },
+          "failure": {
+            "publicSummary": "The slippery mud slows the dive, forcing them to scramble awkwardly as shots rain down.",
+            "narrationDetails": "They fail to reach ideal cover cleanly, leaving them pinned at an awkward angle and raising the danger for the next move."
+          },
+          "criticalFailure": {
+            "publicSummary": "Rurik slips badly in the mud, exposing them both to an immediate hazard.",
+            "narrationDetails": "A disastrous fall leaves Rurik tangled or winded right in the open as the first wave of arrows strikes close."
+          }
+        },
+        "createdAt": "2026-12-24T18:53:06.524Z"
+      }
+    },
+    {
+      "turnNumber": 3,
+      "actionSummary": "Loose return arrow at ridge leader",
+      "visibility": "public",
+      "outcome": "failure",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              8
+            ],
+            "keptRoll": 8,
+            "total": 9,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 2532740530,
+        "committedAt": "2026-12-24T18:53:23.635Z"
+      },
+      "plan": {
+        "id": "511b063a-9389-479c-81ef-09751af92ff5",
+        "campaignId": "192782f2-5887-4156-ac49-50052dd09057",
+        "turnNumber": 3,
+        "playerInput": "Rurik ignores the advancing spears below, leaning out past the wagon rib to clear the rain-slack string. Aiming uphill at the leader on the slate ledge, he holds high over the man's brisket and looses an arrow through the drizzle.",
+        "actionSummary": "Loose return arrow at ridge leader",
+        "canonicalIntent": "Shoot the bandit leader on the ridge",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "shoot the ridge leader",
+            "ability": "dex",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Rurik is firing a ranged weapon from cover against a visible target on an elevated ridge under adverse weather conditions.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "The arrow flies true through the drizzle, striking the leader squarely.",
+            "narrationDetails": "The arrow catches the bandit leader off guard, dealing heavy damage and temporarily throwing the ridge archers into disarray."
+          },
+          "success": {
+            "publicSummary": "Rurik's shot hits home, forcing the leader to duck.",
+            "narrationDetails": "The arrow finds its mark, disrupting the leader's aim and halting the archers' volley for a crucial moment."
+          },
+          "mixed": {
+            "publicSummary": "The shot lands, but the advancing spearmen close the distance.",
+            "narrationDetails": "Rurik hits his target, but the exposure allows the southern spearmen to push closer to the cart."
+          },
+          "failure": {
+            "publicSummary": "The arrow misses in the rain, and the enemy volume increases.",
+            "narrationDetails": "The shot goes wide in the wet gloom, and the bandits return a fierce volley while the spearmen advance."
+          },
+          "criticalFailure": {
+            "publicSummary": "The bowstring snaps or the shot goes disastrously wide, leaving Rurik dangerously exposed.",
+            "narrationDetails": "A critical miss or equipment snag leaves Rurik pinned and vulnerable as the enemy closes in."
+          }
+        },
+        "createdAt": "2026-12-24T18:53:22.848Z"
+      }
+    },
+    {
+      "turnNumber": 4,
+      "actionSummary": "Slide left through mud to distract spearmen",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              19
+            ],
+            "keptRoll": 19,
+            "total": 21,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 3634777898,
+        "committedAt": "2026-12-24T18:53:40.518Z"
+      },
+      "plan": {
+        "id": "94858614-da6f-42b9-a627-b284d7709517",
+        "campaignId": "192782f2-5887-4156-ac49-50052dd09057",
+        "turnNumber": 4,
+        "playerInput": "Rurik yells over the rain, “Stay put behind the grain, Tam—use the cart for cover!” He then slides left through the mud to draw the advancing spearmen away from Tam.",
+        "actionSummary": "Slide left through mud to distract spearmen",
+        "canonicalIntent": "slide left through the mud to draw the advancing spearmen away from Tam",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "slide through mud",
+            "ability": "dex",
+            "skill": "stealth",
+            "difficultyClass": 13,
+            "situationalModifier": -1,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Rurik is moving through slick, rain-soaked mud under the gaze of watchful enemies to reposition and draw attention away from Tam.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Rurik sweeps through the mud with flawless footing, drawing the spearmen completely out of position.",
+            "narrationDetails": "Rurik moves like a ghost through the slick troughs, cleanly intercepting the spearmen's line of sight and pulling them well away from the cart."
+          },
+          "success": {
+            "publicSummary": "Rurik successfully shifts position in the mud, drawing the advancing spearmen away from Tam.",
+            "narrationDetails": "The spearmen bite on the movement, shifting their focus and advance toward Rurik's new vector, leaving Tam unmolested."
+          },
+          "mixed": {
+            "publicSummary": "Rurik moves to a new position, but the spearmen remain partially aware of the cart.",
+            "narrationDetails": "Rurik draws their attention, but one spearman lingers, keeping a cautious eye on Tam's position."
+          },
+          "failure": {
+            "publicSummary": "The mud slows Rurik down, and the spearmen refuse to take the bait.",
+            "narrationDetails": "Rurik slips in the heavy mud, and the spearmen press forward steadily, maintaining their advance on both targets."
+          },
+          "criticalFailure": {
+            "publicSummary": "Rurik takes a hard fall in the mud right in front of the advancing spearmen.",
+            "narrationDetails": "Rurik bogs down completely in the deep muck, exposing himself to immediate danger as the spearmen close rapidly."
+          }
+        },
+        "createdAt": "2026-12-24T18:53:39.670Z"
+      }
+    },
+    {
+      "turnNumber": 5,
+      "actionSummary": "Brace and fight advancing bandits",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              10
+            ],
+            "keptRoll": 10,
+            "total": 13,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 3432311589,
+        "committedAt": "2026-12-24T18:53:57.244Z"
+      },
+      "plan": {
+        "id": "e20aaae4-7596-42db-802a-8dda6f2e3d35",
+        "campaignId": "192782f2-5887-4156-ac49-50052dd09057",
+        "turnNumber": 5,
+        "playerInput": "Rurik braces his front foot against the slick rock to keep his footing and brings his shield up hard to meet the advancing bandits, shouting back at Tam, \"Now!\"",
+        "actionSummary": "Brace and fight advancing bandits",
+        "canonicalIntent": "engage advancing bandits in close combat with shield and sword",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "meet the advancing bandits",
+            "ability": "str",
+            "skill": "stealth",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Rurik is planting his feet in the mud to meet the charging spearmen head-on, using his shield and physical positioning to hold the line.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Rurik shoves the advancing spearmen back into the mud with brutal force.",
+            "narrationDetails": "The shield slam catches the lead spearman off-balance in the slick mud, knocking him down and opening a clear gap."
+          },
+          "success": {
+            "publicSummary": "Rurik holds his ground against the spearmen's charge.",
+            "narrationDetails": "Rurik braces firmly, deflecting the spear thrusts with his round shield and keeping the attackers at bay."
+          },
+          "mixed": {
+            "publicSummary": "Rurik holds the line, but the heavy pressure forces him to give ground.",
+            "narrationDetails": "He blocks the worst of the attack, but the weight of the spearmen drives him back a few paces into deeper mud."
+          },
+          "failure": {
+            "publicSummary": "The spearmen punch through Rurik's guard, forcing him onto the defensive.",
+            "narrationDetails": "The slippery footing betrays Rurik; the spearmen drive their thrusts home, forcing him to scramble backward to avoid injury."
+          },
+          "criticalFailure": {
+            "publicSummary": "Rurik loses his footing entirely, crashing into the mud as the bandits press their advantage.",
+            "narrationDetails": "His front foot slips completely in the rain-soaked ruts, sending him sprawling and leaving him heavily exposed to the attackers."
+          }
+        },
+        "createdAt": "2026-12-24T18:53:56.915Z"
+      }
+    },
+    {
+      "turnNumber": 6,
+      "actionSummary": "Drop bow and lunge with dagger",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              15
+            ],
+            "keptRoll": 15,
+            "total": 18,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 2494193996,
+        "committedAt": "2026-12-24T18:54:14.113Z"
+      },
+      "plan": {
+        "id": "af412aae-560b-4719-a090-8df4d4837b31",
+        "campaignId": "192782f2-5887-4156-ac49-50052dd09057",
+        "turnNumber": 6,
+        "playerInput": "Rurik drops his bow into the mud, snatches the dagger from his belt, and lunges forward to stab hard at the closer bandit's throat. \"Take him!\" he yells back to Tam.",
+        "actionSummary": "Drop bow and lunge with dagger",
+        "canonicalIntent": "drop bow and stab the closer bandit with a dagger",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "stab with dagger",
+            "ability": "dex",
+            "skill": "stealth",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Rurik is dropping his ranged weapon to close distance and strike with a dagger in close quarters against an off-balance spearmen.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Rurik slips inside the guard and drives his dagger deep with lethal precision.",
+            "narrationDetails": "The bandit's defense is entirely bypassed. Rurik inflicts a severe wound, throwing the enemy into immediate shock or collapse."
+          },
+          "success": {
+            "publicSummary": "Rurik lunges forward and drives his dagger home, catching the closer bandit off-guard.",
+            "narrationDetails": "The strike lands cleanly, opening a bloody gash and forcing the spearmen to scramble backward in panic."
+          },
+          "mixed": {
+            "publicSummary": "Rurik strikes, but the slick mud and frantic defense turn it into a messy exchange.",
+            "narrationDetails": "The blade hits, but the bandit manages to parry the worst of it or counter-grapple, complicating the close-quarters melee."
+          },
+          "failure": {
+            "publicSummary": "Rurik's thrust goes wide as the bandit jerks back out of reach.",
+            "narrationDetails": "The dagger hits only wet leather or mud, leaving Rurik dangerously overextended inside spear reach."
+          },
+          "criticalFailure": {
+            "publicSummary": "Rurik slips in the mud and drops his weapon as the lunge fails entirely.",
+            "narrationDetails": "The footing gives out completely, sending Rurik stumbling forward into a vulnerable position without his blade."
+          }
+        },
+        "createdAt": "2026-12-24T18:54:13.743Z"
+      }
+    },
+    {
+      "turnNumber": 7,
+      "actionSummary": "Duck behind wagon and circle gully",
+      "visibility": "public",
+      "outcome": "failure",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              9
+            ],
+            "keptRoll": 9,
+            "total": 12,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 2561157377,
+        "committedAt": "2026-12-24T18:54:30.828Z"
+      },
+      "plan": {
+        "id": "093146c2-768d-4d6e-963c-1197001fb5f3",
+        "campaignId": "192782f2-5887-4156-ac49-50052dd09057",
+        "turnNumber": 7,
+        "playerInput": "Rurik calls out to Tam, \"Duck behind the wagon axle with me and watch the ridge, we're circling through the gully while they draw.\"",
+        "actionSummary": "Duck behind wagon and circle gully",
+        "canonicalIntent": "retreat behind the overturned wagon and maneuver through the gully to avoid the ridge archers",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "break line of sight",
+            "ability": "dex",
+            "skill": "stealth",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Rurik needs to evade the archers' line of sight under pressure while moving his companion to cover.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "You slip cleanly behind the cart and into the gully without drawing a shot.",
+            "narrationDetails": "The archers fail to track the swift movement in the dim drizzle, leaving Rurik and Tam completely unhindered."
+          },
+          "success": {
+            "publicSummary": "You make it behind the wagon and into the gully safely.",
+            "narrationDetails": "Rurik and Tam reach the gully cover just as arrows thud into the mud where they stood."
+          },
+          "mixed": {
+            "publicSummary": "You reach the gully, but the move draws close attention.",
+            "narrationDetails": "The escape succeeds, but a volley clips the wagon wood closely and raises the tension."
+          },
+          "failure": {
+            "publicSummary": "Your movement is spotted, forcing you to scramble under fire.",
+            "narrationDetails": "The archers anticipate the route, forcing Rurik and Tam to dive deeper into the mud as arrows rain down."
+          },
+          "criticalFailure": {
+            "publicSummary": "You are pinned in the open as the archers cut off your escape path.",
+            "narrationDetails": "A misstep traps Rurik in the open mud, drawing a heavy punishing volley that forces a desperate defensive scramble."
+          }
+        },
+        "createdAt": "2026-12-24T18:54:29.956Z"
+      }
+    },
+    {
+      "turnNumber": 8,
+      "actionSummary": "Fallback to wagon axle cover",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              15
+            ],
+            "keptRoll": 15,
+            "total": 17,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 2562981758,
+        "committedAt": "2026-12-24T18:54:47.578Z"
+      },
+      "plan": {
+        "id": "26b261d1-75f1-4646-a6b7-f5852f45c2f7",
+        "campaignId": "192782f2-5887-4156-ac49-50052dd09057",
+        "turnNumber": 8,
+        "playerInput": "Rurik calls out to Tam, \"Back to the planks, stay low behind the axle—Tam, hold your right flank as you step up so I don't clip you with the swing!\"",
+        "actionSummary": "Fallback to wagon axle cover",
+        "canonicalIntent": "fall back behind the wagon axle for cover",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "fall back to cover",
+            "ability": "dex",
+            "skill": "stealth",
+            "difficultyClass": 13,
+            "situationalModifier": -1,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Rurik is retreating to the wagon axle under pressure from ridge archers and active spearmen, making quick, shielded movement necessary while avoiding friendly fire with Tam.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Rurik slides cleanly behind the wagon axle without a scratch, perfectly synchronized with Tam.",
+            "narrationDetails": "The movement is flawless; Rurik reaches the axle, pulls Tam into position effortlessly, and retains full readiness for a counter-move."
+          },
+          "success": {
+            "publicSummary": "Rurik and Tam reach the shelter of the wagon axle just as arrows zip overhead.",
+            "narrationDetails": "They make it behind the timber safely, though the mud splashes thick and restricts their immediate footing."
+          },
+          "mixed": {
+            "publicSummary": "Rurik reaches cover but takes a minor spill or jostles Tam in the scramble.",
+            "narrationDetails": "They gain the axle, but either Rurik stumbles in the mud or catches Tam's gear, losing a fraction of tactical readiness."
+          },
+          "failure": {
+            "publicSummary": "The mud and close pursuit slow the retreat, keeping Rurik exposed to the ridge.",
+            "narrationDetails": "The shift fails to clear the line of sight cleanly; arrows pepper the timber right where they drop, forcing them deeper into the hazardous mire."
+          },
+          "criticalFailure": {
+            "publicSummary": "Rurik slips heavily in the slick ruts, stumbling right into an incoming hazard.",
+            "narrationDetails": "A disastrous fall in the mud leaves Rurik sprawling and vulnerable, completely missing the cover of the axle as the enemy closes in."
+          }
+        },
+        "createdAt": "2026-12-24T18:54:46.990Z"
+      }
+    },
+    {
+      "turnNumber": 9,
+      "actionSummary": "Charge and trip the lead spearman",
+      "visibility": "public",
+      "outcome": "failure",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              12
+            ],
+            "keptRoll": 12,
+            "total": 13,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 428706002,
+        "committedAt": "2026-12-24T18:55:04.678Z"
+      },
+      "plan": {
+        "id": "7072675c-5d74-4739-b27a-4a02a7e795d9",
+        "campaignId": "192782f2-5887-4156-ac49-50052dd09057",
+        "turnNumber": 9,
+        "playerInput": "Rurik grunts, shoving hard against Tam's shoulder to keep him low behind the axle while angling his heavy round shield upward into the mud-slick bank. As the archers loose, Rurik surges forward out of the ruts behind the timber's cover, driving his shield boss toward the lead spearman's midsection and hooking the heel of his boot behind the man's ankle to pitch him into the mire.",
+        "actionSummary": "Charge and trip the lead spearman",
+        "canonicalIntent": "charge the spearman and trip him into the mud",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "Charge and trip spearman",
+            "ability": "str",
+            "difficultyClass": 14,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Rurik is executing a close-quarters physical maneuver to take down the blocking spearman while under missile fire.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Rurik drives his shield straight into the spearman, sending him crashing hard into the mud.",
+            "narrationDetails": "The spearman is instantly upended, clearing the southern exit while leaving his weapon tangled in the mire."
+          },
+          "success": {
+            "publicSummary": "Rurik successfully tackles and trips the spearman, clearing the path ahead.",
+            "narrationDetails": "The spearman loses his footing and crashes into the mud, opening a brief gap in the choke point."
+          },
+          "mixed": {
+            "publicSummary": "Rurik knocks the spearman off balance, but the struggle bogs them both down in the mud.",
+            "narrationDetails": "The spearman stumbles but manages to keep a grip on his spear, delaying Rurik's advance."
+          },
+          "failure": {
+            "publicSummary": "The spearman holds his ground, blocking Rurik's charge in the slick mud.",
+            "narrationDetails": "The spearman braces against the shield impact, keeping Rurik pinned as the archers draw another volley."
+          },
+          "criticalFailure": {
+            "publicSummary": "Rurik slips heavily in the mud, leaving himself wide open to the spearman's counter.",
+            "narrationDetails": "Rurik loses his footing completely in the muck, tumbling past the guard and taking a heavy blow."
+          }
+        },
+        "createdAt": "2026-12-24T18:55:03.776Z"
+      }
+    },
+    {
+      "turnNumber": 10,
+      "actionSummary": "Scramble backward into cart cover",
+      "visibility": "public",
+      "outcome": "criticalSuccess",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              20
+            ],
+            "keptRoll": 20,
+            "total": 23,
+            "success": true,
+            "critical": true,
+            "fumbled": false
+          }
+        ],
+        "outcome": "criticalSuccess",
+        "seed": 2261280299,
+        "committedAt": "2026-12-24T18:55:21.548Z"
+      },
+      "plan": {
+        "id": "28d244c8-67f6-4dc0-a59b-4b9547d0e289",
+        "campaignId": "192782f2-5887-4156-ac49-50052dd09057",
+        "turnNumber": 10,
+        "playerInput": "Rurik drops his shoulder to break the lock on his shield, then shoves off the slick mud and scrambles backward behind the overturned cart axle.",
+        "actionSummary": "Scramble backward into cart cover",
+        "canonicalIntent": "retreat behind the overturned cart axle",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "break engagement and scramble back",
+            "ability": "dex",
+            "skill": "stealth",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Rurik is attempting to disengage from the braced spearman in the slick mud and return to the safety of the overturned cart axle before the archers loose another volley.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Rurik breaks free with fluid speed, sliding cleanly back behind the cart axle untouched.",
+            "narrationDetails": "Rurik drops his shoulder, slips out of the spearman's reach, and scrambles back into full cover without drawing an attack or taking a hit from the ridge."
+          },
+          "success": {
+            "publicSummary": "Rurik successfully scrambles backward behind the protective timber of the cart.",
+            "narrationDetails": "Rurik manages to disengage and haul himself back behind the wagon axle just as arrows thud into the mud where he stood."
+          },
+          "mixed": {
+            "publicSummary": "Not applicable for a single component check.",
+            "narrationDetails": "Not applicable."
+          },
+          "failure": {
+            "publicSummary": "The slick mud hinders Rurik's retreat, forcing him to scramble hard under fire.",
+            "narrationDetails": "The mud sucks at Rurik's boots; he breaks free, but an arrow grazes his gear or the spearman manages a stinging counter-jab before he reaches cover."
+          },
+          "criticalFailure": {
+            "publicSummary": "Rurik loses his footing entirely in the mud, taking a heavy blow as he falls back.",
+            "narrationDetails": "Rurik's boots slip out from under him in the mire; he crashes down in the open, taking a direct hit from the spearmen or archers before tumbling behind the axle."
+          }
+        },
+        "createdAt": "2026-12-24T18:55:21.144Z"
+      }
+    },
+    {
+      "turnNumber": 11,
+      "actionSummary": "Shift cart and rig rope trap",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              14
+            ],
+            "keptRoll": 14,
+            "total": 15,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          },
+          {
+            "naturalRolls": [
+              12
+            ],
+            "keptRoll": 12,
+            "total": 15,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 113293968,
+        "committedAt": "2026-12-24T18:55:38.639Z"
+      },
+      "plan": {
+        "id": "d0c02ed8-77ab-48b3-bb9a-bc4ca91343d8",
+        "campaignId": "192782f2-5887-4156-ac49-50052dd09057",
+        "turnNumber": 11,
+        "playerInput": "Rurik calls out, \"Hang tight, Tam,\" as he grabs the axle of the broken wheel and heaves the cart forward, wedging it tighter against the mudbank. He then pulls out a coil of thick hemp rope and knots a heavy iron spike to the end, keeping his eyes on the advancing spearman across the ruts.",
+        "actionSummary": "Shift cart and rig rope trap",
+        "canonicalIntent": "shift the overturned cart to block the gap and rig a rope trap with an iron spike",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "wedge the cart",
+            "ability": "str",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          },
+          {
+            "label": "rig rope and spike",
+            "ability": "dex",
+            "skill": "scouting",
+            "difficultyClass": 12,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Rurik is performing a two-part tactical maneuver: physically heaving a heavy cart in mud and quickly rigging a makeshift trip/barrier trap with rope and a spike while under imminent threat.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Rurik jams the cart firmly into place and secures a flawless, lightning-fast rope trap across the mud.",
+            "narrationDetails": "The cart wedges tightly against the bank, completely blocking line of sight and movement from the front, while the rope and spike are expertly set to trip the advancing spearmen."
+          },
+          "success": {
+            "publicSummary": "Rurik successfully wedges the cart and sets the rope trap, improving their defensive posture.",
+            "narrationDetails": "The cart moves into a solid blocking position and the hemp rope is securely anchored with the iron spike, buying Rurik and Tam valuable time."
+          },
+          "mixed": {
+            "publicSummary": "Rurik manages to alter the cover, but the trap setup is clumsy or rushed.",
+            "narrationDetails": "Either the cart fails to wedge securely and remains vulnerable, or the rope trap is botched, leaving the spike loose and ineffective while the cover is established."
+          },
+          "failure": {
+            "publicSummary": "Rurik's attempt to shore up the defense falters in the deep mud, wasting precious moments.",
+            "narrationDetails": "The cart slips and fails to lock into a better position, and the rope snags uselessly in the mud, leaving them exposed as the enemy closes in."
+          },
+          "criticalFailure": {
+            "publicSummary": "The heavy cart slips catastrophically, trapping Rurik's gear and leaving him completely exposed.",
+            "narrationDetails": "The cart rolls back awkwardly into the mud, pinning Rurik's hemp rope and throwing him off balance as the spearmen charge through the gap."
+          }
+        },
+        "createdAt": "2026-12-24T18:55:38.443Z"
+      }
+    },
+    {
+      "turnNumber": 12,
+      "actionSummary": "Anchor spike and prepare tripwire trap",
+      "visibility": "public",
+      "outcome": "failure",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              8
+            ],
+            "keptRoll": 8,
+            "total": 11,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 2356335232,
+        "committedAt": "2026-12-24T18:55:59.483Z"
+      },
+      "plan": {
+        "id": "122d29c9-626a-4f2b-9142-aee093d5d8e2",
+        "campaignId": "192782f2-5887-4156-ac49-50052dd09057",
+        "turnNumber": 12,
+        "playerInput": "Rurik shoves the iron spike deep into the frozen mud behind the wheel frame and yells to Tam, \"Keep that flank covered—when the spearman steps, we trip him into the ruts and take the rest alive!\"",
+        "actionSummary": "Anchor spike and prepare tripwire trap",
+        "canonicalIntent": "anchor the hemp rope with an iron spike and set a tripwire for the advancing spearman",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "anchor spike and set tripwire",
+            "ability": "str",
+            "skill": "scouting",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Rurik is executing a tactical ambush defense under pressure, using his scouting background to place the tripwire effectively while managing advancing spearmen.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Rurik drives the spike deep with flawless precision, perfectly rigging the rope to catch the spearman off guard.",
+            "narrationDetails": "The spike seats deeply and securely into the mudbank on the first strike. The tripwire is taut, invisible in the drizzle, and perfectly positioned at ankle height for the advancing spearman."
+          },
+          "success": {
+            "publicSummary": "Rurik anchors the spike and sets the tripwire just in time as the spearman closes in.",
+            "narrationDetails": "The spike holds against the strain and the rope is strung securely across the ruts, ready to snag the approaching enemy's boots."
+          },
+          "mixed": {
+            "publicSummary": "Rurik sets the trap, but the hasty anchor leaves it loose or poorly positioned.",
+            "narrationDetails": "Not applicable for single component check."
+          },
+          "failure": {
+            "publicSummary": "The spike fails to bite into the slick mud, leaving the trap unready as the spearman advances.",
+            "narrationDetails": "The iron spike slips out of the wet earth under tension, forcing Rurik to scramble or pivot without the intended tripwire defense as the enemy closes."
+          },
+          "criticalFailure": {
+            "publicSummary": "The spike wrenches free entirely, tangling the rope around Rurik's own boots and exposing him.",
+            "narrationDetails": "The anchor flies loose, tangling the hemp line awkwardly around Rurik's legs and buying the advancing spearman a free surge forward."
+          }
+        },
+        "createdAt": "2026-12-24T18:55:55.621Z"
+      }
+    },
+    {
+      "turnNumber": 13,
+      "actionSummary": "Intercept advancing spearman in mud",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              14
+            ],
+            "keptRoll": 14,
+            "total": 15,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 2654727639,
+        "committedAt": "2026-12-24T18:56:16.311Z"
+      },
+      "plan": {
+        "id": "32ae7e64-3bca-49da-b172-b5ab6fb54156",
+        "campaignId": "192782f2-5887-4156-ac49-50052dd09057",
+        "turnNumber": 13,
+        "playerInput": "Rurik calls out, “Steel, Tam—cover the wheel while I meet him in the mud.” He draws his axe and steps past the axle to intercept the advancing spearman before he reaches the cart, his eyes flicking upward to track the archers above.",
+        "actionSummary": "Intercept advancing spearman in mud",
+        "canonicalIntent": "intercept the advancing spearman in the mud",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "intercept advancing spearman",
+            "ability": "str",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Rurik is engaging the advancing spearman in close quarters under threat of archers above, requiring a standard strength-based check to meet the enemy in the mud.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Rurik strikes with absolute precision, dropping the spearman instantly and seizing the initiative.",
+            "narrationDetails": "The spearman's lunge is deflected cleanly into the mud, and Rurik counters with a devastating blow that floors the enemy without a scratch on himself."
+          },
+          "success": {
+            "publicSummary": "Rurik successfully intercepts the spearman and holds the line against the southern exit.",
+            "narrationDetails": "Rurik meets the spearman's charge head-on, locking weapons and preventing him from reaching the cover of the cart."
+          },
+          "mixed": {
+            "publicSummary": "Rurik halts the spearman's advance, but the struggle leaves him exposed to the archers above.",
+            "narrationDetails": "The spearman is stopped, but the fierce grapple pulls Rurik deeper into the open mud, drawing a sharp whistle from the ridge as arrows notch."
+          },
+          "failure": {
+            "publicSummary": "The spearman breaks past Rurik's guard, forcing a desperate retreat back toward the cart.",
+            "narrationDetails": "The mud betrays Rurik's footing, allowing the spearman to drive his weapon forward and force Rurik back into the wreckage."
+          },
+          "criticalFailure": {
+            "publicSummary": "Rurik slips disastrously in the mud, taking a severe hit from the spearman's thrust.",
+            "narrationDetails": "Rurik's foot catches on a root, sending him sprawling into the ruts as the spearman lands a vicious counter-strike."
+          }
+        },
+        "createdAt": "2026-12-24T18:56:16.024Z"
+      }
+    }
+  ],
+  "growthDiff": {
+    "abilities": {},
+    "skillsBefore": 3,
+    "skillsAfter": 3,
+    "newSkills": [],
+    "featsBefore": 1,
+    "featsAfter": 1,
+    "newFeats": [],
+    "growthLogNew": [],
+    "progressAfter": [
+      {
+        "kind": "ability",
+        "target": "dex",
+        "amount": 0.15,
+        "updatedAt": "2026-12-24T18:56:50.288Z",
+        "rationale": "Rurik repeatedly dove, slid, and scrambled cleanly through rain-slick mud to evade ridge volleys and broke free of a spearman's lock with sudden speed."
+      },
+      {
+        "kind": "ability",
+        "target": "str",
+        "amount": 0.1,
+        "updatedAt": "2026-12-24T18:56:50.288Z",
+        "rationale": "Rurik braced his boots to stop two spearmen's charge cold against his shield, heaved the overturned oak cart tighter into the mudbank, and held his ground locked in steel against the lead spearman."
+      },
+      {
+        "kind": "skill",
+        "target": "close quarters combat",
+        "amount": 0.2,
+        "updatedAt": "2026-12-24T18:56:50.288Z",
+        "rationale": "Throughout the ambush, Rurik deflected spear thrusts with his round shield, lunged inside spear reach to wound a bandit with his dagger, and bound the lead spearman's shaft with his short sword."
+      }
+    ],
+    "rejectionsAfter": []
+  },
+  "finalChapters": [
+    {
+      "number": 1,
+      "title": "Ambush at Miller's Pass",
+      "summary": "At dusk in cold rain at Miller's Pass, where slate walls pinch the muddy road to two cart-widths, mercenary scout Rurik and his companion Tam walked into an ambush: four archers led by the Bandit Archer Leader held the high rocky ridge to the east, and two spearmen blocked the narrow southern exit behind boulders. An overturned supply cart with spilled grain sacks lay in the center of the road. The Bandit Archer Leader demanded they drop steel and bow or bleed out in the mud. Rurik shoved Tam behind the overturned cart just as four arrows struck the oak planks, wheel rim, and mud. Ordered down by the leader ('walk them out. Mind the mud.'), the two spearmen advanced from the south. Rurik leaned out to loose an arrow at the leader, missing a full yard left due to the rain-slack string and drizzle; the ridge answered with a heavy four-arrow volley that splintered the cart planks while the spearmen closed to ten paces. Rurik yelled for Tam to stay behind the grain and slid left into the mud, drawing both spearmen away from cover to within five paces. Bracing his boot on slick rock, he shouted 'Now!' and turned both thrusts off his Round Shield, fouling their spears. Dropping his Shortbow and Arrows into the mud in the ruts, Rurik drew his Iron Dagger, shouted 'Take him!' to Tam, and stabbed the closer spearman cleanly across the throat and collarbone. Both spearmen panicked and scrambled back toward the southern boulders, the unwounded partner dragging the heavily bleeding man (whether the throat wound is fatal remains unknown). Rurik tried to duck behind the broken wagon axle and circle through the western drainage gully with Tam, but the ridge archers caught the move and bracketed the gully rim with four arrows, pinning both flat in waterlogged muck. Rurik ordered Tam back to the planks on his right flank; both scrambled through thick mud under two passing arrows into timber cover behind the axle. Rurik then shoved Tam down behind the axle and charged the lead spearman, trying a shield-bash and ankle trip, but slipped in the slush and was pinned in the open mud against the spear shaft while four archers drew. Dropping his shoulder, Rurik broke free and scrambled cleanly back behind the axle untouched as four arrows buried into the empty ruts, leaving the lead spearman momentarily overextended. Rurik told Tam 'Hang tight, Tam,' heaved the broken axle half a yard forward to wedge the cart tightly into the mudbank (closing the eastern gap and strengthening cover), and rigged his Coil of Hemp Rope with a knotted heavy iron spike behind the planks. Shouting 'Keep that flank covered—when the spearman steps, we trip him into the ruts and take the rest alive!', Rurik drove the spike into the churned ground, but the wet slush gave no purchase and the spike popped loose, leaving the rope slack. The leader heard the shout and mocked it dryly ('Take us alive? Bold talk from behind broken timber.'). As the lead spearman rushed to three paces, Rurik yelled 'Steel, Tam—cover the wheel while I meet him in the mud,' dropped the slack Coil of Hemp Rope and mud-slick iron spike behind the planks, drew his Short Sword (having no axe), and stepped past the broken axle with his Round Shield to bind the spearman's ash shaft three paces out in the open mud, halting the charge. INVENTORY & SCENE STATE: Rurik holds his drawn Short Sword and scarred Round Shield, with his Iron Dagger belted. Left at Miller's Pass (not held): Shortbow and Arrows (lying in the mud out in the ruts) and Coil of Hemp Rope (slack with a mud-slick iron spike, dropped behind the planks). The overturned cart is wedged into the mudbank with splintered, arrow-chewed oak planks. Dusk light is fading in steady drizzle with thick mud underfoot. KNOWLEDGE & STANCES: Bandit Archer Leader (hostile; trust 0.0, warmth 0.0, respect 1.5; agenda: force travelers to drop arms/valuables or pin them for the spearmen) knows of Rurik's bow shot, shield skill, wounded spearman, failed gully try, cart wedge, shout about taking them alive, and current melee lock, and is ignorant that Rurik left his shortbow in the ruts, rigged a rope and spike behind the planks, or that the spike slipped and failed. He just ordered his ridge archers: 'Hold the loose. Nobody shoots through him—wait for him to drop.' Tam (companion; trust familiar 2.0, warmth neutral 0.5, respect respectful 2.0; agenda: survive and follow Rurik's lead) witnessed all maneuvers, gear drops, and the failed spike; he is ignorant of whether the ridge archers will actually loose into the tangled fight or whether the wounded spearman is dead. Last scene: Rurik is locked chest-to-chest with the lead spearman three paces outside the wedged cart; archers hold partial draw waiting for Rurik to drop; Tam braces at the wedged wheel rim calling out 'One, two—got the wheel, boss! You've got him hung up—ridge is holding their strings while you're tangled. Break it or bury him!' Unresolved: the melee lock, four ridge archers holding aim, the wounded spearman's fate near the southern boulders, recovery of the dropped bow and rope, and escaping the pass."
+    }
+  ]
+}

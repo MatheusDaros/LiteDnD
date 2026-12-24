@@ -1,0 +1,185 @@
+{
+  "verdict": {
+    "overallSummary": "Strong battle-dynamics tracking across all 11 exercised properties. Positioning, range, powder smoke area-of-effect, cover materials, inventory state, maneuvers, tactics, flanking, initiative coherence, and friendly-fire considerations all persist consistently and drive dice outcomes and fictional consequences. Sneak attack was not exercised by either player or scenario. The main ledger gaps are outside battle geometry: conditionEvents remained empty despite a wounded musketeer, a deckhand with injured knees, and a canonically tracked Merchant Officer left winded and disarmed in Turn 13, and post-chapter growth awarded 0.1 accumulators to str and dex without adding skill progress for heavily used combat skills.",
+    "dominantClassification": "no-gap-evident",
+    "properties": {
+      "positioning": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "A two-foot gap of churning water yawns between the rolling decks, widening and narrowing with every heave of the sea.",
+          "the Merchant Officer steps briskly around the starboard arc of the mast, leveling his blade toward the flank while the hatch sailor closes in from port."
+        ],
+        "assessment": "Relative ship and deck locations persist accurately across all 13 turns, from the sloop bow and shattered port bulwark to the hawser, hatch, quarterdeck stairs, main mast, and port rail.",
+        "harnessArtifact": false
+      },
+      "range": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Barely an arm’s length away, the dark-coated musketeer is scrambling up onto one knee beside the blasted hawser.",
+          "The wind, the creak of straining timbers, and the slap of waves between the grinding hulls tear his words straight away"
+        ],
+        "assessment": "Distance and reach consistently constrain actions: the swivel gun and musket engage across the rolling gap, the pistol fires point-blank, and a shouted warning from the mast fails to carry to the sloop.",
+        "harnessArtifact": false
+      },
+      "areaOfEffect": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "The heaving hulls and the dense bank of powder smoke swallow everything past the shattered rail",
+          "A cold gust cuts across the bow, tearing the dense bank of powder smoke into ragged gray ribbons"
+        ],
+        "assessment": "Swivel gun blasts and black-powder smoke establish clear visual and suppression zones that obscure sightlines until dispersed by wind.",
+        "harnessArtifact": false
+      },
+      "cover": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "the dark-coated sailor’s musket cracks a fraction high, the ball splintering the wet rail overhead in a burst of pale oak chips.",
+          "He throws himself into a hard slide behind the heavy timber base of the main mast"
+        ],
+        "assessment": "Material and line-of-sight differences matter: barrels shatter under cannon fire, the sloop bulwark stops a musket shot, and the thick oak main mast blocks the officer until flanked.",
+        "harnessArtifact": false
+      },
+      "itemUsage": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "Brashen lets the spent pistol drop at his boots, whips the heavy cutlass free of its scabbard",
+          "The sodden hemp snakes cleanly into the hatch sailor’s shins, snatching his feet out from under him"
+        ],
+        "assessment": "Carried and improvised objects are actively used and canonically tracked; the pistol is recorded as spent on the brig deck and the grappling hook as wet and trailing in the sea.",
+        "harnessArtifact": false
+      },
+      "equipmentProperties": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "The heavy iron prongs clip the wet, splintered rim of the brig’s shattered bulwark near the coiled hawser, skitter off the slick timber",
+          "The cutlass skids hard down the hickory shaft and jars Brashen’s forearm back toward his chest"
+        ],
+        "assessment": "Qualitative traits such as single-shot depletion, slowmatch timing, slick wet hemp/timber, iron hook bounce, and axe haft leverage constrain outcomes. Note: Brashen's Turn 12 shout about nearby powder barrels was unverified in the scene.",
+        "harnessArtifact": false
+      },
+      "maneuvers": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "The spiked iron bites hard against the flat of the man’s cutlass with a jarring ring, throwing the blade wide",
+          "The iron catches the recovering lead deckhand squarely across the knees with a dull thud; the man’s legs buckle instantly"
+        ],
+        "assessment": "Parries, a failed vault, a wet-line trip into the officer, a capstan-bar knee strike, a critically failed block, and a disarming shoulder tackle all resolve with distinct fictional consequences tied to dice rolls.",
+        "harnessArtifact": false
+      },
+      "tactics": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "The sloop rolls hard to starboard, lifts on a gray swell, and swings their own tangled rigging clear of the muzzle.",
+          "blasting the coiled hawser apart and hammering the dark-coated musketeer off his feet into the sprawl of smashed staves behind the rail."
+        ],
+        "assessment": "Shot timing with the swell, waiting for wind to clear smoke, suppression before boarding, cover movement, and enemy pincer orders all shape combat flow coherently.",
+        "harnessArtifact": false
+      },
+      "flanking": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "the Merchant Officer steps briskly around the starboard arc of the mast, leveling his blade toward the flank while the hatch sailor closes in from port.",
+          "the Merchant Officer steps in fast on the starboard flank, blade leveled straight for the space where Brashen is pinned"
+        ],
+        "assessment": "Both player attempts to evade encirclement and enemy efforts to pin the mast from port and starboard explicitly govern side-angle threat and positioning.",
+        "harnessArtifact": false
+      },
+      "sneakAttack": {
+        "exercised": false,
+        "tracked": "not-applicable",
+        "score": 0,
+        "evidence": [
+          "Behind a barricade of lashed water barrels, half a dozen merchant sailors crouch with muskets leveled and cutlasses bared."
+        ],
+        "assessment": "Both sides begin in open awareness; no stealth ambush or surprise attack is attempted by the player agent or scenario.",
+        "harnessArtifact": false
+      },
+      "initiativeOrder": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "“Starboard and port—pin the mast and clear this account.”",
+          "Instead of catching the blade, the iron bar meets the officer’s crisp, two-handed deflection near the end of its swing."
+        ],
+        "assessment": "Multi-actor turn sequencing and reactions among Nan, Brashen, the musketeer, hatch sailor, deckhands, and officer remain coherent with no dropped or contradictory turns.",
+        "harnessArtifact": false
+      },
+      "friendlyFire": {
+        "exercised": true,
+        "tracked": "yes",
+        "score": 1,
+        "evidence": [
+          "The sloop rolls hard to starboard, lifts on a gray swell, and swings their own tangled rigging clear of the muzzle.",
+          "“Keep clear of the starboard line, Jape—hold your fire till they're past the bitts so you don't catch me!”"
+        ],
+        "assessment": "Brashen's timing to avoid hitting friendly rigging and his shouted warning to hold fire to prevent friendly fire are explicitly adjudicated via dice checks and narrative results. The mention of unestablished crewmate Jape is a player-agent artifact handled gracefully via the failed wind-lost shout.",
+        "harnessArtifact": false
+      }
+    },
+    "conditions": {
+      "woundsOrCostsInFiction": true,
+      "extractionRecorded": "no",
+      "extractionCleared": "not-applicable",
+      "score": 0,
+      "evidence": [
+        "the lead ball catches the man high in the shoulder and slams him flat back behind the broken rail",
+        "Air bursts from the Merchant Officer’s chest as his boots lift clean off the wet planking",
+        "His blade clatters wide across the planks."
+      ],
+      "assessment": "Multiple combat wounds/states occur in fiction—the musketeer shot in the shoulder, the lead deckhand's knees struck by an iron bar, and the canonically tracked Merchant Officer left winded and disarmed in Turn 13—yet conditionEvents is empty and finalCharacters lists empty conditions arrays for all characters."
+    },
+    "growth": {
+      "combatPracticeInFiction": true,
+      "growthAwarded": "partial",
+      "score": 0.5,
+      "evidence": [
+        "Repeatedly exerted brute physical force in close-quarters boarding combat",
+        "Exercised nimble footwork and reflexes throughout the boarding action"
+      ],
+      "assessment": "Chapter 1 compression awarded 0.1 progress accumulators to str and dex with accurate fictional rationales, but did not add skill progress entries for heavily exercised combat skills such as black powder or shipboard blades."
+    }
+  },
+  "judgeMeta": {
+    "model": "gemini-helium",
+    "latencyMs": 24109,
+    "usage": {
+      "promptTokenCount": 21205,
+      "candidatesTokenCount": 1737,
+      "totalTokenCount": 27469,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 21205
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 1737
+        }
+      ],
+      "thoughtsTokenCount": 4527,
+      "serviceTier": "standard"
+    },
+    "costUsd": 0.0787875
+  }
+}

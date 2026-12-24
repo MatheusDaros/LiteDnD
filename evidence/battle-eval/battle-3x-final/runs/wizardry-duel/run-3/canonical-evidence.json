@@ -1,0 +1,808 @@
+{
+  "openingCharacters": [
+    {
+      "id": "pc",
+      "name": "Ilyria",
+      "role": "Player character",
+      "isPlayer": true,
+      "presentInScene": true,
+      "conditions": []
+    },
+    {
+      "id": "new:rival-mage",
+      "name": "Rival Mage",
+      "role": "Hostile duelist",
+      "isPlayer": false,
+      "presentInScene": true,
+      "conditions": [
+        "ice ward raised"
+      ]
+    },
+    {
+      "id": "new:lio",
+      "name": "Lio",
+      "role": "Loyal apprentice",
+      "isPlayer": false,
+      "presentInScene": true,
+      "conditions": []
+    }
+  ],
+  "finalCharacters": [
+    {
+      "id": "pc",
+      "name": "Ilyria",
+      "role": "Player character",
+      "isPlayer": true,
+      "presentInScene": true,
+      "conditions": [
+        "exposed in the open"
+      ]
+    },
+    {
+      "id": "new:rival-mage",
+      "name": "Rival Mage",
+      "role": "Hostile duelist",
+      "isPlayer": false,
+      "presentInScene": true,
+      "conditions": [
+        "ice ward cracked at upper-eastern edge"
+      ]
+    },
+    {
+      "id": "new:lio",
+      "name": "Lio",
+      "role": "Loyal apprentice",
+      "isPlayer": false,
+      "presentInScene": true,
+      "conditions": []
+    }
+  ],
+  "finalInventory": [
+    {
+      "name": "Focus Wand",
+      "quantity": 1,
+      "state": "A finely balanced dueling wand used to channel elemental spells with precision.",
+      "holder": {
+        "type": "player"
+      },
+      "updatedTurn": 0
+    },
+    {
+      "name": "Protective Charm",
+      "quantity": 1,
+      "state": "An academy-grade ward talisman worn to dull incoming magical strikes.",
+      "holder": {
+        "type": "player"
+      },
+      "updatedTurn": 0
+    },
+    {
+      "name": "Vial of Restorative Salts",
+      "quantity": 1,
+      "state": "A stoppered glass vial of sharp alchemical salts used to steady a battered caster.",
+      "holder": {
+        "type": "player"
+      },
+      "updatedTurn": 0
+    },
+    {
+      "name": "Silver Coins",
+      "quantity": 15,
+      "state": "Standard academy-city coinage accepted by merchants and court stewards.",
+      "holder": {
+        "type": "player"
+      },
+      "updatedTurn": 0
+    }
+  ],
+  "conditionEvents": [
+    {
+      "turnNumber": 2,
+      "characterId": "new:rival-mage",
+      "characterName": "Rival Mage",
+      "isPlayer": false,
+      "addedConditions": [
+        "ice ward anchored to water channels"
+      ],
+      "removedConditions": []
+    },
+    {
+      "turnNumber": 3,
+      "characterId": "new:rival-mage",
+      "characterName": "Rival Mage",
+      "isPlayer": false,
+      "addedConditions": [
+        "ice ward cracked at upper-eastern edge"
+      ],
+      "removedConditions": [
+        "ice ward raised"
+      ]
+    },
+    {
+      "turnNumber": 6,
+      "characterId": "new:rival-mage",
+      "characterName": "Rival Mage",
+      "isPlayer": false,
+      "addedConditions": [],
+      "removedConditions": [
+        "ice ward anchored to water channels"
+      ]
+    },
+    {
+      "turnNumber": 7,
+      "characterId": "pc",
+      "characterName": "Ilyria",
+      "isPlayer": true,
+      "addedConditions": [
+        "broken footing",
+        "exposed in the open"
+      ],
+      "removedConditions": []
+    },
+    {
+      "turnNumber": 10,
+      "characterId": "pc",
+      "characterName": "Ilyria",
+      "isPlayer": true,
+      "addedConditions": [],
+      "removedConditions": [
+        "broken footing"
+      ]
+    }
+  ],
+  "memoryRejections": [],
+  "diceChecks": [
+    {
+      "turnNumber": 2,
+      "actionSummary": "Inspect rival's ice ward position",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              17
+            ],
+            "keptRoll": 17,
+            "total": 21,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 690046870,
+        "committedAt": "2026-12-24T19:23:18.006Z"
+      },
+      "plan": {
+        "id": "6d9f64d1-83b1-4fd4-9b54-10cceb67532f",
+        "campaignId": "ee506b5d-a920-404f-8a05-6397cdb16634",
+        "turnNumber": 2,
+        "playerInput": "Ilyria keeps her eyes fixed on the rival mage behind his ice ward, her gaze flicking briefly across the water channels and pillar spacing around Lio. She raises the focus wand, sighting along its length to gauge the distance across the mosaic. \"Don't rush me, I'm just checking the draft on your little wall,\" she calls back.",
+        "actionSummary": "Inspect rival's ice ward position",
+        "canonicalIntent": "gauge the distance and weakness of the rival mage's ice ward across the mosaic floor",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "analyze ice ward",
+            "ability": "int",
+            "skill": "arcana",
+            "difficultyClass": 12,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Ilyria is evaluating the structural integrity and placement of the rival's ward while keeping track of the environment, utilizing their high intelligence and arcana proficiency.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Ilyria instantly pinpoints a structural flaw in the base of the ice ward.",
+            "narrationDetails": "The character spots a thin thermal seam near the floor where the ward meets the water channel, granting deep insight into how to bypass or shatter it cleanly without endangering Lio."
+          },
+          "success": {
+            "publicSummary": "Ilyria accurately gauges the ward's thickness and positioning.",
+            "narrationDetails": "The character correctly reads the magical density of the barrier, confirming the precise distance to safely cast around the eastern pillar."
+          },
+          "mixed": {
+            "publicSummary": "Ilyria reads the ward, but misjudges a subtle draft distorting the local frost.",
+            "narrationDetails": "The analysis is mostly sound, but an unexpected shift in the ambient temperature makes the exact boundary of the ward harder to pin down precisely."
+          },
+          "failure": {
+            "publicSummary": "The flickering torchlight and rising mist obscure Ilyria's read on the barrier.",
+            "narrationDetails": "The rival shifts their stance, masking the weak points of the ice ward and forcing Ilyria to guess at the spacing, escalating the tension as the duel commences."
+          },
+          "criticalFailure": {
+            "publicSummary": "A sudden glare off the water channels completely blinds Ilyria's assessment.",
+            "narrationDetails": "The character misreads the barrier entirely, mistaking the reinforced center for a weak point and leaving them dangerously unprepared for the rival's opening move."
+          }
+        },
+        "createdAt": "2026-12-24T19:23:17.104Z"
+      }
+    },
+    {
+      "turnNumber": 3,
+      "actionSummary": "Cast a precise ember lance",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              19
+            ],
+            "keptRoll": 19,
+            "total": 23,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 1696453747,
+        "committedAt": "2026-12-24T19:23:34.982Z"
+      },
+      "plan": {
+        "id": "780fe49f-d437-4039-8ff9-6bc383a20cc6",
+        "campaignId": "ee506b5d-a920-404f-8a05-6397cdb16634",
+        "turnNumber": 3,
+        "playerInput": "Ignoring the rival mage's taunt, Ilyria snaps her wrist and sends a thin ember lance streaking straight into the brittle upper-eastern edge of the ice ward, angled away from Lio. Without looking back, she says, \"He's durable.\"",
+        "actionSummary": "Cast a precise ember lance",
+        "canonicalIntent": "cast ember lance at the ice ward",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "cast ember lance",
+            "ability": "int",
+            "skill": "arcana",
+            "difficultyClass": 14,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Ilyria is performing a precise combat spell casting against an active magical ward, utilizing her high intelligence and arcana proficiency, accounting for standard dueling pressure.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "The ember lance strikes the precise weak point of the ice ward, shattering it instantly.",
+            "narrationDetails": "The lance punches straight through the thin upper corner, bypassing the water channel anchoring and detonating the barrier with minimal collateral splash."
+          },
+          "success": {
+            "publicSummary": "The ember lance strikes the upper edge of the ice ward, cracking the frost.",
+            "narrationDetails": "The spell hits true on the brittle flank of the barrier, wearing down the rival's defense without endangering Lio."
+          },
+          "mixed": {
+            "publicSummary": "The ember lance strikes the ice ward, but the backlash affects the surrounding terrain.",
+            "narrationDetails": "The spell lands, but heat vents into the nearby water channel, kicking up steam and forcing Lio to scramble backward."
+          },
+          "failure": {
+            "publicSummary": "The ember lance goes wide or is deflected by the ward's density.",
+            "narrationDetails": "The spell glances off the thicker-than-expected frost, failing to penetrate and leaving Ilyria exposed to a counter-tempo."
+          },
+          "criticalFailure": {
+            "publicSummary": "The spell misfires dangerously, threatening the surrounding area.",
+            "narrationDetails": "The lance destabilizes mid-flight, bursting early near the eastern pillar and sending a dangerous wall of heat toward Lio."
+          }
+        },
+        "createdAt": "2026-12-24T19:23:34.449Z"
+      }
+    },
+    {
+      "turnNumber": 4,
+      "actionSummary": "Shift left and assess the ward",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              10
+            ],
+            "keptRoll": 10,
+            "total": 12,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          },
+          {
+            "naturalRolls": [
+              20
+            ],
+            "keptRoll": 20,
+            "total": 24,
+            "success": true,
+            "critical": true,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 4058598675,
+        "committedAt": "2026-12-24T19:23:47.818Z"
+      },
+      "plan": {
+        "id": "51dfaa0d-c198-4748-b1a6-daf791d78ef5",
+        "campaignId": "ee506b5d-a920-404f-8a05-6397cdb16634",
+        "turnNumber": 4,
+        "playerInput": "Ilyria ignores the rival mage's remark, shifting quickly to the left and ducking behind the eastern stone pillar to break his line of sight. From this new angle, she readies her stance, peering out to assess the ward's remaining coverage.",
+        "actionSummary": "Shift left and assess the ward",
+        "canonicalIntent": "shift behind the eastern stone pillar to break line of sight and assess the ice ward's remaining coverage",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "reposition behind cover",
+            "ability": "dex",
+            "difficultyClass": 12,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          },
+          {
+            "label": "assess ward coverage",
+            "ability": "int",
+            "skill": "arcana",
+            "difficultyClass": 14,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Ilyria must physically move to break line of sight while maintaining tactical awareness, requiring both dexterity for the swift reposition and intelligence to read the enemy's remaining magical barriers.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Ilyria slides effortlessly behind the pillar, instantly spotting the exact blind spots in the rival's remaining barrier.",
+            "narrationDetails": "The movement is flawlessly executed, and Ilyria reads the residual energy flow of the ice ward with absolute clarity, gaining an immediate tactical opening."
+          },
+          "success": {
+            "publicSummary": "Ilyria successfully reaches cover and gauges the state of the rival's remaining ice ward.",
+            "narrationDetails": "The reposition breaks line of sight cleanly, and Ilyria correctly identifies the weakened anchor points of the ward."
+          },
+          "mixed": {
+            "publicSummary": "Ilyria reaches cover, but the sudden movement leaves her timing slightly off for reading the ward's complex energy shifts.",
+            "narrationDetails": "One element succeeds while the other stumbles; either the physical shift is clumsy and stalls the assessment, or cover is gained but the true weakness of the ward remains obscured for a crucial moment."
+          },
+          "failure": {
+            "publicSummary": "The reposition is sluggish or exposed, forcing Ilyria behind cover without a clear read on the enemy's defenses.",
+            "narrationDetails": "The rival anticipates the shift or the footing on the wet mosaic slips, complicating the defense and forcing Ilyria to react blind."
+          },
+          "criticalFailure": {
+            "publicSummary": "Ilyria stumbles into a vulnerable position, completely failing to anticipate the rival's counter-angle.",
+            "narrationDetails": "A disastrous slip on the wet channels exposes Ilyria entirely, granting the rival mage an immediate advantage."
+          }
+        },
+        "createdAt": "2026-12-24T19:23:47.679Z"
+      }
+    },
+    {
+      "turnNumber": 6,
+      "actionSummary": "Send dampening pulse into rival's water channel",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              11
+            ],
+            "keptRoll": 11,
+            "total": 15,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 689355322,
+        "committedAt": "2026-12-24T19:24:17.319Z"
+      },
+      "plan": {
+        "id": "c6e34308-9418-4832-9add-a77a7445d661",
+        "campaignId": "ee506b5d-a920-404f-8a05-6397cdb16634",
+        "turnNumber": 6,
+        "playerInput": "Ilyria lowers her hands, abandoning the wide spell, and snaps her fingers to send a tight, dampening pulse directly into the channel beneath the rival mage's feet. \"Move away from the edge, Lio!\" she calls out.",
+        "actionSummary": "Send dampening pulse into rival's water channel",
+        "canonicalIntent": "send a dampening pulse into the water channel beneath the rival mage",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "send dampening pulse",
+            "ability": "int",
+            "skill": "arcana",
+            "difficultyClass": 14,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Ilyria is using precise arcane control to disrupt the rival mage's water source, which requires intelligence and arcana proficiency under normal dueling conditions.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "The dampening pulse violently severs the rival's water connection, instantly shattering the ice ward.",
+            "narrationDetails": "The pulse flows with absolute perfection, short-circuiting the rival's elemental draw. The ice ward instantly splinters into harmless shards, leaving the rival completely exposed."
+          },
+          "success": {
+            "publicSummary": "The dampening pulse successfully disrupts the water channel beneath the rival mage.",
+            "narrationDetails": "The pulse travels fast and true through the channel, choking off the moisture supply feeding the rival's ice barrier and causing it to crack and destabilize."
+          },
+          "mixed": {
+            "publicSummary": "The pulse disrupts the water channel, but the rival manages to partially compensate in time.",
+            "narrationDetails": "The pulse hits the channel, but the rival senses the shift instantly, sacrificing part of their footing to keep the core of the ice ward intact."
+          },
+          "failure": {
+            "publicSummary": "The dampening pulse loses cohesion before reaching the rival's channel.",
+            "narrationDetails": "The magic fizzles or spreads too thin in the standing water, leaving the rival's ice ward fully powered and allowing them to counterattack."
+          },
+          "criticalFailure": {
+            "publicSummary": "The pulse misfires wildly, backfiring through the water channels toward Ilyria.",
+            "narrationDetails": "The arcane energy rebounds violently through the shared water network, jarring Ilyria's focus and empowering the rival's next strike."
+          }
+        },
+        "createdAt": "2026-12-24T19:24:16.828Z"
+      }
+    },
+    {
+      "turnNumber": 7,
+      "actionSummary": "Rupture flagstones to disrupt rival",
+      "visibility": "public",
+      "outcome": "criticalFailure",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              1
+            ],
+            "keptRoll": 1,
+            "total": 5,
+            "success": false,
+            "critical": false,
+            "fumbled": true
+          }
+        ],
+        "outcome": "criticalFailure",
+        "seed": 1695865367,
+        "committedAt": "2026-12-24T19:24:34.265Z"
+      },
+      "plan": {
+        "id": "970e935c-ac2c-44e8-a3ac-3010e80962d6",
+        "campaignId": "ee506b5d-a920-404f-8a05-6397cdb16634",
+        "turnNumber": 7,
+        "playerInput": "Without a word in response to the rival mage's taunt, Ilyria slams her palm down onto the flagged stone between them. She pulls her hand back up, wrenching a jagged ridge of earth and flagstone from the court floor toward the rival mage to cut off his line of sight and disrupt his footing.",
+        "actionSummary": "Rupture flagstones to disrupt rival",
+        "canonicalIntent": "wrench a jagged ridge of earth and flagstone from the court floor toward the rival mage to cut off his line of sight and disrupt his footing",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "rupture stone floor",
+            "ability": "int",
+            "skill": "arcana",
+            "difficultyClass": 13,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Ilyria uses precise intelligence and arcane control to shape stone through her battle-magic training.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "The flagstones erupt with devastating precision, throwing the rival completely off balance and blinding him.",
+            "narrationDetails": "The earth answers instantly, throwing up a towering jagged barrier that perfectly breaks the rival's line of sight and violently jars his stance."
+          },
+          "success": {
+            "publicSummary": "A sharp ridge of stone bursts upward, successfully blocking the rival's vision and destabilizing his footing.",
+            "narrationDetails": "The stone spikes into place precisely as intended, cutting off the rival's view and forcing him to scramble to keep his balance."
+          },
+          "mixed": {
+            "publicSummary": "The stone ridge rises, but the rival manages to anticipate the shift and avoids the worst of the footing disruption.",
+            "narrationDetails": "The barrier forms, but the rival steps back just in time, retaining his balance though his line of sight is still blocked."
+          },
+          "failure": {
+            "publicSummary": "The earth shifts sluggishly, failing to disrupt the rival who easily sidesteps the rising stone.",
+            "narrationDetails": "The spell's timing slips; the stone rises too slowly, allowing the rival to effortlessly step around the jagged ridge and maintain his focus."
+          },
+          "criticalFailure": {
+            "publicSummary": "The spell misfires into the damp channel, sending a dangerous spray of jagged debris back toward Ilyria.",
+            "narrationDetails": "The arcane energy disperses wildly into the water channels, shattering the flagstones beneath Ilyria's own feet and leaving her vulnerable."
+          }
+        },
+        "createdAt": "2026-12-24T19:24:33.495Z"
+      }
+    },
+    {
+      "turnNumber": 8,
+      "actionSummary": "Snap-counterspell the rival mage's casting",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              16
+            ],
+            "keptRoll": 16,
+            "total": 18,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 912567814,
+        "committedAt": "2026-12-24T19:24:51.291Z"
+      },
+      "plan": {
+        "id": "04e57dcd-7189-4c1b-b3ae-d15a1b260193",
+        "campaignId": "ee506b5d-a920-404f-8a05-6397cdb16634",
+        "turnNumber": 8,
+        "playerInput": "Ilyria spits a mouthful of icy grit and shoves off the fractured eastern pillar to catch her balance, locking eyes on the rival mage as his hand rises to cast. The moment mana flares in his palm, she snaps her fingers into a sharp counter-gesture, timing the disruption to intercept his spell at the threshold.",
+        "actionSummary": "Snap-counterspell the rival mage's casting",
+        "canonicalIntent": "counterspell the rival mage's spell",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "counterspell the rival mage",
+            "ability": "int",
+            "skill": "counterspell craft",
+            "difficultyClass": 14,
+            "situationalModifier": -2,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Ilyria is attempting to disrupt the rival mage's casting mid-motion while suffering from broken footing and exposed positioning, requiring precise intelligence-based counterspell timing.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Ilyria's counter-gesture tears through the rival's mana with absolute precision, snuffing out his spell before it forms.",
+            "narrationDetails": "The rival mage's spell collapses instantly in a flurry of dying sparks. Ilyria seizes full momentum and regains her footing."
+          },
+          "success": {
+            "publicSummary": "Ilyria successfully intercepts and unravels the rival mage's incoming spell at the threshold.",
+            "narrationDetails": "The rival's magic fizzles out harmlessly against Ilyria's counter-gesture, neutralising the immediate threat."
+          },
+          "mixed": {
+            "publicSummary": "This check has only one component.",
+            "narrationDetails": "Not applicable for single component checks."
+          },
+          "failure": {
+            "publicSummary": "The counter-gesture slips, and the rival's spell punches through the gap to strike.",
+            "narrationDetails": "The rival's magic takes effect despite the intervention, forcing Ilyria to absorb the blow or retreat further under pressure as the duel escalates."
+          },
+          "criticalFailure": {
+            "publicSummary": "The counter-gesture blows back violently, leaving Ilyria entirely vulnerable to the rival's incoming magic.",
+            "narrationDetails": "The magical feedback destabilizes Ilyria completely, letting the rival's spell land with maximum force and worsening her compromised position."
+          }
+        },
+        "createdAt": "2026-12-24T19:24:51.206Z"
+      }
+    },
+    {
+      "turnNumber": 9,
+      "actionSummary": "Drop into a crouch and raise a frost veil",
+      "visibility": "public",
+      "outcome": "failure",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              4
+            ],
+            "keptRoll": 4,
+            "total": 6,
+            "success": false,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "failure",
+        "seed": 1765241509,
+        "committedAt": "2026-12-24T19:25:04.114Z"
+      },
+      "plan": {
+        "id": "6362bf3f-ec5e-454e-998b-2bd8d2bd4d92",
+        "campaignId": "ee506b5d-a920-404f-8a05-6397cdb16634",
+        "turnNumber": 9,
+        "playerInput": "Ilyria remains silent, ignoring the rival mage's words as she drops into a low crouch behind the shattered stone pillar. She raises a tight frost veil right in front of her face, peering through the shimmering screen toward the mage.",
+        "actionSummary": "Drop into a crouch and raise a frost veil",
+        "canonicalIntent": "raise a frost veil behind a shattered stone pillar",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "raise a frost veil",
+            "ability": "int",
+            "skill": "arcana",
+            "difficultyClass": 13,
+            "situationalModifier": -2,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Ilyria is casting a defensive spell while suffering from broken footing and being exposed in the open, though her high intelligence and arcana proficiency help offset the poor conditions.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Ilyria weaves a flawless, shimmering frost veil that settles solidly into place.",
+            "narrationDetails": "The frost veil manifests instantly with crystalline density, fully neutralizing the impaired footing's distraction and providing absolute cover from incoming sight."
+          },
+          "success": {
+            "publicSummary": "Ilyria successfully conjures a tight frost veil to block line of sight.",
+            "narrationDetails": "The veil rises cleanly, obscuring her position behind the shattered pillar despite the cold damp air and her awkward crouch."
+          },
+          "mixed": {
+            "publicSummary": "The frost veil forms, but instability in the surrounding air leaves a thin gap.",
+            "narrationDetails": "The spell casts, but the broken footing jars Ilyria's concentration at the last second, causing a corner of the veil to thin out dangerously."
+          },
+          "failure": {
+            "publicSummary": "The damp chill and poor footing disrupt Ilyria's concentration, scattering the spell prematurely.",
+            "narrationDetails": "The mana fizzles into a useless flurry of cold mist, leaving Ilyria completely exposed behind the shattered pillar as the rival mage's gaze locks onto her."
+          },
+          "criticalFailure": {
+            "publicSummary": "The spell backfires sharply, freezing the moisture around Ilyria's boots.",
+            "narrationDetails": "A violent backlash of unshaped frost locks her feet hard against the cracked flagstones, entirely locking her in place while the rival mage prepares a heavy retaliation."
+          }
+        },
+        "createdAt": "2026-12-24T19:25:03.376Z"
+      }
+    },
+    {
+      "turnNumber": 10,
+      "actionSummary": "Blink step to the flank",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              13
+            ],
+            "keptRoll": 13,
+            "total": 13,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 2412108271,
+        "committedAt": "2026-12-24T19:25:17.032Z"
+      },
+      "plan": {
+        "id": "c875f620-1988-4bd8-a95a-262b58deb7e5",
+        "campaignId": "ee506b5d-a920-404f-8a05-6397cdb16634",
+        "turnNumber": 10,
+        "playerInput": "Ilyria grits her teeth and drops into a lower, wider stance to steady her boots on the wet slate. A spark flashes as she vanishes from behind the chipped pillar, reappearing ten feet to the rival mage's left flank, just outside the arc of his shattered ice ward.",
+        "actionSummary": "Blink step to the flank",
+        "canonicalIntent": "teleport to the rival mage's left flank",
+        "checkType": "skill",
+        "components": [
+          {
+            "label": "Blink step to flank",
+            "ability": "int",
+            "difficultyClass": 13,
+            "situationalModifier": -2,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Ilyria attempts a short blink step to reposition while dealing with broken footing and wet slate conditions, requiring precision intelligence-based magical control under pressure.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Ilyria blinks silently to the flank, perfectly positioned and balanced outside the ward's arc.",
+            "narrationDetails": "The blink step manifests with absolute flawless control. Ilyria materializes soundlessly on the wet slate with rock-solid footing, completely bypassing the rival's anticipated angle of defense."
+          },
+          "success": {
+            "publicSummary": "Ilyria reappears on the rival's left flank with clear positioning.",
+            "narrationDetails": "The teleportation completes successfully, placing Ilyria ten feet to the left of the rival mage outside the ice ward's arc, though the wet slate demands a moment to settle."
+          },
+          "mixed": {
+            "publicSummary": "Ilyria reaches the flank, but the messy transition costs her momentum or footing.",
+            "narrationDetails": "The blink step lands, but the damp air and broken footing throw off her recovery, leaving her slightly off-balance as she arrives."
+          },
+          "failure": {
+            "publicSummary": "Ilyria's blink step falters, leaving her exposed or off target.",
+            "narrationDetails": "The magical vector misaligns slightly due to the wet conditions and pressure, forcing Ilyria to materialize short of her intended mark or stumble upon arrival, maintaining her vulnerable exposure."
+          },
+          "criticalFailure": {
+            "publicSummary": "The blink misfires dangerously, throwing Ilyria into peril.",
+            "narrationDetails": "The spatial magic violently rejects the damp footing; Ilyria is yanked off-course, reappearing directly in a hazardous zone or water channel, wide open to the rival's immediate counterattack."
+          }
+        },
+        "createdAt": "2026-12-24T19:25:16.413Z"
+      }
+    },
+    {
+      "turnNumber": 11,
+      "actionSummary": "Brace against rival's cold snap",
+      "visibility": "public",
+      "outcome": "success",
+      "roll": {
+        "componentRolls": [
+          {
+            "naturalRolls": [
+              14
+            ],
+            "keptRoll": 14,
+            "total": 15,
+            "success": true,
+            "critical": false,
+            "fumbled": false
+          }
+        ],
+        "outcome": "success",
+        "seed": 1802344795,
+        "committedAt": "2026-12-24T19:25:33.903Z"
+      },
+      "plan": {
+        "id": "ad8fc5da-e473-46e8-a802-b438cd575663",
+        "campaignId": "ee506b5d-a920-404f-8a05-6397cdb16634",
+        "turnNumber": 11,
+        "playerInput": "Ilyria does not hesitate on the landing, pulling the protective charm tight against her palm as she steps into the open lane to meet the rival mage's pivot. She channels her focus through her wand to brace against the cold snap of his cracked ward, keeping her ground firmly on the damp mosaic.",
+        "actionSummary": "Brace against rival's cold snap",
+        "canonicalIntent": "brace against the rival mage's cold snap",
+        "checkType": "saving-throw",
+        "components": [
+          {
+            "label": "brace against cold snap",
+            "ability": "con",
+            "difficultyClass": 12,
+            "situationalModifier": 0,
+            "advantage": "normal"
+          }
+        ],
+        "visibility": "public",
+        "reason": "Ilyria is resisting an incoming magical cold snap from the rival mage while holding her ground on the damp mosaic.",
+        "outcomes": {
+          "criticalSuccess": {
+            "publicSummary": "Ilyria perfectly channels the protective charm, shrugging off the cold snap entirely.",
+            "narrationDetails": "The protective charm flares with steady light, completely absorbing the biting frost and leaving Ilyria entirely grounded and ready to strike."
+          },
+          "success": {
+            "publicSummary": "Ilyria stands firm against the cold snap, maintaining her footing.",
+            "narrationDetails": "The charm dulls the worst of the chill, allowing Ilyria to keep her balance on the wet mosaic despite the freezing draft."
+          },
+          "mixed": {
+            "publicSummary": "Ilyria withstands the frost, but the sudden chill drains her momentum.",
+            "narrationDetails": "She remains upright, but the biting cold forces her to spend an extra beat steadying her fingers around the wand."
+          },
+          "failure": {
+            "publicSummary": "The cold snap pierces the ward, forcing Ilyria to stumble back.",
+            "narrationDetails": "The freezing air slips past the charm, numbing her grip and forcing her to slide back on the wet slate to avoid losing her footing entirely."
+          },
+          "criticalFailure": {
+            "publicSummary": "The crushing cold overwhelms Ilyria, driving her back in a flurry of frost.",
+            "narrationDetails": "The spell hits like a physical blow, numbing her arms and driving her backward across the slick mosaic as frost locks up her boots."
+          }
+        },
+        "createdAt": "2026-12-24T19:25:33.029Z"
+      }
+    }
+  ],
+  "growthDiff": {
+    "abilities": {},
+    "skillsBefore": 3,
+    "skillsAfter": 3,
+    "newSkills": [],
+    "featsBefore": 1,
+    "featsAfter": 1,
+    "newFeats": [],
+    "growthLogNew": [],
+    "progressAfter": [
+      {
+        "kind": "ability",
+        "target": "int",
+        "amount": 0.05,
+        "updatedAt": "2026-12-24T19:26:21.459Z",
+        "rationale": "Ilyria repeatedly exercised tactical analysis and arcane perception throughout the duel, critically assessing the ice ward's weakened anchor seams, feinting to sever its water feed with a dampening pulse, and timing a snap counterspell from rubble."
+      },
+      {
+        "kind": "feat",
+        "target": "blink step",
+        "amount": 0.05,
+        "updatedAt": "2026-12-24T19:26:21.459Z",
+        "rationale": "Ilyria successfully executed a short-range blink step from behind the shattered eastern pillar to reappear ten feet off the rival mage's left flank, completely outside the arc of his ice ward."
+      }
+    ],
+    "rejectionsAfter": []
+  },
+  "finalChapters": [
+    {
+      "number": 1,
+      "title": "Flanking the Shattered Ward",
+      "summary": "At night in the sealed Old Stone Dueling Court—lit by iron braziers across a mosaic floor cut by shallow water channels and stone pillars—Ilyria fights an escalating academy-law duel against the Rival Mage while her apprentice Lio starts inside the eastern blast radius. Ilyria carries her Focus Wand, Protective Charm, unused Vial of Restorative Salts, and 15 Silver Coins. Inspecting the Rival Mage's semi-transparent ice ward, Ilyria learns it is thickest at its channel-fed base and brittle at the upper-eastern edge, with a narrow corridor past the eastern pillar that spares Lio for precise casts while broad blasts would catch him. The Rival Mage reminds her that dueling law allows no second count. Ilyria fires a thin ember lance past the eastern pillar, safely clearing Lio, remarking 'He's durable,' and cracking the ward's upper-eastern edge; the Rival Mage begins drawing channel water to reinforce. Ducking behind the eastern pillar to break line of sight, Ilyria critically assesses the lopsided water draw thickening the central slab while starving both side anchor points—especially the shuddering easternmost seam—and Lio whispers the same warning. When Ilyria shouts for Lio to clear the blast zone 'before I drop the storm on that eastern seam,' Lio scrambles toward the outer wall, but the Rival Mage overhears and shifts his water draw eastward, calling her 'Sloppy.' Ilyria feints, abandoning the wide spell to send a dampening pulse into the shallow channel beneath the Rival Mage's feet while ordering Lio away from the edge. The pulse deadens the water feed, sending a horizontal crack across the ward's base to meet the upper fractures; the Rival Mage abandons the dead channel to brace the failing center, acknowledging the feint as 'Adequate work.' Next, Ilyria attempts to rupture the flagstones into a ridge toward him, but the cast misfires critically into the wet channel, erupting slate and cold water beneath her boots, chipping the eastern pillar, and leaving her staggered and exposed in the open. Shoving off the fractured pillar, she snaps a tight counterspell that unravels the Rival Mage's incoming cast at the threshold into sparks and vapor. Dropping behind the shattered eastern pillar, she tries to raise a frost veil, but her boots slide on wet slate and it fizzles into harmless mist, leaving her exposed again. Steadying her stance, Ilyria uses a blink step to vanish and reappear ten feet off the Rival Mage's left flank—completely outside the arc of his flaking, cracking, un-fed ice ward. The Rival Mage pivots to face her across the open lane. Ilyria does not hesitate: clutching her Protective Charm (which warms faintly as it dulls the chill) and channeling mana through her Focus Wand, she braces firmly on the damp mosaic against a cold snap from the cracked ward; the Rival Mage warns academy-issue wards 'won't end a duel for you.' Keeping her wand leveled on the barrier, she asks if Lio is clear of the left pillar; from the outer wall shadow, Lio hurriedly confirms, 'Master, I am clear of the left pillar—pinned back by the outer wall. You have the lane.' Scene state at chapter end: the duel remains unresolved and active. Lio stays silent and ducked low against the outer wall (loyal apprentice; trust 2.0, warmth 0.0, respect 0.0; agenda: survive and stay out of Ilyria's way). Ilyria stands exposed in the open on solid footing ten feet off the Rival Mage's left flank with her Focus Wand locked on his chest, shouting 'Stay down, Lio!' and watching his hands. Behind the Rival Mage's shoulder (hostile duelist; trust 0.0, warmth 0.0, respect 1.0; agenda: win decisively under dueling law), his destabilized ice ward sheds frost with no water feed. Rolling his wrists outward, the Rival Mage draws faint arcs of cold mana across his knuckles and challenges, 'Waiting for me to blink? Let's see how fast you draw.' All three witnessed every event; both duelists remain ignorant of each other's exact next spell."
+    }
+  ]
+}

@@ -4,7 +4,7 @@
 //
 // usage: node scripts/growth-marathon/run.mjs [--world-seed name] [--resume-existing]
 import { connect } from './driver.mjs';
-import { adaptAction } from './player-agent.mjs';
+import { adaptAction, initPlayerAgent, playerAgentActive } from './player-agent.mjs';
 import { MARATHON } from './scenario.mjs';
 import { mkdirSync, writeFileSync, appendFileSync, existsSync } from 'fs';
 import { fileURLToPath } from 'url';

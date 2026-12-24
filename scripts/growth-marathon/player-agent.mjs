@@ -5,7 +5,13 @@
 // scripted action on any failure.
 import { GoogleGenAI } from '@google/genai';
 
-const ai = process.env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : null;
+let ai = process.env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : null;
+
+export function playerAgentActive() { return Boolean(ai); }
+export function initPlayerAgent(apiKey) {
+  if (!ai && apiKey) ai = new GoogleGenAI({ apiKey });
+  return Boolean(ai);
+}
 
 export async function adaptAction({ intent, sceneExcerpt, characterName }) {
   if (!ai || !sceneExcerpt) return intent;

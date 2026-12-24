@@ -35,6 +35,10 @@ export interface CharacterLedgerPatch {
   presence?: PresencePatch;
   /** Durable agenda evolution: partial updates merge into the character's existing agenda; progress moves forward, never sideways. */
   agenda?: { want?: string; scheme?: string; leverage?: string; progress?: string };
+  healthState?: string;
+  clearHealthState?: boolean;
+  addConditions?: string[];
+  removeConditions?: string[];
 }
 
 export interface LocationLedgerPatch {
@@ -369,6 +373,17 @@ export function applyLedgerPatch(
       };
       if (merged.want) target.agenda = merged;
     }
+    if (characterPatch.clearHealthState && characterPatch.healthState !== undefined) {
+      rejectionsPush(rejected, "characters", index, "Health state cannot be set and cleared together.");
+    } else if (characterPatch.clearHealthState) delete target.healthState;
+    else if (characterPatch.healthState !== undefined) {
+      const health = clean(characterPatch.healthState);
+      if (health) target.healthState = health;
+    }
+    target.conditions = removeStrings(target.conditions ?? [], characterPatch.removeConditions);
+    const mergedConditions = mergeFacts(target.conditions, characterPatch.addConditions);
+    if (mergedConditions.length) target.conditions = mergedConditions;
+    else delete target.conditions;
     const characterLocationChanged = redundantPlayerLocation ? false : characterPatch.clearLocation ? target.locationId !== undefined :
       characterPatch.locationId !== undefined && target.locationId !== clean(characterPatch.locationId);
     if (characterPatch.clearLocation) delete target.locationId;
@@ -877,6 +892,10 @@ export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
         locationId: optionalString(character.locationId, `characters.${index}.locationId`),
         clearLocation: optionalBoolean(character.clearLocation, `characters.${index}.clearLocation`),
         presence: presence as PresencePatch | undefined,
+        healthState: optionalString(character.healthState, `characters.${index}.healthState`),
+        clearHealthState: optionalBoolean(character.clearHealthState, `characters.${index}.clearHealthState`),
+        addConditions: optionalStringArray(character.addConditions, `characters.${index}.addConditions`),
+        removeConditions: optionalStringArray(character.removeConditions, `characters.${index}.removeConditions`),
         agenda: (() => {
           if (character.agenda === undefined) return undefined;
           const raw = asRecord(character.agenda);

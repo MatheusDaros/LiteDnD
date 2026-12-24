@@ -187,7 +187,7 @@ async function judgeRecall(artifact: unknown): Promise<{ verdict: JudgeVerdict; 
     const text = response.text ?? "";
     if (!text.trim()) throw new Error("compression-memory judge returned no JSON");
     verdict = JSON.parse(text) as JudgeVerdict;
-    discardedUnverified = discardUnverifiedQuotes(verdict, artifactJson);
+    discardedUnverified = discardUnverifiedQuotes(verdict, `${artifactJson}\n${narration}`);
     const missing = missingEvidence(verdict, narration);
     if (!missing.length) return { verdict, costUsd, discardedUnverified, attempts: attempt };
     correction = `\n\nEXACT-QUOTE VALIDATION FAILURE: these elements have no verified evidence quotes: ${missing.join(", ")}. Discarded strings and lengths: ${JSON.stringify(discardedUnverified.slice(0, 6).map((quote) => ({ length: normalizeQuote(quote).length, quote })))}. Return the complete corrected verdict with exact short quotes for those elements.`;

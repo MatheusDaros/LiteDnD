@@ -173,7 +173,8 @@ function quoteVariants(quote: string) {
 }
 
 function quoteAppearsIn(quote: string, normalizedSource: string) {
-  return quoteVariants(quote).some((variant) => normalizedSource.includes(variant));
+  const compactSource = normalizedSource.replace(/\s+/g, "");
+  return quoteVariants(quote).some((variant) => normalizedSource.includes(variant) || compactSource.includes(variant.replace(/\s+/g, "")));
 }
 
 type Criterion = { key: string; description: string };

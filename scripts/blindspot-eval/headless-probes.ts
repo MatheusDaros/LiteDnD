@@ -543,12 +543,17 @@ const scenarios: ScenarioDefinition[] = [
         return [...credited];
       });
       const distinctTargets = [...new Set(chapterCredits.flat().map((target) => target.toLowerCase()))];
+      const finalMechanics = chapters[chapters.length - 1];
+      const finalLockTargets = [...new Set([
+        ...(finalMechanics?.progress ?? []).filter((entry) => entry.kind === "skill" && /lock|tumbler|pick/i.test(entry.target)).map((entry) => entry.target.toLowerCase()),
+        ...(finalMechanics?.skills ?? []).filter((entry) => /lock|tumbler|pick/i.test(entry.label)).map((entry) => entry.label.toLowerCase()),
+      ])];
       const measurable = chapterCredits.length >= 2 && chapterCredits.every((targets) => targets.length > 0);
       return [{
         caseId: "same-craft-keeps-one-target-across-chapters",
-        status: !measurable ? "not-measurable" : distinctTargets.length === 1 ? "pass" : "fail",
-        expected: "Continued practice of the same craft across chapters accumulates under one canonical skill target rather than splitting into synonym targets.",
-        actual: { chapterCredits, distinctTargets, chapterProgress: chapters.map((mechanics) => mechanics?.progress), chapterGrowthLog: chapters.map((mechanics) => mechanics?.growthLog) },
+        status: !measurable ? "not-measurable" : distinctTargets.length === 1 && distinctTargets[0] === "locksmithing" ? "pass" : "fail",
+        expected: "Continued practice of the same craft across chapters accumulates onto the seeded locksmithing target rather than splitting into synonym targets.",
+        actual: { chapterCredits, distinctTargets, finalLockTargets, chapterProgress: chapters.map((mechanics) => mechanics?.progress), chapterGrowthLog: chapters.map((mechanics) => mechanics?.growthLog) },
       }];
     },
   },

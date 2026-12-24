@@ -8,7 +8,8 @@
 import { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from "fs";
 import { basename, dirname, join, resolve } from "path";
 import { mergeTranscript, readTurnRecords, writeTranscriptFiles } from "./artifacts.mjs";
-import { canonicalEvidenceFromRun, judgeBattleRun } from "./judge.mjs";
+import { aggregateVerdicts, canonicalEvidenceFromRun, judgeBattleRun } from "./judge.mjs";
+import { writeMarkdownReport } from "./reporting.mjs";
 import { BATTLE_SCENARIOS } from "./scenarios.mjs";
 
 const args = process.argv.slice(2);
@@ -48,6 +49,48 @@ function rebuildTranscript(runDir) {
   return messages;
 }
 
+function runSetLabel(setDir) {
+  try {
+    const started = readFileSync(join(setDir, "events.jsonl"), "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line))
+      .find((entry) => entry.type === "run-set-started");
+    return started?.label ?? basename(setDir);
+  } catch {
+    return basename(setDir);
+  }
+}
+
+function refreshRunSetSummaries(runDir, scenarioId, judge) {
+  const runMatch = basename(runDir).match(/^run-(\d+)$/);
+  const runNumber = runMatch ? Number(runMatch[1]) : null;
+  if (!runNumber) {
+    console.warn(`${scenarioId}: run directory name is not run-N; set summaries left unchanged`);
+    return;
+  }
+  const setDir = dirname(dirname(runDir));
+  const summaryNames = ["runs.json", "runs-partial.json"].filter((name) => existsSync(join(setDir, name)));
+  if (!summaryNames.length) {
+    console.warn(`${scenarioId}: no runs.json/runs-partial.json in ${setDir}; set summaries left unchanged`);
+    return;
+  }
+  let runs = null;
+  for (const name of summaryNames) {
+    const path = join(setDir, name);
+    const summaryRuns = readJson(path);
+    const index = summaryRuns.findIndex((run) => run.scenarioId === scenarioId && run.runNumber === runNumber);
+    if (index >= 0) summaryRuns[index] = { ...summaryRuns[index], judge };
+    else summaryRuns.push({ scenarioId, runNumber, runDir, judge, turns: 0 });
+    writeFileSync(path, JSON.stringify(summaryRuns, null, 2));
+    if (name === "runs.json") runs = summaryRuns;
+    else if (!runs) runs = summaryRuns;
+  }
+  writeFileSync(join(setDir, "matrix.json"), JSON.stringify(aggregateVerdicts(runs), null, 2));
+  const reportPath = writeMarkdownReport({ outDir: setDir, label: runSetLabel(setDir), runs });
+  console.log(`${scenarioId}: refreshed matrix/report at ${reportPath}`);
+}
+
 async function rejudgeOne(runDirArg) {
   const runDir = resolve(runDirArg);
   const scenarioId = basename(dirname(runDir));
@@ -80,6 +123,7 @@ async function rejudgeOne(runDirArg) {
   const judge = await judgeBattleRun({ apiKey, scenario, transcriptMessages, canonicalEvidence });
   preserveOriginal(runDir, "judge.json");
   writeFileSync(join(runDir, "judge.json"), JSON.stringify(judge, null, 2));
+  refreshRunSetSummaries(runDir, scenarioId, judge);
   console.log(`${scenarioId}: rejudged classification=${judge.verdict?.dominantClassification} cost=$${judge.judgeMeta?.costUsd?.toFixed(4)}`);
 }
 

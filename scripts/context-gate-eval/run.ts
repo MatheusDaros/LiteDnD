@@ -303,7 +303,7 @@ async function main() {
   const stabilityRanges: number[] = [];
   const perBlock = new Map<BlockType, { decision: number[]; judge: number[]; exact: number; withinOne: number; count: number; tokens: number; droppedTokens: number; falseDrops: number; judgeHigh: number }>();
 
-  const evaluatedTurns = turnLimit ? fixtureTurns.slice(0, turnLimit) : fixtureTurns;
+  const evaluatedTurns = turnLimit === undefined ? fixtureTurns : fixtureTurns.slice(0, turnLimit);
 
   for (const [index, turn] of evaluatedTurns.entries()) {
     const { blocks, journalMemories, fullContextEstimatedTokens } = extractBlocks(turn.preState, turn.input);

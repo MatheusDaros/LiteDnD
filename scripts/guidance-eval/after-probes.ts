@@ -385,8 +385,10 @@ async function runScenario(scenario: ScenarioDefinition, runIndex: number): Prom
       throw new Error(`${scenario.id}/run-${runIndex} artifact inputs do not match the current harness; use a fresh --out directory`);
     }
   }
-  const completed = readCompletedRunResult(scenario, outputDir, runIndex);
-  if (completed && !forceRejudge) return completed;
+  if (!forceRejudge) {
+    const completed = readCompletedRunResult(scenario, outputDir, runIndex);
+    if (completed) return completed;
+  }
 
   let artifact: Record<string, unknown>;
   let productionCostUsd: number;

@@ -25,7 +25,7 @@ import {
   type GameSession,
   type ModelConfig,
 } from "../../src/lib/types";
-import type { DiceCheckPlan, DiceRollResult, GameDifficulty } from "../../src/lib/dice";
+import { playerMechanics, rollDiceCheck, type DiceCheckPlan, type DiceOutcomeTier, type DiceRollResult, type GameDifficulty } from "../../src/lib/dice";
 
 export interface HeadlessCampaignOptions {
   apiKey: string;
@@ -58,6 +58,7 @@ export interface HeadlessTurnRecord {
 export interface HeadlessTurnOptions {
   onProse?: (prose: string) => void;
   onFactsError?: (kind: "extraction-failed" | "validation-rejected") => void;
+  forceOutcome?: DiceOutcomeTier;
 }
 
 const noop = () => undefined;
@@ -210,11 +211,36 @@ export async function playHeadlessTurn(context: HeadlessContext, input: string, 
     update: context.update,
   });
   let dice: HeadlessTurnRecord["dice"];
-  if (preparation.kind === "resolved") dice = { plan: preparation.plan, roll: preparation.roll };
+  if (preparation.kind === "resolved") {
+    if (options.forceOutcome && preparation.roll.outcome !== options.forceOutcome) {
+      throw new Error(`Passive/resolved check outcome ${preparation.roll.outcome} cannot be forced to ${options.forceOutcome}.`);
+    }
+    dice = { plan: preparation.plan, roll: preparation.roll };
+  }
   if (preparation.kind === "pending") {
-    const committed = commitDiceRoll(context.read(), context.update);
-    if (!committed) throw new Error("A dice check was prepared but could not be committed.");
-    dice = { plan: committed.plan, roll: committed.roll };
+    if (!options.forceOutcome) {
+      const committed = commitDiceRoll(context.read(), context.update);
+      if (!committed) throw new Error("A dice check was prepared but could not be committed.");
+      dice = { plan: committed.plan, roll: committed.roll };
+    } else {
+      const basePlan = preparation.pending.plan;
+      context.update((current) => {
+        if (!current.pendingDiceCheck) return null;
+        const next = { ...current };
+        delete next.pendingDiceCheck;
+        return next;
+      });
+      const mechanics = playerMechanics(context.read());
+      for (let seedTurnNumber = basePlan.turnNumber; seedTurnNumber < basePlan.turnNumber + 1000; seedTurnNumber += 1) {
+        const plan = { ...basePlan, turnNumber: seedTurnNumber };
+        const roll = rollDiceCheck(plan, mechanics);
+        if (roll.outcome === options.forceOutcome) {
+          dice = { plan, roll };
+          break;
+        }
+      }
+      if (!dice) throw new Error(`No ${options.forceOutcome} seed found for generated plan.`);
+    }
   }
 
   const warnings: PipelineWarningKind[] = [];

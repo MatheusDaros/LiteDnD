@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
-import { buildEditedTurnSession, cancelDiceCheck, commitDiceRoll, ensureIdentityCard, prepareDiceForTurn, rewriteEditedTurnMemory, runTurn, confirmChapter, ensureCharacterPortrait, paintScene, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
+import { buildEditedTurnSession, cancelDiceCheck, commitDiceRoll, ensureIdentityCard, prepareDiceForTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runTurn, confirmChapter, ensureCharacterPortrait, paintScene, setCharacterPortrait, switchTurnVariant, type SessionUpdate } from "./turnPipeline";
 import { normalizePlayerMechanics, type DiceCheckPlan } from "../lib/dice";
 
 const io = vi.hoisted(() => ({
@@ -863,5 +863,84 @@ describe("dice pipeline", () => {
     expect(gm?.diceCheck?.outcome).toBeUndefined();
     expect(gm?.diceCheck?.plan).toBeDefined();
     expect(gm?.diceCheck?.roll).toBeDefined();
+  });
+});
+
+describe("turn branching", () => {
+  function branchedSession() {
+    const ledger = createEmptyCampaignLedger();
+    const memoryBefore = { characterFacts: [], ledger };
+    const variants = [
+      { rawText: "A", prose: "The door opens quietly.", ledgerPatch: { journal: [{ id: "j-a", kind: "event" as const, text: "door opened quietly", provenance: "observed" as const, locationResolution: "unknown" as const, importance: 1 }] }, createdAt: "t1" },
+      { rawText: "B", prose: "The door slams open.", ledgerPatch: { journal: [{ id: "j-b", kind: "event" as const, text: "door slammed", provenance: "observed" as const, locationResolution: "unknown" as const, importance: 2 }] }, createdAt: "t2" },
+    ];
+    const session: GameSession = {
+      id: "s", title: "t", createdAt: "", updatedAt: "", worldPrompt: "w", characterPrompt: "c", difficulty: "normal",
+      chapters: [], characterFacts: [], ledger, visualContinuityLedger: "", currentSceneLabel: "The door slams open.",
+      pendingCompression: null, turnCount: 1, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+      activeMessages: [
+        { id: "p1", role: "player", turnNumber: 1, rawText: "open the door", prose: "open the door", createdAt: "t0" },
+        {
+          id: "g1", role: "gm", turnNumber: 1, rawText: "B", prose: "The door slams open.", createdAt: "t2",
+          memoryBefore, variants, canonIndex: 1, ledgerPatch: variants[1].ledgerPatch as never,
+        },
+      ],
+    };
+    // the canon's consequences are live in the ledger
+    session.ledger = { ...ledger, journal: [{ id: "j-b", turnNumber: 1, kind: "event", text: "door slammed", provenance: "observed", importance: 2, tags: [], active: true, witnessIds: [], informedIds: [], actorIds: [] } as never] };
+    return session;
+  }
+
+  it("switches canon deterministically, replaying the target variant's extraction", () => {
+    const session = branchedSession();
+    const switched = switchTurnVariant({ session, messageId: "g1", canonIndex: 0 });
+    expect(switched).not.toBeNull();
+    const message = switched!.activeMessages[1];
+    expect(message.prose).toBe("The door opens quietly.");
+    expect(message.canonIndex).toBe(0);
+    // the ledger now carries variant A's memory, not variant B's
+    expect(switched!.ledger.journal.map((entry) => entry.id)).toEqual(["j-a"]);
+    // and switching back restores B exactly
+    const restored = switchTurnVariant({ session: switched!, messageId: "g1", canonIndex: 1 });
+    expect(restored!.activeMessages[1].prose).toBe("The door slams open.");
+    expect(restored!.ledger.journal.map((entry) => entry.id)).toEqual(["j-b"]);
+  });
+
+  it("rejects invalid navigation targets", () => {
+    const session = branchedSession();
+    expect(switchTurnVariant({ session, messageId: "g1", canonIndex: 1 })).toBeNull(); // already canon
+    expect(switchTurnVariant({ session, messageId: "g1", canonIndex: 5 })).toBeNull();
+    expect(switchTurnVariant({ session, messageId: "nope", canonIndex: 0 })).toBeNull();
+  });
+
+  it("solidifies canon forever once a new turn writes its memory snapshot", () => {
+    const session = branchedSession();
+    const solidified = replaceTurnMemorySnapshots(session, "g-next", { characterFacts: [], ledger: session.ledger });
+    const message = solidified.activeMessages[1];
+    expect(message.variants).toBeUndefined();
+    expect(message.canonIndex).toBeUndefined();
+    expect(message.ledgerPatch).toBeUndefined();
+    expect(switchTurnVariant({ session: solidified, messageId: "g1", canonIndex: 0 })).toBeNull();
+  });
+
+  it("regeneration never shows the original narration to the narrator", async () => {
+    const { read, update } = fixture();
+    await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
+    io.streamNarration.mockImplementation(async () => "The door creaks open.");
+    await runTurn({ ...settings, session: read(), read, update, input: "open the door", opening: false, onProse: vi.fn(), onFactsError: vi.fn() });
+    const original = read().activeMessages.filter((message) => message.role === "gm").at(-1)!;
+    expect(original.prose).toBe("The door creaks open.");
+    io.streamNarration.mockClear();
+    io.streamNarration.mockImplementation(async () => "A different telling.");
+    const { regenerateTurn } = await import("./turnPipeline");
+    await regenerateTurn({ ...settings, session: read(), messageId: original.id, read, update, onProse: vi.fn(), onFactsError: vi.fn() });
+    const prompt = io.streamNarration.mock.lastCall?.[0].prompt ?? "";
+    expect(prompt).not.toContain("The door creaks open.");
+    // the regenerated turn is branched: the original survives as a navigable variant
+    const regenerated = read().activeMessages.filter((message) => message.role === "gm").at(-1)!;
+    expect(regenerated.prose).toBe("A different telling.");
+    expect(regenerated.variants?.length).toBe(2);
+    expect(regenerated.canonIndex).toBe(1);
+    expect(regenerated.variants?.[0].prose).toBe("The door creaks open.");
   });
 });

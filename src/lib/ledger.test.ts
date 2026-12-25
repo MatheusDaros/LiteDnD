@@ -179,6 +179,21 @@ describe("journal provenance and audience validation", () => {
 
 
 
+  it("preserves a present hearer in both witness and recipient audiences", () => {
+    const result = apply({
+      playerLocationId: "loc_tavern",
+      journal: [{
+        id: "j_retell", kind: "dialogue", text: "Mara tells Rook the watch found the silver dagger.", provenance: "testimony",
+        actorIds: ["mara"], witnessIds: ["pc", "mara"], informedIds: ["pc"], locationId: "loc_tavern", importance: 3,
+      }],
+    });
+    expect(result.rejected).toEqual([]);
+    expect(result.ledger.journal.find(({ id }) => id === "j_retell")).toMatchObject({
+      witnessIds: ["pc", "mara"],
+      informedIds: ["pc"],
+    });
+  });
+
   it("rejects colliding journal ids and ambiguous references instead of retargeting corrections", () => {
     const result = apply({
       journal: [

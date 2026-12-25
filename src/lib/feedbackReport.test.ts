@@ -73,6 +73,14 @@ describe("buildFeedbackReport", () => {
     expect(report).not.toContain("Recent generations");
   });
 
+  it("exports the voiced prose line for player messages, not the raw input", () => {
+    const session = benchmarkSession("small");
+    session.activeMessages = [{ id: "m1", role: "player", turnNumber: 2, rawText: "hit him", prose: "I swing my fist at the guard.", createdAt: new Date().toISOString() }];
+    const report = buildFeedbackReport({ feedback: "x", session, includeTranscript: true, userAgent: "ua" });
+    expect(report).toContain("I swing my fist at the guard.");
+    expect(report).not.toContain("hit him");
+  });
+
   it("trims long transcript text", () => {
     const session = benchmarkSession("small");
     session.activeMessages = [{ id: "m1", role: "gm", turnNumber: 1, rawText: "x".repeat(600), prose: "y".repeat(600), createdAt: new Date().toISOString() }];

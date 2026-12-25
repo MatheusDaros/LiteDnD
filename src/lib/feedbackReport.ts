@@ -62,7 +62,7 @@ export function buildFeedbackReport(options: {
     if (includeTranscript && session.activeMessages.length) {
       lines.push("## Recent transcript excerpt", "");
       for (const message of session.activeMessages.slice(-8)) {
-        const text = message.role === "gm" ? message.prose : message.rawText;
+        const text = message.prose.trim() || message.rawText;
         lines.push(`**${message.role}** (turn ${message.turnNumber}): ${excerpt(text, 300)}`);
         lines.push("");
       }

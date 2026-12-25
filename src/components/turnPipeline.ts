@@ -458,8 +458,12 @@ export function switchTurnVariant({ session, messageId, canonIndex }: {
   // identity survives canon switches exactly as it survives regeneration: a portrait or voice
   // card generated after the turn is stable identity, not a turn outcome — carry it from the
   // current facts or an NPC existing in only one variant would lose their assets
-  const currentIdentity = new Map(session.characterFacts.flatMap(({ id, voiceCard, agenda, referenceImageId }) =>
-    (voiceCard || agenda || referenceImageId) ? [[id, { voiceCard, agenda, referenceImageId }] as const] : []));
+  // portraits and voice cards are generated assets — identity, not turn outcomes. agenda is
+  // NOT carried here: it is narrative state, and each branch's replay already represents its
+  // exact agenda — copying it from the outgoing branch would leak plot progress that never
+  // happened in the selected narration
+  const currentIdentity = new Map(session.characterFacts.flatMap(({ id, voiceCard, referenceImageId }) =>
+    (voiceCard || referenceImageId) ? [[id, { voiceCard, referenceImageId }] as const] : []));
   const finalFacts = (ledgerUpdate?.characterFacts ?? rolledBackFacts).map((character) => {
     const carried = currentIdentity.get(character.id);
     if (!carried) return character;
@@ -467,7 +471,6 @@ export function switchTurnVariant({ session, messageId, canonIndex }: {
       ...character,
       ...(character.referenceImageId || !carried.referenceImageId ? {} : { referenceImageId: carried.referenceImageId }),
       ...(character.voiceCard || !carried.voiceCard ? {} : { voiceCard: carried.voiceCard }),
-      ...(character.agenda || !carried.agenda ? {} : { agenda: carried.agenda }),
     };
   });
   const inventoryDelta = diffInventory(memoryBefore.ledger.inventory, finalLedger.inventory);

@@ -10,7 +10,7 @@ const apiKey = process.env.GEMINI_API_KEY!;
 if (!apiKey) throw new Error("GEMINI_API_KEY required");
 
 const RUNS = 3;
-const label = process.argv.find((arg, index) => index > 1 && process.argv[index - 1] === "--label") ?? "bake-probe-v1";
+const label = process.argv.find((arg, index) => index > 1 && process.argv[index - 1] === "--label") ?? `bake-probe-${Date.now()}`;
 const outDir = join("scripts/bake-probe/results", label);
 
 type Case = {

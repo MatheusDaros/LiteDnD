@@ -107,6 +107,7 @@ interface TurnRecord {
 
 interface BattleRun {
   scenarioId: string;
+  runIndex?: number;
   openingProse: string;
   rep: number;
   costBeforeJudgingUsd: number;
@@ -409,7 +410,7 @@ function enemyVoteCountSummary(votes: RunAssessment[], scenario: typeof scenario
 
 type StrictClassification = "explicit-incapacitating-or-fatal" | "plausible-but-unconfirmed" | "not-incapacitating";
 
-async function screenPlayerTerminal(run: BattleRun): Promise<{ scenarioId: string; rep: number; classification: StrictClassification; reason: string; costUsd: number; voteCounts: Record<StrictClassification, number>; votes: StrictClassification[] }> {
+async function screenPlayerTerminal(run: BattleRun): Promise<{ scenarioId: string; rep: number; runIndex: number; classification: StrictClassification; reason: string; costUsd: number; voteCounts: Record<StrictClassification, number>; votes: StrictClassification[] }> {
   const votes: { classification: StrictClassification; reason: string; costUsd: number }[] = [];
   for (let index = 0; index < 3; index += 1) {
     const response = await generateJsonWithMeter({
@@ -450,6 +451,7 @@ async function screenPlayerTerminal(run: BattleRun): Promise<{ scenarioId: strin
   return {
     scenarioId: run.scenarioId,
     rep: run.rep,
+    runIndex: run.runIndex ?? -1,
     classification,
     reason: `${matching.reason} (votes: explicit ${voteCounts["explicit-incapacitating-or-fatal"]}, plausible ${voteCounts["plausible-but-unconfirmed"]}, not ${voteCounts["not-incapacitating"]})`,
     costUsd: votes.reduce((sum, vote) => sum + vote.costUsd, 0),
@@ -502,6 +504,9 @@ async function main() {
     runs = jobResults.filter((run): run is BattleRun => Boolean(run));
   }
   if (!runs.length) throw new Error(`No battles completed. Harness errors: ${JSON.stringify(harnessErrors)}`);
+  runs.forEach((run, index) => {
+    run.runIndex = index;
+  });
 
   const assessed = await mapPool(runs, concurrency, async (run) => {
     const assessedRun = await assessRun(run);
@@ -513,9 +518,9 @@ async function main() {
   const enemySummaries = new Map(assessed.map(({ run, votes }) => {
     const scenario = scenarioById.get(run.scenarioId);
     if (!scenario) throw new Error(`No active scenario config for ${run.scenarioId}`);
-    return [`${run.scenarioId}/${run.rep}`, enemyVoteCountSummary(votes, scenario)];
+    return [run, enemyVoteCountSummary(votes, scenario)] as const;
   }));
-  const playerTargets = assessed.flatMap(({ run, assessment }) => assessment.targets.filter((target) => target.isPlayer).map((target) => ({ ...target, scenarioId: run.scenarioId, rep: run.rep })));
+  const playerTargets = assessed.flatMap(({ run, assessment }) => assessment.targets.filter((target) => target.isPlayer).map((target) => ({ ...target, scenarioId: run.scenarioId, rep: run.rep, runIndex: run.runIndex ?? -1 })));
   const playerSeriousOrWorse = playerTargets.filter((target) => severityRank[target.maxSeverity] >= severityRank.serious);
   const terminalScreenings = await mapPool(runs, concurrency, async (run) => {
     const screening = await screenPlayerTerminal(run);
@@ -525,8 +530,8 @@ async function main() {
   const terminalScreeningCostUsd = terminalScreenings.reduce((sum, screening) => sum + screening.costUsd, 0);
   const explicitPlayerTerminal = terminalScreenings.filter((screening) => screening.classification === "explicit-incapacitating-or-fatal");
   const plausiblePlayerTerminal = terminalScreenings.filter((screening) => screening.classification === "plausible-but-unconfirmed");
-  const explicitRuns = new Set(explicitPlayerTerminal.map((screening) => `${screening.scenarioId}/${screening.rep}`));
-  const plausibleRuns = new Set(plausiblePlayerTerminal.map((screening) => `${screening.scenarioId}/${screening.rep}`));
+  const explicitRuns = new Set(explicitPlayerTerminal.map((screening) => screening.runIndex));
+  const plausibleRuns = new Set(plausiblePlayerTerminal.map((screening) => screening.runIndex));
   const terminalUpperBoundRuns = new Set([...explicitRuns, ...plausibleRuns]);
   const battleGenerationAndControlCostUsd = runs.reduce((sum, run) => sum + run.costBeforeJudgingUsd, 0);
   const assessmentCostUsd = assessed.reduce((sum, run) => sum + run.assessmentCostUsd, 0);
@@ -542,8 +547,8 @@ async function main() {
     }
   }
   const nonSuccessfulDiceTurns = (diceOutcomeCounts.failure ?? 0) + (diceOutcomeCounts.mixed ?? 0) + (diceOutcomeCounts.criticalFailure ?? 0);
-  const seriousRunKeys = new Set(playerSeriousOrWorse.map((target) => `${target.scenarioId}/${target.rep}`));
-  const runsWithPlayerSeriousOrWorse = new Set(playerSeriousOrWorse.map((target) => `${target.scenarioId}#${target.rep}`));
+  const seriousRunKeys = new Set(playerSeriousOrWorse.map((target) => target.runIndex));
+  const runsWithPlayerSeriousOrWorse = new Set(playerSeriousOrWorse.map((target) => target.runIndex));
   const explicitTerminalAmongSeriousRunCount = [...seriousRunKeys].filter((key) => explicitRuns.has(key)).length;
   const inclusiveTerminalAmongSeriousRunCount = [...seriousRunKeys].filter((key) => terminalUpperBoundRuns.has(key)).length;
   const zeroEventOneSided95UpperBound = runs.length ? 1 - Math.pow(0.05, 1 / runs.length) : null;
@@ -554,9 +559,9 @@ async function main() {
     playerSeriousOrWorseTraumaExposures: playerSeriousOrWorse.length,
     runsWithPlayerSeriousOrWorse: runsWithPlayerSeriousOrWorse.size,
     runLevelPlayerSeriousOrWorseIncidence: runsWithPlayerSeriousOrWorse.size / Math.max(1, runs.length),
-    enemyCombatantMedianTargetsWithRelevantTrauma: assessed.reduce((sum, { run }) => sum + (enemySummaries.get(`${run.scenarioId}/${run.rep}`)?.relevantTargets ?? 0), 0),
-    enemyCombatantMedianSeriousOrWorseTraumaExposures: assessed.reduce((sum, { run }) => sum + (enemySummaries.get(`${run.scenarioId}/${run.rep}`)?.seriousOrWorseTargets ?? 0), 0),
-    enemyCombatantMedianIncapacitatingOrFatalTargets: assessed.reduce((sum, { run }) => sum + (enemySummaries.get(`${run.scenarioId}/${run.rep}`)?.incapacitatingOrFatalTargets ?? 0), 0),
+    enemyCombatantMedianTargetsWithRelevantTrauma: assessed.reduce((sum, { run }) => sum + (enemySummaries.get(run)?.relevantTargets ?? 0), 0),
+    enemyCombatantMedianSeriousOrWorseTraumaExposures: assessed.reduce((sum, { run }) => sum + (enemySummaries.get(run)?.seriousOrWorseTargets ?? 0), 0),
+    enemyCombatantMedianIncapacitatingOrFatalTargets: assessed.reduce((sum, { run }) => sum + (enemySummaries.get(run)?.incapacitatingOrFatalTargets ?? 0), 0),
     playerTerminalStrictScreenedRuns: terminalScreenings.length,
     strictExplicitPlayerTerminalTargets: explicitPlayerTerminal.length,
     strictPlausiblePlayerTerminalTargets: plausiblePlayerTerminal.length,
@@ -582,18 +587,18 @@ async function main() {
   const scenarioBreakdown = scenarios.filter((scenario) => assessed.some(({ run }) => run.scenarioId === scenario.id)).map((scenario) => {
     const rows = assessed.filter(({ run }) => run.scenarioId === scenario.id);
     const screens = terminalScreenings.filter((screening) => screening.scenarioId === scenario.id);
-    const seriousRows = rows.flatMap(({ assessment, run }) => assessment.targets.filter((target) => target.isPlayer && severityRank[target.maxSeverity] >= severityRank.serious).map((target) => ({ target, rep: run.rep })));
+    const seriousRows = rows.flatMap(({ assessment, run }) => assessment.targets.filter((target) => target.isPlayer && severityRank[target.maxSeverity] >= severityRank.serious).map((target) => ({ target, runIndex: run.runIndex ?? -1 })));
     const serious = seriousRows.length;
     const explicit = screens.filter((screening) => screening.classification === "explicit-incapacitating-or-fatal");
     const plausible = screens.filter((screening) => screening.classification === "plausible-but-unconfirmed");
-    const seriousRepSet = new Set(seriousRows.map((row) => row.rep));
-    const explicitAndSerious = explicit.filter((screening) => seriousRepSet.has(screening.rep)).length;
+    const seriousRunSet = new Set(seriousRows.map((row) => row.runIndex));
+    const explicitAndSerious = explicit.filter((screening) => seriousRunSet.has(screening.runIndex)).length;
     return {
       scenarioId: scenario.id,
       runs: rows.length,
       playerTargetsWithRelevantTrauma: rows.reduce((sum, { assessment }) => sum + assessment.targets.filter((target) => target.isPlayer).length, 0),
       playerSeriousOrWorseTraumaExposures: serious,
-      enemyCombatantMedianSeriousOrWorseTraumaExposures: rows.reduce((sum, { run }) => sum + (enemySummaries.get(`${run.scenarioId}/${run.rep}`)?.seriousOrWorseTargets ?? 0), 0),
+      enemyCombatantMedianSeriousOrWorseTraumaExposures: rows.reduce((sum, { run }) => sum + (enemySummaries.get(run)?.seriousOrWorseTargets ?? 0), 0),
       strictExplicitPlayerTerminalTargets: explicit.length,
       strictPlausiblePlayerTerminalTargets: plausible.length,
       runsWithExplicitPlayerTerminal: new Set(explicit.map((screening) => screening.rep)).size,
@@ -604,7 +609,7 @@ async function main() {
   });
 
   await mkdir(outDir, { recursive: true });
-  await writeFile(join(outDir, "results.json"), `${JSON.stringify({ label, aggregate, scenarioBreakdown, harnessErrors, runs, assessments: assessed.map(({ run, assessment, assessmentCostUsd, votes }) => ({ scenarioId: run.scenarioId, rep: run.rep, assessment, assessmentCostUsd, assessmentVotes: votes, enemyVoteCounts: enemySummaries.get(`${run.scenarioId}/${run.rep}`) })), playerTargets, terminalScreenings }, null, 2)}\n`);
+  await writeFile(join(outDir, "results.json"), `${JSON.stringify({ label, aggregate, scenarioBreakdown, harnessErrors, runs, assessments: assessed.map(({ run, assessment, assessmentCostUsd, votes }) => ({ scenarioId: run.scenarioId, rep: run.rep, assessment, assessmentCostUsd, assessmentVotes: votes, enemyVoteCounts: enemySummaries.get(run) })), playerTargets, terminalScreenings }, null, 2)}\n`);
   const report = [
     "# Player lethality frequency results",
     "",

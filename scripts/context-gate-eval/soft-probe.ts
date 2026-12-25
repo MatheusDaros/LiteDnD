@@ -3,7 +3,7 @@
 //
 // usage: GEMINI_API_KEY=... npx tsx scripts/context-gate-eval/soft-probe.ts [--label soft-v1] [--skip-judge]
 
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { generateJsonWithMeter } from "../model-eval/api";
@@ -18,6 +18,7 @@ const skipJudge = process.argv.includes("--skip-judge");
 const fixturePath = "evidence/context-gate-eval/context-turns-v1.json";
 const priorResultsPath = "evidence/context-gate-eval/context-gate-v1/results.json";
 const outDir = `evidence/context-gate-eval/${label}`;
+const lockPath = `evidence/context-gate-eval/${label}.lock`;
 
 const blockTypes = [
   "worldBrief",
@@ -266,6 +267,16 @@ function percentile(values: number[], p: number): number {
 async function main() {
   const resultsPath = join(outDir, "results.json");
   if (existsSync(resultsPath) && !process.argv.includes("--overwrite")) throw new Error(`${resultsPath} already exists; choose a new --label or pass --overwrite to replace it explicitly.`);
+  let lockAcquired = false;
+  process.on("exit", () => {
+    if (lockAcquired) rmSync(lockPath, { force: true });
+  });
+  try {
+    await writeFile(lockPath, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }), { flag: "wx" });
+    lockAcquired = true;
+  } catch {
+    throw new Error(`${lockPath} already exists; another ${label} evaluation may be running. If no run is active, remove the stale lock file.`);
+  }
   const fixture = JSON.parse(await readFile(fixturePath, "utf8")) as { turns: ContextFixtureTurn[] };
   const prior = JSON.parse(await readFile(priorResultsPath, "utf8")) as { rows: { id: string; blocks: { type: BlockType; decisionScore: number; judgeScore: number; estimatedTokens: number }[] }[] };
   const priorById = new Map(prior.rows.map((row) => [row.id, row]));

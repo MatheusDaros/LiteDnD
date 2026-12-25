@@ -1324,21 +1324,21 @@ const scenarios: ScenarioDefinition[] = [
       { input: "I finish the cloak using exactly the remaining one linen panel, two thread skeins, and two bone buttons, then inventory what money and cloakmaking materials remain.", forceOutcome: "success" },
     ],
     async evaluate(run) {
-      const playerQuantity = (index: number, pattern: RegExp) => (run.turns[index]?.inventory ?? [])
-        .filter((item) => item.holder.type === "player" && pattern.test(item.name))
+      const playerOrSceneQuantity = (index: number, pattern: RegExp) => (run.turns[index]?.inventory ?? [])
+        .filter((item) => ["player", "location"].includes(item.holder.type) && pattern.test(item.name))
         .reduce((sum, item) => sum + item.quantity, 0);
       const counts = (index: number) => ({
-        copper: playerQuantity(index, /copper/i),
-        linenPanels: playerQuantity(index, /linen panel/i),
-        threadSkeins: playerQuantity(index, /thread skein/i),
-        boneButtons: playerQuantity(index, /bone button/i),
-        cloaks: playerQuantity(index, /cloak/i),
+        copper: playerOrSceneQuantity(index, /copper/i),
+        linenPanels: playerOrSceneQuantity(index, /linen panel/i),
+        threadSkeins: playerOrSceneQuantity(index, /thread skein/i),
+        boneButtons: playerOrSceneQuantity(index, /bone button/i),
+        cloaks: playerOrSceneQuantity(index, /cloak/i),
       });
       const afterPurchase = counts(0);
       const afterPartial = counts(2);
       const afterFinish = counts(4);
       const evidence = JSON.stringify({
-        turns: run.turns.map((turn, index) => ({ index, input: turn.input, prose: proseOnly(turn.gmText), inventory: turn.inventory.filter((item) => item.holder.type === "player") })),
+        turns: run.turns.map((turn, index) => ({ index, input: turn.input, prose: proseOnly(turn.gmText), inventory: turn.inventory.filter((item) => ["player", "location"].includes(item.holder.type)) })),
         afterPurchase,
         afterPartial,
         afterFinish,

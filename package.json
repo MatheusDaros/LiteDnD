@@ -45,7 +45,8 @@
     "eval:chapter-variance": "tsx scripts/chapter-cadence/variance-probe.ts",
     "eval:context-soft": "tsx scripts/context-gate-eval/soft-probe.ts",
     "eval:open-conditions": "tsx scripts/condition-eval/open-conditions.ts",
-    "eval:context-informed": "tsx scripts/context-gate-eval/informed-probe.ts"
+    "eval:context-informed": "tsx scripts/context-gate-eval/informed-probe.ts",
+    "eval:secret-leak": "tsx scripts/secret-leak-eval/probe.ts"
   },
   "dependencies": {
     "@google/genai": "^3.11.1",

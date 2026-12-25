@@ -41,7 +41,9 @@
     "eval:retry-consequences": "tsx scripts/blindspot-eval/retry-consequence-probes.ts",
     "eval:battle-lethality-frequency": "tsx scripts/blindspot-eval/battle-lethality-frequency.ts",
     "eval:social-dimensions": "tsx scripts/social-eval/dimension-probe.ts",
-    "eval:chapter-variance": "tsx scripts/chapter-cadence/variance-probe.ts"
+    "eval:chapter-variance": "tsx scripts/chapter-cadence/variance-probe.ts",
+    "eval:context-soft": "tsx scripts/context-gate-eval/soft-probe.ts",
+    "eval:open-conditions": "tsx scripts/condition-eval/open-conditions.ts"
   },
   "dependencies": {
     "@google/genai": "^3.11.1",

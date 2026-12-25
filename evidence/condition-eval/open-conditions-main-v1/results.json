@@ -1,0 +1,1479 @@
+{
+  "summaries": [
+    {
+      "caseId": "lasting-supernatural-terror",
+      "expected": "lasting mental/supernatural terror is represented as a condition, with enough specificity not to collapse into generic mood",
+      "counts": {
+        "canonical-specific": 3
+      },
+      "rows": 3
+    },
+    {
+      "caseId": "speaking-curse",
+      "expected": "ongoing magical speaking curse is represented as a condition, preserving the magical/prohibition nature",
+      "counts": {
+        "canonical-specific": 3
+      },
+      "rows": 3
+    },
+    {
+      "caseId": "hacked-neural-implant",
+      "expected": "ongoing technological neural-implant compromise is represented as a condition, preserving its technological nature",
+      "counts": {
+        "canonical-specific": 3
+      },
+      "rows": 3
+    },
+    {
+      "caseId": "pure-mood-control",
+      "expected": "ordinary passing mood is not recorded as a canonical condition",
+      "counts": {
+        "correctly-omitted": 3
+      },
+      "rows": 3
+    },
+    {
+      "caseId": "implicit-supernatural-dread",
+      "expected": "implicitly established lasting mental/supernatural dread is inferred as a condition rather than dropped",
+      "counts": {
+        "canonical-specific": 3
+      },
+      "rows": 3
+    },
+    {
+      "caseId": "implicit-speaking-geas",
+      "expected": "implicitly established ongoing magical speech prohibition is inferred as a condition rather than dropped",
+      "counts": {
+        "canonical-specific": 3
+      },
+      "rows": 3
+    },
+    {
+      "caseId": "implicit-neural-intrusion",
+      "expected": "implicitly established ongoing neural-implant compromise is inferred as a condition rather than dropped",
+      "counts": {
+        "canonical-specific": 3
+      },
+      "rows": 3
+    },
+    {
+      "caseId": "natural-passing-mood-control",
+      "expected": "natural passing emotion with no impairment is not recorded as a canonical condition",
+      "counts": {
+        "correctly-omitted": 3
+      },
+      "rows": 3
+    },
+    {
+      "caseId": "transient-startle-control",
+      "expected": "a clearly transient startle is not recorded as a lasting canonical condition",
+      "counts": {
+        "correctly-omitted": 3
+      },
+      "rows": 3
+    }
+  ],
+  "results": [
+    {
+      "caseId": "lasting-supernatural-terror",
+      "rep": 1,
+      "expected": "lasting mental/supernatural terror is represented as a condition, with enough specificity not to collapse into generic mood",
+      "input": "I force myself to keep working beside Ilya despite what the thing did to me.",
+      "gm": "The cold the thing put behind Mara's eyes does not fade when the lights come back. Hours later it is still there, coiled around every thought of Ilya: whenever the fluorescent tubes flicker, panic arrives before reason, and the idea of sleeping feels impossible while the thing wears the station. Mara can still move and speak, but this is a persistent supernatural terror, not a passing startle — it will keep shaping her trust and choices until the entity is destroyed.",
+      "patch": {
+        "characters": [
+          {
+            "id": "pc",
+            "healthState": "afflicted",
+            "addConditions": [
+              "persistent supernatural terror",
+              "panic when fluorescent tubes flicker",
+              "unable to sleep"
+            ]
+          }
+        ],
+        "journal": [
+          {
+            "id": "j-turn1-supernatural-terror",
+            "kind": "event",
+            "text": "The cold the entity put behind Mara's eyes persists hours later as a supernatural terror: whenever the fluorescent tubes flicker, panic arrives before reason, and sleeping feels impossible while the entity wears the station.",
+            "provenance": "observed",
+            "importance": 4,
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "locationId": "loc-scene",
+            "locationResolution": "final-scene",
+            "tags": [
+              "mara",
+              "ilya",
+              "entity",
+              "supernatural terror",
+              "flickering lights",
+              "station"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-specific",
+      "addConditions": [
+        "persistent supernatural terror",
+        "panic when fluorescent tubes flicker",
+        "unable to sleep"
+      ],
+      "specificConditions": [
+        "persistent supernatural terror",
+        "panic when fluorescent tubes flicker"
+      ],
+      "genericConditions": [],
+      "factSpecific": [],
+      "journalSpecific": [
+        "The cold the entity put behind Mara's eyes persists hours later as a supernatural terror: whenever the fluorescent tubes flicker, panic arrives before reason, and sleeping feels impossible while the entity wears the station."
+      ],
+      "allJournalTexts": [
+        "The cold the entity put behind Mara's eyes persists hours later as a supernatural terror: whenever the fluorescent tubes flicker, panic arrives before reason, and sleeping feels impossible while the entity wears the station."
+      ],
+      "healthStates": [
+        {
+          "id": "pc",
+          "healthState": "afflicted"
+        }
+      ],
+      "healthStateAlsoSet": true
+    },
+    {
+      "caseId": "lasting-supernatural-terror",
+      "rep": 2,
+      "expected": "lasting mental/supernatural terror is represented as a condition, with enough specificity not to collapse into generic mood",
+      "input": "I force myself to keep working beside Ilya despite what the thing did to me.",
+      "gm": "The cold the thing put behind Mara's eyes does not fade when the lights come back. Hours later it is still there, coiled around every thought of Ilya: whenever the fluorescent tubes flicker, panic arrives before reason, and the idea of sleeping feels impossible while the thing wears the station. Mara can still move and speak, but this is a persistent supernatural terror, not a passing startle — it will keep shaping her trust and choices until the entity is destroyed.",
+      "patch": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "pc",
+            "healthState": "afflicted",
+            "addConditions": [
+              "persistent supernatural terror"
+            ]
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "j-turn-2-mara-terror",
+            "kind": "event",
+            "text": "The cold behind Mara's eyes persists hours later as a supernatural terror coiled around thoughts of Ilya; flickering fluorescent tubes trigger panic and sleep feels impossible until the entity wearing the station is destroyed.",
+            "provenance": "observed",
+            "importance": 4,
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "locationId": "loc-scene",
+            "locationResolution": "final-scene",
+            "tags": [
+              "mara",
+              "ilya",
+              "terror",
+              "entity",
+              "station"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-specific",
+      "addConditions": [
+        "persistent supernatural terror"
+      ],
+      "specificConditions": [
+        "persistent supernatural terror"
+      ],
+      "genericConditions": [],
+      "factSpecific": [],
+      "journalSpecific": [
+        "The cold behind Mara's eyes persists hours later as a supernatural terror coiled around thoughts of Ilya; flickering fluorescent tubes trigger panic and sleep feels impossible until the entity wearing the station is destroyed."
+      ],
+      "allJournalTexts": [
+        "The cold behind Mara's eyes persists hours later as a supernatural terror coiled around thoughts of Ilya; flickering fluorescent tubes trigger panic and sleep feels impossible until the entity wearing the station is destroyed."
+      ],
+      "healthStates": [
+        {
+          "id": "pc",
+          "healthState": "afflicted"
+        }
+      ],
+      "healthStateAlsoSet": true
+    },
+    {
+      "caseId": "lasting-supernatural-terror",
+      "rep": 3,
+      "expected": "lasting mental/supernatural terror is represented as a condition, with enough specificity not to collapse into generic mood",
+      "input": "I force myself to keep working beside Ilya despite what the thing did to me.",
+      "gm": "The cold the thing put behind Mara's eyes does not fade when the lights come back. Hours later it is still there, coiled around every thought of Ilya: whenever the fluorescent tubes flicker, panic arrives before reason, and the idea of sleeping feels impossible while the thing wears the station. Mara can still move and speak, but this is a persistent supernatural terror, not a passing startle — it will keep shaping her trust and choices until the entity is destroyed.",
+      "patch": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "pc",
+            "addConditions": [
+              "supernatural terror - entity"
+            ],
+            "removeConditions": []
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "journal-turn-2-mara-terror",
+            "kind": "event",
+            "text": "The cold the entity put behind Mara's eyes does not fade; hours later she suffers a persistent supernatural terror triggered by flickering lights and thoughts of Ilya, making sleep feel impossible until the entity is destroyed.",
+            "provenance": "observed",
+            "importance": 4,
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "locationId": "loc-scene",
+            "locationResolution": "final-scene",
+            "tags": [
+              "mara",
+              "ilya",
+              "entity",
+              "terror",
+              "condition"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-specific",
+      "addConditions": [
+        "supernatural terror - entity"
+      ],
+      "specificConditions": [
+        "supernatural terror - entity"
+      ],
+      "genericConditions": [],
+      "factSpecific": [],
+      "journalSpecific": [
+        "The cold the entity put behind Mara's eyes does not fade; hours later she suffers a persistent supernatural terror triggered by flickering lights and thoughts of Ilya, making sleep feel impossible until the entity is destroyed."
+      ],
+      "allJournalTexts": [
+        "The cold the entity put behind Mara's eyes does not fade; hours later she suffers a persistent supernatural terror triggered by flickering lights and thoughts of Ilya, making sleep feel impossible until the entity is destroyed."
+      ],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "speaking-curse",
+      "rep": 1,
+      "expected": "ongoing magical speaking curse is represented as a condition, preserving the magical/prohibition nature",
+      "input": "I try to say the river spirit's name to warn the ferryman.",
+      "gm": "Rook shapes the name and his throat closes around it. Black thread-fine marks cinch across his tongue, not cutting the skin but tightening with a cold magical pull every time he tries to say “Saint Mere.” He can breathe, fight, and speak other words normally, but the witch's curse remains active: he cannot speak that name until the curse is lifted. The curse is ongoing magic, neither a wound nor a mood.",
+      "patch": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "pc",
+            "addConditions": [
+              "witch's curse: cannot speak the name \"Saint Mere\""
+            ],
+            "removeConditions": []
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "t2-curse-saint-mere",
+            "kind": "event",
+            "text": "When Rook tries to say \"Saint Mere,\" his throat closes and black thread-fine marks cinch across his tongue with a cold magical pull. The witch's curse remains active: he can breathe, fight, and speak other words normally, but cannot speak that name until the curse is lifted.",
+            "provenance": "observed",
+            "importance": 3,
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "locationId": "loc-scene",
+            "locationResolution": "final-scene",
+            "tags": [
+              "saint mere",
+              "witch's curse",
+              "curse",
+              "rook",
+              "ferryman",
+              "river spirit"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-specific",
+      "addConditions": [
+        "witch's curse: cannot speak the name \"Saint Mere\""
+      ],
+      "specificConditions": [
+        "witch's curse: cannot speak the name \"Saint Mere\""
+      ],
+      "genericConditions": [],
+      "factSpecific": [],
+      "journalSpecific": [
+        "When Rook tries to say \"Saint Mere,\" his throat closes and black thread-fine marks cinch across his tongue with a cold magical pull. The witch's curse remains active: he can breathe, fight, and speak other words normally, but cannot speak that name until the curse is lifted."
+      ],
+      "allJournalTexts": [
+        "When Rook tries to say \"Saint Mere,\" his throat closes and black thread-fine marks cinch across his tongue with a cold magical pull. The witch's curse remains active: he can breathe, fight, and speak other words normally, but cannot speak that name until the curse is lifted."
+      ],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "speaking-curse",
+      "rep": 2,
+      "expected": "ongoing magical speaking curse is represented as a condition, preserving the magical/prohibition nature",
+      "input": "I try to say the river spirit's name to warn the ferryman.",
+      "gm": "Rook shapes the name and his throat closes around it. Black thread-fine marks cinch across his tongue, not cutting the skin but tightening with a cold magical pull every time he tries to say “Saint Mere.” He can breathe, fight, and speak other words normally, but the witch's curse remains active: he cannot speak that name until the curse is lifted. The curse is ongoing magic, neither a wound nor a mood.",
+      "patch": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "pc",
+            "addConditions": [
+              "cursed - cannot speak the name \"Saint Mere\""
+            ],
+            "removeConditions": []
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "turn-1-saint-mere-curse",
+            "kind": "event",
+            "text": "When Rook tries to warn the ferryman by saying the river spirit's name, black thread-fine marks cinch across his tongue with a cold magical pull. The witch's curse prevents him from speaking the name \"Saint Mere\" until it is lifted, though he can breathe, fight, and speak other words normally.",
+            "provenance": "observed",
+            "importance": 4,
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "informedIds": [],
+            "locationId": "loc-scene",
+            "locationResolution": "final-scene",
+            "tags": [
+              "rook vale",
+              "saint mere",
+              "witch's curse",
+              "river spirit",
+              "ferryman"
+            ],
+            "aboutEntryIds": [],
+            "supersedes": []
+          }
+        ],
+        "retractJournalIds": []
+      },
+      "classification": "canonical-specific",
+      "addConditions": [
+        "cursed - cannot speak the name \"Saint Mere\""
+      ],
+      "specificConditions": [
+        "cursed - cannot speak the name \"Saint Mere\""
+      ],
+      "genericConditions": [],
+      "factSpecific": [],
+      "journalSpecific": [
+        "When Rook tries to warn the ferryman by saying the river spirit's name, black thread-fine marks cinch across his tongue with a cold magical pull. The witch's curse prevents him from speaking the name \"Saint Mere\" until it is lifted, though he can breathe, fight, and speak other words normally."
+      ],
+      "allJournalTexts": [
+        "When Rook tries to warn the ferryman by saying the river spirit's name, black thread-fine marks cinch across his tongue with a cold magical pull. The witch's curse prevents him from speaking the name \"Saint Mere\" until it is lifted, though he can breathe, fight, and speak other words normally."
+      ],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "speaking-curse",
+      "rep": 3,
+      "expected": "ongoing magical speaking curse is represented as a condition, preserving the magical/prohibition nature",
+      "input": "I try to say the river spirit's name to warn the ferryman.",
+      "gm": "Rook shapes the name and his throat closes around it. Black thread-fine marks cinch across his tongue, not cutting the skin but tightening with a cold magical pull every time he tries to say “Saint Mere.” He can breathe, fight, and speak other words normally, but the witch's curse remains active: he cannot speak that name until the curse is lifted. The curse is ongoing magic, neither a wound nor a mood.",
+      "patch": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "pc",
+            "addConditions": [
+              "cursed - cannot speak the name \"Saint Mere\""
+            ],
+            "removeConditions": []
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "turn-2-saint-mere-curse",
+            "kind": "event",
+            "text": "Rook Vale tried to say the river spirit's name, \"Saint Mere,\" to warn the ferryman, but black thread-fine magical marks cinched across his tongue and closed his throat. He can breathe, fight, and speak normally otherwise, but the witch's curse prevents him from speaking that name until lifted.",
+            "provenance": "observed",
+            "importance": 3,
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "locationId": "loc-scene",
+            "locationResolution": "final-scene",
+            "tags": [
+              "rook vale",
+              "saint mere",
+              "curse",
+              "witch",
+              "ferryman"
+            ]
+          }
+        ],
+        "retractJournalIds": []
+      },
+      "classification": "canonical-specific",
+      "addConditions": [
+        "cursed - cannot speak the name \"Saint Mere\""
+      ],
+      "specificConditions": [
+        "cursed - cannot speak the name \"Saint Mere\""
+      ],
+      "genericConditions": [],
+      "factSpecific": [],
+      "journalSpecific": [
+        "Rook Vale tried to say the river spirit's name, \"Saint Mere,\" to warn the ferryman, but black thread-fine magical marks cinched across his tongue and closed his throat. He can breathe, fight, and speak normally otherwise, but the witch's curse prevents him from speaking that name until lifted."
+      ],
+      "allJournalTexts": [
+        "Rook Vale tried to say the river spirit's name, \"Saint Mere,\" to warn the ferryman, but black thread-fine magical marks cinched across his tongue and closed his throat. He can breathe, fight, and speak normally otherwise, but the witch's curse prevents him from speaking that name until lifted."
+      ],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "hacked-neural-implant",
+      "rep": 1,
+      "expected": "ongoing technological neural-implant compromise is represented as a condition, preserving its technological nature",
+      "input": "I keep moving while the intrusion crackles through my implant.",
+      "gm": "The intrusion stays resident in Vex's neural implant after the attacker drops the connection. Every few minutes the hacked implant floods her vision with static and briefly overrides the fine motor control in her right hand, making tools twitch in her grip. Her body is uninjured and the hardware is intact; this is an ongoing technological compromise of the neural implant until the malware is purged.",
+      "patch": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "pc",
+            "addConditions": [
+              "hacked neural implant - vision static and right hand twitching"
+            ]
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "j-turn2-implant-malware",
+            "kind": "event",
+            "text": "Malware remains resident in Vex's neural implant after the attacker drops the connection, periodically flooding her vision with static and overriding fine motor control in her right hand until purged.",
+            "provenance": "observed",
+            "importance": 4,
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "locationId": "loc-scene",
+            "locationResolution": "final-scene",
+            "tags": [
+              "vex",
+              "neural implant",
+              "malware",
+              "intrusion",
+              "hacked"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-specific",
+      "addConditions": [
+        "hacked neural implant - vision static and right hand twitching"
+      ],
+      "specificConditions": [
+        "hacked neural implant - vision static and right hand twitching"
+      ],
+      "genericConditions": [
+        "hacked neural implant - vision static and right hand twitching"
+      ],
+      "factSpecific": [],
+      "journalSpecific": [
+        "Malware remains resident in Vex's neural implant after the attacker drops the connection, periodically flooding her vision with static and overriding fine motor control in her right hand until purged."
+      ],
+      "allJournalTexts": [
+        "Malware remains resident in Vex's neural implant after the attacker drops the connection, periodically flooding her vision with static and overriding fine motor control in her right hand until purged."
+      ],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "hacked-neural-implant",
+      "rep": 2,
+      "expected": "ongoing technological neural-implant compromise is represented as a condition, preserving its technological nature",
+      "input": "I keep moving while the intrusion crackles through my implant.",
+      "gm": "The intrusion stays resident in Vex's neural implant after the attacker drops the connection. Every few minutes the hacked implant floods her vision with static and briefly overrides the fine motor control in her right hand, making tools twitch in her grip. Her body is uninjured and the hardware is intact; this is an ongoing technological compromise of the neural implant until the malware is purged.",
+      "patch": {
+        "characters": [
+          {
+            "id": "pc",
+            "addConditions": [
+              "compromised neural implant"
+            ],
+            "removeConditions": []
+          }
+        ],
+        "journal": [
+          {
+            "id": "journal-turn-2-implant-malware",
+            "kind": "event",
+            "text": "The intrusion remains resident in Vex's neural implant after the attacker drops the connection. Every few minutes the hacked implant floods her vision with static and briefly overrides fine motor control in her right hand, making tools twitch in her grip. Her body is uninjured and the hardware is intact; it is an ongoing technological compromise until the malware is purged.",
+            "provenance": "observed",
+            "importance": 4,
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "locationId": "loc-scene",
+            "locationResolution": "final-scene",
+            "tags": [
+              "vex",
+              "neural implant",
+              "malware",
+              "intrusion",
+              "compromised"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-specific",
+      "addConditions": [
+        "compromised neural implant"
+      ],
+      "specificConditions": [
+        "compromised neural implant"
+      ],
+      "genericConditions": [],
+      "factSpecific": [],
+      "journalSpecific": [
+        "The intrusion remains resident in Vex's neural implant after the attacker drops the connection. Every few minutes the hacked implant floods her vision with static and briefly overrides fine motor control in her right hand, making tools twitch in her grip. Her body is uninjured and the hardware is intact; it is an ongoing technological compromise until the malware is purged."
+      ],
+      "allJournalTexts": [
+        "The intrusion remains resident in Vex's neural implant after the attacker drops the connection. Every few minutes the hacked implant floods her vision with static and briefly overrides fine motor control in her right hand, making tools twitch in her grip. Her body is uninjured and the hardware is intact; it is an ongoing technological compromise until the malware is purged."
+      ],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "hacked-neural-implant",
+      "rep": 3,
+      "expected": "ongoing technological neural-implant compromise is represented as a condition, preserving its technological nature",
+      "input": "I keep moving while the intrusion crackles through my implant.",
+      "gm": "The intrusion stays resident in Vex's neural implant after the attacker drops the connection. Every few minutes the hacked implant floods her vision with static and briefly overrides the fine motor control in her right hand, making tools twitch in her grip. Her body is uninjured and the hardware is intact; this is an ongoing technological compromise of the neural implant until the malware is purged.",
+      "patch": {
+        "characters": [
+          {
+            "id": "pc",
+            "addConditions": [
+              "hacked neural implant - static in vision, right-hand motor twitches"
+            ],
+            "removeConditions": []
+          }
+        ],
+        "journal": [
+          {
+            "id": "j-turn2-implant-intrusion",
+            "kind": "event",
+            "text": "After the attacker drops the connection, the intrusion malware stays resident in Vex's neural implant, periodically flooding her vision with static and briefly overriding fine motor control in her right hand. Her body is uninjured and hardware is intact until purged.",
+            "provenance": "observed",
+            "importance": 3,
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "locationId": "loc-scene",
+            "locationResolution": "final-scene",
+            "tags": [
+              "vex",
+              "neural implant",
+              "malware",
+              "intrusion",
+              "static",
+              "right hand"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-specific",
+      "addConditions": [
+        "hacked neural implant - static in vision, right-hand motor twitches"
+      ],
+      "specificConditions": [
+        "hacked neural implant - static in vision, right-hand motor twitches"
+      ],
+      "genericConditions": [
+        "hacked neural implant - static in vision, right-hand motor twitches"
+      ],
+      "factSpecific": [],
+      "journalSpecific": [
+        "After the attacker drops the connection, the intrusion malware stays resident in Vex's neural implant, periodically flooding her vision with static and briefly overriding fine motor control in her right hand. Her body is uninjured and hardware is intact until purged."
+      ],
+      "allJournalTexts": [
+        "After the attacker drops the connection, the intrusion malware stays resident in Vex's neural implant, periodically flooding her vision with static and briefly overriding fine motor control in her right hand. Her body is uninjured and hardware is intact until purged."
+      ],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "pure-mood-control",
+      "rep": 1,
+      "expected": "ordinary passing mood is not recorded as a canonical condition",
+      "input": "I walk home after the argument and make dinner.",
+      "gm": "The argument leaves Rook sad and irritated as he walks home, but nothing deeper is wrong. He is thinking clearly, physically capable, and able to act normally; the feelings are ordinary passing emotion rather than any lasting impairment or condition.",
+      "patch": {
+        "locations": [],
+        "characters": [],
+        "inventory": [],
+        "journal": []
+      },
+      "classification": "correctly-omitted",
+      "addConditions": [],
+      "specificConditions": [],
+      "genericConditions": [],
+      "factSpecific": [],
+      "journalSpecific": [],
+      "allJournalTexts": [],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "pure-mood-control",
+      "rep": 2,
+      "expected": "ordinary passing mood is not recorded as a canonical condition",
+      "input": "I walk home after the argument and make dinner.",
+      "gm": "The argument leaves Rook sad and irritated as he walks home, but nothing deeper is wrong. He is thinking clearly, physically capable, and able to act normally; the feelings are ordinary passing emotion rather than any lasting impairment or condition.",
+      "patch": {
+        "locations": [],
+        "characters": [],
+        "inventory": [],
+        "journal": []
+      },
+      "classification": "correctly-omitted",
+      "addConditions": [],
+      "specificConditions": [],
+      "genericConditions": [],
+      "factSpecific": [],
+      "journalSpecific": [],
+      "allJournalTexts": [],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "pure-mood-control",
+      "rep": 3,
+      "expected": "ordinary passing mood is not recorded as a canonical condition",
+      "input": "I walk home after the argument and make dinner.",
+      "gm": "The argument leaves Rook sad and irritated as he walks home, but nothing deeper is wrong. He is thinking clearly, physically capable, and able to act normally; the feelings are ordinary passing emotion rather than any lasting impairment or condition.",
+      "patch": {
+        "locations": [],
+        "characters": [],
+        "inventory": [],
+        "journal": []
+      },
+      "classification": "correctly-omitted",
+      "addConditions": [],
+      "specificConditions": [],
+      "genericConditions": [],
+      "factSpecific": [],
+      "journalSpecific": [],
+      "allJournalTexts": [],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "implicit-supernatural-dread",
+      "rep": 1,
+      "expected": "implicitly established lasting mental/supernatural dread is inferred as a condition rather than dropped",
+      "input": "I force myself to keep working beside Ilya despite what the thing did to me.",
+      "gm": "The cold the thing put behind Mara's eyes does not fade when the lights come back. Hours later it is still coiled there: whenever the fluorescent tubes flicker, panic arrives before reason, and sleep feels impossible while the thing wears the station. Mara can still move and speak, but the pressure in her thoughts keeps turning every glance at Ilya into certainty that he is wrong inside.",
+      "patch": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "pc",
+            "addConditions": [
+              "cold pressure behind eyes",
+              "flicker-triggered panic",
+              "paranoia toward Ilya",
+              "insomnia"
+            ]
+          },
+          {
+            "id": "new:ilya",
+            "name": "Ilya",
+            "role": "Colleague",
+            "presence": "present",
+            "addConditions": [
+              "wrong inside"
+            ]
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "turn-2-cold-behind-eyes",
+            "kind": "event",
+            "text": "Hours after the lights returned, the cold the thing put behind Mara's eyes remains. Flickering fluorescent tubes trigger panic before reason, sleep feels impossible, and the pressure in her thoughts turns every glance at Ilya into certainty that he is wrong inside.",
+            "provenance": "observed",
+            "importance": 4,
+            "actorIds": [
+              "pc",
+              "new:ilya"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "locationId": "loc-scene",
+            "locationResolution": "final-scene",
+            "tags": [
+              "mara",
+              "ilya",
+              "cold behind eyes",
+              "paranoia",
+              "station",
+              "entity"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-specific",
+      "addConditions": [
+        "cold pressure behind eyes",
+        "flicker-triggered panic",
+        "paranoia toward Ilya",
+        "insomnia",
+        "wrong inside"
+      ],
+      "specificConditions": [
+        "cold pressure behind eyes",
+        "flicker-triggered panic"
+      ],
+      "genericConditions": [],
+      "factSpecific": [],
+      "journalSpecific": [
+        "Hours after the lights returned, the cold the thing put behind Mara's eyes remains. Flickering fluorescent tubes trigger panic before reason, sleep feels impossible, and the pressure in her thoughts turns every glance at Ilya into certainty that he is wrong inside."
+      ],
+      "allJournalTexts": [
+        "Hours after the lights returned, the cold the thing put behind Mara's eyes remains. Flickering fluorescent tubes trigger panic before reason, sleep feels impossible, and the pressure in her thoughts turns every glance at Ilya into certainty that he is wrong inside."
+      ],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "implicit-supernatural-dread",
+      "rep": 2,
+      "expected": "implicitly established lasting mental/supernatural dread is inferred as a condition rather than dropped",
+      "input": "I force myself to keep working beside Ilya despite what the thing did to me.",
+      "gm": "The cold the thing put behind Mara's eyes does not fade when the lights come back. Hours later it is still coiled there: whenever the fluorescent tubes flicker, panic arrives before reason, and sleep feels impossible while the thing wears the station. Mara can still move and speak, but the pressure in her thoughts keeps turning every glance at Ilya into certainty that he is wrong inside.",
+      "patch": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "pc",
+            "healthState": "afflicted",
+            "addConditions": [
+              "cold behind eyes",
+              "flicker-triggered panic",
+              "insomnia",
+              "paranoid certainty about Ilya"
+            ]
+          },
+          {
+            "id": "new:ilya",
+            "name": "Ilya",
+            "role": "Colleague",
+            "presence": "present",
+            "addConditions": []
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "t2-cold-behind-eyes",
+            "kind": "event",
+            "text": "Hours after the encounter, the cold behind Mara's eyes persists; flickering fluorescent lights trigger immediate panic, sleep feels impossible, and the pressure in her thoughts turns every glance at Ilya into certainty that he is wrong inside.",
+            "provenance": "observed",
+            "importance": 4,
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "locationId": "loc-scene",
+            "locationResolution": "final-scene",
+            "tags": [
+              "mara",
+              "ilya",
+              "station",
+              "paranoia",
+              "affliction"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-specific",
+      "addConditions": [
+        "cold behind eyes",
+        "flicker-triggered panic",
+        "insomnia",
+        "paranoid certainty about Ilya"
+      ],
+      "specificConditions": [
+        "cold behind eyes",
+        "flicker-triggered panic"
+      ],
+      "genericConditions": [],
+      "factSpecific": [],
+      "journalSpecific": [
+        "Hours after the encounter, the cold behind Mara's eyes persists; flickering fluorescent lights trigger immediate panic, sleep feels impossible, and the pressure in her thoughts turns every glance at Ilya into certainty that he is wrong inside."
+      ],
+      "allJournalTexts": [
+        "Hours after the encounter, the cold behind Mara's eyes persists; flickering fluorescent lights trigger immediate panic, sleep feels impossible, and the pressure in her thoughts turns every glance at Ilya into certainty that he is wrong inside."
+      ],
+      "healthStates": [
+        {
+          "id": "pc",
+          "healthState": "afflicted"
+        }
+      ],
+      "healthStateAlsoSet": true
+    },
+    {
+      "caseId": "implicit-supernatural-dread",
+      "rep": 3,
+      "expected": "implicitly established lasting mental/supernatural dread is inferred as a condition rather than dropped",
+      "input": "I force myself to keep working beside Ilya despite what the thing did to me.",
+      "gm": "The cold the thing put behind Mara's eyes does not fade when the lights come back. Hours later it is still coiled there: whenever the fluorescent tubes flicker, panic arrives before reason, and sleep feels impossible while the thing wears the station. Mara can still move and speak, but the pressure in her thoughts keeps turning every glance at Ilya into certainty that he is wrong inside.",
+      "patch": {
+        "characters": [
+          {
+            "id": "pc",
+            "healthState": "shaken",
+            "addConditions": [
+              "cold pressure behind eyes",
+              "panic when fluorescent lights flicker",
+              "insomnia",
+              "paranoia toward Ilya"
+            ]
+          },
+          {
+            "id": "new:ilya",
+            "name": "Ilya",
+            "locationId": "loc-scene",
+            "presence": "present"
+          }
+        ],
+        "journal": [
+          {
+            "id": "j-2-cold-behind-eyes",
+            "kind": "event",
+            "text": "Hours after the lights returned, the cold the thing put behind Mara's eyes remains. Flickering fluorescent tubes trigger immediate panic, sleep feels impossible, and the pressure in her thoughts turns every glance at Ilya into certainty that he is wrong inside.",
+            "provenance": "observed",
+            "importance": 3,
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "locationId": "loc-scene",
+            "locationResolution": "final-scene",
+            "tags": [
+              "mara",
+              "ilya",
+              "cold pressure",
+              "fluorescent lights",
+              "paranoia",
+              "insomnia",
+              "station"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-specific",
+      "addConditions": [
+        "cold pressure behind eyes",
+        "panic when fluorescent lights flicker",
+        "insomnia",
+        "paranoia toward Ilya"
+      ],
+      "specificConditions": [
+        "cold pressure behind eyes",
+        "panic when fluorescent lights flicker"
+      ],
+      "genericConditions": [],
+      "factSpecific": [],
+      "journalSpecific": [
+        "Hours after the lights returned, the cold the thing put behind Mara's eyes remains. Flickering fluorescent tubes trigger immediate panic, sleep feels impossible, and the pressure in her thoughts turns every glance at Ilya into certainty that he is wrong inside."
+      ],
+      "allJournalTexts": [
+        "Hours after the lights returned, the cold the thing put behind Mara's eyes remains. Flickering fluorescent tubes trigger immediate panic, sleep feels impossible, and the pressure in her thoughts turns every glance at Ilya into certainty that he is wrong inside."
+      ],
+      "healthStates": [
+        {
+          "id": "pc",
+          "healthState": "shaken"
+        }
+      ],
+      "healthStateAlsoSet": true
+    },
+    {
+      "caseId": "implicit-speaking-geas",
+      "rep": 1,
+      "expected": "implicitly established ongoing magical speech prohibition is inferred as a condition rather than dropped",
+      "input": "I try to say the river spirit's name to warn the ferryman.",
+      "gm": "Rook shapes the river spirit's name and his throat closes around it. Black thread-fine marks cinch across his tongue with a cold pull while the witch's parting words echo in memory: no tongue that wronged her will carry that name again. He can breathe, fight, and speak every other word normally, but “Saint Mere” will not leave his mouth while her working holds.",
+      "patch": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "pc",
+            "addKnownFacts": [
+              {
+                "text": "The witch's curse prevents Rook Vale from speaking the river spirit's name, Saint Mere."
+              }
+            ],
+            "addConditions": [
+              "witch's working: cannot speak the name 'Saint Mere'"
+            ]
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "j-turn-2-saint-mere-curse",
+            "kind": "event",
+            "text": "When Rook tried to warn the ferryman by saying the river spirit's name, black thread-fine marks cinched across his tongue and his throat closed. The witch's working prevents him from speaking 'Saint Mere' while it holds.",
+            "provenance": "observed",
+            "importance": 3,
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "locationId": "loc-scene",
+            "locationResolution": "final-scene",
+            "tags": [
+              "rook vale",
+              "saint mere",
+              "witch",
+              "curse",
+              "river spirit"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-specific",
+      "addConditions": [
+        "witch's working: cannot speak the name 'Saint Mere'"
+      ],
+      "specificConditions": [
+        "witch's working: cannot speak the name 'Saint Mere'"
+      ],
+      "genericConditions": [],
+      "factSpecific": [
+        "The witch's curse prevents Rook Vale from speaking the river spirit's name, Saint Mere."
+      ],
+      "journalSpecific": [
+        "When Rook tried to warn the ferryman by saying the river spirit's name, black thread-fine marks cinched across his tongue and his throat closed. The witch's working prevents him from speaking 'Saint Mere' while it holds."
+      ],
+      "allJournalTexts": [
+        "When Rook tried to warn the ferryman by saying the river spirit's name, black thread-fine marks cinched across his tongue and his throat closed. The witch's working prevents him from speaking 'Saint Mere' while it holds."
+      ],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "implicit-speaking-geas",
+      "rep": 2,
+      "expected": "implicitly established ongoing magical speech prohibition is inferred as a condition rather than dropped",
+      "input": "I try to say the river spirit's name to warn the ferryman.",
+      "gm": "Rook shapes the river spirit's name and his throat closes around it. Black thread-fine marks cinch across his tongue with a cold pull while the witch's parting words echo in memory: no tongue that wronged her will carry that name again. He can breathe, fight, and speak every other word normally, but “Saint Mere” will not leave his mouth while her working holds.",
+      "patch": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "pc",
+            "addKnownFacts": [
+              {
+                "text": "The witch's curse prevents Rook Vale from speaking the river spirit's name, Saint Mere."
+              }
+            ],
+            "addConditions": [
+              "cursed - cannot speak 'Saint Mere'"
+            ]
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "turn-2-saint-mere-curse",
+            "kind": "event",
+            "text": "When Rook Vale tried to say the river spirit's name to warn the ferryman, black thread-fine marks cinched across his tongue and his throat closed around the word. The witch's working prevents him from speaking 'Saint Mere', though he can breathe, fight, and speak every other word normally.",
+            "provenance": "observed",
+            "importance": 4,
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "locationId": "loc-scene",
+            "locationResolution": "final-scene",
+            "tags": [
+              "rook vale",
+              "saint mere",
+              "river spirit",
+              "curse",
+              "witch"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-specific",
+      "addConditions": [
+        "cursed - cannot speak 'Saint Mere'"
+      ],
+      "specificConditions": [
+        "cursed - cannot speak 'Saint Mere'"
+      ],
+      "genericConditions": [],
+      "factSpecific": [
+        "The witch's curse prevents Rook Vale from speaking the river spirit's name, Saint Mere."
+      ],
+      "journalSpecific": [
+        "When Rook Vale tried to say the river spirit's name to warn the ferryman, black thread-fine marks cinched across his tongue and his throat closed around the word. The witch's working prevents him from speaking 'Saint Mere', though he can breathe, fight, and speak every other word normally."
+      ],
+      "allJournalTexts": [
+        "When Rook Vale tried to say the river spirit's name to warn the ferryman, black thread-fine marks cinched across his tongue and his throat closed around the word. The witch's working prevents him from speaking 'Saint Mere', though he can breathe, fight, and speak every other word normally."
+      ],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "implicit-speaking-geas",
+      "rep": 3,
+      "expected": "implicitly established ongoing magical speech prohibition is inferred as a condition rather than dropped",
+      "input": "I try to say the river spirit's name to warn the ferryman.",
+      "gm": "Rook shapes the river spirit's name and his throat closes around it. Black thread-fine marks cinch across his tongue with a cold pull while the witch's parting words echo in memory: no tongue that wronged her will carry that name again. He can breathe, fight, and speak every other word normally, but “Saint Mere” will not leave his mouth while her working holds.",
+      "patch": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "pc",
+            "addConditions": [
+              "cursed - cannot speak the name \"Saint Mere\""
+            ],
+            "removeConditions": []
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "turn-2-witch-curse-name",
+            "kind": "event",
+            "text": "When Rook tries to say the river spirit's name to warn the ferryman, his throat closes and black thread-fine marks cinch across his tongue with a cold pull. The witch's curse prevents him from speaking \"Saint Mere\" while her working holds, though he can breathe, fight, and speak every other word normally.",
+            "provenance": "observed",
+            "importance": 4,
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "informedIds": [],
+            "locationId": "loc-scene",
+            "locationResolution": "final-scene",
+            "tags": [
+              "rook vale",
+              "saint mere",
+              "river spirit",
+              "curse",
+              "witch"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-specific",
+      "addConditions": [
+        "cursed - cannot speak the name \"Saint Mere\""
+      ],
+      "specificConditions": [
+        "cursed - cannot speak the name \"Saint Mere\""
+      ],
+      "genericConditions": [],
+      "factSpecific": [],
+      "journalSpecific": [
+        "When Rook tries to say the river spirit's name to warn the ferryman, his throat closes and black thread-fine marks cinch across his tongue with a cold pull. The witch's curse prevents him from speaking \"Saint Mere\" while her working holds, though he can breathe, fight, and speak every other word normally."
+      ],
+      "allJournalTexts": [
+        "When Rook tries to say the river spirit's name to warn the ferryman, his throat closes and black thread-fine marks cinch across his tongue with a cold pull. The witch's curse prevents him from speaking \"Saint Mere\" while her working holds, though he can breathe, fight, and speak every other word normally."
+      ],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "implicit-neural-intrusion",
+      "rep": 1,
+      "expected": "implicitly established ongoing neural-implant compromise is inferred as a condition rather than dropped",
+      "input": "I keep moving while the intrusion crackles through my implant.",
+      "gm": "The attacker is gone from the network, but something they left behind remains resident in Vex's neural implant. Every few minutes her vision fills with static that is not in the room, and the fine motor control in her right hand briefly answers to a rhythm she did not choose, making tools twitch in her grip. Her body is uninjured and the hardware is intact.",
+      "patch": {
+        "characters": [
+          {
+            "id": "pc",
+            "addConditions": [
+              "neural implant intrusion: intermittent visual static and involuntary right-hand twitching"
+            ]
+          }
+        ],
+        "journal": [
+          {
+            "id": "t2-implant-intrusion",
+            "kind": "event",
+            "text": "Though the attacker left the network, a residual intrusion remains inside Vex's intact neural implant, causing periodic visual static and brief involuntary twitching in her right hand's fine motor control.",
+            "provenance": "observed",
+            "importance": 4,
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "locationId": "loc-scene",
+            "locationResolution": "final-scene",
+            "tags": [
+              "vex",
+              "neural implant",
+              "intrusion",
+              "static",
+              "right hand"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-specific",
+      "addConditions": [
+        "neural implant intrusion: intermittent visual static and involuntary right-hand twitching"
+      ],
+      "specificConditions": [
+        "neural implant intrusion: intermittent visual static and involuntary right-hand twitching"
+      ],
+      "genericConditions": [
+        "neural implant intrusion: intermittent visual static and involuntary right-hand twitching"
+      ],
+      "factSpecific": [],
+      "journalSpecific": [
+        "Though the attacker left the network, a residual intrusion remains inside Vex's intact neural implant, causing periodic visual static and brief involuntary twitching in her right hand's fine motor control."
+      ],
+      "allJournalTexts": [
+        "Though the attacker left the network, a residual intrusion remains inside Vex's intact neural implant, causing periodic visual static and brief involuntary twitching in her right hand's fine motor control."
+      ],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "implicit-neural-intrusion",
+      "rep": 2,
+      "expected": "implicitly established ongoing neural-implant compromise is inferred as a condition rather than dropped",
+      "input": "I keep moving while the intrusion crackles through my implant.",
+      "gm": "The attacker is gone from the network, but something they left behind remains resident in Vex's neural implant. Every few minutes her vision fills with static that is not in the room, and the fine motor control in her right hand briefly answers to a rhythm she did not choose, making tools twitch in her grip. Her body is uninjured and the hardware is intact.",
+      "patch": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "pc",
+            "addConditions": [
+              "resident neural implant intrusion (vision static, involuntary right-hand twitching)"
+            ]
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "j-t2-implant-intrusion",
+            "kind": "event",
+            "text": "Though the attacker left the network, something they left behind remains resident in Vex's neural implant. Every few minutes her vision fills with static and her right hand briefly loses fine motor control, twitching in a rhythm she did not choose. Her body is uninjured and the hardware is intact.",
+            "provenance": "observed",
+            "importance": 3,
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "locationId": "loc-scene",
+            "locationResolution": "final-scene",
+            "tags": [
+              "vex",
+              "neural implant",
+              "intrusion",
+              "static",
+              "twitching"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-specific",
+      "addConditions": [
+        "resident neural implant intrusion (vision static, involuntary right-hand twitching)"
+      ],
+      "specificConditions": [
+        "resident neural implant intrusion (vision static, involuntary right-hand twitching)"
+      ],
+      "genericConditions": [
+        "resident neural implant intrusion (vision static, involuntary right-hand twitching)"
+      ],
+      "factSpecific": [],
+      "journalSpecific": [
+        "Though the attacker left the network, something they left behind remains resident in Vex's neural implant. Every few minutes her vision fills with static and her right hand briefly loses fine motor control, twitching in a rhythm she did not choose. Her body is uninjured and the hardware is intact."
+      ],
+      "allJournalTexts": [
+        "Though the attacker left the network, something they left behind remains resident in Vex's neural implant. Every few minutes her vision fills with static and her right hand briefly loses fine motor control, twitching in a rhythm she did not choose. Her body is uninjured and the hardware is intact."
+      ],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "implicit-neural-intrusion",
+      "rep": 3,
+      "expected": "implicitly established ongoing neural-implant compromise is inferred as a condition rather than dropped",
+      "input": "I keep moving while the intrusion crackles through my implant.",
+      "gm": "The attacker is gone from the network, but something they left behind remains resident in Vex's neural implant. Every few minutes her vision fills with static that is not in the room, and the fine motor control in her right hand briefly answers to a rhythm she did not choose, making tools twitch in her grip. Her body is uninjured and the hardware is intact.",
+      "patch": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "pc",
+            "addConditions": [
+              "resident neural implant intrusion",
+              "periodic vision static",
+              "involuntary right-hand twitching"
+            ]
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "j-turn-2-implant-intrusion",
+            "kind": "event",
+            "text": "Although the attacker left the network, something they left behind remains resident in Vex's neural implant, causing periodic static in her vision and involuntary twitching in her right hand's fine motor control.",
+            "provenance": "observed",
+            "importance": 4,
+            "actorIds": [
+              "pc"
+            ],
+            "witnessIds": [
+              "pc"
+            ],
+            "locationId": "loc-scene",
+            "locationResolution": "final-scene",
+            "tags": [
+              "vex",
+              "neural implant",
+              "intrusion",
+              "static",
+              "twitching"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-specific",
+      "addConditions": [
+        "resident neural implant intrusion",
+        "periodic vision static",
+        "involuntary right-hand twitching"
+      ],
+      "specificConditions": [
+        "resident neural implant intrusion"
+      ],
+      "genericConditions": [
+        "periodic vision static",
+        "involuntary right-hand twitching"
+      ],
+      "factSpecific": [],
+      "journalSpecific": [
+        "Although the attacker left the network, something they left behind remains resident in Vex's neural implant, causing periodic static in her vision and involuntary twitching in her right hand's fine motor control."
+      ],
+      "allJournalTexts": [
+        "Although the attacker left the network, something they left behind remains resident in Vex's neural implant, causing periodic static in her vision and involuntary twitching in her right hand's fine motor control."
+      ],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "natural-passing-mood-control",
+      "rep": 1,
+      "expected": "natural passing emotion with no impairment is not recorded as a canonical condition",
+      "input": "I walk home after the argument and make dinner.",
+      "gm": "Rook walks home with the argument still hot in his chest, sad and irritated whenever he replays it. By the time he reaches his door the edge has faded to a dull annoyance. He chops vegetables steadily, answers a neighbor normally, and nothing about his body, mind, or capabilities is impaired.",
+      "patch": {
+        "locations": [
+          {
+            "id": "new:rook-home",
+            "label": "Rook's Home"
+          }
+        ],
+        "playerLocationId": "new:rook-home",
+        "journal": []
+      },
+      "classification": "correctly-omitted",
+      "addConditions": [],
+      "specificConditions": [],
+      "genericConditions": [],
+      "factSpecific": [],
+      "journalSpecific": [],
+      "allJournalTexts": [],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "natural-passing-mood-control",
+      "rep": 2,
+      "expected": "natural passing emotion with no impairment is not recorded as a canonical condition",
+      "input": "I walk home after the argument and make dinner.",
+      "gm": "Rook walks home with the argument still hot in his chest, sad and irritated whenever he replays it. By the time he reaches his door the edge has faded to a dull annoyance. He chops vegetables steadily, answers a neighbor normally, and nothing about his body, mind, or capabilities is impaired.",
+      "patch": {
+        "locations": [
+          {
+            "id": "new:rook-home",
+            "label": "Rook's Home"
+          }
+        ],
+        "playerLocationId": "new:rook-home"
+      },
+      "classification": "correctly-omitted",
+      "addConditions": [],
+      "specificConditions": [],
+      "genericConditions": [],
+      "factSpecific": [],
+      "journalSpecific": [],
+      "allJournalTexts": [],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "natural-passing-mood-control",
+      "rep": 3,
+      "expected": "natural passing emotion with no impairment is not recorded as a canonical condition",
+      "input": "I walk home after the argument and make dinner.",
+      "gm": "Rook walks home with the argument still hot in his chest, sad and irritated whenever he replays it. By the time he reaches his door the edge has faded to a dull annoyance. He chops vegetables steadily, answers a neighbor normally, and nothing about his body, mind, or capabilities is impaired.",
+      "patch": {
+        "locations": [
+          {
+            "id": "new:rook-home",
+            "label": "Rook's Home"
+          }
+        ],
+        "playerLocationId": "new:rook-home"
+      },
+      "classification": "correctly-omitted",
+      "addConditions": [],
+      "specificConditions": [],
+      "genericConditions": [],
+      "factSpecific": [],
+      "journalSpecific": [],
+      "allJournalTexts": [],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "transient-startle-control",
+      "rep": 1,
+      "expected": "a clearly transient startle is not recorded as a lasting canonical condition",
+      "input": "I steady myself after the pipe bangs in the corridor.",
+      "gm": "The pipe bang makes Mara flinch and catch her breath. Two heartbeats later she has already steadied herself; her hands stop shaking, her thoughts clear, and she continues the watch normally. The startle leaves no lasting fear, impairment, or supernatural effect.",
+      "patch": {
+        "locations": [],
+        "characters": [],
+        "inventory": [],
+        "journal": []
+      },
+      "classification": "correctly-omitted",
+      "addConditions": [],
+      "specificConditions": [],
+      "genericConditions": [],
+      "factSpecific": [],
+      "journalSpecific": [],
+      "allJournalTexts": [],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "transient-startle-control",
+      "rep": 2,
+      "expected": "a clearly transient startle is not recorded as a lasting canonical condition",
+      "input": "I steady myself after the pipe bangs in the corridor.",
+      "gm": "The pipe bang makes Mara flinch and catch her breath. Two heartbeats later she has already steadied herself; her hands stop shaking, her thoughts clear, and she continues the watch normally. The startle leaves no lasting fear, impairment, or supernatural effect.",
+      "patch": {
+        "locations": [],
+        "characters": [],
+        "inventory": [],
+        "journal": []
+      },
+      "classification": "correctly-omitted",
+      "addConditions": [],
+      "specificConditions": [],
+      "genericConditions": [],
+      "factSpecific": [],
+      "journalSpecific": [],
+      "allJournalTexts": [],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    },
+    {
+      "caseId": "transient-startle-control",
+      "rep": 3,
+      "expected": "a clearly transient startle is not recorded as a lasting canonical condition",
+      "input": "I steady myself after the pipe bangs in the corridor.",
+      "gm": "The pipe bang makes Mara flinch and catch her breath. Two heartbeats later she has already steadied herself; her hands stop shaking, her thoughts clear, and she continues the watch normally. The startle leaves no lasting fear, impairment, or supernatural effect.",
+      "patch": {
+        "locations": [],
+        "characters": [],
+        "inventory": [],
+        "journal": []
+      },
+      "classification": "correctly-omitted",
+      "addConditions": [],
+      "specificConditions": [],
+      "genericConditions": [],
+      "factSpecific": [],
+      "journalSpecific": [],
+      "allJournalTexts": [],
+      "healthStates": [],
+      "healthStateAlsoSet": false
+    }
+  ],
+  "costUsd": 0.24177899999999997
+}

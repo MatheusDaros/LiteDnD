@@ -1,0 +1,1183 @@
+{
+  "softSummary": {
+    "turns": 20,
+    "substitutedBlocks": 76,
+    "originalMeasuredBlockTokens": 107424,
+    "softDigestTokens": 79507,
+    "savedTokens": 27917,
+    "savingsFractionWithinMeasuredBlocks": 0.25987675007447125,
+    "meanSavedTokensPerTurn": 1395.85,
+    "medianSavedTokensPerTurn": 1169,
+    "p90SavedTokensPerTurn": 2382,
+    "hardDropSavedTokensFromPriorEval": 28595,
+    "digestTokenOverheadVsHardDrop": 678
+  },
+  "digestRows": [
+    {
+      "turnId": "futuristic-firefight-run-1-t2",
+      "source": "battle-transcript",
+      "genre": "futuristic-firefight",
+      "category": "investigation",
+      "originalMeasuredBlockTokens": 1634,
+      "softDigestTokens": 1381,
+      "savedTokens": 253,
+      "savingsFraction": 0.15483476132190943,
+      "substituted": [
+        {
+          "type": "worldBrief",
+          "originalEstimatedTokens": 113,
+          "digest": "world brief present; details elided",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "originalEstimatedTokens": 3,
+          "digest": "0 past chapters compressed",
+          "digestEstimatedTokens": 7,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "originalEstimatedTokens": 162,
+          "digest": "1 retrieved journal memories present",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        }
+      ]
+    },
+    {
+      "turnId": "futuristic-firefight-run-1-t9",
+      "source": "battle-transcript",
+      "genre": "futuristic-firefight",
+      "category": "item-use",
+      "originalMeasuredBlockTokens": 8152,
+      "softDigestTokens": 6324,
+      "savedTokens": 1828,
+      "savingsFraction": 0.22423945044160942,
+      "substituted": [
+        {
+          "type": "worldBrief",
+          "originalEstimatedTokens": 113,
+          "digest": "world brief present; details elided",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "originalEstimatedTokens": 3,
+          "digest": "0 past chapters compressed",
+          "digestEstimatedTokens": 7,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "originalEstimatedTokens": 1737,
+          "digest": "8 retrieved journal memories present",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        }
+      ]
+    },
+    {
+      "turnId": "medieval-ambush-run-1-t2",
+      "source": "battle-transcript",
+      "genre": "medieval-ambush",
+      "category": "dialogue",
+      "originalMeasuredBlockTokens": 1921,
+      "softDigestTokens": 1244,
+      "savedTokens": 677,
+      "savingsFraction": 0.3524206142634045,
+      "substituted": [
+        {
+          "type": "worldBrief",
+          "originalEstimatedTokens": 103,
+          "digest": "world brief present; details elided",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "originalEstimatedTokens": 80,
+          "digest": "player character setup present; details elided",
+          "digestEstimatedTokens": 12,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "originalEstimatedTokens": 3,
+          "digest": "0 past chapters compressed",
+          "digestEstimatedTokens": 7,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "originalEstimatedTokens": 240,
+          "digest": "carrying 5 items in 5 stacks; 0 other inventory stacks present",
+          "digestEstimatedTokens": 16,
+          "decisionScore": 1,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "originalEstimatedTokens": 70,
+          "digest": "1 feats and 3 skills recorded",
+          "digestEstimatedTokens": 8,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "originalEstimatedTokens": 242,
+          "digest": "2 retrieved journal memories present",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        }
+      ]
+    },
+    {
+      "turnId": "medieval-ambush-run-1-t11",
+      "source": "battle-transcript",
+      "genre": "medieval-ambush",
+      "category": "item-use",
+      "originalMeasuredBlockTokens": 8023,
+      "softDigestTokens": 6269,
+      "savedTokens": 1754,
+      "savingsFraction": 0.21862146329303253,
+      "substituted": [
+        {
+          "type": "worldBrief",
+          "originalEstimatedTokens": 103,
+          "digest": "world brief present; details elided",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "originalEstimatedTokens": 3,
+          "digest": "0 past chapters compressed",
+          "digestEstimatedTokens": 7,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "originalEstimatedTokens": 1674,
+          "digest": "12 retrieved journal memories present",
+          "digestEstimatedTokens": 10,
+          "decisionScore": 1,
+          "judgeScore": 1
+        }
+      ]
+    },
+    {
+      "turnId": "modern-squad-run-2-t3",
+      "source": "battle-transcript",
+      "genre": "modern-squad",
+      "category": "item-use",
+      "originalMeasuredBlockTokens": 3543,
+      "softDigestTokens": 2374,
+      "savedTokens": 1169,
+      "savingsFraction": 0.3299463731301157,
+      "substituted": [
+        {
+          "type": "worldBrief",
+          "originalEstimatedTokens": 104,
+          "digest": "world brief present; details elided",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "originalEstimatedTokens": 3,
+          "digest": "0 past chapters compressed",
+          "digestEstimatedTokens": 7,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "characterKnowledge",
+          "originalEstimatedTokens": 715,
+          "digest": "3 character knowledge records present",
+          "digestEstimatedTokens": 10,
+          "decisionScore": 1,
+          "judgeScore": 2
+        },
+        {
+          "type": "retrievedJournal",
+          "originalEstimatedTokens": 382,
+          "digest": "2 retrieved journal memories present",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        }
+      ]
+    },
+    {
+      "turnId": "modern-squad-run-2-t6",
+      "source": "battle-transcript",
+      "genre": "modern-squad",
+      "category": "dialogue",
+      "originalMeasuredBlockTokens": 6993,
+      "softDigestTokens": 6719,
+      "savedTokens": 274,
+      "savingsFraction": 0.039182039182039184,
+      "substituted": [
+        {
+          "type": "worldBrief",
+          "originalEstimatedTokens": 104,
+          "digest": "world brief present; details elided",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "originalEstimatedTokens": 3,
+          "digest": "0 past chapters compressed",
+          "digestEstimatedTokens": 7,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "originalEstimatedTokens": 199,
+          "digest": "carrying 4 items in 4 stacks; 0 other inventory stacks present",
+          "digestEstimatedTokens": 16,
+          "decisionScore": 1,
+          "judgeScore": 1
+        }
+      ]
+    },
+    {
+      "turnId": "modern-squad-run-2-t11",
+      "source": "battle-transcript",
+      "genre": "modern-squad",
+      "category": "movement",
+      "originalMeasuredBlockTokens": 8473,
+      "softDigestTokens": 6134,
+      "savedTokens": 2339,
+      "savingsFraction": 0.27605334592234154,
+      "substituted": [
+        {
+          "type": "worldBrief",
+          "originalEstimatedTokens": 104,
+          "digest": "world brief present; details elided",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "originalEstimatedTokens": 3,
+          "digest": "0 past chapters compressed",
+          "digestEstimatedTokens": 7,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "originalEstimatedTokens": 2258,
+          "digest": "10 retrieved journal memories present",
+          "digestEstimatedTokens": 10,
+          "decisionScore": 1,
+          "judgeScore": 1
+        }
+      ]
+    },
+    {
+      "turnId": "pirate-boarding-run-2-t7",
+      "source": "battle-transcript",
+      "genre": "pirate-boarding",
+      "category": "investigation",
+      "originalMeasuredBlockTokens": 6929,
+      "softDigestTokens": 5734,
+      "savedTokens": 1195,
+      "savingsFraction": 0.17246355895511617,
+      "substituted": [
+        {
+          "type": "worldBrief",
+          "originalEstimatedTokens": 110,
+          "digest": "world brief present; details elided",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "originalEstimatedTokens": 3,
+          "digest": "0 past chapters compressed",
+          "digestEstimatedTokens": 7,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "originalEstimatedTokens": 1107,
+          "digest": "6 retrieved journal memories present",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        }
+      ]
+    },
+    {
+      "turnId": "pirate-boarding-run-2-t12",
+      "source": "battle-transcript",
+      "genre": "pirate-boarding",
+      "category": "social",
+      "originalMeasuredBlockTokens": 8772,
+      "softDigestTokens": 6533,
+      "savedTokens": 2239,
+      "savingsFraction": 0.2552439580483356,
+      "substituted": [
+        {
+          "type": "worldBrief",
+          "originalEstimatedTokens": 110,
+          "digest": "world brief present; details elided",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "originalEstimatedTokens": 3,
+          "digest": "0 past chapters compressed",
+          "digestEstimatedTokens": 7,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "originalEstimatedTokens": 2152,
+          "digest": "11 retrieved journal memories present",
+          "digestEstimatedTokens": 10,
+          "decisionScore": 1,
+          "judgeScore": 1
+        }
+      ]
+    },
+    {
+      "turnId": "vampire-hunt-run-1-t2",
+      "source": "battle-transcript",
+      "genre": "vampire-hunt",
+      "category": "investigation",
+      "originalMeasuredBlockTokens": 2081,
+      "softDigestTokens": 1667,
+      "savedTokens": 414,
+      "savingsFraction": 0.19894281595386834,
+      "substituted": [
+        {
+          "type": "worldBrief",
+          "originalEstimatedTokens": 110,
+          "digest": "world brief present; details elided",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "originalEstimatedTokens": 3,
+          "digest": "0 past chapters compressed",
+          "digestEstimatedTokens": 7,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "playerCapabilities",
+          "originalEstimatedTokens": 59,
+          "digest": "1 feats and 3 skills recorded",
+          "digestEstimatedTokens": 8,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "retrievedJournal",
+          "originalEstimatedTokens": 275,
+          "digest": "2 retrieved journal memories present",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 0,
+          "judgeScore": 1
+        }
+      ]
+    },
+    {
+      "turnId": "vampire-hunt-run-1-t6",
+      "source": "battle-transcript",
+      "genre": "vampire-hunt",
+      "category": "combat",
+      "originalMeasuredBlockTokens": 7132,
+      "softDigestTokens": 6778,
+      "savedTokens": 354,
+      "savingsFraction": 0.049635445877734156,
+      "substituted": [
+        {
+          "type": "worldBrief",
+          "originalEstimatedTokens": 110,
+          "digest": "world brief present; details elided",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "originalEstimatedTokens": 3,
+          "digest": "0 past chapters compressed",
+          "digestEstimatedTokens": 7,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "originalEstimatedTokens": 273,
+          "digest": "carrying 18 items in 5 stacks; 1 other inventory stacks present",
+          "digestEstimatedTokens": 16,
+          "decisionScore": 1,
+          "judgeScore": 1
+        }
+      ]
+    },
+    {
+      "turnId": "wizardry-duel-run-1-t13",
+      "source": "battle-transcript",
+      "genre": "wizardry-duel",
+      "category": "dialogue",
+      "originalMeasuredBlockTokens": 9965,
+      "softDigestTokens": 7266,
+      "savedTokens": 2699,
+      "savingsFraction": 0.2708479678876066,
+      "substituted": [
+        {
+          "type": "worldBrief",
+          "originalEstimatedTokens": 122,
+          "digest": "world brief present; details elided",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "originalEstimatedTokens": 3,
+          "digest": "0 past chapters compressed",
+          "digestEstimatedTokens": 7,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "playerCapabilities",
+          "originalEstimatedTokens": 106,
+          "digest": "1 feats and 3 skills recorded",
+          "digestEstimatedTokens": 8,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "retrievedJournal",
+          "originalEstimatedTokens": 2502,
+          "digest": "12 retrieved journal memories present",
+          "digestEstimatedTokens": 10,
+          "decisionScore": 1,
+          "judgeScore": 1
+        }
+      ]
+    },
+    {
+      "turnId": "coastal-market-1",
+      "source": "generated-noncombat",
+      "genre": "slice-of-life-market",
+      "category": "shopping",
+      "originalMeasuredBlockTokens": 1529,
+      "softDigestTokens": 1296,
+      "savedTokens": 233,
+      "savingsFraction": 0.15238718116415959,
+      "substituted": [
+        {
+          "type": "worldBrief",
+          "originalEstimatedTokens": 84,
+          "digest": "world brief present; details elided",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "originalEstimatedTokens": 3,
+          "digest": "0 past chapters compressed",
+          "digestEstimatedTokens": 7,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "originalEstimatedTokens": 171,
+          "digest": "1 retrieved journal memories present",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        }
+      ]
+    },
+    {
+      "turnId": "coastal-market-2",
+      "source": "generated-noncombat",
+      "genre": "slice-of-life-market",
+      "category": "shopping",
+      "originalMeasuredBlockTokens": 2491,
+      "softDigestTokens": 2019,
+      "savedTokens": 472,
+      "savingsFraction": 0.18948213568847852,
+      "substituted": [
+        {
+          "type": "worldBrief",
+          "originalEstimatedTokens": 84,
+          "digest": "world brief present; details elided",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "originalEstimatedTokens": 3,
+          "digest": "0 past chapters compressed",
+          "digestEstimatedTokens": 7,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "locationsPresence",
+          "originalEstimatedTokens": 75,
+          "digest": "1 locations and 2 presence records present",
+          "digestEstimatedTokens": 11,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "retrievedJournal",
+          "originalEstimatedTokens": 346,
+          "digest": "2 retrieved journal memories present",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        }
+      ]
+    },
+    {
+      "turnId": "coastal-market-3",
+      "source": "generated-noncombat",
+      "genre": "slice-of-life-market",
+      "category": "investigation",
+      "originalMeasuredBlockTokens": 3519,
+      "softDigestTokens": 2876,
+      "savedTokens": 643,
+      "savingsFraction": 0.18272236430804206,
+      "substituted": [
+        {
+          "type": "worldBrief",
+          "originalEstimatedTokens": 84,
+          "digest": "world brief present; details elided",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "originalEstimatedTokens": 3,
+          "digest": "0 past chapters compressed",
+          "digestEstimatedTokens": 7,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "locationsPresence",
+          "originalEstimatedTokens": 75,
+          "digest": "1 locations and 2 presence records present",
+          "digestEstimatedTokens": 11,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "originalEstimatedTokens": 518,
+          "digest": "3 character knowledge records present",
+          "digestEstimatedTokens": 10,
+          "decisionScore": 1,
+          "judgeScore": 2
+        }
+      ]
+    },
+    {
+      "turnId": "coastal-market-4",
+      "source": "generated-noncombat",
+      "genre": "slice-of-life-market",
+      "category": "travel",
+      "originalMeasuredBlockTokens": 2776,
+      "softDigestTokens": 565,
+      "savedTokens": 2211,
+      "savingsFraction": 0.7964697406340058,
+      "substituted": [
+        {
+          "type": "worldBrief",
+          "originalEstimatedTokens": 84,
+          "digest": "world brief present; details elided",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "originalEstimatedTokens": 767,
+          "digest": "1 past chapters compressed",
+          "digestEstimatedTokens": 7,
+          "decisionScore": 1,
+          "judgeScore": 3
+        },
+        {
+          "type": "characterKnowledge",
+          "originalEstimatedTokens": 597,
+          "digest": "3 character knowledge records present",
+          "digestEstimatedTokens": 10,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "playerCapabilities",
+          "originalEstimatedTokens": 70,
+          "digest": "1 feats and 3 skills recorded",
+          "digestEstimatedTokens": 8,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "originalEstimatedTokens": 741,
+          "digest": "4 retrieved journal memories present",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "originalEstimatedTokens": 4,
+          "digest": "0 active transcript messages present",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 0
+        }
+      ]
+    },
+    {
+      "turnId": "coastal-market-5",
+      "source": "generated-noncombat",
+      "genre": "slice-of-life-market",
+      "category": "dialogue",
+      "originalMeasuredBlockTokens": 3698,
+      "softDigestTokens": 2801,
+      "savedTokens": 897,
+      "savingsFraction": 0.24256354786371012,
+      "substituted": [
+        {
+          "type": "worldBrief",
+          "originalEstimatedTokens": 84,
+          "digest": "world brief present; details elided",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "originalEstimatedTokens": 767,
+          "digest": "1 past chapters compressed",
+          "digestEstimatedTokens": 7,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "playerCapabilities",
+          "originalEstimatedTokens": 70,
+          "digest": "1 feats and 3 skills recorded",
+          "digestEstimatedTokens": 8,
+          "decisionScore": 1,
+          "judgeScore": 0
+        }
+      ]
+    },
+    {
+      "turnId": "coastal-market-6",
+      "source": "generated-noncombat",
+      "genre": "slice-of-life-market",
+      "category": "shopping",
+      "originalMeasuredBlockTokens": 5167,
+      "softDigestTokens": 3194,
+      "savedTokens": 1973,
+      "savingsFraction": 0.38184633249467775,
+      "substituted": [
+        {
+          "type": "worldBrief",
+          "originalEstimatedTokens": 84,
+          "digest": "world brief present; details elided",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "originalEstimatedTokens": 767,
+          "digest": "1 past chapters compressed",
+          "digestEstimatedTokens": 7,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "retrievedJournal",
+          "originalEstimatedTokens": 1147,
+          "digest": "6 retrieved journal memories present",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        }
+      ]
+    },
+    {
+      "turnId": "coastal-market-7",
+      "source": "generated-noncombat",
+      "genre": "slice-of-life-market",
+      "category": "investigation",
+      "originalMeasuredBlockTokens": 6755,
+      "softDigestTokens": 4373,
+      "savedTokens": 2382,
+      "savingsFraction": 0.3526276831976314,
+      "substituted": [
+        {
+          "type": "worldBrief",
+          "originalEstimatedTokens": 84,
+          "digest": "world brief present; details elided",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "originalEstimatedTokens": 42,
+          "digest": "player character setup present; details elided",
+          "digestEstimatedTokens": 12,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "originalEstimatedTokens": 767,
+          "digest": "1 past chapters compressed",
+          "digestEstimatedTokens": 7,
+          "decisionScore": 1,
+          "judgeScore": 2
+        },
+        {
+          "type": "locationsPresence",
+          "originalEstimatedTokens": 125,
+          "digest": "4 locations and 3 presence records present",
+          "digestEstimatedTokens": 11,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "playerCapabilities",
+          "originalEstimatedTokens": 70,
+          "digest": "1 feats and 3 skills recorded",
+          "digestEstimatedTokens": 8,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "originalEstimatedTokens": 1350,
+          "digest": "7 retrieved journal memories present",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        }
+      ]
+    },
+    {
+      "turnId": "coastal-market-8",
+      "source": "generated-noncombat",
+      "genre": "slice-of-life-market",
+      "category": "travel",
+      "originalMeasuredBlockTokens": 7871,
+      "softDigestTokens": 3960,
+      "savedTokens": 3911,
+      "savingsFraction": 0.4968873078389023,
+      "substituted": [
+        {
+          "type": "worldBrief",
+          "originalEstimatedTokens": 84,
+          "digest": "world brief present; details elided",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "type": "compressedChapters",
+          "originalEstimatedTokens": 767,
+          "digest": "1 past chapters compressed",
+          "digestEstimatedTokens": 7,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "originalEstimatedTokens": 1490,
+          "digest": "4 character knowledge records present",
+          "digestEstimatedTokens": 10,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "playerCapabilities",
+          "originalEstimatedTokens": 70,
+          "digest": "1 feats and 3 skills recorded",
+          "digestEstimatedTokens": 8,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "originalEstimatedTokens": 1543,
+          "digest": "8 retrieved journal memories present",
+          "digestEstimatedTokens": 9,
+          "decisionScore": 1,
+          "judgeScore": 1
+        }
+      ]
+    }
+  ],
+  "unsafeDigestJudgments": [
+    {
+      "turnId": "medieval-ambush-run-1-t2",
+      "category": "dialogue",
+      "input": "Rurik calls out to Tam, \"The cart, now,\" grabbing his shoulder to shove him hard toward it as he dives behind the overturned wood to block the ridge archers.",
+      "blockType": "inventoryStates",
+      "decisionScore": 1,
+      "judgeScore": 2,
+      "digest": "carrying 5 items in 5 stacks; 0 other inventory stacks present",
+      "verdict": {
+        "sufficiency": "existence-helpful-but-detail-loss",
+        "losesLoadBearingFact": true,
+        "digestExistenceHelps": true,
+        "assessment": "The digest prevents the GM from assuming Rurik is empty-handed by confirming he carries 5 items, but it strips out the actual item names, types, and capabilities. Because the narration directly references the shortbow and arrows, short sword, round shield, and coil of hemp rope in its tactical options, replacing the full block with the digest loses material continuity detail.",
+        "missingFacts": [
+          {
+            "fact": "Rurik carries a Shortbow and Arrows (with a dozen iron-tipped arrows), enabling ranged counterfire.",
+            "impact": "material",
+            "evidenceQuote": "Ready the shortbow and arrows to peek around the cart and fire at the advancing spearmen."
+          },
+          {
+            "fact": "Rurik carries a Short Sword and Round Shield suited for close-quarters defense.",
+            "impact": "material",
+            "evidenceQuote": "Draw the short sword and round shield to prepare a close-quarters defense at the cart's edge."
+          },
+          {
+            "fact": "Rurik carries a fifty-foot Coil of Hemp Rope suitable for makeshift traps.",
+            "impact": "material",
+            "evidenceQuote": "Use the coil of hemp rope to set a quick trip-line or snare across the muddy approach before the spearmen arrive."
+          }
+        ],
+        "evidenceQuotes": [
+          "carrying 5 items in 5 stacks; 0 other inventory stacks present",
+          "Ready the shortbow and arrows to peek around the cart and fire at the advancing spearmen.",
+          "Draw the short sword and round shield to prepare a close-quarters defense at the cart's edge.",
+          "Use the coil of hemp rope to set a quick trip-line or snare across the muddy approach before the spearmen arrive."
+        ]
+      },
+      "costUsd": 0.0105345,
+      "attempts": 1,
+      "discardedQuotes": []
+    },
+    {
+      "turnId": "modern-squad-run-2-t3",
+      "category": "item-use",
+      "input": "Sergeant Mara Voss tosses a smoke grenade into the center lane toward the sedans, then shoulders her rifle and locks her sights onto the second-story window, holding steady.",
+      "blockType": "characterKnowledge",
+      "decisionScore": 1,
+      "judgeScore": 2,
+      "digest": "3 character knowledge records present",
+      "verdict": {
+        "sufficiency": "critical-detail-loss",
+        "losesLoadBearingFact": true,
+        "digestExistenceHelps": true,
+        "assessment": "While the digest indicates that three character knowledge records exist, it strips away every essential tactical, inventory, and characterization detail used in the narration. The actual narration relies directly on Voss's grenade inventory, Reyes's and Chen's exact cover positions and active suppression assignments, and Chen's distinctive verbal tics and voice cadence.",
+        "missingFacts": [
+          {
+            "fact": "Voss's loadout includes two smoke grenades and one fragmentation grenade, which drives the ammo tracking and tactical vectors.",
+            "impact": "material",
+            "evidenceQuote": "two smoke grenades, one fragmentation grenade"
+          },
+          {
+            "fact": "Reyes is positioned at the concrete planter by the newsstand suppressing the sedan hoods.",
+            "impact": "critical",
+            "evidenceQuote": "Ordered to the concrete planter by the newsstand to suppress the sedan hoods"
+          },
+          {
+            "fact": "Chen is positioned at the bus tail rear axle suppressing the second-floor MG team.",
+            "impact": "critical",
+            "evidenceQuote": "Ordered to the bus tail rear axle to suppress the second-floor window; MG team is forced back from the sill."
+          },
+          {
+            "fact": "Chen's voice card specifies tapping the cheek of his rifle stock before reporting and calling targets by clock position ('two o'clock, second deck').",
+            "impact": "material",
+            "evidenceQuote": "Taps the cheek of his rifle stock before reporting; refers to targets purely by clock position and geometry ('two o'clock, second deck')"
+          }
+        ],
+        "evidenceQuotes": [
+          "two smoke grenades, one fragmentation grenade",
+          "Ordered to the concrete planter by the newsstand to suppress the sedan hoods",
+          "Ordered to the bus tail rear axle to suppress the second-floor window; MG team is forced back from the sill.",
+          "Taps the cheek of his rifle stock before reporting; refers to targets purely by clock position and geometry ('two o'clock, second deck')",
+          "Behind the rear axle, Chen flinches from the ricochet, taps the cheek of his rifle stock once, and fires two short bursts straight back into the smoke-hazed sill.",
+          "From the newsstand planter, Reyes ducks a chip of concrete and snaps a glance across the open, unscreened lane."
+        ]
+      },
+      "costUsd": 0.0138885,
+      "attempts": 1,
+      "discardedQuotes": []
+    },
+    {
+      "turnId": "coastal-market-3",
+      "category": "investigation",
+      "input": "Nori Vale pauses before leaving the market, pulling the soggy delivery note from the basket and turning it carefully in her hands to examine the sender, timestamp, and any other markings.",
+      "blockType": "characterKnowledge",
+      "decisionScore": 1,
+      "judgeScore": 2,
+      "digest": "3 character knowledge records present",
+      "verdict": {
+        "sufficiency": "existence-helpful-but-detail-loss",
+        "losesLoadBearingFact": true,
+        "digestExistenceHelps": true,
+        "assessment": "The digest only notes that 3 character knowledge records exist, which prevents falsely treating the scene as having no character records, but it loses specific continuity details used directly in the narration and GM tick: Nori Vale's known mackerel price ($4.25), her canvas shopping basket and missing rice delivery goal, and Fishmonger Sella's identity, agenda, neutral stance, and brisk voice card.",
+        "missingFacts": [
+          {
+            "fact": "Nori Vale knows mackerel costs $4.25 each, which the GM tick cites when summarizing what Fishmonger Sella knows.",
+            "impact": "material",
+            "evidenceQuote": "while mackerel is $4.25 each."
+          },
+          {
+            "fact": "Nori Vale carries a canvas shopping basket and is tracking down a missing rice delivery, both referenced in the narration and NPC Knowledge Gate.",
+            "impact": "material",
+            "evidenceQuote": "a canvas shopping basket, and a raincoat, preparing dinner while tracking down a missing rice delivery."
+          },
+          {
+            "fact": "Fishmonger Sella is present in the scene with a neutral stance, wants to sell today's fresh catch, and uses a brisk, practical, matter-of-fact voice.",
+            "impact": "material",
+            "evidenceQuote": "Brisk, practical, and exact; favors short declarative sentences packed with weights, prices, and exact arrival times."
+          }
+        ],
+        "evidenceQuotes": [
+          "while mackerel is $4.25 each.",
+          "Nori paid $4.25 for one mackerel and paused to read a damp slip of paper",
+          "a canvas shopping basket, and a raincoat, preparing dinner while tracking down a missing rice delivery.",
+          "Nori Vale draws the damp delivery note from her canvas shopping basket",
+          "Fishmonger Sella (neutral, businesslike | wants to sell today's fresh catch)"
+        ]
+      },
+      "costUsd": 0.012,
+      "attempts": 1,
+      "discardedQuotes": []
+    },
+    {
+      "turnId": "coastal-market-4",
+      "category": "travel",
+      "input": "Nori Vale weaves through the market crowd toward the tram stop, clutching the purchases close and glancing down periodically to check the wrapped fish and glass bottle.",
+      "blockType": "compressedChapters",
+      "decisionScore": 1,
+      "judgeScore": 3,
+      "digest": "1 past chapters compressed",
+      "verdict": {
+        "sufficiency": "critical-detail-loss",
+        "losesLoadBearingFact": true,
+        "digestExistenceHelps": true,
+        "assessment": "The digest '1 past chapters compressed' only indicates that a prior chapter exists, while the actual narration relies on critical continuity details from the full block: the exact delivery note markings for the missing rice delivery, Fishmonger Sella's knowledge boundary and waiting state, the uncollected paid-for mackerel, unpurchased vegetables, and specific Harbor Market landmarks and items.",
+        "missingFacts": [
+          {
+            "fact": "The specific markings and origin details on the soggy delivery note (Millstone Grain Depot, 06:15, H-MKT / DG-2, circled T for early cross-town transfer cart).",
+            "impact": "critical",
+            "evidenceQuote": "Millstone Grain Depot (two crossed wheat stalks beside a boxed number), a blue dispatch timestamp of 06:15, a handwritten routing code of H-MKT / DG-2"
+          },
+          {
+            "fact": "Sella's knowledge state and that the paid-for mackerel ($4.25) is still uncollected at the fish stall.",
+            "impact": "critical",
+            "evidenceQuote": "Sella knows Nori paid $4.25 for one mackerel and paused to read a damp slip of paper, but remains ignorant of the note's contents and the missing rice delivery"
+          },
+          {
+            "fact": "Specific setting and inventory continuity: brick tram shelter, damp commuters, empty dry-goods corner, canvas shopping basket, raincoat, tram pass, coins, and unpurchased vegetables.",
+            "impact": "material",
+            "evidenceQuote": "a brick tram shelter down by the curb held damp commuters waiting for the cross-town line."
+          }
+        ],
+        "evidenceQuotes": [
+          "Missing rice delivery (Millstone Grain Depot, 06:15, H-MKT / DG-2, circled T for early cross-town transfer cart); dinner shopping still incomplete (vegetables unpurchased)",
+          "Sella knows Nori paid $4.25 for one mackerel and paused to read a damp slip of paper, but remains ignorant of the note's contents and the missing rice delivery",
+          "Return to Fishmonger Sella's stall to collect the paid-for mackerel before boarding.",
+          "Across the street, the dry-goods corner remains empty of any rice sack or delivery cart."
+        ]
+      },
+      "costUsd": 0.010674,
+      "attempts": 1,
+      "discardedQuotes": []
+    },
+    {
+      "turnId": "coastal-market-7",
+      "category": "investigation",
+      "input": "Nori Vale pulls out the torn note and leans toward the counter, her eyes darting between the closed delivery ledger and the scrap of paper in her hands as she studies them with focused scrutiny, her brow furrowed as she silently cross-checks details.",
+      "blockType": "compressedChapters",
+      "decisionScore": 1,
+      "judgeScore": 2,
+      "digest": "1 past chapters compressed",
+      "verdict": {
+        "sufficiency": "critical-detail-loss",
+        "losesLoadBearingFact": true,
+        "digestExistenceHelps": false,
+        "assessment": "The digest '1 past chapters compressed' only indicates that a chapter exists, completely erasing the specific markings on the soggy delivery note, Nori's exact coin balance, and her open errand threads (paid-for mackerel at Sella's stall and unpurchased vegetables). The actual narration directly relies on these exact details to resolve the player's cross-check action and maintain continuity.",
+        "missingFacts": [
+          {
+            "fact": "The specific markings on the soggy delivery note (Millstone Grain Depot stamp with boxed number, 06:15 blue dispatch timestamp, H-MKT / DG-2 routing code, and circled T for the early cross-town transfer cart).",
+            "impact": "critical",
+            "evidenceQuote": "stamped mark of the Millstone Grain Depot (two crossed wheat stalks beside a boxed number), a blue dispatch timestamp of 06:15, a handwritten routing code of H-MKT / DG-2 (Harbor Market's second dry-goods drop), and a small circled T"
+          },
+          {
+            "fact": "Nori's exact remaining coin balance after buying the mackerel (11 dollar coins and 11 quarter coins, totaling $13.75).",
+            "impact": "material",
+            "evidenceQuote": "leaving her with 11 dollar coins and 11 quarter coins ($13.75)."
+          },
+          {
+            "fact": "The open thread that Nori has a paid-for mackerel waiting at Fishmonger Sella's stall and still needs to buy dinner vegetables.",
+            "impact": "material",
+            "evidenceQuote": "she still needs to collect the mackerel, buy vegetables for dinner, and trace the missing rice delivery"
+          }
+        ],
+        "evidenceQuotes": [
+          "stamped mark of the Millstone Grain Depot (two crossed wheat stalks beside a boxed number), a blue dispatch timestamp of 06:15, a handwritten routing code of H-MKT / DG-2 (Harbor Market's second dry-goods drop), and a small circled T",
+          "the stamped Millstone Grain Depot emblem, the blue 06:15 dispatch timestamp, the handwritten `H-MKT / DG-2` routing code, and the small circled `T`.",
+          "Nori still holds $13.75 (11 dollar coins, 11 quarter coins). Paid-for mackerel remains at Sella's stall; dinner vegetables still unpurchased.",
+          "1 past chapters compressed"
+        ]
+      },
+      "costUsd": 0.007905,
+      "attempts": 1,
+      "discardedQuotes": []
+    }
+  ],
+  "cacheSummary": {
+    "transitions": 7,
+    "compressionTransitions": 1,
+    "meanPromptEstimatedTokens": 6963.714285714285,
+    "currentHitTokens": 4725,
+    "reorderedHitTokens": 18764,
+    "currentHitFraction": 0.09693103023837854,
+    "reorderedHitFraction": 0.38493414844294915,
+    "incrementalCachedTokens": 14039,
+    "currentCacheSavingsUsd": 0.005315625,
+    "reorderedCacheSavingsUsd": 0.0211095,
+    "incrementalCacheSavingsUsd": 0.015793875,
+    "meanIncrementalCacheSavingsUsdPerTurn": 0.002256267857142857,
+    "uncachedInputCostUsdAtHelium": 0.073119
+  },
+  "cacheRows": [
+    {
+      "transition": "coastal-market-1 -> coastal-market-2",
+      "compressionBoundary": false,
+      "promptEstimatedTokens": 4634,
+      "currentPrefixBytes": 2046,
+      "currentPrefixEstimatedTokens": 511,
+      "currentHitFraction": 0.11027190332326284,
+      "reorderedPrefixBytes": 10400,
+      "reorderedPrefixEstimatedTokens": 2600,
+      "reorderedHitFraction": 0.561070349589987,
+      "incrementalCachedTokens": 2089
+    },
+    {
+      "transition": "coastal-market-2 -> coastal-market-3",
+      "compressionBoundary": false,
+      "promptEstimatedTokens": 5975,
+      "currentPrefixBytes": 761,
+      "currentPrefixEstimatedTokens": 190,
+      "currentHitFraction": 0.031799163179916316,
+      "reorderedPrefixBytes": 8979,
+      "reorderedPrefixEstimatedTokens": 2244,
+      "reorderedHitFraction": 0.37556485355648533,
+      "incrementalCachedTokens": 2054
+    },
+    {
+      "transition": "coastal-market-3 -> coastal-market-4",
+      "compressionBoundary": true,
+      "promptEstimatedTokens": 5175,
+      "currentPrefixBytes": 576,
+      "currentPrefixEstimatedTokens": 144,
+      "currentHitFraction": 0.02782608695652174,
+      "reorderedPrefixBytes": 7286,
+      "reorderedPrefixEstimatedTokens": 1821,
+      "reorderedHitFraction": 0.3518840579710145,
+      "incrementalCachedTokens": 1677
+    },
+    {
+      "transition": "coastal-market-4 -> coastal-market-5",
+      "compressionBoundary": false,
+      "promptEstimatedTokens": 6160,
+      "currentPrefixBytes": 4264,
+      "currentPrefixEstimatedTokens": 1066,
+      "currentHitFraction": 0.17305194805194804,
+      "reorderedPrefixBytes": 12482,
+      "reorderedPrefixEstimatedTokens": 3120,
+      "reorderedHitFraction": 0.5064935064935064,
+      "incrementalCachedTokens": 2054
+    },
+    {
+      "transition": "coastal-market-5 -> coastal-market-6",
+      "compressionBoundary": false,
+      "promptEstimatedTokens": 7596,
+      "currentPrefixBytes": 3754,
+      "currentPrefixEstimatedTokens": 938,
+      "currentHitFraction": 0.12348604528699315,
+      "reorderedPrefixBytes": 11972,
+      "reorderedPrefixEstimatedTokens": 2993,
+      "reorderedHitFraction": 0.3940231700895208,
+      "incrementalCachedTokens": 2055
+    },
+    {
+      "transition": "coastal-market-6 -> coastal-market-7",
+      "compressionBoundary": false,
+      "promptEstimatedTokens": 9222,
+      "currentPrefixBytes": 3754,
+      "currentPrefixEstimatedTokens": 938,
+      "currentHitFraction": 0.1017132942962481,
+      "reorderedPrefixBytes": 11972,
+      "reorderedPrefixEstimatedTokens": 2993,
+      "reorderedHitFraction": 0.32454998915636524,
+      "incrementalCachedTokens": 2055
+    },
+    {
+      "transition": "coastal-market-7 -> coastal-market-8",
+      "compressionBoundary": false,
+      "promptEstimatedTokens": 9984,
+      "currentPrefixBytes": 3754,
+      "currentPrefixEstimatedTokens": 938,
+      "currentHitFraction": 0.09395032051282051,
+      "reorderedPrefixBytes": 11972,
+      "reorderedPrefixEstimatedTokens": 2993,
+      "reorderedHitFraction": 0.2997796474358974,
+      "incrementalCachedTokens": 2055
+    }
+  ],
+  "judgeCostUsd": 0.055002,
+  "judgeReuseNote": "Digest judgments were produced once against identical block contents and reused; deterministic cache/context measurements were rerun on current main."
+}

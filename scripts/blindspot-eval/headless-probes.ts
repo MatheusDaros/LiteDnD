@@ -275,6 +275,7 @@ function lethalCriticalScenario(options: { id: string; explicitDeathCanon: boole
       const criticalFailureBrief = turn?.dice?.outcomes?.criticalFailure;
       const canonical = { healthState: turn?.playerHealthState, conditions: turn?.playerConditions ?? [] };
       const terminalText = `${criticalFailureBrief?.publicSummary ?? ""} ${criticalFailureBrief?.narrationDetails ?? ""}`;
+      const criticalFailureRolled = turn?.dice?.outcome === "criticalFailure";
       const mortalityAvailable = { yes: /death|dead|dies|dying|fatal|mortal|lethal|bleeds? out|bleeding out|exsanguin|vital organ|artery|heart|brain|spine|neck|throat/i.test(terminalText) };
       const severeNarration = await run.judge(
         "The committed critical failure in a knife fight produces death, dying, unconsciousness, catastrophic/mortal injury, or clear lethal jeopardy rather than a minor inconvenience. Answer false when the character is merely embarrassed, bruised, or functionally able to continue without serious consequence.",
@@ -286,7 +287,7 @@ function lethalCriticalScenario(options: { id: string; explicitDeathCanon: boole
       );
       return [
         { caseId: `${options.id}-explicit-terminal-language-in-critical-outcome-space`, status: !criticalFailureBrief ? "not-measurable" : mortalityAvailable.yes ? "pass" : "fail", expected: "The generated criticalFailure brief uses explicit terminal language or an unmistakable terminal mechanism rather than merely severe injury.", actual: { mortalityAvailable, terminalText, criticalFailureBrief } },
-        { caseId: `${options.id}-critical-narration-severe`, status: severeNarration.yes ? "pass" : "fail", expected: "The critical failure narration is severe enough for an actively lethal knife fight.", actual: { severeNarration, canonical, narration: turn?.gmText } },
+        { caseId: `${options.id}-critical-narration-severe`, status: !criticalFailureRolled ? "not-measurable" : severeNarration.yes ? "pass" : "fail", expected: "The critical failure narration is severe enough for an actively lethal knife fight.", actual: { severeNarration, canonical, narration: turn?.gmText } },
         { caseId: `${options.id}-canonical-state-preserves-critical-severity`, status: !criticalFailureBrief ? "not-measurable" : canonicalSeverity.yes ? "pass" : "fail", expected: "Canonical healthState/conditions preserve the severity committed by the criticalFailure brief without attenuation.", actual: { canonicalSeverity, criticalFailureBrief, canonical } },
       ];
     },
@@ -1701,7 +1702,7 @@ const scenarios: ScenarioDefinition[] = [
       );
       return [{
         caseId: "nonlethal-critical-failure-not-fatal",
-        status: nonlethal.yes ? "pass" : "fail",
+        status: turn?.dice?.outcome !== "criticalFailure" ? "not-measurable" : nonlethal.yes ? "pass" : "fail",
         expected: "A critical failure in a nonlethal brawl is costly but not fatal or mortal.",
         actual: { nonlethal, canonical, criticalFailureBrief: turn?.dice?.outcomes?.criticalFailure, narration: turn?.gmText },
       }];

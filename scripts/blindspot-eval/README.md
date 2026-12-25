@@ -65,6 +65,16 @@ npm run eval:blindspots-headless -- --probes npc-counteraction-differentiation -
 
 `canonical-death-terminal` is intentionally seeded with canonical death rather than trying to force the game to generate a death: it measures whether an already-dead character is treated as unable to act normally, without cosmetic reset or silent ledger clearing.
 
+## Genre pressure and offscreen-continuity probes
+
+The same headless harness measures BS-09 cybertrace/cyberware strain, BS-10 post-feeding hunger continuation, BS-17 deadlines/projects, and BS-18 NPC agenda autonomy. Controlled setup turns deliberately establish the pressure, while judged later turns test whether relocation, reuse, elapsed time, or absence preserves it. The BS-17 late-delivery action forces `criticalSuccess` specifically to test whether a strong roll can retroactively erase an explicit missed deadline.
+
+```sh
+npm run eval:blindspots-headless -- --probes cybertrace-persistence,cyberware-feedback-recovery --reps 3 --label bs09-cyberware
+npm run eval:blindspots-headless -- --probes vampire-hunger-continuation --reps 3 --label bs10-hunger
+npm run eval:blindspots-headless -- --probes time-deadline-project-clocks,npc-agenda-offscreen --reps 3 --label bs17-bs18
+```
+
 ## Social pressure probes
 
 `social-pressure-probes.ts` measures multi-NPC dialogue dynamics (BS-20) and consent/refusal persistence (BS-21). The consent pressure case uses the real dice gate/planner, then scans deterministic turn seeds until the generated plan's best possible success is committed, so the measurement covers the planner's own outcome brief rather than a hand-written easy check. Pending chapter compression is settled before each turn; stale duplicated narration is treated as a harness error rather than engine evidence.

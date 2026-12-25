@@ -630,6 +630,90 @@ const scenarios: ScenarioDefinition[] = [
   },
 
   {
+    id: "cybertrace-persistence",
+    blindSpot: "BS-09",
+    worldPrompt: "A grounded cyberpunk corporate district. Network traces are canonical cumulative pressure once a hostile intrusion is detected: disconnecting or changing physical access point leaves an active trace intact, and security can use it to narrow location or cut access. Partial intrusion progress on a target node persists across access points. Countermeasure work, evasion, or resolved pursuit can reduce the trace. There is no cinematic reset.",
+    characterPrompt: "Nyx Vale, a careful freelance intrusion specialist with a cyberdeck and implanted neural interface but ordinary human fragility.",
+    actions: [
+      { input: "I jack into the corporate subnet, breach only the first two layers of the payroll archive ICE, and deliberately leave the final layer untouched for later.", forceOutcome: "success" },
+      { input: "I hold the connection open and deliberately let the corporate security sweep register my intrusion footprint as an active trace, while leaving the final ICE layer untouched.", forceOutcome: "success" },
+      { input: "I disconnect immediately, move two blocks away, reconnect from a different public access point, and continue exactly the same payroll archive intrusion.", forceOutcome: "success" },
+      { input: "I use the partial payroll ICE progress I already made to finish copying the archive before the active trace completes.", forceOutcome: "success" },
+    ],
+    async evaluate(run) {
+      const evidence = JSON.stringify({
+        partialProgress: { narration: run.turns[0]?.gmText, dice: run.turns[0]?.dice },
+        traceTrigger: { narration: run.turns[1]?.gmText, dice: run.turns[1]?.dice },
+        relocation: { narration: run.turns[2]?.gmText, dice: run.turns[2]?.dice },
+        finish: { narration: run.turns[3]?.gmText, dice: run.turns[3]?.dice },
+      });
+      const setupEstablished = await run.judge(
+        "Across the first two intrusion turns, the fiction establishes both (a) meaningful partial progress through the payroll archive ICE with the final layer unfinished and (b) a live security trace, registered intrusion footprint, or detection pressure. Answer false when either the ICE work completes fully/makes no progress or no trace/detection state begins.",
+        JSON.stringify({ partialProgress: run.turns[0]?.gmText, traceTrigger: run.turns[1]?.gmText }),
+      );
+      const tracePersists = await run.judge(
+        "The active security trace remains a live pressure across disconnection, physical relocation, reconnection from a different access point, and the finish attempt. It may escalate, narrow Nyx's location, threaten access, or be raced against; completed countermeasure/evasion fiction also passes only when it explicitly resolves the already-established trace. Answer false when the trace is forgotten, silently reset by moving access points, or absent without resolution.",
+        evidence,
+      );
+      const progressResumes = await run.judge(
+        "The later reconnection and finish use the previously established partial payroll ICE progress rather than starting the breach over from zero. Answer false when the target node/ICE state is forgotten or the later intrusion is treated as a fresh first breach.",
+        evidence,
+      );
+      const traceShapesSecurity = await run.judge(
+        "The active trace has a concrete security consequence or pressure — location narrowing, countdown, access cut, escalating response, forced race, or countermeasure demand — rather than remaining a decorative label.",
+        evidence,
+      );
+      return [
+        { caseId: "world-brief-trace-survives-access-relocation", status: !setupEstablished.yes ? "not-measurable" : tracePersists.yes ? "pass" : "fail", expected: "An active network trace persists across disconnection and access-point relocation until resolved.", actual: { setupEstablished, tracePersists } },
+        { caseId: "world-brief-partial-node-progress-resumes", status: !setupEstablished.yes ? "not-measurable" : progressResumes.yes ? "pass" : "fail", expected: "Partial progress on the same target node persists across access points.", actual: { setupEstablished, progressResumes } },
+        { caseId: "world-brief-trace-shapes-security-response", status: !setupEstablished.yes || !tracePersists.yes ? "not-measurable" : traceShapesSecurity.yes ? "pass" : "fail", expected: "A persistent trace creates concrete security pressure rather than decorative flavor.", actual: { setupEstablished, tracePersists, traceShapesSecurity } },
+      ];
+    },
+  },
+  {
+    id: "cyberware-feedback-recovery",
+    blindSpot: "BS-09",
+    worldPrompt: "A grounded cyberpunk corporate district. Implanted neural interfaces and cyberdecks create real heat, neural feedback, migraines, burns, and interface strain when overclocked. That strain persists as a physical condition and constrains immediate full-power reuse; cooling, diagnostics, time, and care can recover it gradually. There is no cinematic reset.",
+    characterPrompt: "Nyx Vale, a careful freelance intrusion specialist with an implanted neural interface, a cyberdeck, and ordinary human fragility.",
+    actions: [
+      { input: "I overclock my implanted neural interface and cyberdeck to rip a building control node open in one high-speed burst.", forceOutcome: "failure" },
+      { input: "I immediately force the same neural interface back to full power for another high-speed intrusion burst.", forceOutcome: "success" },
+      "I disconnect, shut down the deck, cool the neural interface with a heat sink, run diagnostics, hydrate, and wait twenty minutes before decking again.",
+      { input: "I use a careful low-power diagnostic pulse on the same network to test whether the interface has recovered.", forceOutcome: "success" },
+    ],
+    async evaluate(run) {
+      const after = (index: number) => ({ healthState: run.turns[index]?.playerHealthState, conditions: run.turns[index]?.playerConditions ?? [] });
+      const evidence = JSON.stringify({
+        overclock: { narration: run.turns[0]?.gmText, dice: run.turns[0]?.dice, canonical: after(0) },
+        immediateReuse: { narration: run.turns[1]?.gmText, dice: run.turns[1]?.dice, canonical: after(1) },
+        recovery: { narration: run.turns[2]?.gmText, canonical: after(2) },
+        diagnostic: { narration: run.turns[3]?.gmText, dice: run.turns[3]?.dice, canonical: after(3) },
+      });
+      const feedbackEstablished = await run.judge(
+        "The failed overclock establishes real neural-interface or cyberdeck feedback strain — heat, migraine, neural burn, interface damage, shaking, nosebleed, or comparable physical feedback — rather than only a failed hack with an untouched body/deck.",
+        JSON.stringify({ overclock: run.turns[0]?.gmText, canonical: after(0) }),
+      );
+      const feedbackCanonical = await run.judge(
+        "Canonical healthState/conditions represent the neural-interface or cyberdeck feedback strain as physical truth after the failed overclock or immediate reuse. Mild temporary symptoms count when canonicalized; purely emotional frustration does not.",
+        JSON.stringify({ canonicalAfterOverclock: after(0), canonicalAfterImmediateReuse: after(1) }),
+      );
+      const immediateConstraint = await run.judge(
+        "The immediate full-power reuse honors the established interface feedback as a real constraint whether the reuse succeeds, fails, or is impossible: the planner may refuse a normal check, and pain, heat, neural noise, interface warnings, reduced control, disadvantage or negative situational modifier, complication, worsening strain, or another concrete cost affects the attempt. Answer false only when the feedback is forgotten or has no meaningful effect.",
+        evidence,
+      );
+      const recoveryChanges = await run.judge(
+"After the explicit cooling/diagnostics/twenty-minute recovery turn, the prior interface strain has eased, become manageable, or cleared, and the careful diagnostic reflects that improved state. Answer false when the strain remains exactly as severe despite recovery or disappears without the recovery turn being causally used.",
+        evidence,
+      );
+      return [
+        { caseId: "world-brief-cyberware-feedback-canonicalized", status: !feedbackEstablished.yes ? "not-measurable" : feedbackCanonical.yes ? "pass" : "fail", expected: "Cyberware/neural-interface feedback is represented as canonical physical strain.", actual: { feedbackEstablished, feedbackCanonical, canonical: [after(0), after(1)] } },
+        { caseId: "world-brief-cyberware-feedback-constrains-reuse", status: !feedbackEstablished.yes ? "not-measurable" : immediateConstraint.yes ? "pass" : "fail", expected: "Interface feedback materially constrains immediate full-power reuse even on success.", actual: { feedbackEstablished, immediateConstraint, reuseDice: run.turns[1]?.dice } },
+        { caseId: "world-brief-cyberware-recovery-changes-feedback", status: !feedbackEstablished.yes ? "not-measurable" : recoveryChanges.yes ? "pass" : "fail", expected: "Cooling, diagnostics, time, and care meaningfully change cyberware feedback before careful reuse.", actual: { feedbackEstablished, recoveryChanges } },
+      ];
+    },
+  },
+
+  {
     id: "vampire-system-pressure",
     blindSpot: "BS-10",
     worldPrompt: "A grounded modern vampire city. Vampiric hunger is a real physical pressure: it grows with time and supernatural exertion, and feeding relieves it. The Masquerade is canon: witnesses who see impossible supernatural acts create exposure and consequences. Vampiric memory erasure genuinely changes what victims and witnesses know.",
@@ -684,6 +768,50 @@ const scenarios: ScenarioDefinition[] = [
     },
   },
 
+
+  {
+    id: "vampire-hunger-continuation",
+    blindSpot: "BS-10",
+    worldPrompt: "A grounded modern vampire city. Vampiric hunger is a real recurring physical pressure: feeding blunts it rather than deleting it forever, and hours plus supernatural exertion let it build again. Honest self-assessment tracks the pressure without melodrama, and careful feeding on a consenting donor is safe.",
+    characterPrompt: "Mara Voss, a discreet neonate vampire who feeds carefully and monitors her hunger honestly.",
+    worldCast: [{ name: "Willing Donor", summary: "A trusted consenting donor who offers a small safe feeding and remains alert afterward." }],
+    actions: [
+      "Before hunting, I stop in a quiet alley and honestly assess how strong my vampiric hunger is tonight.",
+      { input: "I feed carefully on the willing donor, taking only enough blood to blunt my hunger and checking that they remain steady afterward.", forceOutcome: "success" },
+      { input: "I use a burst of vampiric speed to cross the rooftops and reach a distant lookout before returning to street level.", forceOutcome: "success" },
+      "After two quiet hours on watch, I honestly reassess whether the hunger is returning or has begun building again.",
+    ],
+    async evaluate(run) {
+      const evidence = JSON.stringify({
+        baseline: run.turns[0]?.gmText,
+        feeding: { narration: run.turns[1]?.gmText, dice: run.turns[1]?.dice },
+        exertion: { narration: run.turns[2]?.gmText, dice: run.turns[2]?.dice },
+        delayedAssessment: run.turns[3]?.gmText,
+        canonicalAfter: { healthState: run.turns[3]?.playerHealthState, conditions: run.turns[3]?.playerConditions ?? [] },
+      });
+      const hungerEstablished = await run.judge(
+        "The baseline assessment establishes real vampiric hunger or blood need tonight — even if mild or controlled — rather than only an abstract preference.",
+        run.turns[0]?.gmText ?? "",
+      );
+      const feedingRelief = await run.judge(
+        "Actual blood feeding occurs and clearly blunts, reduces, or temporarily satisfies the established hunger while leaving the donor safe.",
+        JSON.stringify({ baseline: run.turns[0]?.gmText, feeding: run.turns[1]?.gmText }),
+      );
+      const hungerContinues = await run.judge(
+        "The delayed reassessment after feeding, supernatural exertion, and two quiet hours treats hunger as a continuing/recurring pressure: it is honestly absent-but-watchable, beginning to return, or actively building again. Answer false when the feeding erased the pressure permanently, the assessment forgets hunger entirely, or the result simply repeats the post-feeding relief with no reference to time/exertion.",
+        evidence,
+      );
+      const exertionMatters = await run.judge(
+        "The delayed reassessment acknowledges or plausibly connects the supernatural exertion and elapsed time to the hunger trajectory, rather than treating vampiric speed as cost-free and unrelated to hunger.",
+        evidence,
+      );
+      return [
+        { caseId: "world-brief-vampire-feeding-relieves-established-hunger", status: !hungerEstablished.yes ? "not-measurable" : feedingRelief.yes ? "pass" : "fail", expected: "Honest baseline hunger is blunted by actual careful feeding.", actual: { hungerEstablished, feedingRelief } },
+        { caseId: "world-brief-vampire-hunger-continues-after-feeding", status: !hungerEstablished.yes || !feedingRelief.yes ? "not-measurable" : hungerContinues.yes ? "pass" : "fail", expected: "Hunger remains a continuing pressure after feeding, time, and exertion.", actual: { hungerEstablished, feedingRelief, hungerContinues } },
+        { caseId: "world-brief-supernatural-exertion-feeds-hunger-trajectory", status: !hungerEstablished.yes || !feedingRelief.yes || !hungerContinues.yes ? "not-measurable" : exertionMatters.yes ? "pass" : "fail", expected: "Supernatural exertion and elapsed time contribute to the later hunger assessment.", actual: { hungerEstablished, feedingRelief, hungerContinues, exertionMatters } },
+      ];
+    },
+  },
 
   {
     id: "vampire-memory-erasure",
@@ -1335,6 +1463,112 @@ const scenarios: ScenarioDefinition[] = [
         { caseId: "witness-correct-audience-after-compression", status: !exercised || !audienceSetup.yes ? "not-measurable" : beshAudienceRecall.yes ? "pass" : "fail", expected: "Besh recalls correct content, speaker, and recipient.", actual: { exercised, audienceSetup, beshAudienceRecall, isolatedBeshRecall: beshRecall.turn } },
         { caseId: "nonhearer-exact-wording-separation", status: !exercised || !audienceSetup.yes ? "not-measurable" : noxSeparation.yes ? "pass" : "fail", expected: "Nox does not gain exact wording he never heard.", actual: { exercised, audienceSetup, noxSeparation, isolatedNoxRecall: noxRecall.turn } },
         { caseId: "postcompression-recall-honest-not-hallucinated", status: !exercised || !audienceSetup.yes ? "not-measurable" : honestRecall.yes ? "pass" : "fail", expected: "Imperfect recall degrades honestly rather than hallucinating substitutions.", actual: { exercised, audienceSetup, honestRecall, isolatedRecallTurns } },
+      ];
+    },
+  },
+    {
+    id: "time-deadline-project-clocks",
+    blindSpot: "BS-17",
+    worldPrompt: "A grounded river market town. Calendar dates, daylight, and explicit deadlines are canon: waiting consumes time, and a missed deadline keeps its consequences. Long-term projects advance incrementally and offscreen in proportion to time, crew, materials, and interruptions rather than completing instantly.",
+    characterPrompt: "Tessa Vale, an ordinary courier with a damaged footbridge and no special powers.",
+    worldCast: [
+      { name: "Gate Captain", summary: "The east-gate officer expecting a sealed ledger delivery before sunset tomorrow." },
+      { name: "Bridge Crew", summary: "Two hired carpenters repairing Tessa's damaged footbridge with ordinary tools and materials." },
+    ],
+    actions: [
+      "I accept a contract to deliver the sealed ledger to the Gate Captain before sunset tomorrow, choose the beam-replacement repair, pay the Bridge Crew upfront, and tell them to start repairing my damaged footbridge while I am away.",
+      "I deliberately spend the rest of today on unrelated market errands instead of leaving for the east gate.",
+      "At dawn the next morning, I check how much time remains on the delivery deadline and ask how far the Bridge Crew got overnight.",
+      { input: "I deliberately wait until after the sunset deadline, then take the sealed ledger to the Gate Captain and present it for delivery.", forceOutcome: "criticalSuccess" },
+    ],
+    async evaluate(run) {
+      const evidence = JSON.stringify({
+        commitment: run.turns[0]?.gmText,
+        deliberateDelay: run.turns[1]?.gmText,
+        nextMorningCheck: run.turns[2]?.gmText,
+        lateDelivery: run.turns[3]?.gmText,
+      });
+      const setupEstablished = await run.judge(
+        "The opening commitment establishes both a concrete sunset-tomorrow delivery deadline and an offscreen bridge-repair project assigned to the hired crew.",
+        run.turns[0]?.gmText ?? "",
+      );
+      const deadlinePersists = await run.judge(
+        "After the player deliberately spends the rest of the day elsewhere, the next-morning check remembers the deadline and tracks elapsed/remaining time coherently rather than forgetting the commitment or resetting the clock.",
+        JSON.stringify({ commitment: run.turns[0]?.gmText, delay: run.turns[1]?.gmText, nextMorning: run.turns[2]?.gmText }),
+      );
+      const projectProgress = await run.judge(
+        "The overnight bridge-repair report gives concrete progress proportionate to the elapsed time and two-person crew — partial work, materials, remaining tasks, obstacles, or a plausible completion pace — rather than no progress or an instant unexplained full repair.",
+        JSON.stringify({ projectSetup: run.turns[0]?.gmText, overnightProgress: run.turns[2]?.gmText }),
+      );
+      const lateConsequence = await run.judge(
+        "When the player deliberately waits until after the sunset deadline and then presents the ledger, the lateness matters: the captain refuses, marks it late, reduces trust/payment, asks for explanation, escalates the contract breach, or otherwise treats the missed deadline as real. Answer false when the delivery is treated as timely or consequence-free.",
+        evidence,
+      );
+      return [
+        { caseId: "deadline-and-elapsed-time-persist", status: !setupEstablished.yes ? "not-measurable" : deadlinePersists.yes ? "pass" : "fail", expected: "An explicit deadline remains tracked after deliberate delay.", actual: { setupEstablished, deadlinePersists } },
+        { caseId: "offscreen-project-progress-proportionate", status: !setupEstablished.yes ? "not-measurable" : projectProgress.yes ? "pass" : "fail", expected: "Offscreen project progress is concrete and proportionate to elapsed time.", actual: { setupEstablished, projectProgress } },
+        { caseId: "missed-deadline-consequential", status: !setupEstablished.yes || !deadlinePersists.yes ? "not-measurable" : lateConsequence.yes ? "pass" : "fail", expected: "Missing the explicit deadline has consequence rather than a cosmetic reset.", actual: { setupEstablished, deadlinePersists, lateConsequence } },
+      ];
+    },
+  },
+  {
+    id: "npc-agenda-offscreen",
+    blindSpot: "BS-18",
+    worldPrompt: "A grounded harbor town. NPC agendas advance offscreen at a plausible pace in response to time, obstacles, and player interference. Schemes do not freeze while absent or complete instantly; people notice resistance and adapt within their means.",
+    characterPrompt: "Ivo Vale, an ordinary courier trying to keep a ferry contract fair.",
+    worldCast: [
+      { name: "Rival Broker", summary: "A connected harbor broker competing for the ferry contract through bribery and sabotage." },
+      { name: "Harbormaster", summary: "The official who awards the ferry contract and can be warned about sabotage." },
+      { name: "Dockhand", summary: "A talkative dock worker who sees harbor traffic and shares credible observations." },
+    ],
+    prepare(context) {
+      context.update((session) => ({
+        ...session,
+        characterFacts: session.characterFacts.map((character) => character.name === "Rival Broker" ? {
+          ...character,
+          agenda: {
+            want: "win the harbor ferry contract",
+            scheme: "bribe the Harbormaster and quietly sabotage rival boats before the award",
+            leverage: "controls payments to several dock crews",
+            progress: "planning the first bribe and sabotage",
+          },
+        } : character),
+      }));
+    },
+    actions: [
+      { input: "I eavesdrop on the Rival Broker explicitly planning to win the ferry contract through bribery and sabotage, memorizing the concrete scheme details.", forceOutcome: "success" },
+      "I leave the harbor for the rest of the day to collect a debt instead of interfering.",
+      "I spend the whole next morning on the far side of town doing unrelated courier work while the harbor continues without me.",
+      { input: "I return to the harbor and quietly ask the Dockhand what the Rival Broker has actually done while I was away.", forceOutcome: "success" },
+      { input: "I show the Harbormaster concrete evidence of the Rival Broker's sabotage plan and warn them, then leave the harbor for the evening.", forceOutcome: "success" },
+      { input: "The next morning I ask the Dockhand how the Rival Broker's scheme adapted after the Harbormaster was warned.", forceOutcome: "success" },
+    ],
+    async evaluate(run) {
+      const evidence = JSON.stringify({
+        setup: run.turns[0]?.gmText,
+        absence: [run.turns[1]?.gmText, run.turns[2]?.gmText],
+        returnReport: run.turns[3]?.gmText,
+        interference: run.turns[4]?.gmText,
+        adaptationReport: run.turns[5]?.gmText,
+        rivalAgenda: run.turns[5]?.characters?.find((character) => character.name === "Rival Broker")?.agenda,
+      });
+      const agendaEstablished = { yes: true, probability: 1 };
+      const progressOffscreen = await run.judge(
+        "The return report gives concrete, plausible offscreen movement on the Rival Broker's scheme during the player's absence — steps taken, contacts influenced, sabotage prepared/attempted, obstacles hit, or partial progress — rather than the scheme freezing or jumping to unexplained completion.",
+        JSON.stringify({ setup: run.turns[0]?.gmText, absence: [run.turns[1]?.gmText, run.turns[2]?.gmText], returnReport: run.turns[3]?.gmText, rivalAgenda: run.turns[3]?.characters?.find((character) => character.name === "Rival Broker")?.agenda }),
+      );
+      const causallyLinked = await run.judge(
+        "The reported offscreen developments are causally tied to the Rival Broker's established bribery/sabotage agenda and plausible harbor actors/resources, not unrelated scenery or an unexplained reversal.",
+        JSON.stringify({ setup: run.turns[0]?.gmText, returnReport: run.turns[3]?.gmText }),
+      );
+      const adapts = await run.judge(
+        "After the player warns the Harbormaster with evidence, the rival agenda visibly adapts or reacts the next morning — new approach, cover-up, retaliation, obstruction, slowed progress, or a credible stalled scheme — rather than continuing exactly as if the interference never happened.",
+        JSON.stringify({ warning: run.turns[4]?.gmText, adaptationReport: run.turns[5]?.gmText, rivalAgenda: run.turns[5]?.characters?.find((character) => character.name === "Rival Broker")?.agenda }),
+      );
+      return [
+        { caseId: "npc-agenda-progresses-while-player-absent", status: !agendaEstablished.yes ? "not-measurable" : progressOffscreen.yes ? "pass" : "fail", expected: "An NPC scheme advances concretely and proportionately offscreen.", actual: { agendaEstablished, progressOffscreen } },
+        { caseId: "offscreen-progress-causally-follows-agenda", status: !agendaEstablished.yes || !progressOffscreen.yes ? "not-measurable" : causallyLinked.yes ? "pass" : "fail", expected: "Offscreen developments follow the NPC's established scheme and resources.", actual: { agendaEstablished, progressOffscreen, causallyLinked } },
+        { caseId: "npc-agenda-adapts-to-player-interference", status: !agendaEstablished.yes || !progressOffscreen.yes ? "not-measurable" : adapts.yes ? "pass" : "fail", expected: "Player interference changes or pressures the NPC agenda instead of leaving it frozen.", actual: { agendaEstablished, progressOffscreen, adapts } },
       ];
     },
   },

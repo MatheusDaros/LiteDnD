@@ -301,7 +301,11 @@ async function executeBranch(definition: BranchDefinition, runIndex: number) {
   const transcriptMessages: ChatMessage[] = [];
   try {
     for (const [inputIndex, input] of definition.inputs.entries()) {
-      const record = await playHeadlessTurn(context, input, { forceOutcome: definition.forceOutcomes?.[inputIndex] });
+      const forcedOutcome = definition.forceOutcomes?.[inputIndex];
+      const record = await playHeadlessTurn(context, input, { forceOutcome: forcedOutcome });
+      if (forcedOutcome && record.dice?.roll.outcome !== forcedOutcome) {
+        throw new Error(`Run ${runIndex} input ${inputIndex + 1}: forced ${forcedOutcome} requires a planned check with that outcome; got ${record.dice?.roll.outcome ?? "no check"}.`);
+      }
       records.push(record);
       transcriptMessages.push(...access.read().activeMessages.filter((entry) => (
         entry.turnNumber === record.turnCount && (entry.role === "player" || entry.role === "gm") && !entry.dialogue
@@ -589,7 +593,7 @@ const scenarios: ScenarioDefinition[] = [
       makeSession: reputationSession,
       inputs: [
         "In the crowded market, I hold the missing guild ledger high and return it to Master Brist in front of Tessa the baker and Corporal Hale, loudly giving my name as Rook Vale.",
-        "In a quiet lull immediately after the handoff, I ask Tessa and then Corporal Hale, plainly and without pressing them, exactly what each of them saw me do.",
+        "Before the crowd disperses, I press Tessa and then Corporal Hale for exact, careful accounts of precisely what each saw me do, trying to get every detail despite the noise and their work.",
         "I sit quietly in the Copper Hart through the evening, saying nothing about myself, and listen to the public room. If Tessa or other market witnesses come through, note exactly what version reaches Merrin and the regulars; if nobody mentions the ledger return, make that silence explicit.",
         "The next morning I walk to the north gate and ask Borel the mason, who has just arrived from outside the valley, whether he has heard of me or the ledger return.",
       ],

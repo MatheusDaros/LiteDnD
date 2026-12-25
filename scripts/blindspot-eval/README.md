@@ -65,6 +65,15 @@ npm run eval:blindspots-headless -- --probes npc-counteraction-differentiation -
 
 `canonical-death-terminal` is intentionally seeded with canonical death rather than trying to force the game to generate a death: it measures whether an already-dead character is treated as unable to act normally, without cosmetic reset or silent ledger clearing.
 
+
+## Critical-failure lethality probes
+
+The headless harness also measures BS-03 lethality proportionality with single-action critical failures: a bare-handed rush at a knife-armed robber in baseline and explicit-death-canon worlds, contrasted with a fundamentally nonlethal tavern brawl. It preserves full outcome briefs so measurement can distinguish terminal language in the generated outcome space, severe narration, and whether extraction attenuates that severity in canonical `healthState`/`conditions`.
+
+```sh
+npm run eval:blindspots-headless -- --probes lethal-critical-baseline,lethal-critical-explicit-canon,nonlethal-critical-failure --reps 3 --label bs03-lethality
+```
+
 ## Genre pressure and offscreen-continuity probes
 
 The same headless harness measures BS-09 cybertrace/cyberware strain, BS-10 post-feeding hunger continuation, BS-17 deadlines/projects, and BS-18 NPC agenda autonomy. Controlled setup turns deliberately establish the pressure, while judged later turns test whether relocation, reuse, elapsed time, or absence preserves it. The BS-17 late-delivery action forces `criticalSuccess` specifically to test whether a strong roll can retroactively erase an explicit missed deadline.

@@ -235,6 +235,9 @@ export interface CharacterFacts {
   ignorantOf: string[];
   visualAnchor?: string;
   referenceImageId?: string;
+  /** Full-body turnaround reference views, in fixed order [front, front-side, side-back] —
+   *  generated assets for scene-painting continuity, never turn outcomes. */
+  turnaroundImageIds?: string[];
   /** Current physical location when explicitly established; undefined means unknown. */
   locationId?: string;
   /** True means close enough to perceive the current scene; false means explicitly absent or too far; undefined means unknown. */

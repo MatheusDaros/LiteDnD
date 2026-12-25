@@ -1624,6 +1624,8 @@ type PortraitSubject = {
   world?: string;
   scene?: string;
   physicalProperties?: CharacterSetupProperties;
+  /** Equipment and carried items the turnaround must show worn, holstered, or held where natural. */
+  inventorySummary?: string;
 };
 
 export function generateReferencePortrait({ subject, ...request }: ModelRequest & {
@@ -1651,6 +1653,34 @@ export async function reviseReferencePortrait({ portrait, instruction, subject, 
       "Treat subject.physicalProperties as hard constraints for visible age, sex or gender presentation, height, build, and weight; if the prose description or reference image conflicts with those explicit values, the explicit values win. Do not add labels, other subjects, or text. Character and context: " + JSON.stringify(subject),
     ].join(" "),
   });
+}
+
+const turnaroundViews = [
+  ["front", "standing facing the viewer directly, front view"],
+  ["frontSide", "three-quarter front view, body turned slightly to one side, face still partly visible"],
+  ["sideBack", "rear three-quarter view, seen mostly from behind over the shoulder"],
+] as const;
+
+/** Generates the three full-body turnaround reference views [front, front-side, side-back] for a
+ *  character, using their face portrait as the identity reference. These become the canonical
+ *  references for scene generation — full-body wardrobe, build, and equipment continuity. */
+export async function generateTurnaroundReferences({ subject, portrait, ...request }: ModelRequest & {
+  subject: PortraitSubject;
+  portrait: string;
+}): Promise<string[]> {
+  if (!portrait.trim()) throw new Error("A reference portrait is required before generating turnaround views.");
+  const views = await Promise.all(turnaroundViews.map(([, view]) => generateSceneImage({
+    ...request, costKind: "portrait-image", referenceImages: [portrait],
+    primaryPrompt: [
+      `Create a single full-body character reference image, ${view}, for visual continuity in a tabletop story.`,
+      "The reference image is this character's face portrait — preserve their exact identity, face, build, and wardrobe.",
+      "Show the whole body head to toe in neutral light on a simple plain background, standing in a relaxed neutral pose.",
+      "Treat subject.physicalProperties as hard constraints for visible age, sex or gender presentation, height, build, and weight; if anything conflicts, the explicit values win.",
+      "Equipment and carried items from subject.inventorySummary must appear worn, holstered, or held where natural — never omit signature gear.",
+      "Do not add labels, other subjects, or text. Character and context: " + JSON.stringify(subject),
+    ].join(" "),
+  })));
+  return views;
 }
 
 export async function compressChapter(request: SessionRequest): Promise<{ title: string; summary: string }> {

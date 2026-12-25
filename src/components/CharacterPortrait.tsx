@@ -1,6 +1,6 @@
 "use client";
 
-import { ImagePlus, Upload, UserRound } from "lucide-react";
+import { ImagePlus, Images, Upload, UserRound } from "lucide-react";
 import { useRef, useState } from "react";
 import type { CharacterFacts } from "@/lib/types";
 import { useStoredImage } from "./useStoredImage";
@@ -27,9 +27,10 @@ export async function readPortraitUpload(file: File): Promise<string> {
   }
 }
 
-export function CharacterPortrait({ character, savePortrait, locked }: {
+export function CharacterPortrait({ character, savePortrait, generateTurnarounds, locked }: {
   character: CharacterFacts;
   savePortrait: SavePortrait;
+  generateTurnarounds?: (characterId: string) => Promise<void>;
   locked: boolean;
 }) {
   const image = useStoredImage(character.referenceImageId);
@@ -47,6 +48,22 @@ export function CharacterPortrait({ character, savePortrait, locked }: {
       setError(failure instanceof Error ? failure.message : "The portrait could not be saved.");
     } finally {
       setPending(false);
+    }
+  }
+
+  const [turnaroundPending, setTurnaroundPending] = useState(false);
+  const [turnaroundError, setTurnaroundError] = useState("");
+
+  async function makeTurnarounds() {
+    if (!generateTurnarounds) return;
+    setTurnaroundPending(true);
+    setTurnaroundError("");
+    try {
+      await generateTurnarounds(character.id);
+    } catch (failure) {
+      setTurnaroundError(failure instanceof Error ? failure.message : "The reference views could not be generated.");
+    } finally {
+      setTurnaroundPending(false);
     }
   }
 
@@ -77,6 +94,28 @@ export function CharacterPortrait({ character, savePortrait, locked }: {
           : !hasAnchor && <p className="mt-2 text-xs text-stone-400">Without a visual anchor, generation uses the current scene context.</p>}
         {error && <p role="alert" className="mt-2 text-xs text-rose-300">{error}</p>}
       </div>
+      <div className="w-full">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-sm font-medium text-stone-200">Full-body reference views</p>
+          {generateTurnarounds ? <button type="button" className="button px-2! text-xs!" disabled={locked || pending || turnaroundPending || !character.referenceImageId}
+            title={character.referenceImageId ? "Generate front, front-side, and side-back views" : "Generate or upload a portrait first — reference views build on it"}
+            onClick={() => void makeTurnarounds()}>
+            <Images size={13} aria-hidden="true" /> {character.turnaroundImageIds?.length ? "Regenerate views" : "Generate views"}
+          </button> : null}
+        </div>
+        {turnaroundPending ? <p role="status" className="mt-2 text-xs text-stone-300">Painting three full-body views…</p> : null}
+        {turnaroundError && <p role="alert" className="mt-2 text-xs text-rose-300">{turnaroundError}</p>}
+        {character.turnaroundImageIds?.length ? <div className="mt-2 flex gap-2">
+          {character.turnaroundImageIds.map((id, index) => <TurnaroundThumb key={id} imageId={id} name={character.name} view={["front", "front-side", "side-back"][index] ?? `view ${index + 1}`} />)}
+        </div> : <p className="mt-1.5 text-xs text-stone-500">Reference views keep the whole body — wardrobe, build, gear — consistent in scene art.</p>}
+      </div>
     </div>
   );
+}
+
+function TurnaroundThumb({ imageId, name, view }: { imageId: string; name: string; view: string }) {
+  const image = useStoredImage(imageId);
+  if (!image) return null;
+  return <ExpandablePortrait src={image} alt={`${view} reference view of ${name}`} sizes="72px"
+    className="relative grid size-18 shrink-0 place-items-center overflow-hidden rounded-lg border border-stone-700 bg-stone-950/45 text-stone-500" />;
 }

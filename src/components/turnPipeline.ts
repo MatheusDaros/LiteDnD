@@ -1,6 +1,7 @@
 import {
   assessDiceGate,
   compressChapter,
+  generateTurnaroundReferences,
   assessDialogueInterruption,
   assessSceneVolatility,
   generateIdentityCard,
@@ -58,12 +59,14 @@ export function compressionProposal(session: GameSession, reason: string): Pendi
 
 
 function withCurrentReferenceImages(characterFacts: CharacterFacts[], currentFacts: readonly CharacterFacts[]): CharacterFacts[] {
-  const currentReferences = new Map(currentFacts.map(({ id, referenceImageId }) => [id, referenceImageId]));
+  const currentReferences = new Map(currentFacts.map(({ id, referenceImageId, turnaroundImageIds }) => [id, { referenceImageId, turnaroundImageIds }]));
   return characterFacts.map((character) => {
-    const referenceImageId = currentReferences.get(character.id);
+    const carried = currentReferences.get(character.id);
     const next = { ...character };
-    if (referenceImageId) next.referenceImageId = referenceImageId;
+    if (carried?.referenceImageId) next.referenceImageId = carried.referenceImageId;
     else delete next.referenceImageId;
+    if (carried?.turnaroundImageIds?.length) next.turnaroundImageIds = carried.turnaroundImageIds;
+    else delete next.turnaroundImageIds;
     return next;
   });
 }
@@ -463,14 +466,15 @@ export function switchTurnVariant({ session, messageId, canonIndex }: {
   // the discarded telling's own narration, so even the initial want/scheme is colored by events
   // that never happened in the selected branch. a missing agenda is regenerated from canon the
   // next time the character is mentioned — the faithful source for the selected telling
-  const currentIdentity = new Map(session.characterFacts.flatMap(({ id, voiceCard, referenceImageId }) =>
-    (voiceCard || referenceImageId) ? [[id, { voiceCard, referenceImageId }] as const] : []));
+  const currentIdentity = new Map(session.characterFacts.flatMap(({ id, voiceCard, referenceImageId, turnaroundImageIds }) =>
+    (voiceCard || referenceImageId || turnaroundImageIds?.length) ? [[id, { voiceCard, referenceImageId, turnaroundImageIds }] as const] : []));
   const finalFacts = (ledgerUpdate?.characterFacts ?? rolledBackFacts).map((character) => {
     const carried = currentIdentity.get(character.id);
     if (!carried) return character;
     return {
       ...character,
       ...(character.referenceImageId || !carried.referenceImageId ? {} : { referenceImageId: carried.referenceImageId }),
+      ...(character.turnaroundImageIds?.length || !carried.turnaroundImageIds?.length ? {} : { turnaroundImageIds: carried.turnaroundImageIds }),
       ...(character.voiceCard || !carried.voiceCard ? {} : { voiceCard: carried.voiceCard }),
     };
   });
@@ -1008,7 +1012,10 @@ export async function setCharacterPortrait({ read, update, characterId, load }: 
     next = update((current) => stillCurrent(current) ? {
       ...current,
       characterFacts: current.characterFacts.map((character) => (
-        character.id === characterId ? { ...character, referenceImageId } : character
+        // a replacement portrait invalidates turnaround views generated from the old one —
+        // they are appearance references of that portrait's identity, so keeping them would
+        // paint the previous face into future scenes. the player regenerates views on demand.
+        character.id === characterId ? { ...character, referenceImageId, turnaroundImageIds: undefined } : character
       )),
     } : null);
   } finally {
@@ -1017,6 +1024,61 @@ export async function setCharacterPortrait({ read, update, characterId, load }: 
   if (next) await pruneImages(before, next);
   return Boolean(next);
 }
+
+const turnaroundInFlight = new Set<string>();
+
+/** Generates the three full-body turnaround reference views for a character and stores them on
+ *  their facts. Uses the face portrait as identity reference; inventorySummary keeps signature
+ *  gear visible. On regeneration the old views are orphaned and pruned. Concurrent calls for the
+ *  same character collapse to a no-op — the first generation owns the write. */
+export async function generateCharacterTurnarounds({ read, update, characterId, subject, ...request }: SessionAccess & {
+  apiKey: string; model: string; costKind?: string;
+  onGenerationCost?: import("../lib/generationCosts").GenerationCostReporter;
+  characterId: string;
+  subject: {
+    name?: string; role?: string; visualAnchor?: string; world?: string; scene?: string;
+    physicalProperties?: Record<string, unknown>; inventorySummary?: string;
+  };
+}): Promise<boolean> {
+  if (turnaroundInFlight.has(characterId)) return false;
+  const target = read()?.characterFacts.find(({ id }) => id === characterId);
+  if (!target?.referenceImageId) return false;
+  turnaroundInFlight.add(characterId);
+  try {
+    const portrait = await loadSceneImage(target.referenceImageId).catch(() => null);
+    if (!portrait) return false;
+    const views = await generateTurnaroundReferences({ ...request, subject, portrait } as Parameters<typeof generateTurnaroundReferences>[0]);
+    const before = read();
+    if (!before || !before.characterFacts.some(({ id }) => id === characterId)) return false;
+    const ids: string[] = [];
+    try {
+      for (const view of views) {
+        const imageId = crypto.randomUUID();
+        await saveSceneImage(imageId, view);
+        ids.push(imageId);
+      }
+    } catch (failure) {
+      await deleteSceneImages(ids).catch(() => {});
+      throw failure;
+    }
+    let next: GameSession | null = null;
+    try {
+      next = update((current) => current.characterFacts.some(({ id }) => id === characterId) ? {
+        ...current,
+        characterFacts: current.characterFacts.map((character) => (
+          character.id === characterId ? { ...character, turnaroundImageIds: [...ids] } : character
+        )),
+      } : null);
+    } finally {
+      if (!next) await deleteSceneImages(ids).catch(() => {});
+    }
+    if (next) await pruneImages(before, next);
+    return Boolean(next);
+  } finally {
+    turnaroundInFlight.delete(characterId);
+  }
+}
+
 
 export async function confirmChapter({ read, update, apiKey, models }: Settings & SessionAccess): Promise<void> {
   const session = read();
@@ -1188,10 +1250,15 @@ export async function paintScene({
     ...ready.characterFacts.filter(({ isPlayer, id }) => !isPlayer && mentioned.has(id)),
   ];
   const portraits: { name: string; image: string; id: string; visualAnchor?: string }[] = [];
-  for (const { name, referenceImageId, visualAnchor } of matching) {
-    if (!referenceImageId) continue;
-    const image = await loadSceneImage(referenceImageId).catch(() => null);
-    if (image) portraits.push({ name, image, id: referenceImageId, visualAnchor });
+  for (const { name, referenceImageId, turnaroundImageIds, visualAnchor } of matching) {
+    // full-body turnaround views are the stronger scene reference when they exist — wardrobe,
+    // build, and equipment continuity — otherwise fall back to the face portrait
+    const ids = turnaroundImageIds?.length ? turnaroundImageIds : referenceImageId ? [referenceImageId] : [];
+    for (const id of ids) {
+      const image = await loadSceneImage(id).catch(() => null);
+      if (image) portraits.push({ name, image, id, visualAnchor });
+      if (portraits.length === 14) break;
+    }
     if (portraits.length === 14) break;
   }
   const recentLimit = Math.min(3, Math.max(0, 14 - portraits.length));

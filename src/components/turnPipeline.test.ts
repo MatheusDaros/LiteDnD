@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
-import { buildEditedTurnSession, cancelDiceCheck, commitDiceRoll, ensureIdentityCard, prepareDiceForTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runTurn, confirmChapter, ensureCharacterPortrait, paintScene, setCharacterPortrait, switchTurnVariant, type SessionUpdate } from "./turnPipeline";
+import { buildEditedTurnSession, cancelDiceCheck, commitDiceRoll, ensureIdentityCard, prepareDiceForTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runTurn, confirmChapter, ensureCharacterPortrait, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, type SessionUpdate } from "./turnPipeline";
 import { normalizePlayerMechanics, type DiceCheckPlan } from "../lib/dice";
 
 const io = vi.hoisted(() => ({
@@ -13,6 +13,7 @@ const io = vi.hoisted(() => ({
   directSceneImagePrompt: vi.fn(),
   generateSceneImage: vi.fn(),
   generateReferencePortrait: vi.fn(),
+  generateTurnaroundReferences: vi.fn(),
   compressChapter: vi.fn(),
   assessDiceGate: vi.fn(),
   planDiceCheck: vi.fn(),
@@ -766,6 +767,80 @@ describe("character portraits", () => {
   });
 });
 
+describe("turnaround reference views", () => {
+  const mara = { id: "mara", name: "Mara Vale", visualAnchor: "A brass ring", knownFacts: [], ignorantOf: [] };
+  const portrait = "data:image/png;base64,Ag==";
+  const views = ["data:image/png;base64,Rg==", "data:image/png;base64,RnM=", "data:image/png;base64,c2I="];
+
+  it("generates three views, stores them in fixed order, and requires a portrait", async () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, characterFacts: [{ ...mara, referenceImageId: "mara-ref" }] }));
+    io.loadSceneImage.mockImplementation(async (id: string) => id === "mara-ref" ? portrait : null);
+    io.generateTurnaroundReferences.mockResolvedValue(views);
+    const generated = await generateCharacterTurnarounds({
+      read, update, apiKey: "key", model: "image-model", characterId: "mara", subject: { name: "Mara" },
+    });
+    expect(generated).toBe(true);
+    expect(io.generateTurnaroundReferences).toHaveBeenCalledWith(expect.objectContaining({ portrait }));
+    const ids = read().characterFacts[0].turnaroundImageIds;
+    expect(ids).toHaveLength(3);
+    expect(io.saveSceneImage).toHaveBeenCalledTimes(3);
+    expect(ids![0]).not.toBe(ids![1]);
+    // fixed order is preserved
+    expect(io.saveSceneImage.mock.calls.map(([id]) => id)).toEqual(ids);
+    // no portrait → nothing to anchor identity to
+    update((session) => ({ ...session, characterFacts: [{ ...mara }] }));
+    await expect(generateCharacterTurnarounds({
+      read, update, apiKey: "key", model: "image-model", characterId: "mara", subject: { name: "Mara" },
+    })).resolves.toBe(false);
+  });
+
+  it("regeneration orphans the old views and concurrent calls collapse", async () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, characterFacts: [{ ...mara, referenceImageId: "mara-ref", turnaroundImageIds: ["old-1", "old-2", "old-3"] }] }));
+    io.loadSceneImage.mockImplementation(async (id: string) => id === "mara-ref" ? portrait : null);
+    io.generateTurnaroundReferences.mockResolvedValue(views);
+    let resolveFirst: ((value: string[]) => void) | undefined;
+    io.generateTurnaroundReferences.mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }));
+    const first = generateCharacterTurnarounds({ read, update, apiKey: "key", model: "image-model", characterId: "mara", subject: { name: "Mara" } });
+    // a second call while the first is in flight collapses to a no-op
+    await expect(generateCharacterTurnarounds({ read, update, apiKey: "key", model: "image-model", characterId: "mara", subject: { name: "Mara" } })).resolves.toBe(false);
+    resolveFirst!(views);
+    await expect(first).resolves.toBe(true);
+    expect(io.deleteSceneImages).toHaveBeenCalledWith(["old-1", "old-2", "old-3"]);
+  });
+
+  it("replacing a portrait drops turnaround views generated from the old one", async () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, characterFacts: [{ ...mara, referenceImageId: "old-ref", turnaroundImageIds: ["ta-1", "ta-2", "ta-3"] }] }));
+    io.loadSceneImage.mockImplementation(async () => null);
+    await setCharacterPortrait({ read, update, characterId: "mara", load: async () => portrait });
+    const maraAfter = read().characterFacts[0];
+    expect(maraAfter.referenceImageId).not.toBe("old-ref");
+    expect(maraAfter.turnaroundImageIds).toBeUndefined();
+  });
+
+  it("paints scenes from turnaround views instead of the face portrait when present", async () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, characterFacts: [{ ...mara, referenceImageId: "mara-ref", turnaroundImageIds: ["ta-1", "ta-2", "ta-3"] }] }));
+    const loaded: string[] = [];
+    io.loadSceneImage.mockImplementation(async (id: string) => { loaded.push(id); return "data:image/png;base64,Aw=="; });
+    io.generateSceneImage.mockResolvedValue(portrait);
+    io.streamNarration.mockResolvedValue("Mara waits at the pier.");
+    io.extractLedgerUpdate.mockResolvedValue({});
+    io.directSceneImagePrompt.mockResolvedValue({ ledger: "", primaryPrompt: "pier scene", negativeTags: "" });
+    const opening = await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
+    if (!opening) throw new Error("Expected opening scene");
+    update((session) => ({ ...session, characterFacts: session.characterFacts.map((c) => c.id === "mara" ? { ...c, referenceImageId: "mara-ref", turnaroundImageIds: ["ta-1", "ta-2", "ta-3"] } : c) }));
+    loaded.length = 0;
+    await paintScene({ ...settings, ...opening, read, update });
+    expect(loaded).toContain("ta-1");
+    expect(loaded).toContain("ta-2");
+    expect(loaded).toContain("ta-3");
+    expect(loaded).not.toContain("mara-ref");
+  });
+});
+
 
 function dicePlanFixture(partial: Partial<DiceCheckPlan> = {}): DiceCheckPlan {
   const briefs = { publicSummary: "stake", narrationDetails: "detail" };
@@ -904,6 +979,23 @@ describe("turn branching", () => {
     const restored = switchTurnVariant({ session: switched!, messageId: "g1", canonIndex: 1 });
     expect(restored!.activeMessages[1].prose).toBe("The door slams open.");
     expect(restored!.ledger.journal.map((entry) => entry.id)).toEqual(["j-b"]);
+  });
+
+  it("carries turnaround views and portraits across canon switches", () => {
+    const session = branchedSession();
+    // the npc existed before the turn (so memoryBefore has them bare), and their references
+    // were generated after the turn — surface identity, not a turn outcome
+    const bare = { id: "npc1", name: "Vesna", knownFacts: [], ignorantOf: [] };
+    const dressed = { ...bare, referenceImageId: "npc-ref", turnaroundImageIds: ["ta-1", "ta-2", "ta-3"] };
+    session.activeMessages[1].memoryBefore = { ...session.activeMessages[1].memoryBefore!, characterFacts: [bare] };
+    session.characterFacts = [dressed];
+    const switched = switchTurnVariant({ session, messageId: "g1", canonIndex: 0 });
+    const npc = switched!.characterFacts.find(({ id }) => id === "npc1");
+    expect(npc?.referenceImageId).toBe("npc-ref");
+    expect(npc?.turnaroundImageIds).toEqual(["ta-1", "ta-2", "ta-3"]);
+    // and back again — assets survive both directions
+    const restored = switchTurnVariant({ session: switched!, messageId: "g1", canonIndex: 1 });
+    expect(restored!.characterFacts[0].turnaroundImageIds).toEqual(["ta-1", "ta-2", "ta-3"]);
   });
 
   it("rejects invalid navigation targets", () => {

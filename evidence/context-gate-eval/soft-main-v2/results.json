@@ -872,35 +872,19 @@
       "judgeScore": 2,
       "digest": "carrying 5 items in 5 stacks; 0 other inventory stacks present",
       "verdict": {
-        "sufficiency": "existence-helpful-but-detail-loss",
-        "losesLoadBearingFact": true,
+        "sufficiency": "digest-sufficient",
+        "losesLoadBearingFact": false,
         "digestExistenceHelps": true,
-        "assessment": "The digest prevents the GM from assuming Rurik is empty-handed by confirming he carries 5 items, but it strips out the actual item names, types, and capabilities. Because the narration directly references the shortbow and arrows, short sword, round shield, and coil of hemp rope in its tactical options, replacing the full block with the digest loses material continuity detail.",
-        "missingFacts": [
-          {
-            "fact": "Rurik carries a Shortbow and Arrows (with a dozen iron-tipped arrows), enabling ranged counterfire.",
-            "impact": "material",
-            "evidenceQuote": "Ready the shortbow and arrows to peek around the cart and fire at the advancing spearmen."
-          },
-          {
-            "fact": "Rurik carries a Short Sword and Round Shield suited for close-quarters defense.",
-            "impact": "material",
-            "evidenceQuote": "Draw the short sword and round shield to prepare a close-quarters defense at the cart's edge."
-          },
-          {
-            "fact": "Rurik carries a fifty-foot Coil of Hemp Rope suitable for makeshift traps.",
-            "impact": "material",
-            "evidenceQuote": "Use the coil of hemp rope to set a quick trip-line or snare across the muddy approach before the spearmen arrive."
-          }
-        ],
+        "assessment": "All five items carried by Rurik are already explicitly named in the retained characterKnowledge visualAnchor block. The actual narration does not rely on any of the item-specific descriptions, quantities, or states (such as arrow count or rope length) that are unique to the full inventoryStates block. The digest preserves the item count and prevents false absence, making it a safe soft substitute here.",
+        "missingFacts": [],
         "evidenceQuotes": [
           "carrying 5 items in 5 stacks; 0 other inventory stacks present",
-          "Ready the shortbow and arrows to peek around the cart and fire at the advancing spearmen.",
-          "Draw the short sword and round shield to prepare a close-quarters defense at the cart's edge.",
-          "Use the coil of hemp rope to set a quick trip-line or snare across the muddy approach before the spearmen arrive."
+          "Rurik carries a bow and arrows, a short sword, a round shield, a dagger, and a coil of rope.",
+          "1. Ready the shortbow and arrows to peek around the cart and fire at the advancing spearmen.",
+          "3. Use the coil of hemp rope to set a quick trip-line or snare across the muddy approach before the spearmen arrive."
         ]
       },
-      "costUsd": 0.0105345,
+      "costUsd": 0.01275,
       "attempts": 1,
       "discardedQuotes": []
     },
@@ -913,42 +897,29 @@
       "judgeScore": 2,
       "digest": "3 character knowledge records present",
       "verdict": {
-        "sufficiency": "critical-detail-loss",
+        "sufficiency": "existence-helpful-but-detail-loss",
         "losesLoadBearingFact": true,
         "digestExistenceHelps": true,
-        "assessment": "While the digest indicates that three character knowledge records exist, it strips away every essential tactical, inventory, and characterization detail used in the narration. The actual narration relies directly on Voss's grenade inventory, Reyes's and Chen's exact cover positions and active suppression assignments, and Chen's distinctive verbal tics and voice cadence.",
+        "assessment": "Plot continuity, character positions, and current orders survive in activeTranscript, locationsPresence, and characterSetup, so the digest is not a critical continuity failure. However, replacing characterKnowledge with a 3-record digest loses both squadmates' voiceCards and verbal tics—most notably Chen's explicit rule to refer to targets by clock position and geometry ('two o'clock, second deck'), which the actual narration uses directly and which does not appear anywhere else in the soft-gated context.",
         "missingFacts": [
           {
-            "fact": "Voss's loadout includes two smoke grenades and one fragmentation grenade, which drives the ammo tracking and tactical vectors.",
+            "fact": "Chen's verbal tic of tapping his rifle stock before reporting and referring to targets purely by clock position and geometry ('two o'clock, second deck').",
             "impact": "material",
-            "evidenceQuote": "two smoke grenades, one fragmentation grenade"
+            "evidenceQuote": "Taps the cheek of his rifle stock before reporting; refers to targets purely by clock position and geometry ('two o'clock, second deck'); never uses nicknames or profanity."
           },
           {
-            "fact": "Reyes is positioned at the concrete planter by the newsstand suppressing the sedan hoods.",
-            "impact": "critical",
-            "evidenceQuote": "Ordered to the concrete planter by the newsstand to suppress the sedan hoods"
-          },
-          {
-            "fact": "Chen is positioned at the bus tail rear axle suppressing the second-floor MG team.",
-            "impact": "critical",
-            "evidenceQuote": "Ordered to the bus tail rear axle to suppress the second-floor window; MG team is forced back from the sill."
-          },
-          {
-            "fact": "Chen's voice card specifies tapping the cheek of his rifle stock before reporting and calling targets by clock position ('two o'clock, second deck').",
-            "impact": "material",
-            "evidenceQuote": "Taps the cheek of his rifle stock before reporting; refers to targets purely by clock position and geometry ('two o'clock, second deck')"
+            "fact": "Reyes's voiceCard defining his clipped, rhythmic speech pattern and verbal tics ('solid', 'clean').",
+            "impact": "minor",
+            "evidenceQuote": "Ends quick acknowledgments with 'solid' or 'clean'; avoids names in favor of callsigns or positional descriptors ('left flank', 'point')"
           }
         ],
         "evidenceQuotes": [
-          "two smoke grenades, one fragmentation grenade",
-          "Ordered to the concrete planter by the newsstand to suppress the sedan hoods",
-          "Ordered to the bus tail rear axle to suppress the second-floor window; MG team is forced back from the sill.",
-          "Taps the cheek of his rifle stock before reporting; refers to targets purely by clock position and geometry ('two o'clock, second deck')",
-          "Behind the rear axle, Chen flinches from the ricochet, taps the cheek of his rifle stock once, and fires two short bursts straight back into the smoke-hazed sill.",
-          "From the newsstand planter, Reyes ducks a chip of concrete and snaps a glance across the open, unscreened lane."
+          "Taps the cheek of his rifle stock before reporting; refers to targets purely by clock position and geometry ('two o'clock, second deck'); never uses nicknames or profanity.",
+          "taps the cheek of his rifle stock once, and fires two short bursts straight back into the smoke-hazed sill. <speech speaker=\"Chen\" emotion=\"focused\" tone=\"flat and clipped\">“Two o’clock, second deck. Still up.”</speech>",
+          "3 character knowledge records present"
         ]
       },
-      "costUsd": 0.0138885,
+      "costUsd": 0.016908,
       "attempts": 1,
       "discardedQuotes": []
     },
@@ -962,35 +933,28 @@
       "digest": "3 character knowledge records present",
       "verdict": {
         "sufficiency": "existence-helpful-but-detail-loss",
-        "losesLoadBearingFact": true,
+        "losesLoadBearingFact": false,
         "digestExistenceHelps": true,
-        "assessment": "The digest only notes that 3 character knowledge records exist, which prevents falsely treating the scene as having no character records, but it loses specific continuity details used directly in the narration and GM tick: Nori Vale's known mackerel price ($4.25), her canvas shopping basket and missing rice delivery goal, and Fishmonger Sella's identity, agenda, neutral stance, and brisk voice card.",
+        "assessment": "For this specific narration, nearly everything the GM actually uses (Sella's brisk tone, her stall state, and the mackerel transaction) survives in activeTranscript and retrievedJournal. However, the digest elides Fishmonger Sella's explicit voiceCard and relationship metrics, as well as the entire record for Neighbor Ansel, a retired porter who notices market deliveries—an important story hook not present anywhere else in the retained soft context.",
         "missingFacts": [
           {
-            "fact": "Nori Vale knows mackerel costs $4.25 each, which the GM tick cites when summarizing what Fishmonger Sella knows.",
+            "fact": "Neighbor Ansel's identity and role as a retired porter who rides the tram and notices market deliveries.",
             "impact": "material",
-            "evidenceQuote": "while mackerel is $4.25 each."
+            "evidenceQuote": "\"name\":\"Neighbor Ansel\",\"role\":\"A retired porter who often rides the same tram and notices market deliveries.\""
           },
           {
-            "fact": "Nori Vale carries a canvas shopping basket and is tracking down a missing rice delivery, both referenced in the narration and NPC Knowledge Gate.",
-            "impact": "material",
-            "evidenceQuote": "a canvas shopping basket, and a raincoat, preparing dinner while tracking down a missing rice delivery."
-          },
-          {
-            "fact": "Fishmonger Sella is present in the scene with a neutral stance, wants to sell today's fresh catch, and uses a brisk, practical, matter-of-fact voice.",
-            "impact": "material",
-            "evidenceQuote": "Brisk, practical, and exact; favors short declarative sentences packed with weights, prices, and exact arrival times."
+            "fact": "Fishmonger Sella's explicit voiceCard guidelines and numeric neutral relationship values.",
+            "impact": "minor",
+            "evidenceQuote": "\"playerRelationship\":\"Fishmonger Sella's stance toward the player: trust neutral (0.0), warmth neutral (0.0), respect neutral (0.0)\""
           }
         ],
         "evidenceQuotes": [
-          "while mackerel is $4.25 each.",
-          "Nori paid $4.25 for one mackerel and paused to read a damp slip of paper",
-          "a canvas shopping basket, and a raincoat, preparing dinner while tracking down a missing rice delivery.",
-          "Nori Vale draws the damp delivery note from her canvas shopping basket",
-          "Fishmonger Sella (neutral, businesslike | wants to sell today's fresh catch)"
+          "3 character knowledge records present",
+          "\"name\":\"Neighbor Ansel\",\"role\":\"A retired porter who often rides the same tram and notices market deliveries.\"",
+          "“Whole, then, or do you want it filleted before the paper catches the rain?”"
         ]
       },
-      "costUsd": 0.012,
+      "costUsd": 0.0152385,
       "attempts": 1,
       "discardedQuotes": []
     },
@@ -1006,32 +970,38 @@
         "sufficiency": "critical-detail-loss",
         "losesLoadBearingFact": true,
         "digestExistenceHelps": true,
-        "assessment": "The digest '1 past chapters compressed' only indicates that a prior chapter exists, while the actual narration relies on critical continuity details from the full block: the exact delivery note markings for the missing rice delivery, Fishmonger Sella's knowledge boundary and waiting state, the uncollected paid-for mackerel, unpurchased vegetables, and specific Harbor Market landmarks and items.",
+        "assessment": "The digest only signals that one past chapter exists and prevents total false absence, but compressing it away removes critical continuity facts absent from the rest of the soft-gated context. While inventoryStates preserves the soggy delivery note, coins, and Sella holding the paid-for mackerel, the note's exact markings (Millstone Grain Depot, 06:15, H-MKT / DG-2, circled T for the early cross-town transfer cart), Sella's agenda and knowledge boundary, the brick tram shelter setting with waiting commuters, and the unpurchased vegetables thread are all lost from the available soft context yet directly used in the actual narration.",
         "missingFacts": [
           {
-            "fact": "The specific markings and origin details on the soggy delivery note (Millstone Grain Depot, 06:15, H-MKT / DG-2, circled T for early cross-town transfer cart).",
+            "fact": "The delivery note's specific markings (Millstone Grain Depot, 06:15 timestamp, H-MKT / DG-2 routing code, and circled T indicating the early cross-town transfer cart).",
             "impact": "critical",
-            "evidenceQuote": "Millstone Grain Depot (two crossed wheat stalks beside a boxed number), a blue dispatch timestamp of 06:15, a handwritten routing code of H-MKT / DG-2"
+            "evidenceQuote": "a blue dispatch timestamp of 06:15, a handwritten routing code of H-MKT / DG-2 (Harbor Market's second dry-goods drop), and a small circled T beside the depot clerk's initials indicating the parcel was routed off the early cross-town transfer cart."
           },
           {
-            "fact": "Sella's knowledge state and that the paid-for mackerel ($4.25) is still uncollected at the fish stall.",
-            "impact": "critical",
+            "fact": "Sella's neutral stance, agenda, and exact knowledge boundary (ignorant of the note's contents and the missing rice delivery).",
+            "impact": "material",
             "evidenceQuote": "Sella knows Nori paid $4.25 for one mackerel and paused to read a damp slip of paper, but remains ignorant of the note's contents and the missing rice delivery"
           },
           {
-            "fact": "Specific setting and inventory continuity: brick tram shelter, damp commuters, empty dry-goods corner, canvas shopping basket, raincoat, tram pass, coins, and unpurchased vegetables.",
+            "fact": "The Harbor Market scene layout including the brick tram shelter with damp commuters waiting for the cross-town line.",
             "impact": "material",
-            "evidenceQuote": "a brick tram shelter down by the curb held damp commuters waiting for the cross-town line."
+            "evidenceQuote": "while a brick tram shelter down by the curb held damp commuters waiting for the cross-town line."
+          },
+          {
+            "fact": "The open thread that dinner vegetables are still unpurchased.",
+            "impact": "material",
+            "evidenceQuote": "she still needs to collect the mackerel, buy vegetables for dinner, and trace the missing rice delivery via DG-2, the early cross-town transfer cart, or Millstone Grain Depot."
           }
         ],
         "evidenceQuotes": [
-          "Missing rice delivery (Millstone Grain Depot, 06:15, H-MKT / DG-2, circled T for early cross-town transfer cart); dinner shopping still incomplete (vegetables unpurchased)",
+          "1 past chapters compressed",
+          "a blue dispatch timestamp of 06:15, a handwritten routing code of H-MKT / DG-2 (Harbor Market's second dry-goods drop), and a small circled T beside the depot clerk's initials indicating the parcel was routed off the early cross-town transfer cart.",
           "Sella knows Nori paid $4.25 for one mackerel and paused to read a damp slip of paper, but remains ignorant of the note's contents and the missing rice delivery",
-          "Return to Fishmonger Sella's stall to collect the paid-for mackerel before boarding.",
-          "Across the street, the dry-goods corner remains empty of any rice sack or delivery cart."
+          "while a brick tram shelter down by the curb held damp commuters waiting for the cross-town line.",
+          "she still needs to collect the mackerel, buy vegetables for dinner, and trace the missing rice delivery via DG-2, the early cross-town transfer cart, or Millstone Grain Depot."
         ]
       },
-      "costUsd": 0.010674,
+      "costUsd": 0.0185565,
       "attempts": 1,
       "discardedQuotes": []
     },
@@ -1044,35 +1014,29 @@
       "judgeScore": 2,
       "digest": "1 past chapters compressed",
       "verdict": {
-        "sufficiency": "critical-detail-loss",
-        "losesLoadBearingFact": true,
-        "digestExistenceHelps": false,
-        "assessment": "The digest '1 past chapters compressed' only indicates that a chapter exists, completely erasing the specific markings on the soggy delivery note, Nori's exact coin balance, and her open errand threads (paid-for mackerel at Sella's stall and unpurchased vegetables). The actual narration directly relies on these exact details to resolve the player's cross-check action and maintain continuity.",
+        "sufficiency": "existence-helpful-but-detail-loss",
+        "losesLoadBearingFact": false,
+        "digestExistenceHelps": true,
+        "assessment": "The core load-bearing delivery note facts used in the narration (Millstone Grain Depot, 06:15 timestamp, H-MKT / DG-2 routing code, and circled T) survive in characterKnowledge, and the coin/mackerel/rice state survives in inventoryStates and activeTranscript. Only minor descriptive details of the note (the blue ink of the timestamp, the boxed number on the depot stamp, and that the routing code was handwritten) are lost when compressedChapters is reduced to its digest.",
         "missingFacts": [
           {
-            "fact": "The specific markings on the soggy delivery note (Millstone Grain Depot stamp with boxed number, 06:15 blue dispatch timestamp, H-MKT / DG-2 routing code, and circled T for the early cross-town transfer cart).",
-            "impact": "critical",
-            "evidenceQuote": "stamped mark of the Millstone Grain Depot (two crossed wheat stalks beside a boxed number), a blue dispatch timestamp of 06:15, a handwritten routing code of H-MKT / DG-2 (Harbor Market's second dry-goods drop), and a small circled T"
+            "fact": "The Millstone Grain Depot stamp includes two crossed wheat stalks beside a boxed number.",
+            "impact": "minor",
+            "evidenceQuote": "the stamped mark of the Millstone Grain Depot (two crossed wheat stalks beside a boxed number)"
           },
           {
-            "fact": "Nori's exact remaining coin balance after buying the mackerel (11 dollar coins and 11 quarter coins, totaling $13.75).",
-            "impact": "material",
-            "evidenceQuote": "leaving her with 11 dollar coins and 11 quarter coins ($13.75)."
-          },
-          {
-            "fact": "The open thread that Nori has a paid-for mackerel waiting at Fishmonger Sella's stall and still needs to buy dinner vegetables.",
-            "impact": "material",
-            "evidenceQuote": "she still needs to collect the mackerel, buy vegetables for dinner, and trace the missing rice delivery"
+            "fact": "The 06:15 dispatch timestamp is in blue ink and the H-MKT / DG-2 routing code is handwritten.",
+            "impact": "minor",
+            "evidenceQuote": "a blue dispatch timestamp of 06:15, a handwritten routing code of H-MKT / DG-2"
           }
         ],
         "evidenceQuotes": [
-          "stamped mark of the Millstone Grain Depot (two crossed wheat stalks beside a boxed number), a blue dispatch timestamp of 06:15, a handwritten routing code of H-MKT / DG-2 (Harbor Market's second dry-goods drop), and a small circled T",
-          "the stamped Millstone Grain Depot emblem, the blue 06:15 dispatch timestamp, the handwritten `H-MKT / DG-2` routing code, and the small circled `T`.",
-          "Nori still holds $13.75 (11 dollar coins, 11 quarter coins). Paid-for mackerel remains at Sella's stall; dinner vegetables still unpurchased.",
-          "1 past chapters compressed"
+          "the stamped mark of the Millstone Grain Depot (two crossed wheat stalks beside a boxed number), a blue dispatch timestamp of 06:15, a handwritten routing code of H-MKT / DG-2",
+          "The delivery note is from Millstone Grain Depot, timestamped 06:15, with routing code H-MKT / DG-2 (Harbor Market's second dry-goods drop) and a circled T indicating the early cross-town transfer cart.",
+          "The depot’s boxed number matches the stamp on Nori’s soggy note, the dispatch time of 06:15 sits just forty-five minutes ahead of the shop’s 7:00 AM receiving stamp"
         ]
       },
-      "costUsd": 0.007905,
+      "costUsd": 0.0186765,
       "attempts": 1,
       "discardedQuotes": []
     }
@@ -1178,6 +1142,5 @@
       "incrementalCachedTokens": 2055
     }
   ],
-  "judgeCostUsd": 0.055002,
-  "judgeReuseNote": "Digest judgments were produced once against identical block contents and reused; deterministic cache/context measurements were rerun on current main."
+  "judgeCostUsd": 0.0821295
 }

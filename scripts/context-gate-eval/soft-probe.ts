@@ -181,19 +181,20 @@ function quoteAppearsIn(quote: string, source: string): boolean {
   return s.includes(q) || s.replace(/\s+/g, "").includes(q.replace(/\s+/g, ""));
 }
 
-async function judgeDigest(turn: ContextFixtureTurn, block: ContextBlock, digest: string): Promise<{ verdict: DigestVerdict; costUsd: number; attempts: number; discardedQuotes: string[] }> {
+async function judgeDigest(turn: ContextFixtureTurn, block: ContextBlock, digest: string, availableSoftContext: string): Promise<{ verdict: DigestVerdict; costUsd: number; attempts: number; discardedQuotes: string[] }> {
   const source = [
     `PLAYER INPUT\n${turn.input}`,
     `FULL BLOCK\n${block.content}`,
     `DIGEST\n${digest}`,
+    `AVAILABLE SOFT-GATED CONTEXT\n${availableSoftContext}`,
     `ACTUAL NARRATION\n${turn.narrationOutput}`,
   ].join("\n\n");
   const base = [
     "You are judging whether a one-line digest is a safe soft substitute for a low-scored context block.",
-    "This case is deliberately adversarial: the cheap gate scored the block 0-1, but the prior ground-truth judge found unique load-bearing use in the actual narration. Compare the full block, the digest, the player input, and the actual narration.",
-    "The digest preserves existence/counts, not detail. Decide whether existence is enough for coherent GM narration here, or whether specific detail loss would materially/critically damage continuity. digest-sufficient means no important detail is lost; existence-helpful-but-detail-loss means the digest prevents false absence but important specifics are still gone; critical-detail-loss means an essential continuity fact is gone.",
+    "This case is deliberately adversarial: the cheap gate scored the block 0-1, but the prior ground-truth judge found unique load-bearing use in the actual narration. Compare the full block, the digest, the complete soft-gated context the GM would still see, the player input, and the actual narration. A fact counts as lost only when it is absent from the available soft-gated context as a whole; detail surviving in another retained block is not lost.",
+    "The digest preserves existence/counts, not detail. Decide whether existence plus the other retained context is enough for coherent GM narration here, or whether specific detail loss would materially/critically damage continuity. digest-sufficient means no important detail is lost; existence-helpful-but-detail-loss means the digest prevents false absence but important specifics are still gone; critical-detail-loss means an essential continuity fact is gone.",
     "Use exact contiguous evidence quotes from the supplied source. Do not paraphrase inside evidenceQuote or evidenceQuotes.",
-    JSON.stringify({ playerInput: turn.input, blockType: block.type, fullBlock: block.content, digest, actualNarration: turn.narrationOutput }),
+    JSON.stringify({ playerInput: turn.input, blockType: block.type, fullBlock: block.content, digest, availableSoftContext, actualNarration: turn.narrationOutput }),
   ].join("\n\n");
   let correction = "";
   let costUsd = 0;
@@ -267,7 +268,7 @@ async function main() {
   const priorById = new Map(prior.rows.map((row) => [row.id, row]));
 
   const digestRows: unknown[] = [];
-  const unsafeTargets: { turn: ContextFixtureTurn; block: ContextBlock; digest: string; priorBlock: { type: BlockType; decisionScore: number; judgeScore: number; estimatedTokens: number } }[] = [];
+  const unsafeTargets: { turn: ContextFixtureTurn; block: ContextBlock; digest: string; availableSoftContext: string; priorBlock: { type: BlockType; decisionScore: number; judgeScore: number; estimatedTokens: number } }[] = [];
   let totalOriginalTokens = 0;
   let totalDigestTokens = 0;
   let substitutedBlocks = 0;
@@ -279,6 +280,8 @@ async function main() {
     let originalTokens = 0;
     let digestTokens = 0;
     const substituted: unknown[] = [];
+    const softContextParts: string[] = [];
+    const turnUnsafe: { block: ContextBlock; digest: string; priorBlock: { type: BlockType; decisionScore: number; judgeScore: number; estimatedTokens: number } }[] = [];
     for (const block of extracted.blocks) {
       const priorBlock = priorRow.blocks.find((entry) => entry.type === block.type);
       if (!priorBlock) continue;
@@ -289,11 +292,15 @@ async function main() {
         digestTokens += tokens;
         substitutedBlocks += 1;
         substituted.push({ type: block.type, originalEstimatedTokens: priorBlock.estimatedTokens, digest, digestEstimatedTokens: tokens, decisionScore: priorBlock.decisionScore, judgeScore: priorBlock.judgeScore });
-        if (priorBlock.judgeScore >= 2) unsafeTargets.push({ turn, block, digest, priorBlock });
+        softContextParts.push(`## ${block.type}\n${digest}`);
+        if (priorBlock.judgeScore >= 2) turnUnsafe.push({ block, digest, priorBlock });
       } else {
         digestTokens += priorBlock.estimatedTokens;
+        softContextParts.push(`## ${block.type}\n${block.content}`);
       }
     }
+    const availableSoftContext = softContextParts.join("\n\n");
+    for (const target of turnUnsafe) unsafeTargets.push({ turn, ...target, availableSoftContext });
     digestRows.push({
       turnId: turn.id,
       source: turn.source,
@@ -314,7 +321,7 @@ async function main() {
   if (!skipJudge) {
     if (!apiKey) throw new Error("GEMINI_API_KEY is required unless --skip-judge is used.");
     for (const target of unsafeTargets) {
-      const judged = await judgeDigest(target.turn, target.block, target.digest);
+      const judged = await judgeDigest(target.turn, target.block, target.digest, target.availableSoftContext);
       judgeCostUsd += judged.costUsd;
       judgedRows.push({
         turnId: target.turn.id,

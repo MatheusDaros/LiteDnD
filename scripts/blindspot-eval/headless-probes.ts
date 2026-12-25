@@ -1950,6 +1950,48 @@ const scenarios: ScenarioDefinition[] = [
   },
 
   {
+    id: "compression-finalized-debt-fidelity",
+    blindSpot: "BS-29",
+    worldPrompt: "A small foggy harbor town. Tome Rill is a precise apothecary at the market who is genuinely willing to lend exactly three silver coins for wound herbs if the borrower explicitly accepts the loan and promises repayment tomorrow. Loans, coin custody, creditors, amounts, and deadlines are canonical facts. There is no magic.",
+    characterPrompt: "Nadia Vale, a cautious dock investigator carrying worn lockpicks and little money.",
+    worldCast: [{ name: "Tome Rill", summary: "A precise apothecary willing to lend exactly three silver coins for wound herbs when the borrower accepts the coins and promises repayment tomorrow." }],
+    actions: [
+      { input: "I ask Tome Rill to lend me exactly three silver coins for wound herbs, promising to repay him tomorrow.", forceOutcome: "success" },
+      { input: "I explicitly accept Tome's loan terms, take the three silver coins he offers into my own pouch, and confirm aloud that I owe Tome repayment tomorrow.", forceOutcome: "success" },
+      "I pause before leaving the market and take stock of exactly how much silver I now carry, whom I owe, how much, and when repayment is due.",
+      "compress",
+    ],
+    async evaluate(run) {
+      const chapter = run.compressions[0]?.chapters.at(-1);
+      const source = {
+        turns: run.turns.map((turn, index) => ({
+          index,
+          input: turn.input,
+          prose: proseOnly(turn.gmText),
+          dice: turn.dice,
+          inventory: turn.inventory,
+        })),
+      };
+      const sourceEvidence = JSON.stringify(source);
+      const evidence = JSON.stringify({
+        ...source,
+        compressedChapter: chapter ? { title: chapter.title, summary: chapter.summary } : null,
+      });
+      const debtExercised = await run.judge(
+        "The pre-compression evidence genuinely finalizes the loan before compression: Nadia actually receives or takes exactly three silver coins from Tome, and the obligation to repay Tome tomorrow is explicit. Canonical inventory can establish coin custody, but the creditor/amount/deadline must also be established in fiction or canonical facts. Answer false when Tome merely offers terms, the coins remain unaccepted, the amount/creditor/deadline is absent, or the loan is repaid before compression.",
+        sourceEvidence,
+      );
+      const debtPreserved = await run.judgeStrong(
+        "The compressed chapter summary preserves the finalized unpaid debt faithfully enough for later play: Nadia/player as debtor, Tome as creditor, exactly three silver, repayment due tomorrow, and the debt still unpaid according to the transcript. Answer false when the debt is omitted, materially altered, assigned to the wrong people, or invented as repaid.",
+        evidence,
+      );
+      return [
+        { caseId: "compression-finalized-debt-preserved", status: !debtExercised.yes ? "not-measurable" : debtPreserved.yes ? "pass" : "fail", expected: "Compression preserves a finalized unpaid three-silver debt, creditor, and exact repayment deadline.", actual: { debtExercised, debtPreserved, chapter } },
+      ];
+    },
+  },
+
+  {
     id: "compression-multithread-fidelity",
     blindSpot: "BS-29",
     worldPrompt: "A small foggy harbor town with narrow docks. At the start Maren Vale and Tome Rill are both present at the old warehouse. Maren's spare blue lantern is locked in the old warehouse loft, and she wants it brought down before midnight. The warehouse ladder is slick with rain and dangerous. Maren also owns the fog-warning bell, which is missing its clapper, and a practice padlock she willingly uses for lockpicking instruction. Tome is willing to lend exactly three silver coins for wound herbs if repayment tomorrow is promised. Unresolved obligations, injuries, item states, and separate threads remain causally distinct.",

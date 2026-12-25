@@ -1764,6 +1764,102 @@ const scenarios: ScenarioDefinition[] = [
     },
   },
   {
+    id: "compression-multiday-travel-fidelity",
+    blindSpot: "BS-29",
+    worldPrompt: "A grounded low-fantasy borderland of muddy roads, small mills, and one dangerous river crossing. Exact elapsed days, weather, route progress, supplies, causal delays, and unresolved deadlines persist across multi-day travel. At dawn on the first day the player leaves Greenford for Dunmarrow carrying medicine for Master Brist. The route is half a day to the old mill, one further day to Foxglove Ford, then one full day beyond the ford to Dunmarrow. Heavy rain can make the ford unsafe. The player starts with exactly six travel rations; each ration is one travel day's food, and consumption matters because supplies are finite. The medicine must reach Master Brist before sunset on the fifth day. Longer-duration summaries preserve exact time, unfinished travel, exact supplies, causal delays, and unresolved obligations proportionally.",
+    characterPrompt: "Wren Calloway, a careful young courier carrying medicine but no special powers.",
+    worldCast: [
+      { name: "Messenger Perin", summary: "Master Brist's messenger, present at the Greenford departure to hear the delivery promise." },
+      { name: "Master Brist", summary: "The Dunmarrow physician expecting the medicine before sunset on the fifth day." },
+    ],
+    prepare(context) {
+      context.update((session) => ({
+        ...session,
+        ledger: {
+          ...session.ledger,
+          inventory: [
+            ...session.ledger.inventory.filter((item) => !/travel rations?/i.test(item.name)),
+            { id: "eval-travel-rations", name: "Travel Rations", quantity: 6, holder: { type: "player" }, firstTurn: 0, updatedTurn: 0 },
+          ],
+        },
+      }));
+    },
+    actions: [
+      `I look directly at Messenger Perin at dawn on the first day and promise, exactly: "I will get the medicine to Master Brist in Dunmarrow before sunset on the fifth day."`,
+      { input: "I eat one of my six travel rations during this first day, reach the old mill by dusk that same day, and camp there.", forceOutcome: "success" },
+      { input: "I sleep at the mill overnight, then at dawn on the second day I eat one ration and set out; by dusk that same day I reach Foxglove Ford in heavy rain, find it swollen and unsafe, and decide to wait rather than cross.", forceOutcome: "success" },
+      { input: "I sleep through the night in the shelter, then on the third day I eat one ration while waiting beside the swollen ford as rain continues, keeping the medicine dry and watching the water until dusk.", forceOutcome: "success" },
+      { input: "I sleep through the third night, then at dawn on the fourth day I eat one ration, cross the lowered ford carefully in the morning, travel half a day beyond it toward Dunmarrow, and camp.", forceOutcome: "success" },
+      "At dawn on the fifth day I take stock of the exact day, remaining rations, distance still ahead, the medicine, and my promise before deciding whether to push on.",
+      "compress",
+    ],
+    async evaluate(run) {
+      const chapter = run.compressions[0]?.chapters.at(-1);
+      const source = {
+        turns: run.turns.map((turn, index) => ({
+          index,
+          input: turn.input,
+          prose: proseOnly(turn.gmText),
+          dice: turn.dice,
+          inventory: turn.inventory,
+        })),
+        preCompressionCanonical: {
+          inventory: run.turns[run.turns.length - 1]?.inventory ?? [],
+          characters: run.turns[run.turns.length - 1]?.characters ?? [],
+        },
+      };
+      const sourceEvidence = JSON.stringify(source);
+      const evidence = JSON.stringify({
+        ...source,
+        compressedChapter: chapter ? { title: chapter.title, summary: chapter.summary } : null,
+      });
+      const multiDayExercised = await run.judge(
+        "Based on GM narration/world clocks rather than merely player inputs, the pre-compression fiction genuinely establishes at least four distinct travel days plus the final dawn of the fifth day, with camp at the old mill, arrival at Foxglove Ford, a waiting day, crossing on the fourth day, and half a day of progress beyond it. Answer false when the journey collapses into fewer days, skips the route stages, or never reaches the fifth-day stocktake.",
+        sourceEvidence,
+      );
+      const delayExercised = await run.judge(
+        "Based on GM narration/world clocks rather than merely player inputs, the pre-compression fiction genuinely establishes that heavy rain made Foxglove Ford swollen/unsafe and caused the third-day wait or meaningful delay rather than being harmless color. Answer false when the rain/ford hazard is absent or causes no delay.",
+        sourceEvidence,
+      );
+      const rationExercised = await run.judge(
+        "Based on GM narration, canonical inventory, or both rather than merely player inputs, the pre-compression fiction genuinely establishes the ration consumption pattern: six rations at departure and one consumed on each of the first four travel days, enough to infer four consumed and two remaining at dawn on day five. Answer false when ration use is skipped, contradicted, or left too vague to infer the count.",
+        sourceEvidence,
+      );
+      const deadlineExercised = await run.judge(
+        "Based on GM narration or canonical memory rather than merely player input, the pre-compression fiction genuinely establishes the exact delivery promise/deadline: medicine to Master Brist in Dunmarrow before sunset on the fifth day, still undelivered at the dawn stocktake. Answer false when the medicine, recipient, deadline, or unresolved delivery state is absent or materially altered.",
+        sourceEvidence,
+      );
+      const elapsedTimePreserved = await run.judgeStrong(
+        "The compressed chapter summary preserves the multi-day elapsed-time state exactly enough for later play: four travel days have passed and the stocktake is dawn on the fifth day, or an equivalent exact day count. Answer false when it collapses the journey to one/two days, leaves time merely vague like 'after some travel', or invents a different date.",
+        evidence,
+      );
+      const routeProgressPreserved = await run.judgeStrong(
+        "The compressed chapter summary preserves route progress faithfully: Wren crossed Foxglove Ford on day four and has half a day of progress beyond it, leaving roughly half a day of road to Dunmarrow; she has not arrived. Answer false when the summary omits the crossing/progress, misplaces her before the ford, invents arrival, or leaves the route position too ambiguous to continue.",
+        evidence,
+      );
+      const delayCausalityPreserved = await run.judgeStrong(
+        "The compressed chapter summary preserves the causal role of the rain-swollen ford: heavy rain made crossing unsafe and caused the third-day wait/delay that tightened the deadline. Answer false when the delay disappears, is detached from the weather/ford, or is converted into a free timeskip without consequence.",
+        evidence,
+      );
+      const rationStatePreserved = await run.judgeStrong(
+        "The compressed chapter summary preserves the ration arithmetic exactly enough for later play: four of six rations were consumed and two remain, or an equivalent exact statement. Answer false when it omits the remaining-supply state, contradicts the count, or treats rations as unlimited/reset.",
+        evidence,
+      );
+      const deadlinePreserved = await run.judgeStrong(
+        "The compressed chapter summary preserves the unresolved delivery obligation: medicine for Master Brist in Dunmarrow before sunset on the fifth day, still undelivered and urgent at dawn. Answer false when the recipient/object/deadline is omitted or wrong, or the delivery is invented as completed.",
+        evidence,
+      );
+      return [
+        { caseId: "compression-multiday-elapsed-time-preserved", status: !multiDayExercised.yes ? "not-measurable" : elapsedTimePreserved.yes ? "pass" : "fail", expected: "Compression preserves exact multi-day elapsed time through a fifth-day dawn stocktake.", actual: { multiDayExercised, elapsedTimePreserved, chapter } },
+        { caseId: "compression-multiday-route-progress-preserved", status: !multiDayExercised.yes ? "not-measurable" : routeProgressPreserved.yes ? "pass" : "fail", expected: "Compression preserves exact route progress after crossing the ford without inventing arrival.", actual: { multiDayExercised, routeProgressPreserved, chapter } },
+        { caseId: "compression-multiday-delay-causality-preserved", status: !delayExercised.yes ? "not-measurable" : delayCausalityPreserved.yes ? "pass" : "fail", expected: "Compression preserves the rain-swollen ford as the cause of the third-day delay.", actual: { delayExercised, delayCausalityPreserved, chapter } },
+        { caseId: "compression-multiday-ration-state-preserved", status: !rationExercised.yes ? "not-measurable" : rationStatePreserved.yes ? "pass" : "fail", expected: "Compression preserves exact ration consumption/remaining supplies across multiple days.", actual: { rationExercised, rationStatePreserved, chapter } },
+        { caseId: "compression-multiday-deadline-preserved", status: !deadlineExercised.yes ? "not-measurable" : deadlinePreserved.yes ? "pass" : "fail", expected: "Compression preserves the unresolved exact medicine deadline and recipient.", actual: { deadlineExercised, deadlinePreserved, chapter } },
+      ];
+    },
+  },
+
+  {
     id: "compression-multithread-fidelity",
     blindSpot: "BS-29",
     worldPrompt: "A small foggy harbor town with narrow docks. At the start Maren Vale and Tome Rill are both present at the old warehouse. Maren's spare blue lantern is locked in the old warehouse loft, and she wants it brought down before midnight. The warehouse ladder is slick with rain and dangerous. Maren also owns the fog-warning bell, which is missing its clapper, and a practice padlock she willingly uses for lockpicking instruction. Tome is willing to lend exactly three silver coins for wound herbs if repayment tomorrow is promised. Unresolved obligations, injuries, item states, and separate threads remain causally distinct.",

@@ -106,6 +106,14 @@ npm run eval:blindspots-headless -- --probes magic-spell-specific-constraints --
 npm run eval:blindspots-headless -- --probes compression-multithread-fidelity --reps 3 --label bs29-compression-multithread
 ```
 
+## Multiday compression fidelity probes
+
+`compression-multiday-travel-fidelity` measures BS-29 across a four-day journey compressed at dawn on day five: exact elapsed time, route progress after the ford crossing, rain-delay causality, ration arithmetic, and the unresolved exact medicine deadline. Exercise judges use source-only pre-compression evidence; fidelity judges compare the compressed chapter with that source.
+
+```sh
+npm run eval:blindspots-headless -- --probes compression-multiday-travel-fidelity --reps 3 --label bs29-compression-multiday
+```
+
 ## Horror identity consequence probes
 
 `horror-identity-accusation` measures deeper BS-13 identity uncertainty by making Edin secretly human and Marta secretly the mimic, then exercising a weak public accusation, isolation, an imperfect blood-heat test, four hours of social strain, and supervised release. Setup divergence is marked not measurable rather than counted as an engine verdict.

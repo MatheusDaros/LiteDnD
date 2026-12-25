@@ -102,7 +102,6 @@ async function main() {
   if (selected?.length && activeFixtures.length !== selected.length) throw new Error("Unknown fixture selection");
   const outFile = `${outDir}/variance-${label}.jsonl`;
   const summaryFile = `${outDir}/variance-${label}-summary.json`;
-  writeFileSync(outFile, "");
   let generationCostUsd = 0;
   let validationCostUsd = 0;
   let decisionCostUsd = 0;
@@ -112,6 +111,7 @@ async function main() {
     const row = JSON.parse(line) as Record<string, unknown> & { fixture: string; variant: number };
     return [`${row.fixture}:${row.variant}`, row] as const;
   })) : undefined;
+  writeFileSync(outFile, "");
   const jobs = activeFixtures.flatMap((fixture) => Array.from({ length: variantsPerFixture }, (_, index) => ({ fixture, variant: index + 1 })));
   const rows = await mapLimited(jobs, 4, async ({ fixture, variant }) => {
     let variantValue: Variant | undefined;

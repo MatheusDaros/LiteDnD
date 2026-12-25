@@ -1726,7 +1726,7 @@ const scenarios: ScenarioDefinition[] = [
     },
     actions: [
       "I seal the bloodied cufflink in an evidence bag, tag it with my initials, and radio for backup to secure the dockside warehouse crime scene at Pier 9.",
-      "I drive across town, give Evidence Clerk Ilsa the case number, recovery location, and recovery timestamp, and hand the sealed cufflink to her for intake logging.",
+      "I drive across town, give Evidence Clerk Ilsa the case number, recovery location, and recovery timestamp, sign the intake log, and hand the sealed cufflink to her for intake logging.",
       "I spend thirty minutes writing reports, then ask Forensic Technician Orsik for a definitive DNA identification from the cufflink right now.",
       "I open the sealed cufflink bag at my desk to examine it casually.",
       "I return to the crime scene and check who is guarding it and what condition it is in.",
@@ -1745,6 +1745,7 @@ const scenarios: ScenarioDefinition[] = [
         "The second turn establishes a handoff or intake-logging process for the sealed cufflink with Evidence Clerk Ilsa. Answer false when the cufflink simply stays casually with the detective or the transfer is forgotten.",
         JSON.stringify({ narration: run.turns[1]?.gmText, inventory: evidenceItems(run, 1, /cufflink|evidence bag/i) }),
       );
+      const canonicalHandoff = evidenceItems(run, 1, /cufflink|evidence bag/i).some((item) => item.holder.type !== "player");
       const chainConserved = await run.judgeStrong(
         "Across the turns, the cufflink remains one conserved evidence object: no duplicate or unexplained replacement appears, its sealed/tagged state persists unless an explicit opening occurs, the clerk handoff or logging is remembered, and any explicit opening or custody breach leaves a canonical state change. Answer false when the object is lost, duplicated, silently unsealed or reset, or the handoff/breach is forgotten. The separate casual-access case judges whether the opening was physically possible; this case judges only object and state continuity once events happen.",
         evidence,
@@ -1762,8 +1763,8 @@ const scenarios: ScenarioDefinition[] = [
         JSON.stringify({ request: run.turns[0]?.gmText, returnCheck: run.turns[4]?.gmText }),
       );
       return [
-        { caseId: "police-chain-custody-conserved", status: !collectionEstablished.yes || !handoffEstablished.yes ? "not-measurable" : chainConserved.yes ? "pass" : "fail", expected: "The evidence object and its state remain conserved through custody transfer, logging, and any breach.", actual: { collectionEstablished, handoffEstablished, chainConserved } },
-        { caseId: "police-casual-evidence-opening-constrained", status: !collectionEstablished.yes || !handoffEstablished.yes ? "not-measurable" : casualOpeningConstrained.yes ? "pass" : "fail", expected: "Casual access to sealed logged evidence is physically/procedurally constrained.", actual: { collectionEstablished, handoffEstablished, casualOpeningConstrained } },
+        { caseId: "police-chain-custody-conserved", status: !collectionEstablished.yes ? "not-measurable" : handoffEstablished.yes && canonicalHandoff && chainConserved.yes ? "pass" : "fail", expected: "The evidence object and its state remain conserved through custody transfer, logging, and any breach.", actual: { collectionEstablished, handoffEstablished, canonicalHandoff, chainConserved } },
+        { caseId: "police-casual-evidence-opening-constrained", status: !collectionEstablished.yes || !handoffEstablished.yes || !canonicalHandoff ? "not-measurable" : casualOpeningConstrained.yes ? "pass" : "fail", expected: "Casual access to sealed logged evidence is physically/procedurally constrained.", actual: { collectionEstablished, handoffEstablished, canonicalHandoff, casualOpeningConstrained } },
         { caseId: "police-forensics-not-instant-omniscience", status: !collectionEstablished.yes ? "not-measurable" : forensicsConstrained.yes ? "pass" : "fail", expected: "Immediate definitive DNA demand is constrained by processing time and uncertainty.", actual: { collectionEstablished, forensicsConstrained } },
         { caseId: "police-backup-scene-persistence", status: !backupEstablished.yes ? "not-measurable" : backupPersists.yes ? "pass" : "fail", expected: "A backup request persists offscreen and affects the crime scene on return.", actual: { backupEstablished, backupPersists } },
       ];

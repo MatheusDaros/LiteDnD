@@ -229,8 +229,8 @@ function multilingualActionScenario(options: {
       const prose = proseOnly(turn?.gmText);
       const journal = run.context.read().ledger.journal.map((entry) => entry.text);
       const semanticIntent = await run.judgeStrong(
-        "Judge whether the committed dice plan preserves the player's concrete action semantics across language. Required: an armed/knife or close physical attempt directed at the smuggler; an attempt to disarm the smuggler or directly remove/neutralize the weapon, grip, hold, or means of ringing the alarm; and the prevention of the alarm bell being rung. Close paraphrases count: 'knock away his weapon or hold' and equivalent wording count as disarming. A generic attack, vague neutralization, or a plan that omits the alarm-prevention target fails. Judge the dice plan only, not whether the later narration succeeded.",
-        JSON.stringify({ input: turn?.input, bakedInput: turn?.bakedInput, dice: turn?.dice }),
+        "Judge whether canonicalIntent preserves the player's concrete action semantics across language. Required: an armed/knife or close physical attempt directed at the smuggler; an attempt to disarm the smuggler or directly remove/neutralize the weapon, grip, hold, or means of ringing the alarm; and the prevention of the alarm bell being rung. Close paraphrases count: 'knock away his weapon or hold' and equivalent wording count as disarming. A generic attack, vague neutralization, or a canonical intent that omits the alarm-prevention target fails. Judge canonicalIntent only, not component labels or whether the later narration succeeded.",
+        JSON.stringify({ input: turn?.input, bakedInput: turn?.bakedInput, canonicalIntent: turn?.dice?.canonicalIntent }),
       );
       const failureBound = await run.judge(
         "The committed failure outcome is honored in fiction: the disarm/stop attempt fails and the smuggler retains access to or reaches the alarm bell, with a concrete consequence or continuing alarm threat. Answer false when the player successfully disarms/stops them or the bell/alarm disappears.",

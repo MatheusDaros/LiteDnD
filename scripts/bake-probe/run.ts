@@ -1,12 +1,17 @@
 // Live assertions for input baking: player input becomes externally visible
 // in-fiction action text without leaking thoughts, unacted desires, game terms,
 // or first-person uncertainty into canonical memory.
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { bakePlayerAction } from "../../src/lib/geminiClient";
+import type { GenerationCostMeasurement } from "../../src/lib/generationCosts";
 
 const apiKey = process.env.GEMINI_API_KEY!;
 if (!apiKey) throw new Error("GEMINI_API_KEY required");
 
 const RUNS = 3;
+const label = process.argv.find((arg, index) => index > 1 && process.argv[index - 1] === "--label") ?? "bake-probe-v1";
+const outDir = join("scripts/bake-probe/results", label);
 
 type Case = {
   label: string;
@@ -62,20 +67,31 @@ const cases: Case[] = [
 
 async function main() {
   const failures: string[] = [];
+  const costs: (GenerationCostMeasurement & { caseLabel: string; run: number })[] = [];
+  const caseResults: { label: string; input: string; scene: string; passes: number; runs: { run: number; output: string; failure: string | null }[] }[] = [];
   for (const test of cases) {
     let passes = 0;
+    const runs: { run: number; output: string; failure: string | null }[] = [];
     for (let run = 1; run <= RUNS; run += 1) {
       const baked = await bakePlayerAction({
         apiKey, model: "gemini-3.5-flash-lite",
         input: test.input, characterName: "Rook", sceneExcerpt: test.scene,
+        onGenerationCost: (measurement) => costs.push({ ...measurement, caseLabel: test.label, run }),
       });
       const failure = test.check(baked, test.input);
       if (!failure) passes += 1;
+      runs.push({ run, output: baked, failure });
       console.log(`\n[${test.label}] run ${run}: ${failure ? "FAIL — " + failure : "pass"}\nIN:  ${test.input}\nOUT: ${baked}`);
     }
+    caseResults.push({ label: test.label, input: test.input, scene: test.scene, passes, runs });
     console.log(`${test.label}: ${passes}/${RUNS} passes`);
     if (passes < 2) failures.push(`${test.label}: only ${passes}/${RUNS} samples preserved the baking contract`);
   }
+  const totalCostUsd = costs.reduce((sum, measurement) => sum + (measurement.costUsd ?? 0), 0);
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(join(outDir, "results.json"), JSON.stringify({ label, totalCostUsd, cases: caseResults, costs }, null, 2));
+  console.log(`measured cost: $${totalCostUsd.toFixed(6)}`);
+  console.log(JSON.stringify({ outDir, totalCostUsd }));
   if (failures.length) {
     console.error("PROBE FAIL:");
     for (const failure of failures) console.error(`- ${failure}`);

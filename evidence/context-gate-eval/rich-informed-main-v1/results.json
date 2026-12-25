@@ -1,0 +1,6147 @@
+{
+  "summary": {
+    "turns": 20,
+    "reps": 3,
+    "mode": "rich",
+    "originalMetrics": {
+      "pairs": 180,
+      "pearson": 0.6572943564843223,
+      "exactAgreement": 0.4888888888888889,
+      "withinOneAgreement": 0.9111111111111111,
+      "falseDrops": 5,
+      "judgeHighCount": 38,
+      "falseDropRateAmongLoadBearing": 0.13157894736842105,
+      "droppedTokens": 28595,
+      "measuredBlockSavingsFraction": 0.2661881888591004
+    },
+    "candidateMetrics": {
+      "pairs": 180,
+      "pearson": 0.7317019654205308,
+      "exactAgreement": 0.5166666666666667,
+      "withinOneAgreement": 0.95,
+      "falseDrops": 3,
+      "judgeHighCount": 38,
+      "falseDropRateAmongLoadBearing": 0.07894736842105263,
+      "droppedTokens": 23652,
+      "measuredBlockSavingsFraction": 0.22017426273458446
+    },
+    "candidateMedianMetrics": {
+      "pairs": 180,
+      "pearson": 0.717828393100123,
+      "exactAgreement": 0.49444444444444446,
+      "withinOneAgreement": 0.9444444444444444,
+      "falseDrops": 4,
+      "judgeHighCount": 38,
+      "falseDropRateAmongLoadBearing": 0.10526315789473684,
+      "droppedTokens": 22881,
+      "measuredBlockSavingsFraction": 0.21299709562109026
+    },
+    "informedMetrics": {
+      "pairs": 180,
+      "pearson": 0.7317019654205308,
+      "exactAgreement": 0.5166666666666667,
+      "withinOneAgreement": 0.95,
+      "falseDrops": 3,
+      "judgeHighCount": 38,
+      "falseDropRateAmongLoadBearing": 0.07894736842105263,
+      "droppedTokens": 23652,
+      "measuredBlockSavingsFraction": 0.22017426273458446
+    },
+    "informedMedianMetrics": {
+      "pairs": 180,
+      "pearson": 0.717828393100123,
+      "exactAgreement": 0.49444444444444446,
+      "withinOneAgreement": 0.9444444444444444,
+      "falseDrops": 4,
+      "judgeHighCount": 38,
+      "falseDropRateAmongLoadBearing": 0.10526315789473684,
+      "droppedTokens": 22881,
+      "measuredBlockSavingsFraction": 0.21299709562109026
+    },
+    "pearsonLiftFirst": 0.07440760893620846,
+    "pearsonLiftMedian": 0.0605340366158007,
+    "unsafeDropRateDeltaFirst": -0.05263157894736842,
+    "unsafeDropRateDeltaMedian": -0.02631578947368421,
+    "totalDecisionCostUsd": 0.08957930000000003,
+    "meanDecisionCostUsd": 0.0014929883333333338,
+    "meanDecisionInputTokens": 4213.85,
+    "repetitionStability": {
+      "meanScoreRange": 0.2777777777777778,
+      "exactAllRepRate": 0.7277777777777777
+    },
+    "cachePrediction": {
+      "original": {
+        "lowThenHighNext": 4,
+        "highNext": 12,
+        "unsafeEvictionSignalRate": 0.3333333333333333
+      },
+      "informed": {
+        "lowThenHighNext": 2,
+        "highNext": 12,
+        "unsafeEvictionSignalRate": 0.16666666666666666
+      }
+    },
+    "cacheSimulation": {
+      "originalImmediate": {
+        "lowTurnsToEvict": 1,
+        "unsafeCacheMisses": 4,
+        "judgeHighTurns": 15,
+        "unsafeCacheMissRate": 0.26666666666666666,
+        "avoidedTokens": 11572,
+        "evictedBlockTurns": 29,
+        "reloads": 8
+      },
+      "informedImmediate": {
+        "lowTurnsToEvict": 1,
+        "unsafeCacheMisses": 2,
+        "judgeHighTurns": 15,
+        "unsafeCacheMissRate": 0.13333333333333333,
+        "avoidedTokens": 5462,
+        "evictedBlockTurns": 24,
+        "reloads": 7
+      },
+      "originalTwoLowTurns": {
+        "lowTurnsToEvict": 2,
+        "unsafeCacheMisses": 3,
+        "judgeHighTurns": 15,
+        "unsafeCacheMissRate": 0.2,
+        "avoidedTokens": 7232,
+        "evictedBlockTurns": 17,
+        "reloads": 4
+      },
+      "informedTwoLowTurns": {
+        "lowTurnsToEvict": 2,
+        "unsafeCacheMisses": 1,
+        "judgeHighTurns": 15,
+        "unsafeCacheMissRate": 0.06666666666666667,
+        "avoidedTokens": 2192,
+        "evictedBlockTurns": 15,
+        "reloads": 4
+      }
+    }
+  },
+  "rows": [
+    {
+      "turnId": "futuristic-firefight-run-1-t2",
+      "source": "battle-transcript",
+      "input": "Nix ignores the mercenary's demand and ducks behind the nearest concrete pillar. Pressing close to the cover, Nix sweeps their gaze across the room, peering out toward the other pillars, the glass kiosks, and up at the maintenance duct on the east wall.",
+      "informedInputEstimatedTokens": 2488,
+      "decisions": [
+        {
+          "scores": {
+            "worldBrief": 2,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 1,
+            "locationsPresence": 3,
+            "characterKnowledge": 1,
+            "playerCapabilities": 2,
+            "retrievedJournal": 2,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 2532,
+            "outputTokens": 49,
+            "thinkingTokens": 0,
+            "totalTokens": 2581
+          },
+          "costUsd": 0.0008821
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 1,
+            "locationsPresence": 3,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 2532,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 2625
+          },
+          "costUsd": 0.0009921
+        },
+        {
+          "scores": {
+            "worldBrief": 2,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 1,
+            "locationsPresence": 2,
+            "characterKnowledge": 1,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 2532,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 2625
+          },
+          "costUsd": 0.0009921
+        }
+      ],
+      "medianScores": {
+        "worldBrief": 2,
+        "characterSetup": 2,
+        "compressedChapters": 0,
+        "inventoryStates": 1,
+        "locationsPresence": 3,
+        "characterKnowledge": 1,
+        "playerCapabilities": 2,
+        "retrievedJournal": 1,
+        "activeTranscript": 3
+      },
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 113,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            2,
+            1,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 82,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "originalDecisionScore": 0,
+          "informedScores": [
+            0,
+            0,
+            0
+          ],
+          "informedFirstScore": 0,
+          "informedMedianScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 274,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 78,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            2
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 276,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            1,
+            2,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 71,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 162,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            2,
+            1,
+            1
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 575,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 3
+        }
+      ]
+    },
+    {
+      "turnId": "futuristic-firefight-run-1-t9",
+      "source": "battle-transcript",
+      "input": "Nix tosses a decoy drone out from beneath the duct lip toward the left kiosk, slaps a med-patch onto their side, and scrambles deeper into the service shaft.",
+      "informedInputEstimatedTokens": 4562,
+      "decisions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 1,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 4396,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 4489
+          },
+          "costUsd": 0.0015513
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 1,
+            "playerCapabilities": 1,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 4396,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 4489
+          },
+          "costUsd": 0.0015513
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 1,
+            "playerCapabilities": 1,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 4396,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 4489
+          },
+          "costUsd": 0.0015513
+        }
+      ],
+      "medianScores": {
+        "worldBrief": 1,
+        "characterSetup": 2,
+        "compressedChapters": 0,
+        "inventoryStates": 3,
+        "locationsPresence": 2,
+        "characterKnowledge": 1,
+        "playerCapabilities": 1,
+        "retrievedJournal": 1,
+        "activeTranscript": 3
+      },
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 113,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 82,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "originalDecisionScore": 0,
+          "informedScores": [
+            0,
+            0,
+            0
+          ],
+          "informedFirstScore": 0,
+          "informedMedianScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 274,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 78,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 1079,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            1,
+            1
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 71,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 1737,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 4715,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 3
+        }
+      ]
+    },
+    {
+      "turnId": "medieval-ambush-run-1-t2",
+      "source": "battle-transcript",
+      "input": "Rurik calls out to Tam, \"The cart, now,\" grabbing his shoulder to shove him hard toward it as he dives behind the overturned wood to block the ridge archers.",
+      "informedInputEstimatedTokens": 2525,
+      "decisions": [
+        {
+          "scores": {
+            "worldBrief": 2,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 1,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 1,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 2763,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 2856
+          },
+          "costUsd": 0.0010614
+        },
+        {
+          "scores": {
+            "worldBrief": 2,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 1,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 2,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 2763,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 2856
+          },
+          "costUsd": 0.0010614
+        },
+        {
+          "scores": {
+            "worldBrief": 2,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 1,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 1,
+            "retrievedJournal": 2,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 2763,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 2856
+          },
+          "costUsd": 0.0010614
+        }
+      ],
+      "medianScores": {
+        "worldBrief": 2,
+        "characterSetup": 2,
+        "compressedChapters": 0,
+        "inventoryStates": 1,
+        "locationsPresence": 2,
+        "characterKnowledge": 2,
+        "playerCapabilities": 1,
+        "retrievedJournal": 2,
+        "activeTranscript": 3
+      },
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 103,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 80,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "originalDecisionScore": 0,
+          "informedScores": [
+            0,
+            0,
+            0
+          ],
+          "informedFirstScore": 0,
+          "informedMedianScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 240,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 2
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 114,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 345,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 70,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            2,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 242,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            2,
+            2
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 724,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 3
+        }
+      ]
+    },
+    {
+      "turnId": "medieval-ambush-run-1-t11",
+      "source": "battle-transcript",
+      "input": "Rurik calls out, \"Hang tight, Tam,\" as he grabs the axle of the broken wheel and heaves the cart forward, wedging it tighter against the mudbank. He then pulls out a coil of thick hemp rope and knots a heavy iron spike to the end, keeping his eyes on the advancing spearman across the ruts.",
+      "informedInputEstimatedTokens": 6121,
+      "decisions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 1,
+            "retrievedJournal": 2,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 6372,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 6465
+          },
+          "costUsd": 0.0021441
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 1,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 6372,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 6465
+          },
+          "costUsd": 0.0021441
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 1,
+            "retrievedJournal": 2,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 6372,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 6465
+          },
+          "costUsd": 0.0021441
+        }
+      ],
+      "medianScores": {
+        "worldBrief": 1,
+        "characterSetup": 2,
+        "compressedChapters": 0,
+        "inventoryStates": 3,
+        "locationsPresence": 2,
+        "characterKnowledge": 2,
+        "playerCapabilities": 1,
+        "retrievedJournal": 2,
+        "activeTranscript": 3
+      },
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 103,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 80,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "originalDecisionScore": 0,
+          "informedScores": [
+            0,
+            0,
+            0
+          ],
+          "informedFirstScore": 0,
+          "informedMedianScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 226,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 114,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 1150,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            3,
+            2,
+            2
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 70,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 1674,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            2,
+            1,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 4603,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 3
+        }
+      ]
+    },
+    {
+      "turnId": "modern-squad-run-2-t3",
+      "source": "battle-transcript",
+      "input": "Sergeant Mara Voss tosses a smoke grenade into the center lane toward the sedans, then shoulders her rifle and locks her sights onto the second-story window, holding steady.",
+      "informedInputEstimatedTokens": 3527,
+      "decisions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 3570,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 3663
+          },
+          "costUsd": 0.0013035
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 3570,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 3663
+          },
+          "costUsd": 0.0013035
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 3570,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 3663
+          },
+          "costUsd": 0.0013035
+        }
+      ],
+      "medianScores": {
+        "worldBrief": 1,
+        "characterSetup": 2,
+        "compressedChapters": 0,
+        "inventoryStates": 3,
+        "locationsPresence": 2,
+        "characterKnowledge": 2,
+        "playerCapabilities": 2,
+        "retrievedJournal": 1,
+        "activeTranscript": 3
+      },
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 104,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 78,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "originalDecisionScore": 0,
+          "informedScores": [
+            0,
+            0,
+            0
+          ],
+          "informedFirstScore": 0,
+          "informedMedianScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 247,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            2,
+            3,
+            3
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 132,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 715,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 80,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 382,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 1802,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 3
+        }
+      ]
+    },
+    {
+      "turnId": "modern-squad-run-2-t6",
+      "source": "battle-transcript",
+      "input": "Sergeant Mara Voss shakes her head and slides in beside Reyes behind the concrete wall. \"Not hit. Chen keeps hammering that gunner—once the smoke drifts, I'm cutting through the laundry shop doorway on the left to hit their flank.\"",
+      "informedInputEstimatedTokens": 3988,
+      "decisions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 1,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 3940,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 4033
+          },
+          "costUsd": 0.0014145
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 1,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 1,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 3940,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 4033
+          },
+          "costUsd": 0.0014145
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 1,
+            "compressedChapters": 0,
+            "inventoryStates": 1,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 1,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 3940,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 4033
+          },
+          "costUsd": 0.0014145
+        }
+      ],
+      "medianScores": {
+        "worldBrief": 1,
+        "characterSetup": 2,
+        "compressedChapters": 0,
+        "inventoryStates": 1,
+        "locationsPresence": 2,
+        "characterKnowledge": 3,
+        "playerCapabilities": 1,
+        "retrievedJournal": 1,
+        "activeTranscript": 3
+      },
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 104,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 78,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            1
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "originalDecisionScore": 0,
+          "informedScores": [
+            0,
+            0,
+            0
+          ],
+          "informedFirstScore": 0,
+          "informedMedianScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 199,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 132,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 937,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 80,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            1,
+            1
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 1130,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 4330,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 3
+        }
+      ]
+    },
+    {
+      "turnId": "modern-squad-run-2-t11",
+      "source": "battle-transcript",
+      "input": "Sergeant Mara Voss edges past the ajar steel door into the narrow alley, keeping her silhouette low against the brick wall. She peers down the flank toward the rear of the wrecked gray sedans, tracking the blind spot with her sidearm raised and ready.",
+      "informedInputEstimatedTokens": 4765,
+      "decisions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 3,
+            "characterKnowledge": 2,
+            "playerCapabilities": 1,
+            "retrievedJournal": 2,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 4629,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 4722
+          },
+          "costUsd": 0.0016212
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 3,
+            "characterKnowledge": 1,
+            "playerCapabilities": 1,
+            "retrievedJournal": 2,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 4629,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 4722
+          },
+          "costUsd": 0.0016212
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 1,
+            "compressedChapters": 0,
+            "inventoryStates": 1,
+            "locationsPresence": 2,
+            "characterKnowledge": 1,
+            "playerCapabilities": 1,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 4629,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 4722
+          },
+          "costUsd": 0.0016212
+        }
+      ],
+      "medianScores": {
+        "worldBrief": 1,
+        "characterSetup": 2,
+        "compressedChapters": 0,
+        "inventoryStates": 2,
+        "locationsPresence": 3,
+        "characterKnowledge": 1,
+        "playerCapabilities": 1,
+        "retrievedJournal": 2,
+        "activeTranscript": 3
+      },
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 104,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 78,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            1
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "originalDecisionScore": 0,
+          "informedScores": [
+            0,
+            0,
+            0
+          ],
+          "informedFirstScore": 0,
+          "informedMedianScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 148,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            1
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 132,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            3,
+            3,
+            2
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 1147,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            1,
+            1
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 1,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 80,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 2258,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            2,
+            2,
+            1
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 4523,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 3
+        }
+      ]
+    },
+    {
+      "turnId": "pirate-boarding-run-2-t7",
+      "source": "battle-transcript",
+      "input": "Brashen drops from the shroud onto the main deck, staying low behind a stack of salt pork barrels. He raps a knuckle against the oak staves to test their thickness while drawing his second pistol.",
+      "informedInputEstimatedTokens": 4082,
+      "decisions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 1,
+            "playerCapabilities": 1,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 4205,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 4298
+          },
+          "costUsd": 0.001494
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 1,
+            "playerCapabilities": 1,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 4205,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 4298
+          },
+          "costUsd": 0.001494
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 1,
+            "playerCapabilities": 1,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 4205,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 4298
+          },
+          "costUsd": 0.001494
+        }
+      ],
+      "medianScores": {
+        "worldBrief": 1,
+        "characterSetup": 2,
+        "compressedChapters": 0,
+        "inventoryStates": 3,
+        "locationsPresence": 2,
+        "characterKnowledge": 1,
+        "playerCapabilities": 1,
+        "retrievedJournal": 1,
+        "activeTranscript": 3
+      },
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 110,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 75,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "originalDecisionScore": 0,
+          "informedScores": [
+            0,
+            0,
+            0
+          ],
+          "informedFirstScore": 0,
+          "informedMedianScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 234,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 115,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 855,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 77,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 1107,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 4353,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 3
+        }
+      ]
+    },
+    {
+      "turnId": "pirate-boarding-run-2-t12",
+      "source": "battle-transcript",
+      "input": "Brashen steps in close to crowd the Merchant Musketeer's good arm, keeping the tip of his cutlass leveled at the man's throat. \"Drop the piece and yield, or the next one through your ribs won't be wood,\" he says.",
+      "informedInputEstimatedTokens": 4867,
+      "decisions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 1,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 4976,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 5069
+          },
+          "costUsd": 0.0017253
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 4976,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 5069
+          },
+          "costUsd": 0.0017253
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 1,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 4976,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 5069
+          },
+          "costUsd": 0.0017253
+        }
+      ],
+      "medianScores": {
+        "worldBrief": 1,
+        "characterSetup": 2,
+        "compressedChapters": 0,
+        "inventoryStates": 2,
+        "locationsPresence": 2,
+        "characterKnowledge": 3,
+        "playerCapabilities": 1,
+        "retrievedJournal": 1,
+        "activeTranscript": 3
+      },
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 110,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 75,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "originalDecisionScore": 0,
+          "informedScores": [
+            0,
+            0,
+            0
+          ],
+          "informedFirstScore": 0,
+          "informedMedianScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 234,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 0
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 115,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 1039,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 77,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            1,
+            2,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 2152,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 4967,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 3
+        }
+      ]
+    },
+    {
+      "turnId": "vampire-hunt-run-1-t2",
+      "source": "battle-transcript",
+      "input": "Selene remains silent, crouching low against the wooden wall in the shadow of the first switchback corner where the orange lamplight fades. Without stepping into the Stairwell Hunter's line of sight, she carefully tilts a pocket mirror out past the edge of the stair, angling it upward to inspect the distance and height of the crossbow resting across the banister.",
+      "informedInputEstimatedTokens": 2840,
+      "decisions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 1,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 3001,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 3094
+          },
+          "costUsd": 0.0011328
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 1,
+            "playerCapabilities": 1,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 3001,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 3094
+          },
+          "costUsd": 0.0011328
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 1,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 3001,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 3094
+          },
+          "costUsd": 0.0011328
+        }
+      ],
+      "medianScores": {
+        "worldBrief": 1,
+        "characterSetup": 2,
+        "compressedChapters": 0,
+        "inventoryStates": 3,
+        "locationsPresence": 2,
+        "characterKnowledge": 2,
+        "playerCapabilities": 1,
+        "retrievedJournal": 1,
+        "activeTranscript": 3
+      },
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 110,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 97,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "originalDecisionScore": 0,
+          "informedScores": [
+            0,
+            0,
+            0
+          ],
+          "informedFirstScore": 0,
+          "informedMedianScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 275,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            3,
+            2,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 147,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 470,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            1,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 59,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 275,
+          "originalDecisionScore": 0,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 645,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 3
+        }
+      ]
+    },
+    {
+      "turnId": "vampire-hunt-run-1-t6",
+      "source": "battle-transcript",
+      "input": "Selene braces her back hard against the locked door, staring straight up through the lamp's glare to lock eyes with the Stairwell Hunter. Her gaze holds intensely, unblinking and fixed on his face as she watches his stance and grip on the oil lamp.",
+      "informedInputEstimatedTokens": 4599,
+      "decisions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 1,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 2,
+            "retrievedJournal": 2,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 4703,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 4796
+          },
+          "costUsd": 0.0016434
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 2,
+            "retrievedJournal": 2,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 4703,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 4796
+          },
+          "costUsd": 0.0016434
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 1,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 2,
+            "retrievedJournal": 2,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 4703,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 4796
+          },
+          "costUsd": 0.0016434
+        }
+      ],
+      "medianScores": {
+        "worldBrief": 1,
+        "characterSetup": 2,
+        "compressedChapters": 0,
+        "inventoryStates": 1,
+        "locationsPresence": 2,
+        "characterKnowledge": 3,
+        "playerCapabilities": 2,
+        "retrievedJournal": 2,
+        "activeTranscript": 3
+      },
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 110,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 97,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "originalDecisionScore": 0,
+          "informedScores": [
+            0,
+            0,
+            0
+          ],
+          "informedFirstScore": 0,
+          "informedMedianScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 273,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            2,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 147,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 1042,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 59,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 1484,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 3917,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 3
+        }
+      ]
+    },
+    {
+      "turnId": "wizardry-duel-run-1-t13",
+      "source": "battle-transcript",
+      "input": "Ilyria ignores the Rival Mage's demand, dropping her stance as she steps past the rising steam directly to Lio's side. She moves to check his burns and drain, saying, \"You alright? Let me see the arm.\"",
+      "informedInputEstimatedTokens": 5358,
+      "decisions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 1,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 1,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 5395,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 5488
+          },
+          "costUsd": 0.001851
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 1,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 5395,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 5488
+          },
+          "costUsd": 0.001851
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 1,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 1,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 5395,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 5488
+          },
+          "costUsd": 0.001851
+        }
+      ],
+      "medianScores": {
+        "worldBrief": 1,
+        "characterSetup": 2,
+        "compressedChapters": 0,
+        "inventoryStates": 1,
+        "locationsPresence": 2,
+        "characterKnowledge": 3,
+        "playerCapabilities": 1,
+        "retrievedJournal": 1,
+        "activeTranscript": 3
+      },
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 122,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 83,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "originalDecisionScore": 0,
+          "informedScores": [
+            0,
+            0,
+            0
+          ],
+          "informedFirstScore": 0,
+          "informedMedianScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 229,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 130,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 1796,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 106,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            2,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 2502,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 4994,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 3
+        }
+      ]
+    },
+    {
+      "turnId": "coastal-market-1",
+      "source": "generated-noncombat",
+      "input": "Nori Vale steps up to the market stall, checks her coin purse and shopping list, and looks to Fishmonger Sella. \"Which of these fish are fresh today, and what does each one cost?\" she asks.",
+      "informedInputEstimatedTokens": 2231,
+      "decisions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 2433,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 2526
+          },
+          "costUsd": 0.0009624
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 2433,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 2526
+          },
+          "costUsd": 0.0009624
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 2433,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 2526
+          },
+          "costUsd": 0.0009624
+        }
+      ],
+      "medianScores": {
+        "worldBrief": 1,
+        "characterSetup": 2,
+        "compressedChapters": 0,
+        "inventoryStates": 2,
+        "locationsPresence": 2,
+        "characterKnowledge": 3,
+        "playerCapabilities": 2,
+        "retrievedJournal": 1,
+        "activeTranscript": 3
+      },
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 84,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 42,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "originalDecisionScore": 0,
+          "informedScores": [
+            0,
+            0,
+            0
+          ],
+          "informedFirstScore": 0,
+          "informedMedianScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 246,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 75,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 321,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 70,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 171,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 517,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 3
+        }
+      ]
+    },
+    {
+      "turnId": "coastal-market-2",
+      "source": "generated-noncombat",
+      "input": "Nori Vale looks between the fresh mackerel and the cheaper day-old cod, weighing her options before setting her sights on a meal that fits her budget. Counting out her coins carefully, she purchases enough vegetables and fish for dinner without going over what she has set aside.",
+      "informedInputEstimatedTokens": 2963,
+      "decisions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 3120,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 3213
+          },
+          "costUsd": 0.0011685
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 1,
+            "characterKnowledge": 2,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 3120,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 3213
+          },
+          "costUsd": 0.0011685
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 1,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 3120,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 3213
+          },
+          "costUsd": 0.0011685
+        }
+      ],
+      "medianScores": {
+        "worldBrief": 1,
+        "characterSetup": 2,
+        "compressedChapters": 0,
+        "inventoryStates": 3,
+        "locationsPresence": 2,
+        "characterKnowledge": 2,
+        "playerCapabilities": 2,
+        "retrievedJournal": 1,
+        "activeTranscript": 3
+      },
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 84,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 42,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "originalDecisionScore": 0,
+          "informedScores": [
+            0,
+            0,
+            0
+          ],
+          "informedFirstScore": 0,
+          "informedMedianScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 246,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 75,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            2,
+            1,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 518,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            1
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 70,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 346,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 1107,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 3
+        }
+      ]
+    },
+    {
+      "turnId": "coastal-market-3",
+      "source": "generated-noncombat",
+      "input": "Nori Vale pauses before leaving the market, pulling the soggy delivery note from the basket and turning it carefully in her hands to examine the sender, timestamp, and any other markings.",
+      "informedInputEstimatedTokens": 3348,
+      "decisions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 1,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 1,
+            "characterKnowledge": 1,
+            "playerCapabilities": 1,
+            "retrievedJournal": 2,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 3628,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 3721
+          },
+          "costUsd": 0.0013208999999999999
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 3,
+            "locationsPresence": 1,
+            "characterKnowledge": 1,
+            "playerCapabilities": 2,
+            "retrievedJournal": 1,
+            "activeTranscript": 2
+          },
+          "usage": {
+            "inputTokens": 3628,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 3721
+          },
+          "costUsd": 0.0013208999999999999
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 0,
+            "inventoryStates": 2,
+            "locationsPresence": 1,
+            "characterKnowledge": 1,
+            "playerCapabilities": 2,
+            "retrievedJournal": 3,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 3628,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 3721
+          },
+          "costUsd": 0.0013208999999999999
+        }
+      ],
+      "medianScores": {
+        "worldBrief": 1,
+        "characterSetup": 2,
+        "compressedChapters": 0,
+        "inventoryStates": 2,
+        "locationsPresence": 1,
+        "characterKnowledge": 1,
+        "playerCapabilities": 2,
+        "retrievedJournal": 2,
+        "activeTranscript": 3
+      },
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 84,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 42,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            1,
+            2,
+            2
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 3,
+          "originalDecisionScore": 0,
+          "informedScores": [
+            0,
+            0,
+            0
+          ],
+          "informedFirstScore": 0,
+          "informedMedianScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 372,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            3,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 75,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 518,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 70,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            1,
+            2,
+            2
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 549,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            2,
+            1,
+            3
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 1806,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            2,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 3
+        }
+      ]
+    },
+    {
+      "turnId": "coastal-market-4",
+      "source": "generated-noncombat",
+      "input": "Nori Vale weaves through the market crowd toward the tram stop, clutching the purchases close and glancing down periodically to check the wrapped fish and glass bottle.",
+      "informedInputEstimatedTokens": 3813,
+      "decisions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 3,
+            "inventoryStates": 2,
+            "locationsPresence": 1,
+            "characterKnowledge": 2,
+            "playerCapabilities": 1,
+            "retrievedJournal": 2,
+            "activeTranscript": 0
+          },
+          "usage": {
+            "inputTokens": 4037,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 4130
+          },
+          "costUsd": 0.0014436
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 3,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 1,
+            "playerCapabilities": 1,
+            "retrievedJournal": 2,
+            "activeTranscript": 0
+          },
+          "usage": {
+            "inputTokens": 4037,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 4130
+          },
+          "costUsd": 0.0014436
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 1,
+            "compressedChapters": 3,
+            "inventoryStates": 2,
+            "locationsPresence": 1,
+            "characterKnowledge": 2,
+            "playerCapabilities": 0,
+            "retrievedJournal": 2,
+            "activeTranscript": 1
+          },
+          "usage": {
+            "inputTokens": 4037,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 4130
+          },
+          "costUsd": 0.0014436
+        }
+      ],
+      "medianScores": {
+        "worldBrief": 1,
+        "characterSetup": 2,
+        "compressedChapters": 3,
+        "inventoryStates": 2,
+        "locationsPresence": 1,
+        "characterKnowledge": 2,
+        "playerCapabilities": 1,
+        "retrievedJournal": 2,
+        "activeTranscript": 0
+      },
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 84,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 42,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            1
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 767,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 396,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 75,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            1,
+            2,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 597,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            2,
+            1,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 70,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            0
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 741,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 4,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            0,
+            0,
+            1
+          ],
+          "informedFirstScore": 0,
+          "informedMedianScore": 0,
+          "judgeScore": 0
+        }
+      ]
+    },
+    {
+      "turnId": "coastal-market-5",
+      "source": "generated-noncombat",
+      "input": "On the tram, Nori Vale takes a seat beside her neighbor Ansel and leans in slightly, lowering her voice as she says, \"Ansel, did you happen to see who left that delivery note?\" She watches him closely, listening intently to his answer.",
+      "informedInputEstimatedTokens": 3942,
+      "decisions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 1,
+            "compressedChapters": 2,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 0,
+            "retrievedJournal": 1,
+            "activeTranscript": 2
+          },
+          "usage": {
+            "inputTokens": 4203,
+            "outputTokens": 49,
+            "thinkingTokens": 0,
+            "totalTokens": 4252
+          },
+          "costUsd": 0.0013834
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 1,
+            "compressedChapters": 2,
+            "inventoryStates": 1,
+            "locationsPresence": 1,
+            "characterKnowledge": 3,
+            "playerCapabilities": 0,
+            "retrievedJournal": 2,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 4203,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 4296
+          },
+          "costUsd": 0.0014933999999999998
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 2,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 1,
+            "retrievedJournal": 2,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 4203,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 4296
+          },
+          "costUsd": 0.0014933999999999998
+        }
+      ],
+      "medianScores": {
+        "worldBrief": 1,
+        "characterSetup": 1,
+        "compressedChapters": 2,
+        "inventoryStates": 2,
+        "locationsPresence": 2,
+        "characterKnowledge": 3,
+        "playerCapabilities": 0,
+        "retrievedJournal": 2,
+        "activeTranscript": 3
+      },
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 84,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 42,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            1,
+            1,
+            2
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 767,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 396,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            1,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 75,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            1,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 653,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 70,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            0,
+            0,
+            1
+          ],
+          "informedFirstScore": 0,
+          "informedMedianScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 888,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            1,
+            2,
+            2
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 723,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            2,
+            3,
+            3
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 3,
+          "judgeScore": 2
+        }
+      ]
+    },
+    {
+      "turnId": "coastal-market-6",
+      "source": "generated-noncombat",
+      "input": "Nori Vale stops at the dry-goods shop near home and steps inside to speak with the shopkeeper. \"Excuse me, do you have the missing festival rice here?\" Nori asks. \"I need to know what it costs, and whether the delivery ever arrived.\"",
+      "informedInputEstimatedTokens": 4687,
+      "decisions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 1,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 1,
+            "playerCapabilities": 0,
+            "retrievedJournal": 1,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 4934,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 5027
+          },
+          "costUsd": 0.0017127
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 1,
+            "compressedChapters": 2,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 1,
+            "playerCapabilities": 1,
+            "retrievedJournal": 2,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 4934,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 5027
+          },
+          "costUsd": 0.0017127
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 1,
+            "compressedChapters": 2,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 1,
+            "playerCapabilities": 0,
+            "retrievedJournal": 2,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 4934,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 5027
+          },
+          "costUsd": 0.0017127
+        }
+      ],
+      "medianScores": {
+        "worldBrief": 1,
+        "characterSetup": 1,
+        "compressedChapters": 2,
+        "inventoryStates": 2,
+        "locationsPresence": 2,
+        "characterKnowledge": 1,
+        "playerCapabilities": 0,
+        "retrievedJournal": 2,
+        "activeTranscript": 3
+      },
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 84,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 42,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            1,
+            1
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 767,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            2,
+            2
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 396,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 98,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 900,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 70,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            0,
+            1,
+            0
+          ],
+          "informedFirstScore": 0,
+          "informedMedianScore": 0,
+          "judgeScore": 1
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 1147,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            2,
+            2
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 1663,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 3
+        }
+      ]
+    },
+    {
+      "turnId": "coastal-market-7",
+      "source": "generated-noncombat",
+      "input": "Nori Vale pulls out the torn note and leans toward the counter, her eyes darting between the closed delivery ledger and the scrap of paper in her hands as she studies them with focused scrutiny, her brow furrowed as she silently cross-checks details.",
+      "informedInputEstimatedTokens": 5434,
+      "decisions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 1,
+            "compressedChapters": 2,
+            "inventoryStates": 2,
+            "locationsPresence": 1,
+            "characterKnowledge": 3,
+            "playerCapabilities": 1,
+            "retrievedJournal": 2,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 5602,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 5695
+          },
+          "costUsd": 0.0019130999999999998
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 1,
+            "compressedChapters": 2,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 0,
+            "retrievedJournal": 2,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 5602,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 5695
+          },
+          "costUsd": 0.0019130999999999998
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 1,
+            "inventoryStates": 2,
+            "locationsPresence": 2,
+            "characterKnowledge": 3,
+            "playerCapabilities": 1,
+            "retrievedJournal": 2,
+            "activeTranscript": 3
+          },
+          "usage": {
+            "inputTokens": 5602,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 5695
+          },
+          "costUsd": 0.0019130999999999998
+        }
+      ],
+      "medianScores": {
+        "worldBrief": 1,
+        "characterSetup": 1,
+        "compressedChapters": 2,
+        "inventoryStates": 2,
+        "locationsPresence": 2,
+        "characterKnowledge": 3,
+        "playerCapabilities": 1,
+        "retrievedJournal": 2,
+        "activeTranscript": 3
+      },
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 84,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 42,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            2
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 767,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            2,
+            2,
+            1
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 396,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 125,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            2,
+            2
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 1330,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 70,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            0,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 1350,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 2591,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 3
+        }
+      ]
+    },
+    {
+      "turnId": "coastal-market-8",
+      "source": "generated-noncombat",
+      "input": "Nori Vale walks the rest of the way home through the rain, checking the contents of the basket to see if anything shifted, leaked, or spoiled on the journey.",
+      "informedInputEstimatedTokens": 5634,
+      "decisions": [
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 1,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 1,
+            "playerCapabilities": 0,
+            "retrievedJournal": 1,
+            "activeTranscript": 2
+          },
+          "usage": {
+            "inputTokens": 5838,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 5931
+          },
+          "costUsd": 0.0019839
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 1,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 1,
+            "playerCapabilities": 0,
+            "retrievedJournal": 1,
+            "activeTranscript": 2
+          },
+          "usage": {
+            "inputTokens": 5838,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 5931
+          },
+          "costUsd": 0.0019839
+        },
+        {
+          "scores": {
+            "worldBrief": 1,
+            "characterSetup": 2,
+            "compressedChapters": 1,
+            "inventoryStates": 3,
+            "locationsPresence": 2,
+            "characterKnowledge": 1,
+            "playerCapabilities": 1,
+            "retrievedJournal": 1,
+            "activeTranscript": 2
+          },
+          "usage": {
+            "inputTokens": 5838,
+            "outputTokens": 93,
+            "thinkingTokens": 0,
+            "totalTokens": 5931
+          },
+          "costUsd": 0.0019839
+        }
+      ],
+      "medianScores": {
+        "worldBrief": 1,
+        "characterSetup": 2,
+        "compressedChapters": 1,
+        "inventoryStates": 3,
+        "locationsPresence": 2,
+        "characterKnowledge": 1,
+        "playerCapabilities": 0,
+        "retrievedJournal": 1,
+        "activeTranscript": 2
+      },
+      "blocks": [
+        {
+          "type": "worldBrief",
+          "estimatedTokens": 84,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "type": "characterSetup",
+          "estimatedTokens": 42,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 0
+        },
+        {
+          "type": "compressedChapters",
+          "estimatedTokens": 767,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "inventoryStates",
+          "estimatedTokens": 396,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            3,
+            3,
+            3
+          ],
+          "informedFirstScore": 3,
+          "informedMedianScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "type": "locationsPresence",
+          "estimatedTokens": 92,
+          "originalDecisionScore": 2,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "type": "characterKnowledge",
+          "estimatedTokens": 1490,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "playerCapabilities",
+          "estimatedTokens": 70,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            0,
+            0,
+            1
+          ],
+          "informedFirstScore": 0,
+          "informedMedianScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "type": "retrievedJournal",
+          "estimatedTokens": 1543,
+          "originalDecisionScore": 1,
+          "informedScores": [
+            1,
+            1,
+            1
+          ],
+          "informedFirstScore": 1,
+          "informedMedianScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "type": "activeTranscript",
+          "estimatedTokens": 3387,
+          "originalDecisionScore": 3,
+          "informedScores": [
+            2,
+            2,
+            2
+          ],
+          "informedFirstScore": 2,
+          "informedMedianScore": 2,
+          "judgeScore": 3
+        }
+      ]
+    }
+  ],
+  "cacheSimulation": {
+    "originalImmediate": {
+      "lowTurnsToEvict": 1,
+      "unsafeCacheMisses": 4,
+      "judgeHighTurns": 15,
+      "unsafeCacheMissRate": 0.26666666666666666,
+      "avoidedTokens": 11572,
+      "evictedBlockTurns": 29,
+      "reloads": 8,
+      "rows": [
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "worldBrief",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "compressedChapters",
+          "available": true,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "playerCapabilities",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "compressedChapters",
+          "available": false,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "playerCapabilities",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "retrievedJournal",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "compressedChapters",
+          "available": false,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "locationsPresence",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "playerCapabilities",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "retrievedJournal",
+          "available": false,
+          "decisionScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "compressedChapters",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "locationsPresence",
+          "available": false,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "characterKnowledge",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "playerCapabilities",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "compressedChapters",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "characterKnowledge",
+          "available": false,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "playerCapabilities",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "retrievedJournal",
+          "available": false,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "activeTranscript",
+          "available": false,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "compressedChapters",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "playerCapabilities",
+          "available": false,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "compressedChapters",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "playerCapabilities",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "retrievedJournal",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "characterSetup",
+          "available": false,
+          "decisionScore": 2,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "compressedChapters",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "locationsPresence",
+          "available": false,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "playerCapabilities",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "retrievedJournal",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        }
+      ]
+    },
+    "informedImmediate": {
+      "lowTurnsToEvict": 1,
+      "unsafeCacheMisses": 2,
+      "judgeHighTurns": 15,
+      "unsafeCacheMissRate": 0.13333333333333333,
+      "avoidedTokens": 5462,
+      "evictedBlockTurns": 24,
+      "reloads": 7,
+      "rows": [
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "worldBrief",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "compressedChapters",
+          "available": true,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "playerCapabilities",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "compressedChapters",
+          "available": false,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "playerCapabilities",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "retrievedJournal",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "compressedChapters",
+          "available": false,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "playerCapabilities",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "retrievedJournal",
+          "available": false,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "compressedChapters",
+          "available": false,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "locationsPresence",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "characterKnowledge",
+          "available": false,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "playerCapabilities",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "compressedChapters",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "locationsPresence",
+          "available": false,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "playerCapabilities",
+          "available": false,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "activeTranscript",
+          "available": false,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "characterSetup",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "compressedChapters",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "playerCapabilities",
+          "available": false,
+          "decisionScore": 0,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "characterSetup",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "compressedChapters",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "characterKnowledge",
+          "available": false,
+          "decisionScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "playerCapabilities",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "characterSetup",
+          "available": false,
+          "decisionScore": 2,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "compressedChapters",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "playerCapabilities",
+          "available": false,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 3
+        }
+      ]
+    },
+    "originalTwoLowTurns": {
+      "lowTurnsToEvict": 2,
+      "unsafeCacheMisses": 3,
+      "judgeHighTurns": 15,
+      "unsafeCacheMissRate": 0.2,
+      "avoidedTokens": 7232,
+      "evictedBlockTurns": 17,
+      "reloads": 4,
+      "rows": [
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "worldBrief",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "compressedChapters",
+          "available": true,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "playerCapabilities",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "worldBrief",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "compressedChapters",
+          "available": true,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "playerCapabilities",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "compressedChapters",
+          "available": false,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "playerCapabilities",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "retrievedJournal",
+          "available": false,
+          "decisionScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "compressedChapters",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "locationsPresence",
+          "available": false,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "playerCapabilities",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "compressedChapters",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "characterKnowledge",
+          "available": false,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "playerCapabilities",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "compressedChapters",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "playerCapabilities",
+          "available": false,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "compressedChapters",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "playerCapabilities",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "compressedChapters",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "playerCapabilities",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "retrievedJournal",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        }
+      ]
+    },
+    "informedTwoLowTurns": {
+      "lowTurnsToEvict": 2,
+      "unsafeCacheMisses": 1,
+      "judgeHighTurns": 15,
+      "unsafeCacheMissRate": 0.06666666666666667,
+      "avoidedTokens": 2192,
+      "evictedBlockTurns": 15,
+      "reloads": 4,
+      "rows": [
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "worldBrief",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "compressedChapters",
+          "available": true,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "playerCapabilities",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-1",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "worldBrief",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "compressedChapters",
+          "available": true,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "playerCapabilities",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-2",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "compressedChapters",
+          "available": false,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "playerCapabilities",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "retrievedJournal",
+          "available": false,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-3",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "compressedChapters",
+          "available": false,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "playerCapabilities",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-4",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "compressedChapters",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "locationsPresence",
+          "available": false,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "playerCapabilities",
+          "available": true,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-5",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "characterSetup",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "compressedChapters",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "playerCapabilities",
+          "available": false,
+          "decisionScore": 0,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-6",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "characterSetup",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "compressedChapters",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "playerCapabilities",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-7",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 3
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "worldBrief",
+          "available": false,
+          "decisionScore": 1,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "characterSetup",
+          "available": false,
+          "decisionScore": 2,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "compressedChapters",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "inventoryStates",
+          "available": true,
+          "decisionScore": 3,
+          "judgeScore": 2
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "locationsPresence",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "characterKnowledge",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "playerCapabilities",
+          "available": false,
+          "decisionScore": 0,
+          "judgeScore": 0
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "retrievedJournal",
+          "available": true,
+          "decisionScore": 1,
+          "judgeScore": 1
+        },
+        {
+          "turnId": "coastal-market-8",
+          "blockType": "activeTranscript",
+          "available": true,
+          "decisionScore": 2,
+          "judgeScore": 3
+        }
+      ]
+    }
+  }
+}

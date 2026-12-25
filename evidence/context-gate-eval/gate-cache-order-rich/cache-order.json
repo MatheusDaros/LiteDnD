@@ -1,0 +1,65 @@
+{
+  "transitions": 7,
+  "rows": [
+    {
+      "transition": "coastal-market-1->coastal-market-2",
+      "currentPrefixBytes": 26,
+      "orderedPrefixBytes": 2415,
+      "currentPrefixEstimatedTokens": 6,
+      "orderedPrefixEstimatedTokens": 603,
+      "currentTotalEstimatedTokens": 2231
+    },
+    {
+      "transition": "coastal-market-2->coastal-market-3",
+      "currentPrefixBytes": 26,
+      "orderedPrefixBytes": 1970,
+      "currentPrefixEstimatedTokens": 6,
+      "orderedPrefixEstimatedTokens": 492,
+      "currentTotalEstimatedTokens": 2963
+    },
+    {
+      "transition": "coastal-market-3->coastal-market-4",
+      "currentPrefixBytes": 26,
+      "orderedPrefixBytes": 1066,
+      "currentPrefixEstimatedTokens": 6,
+      "orderedPrefixEstimatedTokens": 266,
+      "currentTotalEstimatedTokens": 3348
+    },
+    {
+      "transition": "coastal-market-4->coastal-market-5",
+      "currentPrefixBytes": 16,
+      "orderedPrefixBytes": 4291,
+      "currentPrefixEstimatedTokens": 4,
+      "orderedPrefixEstimatedTokens": 1072,
+      "currentTotalEstimatedTokens": 3813
+    },
+    {
+      "transition": "coastal-market-5->coastal-market-6",
+      "currentPrefixBytes": 16,
+      "orderedPrefixBytes": 4384,
+      "currentPrefixEstimatedTokens": 4,
+      "orderedPrefixEstimatedTokens": 1096,
+      "currentTotalEstimatedTokens": 3942
+    },
+    {
+      "transition": "coastal-market-6->coastal-market-7",
+      "currentPrefixBytes": 26,
+      "orderedPrefixBytes": 4469,
+      "currentPrefixEstimatedTokens": 6,
+      "orderedPrefixEstimatedTokens": 1117,
+      "currentTotalEstimatedTokens": 4687
+    },
+    {
+      "transition": "coastal-market-7->coastal-market-8",
+      "currentPrefixBytes": 26,
+      "orderedPrefixBytes": 4588,
+      "currentPrefixEstimatedTokens": 6,
+      "orderedPrefixEstimatedTokens": 1147,
+      "currentTotalEstimatedTokens": 5434
+    }
+  ],
+  "totalCurrentPrefixEstimatedTokens": 38,
+  "totalOrderedPrefixEstimatedTokens": 5793,
+  "incrementalCacheEligibleTokens": 5755,
+  "theoreticalIncrementalInputSavingsUsdAt4xCheaperCache": 0.001294875
+}

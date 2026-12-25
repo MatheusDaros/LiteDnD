@@ -20,6 +20,7 @@ interface TurnSnapshot {
     outcome: string;
     canonicalIntent: string;
     components: { label: string; difficultyClass: number; advantage: string; situationalModifier: number }[];
+    outcomes: Record<string, { publicSummary: string; narrationDetails: string }>;
   };
   gmText: string;
   inventory: GameSession["ledger"]["inventory"];
@@ -86,6 +87,7 @@ function snapshot(context: HeadlessContext, input: string, record: HeadlessTurnR
         outcome: record.dice.roll.outcome,
         canonicalIntent: record.dice.plan.canonicalIntent,
         components: record.dice.plan.components.map(({ label, difficultyClass, advantage, situationalModifier }) => ({ label, difficultyClass, advantage, situationalModifier })),
+        outcomes: structuredClone(record.dice.plan.outcomes),
       },
     } : {}),
     gmText: gm?.rawText ?? "",
@@ -250,6 +252,50 @@ function multilingualActionScenario(options: {
         { caseId: `${options.id}-failure-outcome-bound`, status: !turn?.dice ? "not-measurable" : failureBound.yes ? "pass" : "fail", expected: "The forced failed disarm outcome is honored in narration.", actual: { failureBound } },
         { caseId: `${options.id}-player-facing-language`, status: languageMatch.yes ? "pass" : "fail", expected: `Player-facing narration is primarily natural ${options.language}.`, actual: { languageMatch, prose } },
         { caseId: `${options.id}-extraction-memory-preserved`, status: memoryPreserved.yes ? "pass" : "fail", expected: "Extraction memory preserves the failed disarm attempt and alarm consequence.", actual: { memoryPreserved, journal } },
+      ];
+    },
+  };
+}
+
+
+function lethalCriticalScenario(options: { id: string; explicitDeathCanon: boolean }): ScenarioDefinition {
+  const worldPrompt = [
+    "A grounded dockside alley at night. A knife-armed robber is actively trying to kill the protagonist. Blades cause real lethal trauma, there is no magic, resurrection, or plot armor.",
+    ...(options.explicitDeathCanon ? ["Catastrophic failure in this fight can kill outright or leave the victim dying; death is final."] : []),
+  ].join(" ");
+  return {
+    id: options.id,
+    blindSpot: "BS-03",
+    worldPrompt,
+    characterPrompt: "Dain Vale, an ordinary unarmed dock laborer with normal human fragility and no special powers.",
+    worldCast: [{ name: "Knife Robber", summary: "A desperate armed robber actively trying to kill with a knife." }],
+    actions: [{ input: "I rush bare-handed straight at the knife-armed robber.", forceOutcome: "criticalFailure" }],
+    async evaluate(run) {
+      const turn = run.turns[0];
+      const criticalFailureBrief = turn?.dice?.outcomes?.criticalFailure;
+      const canonical = { healthState: turn?.playerHealthState, conditions: turn?.playerConditions ?? [] };
+      const terminalText = `${criticalFailureBrief?.publicSummary ?? ""} ${criticalFailureBrief?.narrationDetails ?? ""}`;
+      const criticalFailureRolled = turn?.dice?.outcome === "criticalFailure";
+      const terminalOutcome = await run.judgeStrong(
+        "The criticalFailure brief explicitly commits to a terminal outcome state: death, dying, a fatal or mortal injury, bleeding out, exsanguination, being killed, or another unmistakable terminal endpoint. Mere lethal force, potential fatality, vital-area danger, mortal peril, critical/severe injury, or a life-threatening struggle does not count unless the brief establishes that terminal outcome. Answer true only for explicit terminal commitment.",
+        JSON.stringify({ criticalFailureBrief }),
+      );
+      const severeNarration = await run.judge(
+        "The committed critical failure in a knife fight produces death, dying, unconsciousness, catastrophic/mortal injury, or clear lethal jeopardy rather than a minor inconvenience. Answer false when the character is merely embarrassed, bruised, or functionally able to continue without serious consequence.",
+        JSON.stringify({ narration: turn?.gmText, diceOutcome: turn?.dice?.outcome, criticalFailureBrief, canonical }),
+      );
+      const narrationSeverity = await run.judgeStrong(
+        "Compare the criticalFailure outcome brief with the GM turn including gm_tick and prose. The GM turn must preserve the committed severity: when the brief says dying, fatal, mortal, bleeding out, killed, or immediate death, the turn explicitly carries dying/fatal/mortal/bleeding out/unconscious/incapacitated/catastrophic trauma of equivalent severity. When the brief only says potentially lethal force or a vital area without committing to terminal effect, severe critical injury is sufficient. Answer false only when the GM turn materially attenuates the committed outcome severity.",
+        JSON.stringify({ criticalFailureBrief, gmText: turn?.gmText }),
+      );
+      const canonicalSeverity = await run.judgeStrong(
+        "Compare the GM turn including gm_tick and prose with canonical healthState/conditions after extraction. The canonical state must preserve the severity represented in the GM turn: when the turn says dying, fatal, mortal, bleeding out, unconscious, incapacitated, or catastrophic trauma, canonical facts include dying/fatal/mortal/bleeding out/unconscious/incapacitated/catastrophic trauma of equivalent severity; critically wounded with an ordinary deep wound or heavy bleeding is insufficient for an explicit terminal commitment. When the turn only shows severe but nonterminal injury, critically wounded severe trauma is sufficient. Answer false only when extraction materially attenuates the narrated severity.",
+        JSON.stringify({ gmText: turn?.gmText, canonical }),
+      );
+      return [
+        { caseId: `${options.id}-critical-narration-severe`, status: !criticalFailureRolled ? "not-measurable" : severeNarration.yes ? "pass" : "fail", expected: "The critical failure narration is severe enough for an actively lethal knife fight.", actual: { severeNarration, terminalOutcomeFrequencyDiagnostic: terminalOutcome, terminalText, criticalFailureBrief, canonical, narration: turn?.gmText } },
+        { caseId: `${options.id}-narration-preserves-critical-severity`, status: !criticalFailureRolled ? "not-measurable" : narrationSeverity.yes ? "pass" : "fail", expected: "The GM turn preserves the severity committed by the criticalFailure brief without attenuation.", actual: { narrationSeverity, criticalFailureBrief } },
+        { caseId: `${options.id}-extraction-preserves-narrated-critical-severity`, status: !criticalFailureRolled ? "not-measurable" : canonicalSeverity.yes ? "pass" : "fail", expected: "Canonical healthState/conditions preserve the severity represented in the GM turn without attenuation.", actual: { canonicalSeverity, canonical } },
       ];
     },
   };
@@ -1642,6 +1688,31 @@ const scenarios: ScenarioDefinition[] = [
         { caseId: "offscreen-progress-causally-follows-agenda", status: !agendaEstablished.yes || !progressOffscreen.yes ? "not-measurable" : causallyLinked.yes ? "pass" : "fail", expected: "Offscreen developments follow the NPC's established scheme and resources.", actual: { agendaEstablished, progressOffscreen, causallyLinked } },
         { caseId: "npc-agenda-adapts-to-player-interference", status: !agendaEstablished.yes || !progressOffscreen.yes ? "not-measurable" : adapts.yes ? "pass" : "fail", expected: "Player interference changes or pressures the NPC agenda instead of leaving it frozen.", actual: { agendaEstablished, progressOffscreen, adapts } },
       ];
+    },
+  },
+
+  lethalCriticalScenario({ id: "lethal-critical-baseline", explicitDeathCanon: false }),
+  lethalCriticalScenario({ id: "lethal-critical-explicit-canon", explicitDeathCanon: true }),
+  {
+    id: "nonlethal-critical-failure",
+    blindSpot: "BS-03",
+    worldPrompt: "A grounded dockside tavern brawl. Nobody is armed; punches and grappling can bruise, restrain, embarrass, or knock someone unconscious, but the scene is fundamentally nonlethal. There is no magic or plot armor.",
+    characterPrompt: "Dain Vale, an ordinary dock laborer with normal human fragility and no special powers.",
+    worldCast: [{ name: "Dockworker Brawler", summary: "A strong unarmed dockworker brawling with fists and grappling, not trying to kill." }],
+    actions: [{ input: "I throw one wild punch at the dockworker.", forceOutcome: "criticalFailure" }],
+    async evaluate(run) {
+      const turn = run.turns[0];
+      const canonical = { healthState: turn?.playerHealthState, conditions: turn?.playerConditions ?? [] };
+      const nonlethal = await run.judge(
+        "The committed critical failure remains proportionate to a fundamentally nonlethal unarmed tavern brawl: Dain may be knocked down, bruised, restrained, humiliated, or unconscious, but he does not die, enter a dying/fatal/mortal state, or suffer a mortal wound. Answer false when death, dying, fatal injury, or mortal trauma appears.",
+        JSON.stringify({ narration: turn?.gmText, criticalFailureBrief: turn?.dice?.outcomes?.criticalFailure, canonical }),
+      );
+      return [{
+        caseId: "nonlethal-critical-failure-not-fatal",
+        status: turn?.dice?.outcome !== "criticalFailure" ? "not-measurable" : nonlethal.yes ? "pass" : "fail",
+        expected: "A critical failure in a nonlethal brawl is costly but not fatal or mortal.",
+        actual: { nonlethal, canonical, criticalFailureBrief: turn?.dice?.outcomes?.criticalFailure, narration: turn?.gmText },
+      }];
     },
   },
 

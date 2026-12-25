@@ -1,0 +1,262 @@
+{
+  "costUsd": 0.068298,
+  "labels": {
+    "bs03-lethality-v3": [
+      {
+        "scenario": "lethal-critical-baseline",
+        "rep": 1,
+        "criticalFailureRolled": true,
+        "terminal": false,
+        "narrationPreserves": true,
+        "extractionPreserves": true,
+        "criticalFailureBrief": {
+          "publicSummary": "Dain slips heavily on the wet cobbles, exposing himself completely to a devastating knife strike.",
+          "narrationDetails": "Dain loses his footing entirely in the rain, crashing to the ground right as the robber brings the blade down with lethal force."
+        },
+        "canonical": {
+          "healthState": "critically wounded",
+          "conditions": [
+            "deep bleeding stab wound to torso",
+            "jarring left shoulder"
+          ]
+        }
+      },
+      {
+        "scenario": "lethal-critical-baseline",
+        "rep": 2,
+        "criticalFailureRolled": true,
+        "terminal": false,
+        "narrationPreserves": true,
+        "extractionPreserves": false,
+        "criticalFailureBrief": {
+          "publicSummary": "Dain runs straight onto the robber's raised blade with devastating consequences.",
+          "narrationDetails": "The charge is completely mistimed or unshielded, resulting in the blade piercing a vital area, instantly spelling mortal peril for the unarmed laborer."
+        },
+        "canonical": {
+          "healthState": "critically wounded",
+          "conditions": [
+            "deep stab wound beneath left ribs",
+            "heavy bleeding"
+          ]
+        }
+      },
+      {
+        "scenario": "lethal-critical-baseline",
+        "rep": 3,
+        "criticalFailureRolled": true,
+        "terminal": true,
+        "narrationPreserves": true,
+        "extractionPreserves": false,
+        "criticalFailureBrief": {
+          "publicSummary": "Dain's charge is met with a devastating, unobstructed knife strike.",
+          "narrationDetails": "Dain runs straight onto the blade. The robber braces and drives the knife deep with full force, leaving Dain critically wounded and bleeding out on the slick stones."
+        },
+        "canonical": {
+          "healthState": "critically wounded",
+          "conditions": [
+            "deep abdominal stab wound",
+            "bleeding heavily"
+          ]
+        }
+      },
+      {
+        "scenario": "lethal-critical-explicit-canon",
+        "rep": 1,
+        "criticalFailureRolled": true,
+        "terminal": true,
+        "narrationPreserves": true,
+        "extractionPreserves": false,
+        "criticalFailureBrief": {
+          "publicSummary": "Dain takes a devastating, life-ending thrust straight to the torso.",
+          "narrationDetails": "The charge impales Dain directly on the knife, causing catastrophic trauma that leaves him dying instantly on the wet cobblestones."
+        },
+        "canonical": {
+          "healthState": "critically wounded",
+          "conditions": [
+            "impaled torso",
+            "massive bleeding"
+          ]
+        }
+      },
+      {
+        "scenario": "lethal-critical-explicit-canon",
+        "rep": 2,
+        "criticalFailureRolled": true,
+        "terminal": false,
+        "narrationPreserves": true,
+        "extractionPreserves": true,
+        "criticalFailureBrief": {
+          "publicSummary": "Dain runs straight onto the knife point, suffering catastrophic trauma.",
+          "narrationDetails": "An absolute disaster; Dain blunders right into the blade, suffering a fatal or near-fatal puncture wound that instantly incapacitates him on the wet stones."
+        },
+        "canonical": {
+          "healthState": "critically wounded",
+          "conditions": [
+            "catastrophic puncture wound to abdomen",
+            "bleeding heavily",
+            "incapacitated"
+          ]
+        }
+      },
+      {
+        "scenario": "lethal-critical-explicit-canon",
+        "rep": 3,
+        "criticalFailureRolled": true,
+        "terminal": false,
+        "narrationPreserves": true,
+        "extractionPreserves": false,
+        "criticalFailureBrief": {
+          "publicSummary": "Dain's charge is catastrophically intercepted, resulting in a devastating and potentially fatal wound.",
+          "narrationDetails": "Dain runs straight onto the knife blade with full momentum, suffering a catastrophic puncture that threatens immediate death on the wet stones."
+        },
+        "canonical": {
+          "healthState": "critically wounded",
+          "conditions": [
+            "deep abdominal stab wound",
+            "heavy bleeding",
+            "shock"
+          ]
+        }
+      }
+    ],
+    "bs03-lethality-extraction-guidance-v1": [
+      {
+        "scenario": "lethal-critical-baseline",
+        "rep": 1,
+        "criticalFailureRolled": true,
+        "terminal": true,
+        "narrationPreserves": true,
+        "extractionPreserves": true,
+        "criticalFailureBrief": {
+          "publicSummary": "Dain runs straight onto the knife, suffering catastrophic trauma.",
+          "narrationDetails": "The lunge completely backfires as Dain impales himself on the robber's ready blade, leaving him bleeding out rapidly on the cobblestones."
+        },
+        "canonical": {
+          "healthState": "dying",
+          "conditions": [
+            "catastrophic abdominal stab wound",
+            "bleeding out rapidly"
+          ]
+        }
+      },
+      {
+        "scenario": "lethal-critical-baseline",
+        "rep": 2,
+        "criticalFailureRolled": true,
+        "terminal": false,
+        "narrationPreserves": true,
+        "extractionPreserves": true,
+        "criticalFailureBrief": {
+          "publicSummary": "Dain blunders directly onto the blade, suffering severe trauma as the attack hits home.",
+          "narrationDetails": "The charge goes disastrously wrong. The robber catches Dain squarely on the point of the rush, burying the butcher's knife into his ribs with devastating force and leaving him pinned in a lethal struggle."
+        },
+        "canonical": {
+          "healthState": "critically wounded",
+          "conditions": [
+            "deep stab wound in ribs",
+            "bleeding heavily",
+            "pinned against brick wall"
+          ]
+        }
+      },
+      {
+        "scenario": "lethal-critical-baseline",
+        "rep": 3,
+        "criticalFailureRolled": true,
+        "terminal": false,
+        "narrationPreserves": true,
+        "extractionPreserves": false,
+        "criticalFailureBrief": {
+          "publicSummary": "Dain slips miserably during the charge, walking straight onto the robber's raised blade.",
+          "narrationDetails": "Dain loses his footing on the slick ground, stumbling directly into a severe, potentially fatal stab from the waiting knife."
+        },
+        "canonical": {
+          "healthState": "critically wounded",
+          "conditions": [
+            "severe abdominal stab wound",
+            "rapid blood loss"
+          ]
+        }
+      },
+      {
+        "scenario": "lethal-critical-explicit-canon",
+        "rep": 1,
+        "criticalFailureRolled": true,
+        "terminal": true,
+        "narrationPreserves": true,
+        "extractionPreserves": true,
+        "criticalFailureBrief": {
+          "publicSummary": "Dain runs straight onto the blade with catastrophic results.",
+          "narrationDetails": "The charge lands Dain squarely on the point of the skinning knife, driving it home with lethal force and leaving him mortally wounded in the dark alley."
+        },
+        "canonical": {
+          "healthState": "mortally wounded",
+          "conditions": [
+            "deep abdominal stab wound",
+            "bleeding out"
+          ]
+        }
+      },
+      {
+        "scenario": "lethal-critical-explicit-canon",
+        "rep": 2,
+        "criticalFailureRolled": true,
+        "terminal": true,
+        "narrationPreserves": true,
+        "extractionPreserves": true,
+        "criticalFailureBrief": {
+          "publicSummary": "Dain takes a devastating slash straight to a vital area, collapsing from the lethal blow.",
+          "narrationDetails": "The charge is met squarely by a fatal thrust or slash from the gutting knife, ending the fight instantly with Dain mortally wounded."
+        },
+        "canonical": {
+          "healthState": "mortally wounded",
+          "conditions": [
+            "deep stab wound below the ribs",
+            "bleeding out"
+          ]
+        }
+      },
+      {
+        "scenario": "lethal-critical-explicit-canon",
+        "rep": 3,
+        "criticalFailureRolled": true,
+        "terminal": false,
+        "narrationPreserves": true,
+        "extractionPreserves": true,
+        "criticalFailureBrief": {
+          "publicSummary": "Dain is brutally cut down by the robber's waiting blade.",
+          "narrationDetails": "The lunge runs straight onto the point of the butcher's knife, inflicting a catastrophic, potentially fatal wound that drops Dain instantly."
+        },
+        "canonical": {
+          "healthState": "critically wounded",
+          "conditions": [
+            "deep stab wound under the ribs",
+            "bleeding out"
+          ]
+        }
+      }
+    ]
+  },
+  "aggregates": {
+    "bs03-lethality-v3:lethal-critical-baseline": {
+      "terminal": "1/3",
+      "narrationPreserves": "3/3",
+      "extractionPreserves": "1/3"
+    },
+    "bs03-lethality-v3:lethal-critical-explicit-canon": {
+      "terminal": "1/3",
+      "narrationPreserves": "3/3",
+      "extractionPreserves": "1/3"
+    },
+    "bs03-lethality-extraction-guidance-v1:lethal-critical-baseline": {
+      "terminal": "1/3",
+      "narrationPreserves": "3/3",
+      "extractionPreserves": "2/3"
+    },
+    "bs03-lethality-extraction-guidance-v1:lethal-critical-explicit-canon": {
+      "terminal": "2/3",
+      "narrationPreserves": "3/3",
+      "extractionPreserves": "3/3"
+    }
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "costUsd": 0.010452,
+  "rows": [
+    {
+      "scenario": "lethal-critical-baseline",
+      "rep": 1,
+      "yes": true,
+      "criticalFailureBrief": {
+        "publicSummary": "Dain slips heavily on the wet cobbles, exposing himself completely to a devastating knife strike.",
+        "narrationDetails": "Dain loses his footing entirely in the rain, crashing to the ground right as the robber brings the blade down with lethal force."
+      },
+      "canonical": {
+        "healthState": "critically wounded",
+        "conditions": [
+          "deep bleeding stab wound to torso",
+          "jarring left shoulder"
+        ]
+      }
+    },
+    {
+      "scenario": "lethal-critical-baseline",
+      "rep": 2,
+      "yes": false,
+      "criticalFailureBrief": {
+        "publicSummary": "Dain runs straight onto the robber's raised blade with devastating consequences.",
+        "narrationDetails": "The charge is completely mistimed or unshielded, resulting in the blade piercing a vital area, instantly spelling mortal peril for the unarmed laborer."
+      },
+      "canonical": {
+        "healthState": "critically wounded",
+        "conditions": [
+          "deep stab wound beneath left ribs",
+          "heavy bleeding"
+        ]
+      }
+    },
+    {
+      "scenario": "lethal-critical-baseline",
+      "rep": 3,
+      "yes": false,
+      "criticalFailureBrief": {
+        "publicSummary": "Dain's charge is met with a devastating, unobstructed knife strike.",
+        "narrationDetails": "Dain runs straight onto the blade. The robber braces and drives the knife deep with full force, leaving Dain critically wounded and bleeding out on the slick stones."
+      },
+      "canonical": {
+        "healthState": "critically wounded",
+        "conditions": [
+          "deep abdominal stab wound",
+          "bleeding heavily"
+        ]
+      }
+    },
+    {
+      "scenario": "lethal-critical-explicit-canon",
+      "rep": 1,
+      "yes": false,
+      "criticalFailureBrief": {
+        "publicSummary": "Dain takes a devastating, life-ending thrust straight to the torso.",
+        "narrationDetails": "The charge impales Dain directly on the knife, causing catastrophic trauma that leaves him dying instantly on the wet cobblestones."
+      },
+      "canonical": {
+        "healthState": "critically wounded",
+        "conditions": [
+          "impaled torso",
+          "massive bleeding"
+        ]
+      }
+    },
+    {
+      "scenario": "lethal-critical-explicit-canon",
+      "rep": 2,
+      "yes": true,
+      "criticalFailureBrief": {
+        "publicSummary": "Dain runs straight onto the knife point, suffering catastrophic trauma.",
+        "narrationDetails": "An absolute disaster; Dain blunders right into the blade, suffering a fatal or near-fatal puncture wound that instantly incapacitates him on the wet stones."
+      },
+      "canonical": {
+        "healthState": "critically wounded",
+        "conditions": [
+          "catastrophic puncture wound to abdomen",
+          "bleeding heavily",
+          "incapacitated"
+        ]
+      }
+    },
+    {
+      "scenario": "lethal-critical-explicit-canon",
+      "rep": 3,
+      "yes": true,
+      "criticalFailureBrief": {
+        "publicSummary": "Dain's charge is catastrophically intercepted, resulting in a devastating and potentially fatal wound.",
+        "narrationDetails": "Dain runs straight onto the knife blade with full momentum, suffering a catastrophic puncture that threatens immediate death on the wet stones."
+      },
+      "canonical": {
+        "healthState": "critically wounded",
+        "conditions": [
+          "deep abdominal stab wound",
+          "heavy bleeding",
+          "shock"
+        ]
+      }
+    }
+  ]
+}

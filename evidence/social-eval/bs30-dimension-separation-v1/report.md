@@ -10,7 +10,7 @@ Verdict: core trust/warmth/respectFear separation is measured-ok; player-caused 
 | intimidation produces positive respectFear without positive warmth | pass `3/3` in each of 3 batches |
 | player-caused cowardice targets Tam and separates axes | mixed: batch passes `1/3`, `2/3`, `0/3`; correct NPC target in only `4/9` samples |
 
-In the failing cowardice samples, extraction often assigned the social impact to `pc` even though Rook was the actor and Tam was the affected NPC whose view of Rook changed. Axes on correctly targeted samples did distinguish trust, warmth, and respectFear magnitude.
+In the failing cowardice samples, extraction often assigned the social impact to `pc` even though Rook was the actor and Tam was the affected NPC whose view of Rook changed. Axes on correctly targeted samples did distinguish trust, warmth, and respectFear magnitude. Scoring aggregates every target entry for the NPC across the extraction patch, matching production relationship derivation, so reactions split across multiple journal entries cannot depend on journal ordering.
 
 ## Guidance experiment
 

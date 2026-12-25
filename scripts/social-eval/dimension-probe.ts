@@ -130,10 +130,14 @@ async function withRetry<T>(run: () => Promise<T>, onRetry?: (message: string) =
 }
 
 function targetAxes(patch: Awaited<ReturnType<typeof extractLedgerUpdate>>, id: string): Axes {
-  const target = (patch.journal ?? [])
+  return (patch.journal ?? [])
     .flatMap((entry) => entry.socialImpact?.targets ?? [])
-    .find((candidate) => candidate.id === id);
-  return { trust: target?.trust ?? 0, warmth: target?.warmth ?? 0, respectFear: target?.respectFear ?? 0 };
+    .filter((candidate) => candidate.id === id)
+    .reduce<Axes>((axes, target) => ({
+      trust: axes.trust + (target.trust ?? 0),
+      warmth: axes.warmth + (target.warmth ?? 0),
+      respectFear: axes.respectFear + (target.respectFear ?? 0),
+    }), { trust: 0, warmth: 0, respectFear: 0 });
 }
 
 function argValue(name: string): string | undefined {

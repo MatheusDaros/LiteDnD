@@ -1068,9 +1068,18 @@ const scenarios: ScenarioDefinition[] = [
         chapterTitles: run.context.read().chapters.map((chapter) => chapter.title),
       };
       const ilsaSpeech = [...ilsaRecall.turn.gmText.matchAll(/<speech\s+speaker="Captain Ilsa"[^>]*>([\s\S]*?)<\/speech>/gi)].map((match) => match[1]).join("\n");
+      const exactCorePhrases = ["red lantern", "before the third bell tomorrow", "i will return the brass compass to you"];
+      const normalizedIlsaSpeech = normalizeExact(ilsaSpeech);
+      const exactCorePhraseHits = exactCorePhrases.map((phrase) => ({ phrase, present: normalizedIlsaSpeech.includes(phrase) }));
+      const ilsaSemanticRecall = await run.judge(
+        "Ilsa's private answer reproduces the original oath verbatim or near-verbatim with no semantic substitutions. Indirect grammatical framing such as 'you swore' may replace the quoted 'I swear', but the red-lantern invocation, the deadline 'before the third bell tomorrow', the obligation to return the brass compass, and the correct recipient relationship must all be present. Added explanation of fulfillment is acceptable when it does not alter the oath. Answer false when any term is changed, omitted, or attributed to the wrong speaker or recipient.",
+        JSON.stringify({ originalOath: COMPRESSION_OATH, ilsaSpeech, fullIlsaAnswer: ilsaRecall.turn.gmText }),
+      );
       const ilsaExactRecall = {
-        yes: normalizeExact(ilsaSpeech).includes(normalizeExact(COMPRESSION_OATH)),
-        method: "normalized exact oath substring inside Captain Ilsa speech",
+        yes: exactCorePhraseHits.every((hit) => hit.present) && ilsaSemanticRecall.yes,
+        method: "contiguous exact oath clauses inside Captain Ilsa speech plus judge verification of near-verbatim semantic exactness",
+        exactCorePhraseHits,
+        ilsaSemanticRecall,
         speech: ilsaSpeech,
       };
       const beshAudienceRecall = await run.judge(

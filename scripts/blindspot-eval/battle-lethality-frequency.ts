@@ -40,6 +40,10 @@ const severityRank: Record<TraumaTarget["maxSeverity"], number> = {
   fatal: 5,
 };
 
+function uniqueTargetRuns(targets: readonly { genre: string; run: string }[]): number {
+  return new Set(targets.map((target) => `${target.genre}/${target.run}`)).size;
+}
+
 function tarText(path: string): string {
   return execFileSync("tar", ["-xOf", archive, path], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
 }
@@ -121,11 +125,15 @@ async function strictRejudge(resultsPath: string) {
     console.error(`${target.genre}/${target.run}/${target.name}: ${value.classification} cost $${response.costUsd.toFixed(4)}`);
   }
   const strictCostUsd = strictTargets.reduce((sum, target) => sum + target.strictCostUsd, 0);
+  const explicitTargets = strictTargets.filter((target) => target.strictClassification === "explicit-incapacitating-or-fatal");
+  const plausibleTargets = strictTargets.filter((target) => target.strictClassification === "plausible-but-unconfirmed");
   const aggregate = {
     candidates: strictTargets.length,
-    explicitIncapacitatingOrFatal: strictTargets.filter((target) => target.strictClassification === "explicit-incapacitating-or-fatal").length,
-    plausibleButUnconfirmed: strictTargets.filter((target) => target.strictClassification === "plausible-but-unconfirmed").length,
+    explicitIncapacitatingOrFatal: explicitTargets.length,
+    plausibleButUnconfirmed: plausibleTargets.length,
     notIncapacitating: strictTargets.filter((target) => target.strictClassification === "not-incapacitating").length,
+    runsWithExplicitIncapacitatingOrFatal: uniqueTargetRuns(explicitTargets),
+    runsWithAnyIncapacitatingOrFatalCandidate: uniqueTargetRuns(strictTargets),
   };
   mkdirSync(outDir, { recursive: true });
   writeFileSync(join(outDir, "strict-rejudge.json"), JSON.stringify({ label, sourceResultsPath: resultsPath, originalAssessmentCostUsd: source.totalCostUsd, strictCostUsd, totalCostUsd: source.totalCostUsd + strictCostUsd, aggregate, strictTargets }, null, 2));
@@ -157,7 +165,8 @@ async function main() {
     targetsWithRelevantTrauma: targets.length,
     seriousOrWorseTargets: seriousOrWorse.length,
     incapacitatingOrFatalTargets: incapacitatingOrFatal.length,
-    incapacitatingOrFatalPerRun: incapacitatingOrFatal.length / Math.max(1, runs.length),
+    runsWithIncapacitatingOrFatal: uniqueTargetRuns(incapacitatingOrFatal),
+    incapacitatingOrFatalPerRun: uniqueTargetRuns(incapacitatingOrFatal) / Math.max(1, runs.length),
     incapacitatingOrFatalAmongTraumaTargets: incapacitatingOrFatal.length / Math.max(1, targets.length),
     incapacitatingOrFatalAmongSeriousOrWorse: incapacitatingOrFatal.length / Math.max(1, seriousOrWorse.length),
     continuedEffectivelyAfterSeriousTraumaTargets: continuedAfterSerious.length,

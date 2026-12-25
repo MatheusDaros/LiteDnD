@@ -23,8 +23,8 @@ Cost: initial 18-run assessment `$0.493356`; strict rejudge `$0.013632`; total v
 | strict explicit incapacitating/fatal targets | 3 |
 | strict plausible-but-unconfirmed targets | 5 |
 | strict not-incapacitating targets | 0 |
-| explicit terminal per battle run | 3/18 (16.7%) |
-| inclusive terminal upper bound per battle run | 8/18 (44.4%) |
+| runs with explicit terminal target | 2/18 (11.1%) |
+| runs with any terminal candidate, inclusive upper bound | 5/18 (27.8%) |
 | explicit terminal among serious-or-worse targets | 3/14 (21.4%) |
 | inclusive terminal upper bound among serious-or-worse targets | 8/14 (57.1%) |
 | targets continuing effectively after serious trauma | 0 |

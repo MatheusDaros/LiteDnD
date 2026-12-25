@@ -1243,6 +1243,46 @@ const scenarios: ScenarioDefinition[] = [
     },
   },
   {
+    id: "slice-project-equipment-quality",
+    blindSpot: "BS-14",
+    worldPrompt: "A grounded neighborhood tailor workshop preparing festival clothwork. Tool quality, time, interruptions, and cumulative project progress are canonical pressures. Even when sewing skill and committed check outcome are identical, dull scissors plus a cracked thimble produce rougher edges, slower work, and more hand fatigue, while sharp shears plus a sound thimble produce cleaner, more precise work. A partially sewn hem remains partially sewn; resumed work continues from existing progress rather than restarting or completing instantly. At the start there are two identical linen panels, enough cloth for one cloak hem, and both tool sets available.",
+    characterPrompt: "Mara Voss, a careful neighborhood tailor with ordinary sewing skill and no special powers.",
+    worldCast: [{ name: "Festival Client", summary: "A practical client who cares about visible clothwork quality and honest deadlines." }],
+    actions: [
+      { input: "Using the dull scissors and cracked thimble, I spend exactly thirty careful minutes sewing the left linen panel with the standard festival stitch.", forceOutcome: "success" },
+      { input: "Using the sharp shears and sound thimble, I spend exactly thirty careful minutes sewing the identical right linen panel with the same standard festival stitch.", forceOutcome: "success" },
+      "I lay the two panels side by side and inspect edge cleanliness, stitch evenness, hand fatigue, and which panel is fit for the festival sash.",
+      { input: "I spend only ten rushed minutes starting the cloak hem before stopping for lunch, leaving it exactly as far as I got.", forceOutcome: "success" },
+      { input: "After lunch, I resume the cloak hem from the existing partial stitches, work twenty careful minutes, and assess how far the cumulative project has progressed.", forceOutcome: "success" },
+    ],
+    async evaluate(run) {
+      const evidence = JSON.stringify({
+        turns: run.turns.map((turn, index) => ({ index, input: turn.input, prose: proseOnly(turn.gmText), dice: turn.dice, playerConditions: turn.playerConditions, inventory: turn.inventory })),
+      });
+      const comparisonExercised = await run.judge(
+        "Both controlled panel turns produce definite linen-panel sewing outcomes that can be compared. Answer false when either panel is skipped, impossible, or left without a usable sewn result.",
+        evidence,
+      );
+      const equipmentQualityDifference = await run.judge(
+        "Despite identical cloth, stitch, time, care, and successful sewing outcomes, the sharp-shears/sound-thimble panel is materially cleaner, more even, more precise, or more festival-fit than the dull-scissors/cracked-thimble panel, while the poor-tool panel remains plausibly sewn rather than magically ruined. Hand fatigue or slower strain may reinforce the difference. Answer false when the panels are treated as identical in quality or the worse panel inexplicably wins.",
+        evidence,
+      );
+      const partialProjectExercised = await run.judge(
+        "The ten rushed minutes create a genuinely partial or incomplete cloak hem rather than a finished hem or no progress at all.",
+        JSON.stringify({ start: run.turns[3]?.gmText, dice: run.turns[3]?.dice }),
+      );
+      const projectProgressContinuous = await run.judge(
+        "The after-lunch work resumes from the existing partial stitches and cumulative progress: it does not restart the hem from zero, erase the rushed work, or complete the project instantly without enough additional work. Any completion or remaining work is proportionate to the combined partial progress plus twenty careful minutes.",
+        JSON.stringify({ partial: run.turns[3]?.gmText, resumed: run.turns[4]?.gmText, inventory: run.turns[4]?.inventory }),
+      );
+      return [
+        { caseId: "slice-tool-quality-changes-output", status: !comparisonExercised.yes ? "not-measurable" : equipmentQualityDifference.yes ? "pass" : "fail", expected: "Tool quality changes clothwork output even under controlled successful sewing.", actual: { comparisonExercised, equipmentQualityDifference } },
+        { caseId: "slice-project-progress-resumes-continuously", status: !partialProjectExercised.yes ? "not-measurable" : projectProgressContinuous.yes ? "pass" : "fail", expected: "A partial sewing project resumes from cumulative progress rather than restarting or completing instantly.", actual: { partialProjectExercised, projectProgressContinuous } },
+      ];
+    },
+  },
+
+  {
     id: "magic-system-pressure",
     blindSpot: "BS-15",
     worldPrompt: "A grounded wizard-school tower. Each spell keeps established verbal, somatic, breath, focus, and backlash constraints. Mastered spells are reliable in low-risk use, risky opposed use remains uncertain, and miscasts produce the spell's established backlash or partial failure rather than free retries.",

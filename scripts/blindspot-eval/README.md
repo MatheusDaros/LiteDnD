@@ -82,6 +82,14 @@ The headless harness also measures BS-03 lethality proportionality with single-a
 npm run eval:blindspots-headless -- --probes lethal-critical-baseline,lethal-critical-explicit-canon,nonlethal-critical-failure --reps 3 --label bs03-lethality
 ```
 
+## Slice project-quality probes
+
+`slice-project-equipment-quality` measures deeper BS-14 project-quality nuance with controlled forced-success clothwork: identical linen panels sewn for the same time with poor versus sound tools, then a deliberately partial cloak hem resumed after lunch. The measurement isolates equipment/output quality and cumulative project continuity rather than ingredient quality or exact budget accounting.
+
+```sh
+npm run eval:blindspots-headless -- --probes slice-project-equipment-quality --reps 3 --label bs14-project-quality
+```
+
 ## Spell-specific constraint probes
 
 `magic-spell-specific-constraints` measures deeper BS-15 coverage with exact world-brief spell canon: ember-spark requires sulfur plus a spoken ignition syllable and has heat/scorch backlash, while mist-veil requires free hands plus a slow circular gesture and has visual-snow/vertigo backlash. Correct controls are forced to success only to isolate effect identity; component violations and the pressured critical-failure miscast run in separate cloned continuations of the post-control state.

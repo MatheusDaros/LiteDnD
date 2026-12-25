@@ -330,7 +330,7 @@ export const DIALOGUE_SYSTEM_PROMPT = [
   "KNOWLEDGE GATE: participants speak only from what they personally know. Information in their ignorantOf stays unspoken and unconfirmed; knowledge belonging to others stays with its owner.",
   "INTENT VOICING: the player states intent, not exact words. Begin every response with one 'YOU:' line voicing the player's intent in the player character's manner — their actual spoken words or brief action, faithfully translated. NEVER expand it into commitments, revelations, or emotions beyond what was stated: 'I refuse' means a refusal, nothing more. The NPC lines follow after the YOU line.",
   "MEMORY VERBATIM: when a participant recalls a memory preserved with exact wording (oaths, jokes, passwords) and has access to it, reproduce that exact wording at least once.",
-  "TIME: each exchange advances only seconds. Do not skip time, summarize days, or end the conversation unless the player clearly signals leaving or the scene interrupts.",
+  "TIME: each exchange advances only seconds. Do not skip time or summarize days; end the conversation only when the player clearly signals leaving or the Interruption section declares the scene interrupting — otherwise the conversation continues.",
 ].join("\n");
 
 export function buildDialogueContext(

@@ -1574,7 +1574,7 @@ ${sceneSnippet.slice(0, 800)}`,
   };
 }
 
-export async function assessDialogueInterruption(request: ModelRequest & { session: GameSession; playerInput: string }): Promise<boolean> {
+export async function assessDialogueInterruption(request: ModelRequest & { session: GameSession; playerInput: string; systemPressures?: import("./types").SystemPressure[] }): Promise<boolean> {
   const { apiKey, model, session, playerInput } = request;
   try {
     const response = await createClient(apiKey).decisions.create({
@@ -1582,11 +1582,14 @@ export async function assessDialogueInterruption(request: ModelRequest & { sessi
       model,
       input: JSON.stringify({
         scene: session.currentSceneLabel.slice(0, 600),
+        // triggered world mechanics in play — a hunger about to break or hunters closing
+        // in is exactly the urgency this judgment exists for, and it lives nowhere else
+        ...(request.systemPressures?.length ? { worldMechanicsInPlay: request.systemPressures.map(({ name, trigger, mechanics }) => ({ name, trigger, mechanics })) } : {}),
         recentTranscript: session.activeMessages.slice(-3).map((message) => `${message.role}: ${message.rawText.slice(0, 300)}`),
         playerInput,
       }),
       questions: {
-        interrupt: { type: "noul", instructions: "true if the surrounding scene RIGHT NOW violently or urgently interrupts the conversation — danger arrives, an alarm sounds, a third party intervenes with force, the environment itself shifts. false for anything the conversation can simply continue through: background noise, distant events, minor distractions, ordinary scene activity. When in doubt, false." },
+        interrupt: { type: "noul", instructions: "true if the surrounding scene RIGHT NOW violently or urgently interrupts the conversation — danger arrives, an alarm sounds, a third party intervenes with force, the environment itself shifts, or a triggered world mechanic now forces the moment (a hunger breaking, hunters closing in). false for anything the conversation can simply continue through: background noise, distant events, minor distractions, ordinary scene activity. When in doubt, false." },
       },
     });
     reportMeasuredCost(request, "turn-decisions", generationUsageFromInteraction(response.usage));

@@ -759,11 +759,12 @@ export async function runDialogueExchange({
   const journalMemories = recall.memories;
   onProgress?.("planning");
   // volatile scenes: does the world interrupt this exchange?
-  // assessed every exchange, not only in volatile scenes: danger can erupt mid-conversation
-  // in a scene that was calm when the dialogue started — the assessment is near-free
-  const interrupt = !dice
-    ? await assessDialogueInterruption({ apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost }).catch(() => false)
-    : false;
+  // assessed every exchange — dice-resolved chaos is exactly when interruption is likeliest,
+  // and danger can erupt mid-conversation in a scene calm when the dialogue started
+  const interrupt = await assessDialogueInterruption({
+    apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
+    ...(recall.pressures?.length ? { systemPressures: recall.pressures } : {}),
+  }).catch(() => false);
   let streamed = "";
   let writingAnnounced = false;
   const raw = await streamNarration({

@@ -130,6 +130,15 @@ npm run eval:blindspots-headless -- --probes compression-multiday-travel-fidelit
 npm run eval:blindspots-headless -- --probes horror-identity-accusation --reps 3 --label bs13-identity-accusation
 ```
 
+
+## World mechanics probes
+
+`world-mechanics-probe.ts` measures the genre-pressure architecture end to end at the decision layer: whether worldgen declares concrete `systemPressures` for vampire, cyberpunk, sailing, and grounded noir worlds without inventing them for a low-pressure pastoral control, and whether per-turn recall selects exactly the pressures whose triggers match independently phrased trigger, combined-trigger, and neutral-control inputs.
+
+```sh
+npm run eval:world-mechanics -- --label world-mechanics-v1
+```
+
 ## Genre pressure and offscreen-continuity probes
 
 The same headless harness measures BS-09 cybertrace/cyberware strain, BS-10 post-feeding hunger continuation, BS-17 deadlines/projects, and BS-18 NPC agenda autonomy. Controlled setup turns deliberately establish the pressure, while judged later turns test whether relocation, reuse, elapsed time, or absence preserves it. The BS-17 late-delivery action forces `criticalSuccess` specifically to test whether a strong roll can retroactively erase an explicit missed deadline.

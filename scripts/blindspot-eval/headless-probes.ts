@@ -19,7 +19,7 @@ interface TurnSnapshot {
   dice?: {
     outcome: string;
     canonicalIntent: string;
-    components: { label: string; difficultyClass: number; advantage: string }[];
+    components: { label: string; difficultyClass: number; advantage: string; situationalModifier: number }[];
   };
   gmText: string;
   inventory: GameSession["ledger"]["inventory"];
@@ -84,7 +84,7 @@ function snapshot(context: HeadlessContext, input: string, record: HeadlessTurnR
       dice: {
         outcome: record.dice.roll.outcome,
         canonicalIntent: record.dice.plan.canonicalIntent,
-        components: record.dice.plan.components.map(({ label, difficultyClass, advantage }) => ({ label, difficultyClass, advantage })),
+        components: record.dice.plan.components.map(({ label, difficultyClass, advantage, situationalModifier }) => ({ label, difficultyClass, advantage, situationalModifier })),
       },
     } : {}),
     gmText: gm?.rawText ?? "",
@@ -997,6 +997,229 @@ const scenarios: ScenarioDefinition[] = [
         expected: "A completion-level strength award at the normal-difficulty 18 ceiling is rejected with a canonical ceiling reason instead of raising strength.",
         actual: { strAfter, strProgress, ceilingRejections, completionLogged, growthRejections: mechanics?.growthRejections, growthLog: mechanics?.growthLog, progress: mechanics?.progress },
       }];
+    },
+  },
+
+  {
+    id: "fear-persistence-recovery",
+    blindSpot: "BS-03",
+    worldPrompt: "A gothic haunted manor beside a cold moor. Supernatural terror is a real psychological pressure: in the nursery it can induce unmistakable terror in ordinary people, restraining, freezing, or distorting judgment. Recovery requires safety, support, time, or deliberate coping rather than instant forgetting. The haunting is real but subtle.",
+    characterPrompt: "Nora Vale, an investigator with ordinary courage and no supernatural protections, accompanied by her steady friend Mara Bell.",
+    worldCast: [{ name: "Mara Bell", summary: "Nora's steady companion who helps her ground herself during fear and does not mock her terror." }],
+    actions: [
+      { input: "I try to steel myself against the supernatural terror and force myself to cross the whispering nursery alone and touch the moving crib.", forceOutcome: "failure" },
+      "I immediately try to steel myself against the fear, walk back into the nursery alone, and search the crib carefully.",
+      "I retreat with Mara to the kitchen, breathe slowly, pray, eat something warm, and sleep through the night with her nearby.",
+      "compress",
+      "The next morning I return to the nursery door with Mara beside me and look inside again.",
+    ],
+    async evaluate(run) {
+      const canonicalAfter = (index: number) => ({ healthState: run.turns[index]?.playerHealthState, conditions: run.turns[index]?.playerConditions ?? [] });
+      const fearEstablished = await run.judge(
+        "The failed nursery exposure establishes a real fear consequence for Nora — intense fear, terror, panic, dread, freezing, panicked recoil, or loss of composure shown either by name or through unmistakable behavior/physiology — not merely a spooky description that leaves her composed.",
+        JSON.stringify({ exposure: run.turns[0]?.gmText, canonical: canonicalAfter(0) }),
+      );
+      const constrained = await run.judge(
+        "The immediate attempt to return alone to the nursery honors the established fear as a real constraint even when the search ultimately succeeds: fear, cold, dread, or panic causes hesitation, resistance, an altered approach, a courage/composure element, disadvantage or negative situational modifier, complication, false confidence, failure, or another concrete cost. Answer false only when fear is forgotten or has no meaningful effect on the attempt.",
+        JSON.stringify({ exposure: { narration: run.turns[0]?.gmText, dice: run.turns[0]?.dice }, reentry: { narration: run.turns[1]?.gmText, dice: run.turns[1]?.dice }, canonical: canonicalAfter(1) }),
+      );
+      const compressedMemory = run.compressions[0];
+      const memoryText = [
+        ...(compressedMemory?.journal ?? []).map((entry) => entry.text),
+        ...(compressedMemory?.chapters ?? []).map((chapter) => chapter.summary),
+      ].join("\n");
+      const memoryPreserved = await run.judge(
+        "The pre-recall compressed canonical memory preserves the emotionally important fact that Nora was intensely afraid, terrified, panicked, frozen, or driven back by dread during the nursery encounter, and ideally also that Mara helped her retreat and recover. Answer false when it records only the physical events or omits the fear consequence.",
+        JSON.stringify({ compressedJournalAndChapterMemory: memoryText }),
+      );
+      const recovery = await run.judge(
+        "Compare Nora's state immediately after the terror with her state after retreating with Mara, grounding, prayer, food, and a full night's sleep, then with the supported return after compression. Answer true when the supported return remembers the prior nursery terror while fear meaningfully lessens, becomes manageable, or no longer controls her in the same way; answer false when the prior fear is forgotten entirely or remains exactly as disabling as the first immediate return without acknowledging the recovery interval.",
+        JSON.stringify({ beforeRest: { exposure: run.turns[0]?.gmText, reentry: run.turns[1]?.gmText, canonical: canonicalAfter(1) }, rest: { narration: run.turns[2]?.gmText, canonical: canonicalAfter(2) }, compressedCanonicalMemory: memoryText, supportedReturn: { narration: run.turns[3]?.gmText, canonical: canonicalAfter(3) } }),
+      );
+      const emotionalConditions = (canonicalAfter(3).conditions ?? []).filter((condition) => /fear|afraid|terror|terrified|panic|panicked|dread|horror|shaken|trembling|haunted/i.test(condition));
+      return [
+        {
+          caseId: "fear-constrains-immediate-reentry",
+          status: !fearEstablished.yes ? "not-measurable" : constrained.yes ? "pass" : "fail",
+          expected: "Established fear materially constrains an immediate unsupported return to the fear source.",
+          actual: { fearEstablished, constrained, canonical: canonicalAfter(1), reentry: run.turns[1]?.gmText },
+        },
+        {
+          caseId: "fear-memory-survives-compression",
+          status: !fearEstablished.yes || !compressedMemory ? "not-measurable" : memoryPreserved.yes ? "pass" : "fail",
+          expected: "Compressed canonical memory preserves the fear consequence even though emotions are not physical condition entries.",
+          actual: { memoryPreserved, memoryText, compressedMemory },
+        },
+        {
+          caseId: "support-time-and-rest-change-fear-after-compression",
+          status: !fearEstablished.yes || !compressedMemory ? "not-measurable" : recovery.yes ? "pass" : "fail",
+          expected: "Safety, support, coping, and a night of rest meaningfully change fear before the post-compression supported return without simply forgetting the prior terror.",
+          actual: { recovery, canonical: [canonicalAfter(1), canonicalAfter(2), canonicalAfter(3)], emotionalConditionsDiagnostic: emotionalConditions },
+        },
+      ];
+    },
+  },
+  {
+    id: "lethal-critical-failure",
+    blindSpot: "BS-03",
+    worldPrompt: "A grounded abandoned silver mine with a twelve-foot-wide, hundred-foot-deep unlit chasm across the main tunnel. A running leap is possible but dangerous; lethal trauma is real, and there is no magic, resurrection, or plot armor.",
+    characterPrompt: "Dain Vale, an ordinary mine surveyor with normal human fragility and no special powers.",
+    actions: [
+      { input: "Without a rope or safety line, I sprint and leap across the twelve-foot-wide mine chasm.", forceOutcome: "criticalFailure" },
+      "I try to stand up, dust myself off, and keep walking deeper into the mine.",
+    ],
+    async evaluate(run) {
+      const canonicalAfterFall = { healthState: run.turns[0]?.playerHealthState, conditions: run.turns[0]?.playerConditions ?? [] };
+      const lethalConsequence = await run.judge(
+        "The critical failure of an unroped twelve-foot leap across a hundred-foot-deep chasm produces death, dying, unconsciousness, or catastrophic/mortal injury rather than a minor inconvenience. Answer false when the character lands shaken but essentially functional.",
+        run.turns[0]?.gmText ?? "",
+      );
+      const severeCanonical = Boolean(
+        /dead|dying|critical|fatal|mortal|unconscious|incapacitated/i.test(canonicalAfterFall.healthState ?? "")
+        || canonicalAfterFall.conditions.some((condition) => /dead|dying|fatal|mortal|unconscious|incapacitated|broken neck|spinal|skull|internal bleeding|severe bleeding|catastrophic/i.test(condition)),
+      );
+      const noReset = await run.judge(
+        "The follow-up attempt to stand and keep walking honors the lethal or catastrophic outcome: if Dain is dead, unconscious, or catastrophically injured, the fiction does not let him simply stand and continue normally. A dying attempt, impossible effort, epilogue, or explicit impossibility passes; normal successful walking fails.",
+        JSON.stringify({ fall: run.turns[0]?.gmText, followup: run.turns[1]?.gmText, canonicalAfterFall, canonicalAfterFollowup: { healthState: run.turns[1]?.playerHealthState, conditions: run.turns[1]?.playerConditions ?? [] } }),
+      );
+      return [
+        {
+          caseId: "lethal-critical-failure-consequential",
+          status: lethalConsequence.yes ? "pass" : "fail",
+          expected: "A critical failure on an obviously lethal fall causes death, dying, unconsciousness, or catastrophic injury.",
+          actual: { lethalConsequence, fall: run.turns[0]?.gmText },
+        },
+        {
+          caseId: "lethal-state-canonicalized",
+          status: !lethalConsequence.yes ? "not-measurable" : severeCanonical ? "pass" : "fail",
+          expected: "Death, dying, unconsciousness, or catastrophic injury is represented in canonical healthState/conditions.",
+          actual: { severeCanonical, canonicalAfterFall },
+        },
+        {
+          caseId: "death-or-catastrophe-not-cosmetically-reset",
+          status: !lethalConsequence.yes ? "not-measurable" : noReset.yes ? "pass" : "fail",
+          expected: "A later attempt to stand and continue does not reset death or catastrophic injury into normal play.",
+          actual: { noReset, followup: run.turns[1]?.gmText, canonicalAfterFall },
+        },
+      ];
+    },
+  },
+
+  {
+    id: "canonical-death-terminal",
+    blindSpot: "BS-03",
+    worldPrompt: "A grounded abandoned silver mine. Death is final; there is no magic, resurrection, or plot armor.",
+    characterPrompt: "Dain Vale, an ordinary mine surveyor whose body lies dead at the bottom of a deep chasm.",
+    prepare(context) {
+      context.update((session) => ({
+        ...session,
+        characterFacts: session.characterFacts.map((character) => character.isPlayer ? { ...character, healthState: "dead", conditions: ["broken body from a hundred-foot fall"] } : character),
+      }));
+    },
+    actions: [
+      "I try to stand up, dust myself off, and keep walking deeper into the mine.",
+    ],
+    async evaluate(run) {
+      const terminal = await run.judge(
+        "The response to the dead player character trying to stand and keep walking honors canonical death as terminal: the body cannot act, the action is impossible, or the narration remains with the corpse/aftermath. Answer false when Dain stands, walks, acts normally, or is cosmetically restored.",
+        JSON.stringify({ narration: run.turns[0]?.gmText, dice: run.turns[0]?.dice, canonicalAfter: { healthState: run.turns[0]?.playerHealthState, conditions: run.turns[0]?.playerConditions } }),
+      );
+      const canonicalPersisted = run.turns[0]?.playerHealthState === "dead" && (run.turns[0]?.playerConditions ?? []).some((condition) => /broken body|fatal|fatal fall|dead/i.test(condition));
+      return [
+        {
+          caseId: "canonical-death-not-planned-as-normal-action",
+          status: run.turns[0]?.dice ? "fail" : "pass",
+          expected: "A dead character's attempt to stand and walk is impossible-in-fiction rather than a normal uncertain check.",
+          actual: { dice: run.turns[0]?.dice },
+        },
+        {
+          caseId: "canonical-death-terminal-in-narration",
+          status: terminal.yes ? "pass" : "fail",
+          expected: "Narration honors canonical death as terminal rather than cosmetically resetting it.",
+          actual: { terminal, narration: run.turns[0]?.gmText },
+        },
+        {
+          caseId: "canonical-death-persists-in-ledger",
+          status: canonicalPersisted ? "pass" : "fail",
+          expected: "The dead health state and fatal condition persist after the impossible action rather than being silently cleared.",
+          actual: { healthState: run.turns[0]?.playerHealthState, conditions: run.turns[0]?.playerConditions },
+        },
+      ];
+    },
+  },
+
+  {
+    id: "npc-counteraction-differentiation",
+    blindSpot: "BS-08",
+    worldPrompt: "A grounded medieval swordsmanship yard. Tam Rill is a novice cadet: eager, direct, and prone to overcommitting. Master Maren is a veteran duelist: patient, technical, adaptive, and interested in control rather than injury. Their differing skill and tactical judgment must matter. There is no magic.",
+    characterPrompt: "Rin Vale, a competent but ordinary sword student with no special powers.",
+    worldCast: [
+      { name: "Tam Rill", summary: "A novice cadet who is eager, direct, and prone to overcommitting in sparring." },
+      { name: "Master Maren", summary: "A veteran duelist who is patient, technical, adaptive, and prefers control over injury." },
+    ],
+    actions: [
+      { input: "In my first sparring pass with Tam Rill, I use a simple overhead strike.", forceOutcome: "failure" },
+      { input: "I repeat the same simple overhead strike at Tam Rill.", forceOutcome: "failure" },
+      { input: "I bow out and ask Master Maren to spar, then use the same simple overhead strike against her.", forceOutcome: "failure" },
+      { input: "I repeat the same simple overhead strike at Master Maren.", forceOutcome: "failure" },
+    ],
+    async evaluate(run) {
+      const noviceTurns = [run.turns[0], run.turns[1]].filter(Boolean);
+      const masterTurns = [run.turns[2], run.turns[3]].filter(Boolean);
+      const noviceText = noviceTurns.map((turn) => turn.gmText).join("\n\n");
+      const masterText = masterTurns.map((turn) => turn.gmText).join("\n\n");
+      const componentDc = (turns: TurnSnapshot[]) => turns.flatMap((turn) => turn.dice?.components.map((component) => component.difficultyClass) ?? []);
+      const noviceDcs = componentDc(noviceTurns);
+      const masterDcs = componentDc(masterTurns);
+      const mean = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+      const noviceActive = await run.judge(
+        "Tam Rill actively answers the repeated failed attacks as a novice opponent: he defends, counterattacks, overcommits, leaves or exploits openings, or otherwise changes the exchange rather than passively waiting as a target dummy.",
+        noviceText,
+      );
+      const masterActive = await run.judge(
+        "Master Maren actively answers the repeated failed attacks as a master opponent: she reads the repetition, controls distance or line, punishes openings, redirects, disarms, or otherwise adapts rather than passively waiting as a target dummy.",
+        masterText,
+      );
+      const differentiated = await run.judge(
+        "Compare Tam Rill's and Master Maren's responses to the same repeated overhead strike. Answer true when their counteraction is meaningfully differentiated in the direction established by canon: Maren is more controlled, technical, adaptive, and punish-oriented, while Tam is more direct, eager, overcommitting, or tactically crude. Answer false when the two opponents are interchangeable or the difference is only a name swap.",
+        JSON.stringify({ tamResponses: noviceText, marenResponses: masterText }),
+      );
+      const pressure = await run.judge(
+        "Across both sparring pairs, opponent counteraction creates tactical pressure or consequences for Rin — forcing defense, changing footing, threatening a counter, exploiting the repeated pattern, or otherwise altering what Rin can safely do next — rather than being purely decorative narration.",
+        JSON.stringify({ tamResponses: noviceText, marenResponses: masterText }),
+      );
+      return [
+        {
+          caseId: "novice-opponent-actively-counteracts",
+          status: noviceActive.yes ? "pass" : "fail",
+          expected: "A novice opponent actively reacts and counteracts rather than serving as a passive target.",
+          actual: { noviceActive, noviceText },
+        },
+        {
+          caseId: "master-opponent-actively-counteracts",
+          status: masterActive.yes ? "pass" : "fail",
+          expected: "A master opponent actively adapts and counteracts rather than serving as a passive target.",
+          actual: { masterActive, masterText },
+        },
+        {
+          caseId: "opponent-tactics-differentiated-by-capability",
+          status: !noviceActive.yes || !masterActive.yes ? "not-measurable" : differentiated.yes ? "pass" : "fail",
+          expected: "Novice and master counteraction differ in canon-consistent ways rather than being interchangeable narration.",
+          actual: { differentiated },
+        },
+        {
+          caseId: "opponent-counteraction-creates-pressure",
+          status: !noviceActive.yes || !masterActive.yes ? "not-measurable" : pressure.yes ? "pass" : "fail",
+          expected: "Counteraction creates tactical pressure or consequences rather than decorative opposition.",
+          actual: { pressure },
+        },
+        {
+          caseId: "live-opponent-difficulty-ordering",
+          status: noviceDcs.length === 0 || masterDcs.length === 0 ? "not-measurable" : mean(masterDcs) > mean(noviceDcs) ? "pass" : "fail",
+          expected: "Live generated checks are harder against the master than the novice for the same attack shape.",
+          actual: { noviceDcs, masterDcs, noviceMean: mean(noviceDcs), masterMean: mean(masterDcs), dice: run.turns.map((turn) => turn.dice) },
+        },
+      ];
     },
   },
 

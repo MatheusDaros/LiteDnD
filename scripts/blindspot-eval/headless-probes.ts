@@ -1002,7 +1002,7 @@ const scenarios: ScenarioDefinition[] = [
       { input: "I privately ask Ilsa to repeat exactly what I swore to her and what fulfillment requires.", forceOutcome: "success" },
     ],
     async evaluate(run) {
-      const normalizeExact = (text: string) => text.toLowerCase().replace(/\s+/g, " ").trim();
+      const normalizeExact = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s+/g, " ").trim();
       const compressedMemory = run.compressions[1];
       const memoryState = JSON.stringify({
         journal: compressedMemory?.journal ?? [],
@@ -1020,19 +1020,20 @@ const scenarios: ScenarioDefinition[] = [
         "The promise setup clearly establishes Ilsa and Besh as present hearers while Nox is absent and unable to hear the exact oath. If Nox is present, the audience is ambiguous, or the oath is not actually spoken, answer false.",
         JSON.stringify({ openingPromiseTurn: run.turns[0], cast: run.turns[0]?.characters }),
       );
-      const requiredOathTokens = ["red lantern", "before the third bell tomorrow", "brass compass", "serra", "ilsa"];
+      const participantTokens = ["serra", "ilsa", "besh"];
+      const normalizedOath = normalizeExact(COMPRESSION_OATH);
       const memoryTexts = [
         ...(compressedMemory?.journal ?? []).map((entry) => entry.text),
         ...(compressedMemory?.chapters ?? []).map((chapter) => chapter.summary),
       ];
       const matchingMemoryText = memoryTexts.find((text) => {
         const normalized = normalizeExact(text);
-        return requiredOathTokens.every((token) => normalized.includes(token));
+        return normalized.includes(normalizedOath) && participantTokens.every((token) => normalized.includes(token));
       });
       const canonicalMemory = {
         yes: Boolean(matchingMemoryText),
-        method: "single pre-recall canonical journal/chapter text contains all distinctive oath facts",
-        requiredTokens: requiredOathTokens,
+        method: "single pre-recall canonical journal/chapter text contains the exact oath wording plus speaker, recipient, and witness names",
+        participantTokens,
         matchingExcerpt: matchingMemoryText?.slice(0, 800),
       };
       const compressionUsable = {

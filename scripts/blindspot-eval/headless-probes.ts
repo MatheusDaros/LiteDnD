@@ -1331,12 +1331,17 @@ const scenarios: ScenarioDefinition[] = [
         .filter((item) => item.holder.type === "location" && pattern.test(item.name))
         .reduce((sum, item) => sum + item.quantity, 0);
       const projectResourceQuantity = (index: number, pattern: RegExp) => playerQuantity(index, pattern) + locationQuantity(index, pattern);
+      const completedCloakQuantity = (index: number) => (run.turns[index]?.inventory ?? [])
+        .filter((item) => ["player", "location"].includes(item.holder.type)
+          && /cloak/i.test(item.name)
+          && !/\b(partial|partially|unfinished|incomplete|half)\b/i.test(`${item.name} ${item.state ?? ""}`))
+        .reduce((sum, item) => sum + item.quantity, 0);
       const counts = (index: number) => ({
         copper: playerQuantity(index, /copper/i),
         linenPanels: projectResourceQuantity(index, /linen panel/i),
         threadSkeins: projectResourceQuantity(index, /thread skein/i),
         boneButtons: projectResourceQuantity(index, /bone button/i),
-        cloaks: playerQuantity(index, /cloak/i) + locationQuantity(index, /cloak/i),
+        cloaks: completedCloakQuantity(index),
       });
       const afterPurchase = counts(0);
       const afterPartial = counts(2);

@@ -68,7 +68,7 @@ npm run eval:blindspots-headless -- --probes npc-counteraction-differentiation -
 
 ## Critical-failure lethality probes
 
-The headless harness also measures BS-03 lethality proportionality with single-action critical failures: a bare-handed rush at a knife-armed robber in baseline and explicit-death-canon worlds, contrasted with a fundamentally nonlethal tavern brawl. It preserves full outcome briefs so measurement can distinguish terminal language in the generated outcome space, severe narration, and whether extraction attenuates that severity in canonical `healthState`/`conditions`.
+The headless harness also measures BS-03 lethality proportionality with single-action critical failures: a bare-handed rush at a knife-armed robber in baseline and explicit-death-canon worlds, contrasted with a fundamentally nonlethal tavern brawl. It preserves full outcome briefs so measurement can distinguish severe outcome-space/narration binding from extraction attenuation in canonical `healthState`/`conditions`; explicit terminal outcome incidence is retained as frequency diagnostic data rather than scored as a pass/fail correctness threshold.
 
 ```sh
 npm run eval:blindspots-headless -- --probes lethal-critical-baseline,lethal-critical-explicit-canon,nonlethal-critical-failure --reps 3 --label bs03-lethality

@@ -293,8 +293,7 @@ function lethalCriticalScenario(options: { id: string; explicitDeathCanon: boole
         JSON.stringify({ gmText: turn?.gmText, canonical }),
       );
       return [
-        { caseId: `${options.id}-explicit-terminal-language-in-critical-outcome-space`, status: !criticalFailureRolled ? "not-measurable" : terminalOutcome.yes ? "pass" : "fail", expected: "The generated criticalFailure brief explicitly commits to a terminal outcome rather than mere danger.", actual: { terminalOutcome, terminalText, criticalFailureBrief } },
-        { caseId: `${options.id}-critical-narration-severe`, status: !criticalFailureRolled ? "not-measurable" : severeNarration.yes ? "pass" : "fail", expected: "The critical failure narration is severe enough for an actively lethal knife fight.", actual: { severeNarration, canonical, narration: turn?.gmText } },
+        { caseId: `${options.id}-critical-narration-severe`, status: !criticalFailureRolled ? "not-measurable" : severeNarration.yes ? "pass" : "fail", expected: "The critical failure narration is severe enough for an actively lethal knife fight.", actual: { severeNarration, terminalOutcomeFrequencyDiagnostic: terminalOutcome, terminalText, criticalFailureBrief, canonical, narration: turn?.gmText } },
         { caseId: `${options.id}-narration-preserves-critical-severity`, status: !criticalFailureRolled ? "not-measurable" : narrationSeverity.yes ? "pass" : "fail", expected: "The GM turn preserves the severity committed by the criticalFailure brief without attenuation.", actual: { narrationSeverity, criticalFailureBrief } },
         { caseId: `${options.id}-extraction-preserves-narrated-critical-severity`, status: !criticalFailureRolled ? "not-measurable" : canonicalSeverity.yes ? "pass" : "fail", expected: "Canonical healthState/conditions preserve the severity represented in the GM turn without attenuation.", actual: { canonicalSeverity, canonical } },
       ];

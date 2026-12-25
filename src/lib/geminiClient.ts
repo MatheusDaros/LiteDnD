@@ -1350,6 +1350,7 @@ export const ledgerPatchJsonSchema = {
     },
     playerLocationId: stringSchema,
     clearPlayerLocation: { type: "boolean" },
+    worldTime: stringSchema,
     characters: {
       type: "array",
       items: {

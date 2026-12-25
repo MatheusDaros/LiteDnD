@@ -137,9 +137,11 @@ function describeRejections(rejected: readonly LedgerRejection[]): string {
   return rejected.map((r) => `- ${r.section}[${r.index}]: ${r.reason}`).join("\n");
 }
 
-function patchOperationCount(patch: CampaignLedgerPatch): number {
+function patchOperationCount(patch: CampaignLedgerPatch, ledger?: GameSession["ledger"]): number {
+  // worldTime counts only as an actual change — a repeat of the current time applies nothing
+  const timeChange = patch.worldTime && (!ledger || ledger.worldTime !== patch.worldTime.trim()) ? 1 : 0;
   return (patch.locations?.length ?? 0) + (patch.characters?.length ?? 0) + (patch.inventory?.length ?? 0) + (patch.journal?.length ?? 0) + (patch.retractJournalIds?.length ?? 0)
-    + (patch.playerLocationId ? 1 : 0) + (patch.clearPlayerLocation ? 1 : 0);
+    + (patch.playerLocationId ? 1 : 0) + (patch.clearPlayerLocation ? 1 : 0) + timeChange;
 }
 
 async function extractLedgerWithRetry(args: Parameters<typeof extractLedgerUpdate>[0], probeState: { characterFacts: CharacterFacts[]; ledger: GameSession["ledger"] }, turnNumber: number): Promise<CampaignLedgerPatch> {
@@ -153,7 +155,7 @@ async function extractLedgerWithRetry(args: Parameters<typeof extractLedgerUpdat
   };
   // net applied operations: a correction wins only when it preserves at least as much
   // valid content as the original — an under-complete or empty retry never discards valid work
-  const netApplied = (patch: CampaignLedgerPatch) => patchOperationCount(complete(patch)) - probeRejections(patch).length;
+  const netApplied = (patch: CampaignLedgerPatch) => patchOperationCount(complete(patch), probeState.ledger) - probeRejections(patch).length;
   // callers apply the returned patch verbatim, so the completion must be part of the
   // return value — an id-only reference to an asset character validates fine once the
   // name is filled in, but applying the raw patch drops the character entirely
@@ -166,7 +168,7 @@ async function extractLedgerWithRetry(args: Parameters<typeof extractLedgerUpdat
   } catch {
     return complete(first);
   }
-  const firstNet = patchOperationCount(complete(first)) - firstRejections.length;
+  const firstNet = patchOperationCount(complete(first), probeState.ledger) - firstRejections.length;
   const correctedNet = netApplied(corrected);
   return complete(correctedNet >= firstNet ? corrected : first);
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, X } from "lucide-react";
+import { BookOpen, Clock3, MapPin, Package, Users, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { RelationshipCard } from "./RelationshipCard";
 import type { GameSession } from "@/lib/types";
@@ -36,6 +36,59 @@ function FactsList({ title, facts }: { title: string; facts: string[] }) {
       {facts.length ? <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed">{facts.map((fact, index) => <li key={index}>{fact}</li>)}</ul>
         : <p className="mt-1 text-sm text-stone-400">None recorded.</p>}
     </div>
+  );
+}
+
+function sceneExcerpt(text: string, max = 220): string {
+  const clean = text.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\s+/g, " ").trim();
+  return clean.length <= max ? clean : clean.slice(0, max).trimEnd() + "…";
+}
+
+function CurrentStateCard({ session }: { session: GameSession }) {
+  const location = session.ledger.locations.find(({ id }) => id === session.ledger.playerLocationId);
+  const present = session.characterFacts.filter((character) => !character.isPlayer && character.presentInScene === true);
+  const player = session.characterFacts.find((character) => character.isPlayer);
+  const nearby = session.ledger.inventory.filter((item) =>
+    item.holder.type === "location" && item.holder.locationId === session.ledger.playerLocationId);
+  const carried = session.ledger.inventory.filter((item) => item.holder.type === "player")
+    .reduce((sum, item) => sum + item.quantity, 0);
+  const chapter = session.chapters.length + 1;
+
+  return (
+    <section className="journal-card space-y-3 border-amber-900/30" aria-label="Current state">
+      <p className="eyebrow">Right now</p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
+        <span className="flex items-center gap-1.5 text-amber-200/90"><Clock3 size={13} aria-hidden="true" />
+          {session.ledger.worldTime ?? `Chapter ${chapter}, turn ${session.turnCount}`}</span>
+        <span className="flex items-center gap-1.5 text-stone-200"><MapPin size={13} aria-hidden="true" />
+          {location?.label ?? "Whereabouts unknown"}</span>
+      </div>
+      {session.currentSceneLabel.trim() && <p className="text-sm leading-relaxed text-stone-300">{sceneExcerpt(session.currentSceneLabel)}</p>}
+      <div>
+        <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-stone-500"><Users size={12} aria-hidden="true" /> Around you</p>
+        {present.length ? <ul className="mt-1.5 space-y-1.5">
+          {present.map((character) => <li key={character.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <span className="font-medium text-stone-200">{character.name}</span>
+            {character.role && <span className="text-xs text-stone-500">{character.role}</span>}
+            {character.healthState && character.healthState !== "normal" &&
+              <span className="rounded-full border border-red-900/60 bg-red-950/30 px-1.5 py-0.5 text-[11px] text-red-200">{character.healthState}</span>}
+            {(character.conditions ?? []).slice(0, 3).map((condition) =>
+              <span key={condition} className="rounded-full border border-stone-700 px-1.5 py-0.5 text-[11px] text-stone-400">{condition}</span>)}
+          </li>)}
+        </ul> : <p className="mt-1 text-sm text-stone-400">No one else in the scene.</p>}
+      </div>
+      {(nearby.length > 0 || carried > 0) && <div>
+        <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-stone-500"><Package size={12} aria-hidden="true" /> Things</p>
+        <ul className="mt-1.5 space-y-1 text-sm text-stone-300">
+          {nearby.map((item) => <li key={item.id}>
+            {item.name}{item.quantity > 1 ? ` × ${item.quantity}` : ""}{item.state ? ` (${item.state})` : ""} <span className="text-xs text-stone-500">— here</span>
+          </li>)}
+          {carried > 0 && <li className="text-stone-400">You carry {carried} item{carried === 1 ? "" : "s"}.</li>}
+        </ul>
+      </div>}
+      {player?.healthState && player.healthState !== "normal" &&
+        <p className="text-sm text-red-200/90">You are {player.healthState}.</p>}
+    </section>
   );
 }
 
@@ -112,6 +165,7 @@ export function SideDrawer({ session, onClose, savePortrait, locked, focusCharac
         </nav>
       </div>
       <div className="space-y-4 px-5 py-5">
+        {session && <CurrentStateCard session={session} />}
         {tab === "Characters" && (session?.characterFacts.length ? session.characterFacts.map((character) => (
           <section key={character.id} ref={character.id === focusCharacterId ? targetCard : undefined}
             tabIndex={character.id === focusCharacterId ? -1 : undefined}

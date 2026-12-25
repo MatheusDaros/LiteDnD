@@ -1,6 +1,7 @@
 "use client";
 
 import { ImagePlus, Upload, UserRound } from "lucide-react";
+import { InfoTip } from "./InfoTip";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { readPortraitUpload } from "./CharacterPortrait";
 import { ExpandablePortrait } from "./ExpandablePortrait";
@@ -67,8 +68,7 @@ export function SetupPortrait({ portrait, onChange, onGenerate, onTweak, onPendi
           <UserRound size={27} aria-hidden="true" />
         </div>}
       <div className="min-w-0 flex-1">
-        <h2 id="setup-portrait-title" className="font-serif text-lg">Character Portrait <span className="ml-1 font-sans text-xs text-stone-400">Optional</span></h2>
-        <p className="mt-1 text-xs text-stone-400">Use a reference picture to keep your character recognizable across scenes.</p>
+        <h2 id="setup-portrait-title" className="font-serif text-lg">Character Portrait <span className="ml-1 font-sans text-xs text-stone-400">Optional</span> <InfoTip text="Use a reference picture to keep your character recognizable across scenes." /></h2>
         <div className="mt-2 flex flex-wrap gap-1.5">
           <button type="button" className="button px-2! text-xs!" disabled={!canGenerate || locked || Boolean(pending)} onClick={() => void prepare()}>
             <ImagePlus size={14} aria-hidden="true" /> {portrait ? "Regenerate portrait" : "Generate portrait"}

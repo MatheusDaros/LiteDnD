@@ -81,6 +81,7 @@ export interface CampaignLedgerPatch {
   locations?: LocationLedgerPatch[];
   playerLocationId?: string;
   clearPlayerLocation?: boolean;
+  worldTime?: string;
   inventory?: InventoryOperation[];
   journal?: JournalEntryPatch[];
   retractJournalIds?: string[];
@@ -302,6 +303,16 @@ export function applyLedgerPatch(
     for (const character of characterFacts) delete character.presentInScene;
     const player = characterFacts.find(({ isPlayer }) => isPlayer);
     if (player && ledger.playerLocationId) player.presentInScene = true;
+  }
+
+  let worldTimeChanged = false;
+  if (patch.worldTime !== undefined) {
+    const value = clean(patch.worldTime);
+    if (!value) rejectionsPush(rejected, "playerLocation", 0, "World time cannot be blank; omit it when unchanged.");
+    else {
+      worldTimeChanged = ledger.worldTime !== value;
+      ledger.worldTime = value;
+    }
   }
 
   for (const [index, characterPatch] of (patch.characters ?? []).entries()) {
@@ -870,6 +881,7 @@ export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
 
   patch.playerLocationId = optionalString(root.playerLocationId, "playerLocationId");
   patch.clearPlayerLocation = optionalBoolean(root.clearPlayerLocation, "clearPlayerLocation");
+  patch.worldTime = optionalString(root.worldTime, "worldTime");
 
   if (root.characters !== undefined) {
     if (!Array.isArray(root.characters)) throw new Error("Invalid ledger characters.");

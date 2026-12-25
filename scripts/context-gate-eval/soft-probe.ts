@@ -264,6 +264,8 @@ function percentile(values: number[], p: number): number {
 }
 
 async function main() {
+  const resultsPath = join(outDir, "results.json");
+  if (existsSync(resultsPath) && !process.argv.includes("--overwrite")) throw new Error(`${resultsPath} already exists; choose a new --label or pass --overwrite to replace it explicitly.`);
   const fixture = JSON.parse(await readFile(fixturePath, "utf8")) as { turns: ContextFixtureTurn[] };
   const prior = JSON.parse(await readFile(priorResultsPath, "utf8")) as { rows: { id: string; blocks: { type: BlockType; decisionScore: number; judgeScore: number; estimatedTokens: number }[] }[] };
   const priorById = new Map(prior.rows.map((row) => [row.id, row]));
@@ -411,8 +413,6 @@ async function main() {
     digestTokenOverheadVsHardDrop: 28595 - (totalOriginalTokens - totalDigestTokens),
   };
 
-  const resultsPath = join(outDir, "results.json");
-  if (existsSync(resultsPath) && !process.argv.includes("--overwrite")) throw new Error(`${resultsPath} already exists; choose a new --label or pass --overwrite to replace it explicitly.`);
   await mkdir(outDir, { recursive: true });
   await writeFile(resultsPath, JSON.stringify({ softSummary, digestRows, unsafeDigestJudgments: judgedRows, cacheSummary, cacheRows, judgeCostUsd }, null, 2));
   console.log(JSON.stringify({ outDir, softSummary, cacheSummary, judgeCostUsd, unsafeTargets: unsafeTargets.length }, null, 2));

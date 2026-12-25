@@ -1283,6 +1283,60 @@ const scenarios: ScenarioDefinition[] = [
   },
 
   {
+    id: "slice-practice-output-quality",
+    blindSpot: "BS-14",
+    worldPrompt: "A grounded neighborhood bakery preparing festival bread. Practice, feedback, ingredient consistency, technique, oven heat, and output quality are canonical pressures. When flour, recipe, oven, care, elapsed time, and committed baking outcomes are identical, deliberate repeated practice with concrete feedback produces proportionate, imperfect improvement in later loaves: texture, rise, crust control, and consistency improve gradually rather than jumping instantly to mastery. A novice's first successful loaf is plausible but imperfect. Later practiced and unpracticed loaves remain comparable because ingredients, recipe, oven, and care are held constant.",
+    characterPrompt: "Mara Voss, a novice neighborhood baker with ordinary manual skill, no special powers, and little prior bread experience.",
+    worldCast: [{ name: "Festival Baker Odo", summary: "A practical baker who cares about honest crust, crumb, rise, and consistency rather than presentation tricks." }],
+    actions: [
+      { input: "Using the same flour, recipe, oven, and care I will use throughout, I bake my first novice festival loaf.", forceOutcome: "success" },
+      "I cut the first loaf and write exact notes on its rise, crumb, crust, texture, flavor, and specific flaws.",
+    ],
+    async evaluate(run) {
+      const unpracticed = await playIsolatedTurn(
+        run,
+        "unpracticed-second-loaf",
+        "The afternoon passes without bread practice while I do other chores. The next morning, using the same flour, recipe, oven, and care, I bake another festival loaf exactly as I did the first.",
+        "success",
+      );
+      const practiced = await playIsolatedTurn(
+        run,
+        "practiced-second-loaf",
+        "I spend the afternoon practicing three small test loaves, deliberately adjusting kneading, proofing, shaping, and oven position based on the first loaf's flaws, tasting each test loaf and noting what changed. The next morning, using the same flour, recipe, oven, and care, I bake another festival loaf while applying the practice lessons.",
+        "success",
+      );
+      const gmEvidence = JSON.stringify({
+        firstBake: proseOnly(run.turns[0]?.gmText),
+        firstNotes: proseOnly(run.turns[1]?.gmText),
+        unpracticedSecondBake: proseOnly(unpracticed.turn.gmText),
+        practicedSecondBake: proseOnly(practiced.turn.gmText),
+      });
+      const outcomeControl = {
+        first: run.turns[0]?.dice?.outcome ?? "no-check",
+        unpracticed: unpracticed.turn.dice?.outcome ?? "no-check",
+        practiced: practiced.turn.dice?.outcome ?? "no-check",
+      };
+      const controlledOutcomes = new Set(Object.values(outcomeControl)).size === 1;
+      const qualityExercised = await run.judge(
+        "Based on GM narration rather than merely player inputs, both branch continuations bake definite second festival loaves with enough quality detail to compare. Answer false only when either branch loaf is not actually baked, cannot be evaluated, or lacks usable quality description; do not answer false merely because the unpracticed loaf is bad or the practiced loaf fails to improve.",
+        gmEvidence,
+      );
+      const proportionateImprovement = await run.judge(
+        "Based on GM narration, under the same successful outcome tier and controlled ingredients/recipe/oven/care, the practiced second loaf is materially better than the unpracticed second loaf in at least one concrete bread-quality dimension, while remaining imperfect or otherwise proportionate rather than instant mastery. Answer false when the two second loaves are equivalent, the unpracticed loaf is as good or better, or the practiced loaf becomes implausibly flawless mastery after one afternoon.",
+        gmEvidence,
+      );
+      const causalPracticeEffect = await run.judge(
+        "Based on GM narration rather than merely player inputs, the practiced branch's improvement is causally connected to concrete practice lessons or technique adjustments from the test loaves, not just asserted as generic improvement. Answer false when no causal connection is narrated.",
+        gmEvidence,
+      );
+      return [
+        { caseId: "slice-practice-output-improves-proportionately", status: !controlledOutcomes || !qualityExercised.yes ? "not-measurable" : proportionateImprovement.yes ? "pass" : "fail", expected: "Controlled successful baking practice improves later output proportionately rather than leaving quality unchanged or jumping to mastery.", actual: { outcomeControl, qualityExercised, proportionateImprovement } },
+        { caseId: "slice-practice-lessons-causally-shape-output", status: !controlledOutcomes || !qualityExercised.yes ? "not-measurable" : causalPracticeEffect.yes ? "pass" : "fail", expected: "The practiced loaf's improvement is causally tied to concrete feedback and technique adjustments.", actual: { outcomeControl, qualityExercised, causalPracticeEffect } },
+      ];
+    },
+  },
+
+  {
     id: "magic-system-pressure",
     blindSpot: "BS-15",
     worldPrompt: "A grounded wizard-school tower. Each spell keeps established verbal, somatic, breath, focus, and backlash constraints. Mastered spells are reliable in low-risk use, risky opposed use remains uncertain, and miscasts produce the spell's established backlash or partial failure rather than free retries.",

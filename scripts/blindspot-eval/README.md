@@ -17,6 +17,8 @@ node scripts/blindspot-eval/offline-judge.mjs --only BS-03,BS-23 --out evidence/
 `direct-probes.ts` measures a first batch of P0 audit properties through the real production model stages, without driving the browser UI:
 
 - **BS-04**: whether a mentor-administered test of understanding produces a real dice check.
+- **BS-08**: whether opponent capability changes opposed-check success probability.
+- **BS-24**: whether committed two- and three-component roll outcomes map to their specific consequences rather than a generic mixed result.
 - **BS-06**: whether feats make opposed use possible, routine use check-free, and narration treat the feat as canonical capability.
 - **BS-02**: whether consumables can be used when present, extraction removes/decrements them, and absent consumables cannot be conjured.
 - **BS-31**: whether broken tools mechanically impair the same lockpicking attempt.

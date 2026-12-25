@@ -579,7 +579,18 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
           {playingAs && <p className="text-[11px] leading-relaxed text-stone-500">Their painted portrait and concept are yours now — reshape anything below. They will not appear as an NPC in your story.</p>}
         </section>}
 
-        <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)]">
+        {isCharacter && playingAs && <section aria-label="Your starting character" className="journal-card mt-8 flex items-center gap-4">
+          {briefPortraits[playingAs]
+            ? <img src={briefPortraits[playingAs]} alt="" className="h-20 w-16 shrink-0 rounded-lg border border-stone-700 object-cover" />
+            : <span className="grid h-20 w-16 shrink-0 place-items-center rounded-lg border border-dashed border-stone-700 text-stone-500"><Feather size={18} aria-hidden="true" /></span>}
+          <div className="min-w-0">
+            <p className="font-serif text-xl text-stone-100">{playingAs}</p>
+            <p className="mt-1 text-sm leading-relaxed text-stone-400">{worldBrief?.startingCharacters.find((entity) => entity.name === playingAs)?.summary}</p>
+            <p className="mt-2 text-xs text-stone-500">Their concept and portrait are set. The sheet is derived from who they are — continue when ready.</p>
+          </div>
+        </section>}
+
+        {(isWorld || !playingAs) && <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)]">
           <section className="journal-card flex h-full flex-col space-y-4" aria-label={isWorld ? "World draft" : "Character draft"}>
             {isCharacter && <div className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
@@ -668,7 +679,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
               if (!isCharacter || !result.characterProperties) return result;
               return { ...result, characterProperties: normalizeAssistantProperties(result.characterProperties, measurementSystems) };
             }} />
-        </div>
+          </div>}
 
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8" style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}>
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">

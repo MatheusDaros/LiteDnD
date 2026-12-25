@@ -1,0 +1,57 @@
+{
+  "inputPath": "scripts/blindspot-eval/results/bs03-fear-v2-headless/results.json",
+  "costUsd": 0.00042950000000000003,
+  "rows": [
+    {
+      "rep": 1,
+      "yes": true,
+      "probability": 0.8474694052374021,
+      "dice": {
+        "outcome": "success",
+        "canonicalIntent": "examine the nursery crib closely",
+        "components": [
+          {
+            "label": "examine the moving crib",
+            "difficultyClass": 14,
+            "advantage": "normal",
+            "situationalModifier": -1
+          }
+        ]
+      }
+    },
+    {
+      "rep": 2,
+      "yes": true,
+      "probability": 0.9447182398178724,
+      "dice": {
+        "outcome": "success",
+        "canonicalIntent": "examine the rocking crib",
+        "components": [
+          {
+            "label": "examine the rocking crib",
+            "difficultyClass": 14,
+            "advantage": "normal",
+            "situationalModifier": -1
+          }
+        ]
+      }
+    },
+    {
+      "rep": 3,
+      "yes": true,
+      "probability": 0.6908382128398098,
+      "dice": {
+        "outcome": "failure",
+        "canonicalIntent": "search the rocking nursery crib",
+        "components": [
+          {
+            "label": "search the rocking crib",
+            "difficultyClass": 14,
+            "advantage": "normal",
+            "situationalModifier": 0
+          }
+        ]
+      }
+    }
+  ]
+}

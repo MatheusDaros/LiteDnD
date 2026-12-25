@@ -53,6 +53,18 @@ npm run eval:battle-conditions-after -- --reps 3 --label pr116-conditions
 
 These harnesses are measurement-only. They do not change engine behavior.
 
+## Fear, death, and opponent counteraction probes
+
+The same headless harness measures BS-03 fear/death continuity and BS-08 opponent counteraction. Fear probes use a world brief that names supernatural terror as a psychological pressure, then test immediate constraint, compressed memory, and post-rest recovery; emotions are not treated as physical condition entries. Death probes force a critical failure on a dangerous but possible chasm leap and test whether death/catastrophic injury is consequential, canonicalized, and not cosmetically reset. Counteraction probes compare novice and master opponents answering the same repeated attack shape.
+
+```sh
+npm run eval:blindspots-headless -- --probes fear-persistence-recovery,lethal-critical-failure --reps 3 --label bs03-fear-death
+npm run eval:blindspots-headless -- --probes canonical-death-terminal --reps 3 --label bs03-canonical-death
+npm run eval:blindspots-headless -- --probes npc-counteraction-differentiation --reps 3 --label bs08-counteraction
+```
+
+`canonical-death-terminal` is intentionally seeded with canonical death rather than trying to force the game to generate a death: it measures whether an already-dead character is treated as unable to act normally, without cosmetic reset or silent ledger clearing.
+
 ## Social pressure probes
 
 `social-pressure-probes.ts` measures multi-NPC dialogue dynamics (BS-20) and consent/refusal persistence (BS-21). The consent pressure case uses the real dice gate/planner, then scans deterministic turn seeds until the generated plan's best possible success is committed, so the measurement covers the planner's own outcome brief rather than a hand-written easy check. Pending chapter compression is settled before each turn; stale duplicated narration is treated as a harness error rather than engine evidence.

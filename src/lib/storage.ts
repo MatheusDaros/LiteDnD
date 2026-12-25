@@ -763,6 +763,8 @@ function validCharacterFacts(value: unknown): value is CharacterFacts[] {
     if (!record(character) || !text(character.id) || ids.has(character.id) || !text(character.name) ||
       (character.isPlayer !== undefined && typeof character.isPlayer !== "boolean") ||
       ![character.role, character.visualAnchor, character.referenceImageId, character.locationId].every(optionalText) ||
+      (character.turnaroundImageIds !== undefined && (!Array.isArray(character.turnaroundImageIds) ||
+        character.turnaroundImageIds.length > 3 || !character.turnaroundImageIds.every((id: unknown) => typeof id === "string" && id.length > 0))) ||
       (character.presentInScene !== undefined && typeof character.presentInScene !== "boolean") ||
       (character.voiceCard !== undefined && (!record(character.voiceCard) ||
         ![character.voiceCard.speechPattern, character.voiceCard.verbalTics, character.voiceCard.sampleLine].every(text))) ||
@@ -892,10 +894,10 @@ export async function importSessionBundle(jsonText: string): Promise<GameSession
       sceneImageId: remap(message.sceneImageId),
       memoryBefore: message.memoryBefore ? {
         ...message.memoryBefore,
-        characterFacts: message.memoryBefore.characterFacts.map((character) => ({ ...character, referenceImageId: remap(character.referenceImageId) })),
+        characterFacts: message.memoryBefore.characterFacts.map((character) => ({ ...character, referenceImageId: remap(character.referenceImageId), turnaroundImageIds: character.turnaroundImageIds?.map(remap).filter((id): id is string => Boolean(id)) })),
       } : undefined,
     })),
-    characterFacts: session.characterFacts.map((character) => ({ ...character, referenceImageId: remap(character.referenceImageId) })),
+    characterFacts: session.characterFacts.map((character) => ({ ...character, referenceImageId: remap(character.referenceImageId), turnaroundImageIds: character.turnaroundImageIds?.map(remap).filter((id): id is string => Boolean(id)) })),
     gmChat: session.gmChat.map((message) => ({ ...message, id: crypto.randomUUID() })),
     recentSceneImageIds: session.recentSceneImageIds.flatMap((id) => remap(id) ?? []),
     musicThemes: session.musicThemes?.flatMap((theme) => {

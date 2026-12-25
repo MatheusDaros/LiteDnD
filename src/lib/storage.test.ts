@@ -131,12 +131,13 @@ describe("browser storage", () => {
   it("restores a separate campaign and re-keys shared scene and character images without copying the key", async () => {
     saveApiKey("fixture-not-a-real-key");
     await saveSceneImage("shared", "data:image/png;base64,AA==");
+    await saveSceneImage("ta-1", "data:image/png;base64,Rg==");
     await saveAudioAsset("theme-audio", "data:audio/mpeg;base64,AA==");
     const campaign: GameSession = {
       ...session, recentSceneImageIds: ["shared"], narrationTweaks: ["Keep paragraphs short."],
       worldFitNote: "The body is unnatural here. Possible consequences: crowds react with fear.",
       activeMessages: [{ id: "turn", role: "gm", turnNumber: 1, rawText: "Rain.", prose: "Rain.", sceneImageId: "shared", createdAt: session.createdAt }],
-      characterFacts: [{ id: "pc", name: "Merchant", isPlayer: true, knownFacts: [], ignorantOf: [], referenceImageId: "shared" }],
+      characterFacts: [{ id: "pc", name: "Merchant", isPlayer: true, knownFacts: [], ignorantOf: [], referenceImageId: "shared", turnaroundImageIds: ["ta-1"] }],
       gmChat: [
         { id: "old", role: "gm", text: "Okay.", appliedTweak: "Keep paragraphs short.", createdAt: 1 },
         { id: "new", role: "gm", text: "Done.", appliedTweaks: ["Slow the pacing.", "Raise the difficulty."], createdAt: 2 },
@@ -152,6 +153,10 @@ describe("browser storage", () => {
     expect(restored.activeMessages[0].id).not.toBe("turn");
     expect(image).not.toBe("shared");
     expect(restored.characterFacts[0].referenceImageId).toBe(image);
+    expect(restored.characterFacts[0].turnaroundImageIds).toHaveLength(1);
+    const remappedTa = restored.characterFacts[0].turnaroundImageIds![0];
+    expect(remappedTa).not.toBe("ta-1");
+    expect(await loadSceneImage(remappedTa)).toBe("data:image/png;base64,Rg==");
     expect(restored.characterFacts[0].isPlayer).toBe(true);
     expect(restored.recentSceneImageIds).toEqual([image]);
     expect(await loadSceneImage(image)).toBe("data:image/png;base64,AA==");

@@ -39,7 +39,7 @@ import { SetupFlow } from "./SetupFlow";
 import { SideDrawer } from "./SideDrawer";
 import { TurnDetails } from "./TurnDetails";
 import { ZoomableSceneImage } from "./ZoomableSceneImage";
-import { cancelDiceCheck, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, oocCompression, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, switchTurnVariant, setCharacterPortrait, type PipelineWarningKind, type SessionUpdate } from "./turnPipeline";
+import { cancelDiceCheck, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, oocCompression, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, switchTurnVariant, generateCharacterTurnarounds, setCharacterPortrait, type PipelineWarningKind, type SessionUpdate } from "./turnPipeline";
 import { useStoredImage } from "./useStoredImage";
 import { ExpandablePortrait } from "./ExpandablePortrait";
 import { BrandMark } from "./BrandMark";
@@ -1127,6 +1127,31 @@ export default function GameView() {
     }
   }
 
+  async function generateTurnarounds(characterId: string) {
+    const campaignId = campaignStore.read().activeId;
+    const target = campaignId ? read(campaignId) : null;
+    const character = target?.characterFacts.find(({ id }) => id === characterId);
+    if (!campaignId || !target || !character) throw new Error("This character is not available right now.");
+    if (!settings.apiKey) throw new Error("Add a Google AI Studio key in Settings to generate reference views.");
+    if (!character.referenceImageId) throw new Error("Generate or upload a portrait first — reference views build on it.");
+    const generated = await generateCharacterTurnarounds({
+      read: () => read(campaignId), update: update(campaignId),
+      apiKey: settings.apiKey, model: settings.models.imageModel,
+      onGenerationCost: generationCostReporter(campaignId),
+      characterId,
+      subject: {
+        name: character.name, role: character.role, visualAnchor: character.visualAnchor,
+        world: target.worldPrompt,
+        scene: target.activeMessages.findLast(({ role }) => role === "gm")?.prose.trim(),
+        physicalProperties: character.isPlayer ? target.playerProperties : undefined,
+        inventorySummary: character.isPlayer
+          ? target.ledger.inventory.filter((item) => item.holder.type === "player").map((item) => `${item.name} × ${item.quantity}${item.state ? ` — ${item.state}` : ""}`).join("; ") || undefined
+          : undefined,
+      },
+    });
+    if (!generated) throw new Error("The reference views could not be generated right now — one may already be in progress.");
+  }
+
   async function send(value: string, opening = false, id = campaignStore.read().activeId) {
     const target = id ? read(id) : null;
     const action = value.trim();
@@ -1413,6 +1438,22 @@ export default function GameView() {
       }).then((title) => {
         update(next.id)((current) => current.title === provisionalTitle ? { ...current, title } : current);
       }).catch(() => {});
+      // full-body turnaround references generate automatically once the sheet is complete —
+      // inventory-aware, since they become the canonical reference for scene generation
+      if (portrait && referenceImageId) {
+        const access = { read: () => read(next.id), update: update(next.id) };
+        void generateCharacterTurnarounds({
+          ...access,
+          apiKey: settings.apiKey, model: settings.models.imageModel,
+          onGenerationCost: generationCostReporter(next.id),
+          characterId: "pc",
+          subject: {
+            name: playerName, visualAnchor: characterPrompt, world: worldPrompt,
+            physicalProperties: playerProperties,
+            inventorySummary: (setup.sheet?.startingInventory ?? []).map((item) => `${item.name} × ${item.quantity}${item.description ? ` — ${item.description}` : ""}`).join("; ") || undefined,
+          },
+        }).catch((failure) => console.error("Turnaround generation failed", failure));
+      }
     }
     void send("", true, next.id);
   }
@@ -1775,7 +1816,7 @@ export default function GameView() {
         onGenerate={() => void generateWorldThemes()} onMissingAsset={removeMissingMusicTheme}
         onClose={() => setShowMusic(false)} />}
       {journal && <SideDrawer session={session} focusCharacterId={journal.characterId} locked={mutationLocked || campaigns.unavailable} showHiddenTruth={gmMode}
-        onClose={() => setJournal(null)} savePortrait={savePortrait} />}
+        onClose={() => setJournal(null)} savePortrait={savePortrait} generateTurnarounds={generateTurnarounds} />}
       {showFeedback && <FeedbackPanel session={session} onClose={() => setShowFeedback(false)} />}
       {session && showGmChat && <GmChatPanel key={`${session.id}-gm-chat`} session={session} hasKey={Boolean(settings.apiKey)}
         onClose={() => setShowGmChat(false)} onAsk={sendGmQuestion} onRemoveTweaks={removeGameTweaks}

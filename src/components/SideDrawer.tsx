@@ -92,10 +92,11 @@ function CurrentStateCard({ session }: { session: GameSession }) {
   );
 }
 
-export function SideDrawer({ session, onClose, savePortrait, locked, focusCharacterId, showHiddenTruth = false }: {
+export function SideDrawer({ session, onClose, savePortrait, generateTurnarounds, locked, focusCharacterId, showHiddenTruth = false }: {
   session: GameSession | null;
   onClose: () => void;
   savePortrait: SavePortrait;
+  generateTurnarounds?: (characterId: string) => Promise<void>;
   locked: boolean;
   focusCharacterId?: string;
   showHiddenTruth?: boolean;
@@ -182,7 +183,7 @@ export function SideDrawer({ session, onClose, savePortrait, locked, focusCharac
                 {(character.conditions ?? []).map((condition) => <span key={condition} className="rounded-full border border-red-900/50 bg-red-950/25 px-2 py-0.5 text-xs text-red-200/90">{condition}</span>)}
               </div> : null}
             </div>
-            <CharacterPortrait character={character} savePortrait={savePortrait} locked={locked} />
+            <CharacterPortrait character={character} savePortrait={savePortrait} generateTurnarounds={generateTurnarounds} locked={locked} />
             {!character.isPlayer && <RelationshipCard session={session} npcId={character.id} />}
             {character.isPlayer || showHiddenTruth ? <>
               <FactsList title={character.isPlayer ? "What you know or believe" : "What they know or believe"} facts={character.isPlayer

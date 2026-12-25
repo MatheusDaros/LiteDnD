@@ -39,7 +39,8 @@
     "eval:battle-conditions-after": "tsx scripts/blindspot-eval/battle-condition-after-probes.ts",
     "eval:social-pressure": "tsx scripts/blindspot-eval/social-pressure-probes.ts",
     "eval:retry-consequences": "tsx scripts/blindspot-eval/retry-consequence-probes.ts",
-    "eval:battle-lethality-frequency": "tsx scripts/blindspot-eval/battle-lethality-frequency.ts"
+    "eval:battle-lethality-frequency": "tsx scripts/blindspot-eval/battle-lethality-frequency.ts",
+    "eval:social-dimensions": "tsx scripts/social-eval/dimension-probe.ts"
   },
   "dependencies": {
     "@google/genai": "^3.11.1",

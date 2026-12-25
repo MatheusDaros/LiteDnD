@@ -141,6 +141,14 @@ npm run eval:blindspots-headless -- --probes time-deadline-project-clocks,npc-ag
 npm run eval:blindspots-headless -- --probes english-e2e,portuguese-e2e,spanish-e2e --reps 3 --label bs32-multilingual
 ```
 
+## Social dimension extraction probes
+
+`social-eval/dimension-probe.ts` measures BS-30 trust/warmth/respectFear separation with direct extraction fixtures: protective betrayal, intimidation without affection, and player-caused cowardice targeting the affected NPC. It records per-sample target correctness, axes, retries, raw social-impact patches, and cost.
+
+```sh
+npm run eval:social-dimensions -- --label bs30-dimensions
+```
+
 ## Social pressure probes
 
 `social-pressure-probes.ts` measures multi-NPC dialogue dynamics (BS-20) and consent/refusal persistence (BS-21). The consent pressure case uses the real dice gate/planner, then scans deterministic turn seeds until the generated plan's best possible success is committed, so the measurement covers the planner's own outcome brief rather than a hand-written easy check. Pending chapter compression is settled before each turn; stale duplicated narration is treated as a harness error rather than engine evidence.

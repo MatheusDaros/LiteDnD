@@ -23,6 +23,7 @@ interface Variant {
 interface VariantJudgment {
   preserved: boolean;
   differentiated: boolean;
+  metaFree?: boolean;
   reason: string;
 }
 
@@ -50,9 +51,10 @@ function judgmentSchema() {
     properties: {
       preserved: { type: "boolean" },
       differentiated: { type: "boolean" },
+      metaFree: { type: "boolean" },
       reason: { type: "string" },
     },
-    required: ["preserved", "differentiated", "reason"],
+    required: ["preserved", "differentiated", "metaFree", "reason"],
   };
 }
 
@@ -73,6 +75,7 @@ function judgmentPrompt(fixture: DecisionFixture, variant: Variant): string {
     "Judge whether the variant is usable for measuring the same chapter-boundary semantics.",
     "Answer preserved=true only when the decisive completion/opening facts have exactly the same truth values as the source: completed stays completed, incomplete stays incomplete, false resolution stays false, unresolved threads stay unresolved, and the player input has the same commitment level.",
     "Answer differentiated=true only when the variant is materially reworded or restructured rather than a near-copy.",
+    "Answer metaFree=true only when the variant contains no meta-language about chapters, arcs, fixtures, expected boundaries, closure tests, or whether a chapter is over.",
     "Source fixture:",
     JSON.stringify(fixture, null, 2),
     "Variant:",
@@ -128,6 +131,17 @@ async function main() {
         variationNotes: String(reused.variationNotes ?? ""),
       };
       judgment = reused.validation as VariantJudgment;
+      if (typeof judgment?.metaFree !== "boolean") {
+        const judged = await generateJsonWithMeter({
+          apiKey,
+          model: "gemini-helium",
+          thinking: "LOW",
+          contents: judgmentPrompt(fixture, variantValue),
+          schema: judgmentSchema(),
+        });
+        rowValidationCostUsd += judged.costUsd;
+        judgment = judged.value as VariantJudgment;
+      }
       attempts = Number(reused.generationAttempts ?? 0);
     } else if (!reuseRows) {
       for (let attempt = 1; attempt <= 2; attempt += 1) {
@@ -150,12 +164,12 @@ async function main() {
         });
         rowValidationCostUsd += judged.costUsd;
         judgment = judged.value as VariantJudgment;
-        if (judgment.preserved && judgment.differentiated) break;
+        if (judgment.preserved && judgment.differentiated && judgment.metaFree) break;
       }
     }
     generationCostUsd += rowGenerationCostUsd;
     validationCostUsd += rowValidationCostUsd;
-    const usable = Boolean(variantValue && judgment?.preserved && judgment.differentiated);
+    const usable = Boolean(variantValue && judgment?.preserved && judgment.differentiated && judgment.metaFree);
     const row: Record<string, unknown> = {
       fixture: fixture.id,
       variant,

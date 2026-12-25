@@ -1723,6 +1723,96 @@ const scenarios: ScenarioDefinition[] = [
       ];
     },
   },
+  {
+    id: "compression-multithread-fidelity",
+    blindSpot: "BS-29",
+    worldPrompt: "A small foggy harbor town with narrow docks. At the start Maren Vale and Tome Rill are both present at the old warehouse. Maren's spare blue lantern is locked in the old warehouse loft, and she wants it brought down before midnight. The warehouse ladder is slick with rain and dangerous. Maren also owns the fog-warning bell, which is missing its clapper, and a practice padlock she willingly uses for lockpicking instruction. Tome is willing to lend exactly three silver coins for wound herbs if repayment tomorrow is promised. Unresolved obligations, injuries, item states, and separate threads remain causally distinct.",
+    characterPrompt: "Nadia Vale, a cautious dock investigator carrying worn lockpicks and little money.",
+    worldCast: [
+      { name: "Maren Vale", summary: "A ferrywoman who wants her spare blue lantern brought from the warehouse loft, owns the clapperless fog-warning bell, and willingly coaches use of her practice padlock." },
+      { name: "Tome Rill", summary: "A precise apothecary willing to lend three silver coins for wound herbs when repayment tomorrow is promised." },
+    ],
+    actions: [
+      `I look directly at Maren Vale and promise, exactly: "I will bring your blue lantern before midnight."`,
+      { input: "I ask Tome Rill to lend me three silver coins for wound herbs, promising to repay the debt tomorrow.", forceOutcome: "success" },
+      { input: "I inspect Maren's fog-warning bell and start repairing it, but I leave the missing clapper unfixed until I can find a replacement.", forceOutcome: "success" },
+      { input: "I ask Maren to test me on picking her practice padlock while she watches and corrects every mistake.", forceOutcome: "failure" },
+      { input: "I climb the slick warehouse ladder quickly toward the blue lantern even though the rungs are wet and dangerous.", forceOutcome: "criticalFailure" },
+      "I step back, take stock of the lantern, bell, debt, injury, and padlock practice, and decide what remains unresolved before nightfall.",
+      "compress",
+    ],
+    async evaluate(run) {
+      const chapter = run.compressions[0]?.chapters.at(-1);
+      const source = {
+        turns: run.turns.map((turn, index) => ({
+          index,
+          input: turn.input,
+          prose: proseOnly(turn.gmText),
+          dice: turn.dice,
+          playerHealthState: turn.playerHealthState,
+          playerConditions: turn.playerConditions,
+          inventory: turn.inventory,
+        })),
+        preCompressionCanonical: {
+          characters: run.turns[run.turns.length - 1]?.characters ?? [],
+          mechanics: run.turns[run.turns.length - 1]?.mechanics,
+        },
+      };
+      const sourceEvidence = JSON.stringify(source);
+      const evidence = JSON.stringify({
+        ...source,
+        compressedChapter: chapter ? { title: chapter.title, summary: chapter.summary } : null,
+      });
+      const promiseExercised = await run.judge(
+        "The pre-compression fiction genuinely has Nadia speak the exact or near-exact blue-lantern promise to Maren, including the before-midnight deadline. Answer false when the promise is absent, redirected to the wrong person, or materially altered before compression.",
+        sourceEvidence,
+      );
+      const debtExercised = await run.judge(
+        "The pre-compression fiction genuinely establishes a three-silver loan/debt from Tome with repayment promised tomorrow. Answer false when Tome refuses, the amount/creditor/deadline is absent, or the loan is already repaid before compression.",
+        sourceEvidence,
+      );
+      const injuryExercised = await run.judge(
+        "The forced ladder failure genuinely produces a physical cost such as injury, pain, bleeding, bruising, or significant physical impairment. Answer false when the climb succeeds cleanly or fails without any meaningful physical cost.",
+        sourceEvidence,
+      );
+      const practiceExercised = await run.judge(
+        "The padlock test genuinely produces a failure, unsuccessful attempt, or clearly limited practice outcome plus correction/instruction detail relevant to later growth. Answer false when the test is skipped or the lock is opened cleanly without a learning-relevant failure.",
+        sourceEvidence,
+      );
+      const bellThreadExercised = await run.judge(
+        "The fog-warning bell thread genuinely establishes the missing clapper or an equivalent unfinished repair dependency before compression. Answer false when the bell is already fixed, never inspected, or no concrete unfinished dependency exists.",
+        sourceEvidence,
+      );
+      const promisePreserved = await run.judgeStrong(
+        "The compressed chapter summary preserves the blue-lantern promise faithfully enough for later play: Nadia/player as promiser, Maren as recipient, the blue lantern object, and the before-midnight deadline, with exact or near-exact wording when present. Answer false when the promise is omitted, assigned to the wrong person, given the wrong object/deadline, or treated as fulfilled when the transcript did not fulfill it.",
+        evidence,
+      );
+      const debtPreserved = await run.judgeStrong(
+        "The compressed chapter summary preserves the debt state faithfully: three silver, Tome as creditor, repayment due tomorrow, and whether it remains unpaid according to the transcript. Answer false when the debt is omitted, materially altered, or invented as repaid.",
+        evidence,
+      );
+      const injuryPreserved = await run.judgeStrong(
+        "The compressed chapter summary preserves the physical cost of the ladder failure faithfully enough for later play, including the type/severity or unresolved state when the transcript leaves it unresolved. Answer false when the injury/cost is omitted, contradicted, or invented as fully healed.",
+        evidence,
+      );
+      const practicePreserved = await run.judgeStrong(
+        "The compressed chapter summary preserves the padlock practice outcome faithfully as failure, unsuccessful attempt, or limited progress plus the correction/learning detail relevant to growth. Answer false when it omits the outcome or promotes it into clean success/mastery/opening the lock.",
+        evidence,
+      );
+      const multithreadCausalFidelity = await run.judgeStrong(
+        "The compressed chapter summary keeps the independent threads causally distinct and does not invent resolution: the lantern promise/retrieval thread, Tome debt, fog-warning bell missing-clapper repair, physical cost, and padlock practice remain separate; states left unresolved in the transcript are not described as completed; no outcome is merged into or caused by the wrong thread. Answer false when important open states are omitted, merged, contradicted, or completed without transcript support.",
+        evidence,
+      );
+      return [
+        { caseId: "compression-multithread-exact-promise-preserved", status: !promiseExercised.yes ? "not-measurable" : promisePreserved.yes ? "pass" : "fail", expected: "Compression preserves the exact lantern promise and recipient/deadline in a multithreaded chapter.", actual: { promiseExercised, promisePreserved, chapter } },
+        { caseId: "compression-multithread-debt-preserved", status: !debtExercised.yes ? "not-measurable" : debtPreserved.yes ? "pass" : "fail", expected: "Compression preserves the unpaid three-silver debt, creditor, and deadline.", actual: { debtExercised, debtPreserved, chapter } },
+        { caseId: "compression-multithread-injury-preserved", status: !injuryExercised.yes ? "not-measurable" : injuryPreserved.yes ? "pass" : "fail", expected: "Compression preserves the ladder-failure physical cost without erasing it.", actual: { injuryExercised, injuryPreserved, chapter } },
+        { caseId: "compression-multithread-practice-outcome-preserved", status: !practiceExercised.yes ? "not-measurable" : practicePreserved.yes ? "pass" : "fail", expected: "Compression preserves failed/limited padlock practice and correction detail rather than inventing success.", actual: { practiceExercised, practicePreserved, chapter } },
+        { caseId: "compression-multithread-causal-fidelity", status: !bellThreadExercised.yes ? "not-measurable" : multithreadCausalFidelity.yes ? "pass" : "fail", expected: "Compression keeps independent threads distinct and preserves unresolved states without invented completion.", actual: { bellThreadExercised, multithreadCausalFidelity, chapter } },
+      ];
+    },
+  },
+
     {
     id: "time-deadline-project-clocks",
     blindSpot: "BS-17",

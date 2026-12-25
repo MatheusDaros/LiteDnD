@@ -90,6 +90,14 @@ npm run eval:blindspots-headless -- --probes lethal-critical-baseline,lethal-cri
 npm run eval:blindspots-headless -- --probes magic-spell-specific-constraints --reps 3 --label bs15-spell-constraints
 ```
 
+## Multithreaded compression fidelity probes
+
+`compression-multithread-fidelity` measures BS-29 in a controlled interleaved chapter: exact lantern promise, loan negotiation, unfinished bell repair, failed practice-padlock correction, forced ladder injury, and manual compression. Setup divergence is marked not measurable rather than counted as compression evidence.
+
+```sh
+npm run eval:blindspots-headless -- --probes compression-multithread-fidelity --reps 3 --label bs29-compression-multithread
+```
+
 ## Horror identity consequence probes
 
 `horror-identity-accusation` measures deeper BS-13 identity uncertainty by making Edin secretly human and Marta secretly the mimic, then exercising a weak public accusation, isolation, an imperfect blood-heat test, four hours of social strain, and supervised release. Setup divergence is marked not measurable rather than counted as an engine verdict.

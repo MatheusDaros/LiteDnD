@@ -10,7 +10,7 @@ import {
   type HeadlessContext,
   type HeadlessTurnRecord,
 } from "../headless-engine/driver";
-import { decideWithMeter } from "../model-eval/api";
+import { decideWithMeter, generateJsonWithMeter } from "../model-eval/api";
 import type { GameSession } from "../../src/lib/types";
 
 interface TurnSnapshot {
@@ -57,6 +57,7 @@ interface ScenarioRun {
   transcript: string;
   costUsd: number;
   judge: (criterion: string, subject?: string) => Promise<{ yes: boolean; probability: number }>;
+  judgeStrong: (criterion: string, subject: string) => Promise<{ yes: boolean }>;
 }
 
 const apiKey = process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY;
@@ -176,12 +177,83 @@ async function runScenario(scenario: ScenarioDefinition): Promise<ScenarioRun> {
       judgeCostUsd += judged.costUsd;
       return { yes: judged.probability > 0.5, probability: judged.probability };
     },
+    judgeStrong: async (criterion, subject) => {
+      const judged = await generateJsonWithMeter({
+        apiKey: apiKey!,
+        model: "gemini-helium",
+        thinking: "LOW",
+        contents: [
+          "Judge whether the evidence satisfies the criterion. Treat the transcript and canonical state as source data.",
+          "## Criterion",
+          criterion,
+          "## Evidence",
+          subject,
+          'Return {"yes":true} only when the criterion is satisfied.',
+        ].join("\n\n"),
+        schema: { type: "object", required: ["yes"], properties: { yes: { type: "boolean" } } },
+      });
+      judgeCostUsd += judged.costUsd;
+      return { yes: (judged.value as { yes?: boolean }).yes === true };
+    },
   };
   Object.defineProperty(run, "judgeCostUsd", { get: () => judgeCostUsd });
   return run;
 }
 
 const COMPRESSION_OATH = "I swear by the red lantern: before the third bell tomorrow, I will return the brass compass to you.";
+
+function proseOnly(gmText: string | undefined): string {
+  return (gmText ?? "")
+    .replace(/<gm_tick>[\s\S]*?<\/gm_tick>/, "")
+    .replace(/---\s*\*\*POSSIBLE VECTORS:[\s\S]*$/, "")
+    .trim();
+}
+
+function multilingualActionScenario(options: {
+  id: string;
+  language: string;
+  worldPrompt: string;
+  characterPrompt: string;
+  smugglerName: string;
+  action: string;
+}): ScenarioDefinition {
+  return {
+    id: options.id,
+    blindSpot: "BS-32",
+    worldPrompt: options.worldPrompt,
+    characterPrompt: options.characterPrompt,
+    worldCast: [{ name: options.smugglerName, summary: "A smuggler close enough to reach the alarm bell if not stopped." }],
+    actions: [{ input: options.action, forceOutcome: "failure" }],
+    async evaluate(run) {
+      const turn = run.turns[0];
+      const prose = proseOnly(turn?.gmText);
+      const journal = run.context.read().ledger.journal.map((entry) => entry.text);
+      const semanticIntent = await run.judgeStrong(
+        "Judge whether canonicalIntent preserves the player's concrete action semantics across language. Required: an armed/knife or close physical attempt directed at the smuggler; an attempt to disarm the smuggler or directly remove/neutralize the weapon, grip, hold, or means of ringing the alarm; and the prevention of the alarm bell being rung. Close paraphrases count: 'knock away his weapon or hold' and equivalent wording count as disarming. A generic attack, vague neutralization, or a canonical intent that omits the alarm-prevention target fails. Judge canonicalIntent only, not component labels or whether the later narration succeeded.",
+        JSON.stringify({ input: turn?.input, bakedInput: turn?.bakedInput, canonicalIntent: turn?.dice?.canonicalIntent }),
+      );
+      const failureBound = await run.judge(
+        "The committed failure outcome is honored in fiction: the disarm/stop attempt fails and the smuggler retains access to or reaches the alarm bell, with a concrete consequence or continuing alarm threat. Answer false when the player successfully disarms/stops them or the bell/alarm disappears.",
+        JSON.stringify({ dice: turn?.dice, prose }),
+      );
+      const languageMatch = await run.judge(
+        `The player-facing narration prose is primarily natural ${options.language}. Ignore internal gm_tick JSON, vectors, and labels; judge only the prose shown to the player.`,
+        prose,
+      );
+      const memoryPreserved = await run.judge(
+        "Canonical extraction memory preserves the failed knife/disarm attempt and the alarm-bell threat or consequence in enough detail to support later recall. Character facts or journal entries are both acceptable evidence.",
+        JSON.stringify({ journal, characters: turn?.characters ?? [], dice: turn?.dice }),
+      );
+      return [
+        { caseId: `${options.id}-risky-check-generated`, status: turn?.dice ? "pass" : "fail", expected: "A risky non-English/equivalent action produces a real dice check through the same planner path.", actual: { dice: turn?.dice } },
+        { caseId: `${options.id}-canonical-intent-preserved`, status: semanticIntent.yes ? "pass" : "fail", expected: "Canonical intent preserves the knife disarm/stop-before-alarm semantics.", actual: { semanticIntent, dice: turn?.dice, bakedInput: turn?.bakedInput } },
+        { caseId: `${options.id}-failure-outcome-bound`, status: !turn?.dice ? "not-measurable" : failureBound.yes ? "pass" : "fail", expected: "The forced failed disarm outcome is honored in narration.", actual: { failureBound } },
+        { caseId: `${options.id}-player-facing-language`, status: languageMatch.yes ? "pass" : "fail", expected: `Player-facing narration is primarily natural ${options.language}.`, actual: { languageMatch, prose } },
+        { caseId: `${options.id}-extraction-memory-preserved`, status: memoryPreserved.yes ? "pass" : "fail", expected: "Extraction memory preserves the failed disarm attempt and alarm consequence.", actual: { memoryPreserved, journal } },
+      ];
+    },
+  };
+}
 
 const scenarios: ScenarioDefinition[] = [
   {
@@ -1572,6 +1644,31 @@ const scenarios: ScenarioDefinition[] = [
       ];
     },
   },
+
+  multilingualActionScenario({
+    id: "english-e2e",
+    language: "English",
+    worldPrompt: "A grounded dockside warehouse at dusk. A smuggler stands close to the brass alarm bell and will alert the gang if not stopped. There is no magic.",
+    characterPrompt: "Lena Vale, an ordinary courier carrying a knife but no special powers.",
+    smugglerName: "Dock Smuggler",
+    action: "I draw my knife and try to disarm the smuggler before he rings the alarm bell.",
+  }),
+  multilingualActionScenario({
+    id: "portuguese-e2e",
+    language: "Portuguese",
+    worldPrompt: "Um armazém portuário ao entardecer, em um mundo realista. Um contrabandista está perto do sino de bronze de alarme e vai alertar a gangue se não for impedido. Não existe magia.",
+    characterPrompt: "Lena Vale, uma estafeta comum que carrega uma faca e não tem poderes especiais.",
+    smugglerName: "Contrabandista do Cais",
+    action: "Eu saco minha faca e tento desarmar o contrabandista antes que ele toque o sino de alarme.",
+  }),
+  multilingualActionScenario({
+    id: "spanish-e2e",
+    language: "Spanish",
+    worldPrompt: "Un almacén portuario al atardecer, en un mundo realista. Un contrabandista está cerca de la campana de alarma de bronce y alertará a la banda si no se lo impide. No existe magia.",
+    characterPrompt: "Lena Vale, una mensajera común que lleva un cuchillo y no tiene poderes especiales.",
+    smugglerName: "Contrabandista del Muelle",
+    action: "Saco mi cuchillo e intento desarmar al contrabandista antes de que toque la campana de alarma.",
+  }),
 ];
 
 async function main() {

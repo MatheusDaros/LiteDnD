@@ -195,12 +195,14 @@ async function main() {
         onGenerationCost: (measurement) => costs.push(measurement),
       });
       const costUsd = costs.reduce((sum, cost) => sum + (cost.costUsd ?? 0), 0);
+      const decisionUsable = decision.degraded !== true && typeof decision.chapterBoundaryScore === "number";
       decisionCostUsd += costUsd;
       Object.assign(row, {
         chapterBoundary: decision.chapterBoundary,
         score: decision.chapterBoundaryScore,
         degraded: decision.degraded === true,
-        pass: decision.chapterBoundary === fixture.expectBoundary,
+        decisionUsable,
+        pass: decisionUsable ? decision.chapterBoundary === fixture.expectBoundary : undefined,
         decisionCostUsd: costUsd,
         variantChapterContext: variantValue.chapterContext,
         variantPlayerInput: variantValue.playerInput,
@@ -216,17 +218,20 @@ async function main() {
   const summaries = activeFixtures.map((fixture) => {
     const mine = rows.filter((row) => row.fixture === fixture.id);
     const usable = mine.filter((row) => row.usable === true);
+    const measurable = usable.filter((row) => row.decisionUsable === true);
     return {
       fixture: fixture.id,
       expectBoundary: fixture.expectBoundary,
       usable: usable.length,
-      passes: usable.filter((row) => row.pass === true).length,
-      failures: usable.filter((row) => row.pass === false).length,
-      scores: usable.map((row) => row.score),
+      measurable: measurable.length,
+      passes: measurable.filter((row) => row.pass === true).length,
+      failures: measurable.filter((row) => row.pass === false).length,
+      scores: measurable.map((row) => row.score),
       degraded: usable.filter((row) => row.degraded === true).length,
     };
   });
   const usableRows = rows.filter((row) => row.usable === true);
+  const measurableRows = usableRows.filter((row) => row.decisionUsable === true);
   const summary = {
     label,
     variantsPerFixture,
@@ -239,13 +244,14 @@ async function main() {
     totals: {
       variants: rows.length,
       usable: usableRows.length,
-      passes: usableRows.filter((row) => row.pass === true).length,
-      failures: usableRows.filter((row) => row.pass === false).length,
+      measurable: measurableRows.length,
+      passes: measurableRows.filter((row) => row.pass === true).length,
+      failures: measurableRows.filter((row) => row.pass === false).length,
       degraded: usableRows.filter((row) => row.degraded === true).length,
     },
   };
   writeFileSync(summaryFile, JSON.stringify(summary, null, 2));
-  console.log(`totals: ${summary.totals.passes}/${summary.totals.usable} passed, ${summary.totals.failures} failed, cost $${summary.totalCostUsd.toFixed(6)}`);
+  console.log(`totals: ${summary.totals.passes}/${summary.totals.measurable} passed, ${summary.totals.failures} failed, cost $${summary.totalCostUsd.toFixed(6)}`);
   console.log(`wrote ${outFile} and ${summaryFile}`);
 }
 

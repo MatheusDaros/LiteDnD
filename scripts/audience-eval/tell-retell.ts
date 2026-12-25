@@ -8,6 +8,7 @@ import { existsSync, rmSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { extractLedgerUpdate } from "../../src/lib/geminiClient";
+import { applyLedgerPatch } from "../../src/lib/ledger";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession, type JournalEntry } from "../../src/lib/types";
 import type { GenerationCostMeasurement } from "../../src/lib/generationCosts";
 
@@ -267,16 +268,23 @@ async function main() {
   for (const testCase of cases) {
     if (!selectedCases.has("all") && !selectedCases.has(testCase.id)) continue;
     for (let rep = 1; rep <= reps; rep += 1) {
-      const patch = await extractLedgerUpdate({
+      const session = testCase.id === "preserved-bs19-run1" ? await preservedBs19Session() : fixtureSession(Boolean((testCase as { stalePresence?: boolean }).stalePresence));
+      const rawPatch = await extractLedgerUpdate({
         apiKey: apiKey!,
         model: DEFAULT_MODEL_CONFIG.mechanicsModel,
         thinkingLevel: DEFAULT_MODEL_CONFIG.mechanicsThinking,
-        session: testCase.id === "preserved-bs19-run1" ? await preservedBs19Session() : fixtureSession(Boolean((testCase as { stalePresence?: boolean }).stalePresence)),
+        session,
         latestGmRaw: testCase.gm,
         playerInput: testCase.input,
         onGenerationCost: (measurement) => costs.push(measurement),
       });
-      results.push({ caseId: testCase.id, rep, input: testCase.input, gm: testCase.gm, patch, ...classify(testCase, patch) });
+      const priorJournalIds = new Set(session.ledger.journal.map((entry) => entry.id));
+      const applied = applyLedgerPatch({ characterFacts: session.characterFacts, ledger: session.ledger }, rawPatch, session.turnCount + 1, new Date().toISOString());
+      const patch = {
+        ...rawPatch,
+        journal: applied.ledger.journal.filter((entry) => !priorJournalIds.has(entry.id)),
+      };
+      results.push({ caseId: testCase.id, rep, input: testCase.input, gm: testCase.gm, patch, rejected: applied.rejected, ...classify(testCase, patch) });
     }
   }
   const summaries = cases.filter((testCase) => selectedCases.has("all") || selectedCases.has(testCase.id)).map((testCase) => {

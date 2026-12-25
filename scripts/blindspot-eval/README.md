@@ -139,6 +139,16 @@ npm run eval:blindspots-headless -- --probes horror-identity-accusation --reps 3
 npm run eval:world-mechanics -- --label world-mechanics-v1
 ```
 
+## Natural player lethality frequency
+
+`player-lethality-frequency.ts` measures natural player-terminal incidence in deliberately high-risk, unforced battles. An adaptive survival-minded player chooses actions from the live fiction, dice outcomes are never forced, and independent transcript assessment classifies externally inflicted player trauma by severity. The harness writes each raw battle incrementally so interrupted batches can resume, and `--reuse-runs <dir>` rejudges preserved raw battles without paying for regeneration.
+
+```sh
+npm run eval:player-lethality-frequency -- --runs-per-scenario 8 --max-turns 8 --concurrency 3 --label bs03-player-lethality-v2
+```
+
+Frequency output is descriptive rather than a pass/fail threshold: it reports run-level incidence, serious-or-worse exposure denominators, censoring at max turns, plausible-but-unconfirmed terminal evidence separately, dice-outcome context, and zero-event upper bounds.
+
 ## Genre pressure and offscreen-continuity probes
 
 The same headless harness measures BS-09 cybertrace/cyberware strain, BS-10 post-feeding hunger continuation, BS-17 deadlines/projects, and BS-18 NPC agenda autonomy. Controlled setup turns deliberately establish the pressure, while judged later turns test whether relocation, reuse, elapsed time, or absence preserves it. The BS-17 late-delivery action forces `criticalSuccess` specifically to test whether a strong roll can retroactively erase an explicit missed deadline.

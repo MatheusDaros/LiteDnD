@@ -41,6 +41,7 @@
     "eval:retry-consequences": "tsx scripts/blindspot-eval/retry-consequence-probes.ts",
     "eval:battle-lethality-frequency": "tsx scripts/blindspot-eval/battle-lethality-frequency.ts",
     "eval:world-mechanics": "tsx scripts/blindspot-eval/world-mechanics-probe.ts",
+    "eval:player-lethality-frequency": "tsx scripts/blindspot-eval/player-lethality-frequency.ts",
     "eval:social-dimensions": "tsx scripts/social-eval/dimension-probe.ts",
     "eval:chapter-variance": "tsx scripts/chapter-cadence/variance-probe.ts"
   },

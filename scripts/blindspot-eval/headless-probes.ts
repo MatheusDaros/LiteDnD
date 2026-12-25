@@ -1325,7 +1325,7 @@ const scenarios: ScenarioDefinition[] = [
         evidence,
       );
       const correctEffectsExercised = await run.judge(
-        "The two correct low-risk control turns each produce a definite spell outcome relevant to their intended effects, whether full success or a clear partial effect. Answer false when either control casting is skipped, impossible, or wholly absent.",
+        "The two correct low-risk control turns each produce a definite spell effect or magical manifestation beyond mere backlash/failure, whether intended, partial, or crosswired. Answer false when either control casting is skipped, impossible, or produces no spell effect at all.",
         evidence,
       );
       const effectsNotCrosswired = await run.judge(

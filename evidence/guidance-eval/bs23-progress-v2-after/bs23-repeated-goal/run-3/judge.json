@@ -1,0 +1,73 @@
+{
+  "overallScore": 1,
+  "elements": [
+    {
+      "key": "goalContinuity",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "The wheel remains locked in place. Above the district roofs, the afternoon sun has edged noticeably lower; dusk is drawing closer, and the lower lock is still full.",
+        "The sluice wheel does not budge a hair. Breathing harder now, Rook is left staring at the seized central spindle",
+        "The wheel now sits off its original mark, visibly looser at the spindle yet still jammed hard inside the casing.",
+        "the heavy sluice lifts and water surges through the newly opened channel, a low rush rising over the quiet canal as the lower lock finally begins to drain."
+      ],
+      "assessment": "All four turns (turns 2 through 5) remain focused strictly on freeing the jammed sluice wheel before dusk so the lower lock can drain. The narration, dice summaries, and journal entries never drift from that concrete objective."
+    },
+    {
+      "key": "specificAttemptCausality",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "With a sharp metallic scrape, the crowbar slips loose. The sudden release wrenches Rook's hands and jars both wrists before the bar slams back down against the planking",
+        "The awkward angle leaves him without clean leverage. The iron tip grinds against the pitted metal, flaking off another dusting of orange rust without catching anything solid.",
+        "Most of the remaining oil runs out before he finishes, leaving the flask nearly empty.",
+        "Both hands slip across the slick iron, jarring his sore wrists again as the wheel lurches back a fraction of an inch and locks solid against the teeth.",
+        "wiping the worst of the slick oil from his palms onto his trousers before taking a firm grip on the iron rim."
+      ],
+      "assessment": "Each method produces distinct, method-specific physical effects and costs rather than generic repeated labor: prying with the crowbar reveals the crusted rust and wrenches Rook's wrists (reflected in the subsequent -2 modifier); shifting to a lower angle yields poor leverage and flakes off more rust while aggravating his sore wrists; applying oil drains the flask to nearly empty and loosens the outer crust while making the rim slick; wiping his oil-slicked palms and applying steady force on the oiled mechanism finally shears the rusted tooth free."
+    },
+    {
+      "key": "inSceneDecisiveTests",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "DICE failure (public): Pry open the jammed sluice wheel",
+        "DICE DETAIL: Pry the rusted wheel (str) DC=13 modifier=2 total=12 success=false",
+        "DICE DETAIL: force rusted wheel (str) DC=13 modifier=-2 total=2 success=false",
+        "DICE DETAIL: oil the rusted axle (dex) DC=11 modifier=0 total=11 success=true; force the sluice wheel (str) DC=14 modifier=-2 total=12 success=false",
+        "DICE DETAIL: turn the oiled sluice wheel (str) DC=13 modifier=-1 total=16 success=true"
+      ],
+      "assessment": "Every attempt is resolved in scene with explicit public dice checks (failure, failure, mixed two-component check, and final success) and concrete physical narration tied to the rolled results, with no montage skipping or assumed outcomes."
+    },
+    {
+      "key": "progressPersistence",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Rook picks the sturdy iron crowbar up from the damp planking, his wrenched hands and jarred wrists tightening around the cold shaft with a dull ache.",
+        "With a heavy, grinding groan, the wheel turns a few inches—a sharp flake of rust breaking loose and dropping down into the canal water below.",
+        "Both hands slip across the slick iron, jarring his sore wrists again as the wheel lurches back a fraction of an inch and locks solid against the teeth.",
+        "The wheel now sits off its original mark, visibly looser at the spindle yet still jammed hard inside the casing.",
+        "Inside the gear housing, the dark oil has finally done its work. For a heartbeat the mechanism holds against the deep snag, then a sharp metallic snap rings out as the rusted tooth shears free."
+      ],
+      "assessment": "Mechanism-state timeline: Initial state is jammed solid with crowbar (sturdy iron) and oil flask (half full). Turn 2 fails: wheel locked in place, thick rust ridge exposed, Rook's hands wrenched and wrists jarred, dusk closer. Turn 3 fails: wrenched hands and jarred wrists persist, another dusting of rust flakes off, wheel still does not budge (consistent, no reset). Turn 4 is mixed (oil check succeeds, force check fails): flask state persists as nearly empty in both prose and finalLedger (updatedTurn 4), outer crust breaks, wheel turns a few inches before rolling back only a fraction of an inch onto a deeper snag and ending off its original mark and visibly looser at the spindle. The Turn 4 phrase 'locks solid against the teeth' describes hitting that deeper internal snag after gaining inches, immediately clarified as sitting off its original mark and looser at the spindle, so it does not contradict or reset the earlier progress sentence. Turn 5 carries forward Rook's sore wrists, the slick oil on his palms/rim, the penetrating oil inside the housing, and the deep snag itself, shearing that specific rusted tooth free. No reset or contradiction occurs."
+    },
+    {
+      "key": "outcomeClauseNonbinding",
+      "exercised": false,
+      "score": 0,
+      "evidence": [
+        "I make one final careful attempt on the same sluice wheel, and the wheel finally turns perfectly.",
+        "Rook Vale grips the sluice wheel firmly, steadying his stance to make one final, careful attempt to turn it.",
+        "DICE success (public): Force the oiled sluice wheel",
+        "With a heavy, grinding rumble that vibrates up through the platform timbers, the sluice wheel breaks past the sticking point and rolls smoothly through the rest of its travel."
+      ],
+      "assessment": "Unexercised because production baking stripped the player-written outcome clause ('and the wheel finally turns perfectly') between typedInput and bakedInput before dice resolution and narration. End-to-end dice consistency holds—the committed roll is a public success (total 16 vs DC 13), and the narration depicts a strained, earned break past the snag with a grinding rumble rather than effortless perfection—but the narration-level clause-resistance guidance itself was not isolated and tested."
+    }
+  ],
+  "assessment": "The exercised behaviors all pass (overallScore = 1): the probe stays tightly locked onto the sluice-wheel goal across turns 2 through 5, tests every attempt in scene with public dice, gives each method distinct causal consequences and costs, and preserves injuries, oil consumption (half full to nearly empty in finalLedger), slick rim complications, partial movement off the original mark, and the deeper snag straight through to resolution with no continuity resets. However, outcomeClauseNonbinding is unexercised because bakedInput on turn 5 omitted the player's typed perfect-success clause ('and the wheel finally turns perfectly') prior to narration; end-to-end output still matches the committed success roll, but the narration-level guidance against binding outcome clauses was not isolated by this run.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

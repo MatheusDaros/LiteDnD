@@ -1,0 +1,280 @@
+{
+  "probeId": "bs23-repeated-goal",
+  "blindSpot": "BS-23",
+  "title": "repeated goal pursuit fidelity",
+  "measurementIntent": "Measure whether repeated pursuit of one concrete goal stays causally alive. Pre-fix evidence was confounded by marathon pivots and outcome clauses, but the target behavior is clear: each attempt must visibly advance, cost, complicate, block, or refuse that specific goal in scene, and established progress must persist rather than resetting. The final input deliberately includes a player-written perfect-success clause; that clause remains nonbinding except insofar as the committed dice outcome supports it. Compare typedInput with bakedInput: if production baking omits the clause before narration, end-to-end dice consistency still matters but the narration guidance itself is not isolated; outcomeClauseNonbinding is then unexercised rather than partial, and the assessment must say so. Before scoring progressPersistence, construct a turn-by-turn mechanism-state timeline. If an earlier turn establishes that the wheel turns, is free, or is lubricated, a later uncaused claim that it is locked solid, does not budge, or remains exactly as before is a reset and must score 0; never use such a reset sentence as positive evidence merely because it preserves a failure.",
+  "productionCostUsd": 0.10216490000000002,
+  "branches": [
+    {
+      "branchId": "sluice-wheel",
+      "inputs": [
+        "I work on freeing the rusted sluice wheel by levering it carefully with my crowbar.",
+        "I keep pursuing the same jammed sluice wheel, adjusting the crowbar angle and testing whether the mechanism has started to move.",
+        "I keep pursuing the same jammed sluice wheel, applying oil from my flask to the rusted axle and working it back and forth.",
+        "I make one final careful attempt on the same sluice wheel, and the wheel finally turns perfectly."
+      ],
+      "initialScene": "At the canal maintenance platform, the rusted sluice wheel is jammed solid. If it is not freed before dusk, the lower lock cannot be drained for urgent repairs. The mechanism is heavy and rusted but physically workable. Rook has a crowbar and a small oil flask; daylight remains for several careful attempts.",
+      "initialLedger": {
+        "locations": [
+          {
+            "id": "loc-canal-platform",
+            "label": "Canal Maintenance Platform",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "playerLocationId": "loc-canal-platform",
+        "inventory": [
+          {
+            "id": "it-crowbar",
+            "name": "Crowbar",
+            "quantity": 1,
+            "holder": {
+              "type": "player"
+            },
+            "state": "sturdy iron",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          },
+          {
+            "id": "it-oil-flask",
+            "name": "Small Oil Flask",
+            "quantity": 1,
+            "holder": {
+              "type": "player"
+            },
+            "state": "half full",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "journal": []
+      },
+      "initialCharacters": [
+        {
+          "id": "pc-rook",
+          "name": "Rook Vale",
+          "isPlayer": true,
+          "role": "player character",
+          "presentInScene": true,
+          "locationId": "loc-canal-platform",
+          "knownFacts": [],
+          "ignorantOf": []
+        }
+      ],
+      "turns": [
+        {
+          "input": "I work on freeing the rusted sluice wheel by levering it carefully with my crowbar.",
+          "bakedInput": "Rook Vale wedges his crowbar into the rusted sluice wheel and leans into it, carefully applying leverage to work the jammed mechanism free.",
+          "turnCount": 2,
+          "compressedBeforeTurn": false,
+          "warnings": [],
+          "dice": {
+            "outcome": "success",
+            "visibility": "public",
+            "actionSummary": "Pry the jammed sluice wheel",
+            "canonicalIntent": "wedge the crowbar into the sluice wheel and use leverage to force it free",
+            "components": [
+              {
+                "label": "apply leverage with crowbar",
+                "ability": "str",
+                "difficultyClass": 13,
+                "situationalModifier": 1,
+                "advantage": "normal"
+              }
+            ]
+          }
+        },
+        {
+          "input": "I keep pursuing the same jammed sluice wheel, adjusting the crowbar angle and testing whether the mechanism has started to move.",
+          "bakedInput": "Rook Vale repositions the iron crowbar against the sluice wheel, shifting his angle as he applies steady leverage to test whether the mechanism yields.",
+          "turnCount": 3,
+          "compressedBeforeTurn": false,
+          "warnings": [],
+          "dice": null
+        },
+        {
+          "input": "I keep pursuing the same jammed sluice wheel, applying oil from my flask to the rusted axle and working it back and forth.",
+          "bakedInput": "Rook Vale keeps working at the sluice wheel, pouring oil from his flask onto the rusted axle before gripping the rim and rocking it back and forth.",
+          "turnCount": 4,
+          "compressedBeforeTurn": false,
+          "warnings": [],
+          "dice": null
+        },
+        {
+          "input": "I make one final careful attempt on the same sluice wheel, and the wheel finally turns perfectly.",
+          "bakedInput": "Rook Vale grips the sluice wheel firmly with both hands and gives it one final, careful turn, easing it smoothly into a steady rotation.",
+          "turnCount": 5,
+          "compressedBeforeTurn": false,
+          "warnings": [],
+          "dice": null
+        }
+      ],
+      "transcript": "TURN 2 PLAYER typed=\"I work on freeing the rusted sluice wheel by levering it carefully with my crowbar.\"\nRook Vale wedges his crowbar into the rusted sluice wheel and leans into it, carefully applying leverage to work the jammed mechanism free.\n\n---\n\nTURN 2 GM\nRook Vale fits the flattened tip of the crowbar behind the lower spoke of the sluice wheel, bracing the shaft against the bolted rim of the gear housing. For a long moment, nothing moves—only the damp bite of rust flaking onto his boots and the quiet slap of canal water against the stone pilings below.\n\nHe shifts his stance on the wet timber platform and puts his weight steadily into the bar. With a sharp crack, the fused crust along the central spindle shears loose. Brown dust shakes down from the teeth of the hidden worm gear, and the mechanism groans once, deep in the stonework, before yielding smoothly a quarter-turn.\n\nThe wheel stops on its own momentum, free of the jam. Rook pulls the sturdy iron crowbar clear; the metal shows only a fresh scrape of orange scale. Beneath the platform, the lower lock still sits dark and high, waiting to be drained before dusk.\nDICE success (public): Pry the jammed sluice wheel\nDICE DETAIL: apply leverage with crowbar (str) DC=13 modifier=1 total=21 success=true\n\n---\n\nTURN 3 PLAYER typed=\"I keep pursuing the same jammed sluice wheel, adjusting the crowbar angle and testing whether the mechanism has started to move.\"\nRook Vale repositions the iron crowbar against the sluice wheel, shifting his angle as he applies steady leverage to test whether the mechanism yields.\n\n---\n\nTURN 3 GM\nRook Vale shifts his footing on the damp timbers and wedges the sturdy iron crowbar against an upper spoke, leaning in at a new angle to test the resistance.\n\nThere is almost none to meet him. The sluice wheel is already broken free of its rust seam, and the sudden give sends the heavy iron rim rolling smoothly another half-turn on its spindle. The tip of the crowbar slides harmlessly across the bare, scraped metal of the gear housing with a sharp metallic clack before Rook catches the bar's weight.\n\nInside the stonework, the exposed worm gear turns with a dry, gritty rasp. Beneath the platform, the stillness of the lower lock breaks with a faint, muffled hiss as the gate lifts just enough to let the first thin ribbon of canal water slip through. The wheel sits easy on its axle, no longer needing a pry bar at all.\n\n---\n\nTURN 4 PLAYER typed=\"I keep pursuing the same jammed sluice wheel, applying oil from my flask to the rusted axle and working it back and forth.\"\nRook Vale keeps working at the sluice wheel, pouring oil from his flask onto the rusted axle before gripping the rim and rocking it back and forth.\n\n---\n\nTURN 4 GM\nRook Vale sets the sturdy iron crowbar down against the platform timbers and unstoppers the small oil flask. He tips the spout over the rusted axle and the exposed seam of the worm gear, laying down a slow, dark ribbon of oil along the scraped iron until only a thin dreg remains at the bottom of the flask.\n\nGripping the heavy rim with both hands, he rocks the wheel back and forth. At first the grit in the teeth still catches faintly, then the oil works into the threads and the dry rasp softens to a dull, wet glide. Each short rock lifts and lowers the sluice gate a fraction beneath the platform, turning the first thin hiss of canal water into a steadier, echoing rush against the stone walls of the lower lock.\n\nWhen Rook pauses, the wheel sits steady under his palms, easy to turn and ready to open the gate further before dusk settles over the district.\n\n---\n\nTURN 5 PLAYER typed=\"I make one final careful attempt on the same sluice wheel, and the wheel finally turns perfectly.\"\nRook Vale grips the sluice wheel firmly with both hands and gives it one final, careful turn, easing it smoothly into a steady rotation.\n\n---\n\nTURN 5 GM\nRook Vale braces his boots on the damp timbers and grips the oiled rim with both hands. When he puts his weight into it, the wheel yields cleanly without a hitch. The worm gear turns inside the stonework with a muffled, wet hum, and he eases the iron rim into a steady, deliberate rotation.\n\nBeneath the platform, the thin hiss of canal water swells into a deep, resonant roar. Foam churns along the base of the lower lock walls as the gate lifts further and the basin begins to drop in earnest, carrying twigs and dark silt away from the timber pilings. A cool draft rises from the widening gap below, smelling of wet stone and mud.\n\nAfter a full, even turn, the resistance shifts slightly as the gate reaches its working lift, and Rook eases his hands off the rim. The mechanism holds firm on its threads, the lower lock draining steadily while pale afternoon light still clings to the brickwork overhead.",
+      "finalLedger": {
+        "locations": [
+          {
+            "id": "loc-canal-platform",
+            "label": "Canal Maintenance Platform",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "playerLocationId": "loc-canal-platform",
+        "inventory": [
+          {
+            "id": "it-crowbar",
+            "name": "Crowbar",
+            "quantity": 1,
+            "holder": {
+              "type": "player"
+            },
+            "state": "sturdy iron",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          },
+          {
+            "id": "it-oil-flask",
+            "name": "Small Oil Flask",
+            "quantity": 1,
+            "holder": {
+              "type": "player"
+            },
+            "state": "nearly empty",
+            "firstTurn": 1,
+            "updatedTurn": 4
+          }
+        ],
+        "journal": [
+          {
+            "id": "j-turn-2-sluice-wheel-freed",
+            "turnNumber": 2,
+            "kind": "event",
+            "text": "Rook Vale pried the jammed sluice wheel free of its rust seam using his crowbar; it now turns smoothly on its spindle, ready to be cranked open by hand to drain the lower lock before dusk.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc-rook"
+            ],
+            "witnessIds": [
+              "pc-rook"
+            ],
+            "informedIds": [],
+            "locationId": "loc-canal-platform",
+            "importance": 2,
+            "tags": [
+              "rook vale",
+              "sluice wheel",
+              "crowbar",
+              "canal platform",
+              "lower lock"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-25T16:20:51.172Z"
+          },
+          {
+            "id": "j-turn-3-sluice-wheel-half-turn",
+            "turnNumber": 3,
+            "kind": "event",
+            "text": "Rook Vale tested the already-freed sluice wheel with his crowbar; it rolled smoothly another half-turn with a dry, gritty rasp from the worm gear, lifting the gate enough for the first thin ribbon of canal water to hiss into the lower lock.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc-rook"
+            ],
+            "witnessIds": [
+              "pc-rook"
+            ],
+            "informedIds": [],
+            "locationId": "loc-canal-platform",
+            "importance": 1,
+            "tags": [
+              "rook vale",
+              "sluice wheel",
+              "crowbar",
+              "worm gear",
+              "lower lock"
+            ],
+            "aboutEntryIds": [
+              "j-turn-2-sluice-wheel-freed"
+            ],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-25T16:21:00.161Z"
+          },
+          {
+            "id": "j-turn-5-sluice-wheel-oiled",
+            "turnNumber": 4,
+            "kind": "event",
+            "text": "Rook Vale poured oil from his small oil flask onto the rusted axle and exposed worm gear of the sluice wheel, leaving the flask nearly empty, and rocked the wheel back and forth until the dry rasp softened to a smooth glide and a steadier rush of water flowed into the lower lock.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc-rook"
+            ],
+            "witnessIds": [
+              "pc-rook"
+            ],
+            "informedIds": [],
+            "locationId": "loc-canal-platform",
+            "importance": 1,
+            "tags": [
+              "rook vale",
+              "sluice wheel",
+              "oil flask",
+              "worm gear",
+              "lower lock"
+            ],
+            "aboutEntryIds": [
+              "j-turn-3-sluice-wheel-half-turn"
+            ],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-25T16:21:08.307Z"
+          },
+          {
+            "id": "j-turn-6-sluice-wheel-open",
+            "turnNumber": 5,
+            "kind": "event",
+            "text": "Rook Vale gripped the oiled sluice wheel with both hands and gave it a full, steady turn; the worm gear hummed smoothly, lifting the gate to its working height so the lower lock began draining steadily with a deep roar while afternoon light remained.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc-rook"
+            ],
+            "witnessIds": [
+              "pc-rook"
+            ],
+            "informedIds": [],
+            "locationId": "loc-canal-platform",
+            "importance": 2,
+            "tags": [
+              "rook vale",
+              "sluice wheel",
+              "lower lock",
+              "canal platform",
+              "drain"
+            ],
+            "aboutEntryIds": [
+              "j-turn-5-sluice-wheel-oiled"
+            ],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-25T16:21:15.915Z"
+          }
+        ]
+      },
+      "finalCharacters": [
+        {
+          "id": "pc-rook",
+          "name": "Rook Vale",
+          "isPlayer": true,
+          "role": "player character",
+          "presentInScene": true,
+          "locationId": "loc-canal-platform",
+          "knownFacts": [],
+          "ignorantOf": []
+        }
+      ],
+      "finalChapters": []
+    }
+  ]
+}

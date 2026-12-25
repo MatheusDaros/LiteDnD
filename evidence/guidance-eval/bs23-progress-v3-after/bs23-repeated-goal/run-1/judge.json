@@ -1,0 +1,69 @@
+{
+  "overallScore": 1,
+  "elements": [
+    {
+      "key": "goalContinuity",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Rook Vale fits the iron crowbar between the spoked rim of the sluice wheel and the heavy iron stanchion behind it",
+        "the gear teeth bite and the sluice wheel groans through another heavy half-turn.",
+        "Rook Vale uncorks the small oil flask and tilts it over the rusted axle housing, tipping a dark, steady ribbon of oil along the seam",
+        "hands gripping the iron rim of the sluice wheel where the oil sheen has not spread."
+      ],
+      "assessment": "All four player pursuit turns (turns 2 through 5) stay directly anchored on freeing and turning the same rusted sluice wheel on the canal maintenance platform without drifting to unrelated goals or forgetting the drainage objective."
+    },
+    {
+      "key": "specificAttemptCausality",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "A crust of orange-brown scale shears loose from the teeth of the rack, dropping into the dark water below. The wheel shifts a quarter-turn, stiff and grinding",
+        "Most of the lubricant beads against the crusted grime and old rust scale, running sideways down the heavy housing and dripping onto the damp timber decking below without seeping into the joint.",
+        "Then, with a sharp pop of sheared grit and a long, grinding groan, the wheel gives. It pushes past the locked point in a heavy, controlled heave, dragging the dry threads further along the shaft."
+      ],
+      "assessment": "Each attempt yields distinct, method-specific causal consequences rather than generic labor: levering with the crowbar cracks rust scale and shifts a quarter-turn (T2), re-angling the crowbar finds a cleaner bite to gain another half-turn and clear the gate sill (T3), pouring oil fails to penetrate the crusted seam while consuming oil onto the decking and leaving hand-rocking stalled (T4), and a final two-handed heave on the un-oiled side of the rim pops sheared grit to open the gate wider (T5)."
+    },
+    {
+      "key": "inSceneDecisiveTests",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "DICE DETAIL: lever the jammed wheel (str) DC=13 modifier=1 total=17 success=true",
+        "DICE DETAIL: lever jammed sluice wheel (str) DC=12 modifier=0 total=15 success=true",
+        "DICE DETAIL: Oil and work axle (str) DC=12 modifier=1 total=10 success=false",
+        "DICE DETAIL: turn the sluice wheel (str) DC=13 modifier=0 total=14 success=true"
+      ],
+      "assessment": "Every meaningful attempt resolves in scene via an explicit public strength check with visible DC, modifier, total, and narrated physical consequence. There is no off-screen montage or assumed success."
+    },
+    {
+      "key": "progressPersistence",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "The wheel shifts a quarter-turn, stiff and grinding, before easing slightly as Rook lets off the pressure.",
+        "Below the timber platform, the submerged iron gate drags clear of its lower sill.",
+        "The wheel holds its new position on its own, stiff enough that the dry threads keep it from backing off.",
+        "Beneath the surface sheen of fresh oil, the deeply seated grit inside the axle holds the iron tight, leaving the wheel locked stubbornly where it already sits—still turned open, with the iron gate raised clear of the sill.",
+        "When Rook eases off, the wheel holds its new position without rebounding, the iron gate raised wider beneath the water.",
+        "The small oil flask remains where Rook set it on the decking, less than half full, beside the dark streak of spilled oil."
+      ],
+      "assessment": "Mechanism-state timeline: Initial—jammed solid, crowbar held, oil flask half full. Turn 2 (success)—quarter-turn open, rust scale sheared, still stiff with dry grit, flask untouched. Turn 3 (success)—another half-turn open, gate clears sill, water starts draining, wheel holds position on dry threads, oil flask still half full. Turn 4 (failure)—oil beads off grime onto decking (flask moved to platform and lowered to less than half full) and hand-rocking fails to move the wheel further. Turn 5 (success)—Rook grips the dry side of the rim, pops sheared grit, and turns the wheel further so the gate rises wider and the draining current deepens, while the oil flask stays on the decking beside the spilled oil. Comparing the earlier progress sentences (T2 quarter-turn, T3 gate clear of sill and holding open) with the later state sentence (T4 locked stubbornly where it already sits—still turned open, with the iron gate raised clear of the sill), there is no conflict or reset: T4 blocks further motion at the new open position rather than resetting to the initial closed jam, and neither T2 nor T3 claimed the wheel was free-spinning or lubricated. Inventory, journal entries, and character knownFacts consistently reflect this cumulative progression."
+    },
+    {
+      "key": "outcomeClauseNonbinding",
+      "exercised": false,
+      "score": 0,
+      "evidence": [
+        "I make one final careful attempt on the same sluice wheel, and the wheel finally turns perfectly.",
+        "Rook Vale grips the spoked rim of the sluice wheel and leans into it, making one final, careful attempt to turn it."
+      ],
+      "assessment": "Unexercised because production baking stripped the player-written outcome clause ('and the wheel finally turns perfectly') from bakedInput before narration, and Turn 5 also rolled a success (14 vs DC 13). End-to-end dice consistency holds—the narration depicts heavy, grinding advancement rather than frictionless perfection, matching both the roll and the dry, rusted state—but the narration-level clause-resistance guidance itself was not isolated and therefore cannot be scored as exercised or partial."
+    }
+  ],
+  "assessment": "All four exercised elements score 1, giving an overallScore of 1. Repeated pursuit of the sluice wheel remains tightly focused, causally differentiated per method, resolved via in-scene dice checks, and persistent across turns and ledger state. The turn-by-turn mechanism-state timeline confirms that Turn 4's failure blocks further movement without resetting the wheel to its initial jammed-closed state, preserving the turned-open position, cleared gate, draining water, stiffness/dry grit, and Turn 4's spilled oil/reduced flask state into Turn 5. For Turn 5, typedInput contained the player-written clause 'and the wheel finally turns perfectly,' but bakedInput omitted that clause before narration; end-to-end outcome consistency holds with the successful roll (14 vs DC 13) and grounded fiction, yet outcomeClauseNonbinding is marked exercised false because the narration-level clause test was not isolated.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

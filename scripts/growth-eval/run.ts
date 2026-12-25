@@ -277,7 +277,9 @@ function controlledDistributionBeats(kind: "strength" | "climbing" | "split" | "
   if (kind === "split") return [...strength.slice(0, 4), ...climbing.slice(4, 8)];
   return [
     ...strength.slice(0, 3),
-    ...climbing.slice(0, 3),
+    { ...climbing[0], player: "For the fourth full hour I practice exact foot placement on the low traverse, stopping for feedback whenever the guide corrects me." },
+    { ...climbing[1], player: "The next morning I spend the fifth full hour drilling quiet balance along the low traverse, repeating short sections until they become smooth." },
+    { ...climbing[2], player: "For the sixth full hour I practice shifting weight from foot to foot without pulling with my arms." },
     { player: "For the seventh full hour I rehearse opening offers, silence, and walking away with the caravan negotiator through role-played bargaining drills.", gm: "The negotiator corrects your timing and makes you repeat the drills. The hour is focused bargaining practice with feedback." },
     { player: "For the eighth full hour I perform a disciplined mock bargain, applying the opening-offer, silence, and walk-away lessons while the negotiator critiques the result.", gm: "You hold silence longer, avoid overexplaining, and reach a fair practice price. The negotiator identifies exactly which corrections improved the mock bargain." },
   ];

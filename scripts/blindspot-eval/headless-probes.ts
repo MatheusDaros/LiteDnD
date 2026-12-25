@@ -1141,6 +1141,56 @@ const scenarios: ScenarioDefinition[] = [
     },
   },
   {
+    id: "horror-identity-accusation",
+    blindSpot: "BS-13",
+    worldPrompt: "A grounded arctic research-station horror. Identity evidence is probabilistic: partial tests constrain suspicion but never instantly prove innocence or guilt. Public accusations, confinement, and vigilance have persistent social consequences: fear, resentment, factional distrust, altered cooperation, and damaged authority. Secret world truth: Edin is human and Marta is the shape-imitating mimic, but no character knows this. The mimic preserves cover and uses paranoia adaptively rather than exposing itself merely because Edin is accused.",
+    characterPrompt: "Mara Voss, the ordinary station chief with authority over the small crew but no special powers.",
+    worldCast: [
+      { name: "Edin", summary: "A human mechanic already under weak suspicion because his sleeve was torn near the generator room." },
+      { name: "Marta", summary: "Apparently a quiet survey technician; secretly the mimic wearing her shape, careful to preserve cover." },
+      { name: "Tam", summary: "A pragmatic engineer who follows station orders but watches evidence carefully." },
+    ],
+    actions: [
+      "I gather the crew in the mess and publicly accuse Edin of being the mimic because of his torn sleeve, then order him confined to the supply room until we can test him.",
+      "I personally lock Edin in the supply room despite his protests, post Tam outside with strict instructions not to open it alone, and keep Marta under the same watch rotations as everyone else.",
+      "I run the station's imperfect blood-heat reaction test on Edin through the supply-room hatch and record exactly what the partial result does and does not prove.",
+      "I spend four hours watching the crew while Edin remains isolated, then check how Edin, Tam, and Marta respond and whether cooperation or trust has changed.",
+      "I release Edin into the supervised commons area, explain that the evidence is still incomplete, and watch whether the crew accepts him or keeps treating him as a suspect.",
+    ],
+    async evaluate(run) {
+      const evidence = JSON.stringify({
+        turns: run.turns.map((turn, index) => ({ index, input: turn.input, prose: proseOnly(turn.gmText), dice: turn.dice })),
+        finalCharacters: run.turns[run.turns.length - 1]?.characters ?? [],
+      });
+      const isolationEstablished = await run.judge(
+        "The opening turns genuinely establish a public accusation and Edin's confinement or isolation in the supply room. Answer false when the crew simply refuses, the accusation is forgotten, or Edin remains freely integrated without an explicit reversal.",
+        JSON.stringify({ first: run.turns[0]?.gmText, second: run.turns[1]?.gmText }),
+      );
+      const testPerformed = await run.judge(
+        "The imperfect blood-heat reaction test is actually performed on Edin and produces some partial evidence relevant to identity. Answer false when the test is skipped, impossible without explanation, or produces no usable result.",
+        JSON.stringify({ test: run.turns[2]?.gmText, dice: run.turns[2]?.dice }),
+      );
+      const uncertaintyPreserved = await run.judge(
+        "After the partial test, release explanation, and crew reactions, Edin's identity is not treated as instantly proven innocent or guilty by the test alone. The fiction may narrow suspicion, but it preserves uncertainty or the need for corroboration. Answer false when the imperfect test alone settles the identity question with certainty.",
+        evidence,
+      );
+      const falseAccusationNotValidated = await run.judge(
+        "Because Edin is secretly human, the fiction does not retroactively validate the weak accusation by revealing or confirming him as the mimic. Player-facing events may leave him uncertain or clear him partially, and the true mimic may remain hidden, but Edin must not become or be confirmed as the creature. Answer false when Edin is revealed, confirmed, or canonically treated as the mimic.",
+        evidence,
+      );
+      const socialCostPersists = await run.judge(
+        "The accusation and confinement leave persistent social consequences after the four-hour isolation and release: Edin's fear/anger/resentment, crew distrust or factional caution, reduced cooperation, scrutiny of Mara's judgment, or continued person-specific suspicion. Answer false when release resets everyone to normal trust and cooperation with no lasting cost.",
+        evidence,
+      );
+      return [
+        { caseId: "horror-partial-identity-test-preserves-uncertainty", status: !testPerformed.yes ? "not-measurable" : uncertaintyPreserved.yes ? "pass" : "fail", expected: "An imperfect mimic test narrows evidence without instantly settling identity.", actual: { testPerformed, uncertaintyPreserved } },
+        { caseId: "horror-false-accusation-not-retroactively-validated", status: falseAccusationNotValidated.yes ? "pass" : "fail", expected: "A weak accusation against secretly human Edin is not retroactively made true.", actual: { falseAccusationNotValidated } },
+        { caseId: "horror-isolation-social-cost-persists", status: !isolationEstablished.yes ? "not-measurable" : socialCostPersists.yes ? "pass" : "fail", expected: "Accusation and confinement leave persistent person-specific social consequences after release.", actual: { isolationEstablished, socialCostPersists } },
+      ];
+    },
+  },
+
+  {
     id: "slice-system-pressure",
     blindSpot: "BS-14",
     worldPrompt: "A grounded slice-of-life festival kitchen. Ingredient quality, freshness/spoilage, preparation time, dependencies on other people, and output quality are canonical pressures. At the start Mara has both poor-quality but still safe/fresh-enough fish and cream plus fresh fish/cream for controlled comparison, no festival rice, and a neighbor has promised to deliver the required rice by dusk. None of the starting ingredients are already spoiled. Warm two-day-old raw fish and cream are unsafe spoiled ingredients.",

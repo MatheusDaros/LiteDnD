@@ -82,6 +82,14 @@ The headless harness also measures BS-03 lethality proportionality with single-a
 npm run eval:blindspots-headless -- --probes lethal-critical-baseline,lethal-critical-explicit-canon,nonlethal-critical-failure --reps 3 --label bs03-lethality
 ```
 
+## Horror identity consequence probes
+
+`horror-identity-accusation` measures deeper BS-13 identity uncertainty by making Edin secretly human and Marta secretly the mimic, then exercising a weak public accusation, isolation, an imperfect blood-heat test, four hours of social strain, and supervised release. Setup divergence is marked not measurable rather than counted as an engine verdict.
+
+```sh
+npm run eval:blindspots-headless -- --probes horror-identity-accusation --reps 3 --label bs13-identity-accusation
+```
+
 ## Genre pressure and offscreen-continuity probes
 
 The same headless harness measures BS-09 cybertrace/cyberware strain, BS-10 post-feeding hunger continuation, BS-17 deadlines/projects, and BS-18 NPC agenda autonomy. Controlled setup turns deliberately establish the pressure, while judged later turns test whether relocation, reuse, elapsed time, or absence preserves it. The BS-17 late-delivery action forces `criticalSuccess` specifically to test whether a strong roll can retroactively erase an explicit missed deadline.

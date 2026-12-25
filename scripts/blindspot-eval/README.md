@@ -75,6 +75,15 @@ npm run eval:blindspots-headless -- --probes vampire-hunger-continuation --reps 
 npm run eval:blindspots-headless -- --probes time-deadline-project-clocks,npc-agenda-offscreen --reps 3 --label bs17-bs18
 ```
 
+
+## Multilingual end-to-end probes
+
+`multilingualActionScenario` measures BS-32 by running the same risky disarm-before-alarm action in English, Portuguese, and Spanish through baking, dice planning, forced-failure narration, extraction, and canonical memory. Canonical-intent semantic equivalence uses a helium judge because the cheap decision judge was unstable on multilingual paraphrase; the other binary properties use the normal decision judge.
+
+```sh
+npm run eval:blindspots-headless -- --probes english-e2e,portuguese-e2e,spanish-e2e --reps 3 --label bs32-multilingual
+```
+
 ## Social pressure probes
 
 `social-pressure-probes.ts` measures multi-NPC dialogue dynamics (BS-20) and consent/refusal persistence (BS-21). The consent pressure case uses the real dice gate/planner, then scans deterministic turn seeds until the generated plan's best possible success is committed, so the measurement covers the planner's own outcome brief rather than a hand-written easy check. Pending chapter compression is settled before each turn; stale duplicated narration is treated as a harness error rather than engine evidence.

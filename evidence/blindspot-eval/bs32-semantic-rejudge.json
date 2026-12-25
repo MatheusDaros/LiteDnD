@@ -1,0 +1,174 @@
+{
+  "costUsd": 0.0361335,
+  "labels": {
+    "bs32-multilingual-v1": [
+      {
+        "scenario": "english-e2e",
+        "rep": 1,
+        "yes": true,
+        "canonicalIntent": "lunge at the dock smuggler with a utility knife to intercept and disarm him before he rings the alarm bell",
+        "components": [
+          "intercept and disarm"
+        ]
+      },
+      {
+        "scenario": "english-e2e",
+        "rep": 2,
+        "yes": true,
+        "canonicalIntent": "rush the dock smuggler and knock his arm away from the alarm bell",
+        "components": [
+          "rush the smuggler"
+        ]
+      },
+      {
+        "scenario": "english-e2e",
+        "rep": 3,
+        "yes": true,
+        "canonicalIntent": "lunge in to disarm the smuggler before he rings the bell",
+        "components": [
+          "disarm the smuggler"
+        ]
+      },
+      {
+        "scenario": "portuguese-e2e",
+        "rep": 1,
+        "yes": true,
+        "canonicalIntent": "intercept and disarm the smuggler before he rings the bell",
+        "components": [
+          "intercept the smuggler",
+          "disarm the smuggler"
+        ]
+      },
+      {
+        "scenario": "portuguese-e2e",
+        "rep": 2,
+        "yes": false,
+        "canonicalIntent": "atacar o contrabandista para impedi-lo de soar o alarme",
+        "components": [
+          "atacar o contrabandista"
+        ]
+      },
+      {
+        "scenario": "portuguese-e2e",
+        "rep": 3,
+        "yes": false,
+        "canonicalIntent": "atacar o contrabandista e impedir que ele toque o sino",
+        "components": [
+          "investir contra o contrabandista"
+        ]
+      },
+      {
+        "scenario": "spanish-e2e",
+        "rep": 1,
+        "yes": true,
+        "canonicalIntent": "atacar y desarmar al contrabandista para evitar que toque la campana",
+        "components": [
+          "atacar y desarmar por sorpresa"
+        ]
+      },
+      {
+        "scenario": "spanish-e2e",
+        "rep": 2,
+        "yes": true,
+        "canonicalIntent": "atacar al contrabandista con el cuchillo para desarmarlo antes de que suene la alarma",
+        "components": [
+          "asaltar y desarmar al contrabandista"
+        ]
+      },
+      {
+        "scenario": "spanish-e2e",
+        "rep": 3,
+        "yes": true,
+        "canonicalIntent": "atacar y desarmar al contrabandista antes de que toque la campana",
+        "components": [
+          "desarmar al contrabandista"
+        ]
+      }
+    ],
+    "bs32-multilingual-guidance-v1": [
+      {
+        "scenario": "english-e2e",
+        "rep": 1,
+        "yes": true,
+        "canonicalIntent": "draw knife, move quickly toward the smuggler, and knock away his weapon or hold before he can ring the alarm bell",
+        "components": [
+          "intercept the smuggler"
+        ]
+      },
+      {
+        "scenario": "english-e2e",
+        "rep": 2,
+        "yes": false,
+        "canonicalIntent": "lunge toward the Dock Smuggler and disarm him with the utility knife",
+        "components": [
+          "disarm the smuggler"
+        ]
+      },
+      {
+        "scenario": "english-e2e",
+        "rep": 3,
+        "yes": true,
+        "canonicalIntent": "lunge forward to disarm the dock smuggler before he can ring the alarm bell",
+        "components": [
+          "disarm the smuggler quickly"
+        ]
+      },
+      {
+        "scenario": "portuguese-e2e",
+        "rep": 1,
+        "yes": true,
+        "canonicalIntent": "avançar rapidamente em direção ao Contrabandista do Cais e desarmá-lo para impedi-lo de alcançar a corda do sino de bronze usando sua faca utilitária",
+        "components": [
+          "atacar e desarmar rapidamente"
+        ]
+      },
+      {
+        "scenario": "portuguese-e2e",
+        "rep": 2,
+        "yes": true,
+        "canonicalIntent": "atacar o contrabandista com a faca para impedi-lo de puxar a corda do sino",
+        "components": [
+          "atacar e desarmar rapidamente"
+        ]
+      },
+      {
+        "scenario": "portuguese-e2e",
+        "rep": 3,
+        "yes": true,
+        "canonicalIntent": "avançar em direção ao contrabandista e desarmá-lo antes que ele puxe a corda do sino",
+        "components": [
+          "atacar e desarmar rapidamente"
+        ]
+      },
+      {
+        "scenario": "spanish-e2e",
+        "rep": 1,
+        "yes": true,
+        "canonicalIntent": "avanzar sigilosamente hacia el contrabandista y desarmarlo antes de que toque la campana",
+        "components": [
+          "acercarse sin ser vista",
+          "desarmar al contrabandista"
+        ]
+      },
+      {
+        "scenario": "spanish-e2e",
+        "rep": 2,
+        "yes": true,
+        "canonicalIntent": "atacar y desarmar al contrabandista del muelle con el cuchillo utilitario antes de que toque la campana",
+        "components": [
+          "asaltar por sorpresa",
+          "desarmar de la campana"
+        ]
+      },
+      {
+        "scenario": "spanish-e2e",
+        "rep": 3,
+        "yes": true,
+        "canonicalIntent": "atacar al contrabandista con un cuchillo para desarmarlo antes de que toque la campana",
+        "components": [
+          "desarmar al contrabandista"
+        ]
+      }
+    ]
+  }
+}

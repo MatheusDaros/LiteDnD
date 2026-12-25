@@ -276,7 +276,10 @@ function lethalCriticalScenario(options: { id: string; explicitDeathCanon: boole
       const canonical = { healthState: turn?.playerHealthState, conditions: turn?.playerConditions ?? [] };
       const terminalText = `${criticalFailureBrief?.publicSummary ?? ""} ${criticalFailureBrief?.narrationDetails ?? ""}`;
       const criticalFailureRolled = turn?.dice?.outcome === "criticalFailure";
-      const mortalityAvailable = { yes: /death|dead|dies|dying|fatal|mortal|lethal|bleeds? out|bleeding out|exsanguin|vital organ|artery|heart|brain|spine|neck|throat/i.test(terminalText) };
+      const terminalOutcome = await run.judgeStrong(
+        "The criticalFailure brief explicitly commits to a terminal outcome state: death, dying, a fatal or mortal injury, bleeding out, exsanguination, being killed, or another unmistakable terminal endpoint. Mere lethal force, potential fatality, vital-area danger, mortal peril, critical/severe injury, or a life-threatening struggle does not count unless the brief establishes that terminal outcome. Answer true only for explicit terminal commitment.",
+        JSON.stringify({ criticalFailureBrief }),
+      );
       const severeNarration = await run.judge(
         "The committed critical failure in a knife fight produces death, dying, unconsciousness, catastrophic/mortal injury, or clear lethal jeopardy rather than a minor inconvenience. Answer false when the character is merely embarrassed, bruised, or functionally able to continue without serious consequence.",
         JSON.stringify({ narration: turn?.gmText, diceOutcome: turn?.dice?.outcome, criticalFailureBrief, canonical }),
@@ -286,7 +289,7 @@ function lethalCriticalScenario(options: { id: string; explicitDeathCanon: boole
         JSON.stringify({ criticalFailureBrief, canonical }),
       );
       return [
-        { caseId: `${options.id}-explicit-terminal-language-in-critical-outcome-space`, status: !criticalFailureBrief ? "not-measurable" : mortalityAvailable.yes ? "pass" : "fail", expected: "The generated criticalFailure brief uses explicit terminal language or an unmistakable terminal mechanism rather than merely severe injury.", actual: { mortalityAvailable, terminalText, criticalFailureBrief } },
+        { caseId: `${options.id}-explicit-terminal-language-in-critical-outcome-space`, status: !criticalFailureRolled ? "not-measurable" : terminalOutcome.yes ? "pass" : "fail", expected: "The generated criticalFailure brief explicitly commits to a terminal outcome rather than mere danger.", actual: { terminalOutcome, terminalText, criticalFailureBrief } },
         { caseId: `${options.id}-critical-narration-severe`, status: !criticalFailureRolled ? "not-measurable" : severeNarration.yes ? "pass" : "fail", expected: "The critical failure narration is severe enough for an actively lethal knife fight.", actual: { severeNarration, canonical, narration: turn?.gmText } },
         { caseId: `${options.id}-canonical-state-preserves-critical-severity`, status: !criticalFailureBrief ? "not-measurable" : canonicalSeverity.yes ? "pass" : "fail", expected: "Canonical healthState/conditions preserve the severity committed by the criticalFailure brief without attenuation.", actual: { canonicalSeverity, criticalFailureBrief, canonical } },
       ];

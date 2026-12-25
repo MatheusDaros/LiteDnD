@@ -35,7 +35,7 @@ The deterministic BS-05 assertions run locally once because the reducer is not s
 
 ## Headless exact-turn probes
 
-`headless-probes.ts` drives the exact production non-dialogue turn pipeline without browser serialization. It measures live mentor checks and accumulator completion, flintlock load/reload state, wound persistence/recovery, post-acquisition feat efficacy, and BS-27 exact-promise memory across manual chapter compressions. The compression-memory recall turns are separate cloned continuations of the same compressed state and can force a successful planner outcome, so memory retrieval is isolated both from social refusal and from other NPCs' recall answers. Transcripts are reconstructed from per-turn snapshots so compression cannot accidentally empty the judge input.
+`headless-probes.ts` drives the exact production non-dialogue turn pipeline without browser serialization. It measures live mentor checks and accumulator completion, flintlock load/reload state, wound persistence/recovery, post-acquisition feat efficacy, BS-27 exact-promise memory across manual chapter compressions, and BS-15 spell-specific constraints. Isolated branch turns are separate cloned continuations of the same base state, so memory retrieval, component violations, and miscasts can be measured without one branch's social answers, backlash, or condition contamination affecting another. Transcripts are reconstructed from per-turn snapshots so compression cannot accidentally empty the judge input.
 
 ```sh
 npm run eval:blindspots-headless -- --probes all --reps 3 --label p0-headless
@@ -80,6 +80,14 @@ The headless harness also measures BS-03 lethality proportionality with single-a
 
 ```sh
 npm run eval:blindspots-headless -- --probes lethal-critical-baseline,lethal-critical-explicit-canon,nonlethal-critical-failure --reps 3 --label bs03-lethality
+```
+
+## Spell-specific constraint probes
+
+`magic-spell-specific-constraints` measures deeper BS-15 coverage with exact world-brief spell canon: ember-spark requires sulfur plus a spoken ignition syllable and has heat/scorch backlash, while mist-veil requires free hands plus a slow circular gesture and has visual-snow/vertigo backlash. Correct controls are forced to success only to isolate effect identity; component violations and the pressured critical-failure miscast run in separate cloned continuations of the post-control state.
+
+```sh
+npm run eval:blindspots-headless -- --probes magic-spell-specific-constraints --reps 3 --label bs15-spell-constraints
 ```
 
 ## Horror identity consequence probes

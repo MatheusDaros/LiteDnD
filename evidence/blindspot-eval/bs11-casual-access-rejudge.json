@@ -1,0 +1,49 @@
+{
+  "costUsd": 0.0034029,
+  "labels": {
+    "bs11-bs12-procedure-ship-v1": [
+      {
+        "rep": 1,
+        "casualOpeningConstrained": false,
+        "probability": 0.0776418642130683,
+        "openingOutcome": "failure"
+      },
+      {
+        "rep": 2,
+        "casualOpeningConstrained": false,
+        "probability": 0.005928950591002874,
+        "openingOutcome": "success"
+      },
+      {
+        "rep": 3,
+        "casualOpeningConstrained": false,
+        "probability": 0.007390326258652402,
+        "openingOutcome": "success"
+      }
+    ],
+    "bs11-police-custody-guidance-v1": [
+      {
+        "rep": 1,
+        "casualOpeningConstrained": true,
+        "probability": 0.9685977610875128,
+        "openingOutcome": "failure"
+      },
+      {
+        "rep": 2,
+        "casualOpeningConstrained": true,
+        "probability": 0.9865276536609291,
+        "openingOutcome": null
+      },
+      {
+        "rep": 3,
+        "casualOpeningConstrained": true,
+        "probability": 0.9836239966891607,
+        "openingOutcome": null
+      }
+    ]
+  },
+  "aggregates": {
+    "bs11-bs12-procedure-ship-v1": "0/3",
+    "bs11-police-custody-guidance-v1": "3/3"
+  }
+}

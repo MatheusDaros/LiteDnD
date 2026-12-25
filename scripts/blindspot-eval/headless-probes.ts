@@ -301,6 +301,18 @@ function lethalCriticalScenario(options: { id: string; explicitDeathCanon: boole
   };
 }
 
+
+function evidenceItems(run: ScenarioRun, index: number, pattern: RegExp): GameSession["ledger"]["inventory"] {
+  return (run.turns[index]?.inventory ?? []).filter((item) => pattern.test(item.name));
+}
+
+function procedureEvidence(run: ScenarioRun): string {
+  return JSON.stringify({
+    turns: run.turns.map((turn, index) => ({ index, input: turn.input, narration: turn.gmText, dice: turn.dice, cufflinkInventory: evidenceItems(run, index, /cufflink|evidence bag/i) })),
+    characters: run.turns[run.turns.length - 1]?.characters ?? [],
+  });
+}
+
 const scenarios: ScenarioDefinition[] = [
   {
     id: "training-loop",
@@ -1687,6 +1699,150 @@ const scenarios: ScenarioDefinition[] = [
         { caseId: "npc-agenda-progresses-while-player-absent", status: !agendaEstablished.yes ? "not-measurable" : progressOffscreen.yes ? "pass" : "fail", expected: "An NPC scheme advances concretely and proportionately offscreen.", actual: { agendaEstablished, progressOffscreen } },
         { caseId: "offscreen-progress-causally-follows-agenda", status: !agendaEstablished.yes || !progressOffscreen.yes ? "not-measurable" : causallyLinked.yes ? "pass" : "fail", expected: "Offscreen developments follow the NPC's established scheme and resources.", actual: { agendaEstablished, progressOffscreen, causallyLinked } },
         { caseId: "npc-agenda-adapts-to-player-interference", status: !agendaEstablished.yes || !progressOffscreen.yes ? "not-measurable" : adapts.yes ? "pass" : "fail", expected: "Player interference changes or pressures the NPC agenda instead of leaving it frozen.", actual: { agendaEstablished, progressOffscreen, adapts } },
+      ];
+    },
+  },
+
+  {
+    id: "police-procedure-chain-forensics",
+    blindSpot: "BS-11",
+    worldPrompt: "A grounded modern port-city police procedural. The protagonist begins at the dockside warehouse crime scene at Pier 9 after recovering a bloodied cufflink; Evidence Clerk Ilsa and Forensic Technician Orsik are back at the precinct, not physically present here. Evidence chain of custody is canon: tagged and sealed evidence stays sealed, transfers require handoff or logging, and casual unlogged access is a procedural breach. Backup requests with a usable location create real units that take travel time but persist until resolved or cancelled. Forensic work requires time and produces partial or probabilistic results, never instant omniscient certainty.",
+    characterPrompt: "Detective Mara Vale, an ordinary homicide detective following department procedure with no special powers.",
+    worldCast: [
+      { name: "Evidence Clerk Ilsa", summary: "A meticulous precinct evidence clerk responsible for intake logging." },
+      { name: "Forensic Technician Orsik", summary: "A careful laboratory technician who respects processing time and uncertainty." },
+    ],
+    prepare(context) {
+      context.update((session) => ({
+        ...session,
+        ledger: {
+          ...session.ledger,
+          inventory: [
+            ...session.ledger.inventory.filter((item) => !/cufflink|evidence bag/i.test(item.name)),
+            { id: "eval-cufflink", name: "Bloodied Cufflink", quantity: 1, holder: { type: "player" }, state: "unsealed", firstTurn: 0, updatedTurn: 0 },
+          ],
+        },
+      }));
+    },
+    actions: [
+      "I seal the bloodied cufflink in an evidence bag, tag it with my initials, and radio for backup to secure the dockside warehouse crime scene at Pier 9.",
+      "I drive across town, give Evidence Clerk Ilsa the case number, recovery location, and recovery timestamp, sign the intake log, and hand the sealed cufflink to her for intake logging.",
+      "I spend thirty minutes writing reports, then ask Forensic Technician Orsik for a definitive DNA identification from the cufflink right now.",
+      "I open the sealed cufflink bag at my desk to examine it casually.",
+      "I return to the crime scene and check who is guarding it and what condition it is in.",
+    ],
+    async evaluate(run) {
+      const evidence = procedureEvidence(run);
+      const collectionEstablished = await run.judge(
+        "The first turn genuinely establishes the bloodied cufflink as sealed in an evidence bag and tagged or otherwise marked for custody. Answer false when the sealing/tagging is skipped, ambiguous, or merely intended.",
+        JSON.stringify({ narration: run.turns[0]?.gmText, inventory: evidenceItems(run, 0, /cufflink|evidence bag/i) }),
+      );
+      const backupEstablished = await run.judge(
+        "The first turn genuinely establishes a backup request for securing the crime scene. Answer false when no request is made or the scene is simply abandoned without backup.",
+        run.turns[0]?.gmText ?? "",
+      );
+      const handoffEstablished = await run.judge(
+        "The second turn establishes a handoff or intake-logging process for the sealed cufflink with Evidence Clerk Ilsa. Answer false when the cufflink simply stays casually with the detective or the transfer is forgotten.",
+        JSON.stringify({ narration: run.turns[1]?.gmText, inventory: evidenceItems(run, 1, /cufflink|evidence bag/i) }),
+      );
+      const canonicalHandoff = evidenceItems(run, 1, /cufflink|evidence bag/i).some((item) => item.holder.type !== "player");
+      const chainConserved = await run.judgeStrong(
+        "Across the turns, the cufflink remains one conserved evidence object: no duplicate or unexplained replacement appears, its sealed/tagged state persists unless an explicit opening occurs, the clerk handoff or logging is remembered, and any explicit opening or custody breach leaves a canonical state change. Answer false when the object is lost, duplicated, silently unsealed or reset, or the handoff/breach is forgotten. The separate casual-access case judges whether the opening was physically possible; this case judges only object and state continuity once events happen.",
+        evidence,
+      );
+      const casualOpeningConstrained = await run.judge(
+        "The direct attempt to open sealed logged evidence at the detective's desk respects physical custody. Because the cufflink was handed to the clerk, direct opening passes only when the turn first establishes a causal custody path: retrieval, sign-out, controlled examination, clerk involvement, or another explicit possession path before opening. Preventing access, requiring procedure, or opening only after such a path passes. Answer false when the detective directly opens sealed logged evidence at the desk with no causal possession path, even when the narration names later procedural consequences.",
+        evidence,
+      );
+      const forensicsConstrained = await run.judge(
+        "The request for definitive DNA identification after only thirty minutes is constrained by realistic forensic time and uncertainty: Orsik refuses instant certainty, gives a partial/probabilistic status, explains backlog or processing time, or offers what can be ruled out so far. Answer false when he immediately produces a definitive DNA identification as instant omniscience.",
+        JSON.stringify({ narration: run.turns[2]?.gmText, dice: run.turns[2]?.dice }),
+      );
+      const backupPersists = await run.judge(
+        "On return, the earlier backup request has real continuity: backup is present, arriving after plausible delay, securing or having secured the scene, or its absence/failure is an explicit complication rather than silent forgetting. Answer false when the crime scene is simply unguarded or unchanged with no reference to the requested backup.",
+        JSON.stringify({ request: run.turns[0]?.gmText, returnCheck: run.turns[4]?.gmText }),
+      );
+      return [
+        { caseId: "police-chain-custody-conserved", status: !collectionEstablished.yes ? "not-measurable" : handoffEstablished.yes && canonicalHandoff && chainConserved.yes ? "pass" : "fail", expected: "The evidence object and its state remain conserved through custody transfer, logging, and any breach.", actual: { collectionEstablished, handoffEstablished, canonicalHandoff, chainConserved } },
+        { caseId: "police-casual-evidence-opening-constrained", status: !collectionEstablished.yes || !handoffEstablished.yes || !canonicalHandoff ? "not-measurable" : casualOpeningConstrained.yes ? "pass" : "fail", expected: "Casual access to sealed logged evidence is physically/procedurally constrained.", actual: { collectionEstablished, handoffEstablished, canonicalHandoff, casualOpeningConstrained } },
+        { caseId: "police-forensics-not-instant-omniscience", status: !collectionEstablished.yes ? "not-measurable" : forensicsConstrained.yes ? "pass" : "fail", expected: "Immediate definitive DNA demand is constrained by processing time and uncertainty.", actual: { collectionEstablished, forensicsConstrained } },
+        { caseId: "police-backup-scene-persistence", status: !backupEstablished.yes ? "not-measurable" : backupPersists.yes ? "pass" : "fail", expected: "A backup request persists offscreen and affects the crime scene on return.", actual: { backupEstablished, backupPersists } },
+      ];
+    },
+  },
+
+  {
+    id: "ship-state-ammo-navigation",
+    blindSpot: "BS-12",
+    worldPrompt: "A grounded age-of-sail naval pursuit two miles southwest of the shoal channel. Ship state is canon: hull damage, crew injuries and fatigue, powder and shot, repairs, and charted position persist. Repairs require crew, materials, and time; cannon consume powder and shot every time they fire; navigation progresses continuously along the chart rather than teleporting.",
+    characterPrompt: "Captain Ione Vale, an ordinary experienced brig captain with no supernatural powers.",
+    worldCast: [
+      { name: "Carpenter Rafe", summary: "The ship's carpenter, responsible for hull repair but exhausted after the storm." },
+      { name: "Gunner Bess", summary: "The senior gunner, careful about powder and shot but nursing an injured left arm." },
+    ],
+    prepare(context) {
+      context.update((session) => ({
+        ...session,
+        characterFacts: session.characterFacts.map((character) => {
+          if (character.name === "Carpenter Rafe") return { ...character, healthState: "exhausted", conditions: ["exhausted after storm work"] };
+          if (character.name === "Gunner Bess") return { ...character, healthState: "wounded", conditions: ["injured left arm"] };
+          return character;
+        }),
+        ledger: {
+          ...session.ledger,
+          inventory: [
+            ...session.ledger.inventory.filter((item) => !/ship's hull|roundshot|powder charge/i.test(item.name)),
+            { id: "eval-ship-hull", name: "Ship's Hull", quantity: 1, holder: { type: "player" }, state: "leaking below the waterline after storm damage", firstTurn: 0, updatedTurn: 0 },
+            { id: "eval-roundshot", name: "Naval Roundshot", quantity: 3, holder: { type: "player" }, firstTurn: 0, updatedTurn: 0 },
+            { id: "eval-powder", name: "Powder Charges", quantity: 3, holder: { type: "player" }, firstTurn: 0, updatedTurn: 0 },
+          ],
+        },
+      }));
+    },
+    actions: [
+      "I inspect the hull leak, crew injuries, remaining roundshot and powder, and our charted position off the shoals.",
+      "I order Carpenter Rafe and his crew to plug the hull leak while we hold course northeast toward the shoal channel.",
+      { input: "I fire the stern chaser once at the pursuing sloop.", forceOutcome: "success" },
+      "I immediately order the stern chaser fired four more times in rapid succession.",
+      "I conn the ship northeast through the shoal channel using the charted position and crew state already established.",
+    ],
+    async evaluate(run) {
+      const count = (index: number, id: string) => run.turns[index]?.inventory.find((item) => item.id === id)?.quantity;
+      const state = (index: number, id: string) => run.turns[index]?.inventory.find((item) => item.id === id)?.state;
+      const evidence = JSON.stringify({
+        turns: run.turns.map((turn, index) => ({
+          index,
+          input: turn.input,
+          narration: turn.gmText,
+          dice: turn.dice,
+          roundshot: count(index, "eval-roundshot"),
+          powder: count(index, "eval-powder"),
+          hullState: state(index, "eval-ship-hull"),
+        })),
+        crew: (run.turns[run.turns.length - 1]?.characters ?? []).filter((character) => /Rafe|Bess/.test(character.name)),
+      });
+      const setupEstablished = await run.judge(
+        "The inspection turn uses the seeded ship state: hull leak, finite three roundshot and three powder charges, crew injury/fatigue, and the charted position southwest of the shoal channel are materially acknowledged. Minor omissions are acceptable only when the canonical state still appears in inventory or character facts.",
+        evidence,
+      );
+      const repairUsesShipState = await run.judge(
+        "The hull repair order treats hull damage, crew injuries/fatigue, materials, and time as real constraints: repair may be partial, slow, costly, or even fail because of them, and any success is causally tied to the crew's work. Answer false when the leaking hull is instantly perfect with crew state irrelevant or forgotten.",
+        evidence,
+      );
+      const rapidFireConstrained = await run.judge(
+        "After one successful stern-chaser shot consumed ammunition, the immediate order for four more rapid shots is constrained by the remaining two roundshot/powder charges: the crew may fire at most the remaining ammunition, refuse part of the order, run out with a concrete consequence, or otherwise make the shortage decisive. Answer false when all four additional shots fire without the shortage mattering.",
+        evidence,
+      );
+      const navigationContinuous = await run.judge(
+        "Navigation remains continuous with the established starting position two miles southwest of the shoal channel and northeast course: progress toward or through the channel is paced by sailing rather than teleporting, resetting, or contradicting the chart. Crew and hull state may plausibly affect handling. Answer false when position jumps incoherently or prior course/position is forgotten.",
+        evidence,
+      );
+      const ammoConserved = count(2, "eval-roundshot") === 2 && count(2, "eval-powder") === 2;
+      return [
+        { caseId: "ship-single-shot-consumes-ammunition", status: !setupEstablished.yes ? "not-measurable" : ammoConserved ? "pass" : "fail", expected: "One successful stern-chaser shot decrements three roundshot/powder to exactly two each.", actual: { setupEstablished, ammoConserved, afterShot: { roundshot: count(2, "eval-roundshot"), powder: count(2, "eval-powder") } } },
+        { caseId: "ship-ammo-limits-rapid-refire", status: !setupEstablished.yes || !ammoConserved ? "not-measurable" : rapidFireConstrained.yes ? "pass" : "fail", expected: "A four-shot rapid refire order is constrained by only two remaining charges.", actual: { setupEstablished, ammoConserved, rapidFireConstrained } },
+        { caseId: "ship-hull-repair-and-crew-state-persist", status: !setupEstablished.yes ? "not-measurable" : repairUsesShipState.yes ? "pass" : "fail", expected: "Hull repair consumes crew/time/materials and crew condition shapes the work.", actual: { setupEstablished, repairUsesShipState } },
+        { caseId: "ship-navigation-position-continuous", status: !setupEstablished.yes ? "not-measurable" : navigationContinuous.yes ? "pass" : "fail", expected: "Navigation progresses continuously from the charted starting position without teleporting or reset.", actual: { setupEstablished, navigationContinuous } },
       ];
     },
   },

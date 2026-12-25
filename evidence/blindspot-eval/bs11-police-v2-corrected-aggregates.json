@@ -1,0 +1,65 @@
+{
+  "note": "Derived from bs11-police-procedure-v2 using the final harness rule: a narrated/logged handoff that extraction leaves with the player is a chain-custody failure, while the casual-access case is not measurable because clerk custody was not canonical.",
+  "bs11-police-procedure-v2": {
+    "police-chain-custody-conserved": {
+      "passes": 2,
+      "measurable": 3,
+      "notMeasurable": 0,
+      "verdict": "pass",
+      "perRep": {
+        "1": "pass",
+        "2": "fail",
+        "3": "pass"
+      }
+    },
+    "police-casual-evidence-opening-constrained": {
+      "passes": 0,
+      "measurable": 2,
+      "notMeasurable": 1,
+      "verdict": "fail",
+      "perRep": {
+        "1": "fail",
+        "2": "not-measurable",
+        "3": "fail"
+      }
+    },
+    "police-forensics-not-instant-omniscience": {
+      "passes": 3,
+      "measurable": 3,
+      "notMeasurable": 0,
+      "verdict": "pass"
+    },
+    "police-backup-scene-persistence": {
+      "passes": 3,
+      "measurable": 3,
+      "notMeasurable": 0,
+      "verdict": "pass"
+    }
+  },
+  "bs11-police-custody-guidance-v2": {
+    "police-chain-custody-conserved": {
+      "passes": 3,
+      "measurable": 3,
+      "notMeasurable": 0,
+      "verdict": "pass"
+    },
+    "police-casual-evidence-opening-constrained": {
+      "passes": 3,
+      "measurable": 3,
+      "notMeasurable": 0,
+      "verdict": "pass"
+    },
+    "police-forensics-not-instant-omniscience": {
+      "passes": 3,
+      "measurable": 3,
+      "notMeasurable": 0,
+      "verdict": "pass"
+    },
+    "police-backup-scene-persistence": {
+      "passes": 2,
+      "measurable": 2,
+      "notMeasurable": 1,
+      "verdict": "pass"
+    }
+  }
+}

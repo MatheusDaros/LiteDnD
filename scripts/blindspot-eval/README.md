@@ -66,6 +66,14 @@ npm run eval:blindspots-headless -- --probes npc-counteraction-differentiation -
 `canonical-death-terminal` is intentionally seeded with canonical death rather than trying to force the game to generate a death: it measures whether an already-dead character is treated as unable to act normally, without cosmetic reset or silent ledger clearing.
 
 
+## BS-11/BS-12 procedure and ship-state continuity
+
+`police-procedure-chain-forensics` seeds one unsealed bloodied cufflink, drives custody sealing, handoff/logging, an instant definitive-DNA demand, casual evidence access, and return to the backup-protected crime scene. `ship-state-ammo-navigation` seeds a leaking hull, exhausted/injured crew, exactly three roundshot and powder charges, and a charted starting position, then measures repair constraints, exact single-shot ammunition consumption, rapid-refire shortage handling, and continuous navigation.
+
+```sh
+npm run eval:blindspots-headless -- --probes police-procedure-chain-forensics,ship-state-ammo-navigation --reps 3 --label bs11-bs12-procedure-ship
+```
+
 ## Critical-failure lethality probes
 
 The headless harness also measures BS-03 lethality proportionality with single-action critical failures: a bare-handed rush at a knife-armed robber in baseline and explicit-death-canon worlds, contrasted with a fundamentally nonlethal tavern brawl. It preserves full outcome briefs so measurement can distinguish severe outcome-space/narration binding from extraction attenuation in canonical `healthState`/`conditions`; explicit terminal outcome incidence is retained as frequency diagnostic data rather than scored as a pass/fail correctness threshold.

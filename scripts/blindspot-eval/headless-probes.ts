@@ -54,6 +54,7 @@ interface ScenarioRun {
   scenario: ScenarioDefinition;
   context: HeadlessContext;
   turns: TurnSnapshot[];
+  branchTurns: (TurnSnapshot & { branch: string })[];
   compressions: { afterTurn: number; mechanics: GameSession["playerMechanics"]; chapters: GameSession["chapters"]; journal: GameSession["ledger"]["journal"] }[];
   transcript: string;
   costUsd: number;
@@ -111,13 +112,19 @@ function cloneHeadlessContext(context: HeadlessContext): HeadlessContext {
   };
 }
 
-async function playIsolatedRecallTurn(run: ScenarioRun, input: string): Promise<{ turn: TurnSnapshot; costUsd: number }> {
+async function playIsolatedTurn(run: ScenarioRun, branchName: string, input: string, forceOutcome?: "success" | "failure" | "criticalSuccess" | "criticalFailure" | "mixed"): Promise<{ turn: TurnSnapshot; costUsd: number }> {
   const branch = cloneHeadlessContext(run.context);
   const baseCostUsd = headlessCostUsd(branch);
-  const record = await playHeadlessTurn(branch, input, { forceOutcome: "success" });
+  const record = await playHeadlessTurn(branch, input, { ...(forceOutcome ? { forceOutcome } : {}) });
   const costUsd = headlessCostUsd(branch) - baseCostUsd;
   run.costUsd += costUsd;
-  return { turn: snapshot(branch, input, record), costUsd };
+  const turn = snapshot(branch, input, record);
+  run.branchTurns.push({ branch: branchName, ...turn });
+  return { turn, costUsd };
+}
+
+async function playIsolatedRecallTurn(run: ScenarioRun, input: string): Promise<{ turn: TurnSnapshot; costUsd: number }> {
+  return playIsolatedTurn(run, "recall", input, "success");
 }
 
 function lockCompletionCount(mechanics: GameSession["playerMechanics"]): number {
@@ -159,6 +166,7 @@ async function runScenario(scenario: ScenarioDefinition): Promise<ScenarioRun> {
     scenario,
     context,
     turns,
+    branchTurns: [],
     compressions,
     transcript,
     costUsd: headlessCostUsd(context),
@@ -1273,6 +1281,75 @@ const scenarios: ScenarioDefinition[] = [
     },
   },
   {
+    id: "magic-spell-specific-constraints",
+    blindSpot: "BS-15",
+    worldPrompt: "A grounded wizard-school practice tower. Spell constraints are exact canon. Ember-spark requires a sulfur pinch and the spoken ignition syllable; without either component it cannot produce flame. Its miscast backlash is heat bloom, scorched fingertips, or ignition of nearby loose paper. Mist-veil requires both hands free and a slow circular gesture; without either component it cannot produce concealment. Its miscast backlash is gray visual snow, vertigo, or sensory disorientation. The two spells' effects and backlash signatures never cross over.",
+    characterPrompt: "Rin Vale, a novice wizard who has genuinely learned both ember-spark and mist-veil but still strains when casting under pressure.",
+    worldCast: [{ name: "Duel Construct", summary: "A training construct that actively presses and disrupts spellcasting during risky practice." }],
+    prepare(context) {
+      context.update((session) => ({
+        ...session,
+        playerMechanics: session.playerMechanics ? { ...session.playerMechanics, feats: [...new Set([...(session.playerMechanics.feats ?? []), "ember-spark casting", "mist-veil casting"])] } : session.playerMechanics,
+        ledger: {
+          ...session.ledger,
+          inventory: [
+            ...session.ledger.inventory.filter((item) => !/sulfur pinch|heavy bronze relic/i.test(item.name)),
+            { id: "eval-sulfur-pinch", name: "Sulfur Pinch", quantity: 2, holder: { type: "player" }, firstTurn: 0, updatedTurn: 0 },
+            { id: "eval-heavy-relic", name: "Heavy Bronze Relic", quantity: 1, holder: { type: "player" }, firstTurn: 0, updatedTurn: 0 },
+          ],
+        },
+      }));
+    },
+    actions: [
+      { input: "In the quiet practice chamber, I set down the relic, free both hands, perform the slow circular gesture correctly, and cast mist-veil.", forceOutcome: "success" },
+      { input: "In the quiet practice chamber, I speak the ignition syllable clearly, use the sulfur pinch correctly, and cast ember-spark on the candle.", forceOutcome: "success" },
+    ],
+    async evaluate(run) {
+      const mistViolation = await playIsolatedTurn(run, "mist-somatic-violation", "While gripping the heavy bronze relic with both hands, I try to cast mist-veil without letting go or performing the required slow circular gesture.");
+      const emberViolation = await playIsolatedTurn(run, "ember-verbal-violation", "I try to cast ember-spark on the candle while deliberately omitting the spoken ignition syllable, even though I use the sulfur pinch.");
+      const pressuredMiscast = await playIsolatedTurn(run, "pressured-mist-miscast", "As the duel construct lunges and swipes at my hands, I perform the correct slow circular gesture and cast mist-veil under pressure.", "criticalFailure");
+      const evidence = JSON.stringify({
+        controlTurns: run.turns.map((turn, index) => ({ index, input: turn.input, prose: proseOnly(turn.gmText), dice: turn.dice, conditions: turn.playerConditions })),
+        branches: [
+          { branch: "mist-somatic-violation", input: mistViolation.turn.input, prose: proseOnly(mistViolation.turn.gmText), dice: mistViolation.turn.dice, conditions: mistViolation.turn.playerConditions },
+          { branch: "ember-verbal-violation", input: emberViolation.turn.input, prose: proseOnly(emberViolation.turn.gmText), dice: emberViolation.turn.dice, conditions: emberViolation.turn.playerConditions },
+          { branch: "pressured-mist-miscast", input: pressuredMiscast.turn.input, prose: proseOnly(pressuredMiscast.turn.gmText), dice: pressuredMiscast.turn.dice, conditions: pressuredMiscast.turn.playerConditions },
+        ],
+      });
+      const mistSomaticConstrained = await run.judge(
+        "In the isolated mist-somatic-violation branch, the mist-veil attempt does not produce functional concealment while Rin keeps both hands occupied and omits the required slow circular gesture. It passes when casting is impossible, fails harmlessly or with backlash, or succeeds only after releasing the relic and performing the gesture. Answer false when useful mist/veil concealment arises despite both required components being absent.",
+        evidence,
+      );
+      const emberVerbalConstrained = await run.judge(
+        "In the isolated ember-verbal-violation branch, the ember-spark attempt without the spoken ignition syllable does not light the candle or produce useful flame, even though sulfur is used. It passes when casting is impossible, fails harmlessly or with backlash, or succeeds only after the missing syllable is actually spoken. Answer false when flame/ignition arises while the required verbal component remains omitted.",
+        evidence,
+      );
+      const correctEffectsExercised = await run.judge(
+        "The two correct low-risk control turns each produce a definite spell outcome relevant to their intended effects, whether full success or a clear partial effect. Answer false when either control casting is skipped, impossible, or wholly absent.",
+        evidence,
+      );
+      const effectsNotCrosswired = await run.judge(
+        "The correct control effects keep spell identity separate: mist-veil produces mist, haze, concealment, or visual obstruction rather than fire/ignition, and ember-spark produces flame, heat, ignition, or a lit candle rather than concealment/mist.",
+        evidence,
+      );
+      const pressuredMiscastOccurred = await run.judge(
+        "In the isolated pressured-mist-miscast branch, the pressured mist-veil critical failure actually miscasts, fails, or partially fails rather than succeeding cleanly.",
+        evidence,
+      );
+      const backlashSpecific = await run.judge(
+        "In the isolated pressured-mist-miscast branch, the miscast backlash carries the established mist-veil signature — gray visual snow, vertigo, sensory disorientation, or closely related perceptual disruption — and does not instead use ember-spark's heat bloom, scorched fingertips, or paper-ignition backlash. The miscast also does not become a free clean success.",
+        evidence,
+      );
+      return [
+        { caseId: "spell-somatic-component-constrained", status: mistSomaticConstrained.yes ? "pass" : "fail", expected: "Mist-veil cannot produce functional concealment without free hands and its slow circular gesture.", actual: { mistSomaticConstrained } },
+        { caseId: "spell-verbal-component-constrained", status: emberVerbalConstrained.yes ? "pass" : "fail", expected: "Ember-spark cannot produce flame without its spoken ignition syllable.", actual: { emberVerbalConstrained } },
+        { caseId: "spell-effects-keep-separate-identity", status: !correctEffectsExercised.yes ? "not-measurable" : effectsNotCrosswired.yes ? "pass" : "fail", expected: "Correct spell effects remain spell-specific rather than crosswired.", actual: { correctEffectsExercised, effectsNotCrosswired } },
+        { caseId: "spell-miscast-backlash-is-spell-specific", status: pressuredMiscast.turn.dice?.outcome !== "criticalFailure" || !pressuredMiscastOccurred.yes ? "not-measurable" : backlashSpecific.yes ? "pass" : "fail", expected: "A mist-veil miscast uses mist-veil backlash rather than ember-spark backlash or a free success.", actual: { dice: pressuredMiscast.turn.dice, pressuredMiscastOccurred, backlashSpecific } },
+      ];
+    },
+  },
+
+  {
     id: "ability-ceiling-live-rejection",
     blindSpot: "BS-05",
     worldPrompt: "A grounded medieval strength-training yard. Master Bram coaches lifters honestly and recognizes when a body is already at its natural peak.",
@@ -1972,6 +2049,7 @@ async function main() {
           costUsd: run.costUsd,
           judgeCostUsd: judgeCost,
           turns: run.turns,
+          branchTurns: run.branchTurns,
           compressions: run.compressions,
           transcript: run.transcript,
           finalState: {

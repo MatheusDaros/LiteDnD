@@ -82,12 +82,12 @@ export function FeedbackPanel({ session, onClose }: { session: GameSession | nul
           <pre className="max-h-56 overflow-auto whitespace-pre-wrap px-3 pb-3 pt-1 text-[11px] leading-relaxed text-stone-400">{report}</pre>
         </details>
         {copyFailed && <p className="rounded-lg border border-red-900/60 bg-red-950/30 px-3 py-2 text-xs text-red-200" role="alert">Clipboard access was denied — use Download instead, or copy the preview manually.</p>}
-        <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className="button" onClick={download}><Download size={14} aria-hidden="true" /> Download</button>
-          <button type="button" className="button" onClick={() => void copyReport()}>
+        <div className="grid gap-2 sm:flex sm:flex-wrap sm:justify-end">
+          <button type="button" className="button shrink-0 justify-center whitespace-nowrap" onClick={download}><Download size={14} aria-hidden="true" /> Download</button>
+          <button type="button" className="button shrink-0 justify-center whitespace-nowrap" onClick={() => void copyReport()}>
             {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />} {copied ? "Copied" : "Copy report"}
           </button>
-          <button type="button" className="button-primary" onClick={() => void copyAndOpen()}>
+          <button type="button" className="button button-primary shrink-0 justify-center whitespace-nowrap" onClick={() => void copyAndOpen()}>
             <ExternalLink size={14} aria-hidden="true" /> Copy &amp; open issue
           </button>
         </div>

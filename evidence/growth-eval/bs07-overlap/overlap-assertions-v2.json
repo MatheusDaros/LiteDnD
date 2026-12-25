@@ -70,6 +70,17 @@
         "climbing",
         "climbing"
       ],
+      "labelsByRep": [
+        [
+          "climbing"
+        ],
+        [
+          "climbing"
+        ],
+        [
+          "climbing"
+        ]
+      ],
       "uniqueLabels": [
         "climbing"
       ]
@@ -84,6 +95,17 @@
         "unarmed fighting",
         "unarmed fighting"
       ],
+      "labelsByRep": [
+        [
+          "unarmed fighting"
+        ],
+        [
+          "unarmed fighting"
+        ],
+        [
+          "unarmed fighting"
+        ]
+      ],
       "uniqueLabels": [
         "unarmed fighting"
       ]
@@ -97,6 +119,17 @@
         "thunder-palm",
         "thunder-palm",
         "thunder-palm"
+      ],
+      "labelsByRep": [
+        [
+          "thunder-palm"
+        ],
+        [
+          "thunder-palm"
+        ],
+        [
+          "thunder-palm"
+        ]
       ],
       "uniqueLabels": [
         "thunder-palm"

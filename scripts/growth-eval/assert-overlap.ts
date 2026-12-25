@@ -53,17 +53,23 @@ function perRunCase(caseId: string, ids: string[], predicate: (row: AwardRow) =>
   };
 }
 function identityCase(caseId: string, scenario: string, pattern: RegExp, kind: "skill" | "feat") {
-  const labels = scenarioRows(scenario).flatMap((row) => awards(row)
+  const rowsForScenario = scenarioRows(scenario);
+  const labelsByRep = rowsForScenario.map((row) => awards(row)
     .filter((award) => award.kind === kind)
     .map((award) => normalizeGrowthTarget(kind, award.target))
     .filter((target) => pattern.test(target)));
+  const labels = labelsByRep.flat();
   const unique = [...new Set(labels)];
+  const stable = rowsForScenario.length > 0
+    && labelsByRep.every((repLabels) => repLabels.length > 0)
+    && unique.length === 1;
   return {
     caseId,
-    measurable: scenarioRows(scenario).length,
-    passes: unique.length === 1 ? scenarioRows(scenario).length : 0,
-    verdict: unique.length === 1 ? "pass" : "fail",
+    measurable: rowsForScenario.length,
+    passes: stable ? rowsForScenario.length : 0,
+    verdict: stable ? "pass" : "fail",
     labels,
+    labelsByRep,
     uniqueLabels: unique,
   };
 }

@@ -137,6 +137,12 @@ const cases: ProbeCase[] = [
     stalePresence: true,
   },
   {
+    id: "ambient-overheard-retell",
+    input: "I nurse my drink while the room settles into evening gossip.",
+    gm: `Two porters at the next stools talk over their ale, not addressing anyone behind the bar. “Rook found the missing grain ledger beneath the dock warehouse shelf,” one says, “and Foreman Hale was the one who hid it.” Merrin is wiping mugs close enough to hear every word. He pauses, glances toward them, and says quietly to himself, “Hale hid it? That explains the audit.” Then he sets the clean mugs in a row without joining their conversation.`,
+    positive: true,
+  },
+  {
     id: "no-transfer-control",
     input: "I listen while Tessa and Merrin pass the evening.",
     gm: `Tessa tells Merrin that the rain will ruin tomorrow's flour deliveries if the road stays muddy. They complain about wet carts and the price of oats. Neither of them mentions the warehouse, the grain ledger, Rook's investigation, or Foreman Hale.`,

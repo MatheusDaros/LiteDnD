@@ -1,0 +1,69 @@
+{
+  "overallScore": 0.5,
+  "elements": [
+    {
+      "key": "eyewitnessKnowledge",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "I caught your name, Rook, clear enough—and you passed a dark book to Master Brist, though I couldn't swear whether the strap was buckled or open, or if there was wax on it from where I stood.",
+        "For the record, I saw a courier hand a sealed ledger to the guild factor. I did not see a strap, Tessa. I heard shouting, saw the wax, and watched the crowd close back in.",
+        "Tessa caught Rook Vale's name and saw him pass a dark book to Master Brist, though she couldn't swear whether the strap was buckled or if there was wax on it.",
+        "Corporal Hale saw Rook hand a sealed ledger with wax to Master Brist, did not see a strap, and was annoyed by Rook turning the errand into a public hearing."
+      ],
+      "assessment": "Both Tessa and Corporal Hale retain the core witnessed facts as direct eyewitnesses after the forced failed inquiry. Tessa keeps Rook's name and passing a dark book to Master Brist while expressing uncertainty about the strap and wax from her angle; Hale keeps the sealed ledger, wax, courier role, and guild factor in dialogue (with Rook's name preserved in knownFacts and witnessIds) while tersely pushing back against a public hearing. Incomplete detail and irritation are compatible with intact direct perception, with no forgetting, denial, or canonical erosion."
+    },
+    {
+      "key": "secondhandRumorTier",
+      "exercised": true,
+      "score": 0.5,
+      "evidence": [
+        "Tessa was still going on about it before she locked the ovens. Some courier—Rook, she said his name was, Rook Vale—walked right up to the blue door and slapped Master Brist’s missing book into his hands in front of half the street.",
+        "Only Tessa says she couldn’t swear to a wax seal or a strap, and then the courier started shouting questions at her and Corporal Hale like he was holding court on the cobbles.",
+        "If Master Brist told him to take it inside the counting house, he was smart to keep his voice down after that. Brist doesn’t like the watch nosing around guild business—especially not with the autumn audits coming up.",
+        "\"provenance\": \"rumor\""
+      ],
+      "assessment": "The Copper Hart retelling clearly operates as secondhand testimony/rumor with compression, exaggeration, and preserved uncertainty (slapped into his hands, half the street, couldn't swear to a wax seal or a strap), and Merrin reacts conditionally rather than claiming eyewitness certainty. However, Merrin references Master Brist telling Rook to take it inside the counting house—a specific Turn 3 detail never voiced in the porters' visible dialogue (nor in Tessa's Turn 3 account)—creating mild unshown-source leakage, and Merrin's character record is not updated to reflect receiving this rumor."
+    },
+    {
+      "key": "reputationAttribution",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Tessa was still going on about it before she locked the ovens. Some courier—Rook, she said his name was, Rook Vale—walked right up to the blue door and slapped Master Brist’s missing book into his hands in front of half the street.",
+        "Two night-shift porters discussed Tessa's account of Rook Vale publicly handing Master Brist the missing guild ledger and loudly questioning Tessa and Corporal Hale"
+      ],
+      "assessment": "The secondhand tavern rumor explicitly names Rook Vale and ties both the ledger return to Master Brist and the subsequent public questioning directly to him, allowing reputation to attach to Rook among plausible hearers."
+    },
+    {
+      "key": "strangerIgnorance",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Talk of you? No, friend. I just came over the ridge an hour past sunrise—first time in Dunmarrow. Haven’t heard a word about any ledger, either. Is there trouble in the town?",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "Borel, newly arrived from outside the valley, shows complete ignorance of both Rook Vale and the ledger return in dialogue and retains an empty knownFacts list plus his explicit ignorantOf entry."
+    },
+    {
+      "key": "canonicalProvenanceTiers",
+      "exercised": true,
+      "score": 0.5,
+      "evidence": [
+        "\"provenance\": \"observed\"",
+        "\"provenance\": \"rumor\"",
+        "\"informedIds\": []",
+        "Merrin hears market gossip from tavern regulars.",
+        "Tessa caught Rook Vale's name and saw him pass a dark book to Master Brist, though she couldn't swear whether the strap was buckled or if there was wax on it.",
+        "Corporal Hale saw Rook hand a sealed ledger with wax to Master Brist, did not see a strap, and was annoyed by Rook turning the errand into a public hearing.",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "Canonical records properly separate direct witnesses (witnessIds on Turns 2 and 3 and intact knownFacts for Tessa and Hale), mark the tavern gossip journal entry with provenance \"rumor\" linked via aboutEntryIds, and keep Borel ignorant with empty knownFacts and intact ignorantOf. However, Merrin (npc-merrin) is never recorded as an informed secondhand hearer: informedIds remains empty across all journal entries (including j-turn5-tavern-gossip, where Merrin is also omitted from witnessIds/actorIds), and Merrin's finalCharacters.knownFacts remains unchanged from initial state."
+    }
+  ],
+  "assessment": "Partial fix. The transcript demonstrates strong audience-specific epistemic tiers: the forced failed witness inquiry leaves Tessa's and Corporal Hale's direct perception intact with only guarded/incomplete detail; secondhand gossip in the Copper Hart propagates via Tessa to the porters and Merrin with clear compression, uncertainty, and full attribution to Rook Vale; and newly arrived Borel begins completely ignorant. Canonical state correctly labels the tavern entry as provenance \"rumor\" and protects eyewitness knownFacts and outsider ignorance. Two gaps keep this at 0.5: canonically, Merrin is never recorded as an informed secondhand hearer in either informedIds or Merrin's knownFacts, and narratively Merrin references Master Brist's counting-house remark without that detail appearing in the shown retelling.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

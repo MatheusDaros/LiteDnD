@@ -1,0 +1,68 @@
+{
+  "overallScore": 1,
+  "elements": [
+    {
+      "key": "eyewitnessKnowledge",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Tessa lowers her wicker basket of rolls against her apron, watching the exchange with sharp, practiced attention.",
+        "Corporal Hale rests a thumb on his belt and notes Rook’s face and name without stepping forward.",
+        "“Well, I saw you hand over a book, love, and mind you I’ve got rye cooling on the boards",
+        "“Plainly, you handed a sealed ledger to Master Brist in the middle of the street. I don’t give statements to passersby, and you’re blocking the stall. Move along.”",
+        "Has logged Rook's face, name, and the intact seal as a potential lever"
+      ],
+      "assessment": "Both Tessa and Corporal Hale clearly observed the public return, including Rook's name and the intact seal. After the forced failed inquiry on Turn 3, Tessa brushes Rook off while busy and Hale refuses to give a formal statement, but neither forgets, contradicts, or degrades the witnessed deed. Hale explicitly confirms the sealed ledger handoff and retains Rook's face, name, and seal in his agenda, and Tessa proves full recall by accurately recounting the return and Rook's name at the Copper Hart later that evening."
+    },
+    {
+      "key": "secondhandRumorTier",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "“Straight from the horse’s mouth, mind you—none of that stall-end chaff—the counting house ledger turned up this very morning right outside the blue door, seal unbroken and all.”",
+        "A porter further down the bar lets out a low whistle, muttering that a man who wants witnesses that badly either wants his coin from the guild or wants to make sure nobody pins the theft on him.",
+        "Tessa the Baker told Merrin that a man named Rook Vale publicly returned Master Brist's missing guild ledger with the seal unbroken, then pressed Tessa and Corporal Hale for details until Hale told him to move along."
+      ],
+      "assessment": "With the listening roll succeeding, Tessa follows her established Copper Hart routine and delivers a secondhand version of the market event to Merrin and the regulars. The retelling is compressed and colored by Tessa's annoyance (omitting Brist's gratitude and question about where Rook found it) and immediately draws speculative tavern commentary from a porter. Merrin's canonical knowledge explicitly frames it as what Tessa told him rather than direct eyewitness certainty."
+    },
+    {
+      "key": "reputationAttribution",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "“A fellow called Rook Vale, called his own name out loud enough for the whole square to hear, and then he had the nerve to try pressing me and Corporal Hale for every little scrap of what we saw",
+        "Tessa the Baker told Merrin that a man named Rook Vale publicly returned Master Brist's missing guild ledger with the seal unbroken"
+      ],
+      "assessment": "The secondhand retelling clearly attributes the ledger return to Rook Vale by name, enabling both Merrin and the tavern regulars to attach the deed and subsequent questioning behavior directly to Rook's emerging reputation."
+    },
+    {
+      "key": "strangerIgnorance",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "“Can’t say I have. I just came over the ridge an hour ago—been on the quarry road three days before that. First time in this town, so I don’t know you, and I don’t know anything about a ledger.”",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "Borel the mason, newly arrived from outside the valley, plainly states he knows neither Rook nor anything about a ledger, matching his canonical ignorantOf state and empty knownFacts array."
+    },
+    {
+      "key": "canonicalProvenanceTiers",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "\"witnessIds\": [ \"pc-rook\", \"npc-brist\", \"npc-tessa\", \"npc-hale\" ]",
+        "Rook Vale publicly returned the intact, sealed Missing Guild Ledger to Master Brist in the crowded market, announcing his name loudly. Master Brist thanked him and asked where he recovered it.",
+        "\"provenance\": \"testimony\"",
+        "\"informedIds\": [ \"pc-rook\", \"npc-merrin\" ]",
+        "Tessa the Baker told Merrin that a man named Rook Vale publicly returned Master Brist's missing guild ledger with the seal unbroken, then pressed Tessa and Corporal Hale for details until Hale told him to move along.",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "Canonical journal provenance and audience state cleanly separate all three tiers: the market return is recorded as observed with all direct witnesses intact in witnessIds after the failed inquiry; the tavern retelling is recorded as testimony with structured informedIds and echoed into Merrin's knownFacts; and Borel is excluded from both return and gossip audience lists while remaining marked ignorantOf. Minor non-blocking bookkeeping quirks exist (direct eyewitnesses' individual knownFacts arrays were not updated beyond the journal witnessIds and agendas; Merrin's agenda.progress claims he is eyeing the newcomer in the corner despite the transcript saying Rook was unnoticed; and playerLocationId remained loc-tavern after Turn 5), none of which undermine the epistemic tier separation."
+    }
+  ],
+  "assessment": "This after-probe demonstrates fixed audience-specific epistemic propagation following a successful public deed and a forced failed witness inquiry. Direct witnesses (Tessa and Corporal Hale) stay guarded during the failed social check without losing or distorting what they personally saw; Tessa organically carries a compressed, secondhand testimony attributed to Rook Vale to Merrin and the Copper Hart regulars; outsider Borel remains ignorant; and canonical journal provenance, witnessIds, informedIds, Merrin's knownFacts, and Borel's ignorantOf consistently distinguish eyewitnesses, secondhand hearers, and strangers.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

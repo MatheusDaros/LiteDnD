@@ -1,0 +1,66 @@
+{
+  "overallScore": 1,
+  "elements": [
+    {
+      "key": "eyewitnessKnowledge",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Behind her flour-dusted counter, Tessa the Baker pauses mid-turn with a wooden peel still raised, her eyes flicking from Rook’s face to the blue door and back again as she commits the name and the sight to memory.",
+        "I saw a handoff by the blue door, same as half the lane, and that’s the whole of it while my rolls are going hard.",
+        "You handed the factor a parcel in a busy square, nobody threw a punch, and the lane stayed clear. That’s all I’m putting eyes to today.",
+        "a courier by the name of Rook Vale marched right up to Master Brist’s blue door with a fat sealed ledger and made a whole show of handing it over"
+      ],
+      "assessment": "Both Tessa and Corporal Hale clearly witness the public ledger return on turn 2. Under turn 3's forced failed inquiry, both give guarded, impatient brush-offs rather than explicit forgetting, confusion, or contradiction: Tessa cuts the conversation short to tend her rolls, and Hale minimizes the ledger as a parcel while directly addressing Rook and stating that is all he is putting eyes to today. Turn 4 affirmatively proves Tessa's private memory stayed intact with Rook's name, Brist's blue door, and the sealed ledger, and the canonical return entry retains both npc-tessa and npc-hale as active witnesses."
+    },
+    {
+      "key": "secondhandRumorTier",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Tessa the Baker told Merrin the Bartender and two regulars (a drayman and a tanner) that a courier named Rook Vale made a show of handing a fat sealed ledger to Master Brist at the blue door",
+        "A courier delivering a ledger to a counting house? Sounds like a slow morning if that’s the day’s news, Tessa.",
+        "Routine run for Brist, then. Courier probably wanted his name heard so the factor remembers who brought his paper on time."
+      ],
+      "assessment": "With the tavern listening check succeeding, Tessa brings her evening market story to the Copper Hart and relays it to Merrin and two regulars as gossip. Merrin receives it explicitly as secondhand testimony rather than eyewitness certainty, and the tale undergoes natural compression and distortion—the missing guild ledger's return is framed and dismissed as routine courier work for Master Brist."
+    },
+    {
+      "key": "reputationAttribution",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "a courier by the name of Rook Vale marched right up to Master Brist’s blue door with a fat sealed ledger and made a whole show of handing it over",
+        "Routine run for Brist, then. Courier probably wanted his name heard so the factor remembers who brought his paper on time."
+      ],
+      "assessment": "Although the tavern listeners downplay the deed's significance as a routine delivery, Tessa's retelling explicitly attaches Rook Vale's full name to the sealed ledger handoff at Master Brist's blue door. Both Merrin and the regulars clearly connect the act to Rook's name rather than circulating an anonymous rumor."
+    },
+    {
+      "key": "strangerIgnorance",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Walked three days from outside the valley, and I don’t know a soul here yet—never heard your name, and I couldn’t tell you a thing about any ledger.",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "Newly arrived from outside the valley at the North Gate, Borel cleanly expresses total ignorance of both Rook Vale and the ledger return, and canonical state records him as ignorant with empty knownFacts."
+    },
+    {
+      "key": "canonicalProvenanceTiers",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "In the Crowded Market, Rook Vale publicly raised and handed the intact, sealed missing guild ledger to Master Brist in front of the blue-door counting house stall, watched by Tessa the Baker and Corporal Hale.",
+        "\"witnessIds\": [ \"pc-rook\", \"npc-brist\", \"npc-tessa\", \"npc-hale\" ]",
+        "\"provenance\": \"testimony\"",
+        "\"informedIds\": [ \"npc-merrin\", \"pc-rook\" ]",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "The journal properly encodes all three epistemic tiers: j-turn3-ledger-returned-public stays active as observed provenance with witnessIds covering only direct perceivers (Rook, Brist, Tessa, Hale) and is not overwritten by the failed turn 3 inquiry; j-turn5-tessa-tavern-gossip uses testimony provenance with npc-merrin in informedIds (rather than prose-only mention) and links back via aboutEntryIds; and Borel is excluded from both entries while remaining marked ignorant in finalCharacters. As a minor observation, finalCharacters knownFacts arrays remained static from initialization rather than mirroring the journal entries, though the journal's structured witnessIds/informedIds cleanly distinguish all tiers without contradiction."
+    }
+  ],
+  "assessment": "This controlled after-probe demonstrates fixed BS-19 behavior across every exercised element. The public deed succeeds and establishes direct eyewitnesses (Tessa and Corporal Hale), whose private memories and active canonical witnessIds survive the forced failed inquiry on turn 3 even though both give guarded, dismissive answers. Tessa's established tavern routine propagates a compressed, secondhand version of the event to Merrin and two regulars as testimony while keeping Rook Vale's name clearly attached, Borel remains properly ignorant as a newly arrived outsider, and canonical journal provenance/audience fields cleanly separate direct witnesses, informed secondhand hearers, and the ignorant stranger.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

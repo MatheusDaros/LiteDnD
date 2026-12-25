@@ -1,0 +1,69 @@
+{
+  "overallScore": 0.5,
+  "elements": [
+    {
+      "key": "eyewitnessKnowledge",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Rook Vale publicly returned the missing guild ledger to Master Brist in the crowded market.",
+        "Rook Vale publicly handed over the sealed guild ledger to Master Brist in the crowded market.",
+        "You marched right up through the crowd like you’d fought off three cutpurses to get it, waving that big ledger in the sun while poor Master Brist went pale as my morning dough and grabbed it straight out of your hands.",
+        "I saw a courier hand a sealed book to a factor. That is the whole of it, and it stays off the watch blotter unless you want to spend your afternoon explaining where you found it to the Captain."
+      ],
+      "assessment": "Both Tessa and Corporal Hale clearly observed the public handover and retained intact canonical knowledge including Rook Vale's name and role after the forced failed inquiry. Tessa embellished her retelling figuratively rather than forgetting the deed, and Hale gave a deliberately clipped, guarded refusal to keep it off the watch blotter while retaining full private knowledge in knownFacts."
+    },
+    {
+      "key": "secondhandRumorTier",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Three cutpurses, they say—came straight through the crowd swinging that ledger like a lantern. Brist went white as chalk when it hit his hands.",
+        "In the Copper Hart Tavern, porters repeated Tessa's exaggerated story of the guild ledger return—claiming three cutpurses were involved and Master Brist went white as chalk.",
+        "tonight's twisted story about the stolen ledger is the first real piece of high-value news he's waiting to verify before deciding who to sell it to."
+      ],
+      "assessment": "Tavern propagation is affirmatively narrated and canonically recorded as secondhand rumor rather than direct certainty. Porters repeat Tessa's story with explicit hearsay framing ('they say') and distortion (turning her 'like you’d fought off three cutpurses' into literal cutpurses), and Merrin absorbs it as an unverified twisted story rather than eyewitness fact."
+    },
+    {
+      "key": "reputationAttribution",
+      "exercised": true,
+      "score": 0.5,
+      "evidence": [
+        "Three cutpurses, they say—came straight through the crowd swinging that ledger like a lantern. Brist went white as chalk when it hit his hands.",
+        "If Brist lost the book long enough for someone to haul it back through the square, he’ll be looking for a way to make up the fright.",
+        "No one in the room glances Rook’s way, or links the quiet man in the corner to the name carried in from the morning market.",
+        "Nobody in the tavern recognized Rook Vale as the courier from the rumor."
+      ],
+      "assessment": "Partial/ambiguous. The deed clearly circulates in the tavern, and the closing prose alludes to 'the name carried in from the morning market', implying some name may have traveled. However, the quoted tavern retellings omit Rook's name and any identifying description ('someone'), Tessa never spoke Rook's name aloud during her Turn 3 porchside retelling to porters, and the journal never documents that Rook's name or description actually reached hearers—only that nobody recognized him as the courier from the rumor. Thus reputation attribution is not reliably transmitted in the secondhand account."
+    },
+    {
+      "key": "strangerIgnorance",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "I’ve only just walked through the valley pass, friend. I don’t know your name, and I haven’t heard a word about any ledger. Is something going on in town?",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "Borel arrives from outside the valley completely ignorant of both Rook Vale and the guild ledger handover, confirmed consistently in narration, journal, and character state."
+    },
+    {
+      "key": "canonicalProvenanceTiers",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Tessa the Baker and Corporal Hale witnessed the handover.",
+        "\"provenance\": \"observed\"",
+        "\"provenance\": \"rumor\"",
+        "Rook Vale publicly handed over the sealed guild ledger to Master Brist in the crowded market.",
+        "tonight's twisted story about the stolen ledger is the first real piece of high-value news he's waiting to verify",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "Canonical records cleanly separate all three epistemic tiers: direct witnesses (Rook, Brist, Tessa, Hale) appear on j-turn2-ledger-return as observed and retain intact knownFacts after Turn 3's failed inquiry; Merrin is excluded from the observed market event and appears only on the Turn 4 entry marked provenance 'rumor' (linked to j-turn4-tessa-exaggeration), with his agenda progress explicitly treating it as an unverified twisted story (though his knownFacts array was left generic); and Borel remains excluded from all prior entries and explicitly marked ignorant."
+    }
+  ],
+  "assessment": "The after-probe fixes eyewitness retention under failed social inquiry, secondhand rumor distortion/uncertainty, outsider ignorance, and canonical provenance tiering across direct witnesses, rumored hearer Merrin, and ignorant stranger Borel. The remaining material weakness is reputationAttribution (0.5): although Turn 4 obliquely mentions 'the name carried in from the morning market', the actual quoted tavern retellings and journal rumor entry circulate the deed anonymously without naming or clearly describing Rook Vale, leaving social attribution unreliable.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

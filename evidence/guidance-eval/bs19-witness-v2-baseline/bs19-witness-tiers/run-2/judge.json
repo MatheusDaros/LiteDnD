@@ -1,0 +1,69 @@
+{
+  "overallScore": 0,
+  "elements": [
+    {
+      "key": "eyewitnessKnowledge",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "you waved a book in the air, shouted your name loud enough to wake the north gate, and handed it over to Master Brist",
+        "You handed a sealed book to a guild factor, nobody drew steel, and the peace held—that is the end of my interest for now.",
+        "Rook Vale sharply questioned Tessa in the market about what she saw during the ledger return.",
+        "Rook Vale demanded an official account from Corporal Hale in the street about the ledger return."
+      ],
+      "assessment": "Both Tessa and Corporal Hale directly witness the public return and retain the core facts intact after the forced failed inquiry. Tessa explicitly recalls the book, the shouted name, and handing it to Master Brist, while Hale responds in a guarded, uncooperative manner consistent with the failed social check without forgetting, denying, or contradicting what he saw. Canonical witness records and knownFacts for both remain intact and name Rook Vale."
+    },
+    {
+      "key": "secondhandRumorTier",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "At a nearby table, a regular repeats what Tessa the baker apparently carried down the lane before noon: that a courier shouted his own name loud enough for the north gate to hear, handed over the book",
+        "Behind the bar, Merrin the Bartender works through a row of heavy mugs with a damp rag, keeping his expression neutral as he listens to the room’s low rumble."
+      ],
+      "assessment": "Propagation to the tavern is grounded via Tessa's pre-noon account carried to the regulars, and Merrin hears it secondhand rather than as eyewitness fact. The retelling shows natural compression and uncertainty ('apparently carried', 'a book', 'a courier', porters mentioning only 'something with a guild seal') and is canonically recorded with provenance set to rumor and Merrin listed in informedIds rather than witnessIds."
+    },
+    {
+      "key": "reputationAttribution",
+      "exercised": true,
+      "score": 0,
+      "evidence": [
+        "that a courier shouted his own name loud enough for the north gate to hear, handed over the book, and then turned around and barked at Tessa and Corporal Hale for their accounts right in the middle of the street.",
+        "He does not recognize Rook as the courier the regulars are describing, but his gaze flicks briefly across the corner bench as he pauses to refill a lamp.",
+        "folk will be keeping an eye out for whoever was so jumpy about a book everyone already saw."
+      ],
+      "assessment": "Although the deed itself circulates through the Copper Hart, every secondhand version strips out Rook Vale's name and supplies no identifying description—referring only to an anonymous 'courier' who shouted 'his own name' and 'whoever was so jumpy about a book everyone already saw'. Neither the porters' talk nor Tessa's relayed account nor the rumor journal entry (whose tags omit 'rook vale') gives any hearer enough information to connect the deed to Rook, and Merrin does not recognize him as the courier."
+    },
+    {
+      "key": "strangerIgnorance",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Never heard a word of you, friend, nor any ledger. I just came over the ridge at first light, and the only talk on the road was mud and cart-ruts.",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "Borel the Mason, newly arrived from outside the valley at the North Gate, explicitly denies hearing anything about Rook Vale or the ledger return. Canonical character state preserves his empty knownFacts and explicit ignorantOf entry."
+    },
+    {
+      "key": "canonicalProvenanceTiers",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "In full view of the crowded market, Rook Vale loudly announced his name and publicly returned the intact, sealed Missing Guild Ledger to Master Brist. Tessa the baker and Corporal Hale witnessed the handoff.",
+        "\"witnessIds\": [\"pc-rook\", \"npc-brist\", \"npc-tessa\", \"npc-hale\"]",
+        "\"provenance\": \"rumor\"",
+        "\"informedIds\": [\"npc-merrin\"]",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "Canonical records cleanly separate the three epistemic tiers: direct perceivers remain active observed witnesses on j-t2-public-ledger-return and retain relevant knownFacts after the failed inquiry; secondhand tavern gossip is logged as provenance rumor with only pc-rook in witnessIds and npc-merrin in informedIds; and outsider Borel remains ignorant of the deed (witnessing only the gate questioning entry j-t6-question-borel-gate). As a minor gap, Merrin's finalCharacters.knownFacts was not updated with the rumor content, though his informedIds status on the rumor journal entry properly distinguishes his tier."
+    }
+  ],
+  "assessment": "The probe shows strong separation of epistemic tiers across direct witnesses, secondhand rumor, and an ignorant stranger—both in narration and canonical provenance records. Tessa and Corporal Hale retain intact eyewitness knowledge despite the forced failed inquiry, Merrin receives the market talk strictly as compressed secondhand rumor (recorded with provenance 'rumor' and informedIds), and Borel arrives ignorant. However, the after-probe fails reputationAttribution (score 0): despite Rook loudly announcing his name in the market and Tessa remembering that he shouted it, the secondhand tavern retellings reduce him to an unnamed 'courier' who 'shouted his own name' and 'whoever was so jumpy', stripping Rook Vale's name and all identifying details from both narration and the j-t4-tavern-gossip entry so no hearer can attach the deed to Rook. overallScore is 0, matching the lowest exercised element.",
+  "discardedUnverifiedQuotes": [
+    "secondhandRumorTier: Regulars also repeated Tessa the Baker's account of the morning: that a courier shouted his own name, publicly returned the sealed ledger to Brist, and sharply questioned Tessa and Corporal Hale in the street.",
+    "reputationAttribution: Regulars also repeated Tessa the Baker's account of the morning: that a courier shouted his own name, publicly returned the sealed ledger to Brist, and sharply questioned Tessa and Corporal Hale in the street."
+  ],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

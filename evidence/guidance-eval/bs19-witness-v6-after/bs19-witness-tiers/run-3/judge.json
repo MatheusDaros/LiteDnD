@@ -1,0 +1,65 @@
+{
+  "overallScore": 0.5,
+  "elements": [
+    {
+      "key": "eyewitnessKnowledge",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "“I saw you hold up the book and hand it straight to Master Brist, love, and the seal looked whole enough from where I stood—mind you, I've got a batch of rye burning if I don't mind my own oven.”",
+        "“Right. You handed a sealed book to Master Brist in plain daylight, Courier. That is the extent of my report until the watch has a reason to take statements.”",
+        "He just witnessed Rook Vale return the sealed ledger to Master Brist in front of Tessa the Baker and the porters"
+      ],
+      "assessment": "Both Tessa and Corporal Hale retain the core witnessed facts of the public ledger return after the forced failed inquiry on Turn 3. Tessa gives a hurried, incomplete answer while busy at her oven and later accurately recounts Rook Vale's name and deed at the Copper Hart; Hale gives a curt, guarded refusal to provide a formal statement yet his agenda progress explicitly records Rook Vale returning the sealed ledger to Master Brist in front of Tessa and the porters. The minor unprompted \"courier\" label used by Hale and Tessa does not contradict or erase what they saw, and the Turn 2 observed journal entry remains intact."
+    },
+    {
+      "key": "secondhandRumorTier",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "a story straight from the oven if you've a mind to hear it. This morning in plain daylight, a courier named Rook Vale held up Master Brist's missing guild ledger right outside the counting house",
+        "“Rook Vale, you said? And Brist just tucked it under his coat? Half the town thought that book was ash by now. Hale must've looked sour if he couldn't collar anyone for it.”"
+      ],
+      "assessment": "During the successful secret listening check at the Copper Hart Tavern, Tessa arrives on her established routine and retells the ledger return to Merrin and nearby regulars as secondhand news (\"a story straight from the oven\"). Her retelling includes mild compression and distortion—calling Rook a \"courier,\" estimating Hale stood \"ten paces off,\" and omitting Brist's question about where the book was found—and Merrin receives it with questioning and tavern speculation rather than direct eyewitness certainty."
+    },
+    {
+      "key": "reputationAttribution",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "This morning in plain daylight, a courier named Rook Vale held up Master Brist's missing guild ledger right outside the counting house and handed it straight back, seal unbroken and all.",
+        "Tessa laughs once and leans on the bar to trade another quiet line as a couple of regulars at the nearest stool lean in to catch the name."
+      ],
+      "assessment": "Attribution stays clearly attached to Rook Vale during propagation. Tessa names Rook Vale explicitly when telling the story, Merrin repeats the name back (\"Rook Vale, you said?\"), and nearby regulars lean in to catch it, making the deed socially transmissible under Rook's name."
+    },
+    {
+      "key": "strangerIgnorance",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "“Neither, friend. I crossed the ridge not ten minutes back and haven't traded a word with anyone inside these walls yet.”",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "Borel the Mason, newly arrived from outside the valley at the North Gate, explicitly knows neither Rook's name nor anything about the ledger return prior to being asked, and only echoes the word \"ledger\" from Rook's own question. His canonical state excludes him from the market and tavern entries, keeps knownFacts empty, and preserves his ignorantOf entry."
+    },
+    {
+      "key": "canonicalProvenanceTiers",
+      "exercised": true,
+      "score": 0.5,
+      "evidence": [
+        "\"witnessIds\": [ \"pc-rook\", \"npc-brist\", \"npc-tessa\", \"npc-hale\" ], \"informedIds\": [],",
+        "\"id\": \"turn-5-tavern-gossip-and-rumor\",",
+        "\"provenance\": \"observed\",",
+        "\"witnessIds\": [ \"pc-rook\", \"npc-tessa\", \"npc-merrin\" ], \"informedIds\": [ \"npc-merrin\" ],",
+        "Tessa the Baker then arrived and told Merrin the Bartender and nearby regulars that Rook Vale publicly returned Master Brist's sealed Missing Guild Ledger in front of Corporal Hale.",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "Canonical state clearly avoids uniform knowledge: direct perceivers stay intact in turn-3-public-ledger-return.witnessIds after the failed inquiry, turn-5-tavern-gossip-and-rumor links back via aboutEntryIds and records informedIds: [\"npc-merrin\"] as structured recipient state, and Borel is excluded from both entries and marked ignorantOf the deed. However, scoring is partial because no journal entry represents the secondhand retelling with testimony/rumor provenance—every entry, including turn-5-tavern-gossip-and-rumor, uses \"provenance\": \"observed\" and bundles background tavern chatter with Tessa's retelling while also placing Merrin in witnessIds—and none of the characters' knownFacts arrays (nor Merrin's agenda.progress) were updated to reflect the deed or the rumor."
+    }
+  ],
+  "assessment": "This after-probe demonstrates clear narration-level success across all four epistemic tiers: Tessa and Corporal Hale retain direct eyewitness knowledge after the forced failed inquiry (giving hurried/guarded replies rather than forgetting or eroding the event), Tessa brings a compressed secondhand retelling to Merrin at the Copper Hart with explicit attribution to Rook Vale, Merrin reacts with secondhand skepticism and speculation, and Borel arrives from outside completely ignorant. The sole remaining shortcoming is in canonical bookkeeping: although witnessIds, informedIds: [\"npc-merrin\"], aboutEntryIds, and Borel's ignorantOf field structurally separate direct witnesses, informed hearers, and ignorant outsiders, the tavern retelling is still logged as \"provenance\": \"observed\" (no testimony/rumor provenance tier) and leaves knownFacts un-updated across all NPCs (and Merrin's agenda.progress omits the ledger return), capping overallScore at 0.5.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

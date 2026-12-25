@@ -304,6 +304,8 @@ export interface CampaignLedger {
   locations: LedgerLocation[];
   /** Current player location when explicitly established; undefined means unknown. */
   playerLocationId?: string;
+  /** Canonical in-fiction time as the GM knows it — compact freeform ('dusk, second day'); undefined when never established. */
+  worldTime?: string;
   inventory: InventoryItem[];
   journal: JournalEntry[];
 }

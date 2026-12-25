@@ -712,6 +712,7 @@ function validCampaignLedger(value: unknown, characterIds: Set<string>): value i
   const locationIds = new Set(value.locations.map((location) => String((location as Record<string, unknown>).id)));
   if (locationIds.size !== value.locations.length) return false;
   if (value.playerLocationId !== undefined && !(text(value.playerLocationId) && locationIds.has(value.playerLocationId))) return false;
+  if (value.worldTime !== undefined && !text(value.worldTime)) return false;
   if (!records(value.inventory, (item) =>
     [item.id, item.name].every(text) && count(item.quantity) && Number(item.quantity) > 0 &&
     count(item.firstTurn) && count(item.updatedTurn) && optionalText(item.state) &&

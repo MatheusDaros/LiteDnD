@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { InfoTip } from "./InfoTip";
 import { deriveRelationship, type RelationshipReport } from "@/lib/relationships";
 import type { GameSession } from "@/lib/types";
 
@@ -49,9 +50,8 @@ export function RelationshipCard({ session, npcId }: { session: GameSession; npc
   const report = deriveRelationship(session, npcId);
   return (
     <div className="space-y-2.5" aria-label="Relationship with the player">
-      <p className="eyebrow">Relationship</p>
+      <p className="eyebrow">Relationship <InfoTip text="Earned through play — new gestures advance it, repetition doesn't." /></p>
       {AXIS_META.map(({ key, label, color }) => <AxisBar key={key} report={report} axis={key} label={label} color={color} />)}
-      <p className="text-[0.65rem] leading-snug text-stone-500">Earned through play — new gestures advance it, repetition doesn&apos;t.</p>
     </div>
   );
 }

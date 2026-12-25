@@ -1,6 +1,7 @@
 /* Direct live fixtures for the production chapter-boundary decision.
    Usage: GEMINI_API_KEY=... npm run eval:chapter-decisions -- [--reps 3] */
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { evaluateTurnDecisions } from "../../src/lib/geminiClient";
 import type { GenerationCostMeasurement } from "../../src/lib/generationCosts";
 import { DEFAULT_MODEL_CONFIG } from "../../src/lib/types";
@@ -9,7 +10,16 @@ const apiKey = process.env.GEMINI_API_KEY ?? "";
 const outDir = "eval-results/chapter-cadence";
 mkdirSync(outDir, { recursive: true });
 
-const fixtures = [
+export interface DecisionFixture {
+  id: string;
+  expectBoundary: boolean;
+  chapterTurnCount: number;
+  chapterContext: string;
+  playerInput: string;
+  latestProse: string;
+}
+
+export const fixtures: DecisionFixture[] = [
   {
     id: "camp-middle",
     expectBoundary: false,
@@ -286,7 +296,9 @@ async function main() {
   console.log(`wrote ${outFile}; total cost $${totalCostUsd.toFixed(6)}`);
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}

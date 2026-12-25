@@ -268,8 +268,17 @@ async function main() {
   const resultsPath = join(outDir, "results.json");
   if (existsSync(resultsPath) && !process.argv.includes("--overwrite")) throw new Error(`${resultsPath} already exists; choose a new --label or pass --overwrite to replace it explicitly.`);
   let lockAcquired = false;
-  process.on("exit", () => {
+  const cleanupLock = () => {
     if (lockAcquired) rmSync(lockPath, { force: true });
+  };
+  process.on("exit", cleanupLock);
+  process.once("SIGINT", () => {
+    cleanupLock();
+    process.exit(130);
+  });
+  process.once("SIGTERM", () => {
+    cleanupLock();
+    process.exit(143);
   });
   try {
     await writeFile(lockPath, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }), { flag: "wx" });

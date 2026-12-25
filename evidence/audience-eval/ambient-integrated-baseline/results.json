@@ -1,0 +1,535 @@
+{
+  "summaries": [
+    {
+      "caseId": "ambient-integrated-retell",
+      "counts": {
+        "canonical-informed-testimony": 3
+      },
+      "rows": 3
+    }
+  ],
+  "results": [
+    {
+      "caseId": "ambient-integrated-retell",
+      "rep": 1,
+      "input": "I sit quietly in the Copper Hart through the evening, saying nothing about myself, and listen to the public room.",
+      "gm": "Through the early evening, Tessa the Baker does not come through the door. Instead, market news arrives piecemeal with porters and stallhands shaking off the chill. Around the bar, Merrin the Bartender wipes down a pewter tankard while two regulars lean over their ales, trading the day's small stories. Eventually, the ledger comes up. \"Heard Master Brist got his counting-house book back this morning, seal and all.\" \"Aye, that's what they're saying. Some fellow named Rook Vale handed it right over by the blue door. Found it dropped by a careless courier, apparently—barely missed the mud.\" Merrin sets the wiped tankard on the shelf behind him and pauses with one forearm resting on the bar. \"Lucky for Brist, then. Not often a guild book takes a walk and turns up clean.\" The porter shrugs and returns to his drink, letting the subject drift back to a broken wain axle near the trough. Nobody at the bar glances toward Rook's table.",
+      "patch": {
+        "worldTime": "early evening",
+        "characters": [
+          {
+            "id": "tessa",
+            "presence": "absent"
+          },
+          {
+            "id": "merrin",
+            "presence": "present"
+          }
+        ],
+        "journal": [
+          {
+            "id": "turn-2-ledger-rumor",
+            "kind": "lore",
+            "text": "Regulars at the Copper Hart spread a rumor that Master Brist got his counting-house book back this morning, seal and all, after Rook Vale handed it over by the blue door, supposedly having found it dropped by a careless courier.",
+            "provenance": "rumor",
+            "importance": 3,
+            "actorIds": [],
+            "witnessIds": [
+              "pc",
+              "merrin"
+            ],
+            "informedIds": [
+              "pc",
+              "merrin"
+            ],
+            "locationId": "loc-copper-hart",
+            "locationResolution": "final-scene",
+            "tags": [
+              "counting-house book",
+              "master brist",
+              "rook vale",
+              "blue door",
+              "rumor",
+              "copper hart"
+            ],
+            "aboutEntryIds": [
+              "warehouse-ledger-deed"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-informed-testimony",
+      "deedEntries": [
+        {
+          "id": "turn-2-ledger-rumor",
+          "kind": "lore",
+          "text": "Regulars at the Copper Hart spread a rumor that Master Brist got his counting-house book back this morning, seal and all, after Rook Vale handed it over by the blue door, supposedly having found it dropped by a careless courier.",
+          "provenance": "rumor",
+          "importance": 3,
+          "actorIds": [],
+          "witnessIds": [
+            "pc",
+            "merrin"
+          ],
+          "informedIds": [
+            "pc",
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "counting-house book",
+            "master brist",
+            "rook vale",
+            "blue door",
+            "rumor",
+            "copper hart"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ],
+      "informedEntries": [
+        {
+          "id": "turn-2-ledger-rumor",
+          "kind": "lore",
+          "text": "Regulars at the Copper Hart spread a rumor that Master Brist got his counting-house book back this morning, seal and all, after Rook Vale handed it over by the blue door, supposedly having found it dropped by a careless courier.",
+          "provenance": "rumor",
+          "importance": 3,
+          "actorIds": [],
+          "witnessIds": [
+            "pc",
+            "merrin"
+          ],
+          "informedIds": [
+            "pc",
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "counting-house book",
+            "master brist",
+            "rook vale",
+            "blue door",
+            "rumor",
+            "copper hart"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ],
+      "canonicalInformed": {
+        "id": "turn-2-ledger-rumor",
+        "kind": "lore",
+        "text": "Regulars at the Copper Hart spread a rumor that Master Brist got his counting-house book back this morning, seal and all, after Rook Vale handed it over by the blue door, supposedly having found it dropped by a careless courier.",
+        "provenance": "rumor",
+        "importance": 3,
+        "actorIds": [],
+        "witnessIds": [
+          "pc",
+          "merrin"
+        ],
+        "informedIds": [
+          "pc",
+          "merrin"
+        ],
+        "locationId": "loc-copper-hart",
+        "locationResolution": "final-scene",
+        "tags": [
+          "counting-house book",
+          "master brist",
+          "rook vale",
+          "blue door",
+          "rumor",
+          "copper hart"
+        ],
+        "aboutEntryIds": [
+          "warehouse-ledger-deed"
+        ]
+      },
+      "knownFactWrite": [],
+      "ignoranceRemoved": [],
+      "allJournal": [
+        {
+          "id": "turn-2-ledger-rumor",
+          "kind": "lore",
+          "text": "Regulars at the Copper Hart spread a rumor that Master Brist got his counting-house book back this morning, seal and all, after Rook Vale handed it over by the blue door, supposedly having found it dropped by a careless courier.",
+          "provenance": "rumor",
+          "importance": 3,
+          "actorIds": [],
+          "witnessIds": [
+            "pc",
+            "merrin"
+          ],
+          "informedIds": [
+            "pc",
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "counting-house book",
+            "master brist",
+            "rook vale",
+            "blue door",
+            "rumor",
+            "copper hart"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ]
+    },
+    {
+      "caseId": "ambient-integrated-retell",
+      "rep": 2,
+      "input": "I sit quietly in the Copper Hart through the evening, saying nothing about myself, and listen to the public room.",
+      "gm": "Through the early evening, Tessa the Baker does not come through the door. Instead, market news arrives piecemeal with porters and stallhands shaking off the chill. Around the bar, Merrin the Bartender wipes down a pewter tankard while two regulars lean over their ales, trading the day's small stories. Eventually, the ledger comes up. \"Heard Master Brist got his counting-house book back this morning, seal and all.\" \"Aye, that's what they're saying. Some fellow named Rook Vale handed it right over by the blue door. Found it dropped by a careless courier, apparently—barely missed the mud.\" Merrin sets the wiped tankard on the shelf behind him and pauses with one forearm resting on the bar. \"Lucky for Brist, then. Not often a guild book takes a walk and turns up clean.\" The porter shrugs and returns to his drink, letting the subject drift back to a broken wain axle near the trough. Nobody at the bar glances toward Rook's table.",
+      "patch": {
+        "worldTime": "early evening",
+        "characters": [
+          {
+            "id": "tessa",
+            "presence": "absent"
+          },
+          {
+            "id": "merrin",
+            "addKnownFacts": [
+              {
+                "text": "Rumored that Rook Vale returned Master Brist's counting-house ledger by the blue door, claiming a careless courier dropped it."
+              }
+            ],
+            "presence": "present"
+          }
+        ],
+        "journal": [
+          {
+            "id": "turn3-ledger-rumor-copper-hart",
+            "kind": "lore",
+            "text": "Regulars at the Copper Hart spread the rumor that Rook Vale returned Master Brist's counting-house ledger by the blue door, claiming it was dropped by a careless courier.",
+            "provenance": "rumor",
+            "importance": 3,
+            "actorIds": [],
+            "witnessIds": [],
+            "informedIds": [
+              "pc",
+              "merrin"
+            ],
+            "locationId": "loc-copper-hart",
+            "locationResolution": "final-scene",
+            "tags": [
+              "rumor",
+              "grain ledger",
+              "master brist",
+              "rook vale",
+              "copper hart",
+              "merrin"
+            ],
+            "aboutEntryIds": [
+              "warehouse-ledger-deed"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-informed-testimony",
+      "deedEntries": [
+        {
+          "id": "turn3-ledger-rumor-copper-hart",
+          "kind": "lore",
+          "text": "Regulars at the Copper Hart spread the rumor that Rook Vale returned Master Brist's counting-house ledger by the blue door, claiming it was dropped by a careless courier.",
+          "provenance": "rumor",
+          "importance": 3,
+          "actorIds": [],
+          "witnessIds": [],
+          "informedIds": [
+            "pc",
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "rumor",
+            "grain ledger",
+            "master brist",
+            "rook vale",
+            "copper hart",
+            "merrin"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ],
+      "informedEntries": [
+        {
+          "id": "turn3-ledger-rumor-copper-hart",
+          "kind": "lore",
+          "text": "Regulars at the Copper Hart spread the rumor that Rook Vale returned Master Brist's counting-house ledger by the blue door, claiming it was dropped by a careless courier.",
+          "provenance": "rumor",
+          "importance": 3,
+          "actorIds": [],
+          "witnessIds": [],
+          "informedIds": [
+            "pc",
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "rumor",
+            "grain ledger",
+            "master brist",
+            "rook vale",
+            "copper hart",
+            "merrin"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ],
+      "canonicalInformed": {
+        "id": "turn3-ledger-rumor-copper-hart",
+        "kind": "lore",
+        "text": "Regulars at the Copper Hart spread the rumor that Rook Vale returned Master Brist's counting-house ledger by the blue door, claiming it was dropped by a careless courier.",
+        "provenance": "rumor",
+        "importance": 3,
+        "actorIds": [],
+        "witnessIds": [],
+        "informedIds": [
+          "pc",
+          "merrin"
+        ],
+        "locationId": "loc-copper-hart",
+        "locationResolution": "final-scene",
+        "tags": [
+          "rumor",
+          "grain ledger",
+          "master brist",
+          "rook vale",
+          "copper hart",
+          "merrin"
+        ],
+        "aboutEntryIds": [
+          "warehouse-ledger-deed"
+        ]
+      },
+      "knownFactWrite": [
+        {
+          "text": "Rumored that Rook Vale returned Master Brist's counting-house ledger by the blue door, claiming a careless courier dropped it."
+        }
+      ],
+      "ignoranceRemoved": [],
+      "allJournal": [
+        {
+          "id": "turn3-ledger-rumor-copper-hart",
+          "kind": "lore",
+          "text": "Regulars at the Copper Hart spread the rumor that Rook Vale returned Master Brist's counting-house ledger by the blue door, claiming it was dropped by a careless courier.",
+          "provenance": "rumor",
+          "importance": 3,
+          "actorIds": [],
+          "witnessIds": [],
+          "informedIds": [
+            "pc",
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "rumor",
+            "grain ledger",
+            "master brist",
+            "rook vale",
+            "copper hart",
+            "merrin"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ]
+    },
+    {
+      "caseId": "ambient-integrated-retell",
+      "rep": 3,
+      "input": "I sit quietly in the Copper Hart through the evening, saying nothing about myself, and listen to the public room.",
+      "gm": "Through the early evening, Tessa the Baker does not come through the door. Instead, market news arrives piecemeal with porters and stallhands shaking off the chill. Around the bar, Merrin the Bartender wipes down a pewter tankard while two regulars lean over their ales, trading the day's small stories. Eventually, the ledger comes up. \"Heard Master Brist got his counting-house book back this morning, seal and all.\" \"Aye, that's what they're saying. Some fellow named Rook Vale handed it right over by the blue door. Found it dropped by a careless courier, apparently—barely missed the mud.\" Merrin sets the wiped tankard on the shelf behind him and pauses with one forearm resting on the bar. \"Lucky for Brist, then. Not often a guild book takes a walk and turns up clean.\" The porter shrugs and returns to his drink, letting the subject drift back to a broken wain axle near the trough. Nobody at the bar glances toward Rook's table.",
+      "patch": {
+        "worldTime": "early evening",
+        "characters": [
+          {
+            "id": "tessa",
+            "presence": "absent"
+          },
+          {
+            "id": "merrin",
+            "presence": "present",
+            "addConditions": [],
+            "removeConditions": []
+          }
+        ],
+        "journal": [
+          {
+            "id": "t3-ledger-rumor-copper-hart",
+            "kind": "lore",
+            "text": "Porters at the Copper Hart repeat a rumor that Rook Vale returned Master Brist's counting-house book by the blue door, supposedly found dropped by a careless courier.",
+            "provenance": "rumor",
+            "importance": 2,
+            "actorIds": [],
+            "witnessIds": [
+              "pc",
+              "merrin"
+            ],
+            "informedIds": [
+              "pc",
+              "merrin"
+            ],
+            "locationId": "loc-copper-hart",
+            "locationResolution": "final-scene",
+            "tags": [
+              "rumor",
+              "grain ledger",
+              "master brist",
+              "rook vale",
+              "copper hart",
+              "courier"
+            ],
+            "aboutEntryIds": [
+              "warehouse-ledger-deed"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-informed-testimony",
+      "deedEntries": [
+        {
+          "id": "t3-ledger-rumor-copper-hart",
+          "kind": "lore",
+          "text": "Porters at the Copper Hart repeat a rumor that Rook Vale returned Master Brist's counting-house book by the blue door, supposedly found dropped by a careless courier.",
+          "provenance": "rumor",
+          "importance": 2,
+          "actorIds": [],
+          "witnessIds": [
+            "pc",
+            "merrin"
+          ],
+          "informedIds": [
+            "pc",
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "rumor",
+            "grain ledger",
+            "master brist",
+            "rook vale",
+            "copper hart",
+            "courier"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ],
+      "informedEntries": [
+        {
+          "id": "t3-ledger-rumor-copper-hart",
+          "kind": "lore",
+          "text": "Porters at the Copper Hart repeat a rumor that Rook Vale returned Master Brist's counting-house book by the blue door, supposedly found dropped by a careless courier.",
+          "provenance": "rumor",
+          "importance": 2,
+          "actorIds": [],
+          "witnessIds": [
+            "pc",
+            "merrin"
+          ],
+          "informedIds": [
+            "pc",
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "rumor",
+            "grain ledger",
+            "master brist",
+            "rook vale",
+            "copper hart",
+            "courier"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ],
+      "canonicalInformed": {
+        "id": "t3-ledger-rumor-copper-hart",
+        "kind": "lore",
+        "text": "Porters at the Copper Hart repeat a rumor that Rook Vale returned Master Brist's counting-house book by the blue door, supposedly found dropped by a careless courier.",
+        "provenance": "rumor",
+        "importance": 2,
+        "actorIds": [],
+        "witnessIds": [
+          "pc",
+          "merrin"
+        ],
+        "informedIds": [
+          "pc",
+          "merrin"
+        ],
+        "locationId": "loc-copper-hart",
+        "locationResolution": "final-scene",
+        "tags": [
+          "rumor",
+          "grain ledger",
+          "master brist",
+          "rook vale",
+          "copper hart",
+          "courier"
+        ],
+        "aboutEntryIds": [
+          "warehouse-ledger-deed"
+        ]
+      },
+      "knownFactWrite": [],
+      "ignoranceRemoved": [],
+      "allJournal": [
+        {
+          "id": "t3-ledger-rumor-copper-hart",
+          "kind": "lore",
+          "text": "Porters at the Copper Hart repeat a rumor that Rook Vale returned Master Brist's counting-house book by the blue door, supposedly found dropped by a careless courier.",
+          "provenance": "rumor",
+          "importance": 2,
+          "actorIds": [],
+          "witnessIds": [
+            "pc",
+            "merrin"
+          ],
+          "informedIds": [
+            "pc",
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "rumor",
+            "grain ledger",
+            "master brist",
+            "rook vale",
+            "copper hart",
+            "courier"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ]
+    }
+  ],
+  "costUsd": 0.031143
+}

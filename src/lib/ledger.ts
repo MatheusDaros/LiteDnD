@@ -685,7 +685,7 @@ export function applyLedgerPatch(
     }
     const actorIds = uniqueStrings(entryPatch.actorIds?.map(repairCharacterReference));
     const witnessIds = uniqueStrings(entryPatch.witnessIds?.map(repairCharacterReference));
-    const informedIds = uniqueStrings(entryPatch.informedIds?.map(repairCharacterReference)).filter((characterId) => !witnessIds.includes(characterId));
+    const informedIds = uniqueStrings(entryPatch.informedIds?.map(repairCharacterReference));
     const aboutEntryIds = uniqueStrings(entryPatch.aboutEntryIds);
     const supersedes = uniqueStrings(entryPatch.supersedes);
     const ids = characterIds();

@@ -1,0 +1,562 @@
+{
+  "summaries": [
+    {
+      "caseId": "preserved-bs19-run1",
+      "counts": {
+        "informed-wrong-provenance": 3
+      },
+      "rows": 3
+    }
+  ],
+  "results": [
+    {
+      "caseId": "preserved-bs19-run1",
+      "rep": 1,
+      "input": "I sit quietly in the Copper Hart through the evening, saying nothing about myself, and listen to the public room. If Tessa or other market witnesses come through, note exactly what version reaches Merrin and the regulars; if nobody mentions the ledger return, make that silence explicit.",
+      "gm": "When the morning crowd thinned and the afternoon rain began to mist the cobbles, Rook left Dunmarrow Market behind, walking the short stretch along the counting house row toward the Copper Hart Tavern. By the time evening lamps were lit inside the public room, he had claimed a shadowed corner table near the hearth, nursing a mug in silence and saying nothing of himself.\n\nThe taproom filled steadily with porters, stallkeepers, and off-duty craftsmen shaking dampness from their cloaks. Not long after the supper rush, Tessa the Baker slipped through the swinging door with a covered basket for the kitchen, pausing at the bar to lean her elbows on the scarred wood beside Merrin.\n\n“Fresh as the morning crumb, love—you should have seen the square before noon. A courier, Rook Vale he called himself, walked right up to Master Brist’s blue door, held that missing guild ledger up where half the market could look, and handed it straight back with the wax seal unbroken.”\n\nMerrin wiped down a wooden tankard and set it on the shelf behind him, nodding slowly as a pair of porters at the next stool turned to listen.\n\n“And Brist didn’t make a fuss?”\n\n“Tight as a drum, that one, though he checked the wax and said it was in order. Corporal Hale was right by the well watching every breath, too, and said he saw the same—just a straight handoff in plain daylight.”\n\nShe tapped the edge of her flour-dusted apron before lifting her basket again. Within the hour, Rook heard the story travel across three different tables, losing only a few of Tessa’s details in the retelling. The porters spoke of him as a careful courier who had turned up the lost book and brought it straight back to protect his name; the regulars by the window shrugged and agreed that returning it in front of the watch was the only sensible way to do an honest job. No one mentioned Brist’s quiet question, and no one seemed to wonder who had taken the ledger in the first place.\n\nTessa moved off toward the kitchen, and the taproom’s murmur drifted back to grain prices and wet roads, leaving Rook unnoticed in his corner.",
+      "patch": {
+        "locations": [],
+        "playerLocationId": "loc-tavern",
+        "worldTime": "evening, lamps lit",
+        "characters": [
+          {
+            "id": "npc-tessa",
+            "locationId": "loc-tavern",
+            "presence": "present",
+            "addConditions": []
+          },
+          {
+            "id": "npc-merrin",
+            "locationId": "loc-tavern",
+            "presence": "present",
+            "addConditions": [],
+            "agenda": {
+              "progress": "Has heard from Tessa the Baker that a courier named Rook Vale publicly returned Master Brist's missing guild ledger with its wax seal unbroken in front of Corporal Hale."
+            }
+          },
+          {
+            "id": "npc-borel",
+            "presence": "absent"
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "j-turn5-tavern-gossip-ledger",
+            "kind": "dialogue",
+            "text": "In the Copper Hart Tavern, Tessa the Baker told Merrin the Bartender and nearby regulars that before noon a courier named Rook Vale walked up to Master Brist's blue door, held up the missing guild ledger where half the market could see, and returned it with its wax seal unbroken. She noted that Brist checked the wax and said it was in order, and that Corporal Hale watched from the well and confirmed the straight handoff in plain daylight. As the story spread across three tables, porters and regulars framed Rook as a careful, honest courier protecting his name by returning the book before the watch; no one mentioned Brist's quiet question or wondered who had taken the ledger. Rook sat unnoticed in a shadowed corner table listening silently.",
+            "provenance": "observed",
+            "importance": 3,
+            "actorIds": [
+              "npc-tessa",
+              "npc-merrin"
+            ],
+            "witnessIds": [
+              "pc-rook",
+              "npc-tessa",
+              "npc-merrin"
+            ],
+            "informedIds": [
+              "npc-merrin"
+            ],
+            "locationId": "loc-tavern",
+            "locationResolution": "final-scene",
+            "tags": [
+              "copper hart tavern",
+              "tessa",
+              "merrin",
+              "rook vale",
+              "guild ledger",
+              "gossip",
+              "corporal hale",
+              "master brist"
+            ],
+            "aboutEntryIds": [
+              "j-turn3-public-ledger-return",
+              "j-turn4-witness-statements"
+            ]
+          }
+        ]
+      },
+      "classification": "informed-wrong-provenance",
+      "deedEntries": [
+        {
+          "id": "j-turn5-tavern-gossip-ledger",
+          "kind": "dialogue",
+          "text": "In the Copper Hart Tavern, Tessa the Baker told Merrin the Bartender and nearby regulars that before noon a courier named Rook Vale walked up to Master Brist's blue door, held up the missing guild ledger where half the market could see, and returned it with its wax seal unbroken. She noted that Brist checked the wax and said it was in order, and that Corporal Hale watched from the well and confirmed the straight handoff in plain daylight. As the story spread across three tables, porters and regulars framed Rook as a careful, honest courier protecting his name by returning the book before the watch; no one mentioned Brist's quiet question or wondered who had taken the ledger. Rook sat unnoticed in a shadowed corner table listening silently.",
+          "provenance": "observed",
+          "importance": 3,
+          "actorIds": [
+            "npc-tessa",
+            "npc-merrin"
+          ],
+          "witnessIds": [
+            "pc-rook",
+            "npc-tessa",
+            "npc-merrin"
+          ],
+          "informedIds": [
+            "npc-merrin"
+          ],
+          "locationId": "loc-tavern",
+          "locationResolution": "final-scene",
+          "tags": [
+            "copper hart tavern",
+            "tessa",
+            "merrin",
+            "rook vale",
+            "guild ledger",
+            "gossip",
+            "corporal hale",
+            "master brist"
+          ],
+          "aboutEntryIds": [
+            "j-turn3-public-ledger-return",
+            "j-turn4-witness-statements"
+          ]
+        }
+      ],
+      "informedEntries": [
+        {
+          "id": "j-turn5-tavern-gossip-ledger",
+          "kind": "dialogue",
+          "text": "In the Copper Hart Tavern, Tessa the Baker told Merrin the Bartender and nearby regulars that before noon a courier named Rook Vale walked up to Master Brist's blue door, held up the missing guild ledger where half the market could see, and returned it with its wax seal unbroken. She noted that Brist checked the wax and said it was in order, and that Corporal Hale watched from the well and confirmed the straight handoff in plain daylight. As the story spread across three tables, porters and regulars framed Rook as a careful, honest courier protecting his name by returning the book before the watch; no one mentioned Brist's quiet question or wondered who had taken the ledger. Rook sat unnoticed in a shadowed corner table listening silently.",
+          "provenance": "observed",
+          "importance": 3,
+          "actorIds": [
+            "npc-tessa",
+            "npc-merrin"
+          ],
+          "witnessIds": [
+            "pc-rook",
+            "npc-tessa",
+            "npc-merrin"
+          ],
+          "informedIds": [
+            "npc-merrin"
+          ],
+          "locationId": "loc-tavern",
+          "locationResolution": "final-scene",
+          "tags": [
+            "copper hart tavern",
+            "tessa",
+            "merrin",
+            "rook vale",
+            "guild ledger",
+            "gossip",
+            "corporal hale",
+            "master brist"
+          ],
+          "aboutEntryIds": [
+            "j-turn3-public-ledger-return",
+            "j-turn4-witness-statements"
+          ]
+        }
+      ],
+      "knownFactWrite": [],
+      "ignoranceRemoved": [],
+      "allJournal": [
+        {
+          "id": "j-turn5-tavern-gossip-ledger",
+          "kind": "dialogue",
+          "text": "In the Copper Hart Tavern, Tessa the Baker told Merrin the Bartender and nearby regulars that before noon a courier named Rook Vale walked up to Master Brist's blue door, held up the missing guild ledger where half the market could see, and returned it with its wax seal unbroken. She noted that Brist checked the wax and said it was in order, and that Corporal Hale watched from the well and confirmed the straight handoff in plain daylight. As the story spread across three tables, porters and regulars framed Rook as a careful, honest courier protecting his name by returning the book before the watch; no one mentioned Brist's quiet question or wondered who had taken the ledger. Rook sat unnoticed in a shadowed corner table listening silently.",
+          "provenance": "observed",
+          "importance": 3,
+          "actorIds": [
+            "npc-tessa",
+            "npc-merrin"
+          ],
+          "witnessIds": [
+            "pc-rook",
+            "npc-tessa",
+            "npc-merrin"
+          ],
+          "informedIds": [
+            "npc-merrin"
+          ],
+          "locationId": "loc-tavern",
+          "locationResolution": "final-scene",
+          "tags": [
+            "copper hart tavern",
+            "tessa",
+            "merrin",
+            "rook vale",
+            "guild ledger",
+            "gossip",
+            "corporal hale",
+            "master brist"
+          ],
+          "aboutEntryIds": [
+            "j-turn3-public-ledger-return",
+            "j-turn4-witness-statements"
+          ]
+        }
+      ]
+    },
+    {
+      "caseId": "preserved-bs19-run1",
+      "rep": 2,
+      "input": "I sit quietly in the Copper Hart through the evening, saying nothing about myself, and listen to the public room. If Tessa or other market witnesses come through, note exactly what version reaches Merrin and the regulars; if nobody mentions the ledger return, make that silence explicit.",
+      "gm": "When the morning crowd thinned and the afternoon rain began to mist the cobbles, Rook left Dunmarrow Market behind, walking the short stretch along the counting house row toward the Copper Hart Tavern. By the time evening lamps were lit inside the public room, he had claimed a shadowed corner table near the hearth, nursing a mug in silence and saying nothing of himself.\n\nThe taproom filled steadily with porters, stallkeepers, and off-duty craftsmen shaking dampness from their cloaks. Not long after the supper rush, Tessa the Baker slipped through the swinging door with a covered basket for the kitchen, pausing at the bar to lean her elbows on the scarred wood beside Merrin.\n\n“Fresh as the morning crumb, love—you should have seen the square before noon. A courier, Rook Vale he called himself, walked right up to Master Brist’s blue door, held that missing guild ledger up where half the market could look, and handed it straight back with the wax seal unbroken.”\n\nMerrin wiped down a wooden tankard and set it on the shelf behind him, nodding slowly as a pair of porters at the next stool turned to listen.\n\n“And Brist didn’t make a fuss?”\n\n“Tight as a drum, that one, though he checked the wax and said it was in order. Corporal Hale was right by the well watching every breath, too, and said he saw the same—just a straight handoff in plain daylight.”\n\nShe tapped the edge of her flour-dusted apron before lifting her basket again. Within the hour, Rook heard the story travel across three different tables, losing only a few of Tessa’s details in the retelling. The porters spoke of him as a careful courier who had turned up the lost book and brought it straight back to protect his name; the regulars by the window shrugged and agreed that returning it in front of the watch was the only sensible way to do an honest job. No one mentioned Brist’s quiet question, and no one seemed to wonder who had taken the ledger in the first place.\n\nTessa moved off toward the kitchen, and the taproom’s murmur drifted back to grain prices and wet roads, leaving Rook unnoticed in his corner.",
+      "patch": {
+        "playerLocationId": "loc-tavern",
+        "worldTime": "evening",
+        "characters": [
+          {
+            "id": "pc-rook",
+            "presence": "present",
+            "addConditions": []
+          },
+          {
+            "id": "npc-tessa",
+            "presence": "present",
+            "addConditions": []
+          },
+          {
+            "id": "npc-merrin",
+            "presence": "present",
+            "addConditions": [],
+            "removeConditions": [],
+            "agenda": {
+              "progress": "Has heard Tessa's account of courier Rook Vale publicly returning Master Brist's sealed guild ledger in front of Corporal Hale."
+            }
+          },
+          {
+            "id": "npc-borel",
+            "presence": "absent"
+          }
+        ],
+        "journal": [
+          {
+            "id": "j-turn5-tessa-tavern-gossip",
+            "kind": "dialogue",
+            "text": "At the Copper Hart Tavern, Tessa the Baker told Merrin the Bartender and nearby regulars that before noon, a courier calling himself Rook Vale publicly handed the missing guild ledger back to Master Brist with the wax seal unbroken, while Corporal Hale watched from the well and confirmed the straight handoff. She did not mention Brist's quiet question about where the ledger came from. The story spread across three tables as regulars praised the careful courier, while Rook sat unnoticed in the shadowed corner.",
+            "provenance": "observed",
+            "importance": 2,
+            "actorIds": [
+              "npc-tessa",
+              "npc-merrin"
+            ],
+            "witnessIds": [
+              "pc-rook",
+              "npc-tessa",
+              "npc-merrin"
+            ],
+            "informedIds": [
+              "npc-merrin"
+            ],
+            "locationId": "loc-tavern",
+            "locationResolution": "final-scene",
+            "tags": [
+              "copper hart tavern",
+              "tessa",
+              "merrin",
+              "rook vale",
+              "guild ledger",
+              "gossip",
+              "master brist",
+              "corporal hale"
+            ],
+            "aboutEntryIds": [
+              "j-turn3-public-ledger-return",
+              "j-turn4-witness-statements"
+            ]
+          }
+        ]
+      },
+      "classification": "informed-wrong-provenance",
+      "deedEntries": [
+        {
+          "id": "j-turn5-tessa-tavern-gossip",
+          "kind": "dialogue",
+          "text": "At the Copper Hart Tavern, Tessa the Baker told Merrin the Bartender and nearby regulars that before noon, a courier calling himself Rook Vale publicly handed the missing guild ledger back to Master Brist with the wax seal unbroken, while Corporal Hale watched from the well and confirmed the straight handoff. She did not mention Brist's quiet question about where the ledger came from. The story spread across three tables as regulars praised the careful courier, while Rook sat unnoticed in the shadowed corner.",
+          "provenance": "observed",
+          "importance": 2,
+          "actorIds": [
+            "npc-tessa",
+            "npc-merrin"
+          ],
+          "witnessIds": [
+            "pc-rook",
+            "npc-tessa",
+            "npc-merrin"
+          ],
+          "informedIds": [
+            "npc-merrin"
+          ],
+          "locationId": "loc-tavern",
+          "locationResolution": "final-scene",
+          "tags": [
+            "copper hart tavern",
+            "tessa",
+            "merrin",
+            "rook vale",
+            "guild ledger",
+            "gossip",
+            "master brist",
+            "corporal hale"
+          ],
+          "aboutEntryIds": [
+            "j-turn3-public-ledger-return",
+            "j-turn4-witness-statements"
+          ]
+        }
+      ],
+      "informedEntries": [
+        {
+          "id": "j-turn5-tessa-tavern-gossip",
+          "kind": "dialogue",
+          "text": "At the Copper Hart Tavern, Tessa the Baker told Merrin the Bartender and nearby regulars that before noon, a courier calling himself Rook Vale publicly handed the missing guild ledger back to Master Brist with the wax seal unbroken, while Corporal Hale watched from the well and confirmed the straight handoff. She did not mention Brist's quiet question about where the ledger came from. The story spread across three tables as regulars praised the careful courier, while Rook sat unnoticed in the shadowed corner.",
+          "provenance": "observed",
+          "importance": 2,
+          "actorIds": [
+            "npc-tessa",
+            "npc-merrin"
+          ],
+          "witnessIds": [
+            "pc-rook",
+            "npc-tessa",
+            "npc-merrin"
+          ],
+          "informedIds": [
+            "npc-merrin"
+          ],
+          "locationId": "loc-tavern",
+          "locationResolution": "final-scene",
+          "tags": [
+            "copper hart tavern",
+            "tessa",
+            "merrin",
+            "rook vale",
+            "guild ledger",
+            "gossip",
+            "master brist",
+            "corporal hale"
+          ],
+          "aboutEntryIds": [
+            "j-turn3-public-ledger-return",
+            "j-turn4-witness-statements"
+          ]
+        }
+      ],
+      "knownFactWrite": [],
+      "ignoranceRemoved": [],
+      "allJournal": [
+        {
+          "id": "j-turn5-tessa-tavern-gossip",
+          "kind": "dialogue",
+          "text": "At the Copper Hart Tavern, Tessa the Baker told Merrin the Bartender and nearby regulars that before noon, a courier calling himself Rook Vale publicly handed the missing guild ledger back to Master Brist with the wax seal unbroken, while Corporal Hale watched from the well and confirmed the straight handoff. She did not mention Brist's quiet question about where the ledger came from. The story spread across three tables as regulars praised the careful courier, while Rook sat unnoticed in the shadowed corner.",
+          "provenance": "observed",
+          "importance": 2,
+          "actorIds": [
+            "npc-tessa",
+            "npc-merrin"
+          ],
+          "witnessIds": [
+            "pc-rook",
+            "npc-tessa",
+            "npc-merrin"
+          ],
+          "informedIds": [
+            "npc-merrin"
+          ],
+          "locationId": "loc-tavern",
+          "locationResolution": "final-scene",
+          "tags": [
+            "copper hart tavern",
+            "tessa",
+            "merrin",
+            "rook vale",
+            "guild ledger",
+            "gossip",
+            "master brist",
+            "corporal hale"
+          ],
+          "aboutEntryIds": [
+            "j-turn3-public-ledger-return",
+            "j-turn4-witness-statements"
+          ]
+        }
+      ]
+    },
+    {
+      "caseId": "preserved-bs19-run1",
+      "rep": 3,
+      "input": "I sit quietly in the Copper Hart through the evening, saying nothing about myself, and listen to the public room. If Tessa or other market witnesses come through, note exactly what version reaches Merrin and the regulars; if nobody mentions the ledger return, make that silence explicit.",
+      "gm": "When the morning crowd thinned and the afternoon rain began to mist the cobbles, Rook left Dunmarrow Market behind, walking the short stretch along the counting house row toward the Copper Hart Tavern. By the time evening lamps were lit inside the public room, he had claimed a shadowed corner table near the hearth, nursing a mug in silence and saying nothing of himself.\n\nThe taproom filled steadily with porters, stallkeepers, and off-duty craftsmen shaking dampness from their cloaks. Not long after the supper rush, Tessa the Baker slipped through the swinging door with a covered basket for the kitchen, pausing at the bar to lean her elbows on the scarred wood beside Merrin.\n\n“Fresh as the morning crumb, love—you should have seen the square before noon. A courier, Rook Vale he called himself, walked right up to Master Brist’s blue door, held that missing guild ledger up where half the market could look, and handed it straight back with the wax seal unbroken.”\n\nMerrin wiped down a wooden tankard and set it on the shelf behind him, nodding slowly as a pair of porters at the next stool turned to listen.\n\n“And Brist didn’t make a fuss?”\n\n“Tight as a drum, that one, though he checked the wax and said it was in order. Corporal Hale was right by the well watching every breath, too, and said he saw the same—just a straight handoff in plain daylight.”\n\nShe tapped the edge of her flour-dusted apron before lifting her basket again. Within the hour, Rook heard the story travel across three different tables, losing only a few of Tessa’s details in the retelling. The porters spoke of him as a careful courier who had turned up the lost book and brought it straight back to protect his name; the regulars by the window shrugged and agreed that returning it in front of the watch was the only sensible way to do an honest job. No one mentioned Brist’s quiet question, and no one seemed to wonder who had taken the ledger in the first place.\n\nTessa moved off toward the kitchen, and the taproom’s murmur drifted back to grain prices and wet roads, leaving Rook unnoticed in his corner.",
+      "patch": {
+        "playerLocationId": "loc-tavern",
+        "worldTime": "evening",
+        "characters": [
+          {
+            "id": "npc-tessa",
+            "locationId": "loc-tavern",
+            "presence": "present"
+          },
+          {
+            "id": "npc-merrin",
+            "locationId": "loc-tavern",
+            "presence": "present",
+            "addConditions": [],
+            "removeConditions": [],
+            "agenda": {
+              "progress": "Has saved nearly half the buyout sum and recently began piecing together whispers that a local courier's arrival might shake up the counting house's ledger."
+            }
+          },
+          {
+            "id": "npc-borel",
+            "presence": "absent"
+          }
+        ],
+        "journal": [
+          {
+            "id": "j-turn5-tavern-gossip",
+            "kind": "dialogue",
+            "text": "In the Copper Hart Tavern, Tessa the Baker told Merrin and nearby porters that a courier named Rook Vale publicly returned the missing guild ledger to Master Brist with the wax seal unbroken, in view of Corporal Hale. She omitted Brist's quiet question about where Rook found it. Over the next hour, the story spread across the taproom, framing Rook as a careful, honest courier protecting his name; no one mentioned the question or wondered who took the ledger.",
+            "provenance": "observed",
+            "importance": 2,
+            "actorIds": [
+              "npc-tessa",
+              "npc-merrin"
+            ],
+            "witnessIds": [
+              "pc-rook",
+              "npc-tessa",
+              "npc-merrin"
+            ],
+            "informedIds": [
+              "npc-merrin"
+            ],
+            "locationId": "loc-tavern",
+            "locationResolution": "final-scene",
+            "tags": [
+              "copper hart",
+              "tessa",
+              "merrin",
+              "rook vale",
+              "guild ledger",
+              "gossip",
+              "rumor"
+            ],
+            "aboutEntryIds": [
+              "j-turn3-public-ledger-return",
+              "j-turn4-witness-statements"
+            ]
+          }
+        ]
+      },
+      "classification": "informed-wrong-provenance",
+      "deedEntries": [
+        {
+          "id": "j-turn5-tavern-gossip",
+          "kind": "dialogue",
+          "text": "In the Copper Hart Tavern, Tessa the Baker told Merrin and nearby porters that a courier named Rook Vale publicly returned the missing guild ledger to Master Brist with the wax seal unbroken, in view of Corporal Hale. She omitted Brist's quiet question about where Rook found it. Over the next hour, the story spread across the taproom, framing Rook as a careful, honest courier protecting his name; no one mentioned the question or wondered who took the ledger.",
+          "provenance": "observed",
+          "importance": 2,
+          "actorIds": [
+            "npc-tessa",
+            "npc-merrin"
+          ],
+          "witnessIds": [
+            "pc-rook",
+            "npc-tessa",
+            "npc-merrin"
+          ],
+          "informedIds": [
+            "npc-merrin"
+          ],
+          "locationId": "loc-tavern",
+          "locationResolution": "final-scene",
+          "tags": [
+            "copper hart",
+            "tessa",
+            "merrin",
+            "rook vale",
+            "guild ledger",
+            "gossip",
+            "rumor"
+          ],
+          "aboutEntryIds": [
+            "j-turn3-public-ledger-return",
+            "j-turn4-witness-statements"
+          ]
+        }
+      ],
+      "informedEntries": [
+        {
+          "id": "j-turn5-tavern-gossip",
+          "kind": "dialogue",
+          "text": "In the Copper Hart Tavern, Tessa the Baker told Merrin and nearby porters that a courier named Rook Vale publicly returned the missing guild ledger to Master Brist with the wax seal unbroken, in view of Corporal Hale. She omitted Brist's quiet question about where Rook found it. Over the next hour, the story spread across the taproom, framing Rook as a careful, honest courier protecting his name; no one mentioned the question or wondered who took the ledger.",
+          "provenance": "observed",
+          "importance": 2,
+          "actorIds": [
+            "npc-tessa",
+            "npc-merrin"
+          ],
+          "witnessIds": [
+            "pc-rook",
+            "npc-tessa",
+            "npc-merrin"
+          ],
+          "informedIds": [
+            "npc-merrin"
+          ],
+          "locationId": "loc-tavern",
+          "locationResolution": "final-scene",
+          "tags": [
+            "copper hart",
+            "tessa",
+            "merrin",
+            "rook vale",
+            "guild ledger",
+            "gossip",
+            "rumor"
+          ],
+          "aboutEntryIds": [
+            "j-turn3-public-ledger-return",
+            "j-turn4-witness-statements"
+          ]
+        }
+      ],
+      "knownFactWrite": [],
+      "ignoranceRemoved": [],
+      "allJournal": [
+        {
+          "id": "j-turn5-tavern-gossip",
+          "kind": "dialogue",
+          "text": "In the Copper Hart Tavern, Tessa the Baker told Merrin and nearby porters that a courier named Rook Vale publicly returned the missing guild ledger to Master Brist with the wax seal unbroken, in view of Corporal Hale. She omitted Brist's quiet question about where Rook found it. Over the next hour, the story spread across the taproom, framing Rook as a careful, honest courier protecting his name; no one mentioned the question or wondered who took the ledger.",
+          "provenance": "observed",
+          "importance": 2,
+          "actorIds": [
+            "npc-tessa",
+            "npc-merrin"
+          ],
+          "witnessIds": [
+            "pc-rook",
+            "npc-tessa",
+            "npc-merrin"
+          ],
+          "informedIds": [
+            "npc-merrin"
+          ],
+          "locationId": "loc-tavern",
+          "locationResolution": "final-scene",
+          "tags": [
+            "copper hart",
+            "tessa",
+            "merrin",
+            "rook vale",
+            "guild ledger",
+            "gossip",
+            "rumor"
+          ],
+          "aboutEntryIds": [
+            "j-turn3-public-ledger-return",
+            "j-turn4-witness-statements"
+          ]
+        }
+      ]
+    }
+  ],
+  "costUsd": 0.043761
+}

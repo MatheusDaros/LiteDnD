@@ -338,6 +338,7 @@ async function executeBranch(definition: BranchDefinition, runIndex: number) {
           actionSummary: record.dice.plan.actionSummary,
           canonicalIntent: record.dice.plan.canonicalIntent,
           components: record.dice.plan.components,
+          outcomes: record.dice.plan.outcomes,
         } : null,
       })),
       transcript,

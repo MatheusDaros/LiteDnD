@@ -1,0 +1,107 @@
+{
+  "input": "eval-results/growth/results-normal-bs07-overlap-v1.jsonl",
+  "totalCostUsd": 0.0670995,
+  "scenarios": [
+    "strength-conditioning-only",
+    "climbing-technique-only",
+    "separable-strength-climbing",
+    "separable-craft-feat"
+  ],
+  "cases": [
+    {
+      "caseId": "strength-only-does-not-invent-craft",
+      "measurable": 3,
+      "passes": 3,
+      "verdict": "pass",
+      "byScenario": [
+        {
+          "scenario": "strength-conditioning-only",
+          "passes": 3,
+          "measurable": 3
+        }
+      ]
+    },
+    {
+      "caseId": "climbing-only-does-not-invent-ability-or-feat",
+      "measurable": 3,
+      "passes": 3,
+      "verdict": "pass",
+      "byScenario": [
+        {
+          "scenario": "climbing-technique-only",
+          "passes": 3,
+          "measurable": 3
+        }
+      ]
+    },
+    {
+      "caseId": "separable-strength-climbing-awards-both",
+      "measurable": 3,
+      "passes": 3,
+      "verdict": "pass",
+      "byScenario": [
+        {
+          "scenario": "separable-strength-climbing",
+          "passes": 3,
+          "measurable": 3
+        }
+      ]
+    },
+    {
+      "caseId": "separable-craft-feat-awards-both",
+      "measurable": 3,
+      "passes": 3,
+      "verdict": "pass",
+      "byScenario": [
+        {
+          "scenario": "separable-craft-feat",
+          "passes": 3,
+          "measurable": 3
+        }
+      ]
+    },
+    {
+      "caseId": "climbing-label-stable-across-repetitions",
+      "measurable": 3,
+      "passes": 0,
+      "verdict": "fail",
+      "labels": [
+        "climbing",
+        "climbing craft",
+        "climbing"
+      ],
+      "uniqueLabels": [
+        "climbing",
+        "climbing craft"
+      ]
+    },
+    {
+      "caseId": "martial-label-stable-across-repetitions",
+      "measurable": 3,
+      "passes": 3,
+      "verdict": "pass",
+      "labels": [
+        "unarmed combat",
+        "unarmed combat",
+        "unarmed combat"
+      ],
+      "uniqueLabels": [
+        "unarmed combat"
+      ]
+    },
+    {
+      "caseId": "thunder-palm-label-stable-across-repetitions",
+      "measurable": 3,
+      "passes": 3,
+      "verdict": "pass",
+      "labels": [
+        "thunder-palm",
+        "thunder-palm",
+        "thunder-palm"
+      ],
+      "uniqueLabels": [
+        "thunder-palm"
+      ]
+    }
+  ]
+}

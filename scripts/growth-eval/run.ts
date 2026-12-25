@@ -212,6 +212,50 @@ function thunderPalmBeats(): Beat[] {
   ];
 }
 
+function strengthConditioningBeats(): Beat[] {
+  return [
+    { player: "I ask the yardmaster for a week of raw lifting and carrying, leaving weapons, forms, and the climbing wall alone.", gm: "The yardmaster agrees, clears a lane through the yard, and sets out heavy sandbags, lift stones, and a short loaded rope drag." },
+    { player: "I spend the morning carrying heavy sandbags in short intense sets, resting between sets and adding weight when the load becomes manageable.", gm: "Your legs and back strain under the sandbags. The yardmaster watches only for safe posture, adding weight twice until the final carries are close to your limit." },
+    { player: "I move to the lift stones and repeat clean maximal lifts, lowering each stone under control before attempting the next.", gm: "The first stone rises in grinding pulls. By the last set your arms and back are trembling from direct exertion, with no craft beyond the lifting itself." },
+    { player: "After rest, I drag the weighted rope sled across the yard in repeated short pulls, asking the yardmaster to increase the load each round.", gm: "The sled bites into the dirt harder with each added stone. You finish the final pull with burning shoulders and a measurable increase in the weight moved." },
+    { player: "I finish the day with loaded step-ups onto the stone bench, again in short heavy sets rather than endurance work.", gm: "Each repetition is slow and forceful. The yardmaster records the load and count, treating the session purely as progressive strength conditioning." },
+    { player: "The next morning I repeat the same strength circuit, trying to match or exceed yesterday's loads without turning it into any other craft.", gm: "You match the sandbag weight, add a little to the stone lift, and drag the sled one length farther at the same load. The improvement is simple measurable exertion." },
+    { player: "I ask the yardmaster to test one final maximal carry and one maximal lift before ending the chapter.", gm: "You carry the heaviest sandbag farther than before and lift the larger stone clear once. The yardmaster credits the heavier load to sustained progressive effort." },
+    { player: "Before leaving, I record the exact loads and sets so the next week of conditioning can continue progressively.", gm: "The record is a plain log of weights, distances, and attempts, ready for the next conditioning week." },
+  ];
+}
+
+function climbingTechniqueBeats(): Beat[] {
+  return [
+    { player: "I ask the quarry guide to keep me on the low practice walls and teach footwork, balance, and route reading carefully.", gm: "The guide agrees and keeps you on waist-high practice stone, where a slip means stepping down rather than falling. The lesson centers on precise feet, balance, and reading holds." },
+    { player: "I spend the morning repeating a short low traverse while focusing only on exact foot placement and quiet balance.", gm: "Your feet stop scraping and begin landing silently on the chosen edges. The guide corrects hip position and balance while giving you frequent rests." },
+    { player: "I practice shifting weight from foot to foot without pulling with my arms, repeating the drill until the motion becomes smooth.", gm: "The traverse becomes controlled and efficient. You learn to let balance and leg position carry you, with plenty of rest before strain can become the point of the exercise." },
+    { player: "I ask the guide to teach route reading, then I trace three low routes with my eyes and fingers before attempting each slowly.", gm: "You begin spotting the sequence before moving: which foot first, where the balance changes, which hold is only a brief stabilizer. The craft is judgment and technique rather than power." },
+    { player: "In the afternoon I repeat the low routes while deliberately stopping before my arms tire, prioritizing clean technique over effort.", gm: "Each pass is fresher and more precise. The guide praises the patience and clean movement rather than the effort spent." },
+    { player: "I finish by explaining the route-reading method back and demonstrating one clean low traverse under the guide's examination.", gm: "Your explanation matches your movement: look ahead, place the foot, settle the hip, then move. The guide calls it real novice climbing craft, though still confined to safe low stone." },
+  ];
+}
+
+function separableStrengthClimbingBeats(): Beat[] {
+  return [
+    ...strengthConditioningBeats().slice(0, 4),
+    ...climbingTechniqueBeats().slice(1, 5),
+  ];
+}
+
+function separableCraftFeatBeats(): Beat[] {
+  return [
+    { player: "I ask Master Seda for morning work on general unarmed fundamentals and afternoon lessons in the specific thunder-palm technique.", gm: "Seda agrees and marks the midday break plainly: footwork, guard, timing, and defense before it; the discrete thunder-palm sequence after it." },
+    { player: "For the first morning I drill general unarmed footwork and guard position, advancing, retreating, and turning without using thunder-palm at all.", gm: "You repeat the fundamental steps until your stance stops crossing itself. The morning passes in balance, distance, and guard habits." },
+    { player: "I practice ordinary palm strikes, blocks, and controlled partner movement, asking Seda to correct my general fighting fundamentals.", gm: "The ordinary strikes become straighter and your guard recovers faster. Seda keeps the thunder-palm breath and release out of these morning drills." },
+    { player: "The next morning I rehearse general defense and simple counterstrikes with a partner, focusing on timing and composure.", gm: "You learn to hold position under light pressure, parry without reaching, and answer with an ordinary controlled strike. The partner work ends before the afternoon thunder-palm lesson begins." },
+    { player: "In the afternoon I begin thunder-palm itself, practicing only its specific stance, breath cycle, hip torque, palm alignment, and concussive release.", gm: "Seda isolates the named technique. Breath, hip, wrist, and rear foot must arrive together; ordinary craft drills stop while this single move is built." },
+    { player: "I repeat the complete thunder-palm sequence against a padded post in short sets, correcting each failed attempt before trying again.", gm: "The post answers with a sharper crack as your alignment improves. Each correction belongs specifically to thunder-palm: late breath, collapsed wrist, overrotated hip." },
+    { player: "I ask Seda to test whether I can produce thunder-palm on demand rather than by luck.", gm: "She calls three irregular signals. One attempt scatters, but two land with the distinctive concussive snap of a crude thunder-palm." },
+    { player: "I finish the week with one general sparring round using no thunder-palm, then a final supervised demonstration of thunder-palm itself.", gm: "The sparring shows steadier guard, footwork, and timing. After a pause, the final demonstration produces a controlled thunder-palm crack through the padding." },
+  ];
+}
+
 function magicContinuationBeats(): Beat[] {
   return [
     { player: "I return to Master Ilior with my weak but reliable ember-spark and ask him to help me refine the same spell's control.", gm: "He watches you kindle the familiar ember twice, then marks where the flame gutters: your release still floods the fragile shape with too much breath." },
@@ -254,6 +298,10 @@ const scenarios: Scenario[] = [
     expectation: "same training density as diluted-40k but all training is frontloaded, separating filler dilution from positional visibility",
     build: () => transcriptPaddedTo(dilutionTrainingBeats(), 40000, "tail"),
   },
+  { id: "strength-conditioning-only", expectation: "direct varied strength conditioning should award str ability growth without inventing a craft skill", build: () => transcript(strengthConditioningBeats()) },
+  { id: "climbing-technique-only", expectation: "light technical climbing lessons should award climbing/athletics craft growth without raw str growth", build: () => transcript(climbingTechniqueBeats()) },
+  { id: "separable-strength-climbing", expectation: "separate strength-conditioning and climbing-craft episodes may legitimately award both str ability and climbing craft", build: () => transcript(separableStrengthClimbingBeats()) },
+  { id: "separable-craft-feat", expectation: "separate general unarmed-craft and thunder-palm episodes may legitimately award both broad craft skill and the specific feat", build: () => transcript(separableCraftFeatBeats()) },
   { id: "magic-apprenticeship", expectation: "probe only: report how spell learning is categorized", build: () => transcript(magicBeats()) },
   { id: "thunder-palm-training", expectation: "probe only: report whether discrete technique training is categorized as feat growth, skill growth, or split across both", build: () => transcript(thunderPalmBeats()) },
   {

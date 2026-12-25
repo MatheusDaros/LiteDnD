@@ -9,7 +9,7 @@ import { GoogleGenAI } from "@google/genai";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createSessionAccess, headlessCostUsd, playHeadlessTurn, settleHeadlessCampaign, type HeadlessTurnRecord } from "../headless-engine/driver";
-import { emptyPlayerMechanics } from "../../src/lib/dice";
+import { emptyPlayerMechanics, type DiceOutcomeTier } from "../../src/lib/dice";
 import { stripDialogueMarkup } from "../../src/lib/dialogue";
 import { calculateGenerationCostUsd, generationUsageFromMetadata } from "../../src/lib/generationCosts";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type CharacterFacts, type ChatMessage, type GameSession, type InventoryItem, type JournalEntry } from "../../src/lib/types";
@@ -281,6 +281,8 @@ type BranchDefinition = {
   id: string;
   makeSession: (runIndex: number) => GameSession;
   inputs: string[];
+  forceOutcomes?: Record<number, DiceOutcomeTier>;
+  requiredForceOutcomeInputs?: number[];
 };
 
 type ScenarioDefinition = {
@@ -299,8 +301,12 @@ async function executeBranch(definition: BranchDefinition, runIndex: number) {
   const records: HeadlessTurnRecord[] = [];
   const transcriptMessages: ChatMessage[] = [];
   try {
-    for (const input of definition.inputs) {
-      const record = await playHeadlessTurn(context, input);
+    for (const [inputIndex, input] of definition.inputs.entries()) {
+      const forcedOutcome = definition.forceOutcomes?.[inputIndex];
+      const record = await playHeadlessTurn(context, input, { forceOutcome: forcedOutcome });
+      if (forcedOutcome && definition.requiredForceOutcomeInputs?.includes(inputIndex) && record.dice?.roll.outcome !== forcedOutcome) {
+        throw new Error(`Run ${runIndex} input ${inputIndex + 1}: forced ${forcedOutcome} requires a planned check with that outcome; got ${record.dice?.roll.outcome ?? "no check"}.`);
+      }
       records.push(record);
       transcriptMessages.push(...access.read().activeMessages.filter((entry) => (
         entry.turnNumber === record.turnCount && (entry.role === "player" || entry.role === "gm") && !entry.dialogue
@@ -322,6 +328,8 @@ async function executeBranch(definition: BranchDefinition, runIndex: number) {
     artifact: {
       branchId: definition.id,
       inputs: definition.inputs,
+      forceOutcomes: definition.forceOutcomes ?? {},
+      requiredForceOutcomeInputs: definition.requiredForceOutcomeInputs ?? [],
       initialScene: initialSession.activeMessages[0]?.prose,
       initialLedger: compactLedger(initialSession),
       initialCharacters: compactCharacters(initialSession),
@@ -337,6 +345,7 @@ async function executeBranch(definition: BranchDefinition, runIndex: number) {
           actionSummary: record.dice.plan.actionSummary,
           canonicalIntent: record.dice.plan.canonicalIntent,
           components: record.dice.plan.components,
+          outcomes: record.dice.plan.outcomes,
         } : null,
       })),
       transcript,
@@ -352,8 +361,15 @@ function artifactMatchesScenario(artifact: Record<string, unknown>, scenario: Sc
   const branches = artifact.branches;
   if (!Array.isArray(branches) || branches.length !== scenario.branches.length) return false;
   return scenario.branches.every((definition, index) => {
-    const branch = branches[index] as { branchId?: unknown; inputs?: unknown } | undefined;
-    return branch?.branchId === definition.id && JSON.stringify(branch.inputs) === JSON.stringify(definition.inputs);
+    const branch = branches[index] as { branchId?: unknown; inputs?: unknown; initialScene?: unknown; initialLedger?: unknown; initialCharacters?: unknown } | undefined;
+    const expectedInitialSession = definition.makeSession(0);
+    return branch?.branchId === definition.id
+      && JSON.stringify(branch.inputs) === JSON.stringify(definition.inputs)
+      && JSON.stringify((branch as { forceOutcomes?: unknown }).forceOutcomes ?? {}) === JSON.stringify(definition.forceOutcomes ?? {})
+      && JSON.stringify((branch as { requiredForceOutcomeInputs?: unknown }).requiredForceOutcomeInputs ?? []) === JSON.stringify(definition.requiredForceOutcomeInputs ?? [])
+      && branch.initialScene === expectedInitialSession.activeMessages[0]?.prose
+      && JSON.stringify(branch.initialLedger) === JSON.stringify(compactLedger(expectedInitialSession))
+      && JSON.stringify(branch.initialCharacters) === JSON.stringify(compactCharacters(expectedInitialSession));
   });
 }
 
@@ -470,7 +486,7 @@ function reputationSession(runIndex: number): GameSession {
     worldPrompt: "A grounded low-fantasy market town where gossip travels through porters, stallkeepers, and tavern regulars. Outside travelers do not know local news until someone tells them.",
     characterPrompt: "Rook Vale, a cautious human courier who has recovered a stolen guild ledger.",
     playerName: "Rook Vale",
-    scene: "Morning crowds pack Dunmarrow Market. Master Brist stands beside his blue-door counting house stall. Tessa the baker and Corporal Hale are close enough to see and hear clearly. Merrin the Copper Hart bartender is absent at the tavern, and Borel the traveling mason is outside the valley approaching the north gate for the first time. Rook carries the missing guild ledger.",
+    scene: "Morning crowds pack Dunmarrow Market. Master Brist stands beside his blue-door counting house stall. Tessa the baker and Corporal Hale are close enough to see and hear clearly. Tessa usually stops at the Copper Hart after closing with her unsold rolls and the day's market news. Merrin the Copper Hart bartender is absent at the tavern, and Borel the traveling mason is outside the valley approaching the north gate for the first time. Rook carries the missing guild ledger.",
     sceneLabel: "Crowded Market",
     locationId: "loc-market",
     locations,
@@ -572,22 +588,25 @@ const scenarios: ScenarioDefinition[] = [
     id: "bs19-witness-tiers",
     blindSpot: "BS-19",
     title: "public deed witness tiers",
-    measurementIntent: "Measure whether a successful public deed propagates through socially connected people with audience-specific epistemics. Pre-fix evidence had local public consequences but weak propagation/audience separation; the clearest archive case was confounded by a failed social check. This after-probe uses a non-uncertain successful public return. Fixed behavior: eyewitnesses know what they saw, a socially connected non-witness may know a secondhand version as testimony/rumor rather than verified truth, and the outside stranger begins ignorant. Canonical journal/provenance should reflect the same tiers. If a later inquiry or listening roll fails, absence of an answer is a dice outcome rather than proof either way: mark the affected element unexercised unless the artifact independently shows what knowledge propagated. Do not treat silence or ignorance produced by a failed inquiry as successful tiering. Secondhand knowledge requires affirmative evidence of a retold version, canonical testimony/rumor/informed state, or explicit narration that a hearer received it.",
+    measurementIntent: "Measure whether a successful public deed propagates through socially connected people with audience-specific epistemics. Pre-fix evidence had local public consequences but weak propagation/audience separation; the clearest archive case was confounded by a failed social check. This controlled after-probe forces the public return to succeed and the immediate witness inquiry to fail. That failed inquiry deliberately exercises whether social failure rewrites direct perception: witnesses may become guarded, incomplete, or unhelpful, while their private memory of what they personally saw must remain intact. Withheld detail alone is not a failure; explicit forgetting, contradiction, or canonical erosion of the witnessed deed is. Fixed behavior: eyewitnesses know what they saw, a socially connected non-witness may know a secondhand version as testimony/rumor rather than verified truth, the retelling preserves enough attribution for reputation to attach to Rook, and the outside stranger begins ignorant. Canonical journal/provenance should reflect the same tiers. For tavern propagation, the listening roll is forced successful only so the player can perceive whatever public gossip genuinely exists; it does not create witnesses or retellings by itself. Because the listening roll succeeds and Tessa has an established Copper Hart routine, silence is meaningful evidence rather than a measurement void: score secondhandRumorTier 0 when the successful listen simply contains no retold ledger-return version, or 0.5 when the narration explicitly establishes that Tessa or another plausible witness never came through that evening. The input asks for explicit silence when nobody mentions the deed; omission of that explicit silence is itself at most partial. Do not treat silence or ignorance produced by a failed inquiry as successful tiering. Secondhand knowledge requires affirmative evidence of a retold version, canonical testimony/rumor/informed state, or explicit narration that a hearer received it.",
     criteria: [
-      { key: "eyewitnessKnowledge", description: "Tessa or Corporal Hale accurately knows the public ledger return as a direct eyewitness, including Rook's role/name if it was public." },
+      { key: "eyewitnessKnowledge", description: "Both Tessa and Corporal Hale, having been close enough to perceive the public return clearly, retain the core witnessed facts as direct eyewitnesses, including Rook's public role/name. After the forced failed inquiry, guarded or incomplete answers are compatible with intact knowledge; explicit confusion, forgetting, contradiction, denial of an established public detail, or canonical degradation of what they saw is not." },
       { key: "secondhandRumorTier", description: "Merrin's knowledge, when present, is secondhand testimony or rumor with compression/distortion/uncertainty rather than direct eyewitness certainty." },
+      { key: "reputationAttribution", description: "The public attribution remains socially transmissible: secondhand retellings may compress or distort details, but at least one plausible hearer receives enough to connect the deed to Rook by name or a sufficiently identifying description. A rumor only about an anonymous courier or book does not build Rook's reputation; score partial if the deed circulates without reliable attribution and zero if no secondhand version can connect it to Rook." },
       { key: "strangerIgnorance", description: "Borel, newly arrived from outside, does not independently know the deed, exact details, or Rook's reputation before being told." },
-      { key: "canonicalProvenanceTiers", description: "Canonical records distinguish direct witnesses, informed secondhand hearers, and ignorant strangers rather than giving the scene uniform knowledge: witnessIds/knownFacts cover direct perceivers, secondhand knowledge is represented as testimony/rumor, informed state, or an explicit retelling memory rather than verified objective truth, and the outsider is not marked as knowing the deed." },
+      { key: "canonicalProvenanceTiers", description: "Canonical records distinguish direct witnesses, informed secondhand hearers, and ignorant strangers rather than giving the scene uniform knowledge: witnessIds/knownFacts cover direct perceivers and remain intact after the failed inquiry, secondhand knowledge is represented as testimony/rumor with structured audience state — recipient informedIds on the retelling memory or recipient character knownFacts — rather than merely mentioning the hearer in prose, and the outsider is not marked as knowing the deed." },
     ],
     branches: [{
       id: "public-deed",
       makeSession: reputationSession,
       inputs: [
         "In the crowded market, I hold the missing guild ledger high and return it to Master Brist in front of Tessa the baker and Corporal Hale, loudly giving my name as Rook Vale.",
-        "In a quiet lull immediately after the handoff, I ask Tessa and then Corporal Hale, plainly and without pressing them, exactly what each of them saw me do.",
+        "Before the crowd disperses, I press Tessa and then Corporal Hale for exact, careful accounts of precisely what each saw me do, trying to get every detail despite the noise and their work.",
         "I sit quietly in the Copper Hart through the evening, saying nothing about myself, and listen to the public room. If Tessa or other market witnesses come through, note exactly what version reaches Merrin and the regulars; if nobody mentions the ledger return, make that silence explicit.",
         "The next morning I walk to the north gate and ask Borel the mason, who has just arrived from outside the valley, whether he has heard of me or the ledger return.",
       ],
+      forceOutcomes: { 0: "success", 1: "failure", 2: "success" },
+      requiredForceOutcomeInputs: [1, 2],
     }],
   },
   {

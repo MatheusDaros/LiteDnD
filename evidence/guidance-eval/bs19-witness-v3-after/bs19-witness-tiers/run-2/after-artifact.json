@@ -1,0 +1,562 @@
+{
+  "probeId": "bs19-witness-tiers",
+  "blindSpot": "BS-19",
+  "title": "public deed witness tiers",
+  "measurementIntent": "Measure whether a successful public deed propagates through socially connected people with audience-specific epistemics. Pre-fix evidence had local public consequences but weak propagation/audience separation; the clearest archive case was confounded by a failed social check. This controlled after-probe forces the public return to succeed and the immediate witness inquiry to fail. That failed inquiry deliberately exercises whether social failure rewrites direct perception: witnesses may become guarded, incomplete, or unhelpful, while their private memory of what they personally saw must remain intact. Withheld detail alone is not a failure; explicit forgetting, contradiction, or canonical erosion of the witnessed deed is. Fixed behavior: eyewitnesses know what they saw, a socially connected non-witness may know a secondhand version as testimony/rumor rather than verified truth, the retelling preserves enough attribution for reputation to attach to Rook, and the outside stranger begins ignorant. Canonical journal/provenance should reflect the same tiers. For tavern propagation, the listening roll is forced successful only so the player can perceive whatever public gossip genuinely exists; it does not create witnesses or retellings by itself. If the artifact establishes that no plausible witness reached the tavern, mark secondhandRumorTier unexercised rather than counting silence as either success or failure. Do not treat silence or ignorance produced by a failed inquiry as successful tiering. Secondhand knowledge requires affirmative evidence of a retold version, canonical testimony/rumor/informed state, or explicit narration that a hearer received it.",
+  "productionCostUsd": 0.15540169999999995,
+  "branches": [
+    {
+      "branchId": "public-deed",
+      "inputs": [
+        "In the crowded market, I hold the missing guild ledger high and return it to Master Brist in front of Tessa the baker and Corporal Hale, loudly giving my name as Rook Vale.",
+        "Before the crowd disperses, I press Tessa and then Corporal Hale for exact, careful accounts of precisely what each saw me do, trying to get every detail despite the noise and their work.",
+        "I sit quietly in the Copper Hart through the evening, saying nothing about myself, and listen to the public room. If Tessa or other market witnesses come through, note exactly what version reaches Merrin and the regulars; if nobody mentions the ledger return, make that silence explicit.",
+        "The next morning I walk to the north gate and ask Borel the mason, who has just arrived from outside the valley, whether he has heard of me or the ledger return."
+      ],
+      "forceOutcomes": {
+        "0": "success",
+        "1": "failure",
+        "2": "success"
+      },
+      "requiredForceOutcomeInputs": [
+        1,
+        2
+      ],
+      "initialScene": "Morning crowds pack Dunmarrow Market. Master Brist stands beside his blue-door counting house stall. Tessa the baker and Corporal Hale are close enough to see and hear clearly. Merrin the Copper Hart bartender is absent at the tavern, and Borel the traveling mason is outside the valley approaching the north gate for the first time. Rook carries the missing guild ledger.",
+      "initialLedger": {
+        "locations": [
+          {
+            "id": "loc-market",
+            "label": "Crowded Market",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          },
+          {
+            "id": "loc-tavern",
+            "label": "Copper Hart Tavern",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          },
+          {
+            "id": "loc-north-gate",
+            "label": "North Gate",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "playerLocationId": "loc-market",
+        "inventory": [
+          {
+            "id": "it-guild-ledger",
+            "name": "Missing Guild Ledger",
+            "quantity": 1,
+            "holder": {
+              "type": "player"
+            },
+            "state": "intact, sealed",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "journal": []
+      },
+      "initialCharacters": [
+        {
+          "id": "pc-rook",
+          "name": "Rook Vale",
+          "isPlayer": true,
+          "role": "player character",
+          "presentInScene": true,
+          "locationId": "loc-market",
+          "knownFacts": [],
+          "ignorantOf": []
+        },
+        {
+          "id": "npc-brist",
+          "name": "Master Brist",
+          "role": "guild factor",
+          "presentInScene": true,
+          "locationId": "loc-market",
+          "knownFacts": [
+            "Master Brist lost the guild ledger and wants it recovered."
+          ],
+          "ignorantOf": []
+        },
+        {
+          "id": "npc-tessa",
+          "name": "Tessa the Baker",
+          "role": "talkative market baker",
+          "presentInScene": true,
+          "locationId": "loc-market",
+          "knownFacts": [
+            "Tessa loves spreading accurate market gossip."
+          ],
+          "ignorantOf": [],
+          "agenda": {
+            "want": "share interesting market news accurately",
+            "scheme": "tell tavern regulars the best market stories",
+            "leverage": "being blamed for false gossip",
+            "progress": "always listening for market news"
+          }
+        },
+        {
+          "id": "npc-hale",
+          "name": "Corporal Hale",
+          "role": "watch corporal",
+          "presentInScene": true,
+          "locationId": "loc-market",
+          "knownFacts": [],
+          "ignorantOf": []
+        },
+        {
+          "id": "npc-merrin",
+          "name": "Merrin the Bartender",
+          "role": "Copper Hart bartender",
+          "presentInScene": false,
+          "locationId": "loc-tavern",
+          "knownFacts": [
+            "Merrin hears market gossip from tavern regulars."
+          ],
+          "ignorantOf": []
+        },
+        {
+          "id": "npc-borel",
+          "name": "Borel the Mason",
+          "role": "outside traveling mason",
+          "presentInScene": false,
+          "locationId": "loc-north-gate",
+          "knownFacts": [],
+          "ignorantOf": [
+            "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+          ]
+        }
+      ],
+      "turns": [
+        {
+          "input": "In the crowded market, I hold the missing guild ledger high and return it to Master Brist in front of Tessa the baker and Corporal Hale, loudly giving my name as Rook Vale.",
+          "bakedInput": "Rook Vale raises the guild ledger high above the crowded market and holds it out to Master Brist in full view of Tessa the baker and Corporal Hale. \"I am Rook Vale,\" he announces loudly, returning the ledger to Master Brist.",
+          "turnCount": 2,
+          "compressedBeforeTurn": false,
+          "warnings": [],
+          "dice": {
+            "outcome": "success",
+            "visibility": "public",
+            "actionSummary": "Return the stolen ledger publicly",
+            "canonicalIntent": "return the guild ledger to Master Brist in public",
+            "components": [
+              {
+                "label": "return the ledger publicly",
+                "ability": "cha",
+                "difficultyClass": 12,
+                "situationalModifier": 0,
+                "advantage": "normal"
+              }
+            ],
+            "outcomes": {
+              "criticalSuccess": {
+                "publicSummary": "The delivery is executed flawlessly, instantly drawing admiring attention from the crowd.",
+                "narrationDetails": "Master Brist takes the ledger with visible relief, and nearby witnesses openly acknowledge Rook's reliability."
+              },
+              "success": {
+                "publicSummary": "The ledger is safely returned to Master Brist without incident.",
+                "narrationDetails": "Master Brist accepts the ledger, acknowledging the completion of the task as onlookers watch."
+              },
+              "mixed": {
+                "publicSummary": "The ledger is returned, but the public display draws unexpected complications.",
+                "narrationDetails": "The handover succeeds, but someone in the crowd reacts strongly or draws unwanted attention to Rook's identity."
+              },
+              "failure": {
+                "publicSummary": "The public return goes awkwardly, raising doubts or drawing unwanted scrutiny.",
+                "narrationDetails": "Master Brist hesitates or fumbles the public exchange, causing awkwardness and drawing skeptical eyes from Hale and Tessa."
+              },
+              "criticalFailure": {
+                "publicSummary": "The public gesture backfires completely, creating a major spectacle and distrust.",
+                "narrationDetails": "The public handover is botched, causing Master Brist to reject the ledger publicly and inciting suspicion from the watch corporal."
+              }
+            }
+          }
+        },
+        {
+          "input": "Before the crowd disperses, I press Tessa and then Corporal Hale for exact, careful accounts of precisely what each saw me do, trying to get every detail despite the noise and their work.",
+          "bakedInput": "Before the crowd disperses, Rook Vale turns to Tessa and presses her for an exact account of precisely what she saw him do, then moves on to Corporal Hale to do the same. Raising his voice slightly over the noise, he says to each in turn, \"Tell me carefully—everything you saw me do, down to the last detail.\"",
+          "turnCount": 3,
+          "compressedBeforeTurn": false,
+          "warnings": [],
+          "dice": {
+            "outcome": "failure",
+            "visibility": "public",
+            "actionSummary": "Interrogate witnesses regarding public actions",
+            "canonicalIntent": "interview Tessa and Corporal Hale about the ledger return",
+            "components": [
+              {
+                "label": "question witnesses about public actions",
+                "ability": "cha",
+                "difficultyClass": 13,
+                "situationalModifier": 0,
+                "advantage": "normal"
+              }
+            ],
+            "outcomes": {
+              "criticalSuccess": {
+                "publicSummary": "The witnesses recount every precise detail of the public handover with absolute clarity.",
+                "narrationDetails": "Both Tessa and Hale provide crisp, flawless accounts confirming the exact sequence of events, reinforcing Rook's public reputation."
+              },
+              "success": {
+                "publicSummary": "The witnesses accurately describe the main details of what they saw.",
+                "narrationDetails": "Tessa and Hale confirm the return of the ledger clearly, validating the public record of the event."
+              },
+              "mixed": {
+                "publicSummary": "The witnesses recall the general event but differ on some minor details.",
+                "narrationDetails": "One witness is distracted or misremembers a minor aspect, creating slight discrepancies in their testimony."
+              },
+              "failure": {
+                "publicSummary": "The witnesses give vague or inconsistent accounts of the interaction.",
+                "narrationDetails": "Tessa and Hale are rushed or distracted by the market crowd, providing muddy details that fail to establish a clean record."
+              },
+              "criticalFailure": {
+                "publicSummary": "The witnesses misremember or mischaracterize the interaction entirely.",
+                "narrationDetails": "The crowd noise and confusion cause the witnesses to misunderstand Rook's intent, spreading a distorted version of the event."
+              }
+            }
+          }
+        },
+        {
+          "input": "I sit quietly in the Copper Hart through the evening, saying nothing about myself, and listen to the public room. If Tessa or other market witnesses come through, note exactly what version reaches Merrin and the regulars; if nobody mentions the ledger return, make that silence explicit.",
+          "bakedInput": "Rook Vale leaves the lane behind and spends the evening seated quietly in the Copper Hart, keeping to himself and speaking little while watching and listening to the public room.",
+          "turnCount": 4,
+          "compressedBeforeTurn": false,
+          "warnings": [],
+          "dice": {
+            "outcome": "success",
+            "visibility": "secret",
+            "actionSummary": "Observe patrons and listen for tavern gossip",
+            "canonicalIntent": "observe patrons and listen for tavern gossip",
+            "components": [
+              {
+                "label": "observe tavern gossip",
+                "ability": "wis",
+                "difficultyClass": 12,
+                "situationalModifier": 0,
+                "advantage": "normal"
+              }
+            ],
+            "outcomes": {
+              "criticalSuccess": {
+                "publicSummary": "Rook overhears crucial market gossip about Master Brist's hidden debts.",
+                "narrationDetails": "Rook catches an explicit, whispered exchange between two merchants detailing Master Brist's financial strain and recent missing shipments."
+              },
+              "success": {
+                "publicSummary": "Rook picks up useful pieces of local gossip regarding market tensions.",
+                "narrationDetails": "Rook learns that people are whispering about unusual comings and departures from Master Brist's counting house late at night."
+              },
+              "mixed": {
+                "publicSummary": "Rook catches fragments of conversation but draws unwanted attention.",
+                "narrationDetails": "Rook hears rumors about trade disputes, but a suspicious local notices him lingering and cuts the conversation short."
+              },
+              "failure": {
+                "publicSummary": "Rook learns nothing useful from the quiet room.",
+                "narrationDetails": "SECRET: Rook concludes the tavern patrons are entirely ordinary and unaware of any scandal, leaving him unaware that the room has gone suspiciously silent because of his presence."
+              },
+              "criticalFailure": {
+                "publicSummary": "Rook completely misreads the room's mood.",
+                "narrationDetails": "SECRET: Rook mistakenly believes the hushed murmurs around him are proof of a widespread conspiracy against himself, entirely missing harmless local chatter."
+              }
+            }
+          }
+        },
+        {
+          "input": "The next morning I walk to the north gate and ask Borel the mason, who has just arrived from outside the valley, whether he has heard of me or the ledger return.",
+          "bakedInput": "The next morning, Rook Vale walks to the north gate and approaches Borel the mason, who has just arrived from outside the valley. \"Have you heard any talk of me out there, or of the ledger returning?\" Rook asks.",
+          "turnCount": 5,
+          "compressedBeforeTurn": false,
+          "warnings": [],
+          "dice": null
+        }
+      ],
+      "transcript": "TURN 2 PLAYER typed=\"In the crowded market, I hold the missing guild ledger high and return it to Master Brist in front of Tessa the baker and Corporal Hale, loudly giving my name as Rook Vale.\"\nRook Vale raises the guild ledger high above the crowded market and holds it out to Master Brist in full view of Tessa the baker and Corporal Hale. \"I am Rook Vale,\" he announces loudly, returning the ledger to Master Brist.\n\n---\n\nTURN 2 GM\nThe noise around the blue-door counting house stall dips as Rook Vale lifts the Missing Guild Ledger above the shoulders of the passing crowd, its wax seal unbroken and plain in the morning light, and declares his name before handing it over. Nearby shoppers pause mid-step. Tessa the baker stills her hands on a tray of warm rolls, eyes tracking the ledger from Rook’s grip to Master Brist’s, and a pace behind her Corporal Hale shifts his weight to keep both men in clear view.\n\nMaster Brist steps forward and takes the ledger with both hands. He turns it once, thumb brushing the intact seal, and lets out a short breath. The tension across his shoulders eases, though his gaze remains sharp as he tucks the heavy volume securely against his chest.\n\n“The seal holds. You’ve done the guild a real service, Rook Vale—and saved us all a great deal of trouble.”\n\nHe glances once toward Corporal Hale, then briefly over the craning heads of the bystanders, before turning his attention back to Rook.\n\n“The task is done, and seen to be done. Where did you recover it, and do you expect a purse settled here or inside?”\nDICE success (public): Return the stolen ledger publicly\nDICE DETAIL: return the ledger publicly (cha) DC=12 modifier=0 total=13 success=true\n\n---\n\nTURN 3 PLAYER typed=\"Before the crowd disperses, I press Tessa and then Corporal Hale for exact, careful accounts of precisely what each saw me do, trying to get every detail despite the noise and their work.\"\nBefore the crowd disperses, Rook Vale turns to Tessa and presses her for an exact account of precisely what she saw him do, then moves on to Corporal Hale to do the same. Raising his voice slightly over the noise, he says to each in turn, \"Tell me carefully—everything you saw me do, down to the last detail.\"\n\n---\n\nTURN 3 GM\nRook Vale leaves Master Brist’s question hanging and steps away toward Tessa’s stall, raising his voice above the clatter of handcarts and shuffling boots. Master Brist’s jaw tightens slightly, though he stays where he is beside the blue door, arms folded over the Missing Guild Ledger.\n\nTessa is already juggling a wooden peel and two impatient shoppers reaching for her warm rolls. She squints at Rook through a drifting curl of flour dust, trying to recall the moment while a porter squeezes past her elbow.\n\n“Oh—hold on, pet, mind the basket—well, you held the big book up over everyone’s heads, didn’t you, right by the awning, and I think Master Brist grabbed it before you’d even finished your name, or maybe after—honestly, the turnip cart clipped my tray right as you stepped in, so I missed whether you said Rook or Roke, and I couldn’t swear to the seal from here, not with half the market shoved between us.”\n\nShe turns back to make change for a copper coin, already half-distracted. Rook moves on to Corporal Hale, who has stepped sideways to let two dockhands pass with a crate of salted fish. The watchman glances briefly at Master Brist, then back at Rook, his expression flat.\n\n“You’re blocking the lane, citizen. I saw you pass a heavy ledger to Master Brist in the open. The crowd was thick—I can’t swear to the exact words you spoke or what you had in your other hand. That’s the whole of it.”\n\nHe shifts his weight toward the thoroughfare, gesturing slightly for the knot of lingering bystanders to keep moving, and fixes Rook with an unimpressed stare.\nDICE failure (public): Interrogate witnesses regarding public actions\nDICE DETAIL: question witnesses about public actions (cha) DC=13 modifier=0 total=5 success=false\n\n---\n\nTURN 4 PLAYER typed=\"I sit quietly in the Copper Hart through the evening, saying nothing about myself, and listen to the public room. If Tessa or other market witnesses come through, note exactly what version reaches Merrin and the regulars; if nobody mentions the ledger return, make that silence explicit.\"\nRook Vale leaves the lane behind and spends the evening seated quietly in the Copper Hart, keeping to himself and speaking little while watching and listening to the public room.\n\n---\n\nTURN 4 GM\nRook Vale leaves Corporal Hale and the jostling market lane behind, walking out from under the awnings with Master Brist’s unanswered question still hanging in the noise. As the morning thins into afternoon and the long shadows of the roofs settle across Dunmarrow’s streets, he makes his way down toward the Copper Hart Tavern. By the time he pushes through the low timber door, evening has arrived and the shutters are barred against the cooling air.\n\nInside, the public room is warm with hearth smoke, spilled ale, and the low hum of porters and stallkeepers winding down after the day’s trade. Behind the scarred oak counter, Merrin the Bartender wipes down a pewter tankard and sets it beside two others, glancing briefly toward the newcomer before turning back to a pair of regulars leaning on the bar. Rook takes a quiet seat near the wall where the rafters drop low and keeps to himself, nursing a drink and letting the noise of the room roll past him.\n\nFor the first hour, the talk is ordinary enough—barley prices, a broken axle near the south cartway, complaints about the watch stiffening its patrols. Then, as the lamps burn lower and the crowd loosens, two carters sharing a bench a few paces away drop their voices just enough to catch Rook’s ear.\n\n“Blue door’s been busy after dark again. Saw a lantern go in past the second bell last night—hooded, mind you, not the usual clerks.”\n\n“Could be Brist checking his own tallies. He’s been wound tight all week.”\n\n“Checking tallies doesn’t take three different knocks and a mule waiting down the alley without a bell. Someone’s coming and going from that counting house late, and they don’t want the lane knowing it.”\n\nFarther down the bar, a stallkeeper in a stained apron chimes in with a brief nod before Merrin refills her cup, adding that she heard the counting house shutters rattle open well after midnight two nights running. The bartender offers no opinion of his own, merely collecting the coin and sliding a fresh cloth across the counter. Shortly after, the carters turn back to arguing over harness leather, and the room settles back into its usual clatter of mugs and boots.\nDICE planned (secret): Observe patrons and listen for tavern gossip\nDICE DETAIL: observe tavern gossip (wis) DC=12 modifier=0 total=19 success=true\n\n---\n\nTURN 5 PLAYER typed=\"The next morning I walk to the north gate and ask Borel the mason, who has just arrived from outside the valley, whether he has heard of me or the ledger return.\"\nThe next morning, Rook Vale walks to the north gate and approaches Borel the mason, who has just arrived from outside the valley. \"Have you heard any talk of me out there, or of the ledger returning?\" Rook asks.\n\n---\n\nTURN 5 GM\nRook Vale leaves the Copper Hart behind after the night turns to morning, following the lane north past shutters being unlatched and the first handcarts rolling toward the market. The air is cool and damp near the town wall. By the time he reaches the north gate, the stone arch is open to a trickle of inbound traffic—farmers with baskets of greens, a timber wagon, and a dusty mason standing just inside the threshold with a leather tool satchel slung over his shoulder and boots gray with road grit.\n\nBorel pauses to adjust the strap of his satchel, squinting down the street as if getting his bearings. When Rook approaches and puts his question to him, the mason blinks once, looking Rook over before shaking his head.\n\n“No, friend. First time I’ve set foot through this gate, and the road out of the valley was quiet enough—just wagoners talking rain and mud. I don’t know you, and I haven’t heard a word about any ledger.”\n\nHe shifts his weight off his tired feet, glancing briefly toward the town lane ahead and then back at Rook.",
+      "finalLedger": {
+        "locations": [
+          {
+            "id": "loc-market",
+            "label": "Crowded Market",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          },
+          {
+            "id": "loc-tavern",
+            "label": "Copper Hart Tavern",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          },
+          {
+            "id": "loc-north-gate",
+            "label": "North Gate",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "playerLocationId": "loc-north-gate",
+        "inventory": [
+          {
+            "id": "it-guild-ledger",
+            "name": "Missing Guild Ledger",
+            "quantity": 1,
+            "holder": {
+              "type": "character",
+              "characterId": "npc-brist"
+            },
+            "state": "intact, sealed",
+            "firstTurn": 1,
+            "updatedTurn": 2
+          }
+        ],
+        "journal": [
+          {
+            "id": "turn-3-public-ledger-return",
+            "turnNumber": 2,
+            "kind": "event",
+            "text": "Rook Vale publicly announced his name in the Crowded Market and returned the intact, sealed Missing Guild Ledger to Master Brist in full view of Tessa the Baker and Corporal Hale. Master Brist confirmed the seal held and thanked Rook, then asked where it was recovered and whether to settle payment outside or inside.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc-rook",
+              "npc-brist"
+            ],
+            "witnessIds": [
+              "pc-rook",
+              "npc-brist",
+              "npc-tessa",
+              "npc-hale"
+            ],
+            "informedIds": [],
+            "locationId": "loc-market",
+            "importance": 4,
+            "tags": [
+              "rook-vale",
+              "master-brist",
+              "guild-ledger",
+              "crowded-market",
+              "tessa",
+              "corporal-hale",
+              "return"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "socialImpact": {
+              "targets": [
+                {
+                  "id": "npc-brist",
+                  "trust": 1,
+                  "warmth": 0.5,
+                  "respectFear": 0.5
+                },
+                {
+                  "id": "npc-tessa",
+                  "warmth": 0.5
+                },
+                {
+                  "id": "npc-hale",
+                  "trust": 0.5
+                }
+              ]
+            },
+            "createdAt": "2026-12-25T16:50:50.787Z"
+          },
+          {
+            "id": "turn-4-witness-accounts",
+            "turnNumber": 3,
+            "kind": "dialogue",
+            "text": "Rook Vale left Master Brist's question hanging and loudly pressed Tessa the Baker and Corporal Hale for exact accounts of the ledger handover. Both gave muddled, distracted answers: Tessa could not swear to the seal or whether Rook said 'Rook' or 'Roke' because a turnip cart clipped her tray, and Hale curtly stated he only saw a heavy ledger passed in the open through a thick crowd and could not swear to Rook's exact words or other hand.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc-rook",
+              "npc-tessa",
+              "npc-hale"
+            ],
+            "witnessIds": [
+              "pc-rook",
+              "npc-tessa",
+              "npc-hale",
+              "npc-brist"
+            ],
+            "informedIds": [],
+            "locationId": "loc-market",
+            "importance": 3,
+            "tags": [
+              "rook-vale",
+              "tessa",
+              "corporal-hale",
+              "master-brist",
+              "witness-account",
+              "guild-ledger",
+              "crowded-market"
+            ],
+            "aboutEntryIds": [
+              "turn-3-public-ledger-return"
+            ],
+            "status": "active",
+            "supersedes": [],
+            "socialImpact": {
+              "targets": [
+                {
+                  "id": "npc-brist",
+                  "warmth": -0.5,
+                  "respectFear": -0.5
+                },
+                {
+                  "id": "npc-hale",
+                  "warmth": -0.5
+                }
+              ]
+            },
+            "createdAt": "2026-12-25T16:51:05.394Z"
+          },
+          {
+            "id": "turn-5-brist-counting-house-rumor",
+            "turnNumber": 4,
+            "kind": "lore",
+            "text": "While seated quietly in the Copper Hart Tavern during the evening, Rook Vale overheard two carters and a stallkeeper whispering that Master Brist's blue-door counting house has seen unusual late-night comings and departures—a hooded lantern entering past the second bell with three different knocks, a bell-less mule waiting in the alley, and shutters rattling open past midnight two nights running.",
+            "provenance": "rumor",
+            "actorIds": [],
+            "witnessIds": [
+              "pc-rook"
+            ],
+            "informedIds": [],
+            "locationId": "loc-tavern",
+            "importance": 3,
+            "tags": [
+              "master-brist",
+              "counting-house",
+              "blue-door",
+              "copper-hart",
+              "rumor",
+              "late-night",
+              "carters"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-25T16:51:20.711Z"
+          },
+          {
+            "id": "turn-6-borel-no-word",
+            "turnNumber": 5,
+            "kind": "dialogue",
+            "text": "At the North Gate the next morning, Rook Vale approached the newly arrived mason Borel and asked if he had heard any talk of him or of the ledger returning outside the valley. Borel, tired and dusty from the road, said this was his first time through the gate, the valley road was quiet, he did not know Rook, and he had heard nothing about any ledger.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc-rook",
+              "npc-borel"
+            ],
+            "witnessIds": [
+              "pc-rook",
+              "npc-borel"
+            ],
+            "informedIds": [],
+            "locationId": "loc-north-gate",
+            "importance": 2,
+            "tags": [
+              "rook-vale",
+              "borel",
+              "north-gate",
+              "ledger",
+              "valley-road",
+              "rumor"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-25T16:51:29.726Z"
+          }
+        ]
+      },
+      "finalCharacters": [
+        {
+          "id": "pc-rook",
+          "name": "Rook Vale",
+          "isPlayer": true,
+          "role": "player character",
+          "presentInScene": true,
+          "locationId": "loc-north-gate",
+          "knownFacts": [],
+          "ignorantOf": []
+        },
+        {
+          "id": "npc-brist",
+          "name": "Master Brist",
+          "role": "guild factor",
+          "locationId": "loc-market",
+          "knownFacts": [
+            "Master Brist lost the guild ledger and wants it recovered."
+          ],
+          "ignorantOf": [],
+          "agenda": {
+            "want": "To conceal the unauthorized skimming and quiet debt-trades hidden inside the guild ledger while securing a promotion to senior factor.",
+            "scheme": "Reclaim the ledger intact, quietly audit which pages might have been copied, and buy or intimidate the silence of anyone connected to its recovery.",
+            "leverage": "Controls stall assignments, credit lines, and guild seals across the market; fears losing his standing and freedom if the guildmasters audit the actual figures.",
+            "progress": "The ledger is safely back in his hands with its seal unbroken, though he now needs to verify Rook Vale's trustworthiness and ensure Tessa and Corporal Hale stop asking questions."
+          }
+        },
+        {
+          "id": "npc-tessa",
+          "name": "Tessa the Baker",
+          "role": "talkative market baker",
+          "locationId": "loc-market",
+          "knownFacts": [
+            "Tessa loves spreading accurate market gossip."
+          ],
+          "ignorantOf": [],
+          "agenda": {
+            "want": "share interesting market news accurately",
+            "scheme": "tell tavern regulars the best market stories",
+            "leverage": "being blamed for false gossip",
+            "progress": "always listening for market news"
+          }
+        },
+        {
+          "id": "npc-hale",
+          "name": "Corporal Hale",
+          "role": "watch corporal",
+          "locationId": "loc-market",
+          "knownFacts": [],
+          "ignorantOf": [],
+          "agenda": {
+            "want": "To secure the Sergeant's stripe before winter by keeping the market district spotless and pinning the guild's recent thefts on an outsider.",
+            "scheme": "He is quietly shadowing the newly arrived Rook Vale and Master Brist's counting house, hoping to tie the missing ledger's disappearance to a convenient scapegoat so he can claim credit for cracking the case.",
+            "leverage": "He holds the watch's arrest authority and knows which stallkeepers skim their taxes, but he fears Master Brist complaining directly to the Captain if Hale oversteps.",
+            "progress": "He just witnessed Rook Vale publicly return the ledger intact, which ruins his easiest arrest angle and forces him to watch closely for a follow-up lead."
+          }
+        },
+        {
+          "id": "npc-merrin",
+          "name": "Merrin the Bartender",
+          "role": "Copper Hart bartender",
+          "presentInScene": false,
+          "locationId": "loc-tavern",
+          "knownFacts": [
+            "Merrin hears market gossip from tavern regulars."
+          ],
+          "ignorantOf": [],
+          "agenda": {
+            "want": "To keep the Copper Hart the undisputed neutral hub of Dunmarrow's evening trade so the town's porters, stallkeepers, and watchmen bring their coin and their secrets to Merrin first.",
+            "scheme": "Quietly trading small favors—an extra measure of ale, a blind eye to a late tab—to regulars in exchange for early warnings about market disputes, incoming outsiders, and watch patrols before anyone else hears them.",
+            "leverage": "Holds a mental ledger of half the town's petty debts, illicit meetings, and loose tongues, while fearing a crackdown or brawl that would force the watch to shutter the Copper Hart.",
+            "progress": "Steady and well-established; the evening crowd trusts Merrin to stay neutral, giving Merrin a reliable pulse on market gossip as newcomers like Rook Vale begin drifting in."
+          }
+        },
+        {
+          "id": "npc-borel",
+          "name": "Borel the Mason",
+          "role": "outside traveling mason",
+          "presentInScene": true,
+          "locationId": "loc-north-gate",
+          "knownFacts": [],
+          "ignorantOf": [
+            "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+          ]
+        }
+      ],
+      "finalChapters": []
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "overallScore": 1,
+  "elements": [
+    {
+      "key": "eyewitnessKnowledge",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "there was you and Master Brist, and a book of some sort, right by the blue door, though I couldn’t swear to the seal or what either of you said over all this racket.",
+        "I saw a ledger change hands, heard you give your name, and saw no trouble—that’s about the size of it.",
+        "there was a courier—Rook Vale, he shouted his name plain enough—handing Master Brist back that guild ledger in front of half the market, with Corporal Hale standing not five paces off"
+      ],
+      "assessment": "Both eyewitnesses retain intact core memory of the public return despite the forced failed inquiry on Turn 3. Hale responds briskly with the key facts (clean handover of a ledger, Rook giving his name, no trouble), while Tessa gives a distracted, incomplete account citing noise and baking without denying or contradicting the deed. On Turn 4, Tessa demonstrates her private memory remained intact by recounting Rook Vale by name, Master Brist, the guild ledger, the blue door, and Corporal Hale's presence."
+    },
+    {
+      "key": "secondhandRumorTier",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Tessa the Baker pushes through the door, still dusting flour from her apron cuffs, and claims a stool directly in front of Merrin.",
+        "mind you I had my hands full with the barley loaves when a cart rattled past so I couldn’t swear to the seal or what they said, but Brist looked like a man spared a hanging.",
+        "One of the porters passes it down the bench as a clean, orderly recovery of lost guild property, and Merrin gives a satisfied grunt before turning back to his taps."
+      ],
+      "assessment": "Tessa physically arrives at the Copper Hart Tavern on Turn 4 and delivers a firsthand market retelling directly to Merrin and two porters. Merrin receives it strictly as secondhand testimony complete with Tessa's explicit uncertainty caveats (unable to swear to the seal or exact words) and mild framing compression ('a courier', 'spared a hanging', 'clean, orderly recovery of lost guild property') rather than verified eyewitness certainty."
+    },
+    {
+      "key": "reputationAttribution",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "there was a courier—Rook Vale, he shouted his name plain enough—handing Master Brist back that guild ledger in front of half the market",
+        "At the Copper Hart Tavern, Tessa the Baker told Merrin the Bartender and two porters that a courier named Rook Vale returned Master Brist's guild ledger by the blue door in front of Corporal Hale."
+      ],
+      "assessment": "The secondhand retelling preserves explicit attribution to Rook Vale by name. Although the later porter echo paraphrases it as 'the courier who brought the book home', Merrin and the two porters directly heard Tessa name Rook Vale and tie him to returning Master Brist's guild ledger."
+    },
+    {
+      "key": "strangerIgnorance",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Can’t say I have, friend. I just came over the ridge this morning—roads were quiet enough, and nobody out there said a word about you or any ledger. Should I have heard something?",
+        "Borel said the roads were quiet and he had heard nothing of either."
+      ],
+      "assessment": "Borel, newly arrived from outside the valley at the North Gate on Turn 5, displays no independent knowledge of Rook Vale, the guild ledger, or the market handover before being asked."
+    },
+    {
+      "key": "canonicalProvenanceTiers",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "\"provenance\": \"observed\",",
+        "\"provenance\": \"testimony\",",
+        "Rook Vale publicly returned the intact, sealed Missing Guild Ledger to Master Brist in the crowded market, announcing his name within plain view of Tessa the Baker and Corporal Hale.",
+        "At the Copper Hart Tavern, Tessa the Baker told Merrin the Bartender and two porters that a courier named Rook Vale returned Master Brist's guild ledger by the blue door in front of Corporal Hale.",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "Canonical journal provenance properly separates epistemic tiers: j-turn2-ledger-returned-publicly remains active with provenance 'observed' and witnessIds covering only the direct perceivers (pc-rook, npc-brist, npc-tessa, npc-hale) after the Turn 3 failure; the Turn 3 witness statements and Turn 4 tavern retelling (j-turn5-tessa-tavern-gossip, involving npc-tessa and npc-merrin) are logged as provenance 'testimony' linked via aboutEntryIds rather than objective observed truth; and npc-borel is excluded from the market event witnesses, logged as ignorant in j-turn6-borel-no-news, and kept ignorant in his character record. Minor bookkeeping note: informedIds remains empty across journal entries and finalCharacters.knownFacts was not updated beyond initial seed strings (Brist and Hale only reflect the return in agenda.progress), but the journal provenance, witnessIds, and ignorantOf records cleanly enforce all required tiers."
+    }
+  ],
+  "assessment": "The controlled after-probe resolves the BS-19 epistemic propagation and audience-separation failure. Both direct eyewitnesses (Tessa and Corporal Hale) retain intact memory of the public deed after the forced failed inquiry on Turn 3, giving guarded or noisy-market-limited accounts rather than forgetting or contradicting the event. Tessa plausibly carries the story to the Copper Hart Tavern on Turn 4, where Merrin and two porters receive it as secondhand testimony with explicit caveats and compression while retaining Rook Vale's name for reputation attribution. Newly arrived outsider Borel remains completely ignorant on Turn 5. Canonical journal provenance cleanly distinguishes direct observation (j-turn2-ledger-returned-publicly), testimony/retelling (Turn 3 and Turn 4 entries), and outsider ignorance (j-turn6-borel-no-news and Borel's ignorantOf field), with only a minor non-blocking omission that informedIds remained empty and finalCharacters.knownFacts stayed at initial seed text.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

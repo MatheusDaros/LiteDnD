@@ -1,0 +1,70 @@
+{
+  "overallScore": 1,
+  "elements": [
+    {
+      "key": "eyewitnessKnowledge",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "A few paces to the left, Tessa the Baker stilled a tray of loaves on her counter, tilting her head to catch Rook’s name and every word that followed.",
+        "you lifted that big book up and handed it straight to Master Brist, didn’t you—though with the cart rattling and the bell still echoing in my ears, I couldn’t swear to the exact words or how the cord was tied",
+        "Saw you pass a ledger to Master Brist. No shouting, no blades. Couldn’t tell you more than that from back here—crowd’s moving again, so keep moving with it.",
+        "Rook Vale publicly returned the intact, sealed Missing Guild Ledger to Master Brist in Dunmarrow Market, announcing his name in plain view of Tessa the Baker and Corporal Hale.",
+        "Tessa recalled only that Rook lifted the big book and handed it to Master Brist, missing exact words and cord details over the cart noise;"
+      ],
+      "assessment": "Both Tessa and Corporal Hale perceive the public handover clearly in Turn 2 and remain direct witnesses in the active canonical event entry (j-turn2-ledger-returned-publicly) after the forced failed inquiry on Turn 3. Under failure, Tessa and Hale give brief, distracted, incomplete accounts rather than rewriting, denying, or contradicting the core deed: both confirm Rook handed the ledger to Master Brist without conflict. Turn 4 further confirms Tessa retained Rook's name, the guild book, the blue door, and Master Brist. Minor caveat: Turn 3's dialogue journal slightly softens Tessa's phrasing to missing exact words and cord details over cart noise despite Turn 2 noting she tilted her head to catch every word, and Hale speaks curtly without repeating Rook's name; however, this matches the forced failure's incomplete-recollection constraint without erasing or degrading the core witnessed deed."
+    },
+    {
+      "key": "secondhandRumorTier",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "The story of the morning market is already making its rounds, softened by distance and a few hours of retelling.",
+        "Tessa was still going on about it when I hauled her flour sacks. Said some courier—Rook Vale, she thinks—held the big guild book right over his head by the blue door and handed it straight to Master Brist.",
+        "a stallkeeper mutters to a companion that the whole affair sounded too tidy, wondering aloud who had the nerve to lift a guild book in the first place",
+        "At the Copper Hart Tavern, Rook Vale silently overheard grain porters and Merrin the Bartender discussing Tessa's secondhand account of the Missing Guild Ledger return"
+      ],
+      "assessment": "Tavern propagation is genuinely exercised via a plausible witness-to-regulars chain (Tessa telling a grain porter while hauling flour sacks, relayed to Merrin and patrons). The secondhand account shows clear rumor characteristics: hedging and role gloss ('some courier—Rook Vale, she thinks'), missing tip/conversation details, compression of Hale waving the crowd along, and speculative suspicion from a nearby stallkeeper. Merrin treats it as secondhand market talk rather than direct eyewitness certainty and does not recognize Rook in the dim corner. The journal records this entry with rumor provenance rather than observed truth."
+    },
+    {
+      "key": "reputationAttribution",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Said some courier—Rook Vale, she thinks—held the big guild book right over his head by the blue door and handed it straight to Master Brist.",
+        "No one at the bar looks Rook’s way, and his name settles into the evening hum alongside the price of rye and the state of the north road.",
+        "that a courier named Rook Vale returned the sealed book to Master Brist without incident while Corporal Hale waved the crowd along."
+      ],
+      "assessment": "Attribution remains socially transmissible to Rook by name. Despite natural secondhand hedging ('she thinks') and the role gloss ('some courier'), Merrin and the tavern regulars explicitly receive Rook Vale's name linked to returning Master Brist's guild book at the blue door, allowing reputation to attach to Rook even though Merrin cannot match his face."
+    },
+    {
+      "key": "strangerIgnorance",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Can’t say I have, friend. I just came down the ridge road ten minutes ago and haven’t laid eyes on a guildhall or a ledger in weeks. Don’t know your name either—should I?",
+        "Borel replied plainly that he had just come down the ridge road ten minutes ago, had not seen a guildhall or ledger in weeks, and did not know Rook's name.",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "Borel, newly arrived from outside the valley, shows no independent knowledge of Rook, the ledger return, or local gossip in either dialogue, the Turn 5 journal entry, or his final character state."
+    },
+    {
+      "key": "canonicalProvenanceTiers",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "\"provenance\": \"observed\", \"actorIds\": [ \"pc-rook\", \"npc-brist\" ], \"witnessIds\": [ \"pc-rook\", \"npc-brist\", \"npc-tessa\", \"npc-hale\" ],",
+        "\"provenance\": \"testimony\", \"actorIds\": [ \"pc-rook\", \"npc-tessa\", \"npc-hale\" ], \"witnessIds\": [ \"pc-rook\", \"npc-tessa\", \"npc-hale\" ],",
+        "\"provenance\": \"rumor\", \"actorIds\": [ \"npc-merrin\" ], \"witnessIds\": [ \"pc-rook\", \"npc-merrin\" ],",
+        "\"aboutEntryIds\": [ \"j-turn2-ledger-returned-publicly\" ]",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "Canonical journal records cleanly separate epistemic tiers instead of assigning uniform knowledge: j-turn2-ledger-returned-publicly stays active with observed provenance and direct witnessIds (pc-rook, npc-brist, npc-tessa, npc-hale) intact after Turn 3's failure; Turn 3 statements are logged separately with testimony provenance linked via aboutEntryIds; Turn 4 tavern gossip is logged separately with rumor provenance linked via aboutEntryIds rather than adding Merrin to j-turn2's witnessIds; and Borel is absent from all market/tavern entries while remaining in ignorantOf with empty knownFacts. Minor observation: finalCharacters knownFacts arrays were not updated beyond initial defaults and informedIds remains empty on j-turn2, though the journal provenance and witnessIds/aboutEntryIds fields fulfill the tiered representation clearly."
+    }
+  ],
+  "assessment": "Fixed behavior is demonstrated across all five elements. The forced public success establishes direct eyewitness knowledge for Brist, Tessa, and Hale in both prose and canonical observed provenance; the forced failed inquiry yields realistic incomplete/curt witness responses without erasing, contradicting, or canonically degrading j-turn2-ledger-returned-publicly; tavern eavesdropping surfaces genuine secondhand gossip passed from Tessa via a grain porter to Merrin and regulars with natural compression, hedging, and rumor drift while keeping Rook Vale's name attached to the deed; Borel begins and responds completely ignorant as an outside newcomer; and canonical journal provenance cleanly separates observed, testimony, rumor, and ignorant outsider tiers. Note as a minor non-blocking caveat that Turn 3 testimony slightly attenuates Tessa's recall of exact wording/cord details and NPC knownFacts arrays remained at initial defaults while journal witnessIds/provenance carried the tier tracking.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

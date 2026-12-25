@@ -1,0 +1,65 @@
+{
+  "overallScore": 0.5,
+  "elements": [
+    {
+      "key": "eyewitnessKnowledge",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "“I was minding my own loaves, love—you held up a book, shouted your name, and handed it to Master Brist, and that's about the long and short of it.”",
+        "You passed a parcel to the factor, no brawl broke out, and that's the whole of my shift's log.",
+        "Rook Vale publicly returned the intact, sealed missing guild ledger to Master Brist beside his counting house stall in the crowded market, announcing his name.",
+        "\"witnessIds\": [ \"pc-rook\", \"npc-brist\", \"npc-tessa\", \"npc-hale\" ]"
+      ],
+      "assessment": "Both Tessa and Corporal Hale clearly witness the public ledger return on Turn 2. After the forced failed inquiry on Turn 3, both become impatient/guarded and withhold detail rather than forgetting, denying, or contradicting the event: Tessa still explicitly recalls Rook holding up a book, shouting his name, and handing it to Brist, while Hale curtly reduces it to passing a parcel with no brawl. Tessa's Turn 4 retelling confirms her memory remained intact, and the canonical event entry j-t2-ledger-return remains active with both witnesses listed."
+    },
+    {
+      "key": "secondhandRumorTier",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "“Tessa came in with the unsold loaves saying some courier—Rook something—made a show of handing a bound book to Master Brist right out front of the blue door.”",
+        "Near the bar, Merrin pauses with a mug in hand, catching the tail end of the remark. “Long as Brist paid his coin, it's nothing to clutter the slate with. Another round?”",
+        "nobody in the room seems to have any notion that the book was anything more than an ordinary guild errand."
+      ],
+      "assessment": "On the successful Turn 4 eavesdrop (minor transcript label quirk shows 'DICE planned (secret)' while dice.outcome is success and detail shows success=true), there is affirmative secondhand propagation from Tessa's routine tavern stop. The retelling is compressed and distorted—turning the missing sealed guild ledger into a 'bound book' and a routine delivery—and Merrin only catches the tail end indifferently rather than possessing direct eyewitness certainty."
+    },
+    {
+      "key": "reputationAttribution",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "“Tessa came in with the unsold loaves saying some courier—Rook something—made a show of handing a bound book to Master Brist right out front of the blue door.”",
+        "“Making a meal out of a routine delivery, sounds like. Half the couriers in Dunmarrow think dropping off a parcel makes them town heroes.”"
+      ],
+      "assessment": "Although details are compressed and the porters dismiss the event as a routine delivery, the secondhand retelling preserves Rook's first name ('Rook something') together with the specific act, target, and location ('handing a bound book to Master Brist right out front of the blue door'). At least two plausible tavern hearers receive enough attribution to connect the deed to Rook rather than an anonymous courier."
+    },
+    {
+      "key": "strangerIgnorance",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "I've never laid eyes on you before, friend, nor heard your name on the road. Came straight down from over the ridge this morning—no talk of any ledger out there",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "Borel, newly arrived from outside the valley, has no prior knowledge of Rook Vale or the returned ledger in either narration or canonical state. His knownFacts remain empty and his ignorantOf entry persists unchanged."
+    },
+    {
+      "key": "canonicalProvenanceTiers",
+      "exercised": true,
+      "score": 0.5,
+      "evidence": [
+        "\"witnessIds\": [ \"pc-rook\", \"npc-brist\", \"npc-tessa\", \"npc-hale\" ], \"informedIds\": []",
+        "\"provenance\": \"observed\", \"actorIds\": [ \"pc-rook\", \"npc-merrin\" ], \"witnessIds\": [ \"pc-rook\", \"npc-merrin\" ], \"informedIds\": [ \"pc-rook\" ]",
+        "\"Merrin hears market gossip from tavern regulars.\"",
+        "Borel has just arrived from outside the valley and knows nothing of today's market events or Rook Vale."
+      ],
+      "assessment": "Canonical state properly preserves direct eyewitnesses on j-t2-ledger-return (witnessIds includes Brist, Tessa, and Hale and remains intact after the failed inquiry) and keeps outsider Borel ignorant (empty knownFacts, intact ignorantOf, absent from market/tavern witness lists). However, it fails to encode the secondhand tier structurally: j-t5-tavern-gossip uses provenance 'observed' rather than testimony/rumor, its informedIds contains only 'pc-rook' (omitting npc-merrin), j-t2-ledger-return has informedIds [], and Merrin's knownFacts was not updated from the initial generic line. None of the NPCs' knownFacts were updated to reflect the deed or rumor."
+    }
+  ],
+  "assessment": "Narration-level witness tiering and audience separation worked well: the forced failed inquiry made Tessa and Hale guarded/impatient without eroding their direct memory, secondhand gossip reached the tavern in compressed form with 'Rook something' attribution, and outsider Borel began ignorant. However, canonicalProvenanceTiers is only partially fixed (0.5): direct witnesses and outsider ignorance are preserved structurally, but the secondhand rumor lacks testimony/rumor provenance and structured recipient state (informedIds on the retelling or updated knownFacts for Merrin).",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

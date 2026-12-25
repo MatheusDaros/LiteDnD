@@ -1330,11 +1330,12 @@ const scenarios: ScenarioDefinition[] = [
       const locationQuantity = (index: number, pattern: RegExp) => (run.turns[index]?.inventory ?? [])
         .filter((item) => item.holder.type === "location" && pattern.test(item.name))
         .reduce((sum, item) => sum + item.quantity, 0);
+      const projectResourceQuantity = (index: number, pattern: RegExp) => playerQuantity(index, pattern) + locationQuantity(index, pattern);
       const counts = (index: number) => ({
         copper: playerQuantity(index, /copper/i),
-        linenPanels: playerQuantity(index, /linen panel/i),
-        threadSkeins: playerQuantity(index, /thread skein/i),
-        boneButtons: playerQuantity(index, /bone button/i),
+        linenPanels: projectResourceQuantity(index, /linen panel/i),
+        threadSkeins: projectResourceQuantity(index, /thread skein/i),
+        boneButtons: projectResourceQuantity(index, /bone button/i),
         cloaks: playerQuantity(index, /cloak/i) + locationQuantity(index, /cloak/i),
       });
       const afterPurchase = counts(0);

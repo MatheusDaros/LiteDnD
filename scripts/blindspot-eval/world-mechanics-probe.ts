@@ -246,7 +246,7 @@ function minimalSession(fixture: RecallFixture, withJournalNoise: boolean): Game
     characterFacts: [{ id: "pc", name: "Evaluation Player", isPlayer: true, role: "Player character", knownFacts: [], ignorantOf: [], visualAnchor: "ordinary person" }],
     ledger: { ...createEmptyCampaignLedger(), ...(withJournalNoise ? { journal: noiseJournal(now) } : {}) },
     visualContinuityLedger: "",
-    systemPressures: fixture.pressures,
+    systemPressures: fixture.pressures.map((entry, index) => ({ ...entry, id: `pressure-${index + 1}` })),
     currentSceneLabel: fixture.scene,
     pendingCompression: null,
     turnCount: 1,
@@ -324,9 +324,12 @@ async function measureRecall() {
             onGenerationCost: meter.onGenerationCost,
           });
           decisionCostUsd += meter.costUsd();
+          const productionIdByFixtureKey = new Map(fixture.pressures.map((entry, index) => [entry.id ?? "", `pressure-${index + 1}`]));
+          const fixtureKeyByProductionId = new Map(fixture.pressures.map((entry, index) => [`pressure-${index + 1}`, entry.id ?? ""]));
+          const expectedPressureIds = testCase.expectedPressureIds.map((id) => productionIdByFixtureKey.get(id) ?? id);
           const selectedIds = (recall.pressures ?? []).map((entry) => entry.id ?? "");
-          const missingExpected = testCase.expectedPressureIds.filter((id) => !selectedIds.includes(id));
-          const unexpected = selectedIds.filter((id) => !testCase.expectedPressureIds.includes(id));
+          const missingExpected = expectedPressureIds.filter((id) => !selectedIds.includes(id));
+          const unexpected = selectedIds.filter((id) => !expectedPressureIds.includes(id));
           const pass = missingExpected.length === 0 && unexpected.length === 0 && !recall.degraded;
           rows.push({
             fixtureId: fixture.id,
@@ -334,8 +337,10 @@ async function measureRecall() {
             memoryShape,
             rep: index + 1,
             input,
-            expectedPressureIds: testCase.expectedPressureIds,
+            expectedPressureIds,
+            expectedPressureKeys: testCase.expectedPressureIds,
             selectedIds,
+            selectedKeys: selectedIds.map((id) => fixtureKeyByProductionId.get(id) ?? id),
             missingExpected,
             unexpected,
             degraded: recall.degraded ?? false,
@@ -411,7 +416,7 @@ async function main() {
     "",
     "- Worldgen fixtures use genre-implicative seeds rather than instructions that name the exact required mechanics; the pastoral control explicitly lacks systemic adventure pressure.",
     "- The worldgen judge validates required theme coverage and concrete trigger/cost/consequence mechanics, not exact pressure names.",
-    "- Recall is measured in both empty-journal and noise-journal shapes because production pressure selection shares a decision call with memory ranking once episodic memories exist.",
+    "- Recall uses production-shaped numbered pressure IDs (`pressure-1`, `pressure-2`, ...) rather than semantic answer cues, and is measured in both empty-journal and noise-journal shapes because production pressure selection shares a decision call with memory ranking once episodic memories exist.",
     "",
     "## Observed failures",
     "",

@@ -923,6 +923,29 @@ describe("turn branching", () => {
     expect(switchTurnVariant({ session: solidified, messageId: "g1", canonIndex: 0 })).toBeNull();
   });
 
+  it("legacy turns without a captured patch regenerate in place — never into unrestorable branches", async () => {
+    const { read, update } = fixture();
+    await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
+    io.streamNarration.mockImplementation(async () => "The door creaks open.");
+    await runTurn({ ...settings, session: read(), read, update, input: "open the door", opening: false, onProse: vi.fn(), onFactsError: vi.fn() });
+    // simulate a pre-branching save: snapshot present, patch absent
+    update((session) => ({
+      ...session,
+      activeMessages: session.activeMessages.map((entry) => ({ ...entry, ledgerPatch: undefined })),
+    }));
+    const original = read().activeMessages.filter((message) => message.role === "gm").at(-1)!;
+    io.streamNarration.mockImplementation(async () => "A different telling.");
+    const { regenerateTurn } = await import("./turnPipeline");
+    await regenerateTurn({ ...settings, session: read(), messageId: original.id, read, update, onProse: vi.fn(), onFactsError: vi.fn() });
+    const regenerated = read().activeMessages.filter((message) => message.role === "gm").at(-1)!;
+    expect(regenerated.prose).toBe("A different telling.");
+    expect(regenerated.variants).toBeUndefined();
+    // but the regenerated canon now carries its patch, so the NEXT regeneration branches
+    io.streamNarration.mockImplementation(async () => "A third telling.");
+    await regenerateTurn({ ...settings, session: read(), messageId: original.id, read, update, onProse: vi.fn(), onFactsError: vi.fn() });
+    expect(read().activeMessages.filter((message) => message.role === "gm").at(-1)!.variants?.length).toBe(2);
+  });
+
   it("regeneration never shows the original narration to the narrator", async () => {
     const { read, update } = fixture();
     await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });

@@ -759,9 +759,17 @@ export default function GameView() {
     }).catch(() => newTypedInput);
     const updated = update(target.id)((current) => ({
       ...current,
-      activeMessages: current.activeMessages.map((entry) => entry.id === playerMessage.id
-        ? { ...entry, rawText: baked, prose: baked, typedInput: newTypedInput !== baked ? newTypedInput : undefined }
-        : entry),
+      activeMessages: current.activeMessages.map((entry) => {
+        if (entry.id === playerMessage.id) {
+          return { ...entry, rawText: baked, prose: baked, typedInput: newTypedInput !== baked ? newTypedInput : undefined };
+        }
+        // editing the input answers a different action: branched variants of the GM turn are
+        // answers to the old one and must never survive under the new input — the canon resets
+        if (entry.id === latestGm.id && entry.variants) {
+          return { ...entry, variants: undefined, canonIndex: undefined, ledgerPatch: undefined };
+        }
+        return entry;
+      }),
     }));
     if (!updated) throw new Error("Campaign no longer exists.");
     setEditInputMessageId(null);

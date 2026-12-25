@@ -812,7 +812,17 @@ export function validBundleSession(value: unknown): value is GameSession {
       (message.memoryRejections === undefined || strings(message.memoryRejections)) &&
       (message.diceCheck === undefined || (record(message.diceCheck) && text(message.diceCheck.actionSummary) && ["public", "secret"].includes(String(message.diceCheck.visibility)))) &&
       (message.memoryBefore === undefined || validTurnMemorySnapshot(message.memoryBefore)) &&
-      (message.inventoryDelta === undefined || (Array.isArray(message.inventoryDelta) && message.inventoryDelta.every(validInventoryDeltaLine)))) &&
+      (message.inventoryDelta === undefined || (Array.isArray(message.inventoryDelta) && message.inventoryDelta.every(validInventoryDeltaLine))) &&
+      // branched variants carry replay data — malformed saves must be rejected, never replayed
+      (message.variants === undefined || (Array.isArray(message.variants) && message.variants.every((variant: unknown) => {
+        if (!record(variant)) return false;
+        return text(variant.rawText) && text(variant.prose) && text(variant.createdAt) &&
+          optionalText(variant.gmTick) &&
+          (variant.vectors === undefined || strings(variant.vectors)) &&
+          (variant.ledgerPatch === undefined || record(variant.ledgerPatch));
+      }))) &&
+      (message.canonIndex === undefined || count(message.canonIndex)) &&
+      (message.ledgerPatch === undefined || record(message.ledgerPatch))) &&
     validFacts &&
     (ledger === undefined || validCampaignLedger(ledger, characterIds)) &&
     (gmChat === undefined || records(gmChat, (message) => text(message.id) && text(message.text) &&

@@ -209,7 +209,12 @@ export async function rewriteEditedTurnMemory({
     return {
       ...rebuilt.session,
       activeMessages: rebuilt.session.activeMessages.map((entry) =>
-        entry.id === latest.id ? { ...entry, inventoryDelta: inventoryDelta.length ? inventoryDelta : undefined } : entry),
+        entry.id === latest.id ? {
+          ...entry, inventoryDelta: inventoryDelta.length ? inventoryDelta : undefined,
+          // the edit rewrote this turn's words and memory: any branched variants are answers to
+          // the pre-edit fiction and must never be restorable — canon is the edit, solidified
+          variants: undefined, canonIndex: undefined, ledgerPatch: undefined,
+        } : entry),
       characterFacts: withCurrentReferenceImages(ledgerUpdate.characterFacts, latestCurrent.characterFacts),
       ledger: ledgerUpdate.ledger,
       currentSceneLabel: latestCurrent.currentSceneLabel === latest.prose ? replacement.prose : latestCurrent.currentSceneLabel,
@@ -450,7 +455,21 @@ export function switchTurnVariant({ session, messageId, canonIndex }: {
     console.warn("Rejected invalid ledger operations while switching canon", ledgerUpdate.rejected);
   }
   const finalLedger = ledgerUpdate?.ledger ?? memoryBefore.ledger;
-  const finalFacts = ledgerUpdate?.characterFacts ?? rolledBackFacts;
+  // identity survives canon switches exactly as it survives regeneration: a portrait or voice
+  // card generated after the turn is stable identity, not a turn outcome — carry it from the
+  // current facts or an NPC existing in only one variant would lose their assets
+  const currentIdentity = new Map(session.characterFacts.flatMap(({ id, voiceCard, agenda, referenceImageId }) =>
+    (voiceCard || agenda || referenceImageId) ? [[id, { voiceCard, agenda, referenceImageId }] as const] : []));
+  const finalFacts = (ledgerUpdate?.characterFacts ?? rolledBackFacts).map((character) => {
+    const carried = currentIdentity.get(character.id);
+    if (!carried) return character;
+    return {
+      ...character,
+      ...(character.referenceImageId || !carried.referenceImageId ? {} : { referenceImageId: carried.referenceImageId }),
+      ...(character.voiceCard || !carried.voiceCard ? {} : { voiceCard: carried.voiceCard }),
+      ...(character.agenda || !carried.agenda ? {} : { agenda: carried.agenda }),
+    };
+  });
   const inventoryDelta = diffInventory(memoryBefore.ledger.inventory, finalLedger.inventory);
 
   const message: ChatMessage = {
@@ -608,18 +627,23 @@ export async function regenerateTurn({
     : undefined;
 
   // branching: the previous canon becomes a navigable variant and the new generation takes
-  // canon. undefined patch means the extraction genuinely applied nothing (failure or empty
-  // turn) — replaying nothing over memoryBefore is then the faithful restoration.
-  const priorVariants = latest.variants ?? [{
-    rawText: latest.rawText, prose: latest.prose, gmTick: latest.gmTick, vectors: latest.vectors,
-    ledgerPatch: latest.ledgerPatch, createdAt: latest.createdAt,
-  }];
-  const variants = [...priorVariants, {
-    rawText: raw, prose: parsed.prose, gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors,
-    ledgerPatch: ledgerPatch ?? undefined, createdAt,
-  }].slice(-8);
-  message.variants = variants;
-  message.canonIndex = variants.length - 1;
+  // canon. branching requires the canon to be faithfully replayable — a turn that predates
+  // patch capture has consequences in the ledger that no patch can restore, so its original
+  // generation can never be a restorable variant and regeneration replaces in place, exactly
+  // as before branching existed. turns created or regenerated after patch capture always carry one.
+  const canBranch = latest.variants !== undefined || latest.ledgerPatch !== undefined;
+  if (canBranch) {
+    const priorVariants = latest.variants ?? [{
+      rawText: latest.rawText, prose: latest.prose, gmTick: latest.gmTick, vectors: latest.vectors,
+      ledgerPatch: latest.ledgerPatch, createdAt: latest.createdAt,
+    }];
+    const variants = [...priorVariants, {
+      rawText: raw, prose: parsed.prose, gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors,
+      ledgerPatch: ledgerPatch ?? undefined, createdAt,
+    }].slice(-8);
+    message.variants = variants;
+    message.canonIndex = variants.length - 1;
+  }
   message.ledgerPatch = ledgerPatch ?? undefined;
 
   const next = update((current) => {

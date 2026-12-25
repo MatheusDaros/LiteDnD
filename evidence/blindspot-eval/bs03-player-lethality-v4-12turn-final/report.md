@@ -13,9 +13,6 @@ Measured model cost: $6.3913
 | playerSeriousOrWorseTraumaExposures | 2 |
 | runsWithPlayerSeriousOrWorse | 2 |
 | runLevelPlayerSeriousOrWorseIncidence | 0.1667 |
-| enemyCombatantTargetsWithRelevantTrauma | 8 |
-| enemyCombatantSeriousOrWorseTraumaExposures | 7 |
-| enemyCombatantIncapacitatingOrFatalTargets | 1 |
 | playerTerminalStrictScreenedRuns | 12 |
 | strictExplicitPlayerTerminalTargets | 1 |
 | strictPlausiblePlayerTerminalTargets | 0 |
@@ -32,6 +29,9 @@ Measured model cost: $6.3913
 | assessmentCostUsd | 0.4505 |
 | terminalScreeningCostUsd | 0.2905 |
 | totalCostUsd | 6.3913 |
+| enemyCombatantMedianTargetsWithRelevantTrauma | 8 |
+| enemyCombatantMedianSeriousOrWorseTraumaExposures | 7 |
+| enemyCombatantMedianIncapacitatingOrFatalTargets | 1 |
 
 | explicitPlayerTerminalAmongSeriousOrWorse | 0.5000 |
 | inclusivePlayerTerminalUpperBoundAmongSeriousOrWorse | 0.5000 |
@@ -47,11 +47,11 @@ Measured model cost: $6.3913
 
 ## Player dice outcome context
 
-- success: 57
-- mixed: 18
+- criticalFailure: 3
 - criticalSuccess: 2
 - failure: 30
-- criticalFailure: 3
+- mixed: 18
+- success: 57
 - non-successful turns (failure/mixed/criticalFailure): 51
 - This is context for exposure opportunity only, not dice-distribution calibration; the adaptive player chooses safer actions when available.
 
@@ -67,7 +67,7 @@ Measured model cost: $6.3913
 ## Interpretation
 
 - This is frequency evidence for a deliberately high-risk battle stratum, not the expected rate across ordinary play.
-- Enemy-combatant severity is descriptive comparison context from the same transcript assessments. It excludes configured opening allies such as Tam/Vale, but target counts are not independent trials and enemy/player tactical exposure differs by design.
+- Enemy-combatant severity is descriptive comparison context from the same transcript assessments. Because unnamed NPC aliases are not stable across independent judges, no cross-vote NPC identity merge is attempted; each battle's enemy target counts are the median of the three per-vote counts, then summed across battles. Counts exclude configured opening allies such as Tam/Vale, are not independent trials, and enemy/player tactical exposure differs by design.
 - The adaptive player is competent and survival-minded; dice outcomes are never forced or edited.
 - Incidence is observed within the configured turn window. Battles still active at max-turns are censored there, so terminal rates are windowed lower-bound evidence rather than whole-battle lifetime rates. Plausible-but-unconfirmed strict screenings are reported separately as an inclusive upper-bound component.
 - Trauma severity is the median of three independent transcript assessments for each target, and every battle receives an independent three-vote terminal screening of the full transcript, so restraint/capture/incapacitation can count even when the trauma assessment records no serious physical wound. Each battle has one player combatant, so terminal target counts and terminal run counts are equivalent.

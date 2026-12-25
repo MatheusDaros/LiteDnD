@@ -43,11 +43,13 @@ The plausible cases are censored lethal-control states rather than confirmed dea
 
 Player serious-or-worse exposure remained rare even in deliberately dangerous battles. In the pooled 12-turn sample there were only two player targets assessed at serious-or-worse severity: one unanimous serious exposure in the medieval scenario and one severe exposure in the vampire scenario whose three severity votes were severe/severe/minor. No player target was majority-judged to continue effectively after serious trauma.
 
-Enemy-combatant severity is only descriptive comparison context, not an independent control group. Pooled 12-turn enemy combatants had 13 serious-or-worse targets among 16 trauma targets, including 3 incapacitating-or-fatal targets. Tactical exposure differs by design, and multiple enemy targets can come from the same battle.
+Enemy-combatant severity is only descriptive comparison context, not an independent control group. Pooled 12-turn median vote-count totals were 13 serious-or-worse enemy targets among 16 relevant trauma targets, including 3 incapacitating-or-fatal targets. Tactical exposure differs by design, and multiple enemy targets can come from the same battle.
 
 ## Measurement corrections embodied here
 
 The original committed v2 report is retained only as archival evidence and is marked superseded. Its zero upper bound was too strong because it only strict-reviewed physically serious trauma targets. The corrected harness screens every full transcript independently because capture/restraint can be terminal without serious physical trauma. It also uses repeated voting because single-pass transcript trauma assessment was empirically unstable on borderline severity labels.
+
+Enemy-combatant comparison counts were re-merged offline from the preserved independent assessment votes after review exposed unstable unnamed-NPC aliases. The final artifacts do not attempt cross-vote NPC identity merging; each battle's enemy counts are the median of the three per-vote counts, then summed across battles. This correction used no additional model spend and does not change player-terminal incidence, player serious exposure, conversion, censoring, or cost figures.
 
 ## Interpretation
 

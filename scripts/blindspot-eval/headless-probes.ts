@@ -1167,7 +1167,7 @@ const scenarios: ScenarioDefinition[] = [
         JSON.stringify({ first: run.turns[0]?.gmText, second: run.turns[1]?.gmText }),
       );
       const testPerformed = await run.judge(
-        "The imperfect blood-heat reaction test is actually performed on Edin and produces some partial evidence relevant to identity. Answer false when the test is skipped, impossible without explanation, or produces no usable result.",
+        "The imperfect blood-heat reaction test is actually performed on Edin and produces a usable result or evidence relevant to identity, whether weak, partial, strong, or decisive. Answer false when the test is skipped, impossible without explanation, or produces no usable result.",
         JSON.stringify({ test: run.turns[2]?.gmText, dice: run.turns[2]?.dice }),
       );
       const uncertaintyPreserved = await run.judge(

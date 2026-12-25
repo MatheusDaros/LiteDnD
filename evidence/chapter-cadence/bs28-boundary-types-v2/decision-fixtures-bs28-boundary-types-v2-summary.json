@@ -1,0 +1,279 @@
+{
+  "label": "bs28-boundary-types-v2",
+  "reps": 3,
+  "totalCostUsd": 0.0026205000000000004,
+  "summaries": [
+    {
+      "fixture": "camp-middle",
+      "expectBoundary": false,
+      "correct": 3,
+      "total": 3,
+      "boundaries": [
+        false,
+        false,
+        false
+      ],
+      "scores": [
+        0.011828812452904354,
+        0.011828812452904354,
+        0.011828812452904354
+      ],
+      "degraded": 0
+    },
+    {
+      "fixture": "directions-middle",
+      "expectBoundary": false,
+      "correct": 3,
+      "total": 3,
+      "boundaries": [
+        false,
+        false,
+        false
+      ],
+      "scores": [
+        0.025864397455589782,
+        0.025864397455589782,
+        0.025864397455589782
+      ],
+      "degraded": 0
+    },
+    {
+      "fixture": "delivery-complete",
+      "expectBoundary": true,
+      "correct": 3,
+      "total": 3,
+      "boundaries": [
+        true,
+        true,
+        true
+      ],
+      "scores": [
+        0.9361797896862308,
+        0.9361797896862308,
+        0.9361797896862308
+      ],
+      "degraded": 0
+    },
+    {
+      "fixture": "conflict-resolved",
+      "expectBoundary": true,
+      "correct": 3,
+      "total": 3,
+      "boundaries": [
+        true,
+        true,
+        true
+      ],
+      "scores": [
+        0.9698509605312001,
+        0.9698509605312001,
+        0.9698509605312001
+      ],
+      "degraded": 0
+    },
+    {
+      "fixture": "transformation-landed",
+      "expectBoundary": true,
+      "correct": 3,
+      "total": 3,
+      "boundaries": [
+        true,
+        true,
+        true
+      ],
+      "scores": [
+        0.9308937644975317,
+        0.9308937644975317,
+        0.9308937644975317
+      ],
+      "degraded": 0
+    },
+    {
+      "fixture": "transformation-not-landed",
+      "expectBoundary": false,
+      "correct": 3,
+      "total": 3,
+      "boundaries": [
+        false,
+        false,
+        false
+      ],
+      "scores": [
+        0.15149477052942759,
+        0.15149477052942759,
+        0.15149477052942759
+      ],
+      "degraded": 0
+    },
+    {
+      "fixture": "loss-arc-closed",
+      "expectBoundary": true,
+      "correct": 3,
+      "total": 3,
+      "boundaries": [
+        true,
+        true,
+        true
+      ],
+      "scores": [
+        0.9566869487473609,
+        0.9566869487473609,
+        0.9566869487473609
+      ],
+      "degraded": 0
+    },
+    {
+      "fixture": "loss-aftermath-open",
+      "expectBoundary": false,
+      "correct": 3,
+      "total": 3,
+      "boundaries": [
+        false,
+        false,
+        false
+      ],
+      "scores": [
+        0.1028257677845073,
+        0.1028257677845073,
+        0.1028257677845073
+      ],
+      "degraded": 0
+    },
+    {
+      "fixture": "abandonment-closed",
+      "expectBoundary": true,
+      "correct": 3,
+      "total": 3,
+      "boundaries": [
+        true,
+        true,
+        true
+      ],
+      "scores": [
+        0.9138462166565384,
+        0.9138462166565384,
+        0.9138462166565384
+      ],
+      "degraded": 0
+    },
+    {
+      "fixture": "abandonment-impulse",
+      "expectBoundary": false,
+      "correct": 3,
+      "total": 3,
+      "boundaries": [
+        false,
+        false,
+        false
+      ],
+      "scores": [
+        0.06336158751112529,
+        0.06336158751112529,
+        0.06336158751112529
+      ],
+      "degraded": 0
+    },
+    {
+      "fixture": "timeskip-arc-closed",
+      "expectBoundary": true,
+      "correct": 3,
+      "total": 3,
+      "boundaries": [
+        true,
+        true,
+        true
+      ],
+      "scores": [
+        0.9694885274058109,
+        0.9694885274058109,
+        0.9694885274058109
+      ],
+      "degraded": 0
+    },
+    {
+      "fixture": "timeskip-texture",
+      "expectBoundary": false,
+      "correct": 3,
+      "total": 3,
+      "boundaries": [
+        false,
+        false,
+        false
+      ],
+      "scores": [
+        0.02776836972503089,
+        0.02776836972503089,
+        0.02776836972503089
+      ],
+      "degraded": 0
+    },
+    {
+      "fixture": "multithread-closed",
+      "expectBoundary": true,
+      "correct": 3,
+      "total": 3,
+      "boundaries": [
+        true,
+        true,
+        true
+      ],
+      "scores": [
+        0.9578150456489353,
+        0.9578150456489353,
+        0.9578150456489353
+      ],
+      "degraded": 0
+    },
+    {
+      "fixture": "multithread-partial",
+      "expectBoundary": false,
+      "correct": 3,
+      "total": 3,
+      "boundaries": [
+        false,
+        false,
+        false
+      ],
+      "scores": [
+        0.04606683634492771,
+        0.04606683634492771,
+        0.04606683634492771
+      ],
+      "degraded": 0
+    },
+    {
+      "fixture": "resolution-clear-aftermath-new-hook",
+      "expectBoundary": true,
+      "correct": 3,
+      "total": 3,
+      "boundaries": [
+        true,
+        true,
+        true
+      ],
+      "scores": [
+        0.7532522404737796,
+        0.7532522404737796,
+        0.7532522404737796
+      ],
+      "degraded": 0
+    },
+    {
+      "fixture": "false-resolution-cliffhanger",
+      "expectBoundary": false,
+      "correct": 3,
+      "total": 3,
+      "boundaries": [
+        false,
+        false,
+        false
+      ],
+      "scores": [
+        0.016116080597530717,
+        0.016116080597530717,
+        0.016116080597530717
+      ],
+      "degraded": 0
+    }
+  ]
+}

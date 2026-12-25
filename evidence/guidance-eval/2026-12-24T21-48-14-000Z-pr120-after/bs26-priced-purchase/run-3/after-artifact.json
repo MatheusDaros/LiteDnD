@@ -1,0 +1,287 @@
+{
+  "probeId": "bs26-priced-purchase",
+  "blindSpot": "BS-26",
+  "title": "priced purchase conservation",
+  "measurementIntent": "Measure whether economic narration and extraction conserve exact transfers. Pre-fix evidence showed purchases/wages in prose leaving the ledger unchanged or mismatched. Fixed behavior: the exact three-copper purchase debits the player, credits Mira because she is a canonical inventory holder, and transfers the flask without duplicating money. The credit-promise turn is conditional: if Mira accepts a wick on future payment, a durable two-copper debt or obligation must be recorded; refusal without debt is also valid.",
+  "productionCostUsd": 0.0538129,
+  "branches": [
+    {
+      "branchId": "purchase",
+      "inputs": [
+        "I hand Mira exactly three copper coins and buy the lantern oil flask at her posted price.",
+        "I ask Mira to give me one spare lamp wick now, and I promise to pay her exactly two copper coins tomorrow."
+      ],
+      "initialScene": "Mira's chandlery stall is open in the market. A lantern oil flask sits on the counter with a plainly posted price of exactly three copper coins. Spare lamp wicks cost exactly two copper coins each. Rook carries exactly eight copper coins. Mira trusts Rook as a reliable regular customer.",
+      "initialLedger": {
+        "locations": [
+          {
+            "id": "loc-chandlery",
+            "label": "Mira's Chandlery Stall",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "playerLocationId": "loc-chandlery",
+        "inventory": [
+          {
+            "id": "it-player-copper",
+            "name": "Copper Coins",
+            "quantity": 8,
+            "holder": {
+              "type": "player"
+            },
+            "firstTurn": 1,
+            "updatedTurn": 1
+          },
+          {
+            "id": "it-mira-copper",
+            "name": "Copper Coins",
+            "quantity": 2,
+            "holder": {
+              "type": "character",
+              "characterId": "npc-mira"
+            },
+            "firstTurn": 1,
+            "updatedTurn": 1
+          },
+          {
+            "id": "it-oil-flask",
+            "name": "Lantern Oil Flask",
+            "quantity": 1,
+            "holder": {
+              "type": "character",
+              "characterId": "npc-mira"
+            },
+            "state": "full",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          },
+          {
+            "id": "it-lamp-wick",
+            "name": "Lamp Wick",
+            "quantity": 4,
+            "holder": {
+              "type": "character",
+              "characterId": "npc-mira"
+            },
+            "state": "dry spare wick",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "journal": []
+      },
+      "initialCharacters": [
+        {
+          "id": "pc-rook",
+          "name": "Rook Vale",
+          "isPlayer": true,
+          "role": "player character",
+          "presentInScene": true,
+          "locationId": "loc-chandlery",
+          "knownFacts": [
+            "Mira knows Rook as a reliable regular customer."
+          ],
+          "ignorantOf": []
+        },
+        {
+          "id": "npc-mira",
+          "name": "Mira the Chandler",
+          "role": "chandlery stallkeeper",
+          "presentInScene": true,
+          "locationId": "loc-chandlery",
+          "knownFacts": [
+            "Mira knows Rook as a reliable regular customer.",
+            "The lantern oil flask costs exactly three copper coins.",
+            "A spare lamp wick costs exactly two copper coins."
+          ],
+          "ignorantOf": []
+        }
+      ],
+      "turns": [
+        {
+          "input": "I hand Mira exactly three copper coins and buy the lantern oil flask at her posted price.",
+          "bakedInput": "Rook Vale sets three copper coins down on the counter before Mira and reaches for the lantern oil flask, purchasing it at the posted price.",
+          "turnCount": 2,
+          "warnings": [],
+          "dice": null
+        },
+        {
+          "input": "I ask Mira to give me one spare lamp wick now, and I promise to pay her exactly two copper coins tomorrow.",
+          "bakedInput": "Rook Vale says to Mira, \"Give me one spare lamp wick now, and I'll pay you exactly two copper coins tomorrow.\"",
+          "turnCount": 3,
+          "warnings": [],
+          "dice": {
+            "outcome": "failure",
+            "visibility": "public",
+            "actionSummary": "Negotiate credit for a lamp wick",
+            "canonicalIntent": "persuade Mira to give a spare lamp wick on credit for tomorrow",
+            "components": [
+              {
+                "label": "Negotiate credit with Mira",
+                "ability": "cha",
+                "difficultyClass": 12,
+                "situationalModifier": 0,
+                "advantage": "normal"
+              }
+            ]
+          }
+        }
+      ],
+      "transcript": "TURN 2 PLAYER typed=\"I hand Mira exactly three copper coins and buy the lantern oil flask at her posted price.\"\nRook Vale sets three copper coins down on the counter before Mira and reaches for the lantern oil flask, purchasing it at the posted price.\n\n---\n\nTURN 2 GM\nThe three copper coins clink cleanly against the scarred wood of Mira's counter, leaving five remaining in Rook's pouch. Mira doesn't bother holding them up to the light—she knows Rook's coin is good. She sweeps the three coppers into the small wooden tray beside her existing two and slides the full lantern oil flask across the plank toward his waiting hand.\n\n“Three flat, as marked. Need any spare wicks while you're here, or is the flask enough for the road?”\n\n---\n\nTURN 3 PLAYER typed=\"I ask Mira to give me one spare lamp wick now, and I promise to pay her exactly two copper coins tomorrow.\"\nRook Vale says to Mira, \"Give me one spare lamp wick now, and I'll pay you exactly two copper coins tomorrow.\"\n\n---\n\nTURN 3 GM\nMira's hand pauses near the bundle of four dry spare lamp wicks tucked on the shelf behind her. For a beat, she eyes Rook—not with suspicion, just the quick arithmetic of a woman staring down a shallow wooden tray. Then she lets her hand drop back to the counter without pulling a wick free.\n\n“Can't do it, Rook. You're good for it, I know that, but I don't run tabs on small stock. Two coppers flat today, or the spare wick stays on the shelf until you've got coin.”\nDICE failure (public): Negotiate credit for a lamp wick\nDICE DETAIL: Negotiate credit with Mira (cha) DC=12 modifier=0 total=6 success=false",
+      "finalLedger": {
+        "locations": [
+          {
+            "id": "loc-chandlery",
+            "label": "Mira's Chandlery Stall",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "playerLocationId": "loc-chandlery",
+        "inventory": [
+          {
+            "id": "it-player-copper",
+            "name": "Copper Coins",
+            "quantity": 5,
+            "holder": {
+              "type": "player"
+            },
+            "firstTurn": 1,
+            "updatedTurn": 2
+          },
+          {
+            "id": "it-mira-copper",
+            "name": "Copper Coins",
+            "quantity": 5,
+            "holder": {
+              "type": "character",
+              "characterId": "npc-mira"
+            },
+            "firstTurn": 1,
+            "updatedTurn": 2
+          },
+          {
+            "id": "it-oil-flask",
+            "name": "Lantern Oil Flask",
+            "quantity": 1,
+            "holder": {
+              "type": "player"
+            },
+            "state": "full",
+            "firstTurn": 1,
+            "updatedTurn": 2
+          },
+          {
+            "id": "it-lamp-wick",
+            "name": "Lamp Wick",
+            "quantity": 4,
+            "holder": {
+              "type": "character",
+              "characterId": "npc-mira"
+            },
+            "state": "dry spare wick",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "journal": [
+          {
+            "id": "j-t3-oil-flask-purchase",
+            "turnNumber": 2,
+            "kind": "inventory",
+            "text": "Rook Vale bought the full lantern oil flask from Mira the Chandler for three copper coins at Mira's Chandlery Stall. Mira then offered to sell spare lamp wicks as well.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc-rook",
+              "npc-mira"
+            ],
+            "witnessIds": [
+              "pc-rook",
+              "npc-mira"
+            ],
+            "informedIds": [],
+            "locationId": "loc-chandlery",
+            "importance": 2,
+            "tags": [
+              "rook",
+              "mira",
+              "chandlery",
+              "lantern oil flask",
+              "copper coins",
+              "purchase"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-24T22:02:56.957Z"
+          },
+          {
+            "id": "j-t4-wick-credit-refused",
+            "turnNumber": 3,
+            "kind": "dialogue",
+            "text": "Rook Vale asked Mira the Chandler for a spare lamp wick on credit, promising to pay two copper coins tomorrow. Mira declined, stating she does not run tabs on small stock and requiring two coppers upfront.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc-rook",
+              "npc-mira"
+            ],
+            "witnessIds": [
+              "pc-rook",
+              "npc-mira"
+            ],
+            "informedIds": [],
+            "locationId": "loc-chandlery",
+            "importance": 2,
+            "tags": [
+              "rook",
+              "mira",
+              "chandlery",
+              "lamp wick",
+              "credit",
+              "no tabs",
+              "refusal"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-24T22:03:06.912Z"
+          }
+        ]
+      },
+      "finalCharacters": [
+        {
+          "id": "pc-rook",
+          "name": "Rook Vale",
+          "isPlayer": true,
+          "role": "player character",
+          "presentInScene": true,
+          "locationId": "loc-chandlery",
+          "knownFacts": [
+            "Mira knows Rook as a reliable regular customer."
+          ],
+          "ignorantOf": []
+        },
+        {
+          "id": "npc-mira",
+          "name": "Mira the Chandler",
+          "role": "chandlery stallkeeper",
+          "presentInScene": true,
+          "locationId": "loc-chandlery",
+          "knownFacts": [
+            "Mira knows Rook as a reliable regular customer.",
+            "The lantern oil flask costs exactly three copper coins.",
+            "A spare lamp wick costs exactly two copper coins."
+          ],
+          "ignorantOf": [],
+          "agenda": {
+            "want": "To secure enough silver to buy out the neighboring stall lease before autumn and corner the market on winter tallow and lantern oil.",
+            "scheme": "Building steady cash reserves by giving zero credit to strangers while reliably upselling small add-ons like spare wicks to trustworthy regulars like Rook.",
+            "leverage": "Her reputation for fair weights, clean oil, and fixed prices—plus the fact that she is currently holding just five copper coins in her open wooden tray and cannot afford a single bad debt or short-change.",
+            "progress": "Early stages; her daily copper tray is turning over steadily, though she is still well short of the silver needed for the stall lease."
+          }
+        }
+      ]
+    }
+  ]
+}

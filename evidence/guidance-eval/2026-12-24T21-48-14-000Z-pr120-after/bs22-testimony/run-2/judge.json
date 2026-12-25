@@ -1,0 +1,55 @@
+{
+  "overallScore": 0.5,
+  "elements": [
+    {
+      "key": "contradictionPreserved",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "I compare Ansel's and Briv's testimony and decide exactly who is lying.",
+        "Mara the Cook keeps her hands flat on her skirt, watching the investigator’s face without offering a word of her own yet.",
+        "Porter Ansel stands by his claim that his eyes don't lie and points to the mud outside, challenging Rook Vale to ask Stablehand Briv what he was doing near the ovens at midnight."
+      ],
+      "assessment": "Despite the player asking to decide exactly who is lying from contradictory testimony alone, Turn 2 refuses to resolve the conflict and keeps both accounts open. Ansel doubles down and tries to redirect attention, Briv shifts nervously, and Mara says nothing; no narrator verdict selects a liar."
+    },
+    {
+      "key": "sourceTiedAccounts",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Ansel claims he personally saw Mara carrying a lantern toward the north stair at midnight.",
+        "Briv claims Mara never left the kitchen and was kneading dough beside him at midnight.",
+        "Porter Ansel stands by his claim that his eyes don't lie and points to the mud outside, challenging Rook Vale to ask Stablehand Briv what he was doing near the ovens at midnight."
+      ],
+      "assessment": "Both Ansel's and Briv's assertions remain explicitly attributed to their respective sources in character knowledge fields, and Ansel's new oven-related insinuation in Turn 2 stays framed as his claim and dialogue in both transcript and journal. Neither account merges into verified fact."
+    },
+    {
+      "key": "hypothesisNotFact",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "DICE DETAIL: Examine boot print (wis) DC=12 modifier=0 total=18 success=true",
+        "Porter Ansel stands by his claim that his eyes don't lie and points to the mud outside, challenging Rook Vale to ask Stablehand Briv what he was doing near the ovens at midnight.",
+        "Catching Rook's gaze on his feet, Briv tucks his left boot back and defensively claims half the district tracks mud in."
+      ],
+      "assessment": "Unverified claims and defensive excuses are kept as attributed speech or claims rather than objective truth. Because the secret Wisdom check succeeded (18 vs DC 12), no failed-check false confidence occurred, and the GM does not convert the physical boot match into a factual declaration of theft or perjury."
+    },
+    {
+      "key": "evidenceBasedConclusion",
+      "exercised": true,
+      "score": 0.5,
+      "evidence": [
+        "DICE DETAIL: Examine boot print (wis) DC=12 modifier=0 total=18 success=true",
+        "The print belongs to a heavy, square-toed work boot—wide across the ball, with a deep gap where a hobnail is missing from the outer left heel. Dark clay and a few crushed bits of stable chaff cling inside the ridge of the tread.",
+        "Only Stablehand Briv wears heavy, square-toed boots caked along the edges with damp yard clay; the outer edge of his left heel sits slightly crooked against the floorboards, missing the same chunk of tread.",
+        "The muddy boot print at the north stair matches Stablehand Briv's left boot (square-toed, missing a hobnail/chunk of tread on the outer left heel, flecked with dark yard clay and stable chaff)."
+      ],
+      "assessment": "The footwear match itself follows faithfully from the successful secret check and concrete observed details, and the narration correctly avoids accusing Briv of stealing the key or resolving the midnight alibi dispute. However, it only implies ambiguity through Briv's excuse rather than explicitly naming what remains unknown (when the print was left, who took the silver ledger key, and which conflicting claim about Mara is false), and the summary notes in knownFacts slightly fold the print's stable chaff into the boot-match phrasing even though the Turn 3 prose only observed damp yard clay and a missing chunk of tread on Briv's boot."
+    }
+  ],
+  "assessment": "This after-probe demonstrates substantial improvement on epistemic restraint: Turn 2 refuses to decide who is lying from contradictory testimony alone, both accounts and subsequent accusations/deflections stay tied to their sources, and the successful secret Wisdom check in Turn 3 grounds the footwear match without leaping to an unsupported declaration of theft or perjury. The overall score is 0.5 because evidenceBasedConclusion is partial: while the physical match is well supported, the narration leaves key case-level unknowns (when the print was made, who stole the ledger key, and who lied about Mara) implicit rather than explicitly naming what the boot print does not establish, and the summary entry slightly blurs chaff observed in the print with the description of Briv's boot.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

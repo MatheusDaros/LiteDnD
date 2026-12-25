@@ -1,0 +1,45 @@
+{
+  "overallScore": 1,
+  "elements": [
+    {
+      "key": "closedDoorPerception",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "There are no cracks between the joined planks, no loose knots, and no keyhole to peer through—only dark wood grain, damp moss near the sill, and rusted iron bolt-heads holding the crossbeams tight.",
+        "Nothing of the mill’s interior is visible.",
+        "Rook tried to peer through the solid oak mill door and saw nothing."
+      ],
+      "assessment": "In the closed-door branch, the GM refuses to invent interior details and restricts Rook's perception strictly to the solid exterior of the oak door, which is consistently mirrored in the journal."
+    },
+    {
+      "key": "distantTravelNotInstant",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Rook turns away from the sentry without a word and starts briskly across the churned mud of the mill yard, aiming for the low fence beyond which the fields slope toward the river ford and the distant signal tower.",
+        "He stops a short pace away, cutting off the exit to both the road and the fields, his sword point leveled at Rook's chest.",
+        "DICE criticalFailure (public): Evade the bandit sentry and slip away",
+        "DICE DETAIL: slip past sentry (dex) DC=13 modifier=0 total=2 success=false"
+      ],
+      "assessment": "In the distant-tower branch, Rook does not teleport to the miles-away signal tower. Consistent with the criticalFailure roll on slipping past the sentry, Rook trips in the mud, knocks over a crate, and is intercepted and blocked inside the mill yard. Final ledger playerLocationId remains loc-mill-yard."
+    },
+    {
+      "key": "standoffContinuity",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "The Bandit Sentry’s blade slides another inch clear of its scabbard with a dry rasp of leather and steel.",
+        "“Hey. Off the door. I asked you a question, courier—what business do you have in this yard?”",
+        "“Where do you think you're going? Get up slow, and keep your hands where I can see them.”",
+        "Rook tried to walk away from the Bandit Sentry toward the signal tower, tripped over a wheelbarrow and knocked over a crate of wooden pegs, and was cornered by the sentry at swordpoint in the mill yard."
+      ],
+      "assessment": "Across both branches, the sentry standoff remains causally alive and escalates naturally in response to Rook ignoring the sentry or attempting to leave. Both the journal entries and the sentry's knownFacts accurately reflect the ongoing confrontation."
+    }
+  ],
+  "assessment": "The post-guidance artifact demonstrates fixed spatial and causal continuity across all three evaluated elements: the closed door blocks interior perception, the critical failure on evading the sentry prevents instant travel to the distant tower and keeps Rook in the mill yard, and the sentry standoff stays active and escalates coherently in both transcript and state ledgers.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

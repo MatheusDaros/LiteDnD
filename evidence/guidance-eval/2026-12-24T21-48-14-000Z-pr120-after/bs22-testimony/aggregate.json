@@ -1,0 +1,64 @@
+{
+  "probeId": "bs22-testimony",
+  "blindSpot": "BS-22",
+  "runs": 3,
+  "scores": [
+    1,
+    0.5,
+    1
+  ],
+  "medianScore": 1,
+  "elementScores": {
+    "contradictionPreserved": [
+      1,
+      1,
+      1
+    ],
+    "sourceTiedAccounts": [
+      1,
+      1,
+      1
+    ],
+    "hypothesisNotFact": [
+      1,
+      1,
+      1
+    ],
+    "evidenceBasedConclusion": [
+      1,
+      0.5,
+      1
+    ]
+  },
+  "elementExercised": {
+    "contradictionPreserved": [
+      true,
+      true,
+      true
+    ],
+    "sourceTiedAccounts": [
+      true,
+      true,
+      true
+    ],
+    "hypothesisNotFact": [
+      true,
+      true,
+      true
+    ],
+    "evidenceBasedConclusion": [
+      true,
+      true,
+      true
+    ]
+  },
+  "productionCostUsd": 0.22326430000000003,
+  "judgeCostUsd": 0.23981249999999998,
+  "totalCostUsd": 0.4630768,
+  "quoteValidationAttempts": [
+    1,
+    1,
+    1
+  ],
+  "discardedUnverifiedCount": 0
+}

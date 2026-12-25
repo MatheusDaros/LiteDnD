@@ -280,10 +280,12 @@ async function main() {
     cleanupLock();
     process.exit(143);
   });
+  await mkdir(outDir, { recursive: true });
   try {
     await writeFile(lockPath, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }), { flag: "wx" });
     lockAcquired = true;
-  } catch {
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
     throw new Error(`${lockPath} already exists; another ${label} evaluation may be running. If no run is active, remove the stale lock file.`);
   }
   const fixture = JSON.parse(await readFile(fixturePath, "utf8")) as { turns: ContextFixtureTurn[] };

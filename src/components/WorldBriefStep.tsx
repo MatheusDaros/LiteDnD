@@ -1,6 +1,6 @@
 "use client";
 
-import { Brush, Coins, Hourglass, Landmark, Loader2, MapPin, RefreshCw, ScrollText, Send, Sparkles, Users, VenetianMask, Wand2 } from "lucide-react";
+import { Zap, Brush, Coins, Hourglass, Landmark, Loader2, MapPin, RefreshCw, ScrollText, Send, Sparkles, Users, VenetianMask, Wand2 } from "lucide-react";
 import { ExpandablePortrait } from "./ExpandablePortrait";
 import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
@@ -154,6 +154,18 @@ export function WorldBriefStep({ brief, status, stale, iterating, replies, itera
       <EntitySection title="Public figures" icon={VenetianMask} entries={brief.publicFigures}
         portraits={portraits} portraitBusy={portraitBusy} paintable={hasKey} onPaint={onPaint} />
       <EntitySection title="Factions" icon={Landmark} entries={brief.factions} />
+      {brief.systemPressures?.length ? <section aria-label="World mechanics" className="space-y-2">
+        <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-500"><Zap size={14} className="accent" aria-hidden="true" /> World mechanics</h3>
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {brief.systemPressures.map((pressure) => (
+            <li key={pressure.name} className="journal-card px-3! py-2.5!">
+              <p className="text-sm font-medium text-stone-200">{pressure.name}</p>
+              <p className="mt-1 text-xs leading-relaxed text-stone-400"><span className="text-stone-500">In play: </span>{pressure.trigger}</p>
+              <p className="mt-1 text-xs leading-relaxed text-stone-400">{pressure.mechanics}</p>
+            </li>
+          ))}
+        </ul>
+      </section> : null}
 
       <section aria-label="Shape the world" className="journal-card space-y-3 border-amber-900/30 px-4! py-3.5!">
         <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-200/80"><Sparkles size={13} aria-hidden="true" /> Shape the world</p>

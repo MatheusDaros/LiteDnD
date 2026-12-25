@@ -260,7 +260,7 @@ export async function runTurn({
     apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
   }).catch((error) => {
     console.warn("Journal memory recall failed; using precise deterministic recall", error);
-    return { memories: retrievePreciseJournal(session, input, 12), degraded: true as const };
+    return { memories: retrievePreciseJournal(session, input, 12), degraded: true as const, pressures: undefined as undefined | import('../lib/types').SystemPressure[] };
   });
   if (recall.degraded) onPipelineWarning?.("memory-recall");
   const journalMemories = recall.memories;
@@ -272,7 +272,7 @@ export async function runTurn({
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
-    prompt: buildNarrationContext(session, input, opening, { ...narratorPromptOptions(), journalMemories, ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
+    prompt: buildNarrationContext(session, input, opening, { ...narratorPromptOptions(), journalMemories, ...(recall.pressures?.length ? { systemPressures: recall.pressures } : {}), ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
     onGenerationCost,
     onChunk: (chunk) => {
       streamed += chunk;
@@ -556,7 +556,7 @@ export async function regenerateTurn({
     apiKey, model: models.decisionModel, session, playerInput, onGenerationCost,
   }).catch((error) => {
     console.warn("Journal memory recall failed; using precise deterministic recall", error);
-    return { memories: retrievePreciseJournal(session, playerInput, 12), degraded: true as const };
+    return { memories: retrievePreciseJournal(session, playerInput, 12), degraded: true as const, pressures: undefined as undefined | import('../lib/types').SystemPressure[] };
   });
   if (recall.degraded) onPipelineWarning?.("memory-recall");
 
@@ -572,7 +572,7 @@ export async function regenerateTurn({
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
-    prompt: buildNarrationContext(rollbackBase, playerInput, false, { ...narratorPromptOptions(), journalMemories: recall.memories, ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
+    prompt: buildNarrationContext(rollbackBase, playerInput, false, { ...narratorPromptOptions(), journalMemories: recall.memories, ...(recall.pressures?.length ? { systemPressures: recall.pressures } : {}), ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
     onGenerationCost,
     onChunk: (chunk) => {
       streamed += chunk;
@@ -753,7 +753,7 @@ export async function runDialogueExchange({
     apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
   }).catch((error) => {
     console.warn("Dialogue journal memory recall failed", error);
-    return { memories: retrievePreciseJournal(session, input, 12), degraded: true as const };
+    return { memories: retrievePreciseJournal(session, input, 12), degraded: true as const, pressures: undefined as undefined | import('../lib/types').SystemPressure[] };
   });
   if (recall.degraded) onPipelineWarning?.("memory-recall");
   const journalMemories = recall.memories;

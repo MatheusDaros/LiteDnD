@@ -45,6 +45,20 @@ export interface WorldBrief {
   startingCharacters: WorldBriefEntity[];
   publicFigures: WorldBriefEntity[];
   factions: WorldBriefEntity[];
+  /** Genre/world-specific mechanics the world declares for itself — vampire hunger and
+   *  masquerade, cyberpunk surveillance heat, crew morale at sea. Never hardcoded: the
+   *  worldgen LLM writes them per world; mundane worlds have few or none. */
+  systemPressures?: SystemPressure[];
+}
+
+export interface SystemPressure {
+  name: string;
+  /** When this pressure is relevant — the situation or activity that brings it into play. */
+  trigger: string;
+  /** What the pressure mechanically means in the fiction: costs, clocks, consequences. */
+  mechanics: string;
+  /** Assigned when carried into a session; identity for relevance recall. */
+  id?: string;
 }
 
 export type DiceConfirmMode = "auto" | "wait" | "countdown";
@@ -482,6 +496,9 @@ export interface GameSession {
   characterFacts: CharacterFacts[];
   ledger: CampaignLedger;
   visualContinuityLedger: string;
+  /** World-declared mechanics (hunger, heat, masquerade…) — loaded into narration only when
+   *  the per-turn recall judges them relevant, never everywhere. */
+  systemPressures?: SystemPressure[];
   currentSceneLabel: string;
   pendingCompression: PendingCompression | null;
   activeDialogue?: ActiveDialogue;

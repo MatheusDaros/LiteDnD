@@ -255,3 +255,17 @@ describe("dice gate input", () => {
     expect(input.world.length).toBeLessThanOrEqual(4000);
   });
 });
+
+
+describe("world mechanics in play", () => {
+  it("renders selected pressures as binding canon and omits the block when none are selected", () => {
+    const pressure = { id: "pressure-1", name: "Masquerade", trigger: "when vampire nature risks exposure", mechanics: "exposure brings hunters; cover-ups cost influence" };
+    const withPressure = buildNarrationContext(fixture(), "I feed in the alley.", false, { systemPressures: [pressure] });
+    expect(withPressure).toContain("World Mechanics In Play");
+    expect(withPressure).toContain("Masquerade");
+    expect(withPressure).toContain("exposure brings hunters");
+    const without = buildNarrationContext(fixture(), "I feed in the alley.", false);
+    expect(without).not.toContain("World Mechanics In Play");
+    expect(without).not.toContain("Masquerade");
+  });
+});

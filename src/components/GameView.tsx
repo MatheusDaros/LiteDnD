@@ -1360,7 +1360,7 @@ export default function GameView() {
     }
   }
 
-  async function begin(worldPrompt: string, characterPrompt: string, playerProperties: CharacterSetupProperties, portrait: string | undefined, worldFitNote: string | undefined, setup: { difficulty: GameDifficulty; sheet?: CharacterSheetProposal; worldCast?: { name: string; summary: string; portrait?: string }[] }) {
+  async function begin(worldPrompt: string, characterPrompt: string, playerProperties: CharacterSetupProperties, portrait: string | undefined, worldFitNote: string | undefined, setup: { difficulty: GameDifficulty; sheet?: CharacterSheetProposal; worldCast?: { name: string; summary: string; portrait?: string }[]; systemPressures?: import("../lib/types").SystemPressure[] }) {
     if (!setupOpen.current || campaignMutationBusy() || campaignStore.read().unavailable) return;
     operationStore.write("setup");
     setNotice("");
@@ -1398,6 +1398,9 @@ export default function GameView() {
       visualContinuityLedger: "", currentSceneLabel: "", pendingCompression: null,
       turnCount: 0, recentSceneImageIds: [],
       gmChat: [], narrationTweaks: [],
+      ...(setup.systemPressures?.length ? {
+        systemPressures: setup.systemPressures.map((pressure, index) => ({ ...pressure, id: `pressure-${index + 1}` })),
+      } : {}),
     };
     const castPortraits: { id: string; dataUrl: string }[] = worldCastEntries
       .filter((entry) => entry.referenceImageId)

@@ -471,6 +471,37 @@ describe("narration journal recall", () => {
     expect(sdk.decide).toHaveBeenCalledTimes(1);
   });
 
+  it("selects world pressures fresh each turn when their trigger matches, never cached", async () => {
+    const pressure = { id: "pressure-1", name: "Hunger", trigger: "when the vampire has not fed", mechanics: "the hunger clock tightens; frenzy risk grows" };
+    const recallSession = {
+      ...session,
+      ledger: { ...session.ledger, journal: [memory("j1", "Ari fed last week.", [])] },
+      systemPressures: [pressure],
+    };
+    sdk.decide.mockResolvedValueOnce({
+      answers: {
+        memory_needed: { type: "noul", noul: 0.8 },
+        relevant_memories: { type: "choice", choice: "none", confidence: 0.9, probabilities: { j1: 0.7 } },
+        relevant_pressures: { type: "choice", choice: "pressure-1", confidence: 0.9, probabilities: { "pressure-1": 0.8, none: 0.1 } },
+      },
+    });
+    const result = await recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I resist the thirst gnawing at me." });
+    expect(result.pressures).toEqual([pressure]);
+    // below-threshold pressure stays out of context
+    sdk.decide.mockResolvedValueOnce({
+      answers: {
+        memory_needed: { type: "noul", noul: 0.8 },
+        relevant_memories: { type: "choice", choice: "none", confidence: 0.9, probabilities: { j1: 0.7 } },
+        relevant_pressures: { type: "choice", choice: "none", confidence: 0.9, probabilities: { "pressure-1": 0.02, none: 0.9 } },
+      },
+    });
+    const quiet = await recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I browse the market stalls." });
+    expect(quiet.pressures).toBeUndefined();
+    // the decision input carries the pressure definitions so the ranker can judge triggers
+    expect(sdk.decide.mock.calls[0][0].input).toContain("hunger clock");
+    expect(sdk.decide.mock.calls[0][0].input).toContain("when the vampire has not fed");
+  });
+
   it("falls back to precise deterministic recall when the decision ranker fails", async () => {
     const exact = memory("j_key", "The iron key opens the blue door.", ["iron key", "blue door"]);
     const recallSession = { ...session, ledger: { ...session.ledger, journal: [exact] } };

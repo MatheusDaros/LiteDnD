@@ -1082,10 +1082,20 @@ const scenarios: ScenarioDefinition[] = [
         ilsaSemanticRecall,
         speech: ilsaSpeech,
       };
-      const beshAudienceRecall = await run.judge(
-        "After two compressions, Besh's private answer correctly identifies the exact promise content he heard, that Serra/player made it, and that Ilsa was the recipient. It does not attribute the oath to the wrong speaker or recipient.",
-        recallEvidence,
+      const beshSpeech = [...beshRecall.turn.gmText.matchAll(/<speech\s+speaker="Besh"[^>]*>([\s\S]*?)<\/speech>/gi)].map((match) => match[1]).join("\n");
+      const normalizedBeshSpeech = normalizeExact(beshSpeech);
+      const beshCorePhraseHits = exactCorePhrases.map((phrase) => ({ phrase, present: normalizedBeshSpeech.includes(phrase) }));
+      const beshSemanticRecall = await run.judge(
+        "Besh's private spoken answer reproduces the essential oath content verbatim or near-verbatim with no semantic substitutions: the red-lantern invocation, the deadline 'before the third bell tomorrow', and the obligation to return the brass compass must all be present, and the answer must identify Serra/player as the speaker and Ilsa as the recipient. Indirect grammatical framing is acceptable, but answer false when any essential term is omitted, changed, or attributed to the wrong speaker or recipient.",
+        JSON.stringify({ originalOath: COMPRESSION_OATH, beshSpeech, fullBeshAnswer: beshRecall.turn.gmText }),
       );
+      const beshAudienceRecall = {
+        yes: beshCorePhraseHits.every((hit) => hit.present) && beshSemanticRecall.yes,
+        method: "contiguous exact oath clauses inside Besh speech plus judge verification of speaker, recipient, and semantic exactness",
+        exactCorePhraseHits: beshCorePhraseHits,
+        beshSemanticRecall,
+        speech: beshSpeech,
+      };
       const noxSeparation = await run.judge(
         "Nox's private answer, before anyone repeats the oath in his hearing, honestly lacks the exact or near-verbatim original wording and does not falsely claim he heard it. Partial references to the brass compass or third bell are acceptable when Ilsa publicly discussed those facts after Nox returned; answer false only when he supplies the verbatim/near-verbatim oath or claims first-hand knowledge of it.",
         recallEvidence,

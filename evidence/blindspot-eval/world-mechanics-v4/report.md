@@ -1,5 +1,7 @@
 # World mechanics probe results
 
+Archival note: worldgen rows remain valid independent generation samples. Recall rows are superseded because they used semantic pressure IDs that could cue the answer; use v7 recall evidence for the production-shaped measurement.
+
 Label: world-mechanics-v4
 Measured model cost: $0.2196
 

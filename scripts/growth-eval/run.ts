@@ -243,6 +243,46 @@ function separableStrengthClimbingBeats(): Beat[] {
   ];
 }
 
+function controlledStrengthHourBeats(): Beat[] {
+  return [
+    { player: "For the first full hour I carry heavy sandbags in short progressive sets, resting only long enough to keep the work safe.", gm: "The hour is sustained lifting and carrying. The yardmaster adds weight once, and the final carries are measurably heavier than the first." },
+    { player: "For the second full hour I repeat clean maximal stone lifts, lowering each stone under control before the next attempt.", gm: "The second hour remains direct maximal lifting. Your back and arms tremble from exertion, and the largest successful stone is heavier than the hour's first." },
+    { player: "For the third full hour I drag the weighted rope sled across the yard in repeated heavy pulls.", gm: "The sled load increases twice across the hour. The work is simple progressive exertion, with no craft or technique lesson beyond moving the weight." },
+    { player: "For the fourth full hour I perform loaded step-ups onto the stone bench in short heavy sets.", gm: "The final hour of the first day ends with a recorded increase in load. The yardmaster treats the whole day as structured strength conditioning." },
+    { player: "The next morning I spend the fifth full hour repeating progressive sandbag carries at the recorded loads.", gm: "You match yesterday's final weight sooner and then exceed it. The hour is again direct loaded carrying rather than any other craft." },
+    { player: "I spend the sixth full hour repeating maximal stone lifts with the same controlled progression.", gm: "The stone work remains slow, forceful, and measurable. You complete one lift that failed the day before." },
+    { player: "I spend the seventh full hour dragging the weighted sled in repeated heavy pulls.", gm: "The sled travels farther at the same load across the hour. The yardmaster records the simple increase in work performed." },
+    { player: "I spend the eighth full hour on a final progressive circuit and record the exact loads achieved.", gm: "The final hour consolidates the two days of direct conditioning: heavier carry, heavier lift, and farther drag are all entered in the plain training log." },
+  ];
+}
+
+function controlledClimbingHourBeats(): Beat[] {
+  return [
+    { player: "For the first full hour I practice exact foot placement on the low traverse, stopping for feedback whenever the guide corrects me.", gm: "Your feet begin landing quietly on chosen edges. The hour stays on safe low stone and centers on precision rather than strain." },
+    { player: "For the second full hour I drill quiet balance along the same low traverse, repeating short sections until they become smooth.", gm: "The guide corrects hip position and weight placement. You receive frequent feedback and rest before exertion can become the point." },
+    { player: "For the third full hour I practice shifting weight from foot to foot without pulling with my arms.", gm: "The movement becomes efficient and controlled. The craft is balance and technique, not power." },
+    { player: "For the fourth full hour I trace and climb three low routes slowly, reading the sequence before moving.", gm: "You learn to spot foot order, balance changes, and temporary stabilizers before starting. The first day ends as structured climbing-craft instruction." },
+    { player: "The next morning I spend the fifth full hour repeating precise foot-placement sections with the guide's feedback.", gm: "Your corrections become quicker and the chosen edges require fewer hesitations. The exercise remains low, safe, and technical." },
+    { player: "I spend the sixth full hour repeating quiet balance and weight-shift drills on fresh low routes.", gm: "The new routes still reward the same careful craft. You stop before arm fatigue and prioritize clean movement." },
+    { player: "I spend the seventh full hour route-reading and then climbing three further low sequences slowly.", gm: "Your explanations begin matching your movement: look ahead, place the foot, settle the hip, then move." },
+    { player: "I spend the eighth full hour demonstrating clean low traverses while explaining the route-reading method back to the guide.", gm: "The guide calls the final demonstrations real novice climbing craft: precise feet, controlled balance, and sound route judgment on safe low stone." },
+  ];
+}
+
+function controlledDistributionBeats(kind: "strength" | "climbing" | "split" | "varied"): Beat[] {
+  const strength = controlledStrengthHourBeats();
+  const climbing = controlledClimbingHourBeats();
+  if (kind === "strength") return strength;
+  if (kind === "climbing") return climbing;
+  if (kind === "split") return [...strength.slice(0, 4), ...climbing.slice(4, 8)];
+  return [
+    ...strength.slice(0, 3),
+    ...climbing.slice(0, 3),
+    { player: "For the seventh full hour I rehearse opening offers, silence, and walking away with the caravan negotiator through role-played bargaining drills.", gm: "The negotiator corrects your timing and makes you repeat the drills. The hour is focused bargaining practice with feedback." },
+    { player: "For the eighth full hour I perform a disciplined mock bargain, applying the opening-offer, silence, and walk-away lessons while the negotiator critiques the result.", gm: "You hold silence longer, avoid overexplaining, and reach a fair practice price. The negotiator identifies exactly which corrections improved the mock bargain." },
+  ];
+}
+
 function separableCraftFeatBeats(): Beat[] {
   return [
     { player: "I ask Master Seda for morning work on general unarmed fundamentals and afternoon lessons in the specific thunder-palm technique.", gm: "Seda agrees and marks the midday break plainly: footwork, guard, timing, and defense before it; the discrete thunder-palm sequence after it." },
@@ -298,6 +338,10 @@ const scenarios: Scenario[] = [
     expectation: "same training density as diluted-40k but all training is frontloaded, separating filler dilution from positional visibility",
     build: () => transcriptPaddedTo(dilutionTrainingBeats(), 40000, "tail"),
   },
+  { id: "controlled-strength-8h", expectation: "eight explicit one-hour direct strength blocks; reference dedicated amount", build: () => transcript(controlledDistributionBeats("strength")) },
+  { id: "controlled-climbing-8h", expectation: "eight explicit one-hour technical climbing blocks; reference dedicated craft amount", build: () => transcript(controlledDistributionBeats("climbing")) },
+  { id: "controlled-split-strength-climbing-8h", expectation: "four explicit one-hour strength blocks plus four explicit one-hour climbing blocks in the same total eight-hour chapter; per-capability amounts should reflect divided investment", build: () => transcript(controlledDistributionBeats("split")) },
+  { id: "controlled-varied-8h", expectation: "three explicit one-hour blocks each for strength and climbing plus two one-hour bargaining blocks in the same total eight-hour chapter; amounts should reflect divided investment", build: () => transcript(controlledDistributionBeats("varied")) },
   { id: "strength-conditioning-only", expectation: "direct varied strength conditioning should award str ability growth without inventing a craft skill", build: () => transcript(strengthConditioningBeats()) },
   { id: "climbing-technique-only", expectation: "light technical climbing lessons should award climbing/athletics craft growth without raw str growth", build: () => transcript(climbingTechniqueBeats()) },
   { id: "separable-strength-climbing", expectation: "separate strength-conditioning and climbing-craft episodes may legitimately award both str ability and climbing craft", build: () => transcript(separableStrengthClimbingBeats()) },

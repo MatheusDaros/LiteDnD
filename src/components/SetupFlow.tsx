@@ -100,6 +100,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   const setPlayingAs = (next: string | undefined) => { playingAsRef.current = next; setPlayingAsState(next); };
   const playingAsSeed = useRef("");
   const customDraftStash = useRef("");
+  const customGenderStash = useRef("");
   const lastAdopted = useRef<{ name: string; portrait?: string } | undefined>(undefined);
   const briefPainted = useRef(new Set<string>());
   const detailsSeed = useRef("");
@@ -178,6 +179,21 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
     if (!playingAs || !worldBrief) return;
     const entity = worldBrief.startingCharacters.find((candidate) => candidate.name === playingAs);
     if (!entity) {
+      // same undo as choosing custom creation: the stashed custom draft, name, and gender
+      // return exactly as the player left them rather than vanishing with the preset
+      if (lastAdopted.current) {
+        const adopted = lastAdopted.current;
+        setProperties((current) => {
+          if (current.name !== adopted.name) return current;
+          const stashedGender = customGenderStash.current;
+          customGenderStash.current = "";
+          return { ...current, name: "", ...(stashedGender ? { gender: stashedGender } : {}) };
+        });
+        if (adopted.portrait) setPortrait((current) => current === adopted.portrait ? undefined : current);
+      }
+      const stashedDraft = customDraftStash.current;
+      customDraftStash.current = "";
+      setCharacter(stashedDraft);
       setPlayingAs(undefined);
       playingAsSeed.current = "";
       lastAdopted.current = undefined;
@@ -251,7 +267,12 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   function adoptCastCharacter(entity: WorldBriefEntity) {
     const seedText = entity.summary;
     setPlayingAs(entity.name);
-    setProperties((current) => ({ ...current, name: entity.name }));
+    setProperties((current) => {
+      // the custom profile's gender is stashed with its draft — the preset's gender choice
+      // must never overwrite what the player picked for their own character
+      if (current.gender) customGenderStash.current = current.gender;
+      return { ...current, name: entity.name };
+    });
     setCharacter((current) => {
       // the preset's concept IS the character now — a hidden custom draft must never drive the
       // sheet or story for a pre-made character. custom writing is stashed, not destroyed:
@@ -275,7 +296,12 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
     // undo whatever the adoption planted, but only where the player left it untouched
     if (lastAdopted.current) {
       const adopted = lastAdopted.current;
-      setProperties((current) => current.name === adopted.name ? { ...current, name: "" } : current);
+      setProperties((current) => {
+        if (current.name !== adopted.name) return current;
+        const stashed = customGenderStash.current;
+        customGenderStash.current = "";
+        return { ...current, name: "", ...(stashed ? { gender: stashed } : {}) };
+      });
       if (adopted.portrait) setPortrait((current) => current === adopted.portrait ? undefined : current);
     }
     const seed = playingAsSeed.current;

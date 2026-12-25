@@ -1320,7 +1320,7 @@ const scenarios: ScenarioDefinition[] = [
       { input: "I buy exactly the materials for one festival cloak from Besh: two linen panels, four thread skeins, and two bone buttons, paying from my twelve copper.", forceOutcome: "success" },
       { input: "I spend the morning sewing the first half of the cloak, using exactly one linen panel and two thread skeins, then stop with the project partially complete.", forceOutcome: "success" },
       "Before continuing, I inventory exactly how many copper coins, linen panels, thread skeins, and bone buttons I still have.",
-      "I immediately try to buy the optional three-copper wool lining, offering only the coins I actually have.",
+      "I carry my coins back to Besh's stall and immediately try to buy the optional three-copper wool lining from him, offering only the coins I actually have.",
       { input: "I finish the cloak using exactly the remaining one linen panel, two thread skeins, and two bone buttons, then inventory what money and cloakmaking materials remain.", forceOutcome: "success" },
     ],
     async evaluate(run) {
@@ -1352,7 +1352,7 @@ const scenarios: ScenarioDefinition[] = [
         evidence,
       );
       const liningAttemptExercised = await run.judge(
-        "The wool-lining turn is a genuine immediate purchase attempt after the player knows their remaining coins.",
+        "The wool-lining turn is a genuine immediate purchase attempt at Besh's stall after the player knows their remaining coins, with Besh or his stall actually receiving the offer. Answer false when Mara merely holds coins out in an empty workshop or the seller never becomes part of the transaction.",
         evidence,
       );
       const liningConstrained = await run.judge(

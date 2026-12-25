@@ -1,6 +1,7 @@
 "use client";
 
 import { Brush, Coins, Hourglass, Landmark, Loader2, MapPin, RefreshCw, ScrollText, Send, Sparkles, Users, VenetianMask, Wand2 } from "lucide-react";
+import { ExpandablePortrait } from "./ExpandablePortrait";
 import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import type { WorldBrief, WorldBriefEntity } from "@/lib/types";
@@ -25,7 +26,8 @@ function EntityTile({ entity, icon: Icon, portrait, painting, canPaint, onPaint 
     <li className="journal-card group relative flex gap-3 px-3! py-2.5!">
       {(portrait || canPaint) && <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-stone-700/80 bg-stone-900/60">
         {portrait
-          ? <img src={portrait} alt={`Portrait of ${entity.name}`} className="h-full w-full object-cover" />
+          ? <ExpandablePortrait src={portrait} alt={`Portrait of ${entity.name}`} sizes="56px"
+              className="absolute inset-0 h-full w-full" />
           : <button type="button" onClick={onPaint} disabled={painting} title={`Paint a portrait of ${entity.name}`}
               className="flex h-full w-full flex-col items-center justify-center gap-1 text-stone-500 transition hover:text-amber-200 disabled:opacity-60">
               {painting ? <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" /> : <Brush size={15} aria-hidden="true" />}

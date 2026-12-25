@@ -259,7 +259,7 @@ function simulateCache(turnRows: { turnId: string; coastalIndex: number; blocks:
     for (const block of turn.blocks) {
       const state = states.get(block.type) ?? { lowStreak: 0, evicted: false };
       let reloadedBeforeUse = false;
-      if (state.evicted && block.decisionScore >= 2) {
+      if (state.evicted && block.decisionScore > 1) {
         state.lowStreak = 0;
         state.evicted = false;
         reloads += 1;

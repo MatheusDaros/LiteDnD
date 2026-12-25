@@ -205,18 +205,11 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
       <form onSubmit={(event) => void send(event)} className="border-t border-stone-700 p-3">
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/90 transition focus-within:border-amber-500/50 focus-within:ring-2 focus-within:ring-amber-500/15">
           <textarea aria-label={`Ask the ${kind} assistant`} rows={2} value={input} disabled={busy} onChange={(event) => setInput(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                void send();
-              }
-            }}
             placeholder={kind === "world" ? "Ask for a world, a reference, or a change…" : "Ask for a character concept or a change…"}
             className="block min-h-11 w-full resize-none bg-transparent px-3.5 pb-1 pt-3 text-sm leading-relaxed placeholder:text-stone-400 focus-visible:outline-none! disabled:opacity-60" />
           <div className="flex items-center justify-between gap-3 pb-2 pl-3.5 pr-2">
             <p className="text-xs leading-snug text-stone-500">
-              Enter to send <span className="hidden min-[420px]:inline" aria-hidden="true">· </span>
-              <span className="block min-[420px]:inline">Shift+Enter for a new line</span>
+              Enter adds a new line · Send submits
             </p>
             <button type="submit" className="button button-primary shrink-0 rounded-xl!" disabled={!input.trim() || busy} aria-label="Send setup message">
               {pending ? <LoaderCircle className="motion-safe:animate-spin" size={16} /> : <ArrowUp size={16} aria-hidden="true" />}

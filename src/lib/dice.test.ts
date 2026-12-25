@@ -171,8 +171,8 @@ describe("dice resolution", () => {
 });
 
 describe("normalizePlayerMechanics", () => {
-  it("clamps starting scores and totals for hard mode", () => {
-    const { mechanics: normalized, adjustments } = normalizePlayerMechanics({
+  it("starting sheets are not count-capped — strictness is adjudicator guidance, scale bounds still apply", () => {
+    const { mechanics: normalized } = normalizePlayerMechanics({
       abilityScores: { str: 18, dex: 18, con: 16, int: 14, wis: 14, cha: 12 },
       skills: [
         { label: "Stealth", ability: "dex" },
@@ -180,11 +180,26 @@ describe("normalizePlayerMechanics", () => {
         { label: "Lore", ability: "int" },
       ],
       feats: ["Godlike toughness"],
-    }, "hard");
-    for (const score of Object.values(normalized.abilityScores)) expect(score).toBeLessThanOrEqual(13);
-    expect(normalized.skills.length).toBeLessThanOrEqual(2);
-    expect(normalized.feats.length).toBe(0);
-    expect(adjustments.length).toBeGreaterThan(0);
+    });
+    // creation-time power is the adjudicator LLM's judgment, never hardcoded count caps:
+    // all skills and feats survive normalization even on hard mode
+    expect(normalized.skills.length).toBe(3);
+    expect(normalized.feats.length).toBe(1);
+    expect(normalized.abilityScores.str).toBe(18);
+    // the mechanical scale itself still bounds scores at creation
+    const { mechanics: overScale } = normalizePlayerMechanics({
+      abilityScores: { str: 24, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+      skills: [], feats: [],
+    });
+    expect(overScale.abilityScores.str).toBe(20);
+    // normalization never cuts a legitimately-built sheet: progression ceilings
+    // are enforced where increases happen (applyChapterGrowth), not retroactively —
+    // a revision of a strong starting sheet must survive normalization intact
+    const { mechanics: progressed } = normalizePlayerMechanics({
+      abilityScores: { str: 19, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+      skills: [], feats: [],
+    });
+    expect(progressed.abilityScores.str).toBe(19);
   });
 
   it("normal mode accepts a standard-array-like hero", () => {
@@ -192,7 +207,7 @@ describe("normalizePlayerMechanics", () => {
       abilityScores: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 },
       skills: [{ label: "athletics", ability: "str" }],
       feats: ["soldier training"],
-    }, "normal");
+    });
     expect(normalized.abilityScores.str).toBe(15);
     expect(adjustments).toEqual([]);
   });
@@ -200,7 +215,7 @@ describe("normalizePlayerMechanics", () => {
   it("sandbox leaves powerful characters untouched", () => {
     const { mechanics: normalized } = normalizePlayerMechanics({
       abilityScores: { str: 20, dex: 20, con: 20, int: 20, wis: 20, cha: 20 },
-    }, "sandbox");
+    });
     expect(normalized.abilityScores.str).toBe(20);
   });
 });

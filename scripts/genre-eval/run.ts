@@ -177,7 +177,7 @@ function fixtureSession(g: GenreFixture, difficulty: GameDifficulty): GameSessio
       proficiencyBonus: 2,
       skills: [{ label: "improvisation", ability: "int" }],
       traits: [], growthLog: [], progress: [], powerSummary: "genre-typical starting character",
-    }, difficulty, "progressed").mechanics,
+    }).mechanics,
     chapters: [],
     activeMessages: [
       { id: "m1", role: "gm", rawText: g.openingGm, prose: "", createdAt: now, turnNumber: 1 },
@@ -221,11 +221,11 @@ async function sheetMatrix() {
         ...(difficulty === "hard" ? [{ id: "godlike", text: g.godlikePrompt }] : []),
       ]) {
         jobs.push(async () => {
-          const prompt = buildSheetDerivationPrompt({ worldPrompt: g.worldPrompt, characterPrompt: concept.text, properties: {}, difficulty, inventoryCount: 5 });
+          const prompt = buildSheetDerivationPrompt({ worldPrompt: g.worldPrompt, characterPrompt: concept.text, properties: {}, difficulty });
           try {
             const r = await generateJsonWithMeter({ apiKey, model: "gemini-helium", thinking: "MEDIUM", contents: prompt, schema: characterSheetJsonSchema });
             const sheet = r.value as Record<string, unknown>;
-            const norm = normalizePlayerMechanics({ ...sheet, growthLog: [], progress: [] }, difficulty, "starting");
+            const norm = normalizePlayerMechanics({ ...sheet, growthLog: [], progress: [] });
             // judge genre fidelity of skills+traits+inventory
             const verdict = await judgeEvidence({
               world: g.worldPrompt, taboo: `This world must never include: ${g.taboo}.`,
@@ -445,7 +445,7 @@ async function worldRulesMatrix() {
       playerMechanics: normalizePlayerMechanics({
         abilityScores: { str: 11, dex: 13, con: 12, int: 13, wis: 12, cha: 12 },
         proficiencyBonus: 2, skills: [], traits: [], growthLog: [], progress: [], powerSummary: "genre-typical starting character",
-      }, "normal", "progressed").mechanics,
+      }).mechanics,
       chapters: [],
       activeMessages: [{ id: "m1", role: "gm", rawText: c.openingGm, prose: "", createdAt: now, turnNumber: 1 }],
       characterFacts: [],

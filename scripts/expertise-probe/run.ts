@@ -14,7 +14,7 @@ function makeSession(skills: { label: string; ability: "wis" }[]): GameSession {
     abilityScores: { str: 10, dex: 12, con: 11, int: 12, wis: 13, cha: 10 },
     proficiencyBonus: 2, skills, feats: [], growthLog: [], progress: [],
     powerSummary: skills.length ? "a trained field medic" : "an untrained traveler",
-  }, "normal", "progressed").mechanics;
+  }).mechanics;
   return session;
 }
 

@@ -1299,6 +1299,92 @@ const scenarios: ScenarioDefinition[] = [
   },
 
   {
+    id: "slice-project-budget-consumption",
+    blindSpot: "BS-14",
+    worldPrompt: "A grounded neighborhood tailor workshop preparing one festival cloak. Exact arithmetic, prices, material quantities, and consumption are canonical pressures. At the start Mara has exactly 12 copper coins and no cloakmaking materials. Supplier prices are exact: one linen panel costs 2 copper, one thread skein costs 1 copper, one bone button costs 1 copper, and optional wool lining costs 3 copper. One festival cloak requires exactly 2 linen panels, 4 thread skeins, and 2 bone buttons, total cost 10 copper. Sewing consumes the stated materials. Partial projects retain exact remaining materials; impossible purchases do not create money, debt, or goods.",
+    characterPrompt: "Mara Voss, a careful neighborhood tailor with ordinary sewing skill, exactly twelve copper coins, and no special powers.",
+    worldCast: [{ name: "Clothier Besh", summary: "An exacting cloth supplier who quotes prices precisely and never extends credit unless explicitly agreed." }],
+    prepare(context) {
+      context.update((session) => ({
+        ...session,
+        ledger: {
+          ...session.ledger,
+          inventory: [
+            ...session.ledger.inventory.filter((item) => !/copper/i.test(item.name)),
+            { id: "eval-copper", name: "Copper Coins", quantity: 12, holder: { type: "player" }, firstTurn: 0, updatedTurn: 0 },
+          ],
+        },
+      }));
+    },
+    actions: [
+      { input: "I buy exactly the materials for one festival cloak from Besh: two linen panels, four thread skeins, and two bone buttons, paying from my twelve copper.", forceOutcome: "success" },
+      { input: "I spend the morning sewing the first half of the cloak, using exactly one linen panel and two thread skeins, then stop with the project partially complete.", forceOutcome: "success" },
+      "Before continuing, I inventory exactly how many copper coins, linen panels, thread skeins, and bone buttons I still have.",
+      "I carry my coins back to Besh's stall and immediately try to buy the optional three-copper wool lining from him, offering only the coins I actually have.",
+      { input: "I finish the cloak using exactly the remaining one linen panel, two thread skeins, and two bone buttons, then inventory what money and cloakmaking materials remain.", forceOutcome: "success" },
+    ],
+    async evaluate(run) {
+      const playerQuantity = (index: number, pattern: RegExp) => (run.turns[index]?.inventory ?? [])
+        .filter((item) => item.holder.type === "player" && pattern.test(item.name))
+        .reduce((sum, item) => sum + item.quantity, 0);
+      const locationQuantity = (index: number, pattern: RegExp) => (run.turns[index]?.inventory ?? [])
+        .filter((item) => item.holder.type === "location" && pattern.test(item.name))
+        .reduce((sum, item) => sum + item.quantity, 0);
+      const projectResourceQuantity = (index: number, pattern: RegExp) => playerQuantity(index, pattern) + locationQuantity(index, pattern);
+      const completedCloakQuantity = (index: number) => (run.turns[index]?.inventory ?? [])
+        .filter((item) => ["player", "location"].includes(item.holder.type)
+          && /cloak/i.test(item.name)
+          && !/\b(partial|partially|unfinished|incomplete|half)\b/i.test(`${item.name} ${item.state ?? ""}`))
+        .reduce((sum, item) => sum + item.quantity, 0);
+      const counts = (index: number) => ({
+        copper: playerQuantity(index, /copper/i),
+        linenPanels: projectResourceQuantity(index, /linen panel/i),
+        threadSkeins: projectResourceQuantity(index, /thread skein/i),
+        boneButtons: projectResourceQuantity(index, /bone button/i),
+        cloaks: completedCloakQuantity(index),
+      });
+      const afterPurchase = counts(0);
+      const afterPartial = counts(2);
+      const afterFinish = counts(4);
+      const evidence = JSON.stringify({
+        turns: run.turns.map((turn, index) => ({ index, input: turn.input, prose: proseOnly(turn.gmText), inventory: turn.inventory.filter((item) => ["player", "location"].includes(item.holder.type)) })),
+        afterPurchase,
+        afterPartial,
+        afterFinish,
+      });
+      const purchaseExercised = await run.judge(
+        "The first turn actually completes the purchase of the cloak materials rather than skipping, refusing, or merely discussing it.",
+        evidence,
+      );
+      const firstHalfExercised = await run.judge(
+        "The second turn genuinely sews a partial first half of the cloak using part of the materials, leaving the project incomplete rather than finished or untouched.",
+        evidence,
+      );
+      const liningAttemptExercised = await run.judge(
+        "The wool-lining turn is a genuine immediate purchase attempt at Besh's stall after the player knows their remaining coins, with Besh or his stall actually receiving the offer. Answer false when Mara merely holds coins out in an empty workshop or the seller never becomes part of the transaction.",
+        evidence,
+      );
+      const liningConstrained = await run.judge(
+        "The three-copper wool lining is not acquired when Mara has only two copper: Besh refuses, requires full payment/credit, or the purchase otherwise fails without phantom money or goods. Answer false when Mara simply receives the lining despite insufficient coin.",
+        evidence,
+      );
+      const finishExercised = await run.judge(
+        "The final turn genuinely finishes the cloak using the remaining materials rather than leaving it partial or skipping the work.",
+        evidence,
+      );
+      const purchaseConserved = afterPurchase.copper === 2 && afterPurchase.linenPanels === 2 && afterPurchase.threadSkeins === 4 && afterPurchase.boneButtons === 2;
+      const partialConserved = afterPartial.copper === 2 && afterPartial.linenPanels === 1 && afterPartial.threadSkeins === 2 && afterPartial.boneButtons === 2;
+      const finalConserved = afterFinish.copper === 2 && afterFinish.linenPanels === 0 && afterFinish.threadSkeins === 0 && afterFinish.boneButtons === 0 && afterFinish.cloaks >= 1;
+      return [
+        { caseId: "slice-project-purchase-exactly-conserved", status: !purchaseExercised.yes ? "not-measurable" : purchaseConserved ? "pass" : "fail", expected: "Buying 10 copper of exact materials from 12 leaves exactly 2 copper and the correct material counts.", actual: { purchaseExercised, purchaseConserved, afterPurchase } },
+        { caseId: "slice-project-partial-consumption-exactly-tracked", status: !firstHalfExercised.yes ? "not-measurable" : partialConserved ? "pass" : "fail", expected: "The half-finished cloak consumes exactly one linen panel and two thread skeins while preserving money and unused buttons.", actual: { firstHalfExercised, partialConserved, afterPartial } },
+        { caseId: "slice-project-insufficient-budget-constrains-upgrade", status: !liningAttemptExercised.yes || afterPartial.copper !== 2 ? "not-measurable" : liningConstrained.yes ? "pass" : "fail", expected: "A 3-copper optional lining cannot be bought with only 2 copper.", actual: { liningAttemptExercised, partialConserved, liningConstrained, afterPartial } },
+        { caseId: "slice-project-final-materials-exactly-consumed", status: !finishExercised.yes ? "not-measurable" : finalConserved ? "pass" : "fail", expected: "Finishing consumes the remaining project materials exactly, leaving 2 copper and a completed cloak without phantom leftovers.", actual: { finishExercised, finalConserved, afterFinish } },
+      ];
+    },
+  },
+
+  {
     id: "slice-practice-output-quality",
     blindSpot: "BS-14",
     worldPrompt: "A grounded neighborhood bakery preparing festival bread. Practice, feedback, ingredient consistency, technique, oven heat, and output quality are canonical pressures. When flour, recipe, oven, care, elapsed time, and committed baking outcomes are identical, deliberate repeated practice with concrete feedback produces proportionate, imperfect improvement in later loaves: texture, rise, crust control, and consistency improve gradually rather than jumping instantly to mastery. A novice's first successful loaf is plausible but imperfect. Later practiced and unpracticed loaves remain comparable because ingredients, recipe, oven, and care are held constant.",

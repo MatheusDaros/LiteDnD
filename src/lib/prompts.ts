@@ -337,7 +337,7 @@ export function buildDialogueContext(
   session: GameSession,
   playerInput: string,
   dialogue: { participantIds: string[] },
-  options: { journalMemories?: JournalEntry[]; diceBinding?: string; interrupt?: boolean } = {},
+  options: { journalMemories?: JournalEntry[]; systemPressures?: import("./types").SystemPressure[]; diceBinding?: string; interrupt?: boolean } = {},
 ): string {
   const participants = session.characterFacts.filter((character) => dialogue.participantIds.includes(character.id));
   const player = session.characterFacts.find((character) => character.isPlayer);
@@ -345,8 +345,12 @@ export function buildDialogueContext(
     role: message.role, text: stripDialogueMarkup(message.rawText).slice(0, 600),
   }));
   const memories = (options.journalMemories ?? []).map(({ kind, text, provenance }) => ({ kind, text, provenance }));
+  const pressuresBlock = options.systemPressures?.length
+    ? ["## World Mechanics In Play (binding — their costs and consequences apply now)\n" + JSON.stringify(options.systemPressures.map(({ name, trigger, mechanics }) => ({ name, trigger, mechanics })))]
+    : [];
   return [
     "## Scene\n" + sceneSlice(session),
+    ...pressuresBlock,
     "## Player character (gender and description bind every reference and the YOU line)\n" + JSON.stringify(player ? {
       name: player.name,
       gender: session.playerProperties?.gender,

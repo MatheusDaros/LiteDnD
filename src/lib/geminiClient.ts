@@ -352,11 +352,16 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
             criteria: Object.fromEntries([...candidates.map(({ id }) => [id, ""]), ["none", ""]]),
           },
         } : {}),
-        relevant_pressures: {
-          type: "choice",
-          instructions: "Choose the world-pressure IDs whose trigger matches this turn's situation — the mechanic is in play because of what is happening now (feeding time in a vampire world, hacking under surveillance, sailing in heavy weather). Choose none whenever no pressure's trigger matches: most turns in most scenes engage no world mechanic, and a pressure that does not apply must stay out of context.",
-          criteria: Object.fromEntries([...(session.systemPressures ?? []).map(({ id }) => [id ?? "", ""]), ["none", ""]]),
-        },
+        // same two-criteria constraint as memories: with no declared pressures the question
+        // cannot exist at all — a single-option choice throws the whole decision call away
+        // and with it the campaign's semantic recall
+        ...(session.systemPressures?.length ? {
+          relevant_pressures: {
+            type: "choice",
+            instructions: "Choose the world-pressure IDs whose trigger matches this turn's situation — the mechanic is in play because of what is happening now (feeding time in a vampire world, hacking under surveillance, sailing in heavy weather). Choose none whenever no pressure's trigger matches: most turns in most scenes engage no world mechanic, and a pressure that does not apply must stay out of context.",
+            criteria: Object.fromEntries([...(session.systemPressures ?? []).map(({ id }) => [id ?? "", ""]), ["none", ""]]),
+          },
+        } : {}),
       },
     });
     reportMeasuredCost(request, "memory-rank", generationUsageFromInteraction(response.usage));
@@ -872,6 +877,13 @@ export async function reviseWorldBrief(request: ModelRequest & {
   const reply = object(result) && typeof (result as { reply?: unknown }).reply === "string" ? (result as { reply: string }).reply.trim() : "";
   try {
     const brief = coerceWorldBrief(result);
+    // a revision that never mentions pressures did not delete them: omission of the optional
+    // field is the model editing something else, not a removal instruction. only an explicit
+    // empty array in the response clears them
+    if (!brief.systemPressures?.length && request.brief.systemPressures?.length
+        && !(object(result) && Array.isArray((result as Record<string, unknown>).systemPressures) && (result as { systemPressures: unknown[] }).systemPressures.length === 0)) {
+      brief.systemPressures = request.brief.systemPressures;
+    }
     return { brief, reply: reply || "The brief is updated." };
   } catch {
     // the revision gutted the world's spine — treat it as a no-op the player can rephrase from,

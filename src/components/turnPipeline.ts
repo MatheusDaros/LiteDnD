@@ -774,6 +774,7 @@ export async function runDialogueExchange({
     prompt: buildDialogueContext(session, input, dialogue, {
       journalMemories,
       interrupt,
+      ...(recall.pressures?.length ? { systemPressures: recall.pressures } : {}),
       ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}),
     }),
     onGenerationCost,

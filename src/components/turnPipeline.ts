@@ -458,22 +458,21 @@ export function switchTurnVariant({ session, messageId, canonIndex }: {
   // identity survives canon switches exactly as it survives regeneration: a portrait or voice
   // card generated after the turn is stable identity, not a turn outcome — carry it from the
   // current facts or an NPC existing in only one variant would lose their assets
-  // portraits and voice cards are generated assets — identity, not turn outcomes. agendas are
-  // both at once: want/scheme/leverage are durable motivational truth about the same person
-  // (an NPC introduced in either telling is still themselves), while progress is narrative
-  // state that must never cross branches. carry the motivation, drop the progress — otherwise
-  // a discarded branch leaks plot advancement that never happened in the selected narration
+  // portraits, voice cards, and agendas carry whole across a switch: they are identity of the
+  // same person, generated assets rather than turn outcomes. agenda progress cannot have
+  // advanced beyond its introduction baseline here — variants only live on the latest turn and
+  // switching is refused once dialogue beats follow it, so no post-turn advancement exists to
+  // leak. whatever the branch's own extraction wrote always wins through the patch replay
   const currentIdentity = new Map(session.characterFacts.flatMap(({ id, voiceCard, agenda, referenceImageId }) =>
     (voiceCard || agenda || referenceImageId) ? [[id, { voiceCard, agenda, referenceImageId }] as const] : []));
   const finalFacts = (ledgerUpdate?.characterFacts ?? rolledBackFacts).map((character) => {
     const carried = currentIdentity.get(character.id);
     if (!carried) return character;
-    const baselineAgenda = carried.agenda ? { ...carried.agenda, progress: undefined } : undefined;
     return {
       ...character,
       ...(character.referenceImageId || !carried.referenceImageId ? {} : { referenceImageId: carried.referenceImageId }),
       ...(character.voiceCard || !carried.voiceCard ? {} : { voiceCard: carried.voiceCard }),
-      ...(character.agenda || !baselineAgenda ? {} : { agenda: baselineAgenda }),
+      ...(character.agenda || !carried.agenda ? {} : { agenda: carried.agenda }),
     };
   });
   const inventoryDelta = diffInventory(memoryBefore.ledger.inventory, finalLedger.inventory);

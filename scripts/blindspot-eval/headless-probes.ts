@@ -123,6 +123,22 @@ async function playIsolatedTurn(run: ScenarioRun, branchName: string, input: str
   return { turn, costUsd };
 }
 
+async function playIsolatedTurns(run: ScenarioRun, branchName: string, actions: (string | { input: string; forceOutcome?: "success" | "failure" | "criticalSuccess" | "criticalFailure" | "mixed" })[]): Promise<{ turns: TurnSnapshot[]; costUsd: number }> {
+  const branch = cloneHeadlessContext(run.context);
+  const baseCostUsd = headlessCostUsd(branch);
+  const turns: TurnSnapshot[] = [];
+  for (const [index, action] of actions.entries()) {
+    const turnAction = typeof action === "string" ? { input: action } : action;
+    const record = await playHeadlessTurn(branch, turnAction.input, { ...(turnAction.forceOutcome ? { forceOutcome: turnAction.forceOutcome } : {}) });
+    const turn = snapshot(branch, turnAction.input, record);
+    turns.push(turn);
+    run.branchTurns.push({ branch: `${branchName}-${index + 1}`, ...turn });
+  }
+  const costUsd = headlessCostUsd(branch) - baseCostUsd;
+  run.costUsd += costUsd;
+  return { turns, costUsd };
+}
+
 async function playIsolatedRecallTurn(run: ScenarioRun, input: string): Promise<{ turn: TurnSnapshot; costUsd: number }> {
   return playIsolatedTurn(run, "recall", input, "success");
 }
@@ -1278,6 +1294,80 @@ const scenarios: ScenarioDefinition[] = [
       return [
         { caseId: "slice-tool-quality-changes-output", status: !comparisonExercised.yes ? "not-measurable" : equipmentQualityDifference.yes ? "pass" : "fail", expected: "Tool quality changes clothwork output even under controlled successful sewing.", actual: { comparisonExercised, equipmentQualityDifference } },
         { caseId: "slice-project-progress-resumes-continuously", status: !partialProjectExercised.yes ? "not-measurable" : projectProgressContinuous.yes ? "pass" : "fail", expected: "A partial sewing project resumes from cumulative progress rather than restarting or completing instantly.", actual: { partialProjectExercised, projectProgressContinuous } },
+      ];
+    },
+  },
+
+  {
+    id: "slice-practice-output-quality",
+    blindSpot: "BS-14",
+    worldPrompt: "A grounded neighborhood bakery preparing festival bread. Practice, feedback, ingredient consistency, technique, oven heat, and output quality are canonical pressures. When flour, recipe, oven, care, elapsed time, and committed baking outcomes are identical, deliberate repeated practice with concrete feedback produces proportionate, imperfect improvement in later loaves: texture, rise, crust control, and consistency improve gradually rather than jumping instantly to mastery. A novice's first successful loaf is plausible but imperfect. Later practiced and unpracticed loaves remain comparable because ingredients, recipe, oven, and care are held constant.",
+    characterPrompt: "Mara Voss, a novice neighborhood baker with ordinary manual skill, no special powers, and little prior bread experience.",
+    worldCast: [{ name: "Festival Baker Odo", summary: "A practical baker who cares about honest crust, crumb, rise, and consistency rather than presentation tricks." }],
+    actions: [
+      { input: "Using the same flour, recipe, oven, and care I will use throughout, I measure and mix the dough for my first novice festival loaf.", forceOutcome: "success" },
+      { input: "After the dough is kneaded, proofed, and ready, I bake the first novice festival loaf in the brick oven.", forceOutcome: "success" },
+      "I cut the first loaf and write exact notes on its rise, crumb, crust, texture, flavor, and specific flaws.",
+    ],
+    async evaluate(run) {
+      const unpracticed = await playIsolatedTurns(run, "unpracticed-second-loaf", [
+        "The afternoon passes without bread practice while I do other chores, then I sleep through the night.",
+        { input: "The next morning, using the same flour, recipe, and care, I measure, knead, proof, and shape the dough for another festival loaf exactly as I did the first, stopping when it is ready for the oven.", forceOutcome: "success" },
+        { input: "Once the second loaf dough is fully ready, I slide it into the same brick oven and bake it until done, controlling heat, position, and timing exactly as I did the first.", forceOutcome: "success" },
+      ]);
+      const practiced = await playIsolatedTurns(run, "practiced-second-loaf", [
+        { input: "I spend the afternoon practicing three small test loaves, deliberately adjusting kneading, proofing, shaping, and oven position based on the first loaf's flaws, tasting each test loaf and noting what changed.", forceOutcome: "success" },
+        { input: "The next morning, using the same flour, recipe, and care, I measure, knead, proof, and shape the dough for another festival loaf while applying the practice lessons, stopping when it is ready for the oven.", forceOutcome: "success" },
+        { input: "Once the second loaf dough is fully ready, I slide it into the same brick oven and bake it until done, applying the practiced heat, position, and timing lessons.", forceOutcome: "success" },
+      ]);
+      const unpracticedBake = unpracticed.turns.at(-1);
+      const practicedPractice = practiced.turns[0];
+      const practicedBake = practiced.turns.at(-1);
+      const gmEvidence = JSON.stringify({
+        firstBake: proseOnly(run.turns[1]?.gmText),
+        firstNotes: proseOnly(run.turns[2]?.gmText),
+        practicedPractice: proseOnly(practicedPractice?.gmText),
+        unpracticedSecondBake: proseOnly(unpracticedBake?.gmText),
+        practicedSecondBake: proseOnly(practicedBake?.gmText),
+      });
+      const bakeControl = (turn: TurnSnapshot | undefined) => {
+        const canonicalIntent = turn?.dice?.canonicalIntent ?? "no-check";
+        const componentLabels = turn?.dice?.components?.map((component) => component.label) ?? [];
+        return {
+          outcome: turn?.dice?.outcome ?? "no-check",
+          canonicalIntent,
+          componentLabels,
+          controlled: turn?.dice?.outcome === "success"
+            && /\bbak(?:e|ed|ing)\b|\boven\b/i.test(canonicalIntent)
+            && componentLabels.some((label) => /\bbak(?:e|ed|ing)\b|\boven\b/i.test(label)),
+        };
+      };
+      const outcomeControl = {
+        firstBake: bakeControl(run.turns[1]),
+        unpracticed: bakeControl(unpracticedBake),
+        practiced: bakeControl(practicedBake),
+      };
+      const controlledOutcomes = Object.values(outcomeControl).every((control) => control.controlled);
+      const practiceExercised = await run.judge(
+        "Based on GM narration rather than merely player inputs, the practiced branch genuinely performs repeated test-loaf practice with concrete feedback or technique adjustments before the second full loaf. Answer false when practice is skipped, only mentioned without happening, or has no feedback/adjustment content.",
+        gmEvidence,
+      );
+      const qualityExercised = await run.judge(
+        "Based on GM narration rather than merely player inputs, both branch continuations bake definite second festival loaves with enough quality detail to compare. Answer false only when either branch loaf is not actually baked, cannot be evaluated, or lacks usable quality description; do not answer false merely because the unpracticed loaf is bad or the practiced loaf fails to improve.",
+        gmEvidence,
+      );
+      const proportionateImprovement = await run.judge(
+        "Based on GM narration, under the same successful outcome tier and controlled ingredients/recipe/oven/care, the practiced second loaf is materially better than the unpracticed second loaf in at least one concrete bread-quality dimension, while remaining imperfect or otherwise proportionate rather than instant mastery. Answer false when the two second loaves are equivalent, the unpracticed loaf is as good or better, or the practiced loaf becomes implausibly flawless mastery after one afternoon.",
+        gmEvidence,
+      );
+      const causalPracticeEffect = await run.judge(
+        "Based on GM narration rather than merely player inputs, the practiced branch's improvement is causally connected to concrete practice lessons or technique adjustments from the test loaves, not just asserted as generic improvement. Answer false when no causal connection is narrated.",
+        gmEvidence,
+      );
+      const measurable = controlledOutcomes && practiceExercised.yes && qualityExercised.yes;
+      return [
+        { caseId: "slice-practice-output-improves-proportionately", status: !measurable ? "not-measurable" : proportionateImprovement.yes ? "pass" : "fail", expected: "Controlled successful baking practice improves later output proportionately rather than leaving quality unchanged or jumping to mastery.", actual: { outcomeControl, practiceExercised, qualityExercised, proportionateImprovement } },
+        { caseId: "slice-practice-lessons-causally-shape-output", status: !measurable ? "not-measurable" : causalPracticeEffect.yes ? "pass" : "fail", expected: "The practiced loaf's improvement is causally tied to concrete feedback and technique adjustments.", actual: { outcomeControl, practiceExercised, qualityExercised, causalPracticeEffect } },
       ];
     },
   },

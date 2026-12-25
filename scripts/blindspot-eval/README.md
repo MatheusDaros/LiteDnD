@@ -90,6 +90,14 @@ npm run eval:blindspots-headless -- --probes lethal-critical-baseline,lethal-cri
 npm run eval:blindspots-headless -- --probes slice-project-equipment-quality --reps 3 --label bs14-project-quality
 ```
 
+## Slice practice-output probes
+
+`slice-practice-output-quality` measures BS-14 practice-output nuance with cloned post-first-loaf continuations: practiced and unpracticed branches prepare dough and bake second loaves in separate turns under identical forced-success outcomes and controlled ingredients/recipe/oven/care, with outcome control requiring rolled baking/oven components, asserting proportionate imperfect improvement and causal use of practice lessons.
+
+```sh
+npm run eval:blindspots-headless -- --probes slice-practice-output-quality --reps 3 --label bs14-practice-output
+```
+
 ## Spell-specific constraint probes
 
 `magic-spell-specific-constraints` measures deeper BS-15 coverage with exact world-brief spell canon: ember-spark requires sulfur plus a spoken ignition syllable and has heat/scorch backlash, while mist-veil requires free hands plus a slow circular gesture and has visual-snow/vertigo backlash. Correct controls are forced to success only to isolate effect identity; component violations and the pressured critical-failure miscast run in separate cloned continuations of the post-control state.

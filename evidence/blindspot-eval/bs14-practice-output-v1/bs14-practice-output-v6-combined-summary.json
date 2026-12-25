@@ -1,0 +1,27 @@
+{
+  "label": "bs14-practice-output-v6-combined",
+  "note": "Three independent repetitions of the same final split-preparation/split-baking design: v6a repetition 1 plus v6b repetitions 1-2. The strict component-aware control is a measurement gate only and does not alter generation.",
+  "totalCostUsd": 1.2011285999999999,
+  "cases": {
+    "slice-practice-output-improves-proportionately": {
+      "passes": 2,
+      "fails": 1,
+      "notMeasurable": 0,
+      "statuses": [
+        "fail",
+        "pass",
+        "pass"
+      ]
+    },
+    "slice-practice-lessons-causally-shape-output": {
+      "passes": 3,
+      "fails": 0,
+      "notMeasurable": 0,
+      "statuses": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    }
+  }
+}

@@ -458,13 +458,13 @@ export function switchTurnVariant({ session, messageId, canonIndex }: {
   // identity survives canon switches exactly as it survives regeneration: a portrait or voice
   // card generated after the turn is stable identity, not a turn outcome — carry it from the
   // current facts or an NPC existing in only one variant would lose their assets
-  // portraits, voice cards, and agendas carry whole across a switch: they are identity of the
-  // same person, generated assets rather than turn outcomes. agenda progress cannot have
-  // advanced beyond its introduction baseline here — variants only live on the latest turn and
-  // switching is refused once dialogue beats follow it, so no post-turn advancement exists to
-  // leak. whatever the branch's own extraction wrote always wins through the patch replay
-  const currentIdentity = new Map(session.characterFacts.flatMap(({ id, voiceCard, agenda, referenceImageId }) =>
-    (voiceCard || agenda || referenceImageId) ? [[id, { voiceCard, agenda, referenceImageId }] as const] : []));
+  // portraits and voice cards carry across a switch — surface identity of the same person,
+  // generated assets rather than turn outcomes. agendas never carry: they are generated from
+  // the discarded telling's own narration, so even the initial want/scheme is colored by events
+  // that never happened in the selected branch. a missing agenda is regenerated from canon the
+  // next time the character is mentioned — the faithful source for the selected telling
+  const currentIdentity = new Map(session.characterFacts.flatMap(({ id, voiceCard, referenceImageId }) =>
+    (voiceCard || referenceImageId) ? [[id, { voiceCard, referenceImageId }] as const] : []));
   const finalFacts = (ledgerUpdate?.characterFacts ?? rolledBackFacts).map((character) => {
     const carried = currentIdentity.get(character.id);
     if (!carried) return character;
@@ -472,7 +472,6 @@ export function switchTurnVariant({ session, messageId, canonIndex }: {
       ...character,
       ...(character.referenceImageId || !carried.referenceImageId ? {} : { referenceImageId: carried.referenceImageId }),
       ...(character.voiceCard || !carried.voiceCard ? {} : { voiceCard: carried.voiceCard }),
-      ...(character.agenda || !carried.agenda ? {} : { agenda: carried.agenda }),
     };
   });
   const inventoryDelta = diffInventory(memoryBefore.ledger.inventory, finalLedger.inventory);

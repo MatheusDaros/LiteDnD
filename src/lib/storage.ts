@@ -148,6 +148,18 @@ export function loadUiConfig(): UiConfig {
   return config;
 }
 
+const actionDeckKey = "litednd:actionDeckOpen";
+
+/** Persisted open/collapsed state of the suggested-actions deck — survives remounts
+ *  and reloads so the deck never reopens on its own after the player collapses it. */
+export function loadActionDeckOpen(): boolean {
+  return read(actionDeckKey) !== "false";
+}
+
+export function saveActionDeckOpen(open: boolean): void {
+  write(actionDeckKey, open ? "true" : "false");
+}
+
 export function saveUiConfig(config: UiConfig | null): void {
   write(keys.ui, config === null ? null : JSON.stringify({
     storyFontScale: clampStoryFontScale(config.storyFontScale),

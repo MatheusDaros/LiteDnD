@@ -1,13 +1,13 @@
 "use client";
 
 import { ArrowUp, BookOpen, Bug, Check, ChevronDown, Download, FastForward, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, RefreshCw, Rewind, Settings, Volume2, X , Dices } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
 import { mergeRefreshedCampaigns } from "@/lib/campaignRefresh";
 import { parseDialogue } from "@/lib/dialogue";
 import {
   deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
-  clearSessionDeleted, deleteAudioAssets, loadUiConfig, retireSession, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSession, saveSessions, saveUiConfig, subscribeCampaignChanges, loadPlayerProfile, savePlayerProfile } from "@/lib/storage";
+  clearSessionDeleted, deleteAudioAssets, loadActionDeckOpen, loadUiConfig, retireSession, saveActionDeckOpen, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSession, saveSessions, saveUiConfig, subscribeCampaignChanges, loadPlayerProfile, savePlayerProfile } from "@/lib/storage";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type GameSession, type MusicMood } from "@/lib/types";
 import type { GenerationCostReporter } from "@/lib/generationCosts";
 import { flushQueuedGenerationCosts, queuedGenerationCostSessionIds, sessionGenerationCostReporter } from "@/lib/generationCostQueue";
@@ -461,7 +461,11 @@ export default function GameView() {
   const settingsRef = useRef(settings);
   const [showSettings, setShowSettings] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
-  const [actionsOpen, setActionsOpen] = useState(true);
+  const [actionsOpen, setActionsOpenState] = useState(() => loadActionDeckOpen());
+  const setActionsOpen = useCallback((open: boolean) => {
+    setActionsOpenState(open);
+    saveActionDeckOpen(open);
+  }, []);
   const [dialoguePickerOpen, setDialoguePickerOpen] = useState(false);
   const [dialogueSelection, setDialogueSelection] = useState<string[]>([]);
   const [journal, setJournal] = useState<{ characterId?: string } | null>(null);
@@ -597,7 +601,6 @@ export default function GameView() {
     atBottom.current = true;
     setupOpen.current = false;
     setShowSetup(false);
-    setActionsOpen(true);
     setInput("");
     setNotice("");
     setPipelineWarnings({});
@@ -715,7 +718,6 @@ export default function GameView() {
       atBottom.current = true;
       setupOpen.current = false;
       setShowSetup(false);
-      setActionsOpen(true);
       setInput("");
       setJournal(null);
       setGmModeId(null);
@@ -1412,7 +1414,6 @@ export default function GameView() {
       update(session.id)((current) => ({
         ...current, pendingCompression: wanted ? compressionProposal(current, "End Chapter requested") : null,
       }));
-      if (wanted) setActionsOpen(true);
       setNotice("");
     } catch {
       showError("The chapter request could not be saved.");

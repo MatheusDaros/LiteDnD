@@ -31,7 +31,7 @@ function baseSession({ id, title, worldPrompt, characterPrompt, sceneLabel, open
       growthLog: [],
       progress: [],
       powerSummary: "socially capable operator",
-    }, "normal", "progressed").mechanics,
+    }).mechanics,
     chapters: [],
     activeMessages: [{ id: "opening", role: "gm", rawText: openingGm, prose: openingGm, createdAt: startedAt, turnNumber: 1 }],
     characterFacts,

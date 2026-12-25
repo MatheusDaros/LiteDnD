@@ -351,21 +351,20 @@ export function totalPositiveModifiers(scores: Record<AbilityId, number>): numbe
   return ABILITIES.reduce((sum, ability) => sum + Math.max(0, abilityModifier(scores[ability])), 0);
 }
 
-export function normalizePlayerMechanics(value: unknown, difficulty: GameDifficulty, progression = "starting" as "starting" | "progressed"): { mechanics: PlayerMechanics; adjustments: string[] } {
+export function normalizePlayerMechanics(value: unknown): { mechanics: PlayerMechanics; adjustments: string[] } {
   const input = value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
-  const budget = powerBudget(difficulty);
   const adjustments: string[] = [];
   const rawScores = input.abilityScores !== null && typeof input.abilityScores === "object" && !Array.isArray(input.abilityScores)
     ? input.abilityScores as Record<string, unknown>
     : {};
-  // at creation the only bound is the mechanical scale itself (3-20): how much power is
-  // appropriate is the adjudicator's judgment call, not a hardcoded cap. progression keeps
-  // the difficulty ceiling because growth past it is a structural invariant of the mode
+  // the only bound normalization ever applies is the mechanical scale itself (3-20).
+  // creation power is the adjudicator's judgment, and progression ceilings are enforced
+  // where increases happen — in applyChapterGrowth — never here: clamping a revision or a
+  // legitimately-granted starting sheet would retroactively erase earned capabilities.
   const abilityScores = Object.fromEntries(ABILITIES.map((ability) => {
     const raw = rawScores[ability];
     const parsed = typeof raw === "number" && Number.isFinite(raw) ? Math.trunc(raw) : 10;
-    const scoreCap = progression === "starting" ? 20 : budget.maxScore;
-    const clamped = Math.max(3, Math.min(scoreCap, parsed));
+    const clamped = Math.max(3, Math.min(20, parsed));
     if (clamped !== parsed) adjustments.push(`${ABILITY_LABELS[ability]} capped at ${clamped}`);
     return [ability, clamped];
   })) as Record<AbilityId, number>;
@@ -381,20 +380,14 @@ export function normalizePlayerMechanics(value: unknown, difficulty: GameDifficu
     seenSkills.add(label);
     skills.push({ label, ability: ability as AbilityId });
   }
-  if (progression !== "starting" && skills.length > budget.maxSkills) {
-    skills.length = budget.maxSkills;
-    adjustments.push(`proficient skills capped at ${budget.maxSkills}`);
-  }
+
 
   const rawFeats = Array.isArray(input.feats) ? input.feats : [];
   const feats = [...new Set(rawFeats.map(normalizeFeat).filter((feat): feat is string => Boolean(feat)))];
-  if (progression !== "starting" && feats.length > budget.maxFeats) {
-    feats.length = budget.maxFeats;
-    adjustments.push(`feats capped at ${budget.maxFeats}`);
-  }
+
 
   const proficiencyBonus = typeof input.proficiencyBonus === "number" && Number.isSafeInteger(input.proficiencyBonus)
-    ? Math.max(2, Math.min(budget.maxProficiencyBonus, input.proficiencyBonus))
+    ? Math.max(2, Math.min(6, input.proficiencyBonus))
     : 2;
 
   const growthLog = Array.isArray(input.growthLog)

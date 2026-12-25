@@ -181,7 +181,7 @@ function sessionFromFixture(f: SocialFixture, difficulty: GameDifficulty, overri
       proficiencyBonus: 2,
       skills: [{ label: "persuasion", ability: "cha" }, { label: "deception", ability: "cha" }, { label: "insight", ability: "wis" }],
       traits: [], growthLog: [], progress: [], powerSummary: "socially capable operator",
-    }, difficulty, "progressed").mechanics,
+    }).mechanics,
     chapters: [],
     activeMessages: [
       { id: "m1", role: "gm", rawText: f.openingGm, prose: "", createdAt: now, turnNumber: 1 },
@@ -627,7 +627,7 @@ async function runArc(arcFixture: ArcFixture, difficulty: GameDifficulty) {
     proficiencyBonus: 2,
     skills: [{ label: "persuasion", ability: "cha" }, { label: "insight", ability: "wis" }],
     traits: [], growthLog: [], progress: [], powerSummary: "socially capable, unremarkable otherwise",
-  }, difficulty, "progressed").mechanics;
+  }).mechanics;
 
   const turnLog: Array<Record<string, unknown>> = [];
   let cost = 0;

@@ -492,7 +492,7 @@ export async function deriveCharacterSheet(request: ModelRequest & {
   }), characterSheetJsonSchema, "MEDIUM");
   if (!object(result)) throw new Error("Google AI returned an invalid character sheet.");
   const progression = request.progression ?? (request.currentSheet ? "progressed" : "starting");
-  const { mechanics, adjustments } = normalizePlayerMechanics(result, request.difficulty, progression);
+  const { mechanics, adjustments } = normalizePlayerMechanics(result);
   const rawInventory = Array.isArray(result.startingInventory) ? result.startingInventory : [];
   const seen = new Set<string>();
   const startingInventory: StartingItem[] = [];

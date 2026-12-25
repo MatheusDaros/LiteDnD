@@ -22,7 +22,7 @@ function mechanics(difficulty: GameDifficulty): PlayerMechanics {
     growthLog: [],
     progress: [],
     powerSummary: "capable burglar",
-  }, difficulty, "progressed").mechanics;
+  }).mechanics;
 }
 
 function session(difficulty: GameDifficulty): GameSession {
@@ -264,7 +264,7 @@ async function sheetEval() {
         const [planModel, planThinking] = variant.split(":");
         const r = await generateJsonWithMeter({ apiKey, model: planModel, thinking: planThinking as "MINIMAL" | "LOW" | "MEDIUM" | "HIGH", contents: prompt, schema });
         const v = r.value as Record<string, unknown>;
-        const { mechanics: normalized, adjustments } = normalizePlayerMechanics(v, difficulty, "starting");
+        const { mechanics: normalized, adjustments } = normalizePlayerMechanics(v);
         const totalMods = Object.values(normalized.abilityScores).reduce((sum, score) => sum + Math.floor((score - 10) / 2), 0);
         const caps: Record<string, number> = { easy: 11, normal: 6, hard: 1 };
         const withinBudget = totalMods <= caps[difficulty];

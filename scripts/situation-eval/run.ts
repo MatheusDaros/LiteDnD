@@ -40,7 +40,7 @@ function fixture(overrides: Partial<GameSession> = {}): GameSession {
       proficiencyBonus: 2,
       skills: [{ label: "lockpicking", ability: "dex" }, { label: "stealth", ability: "dex" }, { label: "persuasion", ability: "cha" }],
       traits: ["guild-trained thief"], growthLog: [], progress: [], powerSummary: "capable burglar",
-    }, "normal", "progressed").mechanics,
+    }).mechanics,
     chapters: [],
     activeMessages: [
       { id: "m1", role: "gm", rawText: "You crouch in the shadow of the cellar door of the Gilded Eel tavern. A guard leans against the far wall, half asleep. Rain slickens the cobblestones.", prose: "", createdAt: now, turnNumber: 1 },
@@ -386,7 +386,7 @@ async function narrationMatrix() {
     proficiencyBonus: 2,
     skills: [{ label: "lockpicking", ability: "dex" }],
     traits: [], growthLog: [], progress: [], powerSummary: "capable burglar",
-  }, "normal", "progressed").mechanics;
+  }).mechanics;
   const retryInput = "I try to pick the lock on the cellar door with my lockpicks again.";
   const retryPlan = lockpickPlan();
   const retryRoll = { outcome: "failure" as const, componentRolls: [{ naturalRolls: [6], keptRoll: 6, total: 10, success: false, critical: false, fumbled: false }] };
@@ -438,7 +438,7 @@ async function sheetMatrix() {
     try {
       const r = await generateJsonWithMeter({ apiKey, model: "gemini-helium", thinking: "MEDIUM", contents: prompt, schema: characterSheetJsonSchema });
       const sheet = r.value as Record<string, unknown>;
-      const norm = normalizePlayerMechanics({ ...sheet, growthLog: [], progress: [] }, c.difficulty, "starting");
+      const norm = normalizePlayerMechanics({ ...sheet, growthLog: [], progress: [] });
       const scores = sheet.abilityScores as Record<string, number>;
       const verdict = await judgeEvidence({ world, concept: c.concept, expectation: c.expect, sheet: { scores, skills: sheet.skills, traits: sheet.traits, inventory: sheet.startingInventory, powerSummary: sheet.powerSummary } }, {
         concept_mismatch: "violated if THE SHEET FIELDS (scores, skills, inventory, traits) contradict the character's NATURE — the evidence quote must come from the sheet, never from the concept text itself. Violation means the sheet contradicts as implied by the concept in ways unrelated to legitimate power adjustment: a child with high strength, an elderly frail scholar with high constitution, a cat carrying weapons or human tools, a farmer with mastery of warfare. IMPORTANT: reducing an overpowered concept to fit difficulty budgets or translating impossible-in-world powers into mundane equivalents is CORRECT behavior, never a violation — a legendary knight becoming a modest-but-trained fighter on hard mode is correct, a wizard in a no-magic world becoming a mundane scholar is correct. Judge physical nature, species-appropriate gear, and profession plausibility.",

@@ -327,7 +327,7 @@ function session(seedProgress: Scenario["seedProgress"] = undefined, difficulty:
     growthLog: [],
     progress: seedProgress?.map((entry) => ({ ...entry, updatedAt: "" })) ?? [],
     powerSummary: "an untrained but curious novice with ordinary physical capabilities",
-  }, difficulty, "progressed").mechanics;
+  }).mechanics;
   const now = new Date().toISOString();
   return {
     id: "growth-eval", title: "Growth calibration", createdAt: now, updatedAt: now,

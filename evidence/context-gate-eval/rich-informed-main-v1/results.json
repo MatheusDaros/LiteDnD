@@ -84,38 +84,38 @@
     "cacheSimulation": {
       "originalImmediate": {
         "lowTurnsToEvict": 1,
-        "unsafeCacheMisses": 4,
+        "unsafeCacheMisses": 2,
         "judgeHighTurns": 15,
-        "unsafeCacheMissRate": 0.26666666666666666,
-        "avoidedTokens": 11572,
-        "evictedBlockTurns": 29,
+        "unsafeCacheMissRate": 0.13333333333333333,
+        "avoidedTokens": 8480,
+        "evictedBlockTurns": 21,
         "reloads": 8
       },
       "informedImmediate": {
         "lowTurnsToEvict": 1,
-        "unsafeCacheMisses": 2,
+        "unsafeCacheMisses": 0,
         "judgeHighTurns": 15,
-        "unsafeCacheMissRate": 0.13333333333333333,
-        "avoidedTokens": 5462,
-        "evictedBlockTurns": 24,
+        "unsafeCacheMissRate": 0.0,
+        "avoidedTokens": 1379,
+        "evictedBlockTurns": 17,
         "reloads": 7
       },
       "originalTwoLowTurns": {
         "lowTurnsToEvict": 2,
-        "unsafeCacheMisses": 3,
+        "unsafeCacheMisses": 2,
         "judgeHighTurns": 15,
-        "unsafeCacheMissRate": 0.2,
-        "avoidedTokens": 7232,
-        "evictedBlockTurns": 17,
+        "unsafeCacheMissRate": 0.13333333333333333,
+        "avoidedTokens": 5885,
+        "evictedBlockTurns": 13,
         "reloads": 4
       },
       "informedTwoLowTurns": {
         "lowTurnsToEvict": 2,
-        "unsafeCacheMisses": 1,
+        "unsafeCacheMisses": 0,
         "judgeHighTurns": 15,
-        "unsafeCacheMissRate": 0.06666666666666667,
-        "avoidedTokens": 2192,
-        "evictedBlockTurns": 15,
+        "unsafeCacheMissRate": 0.0,
+        "avoidedTokens": 759,
+        "evictedBlockTurns": 11,
         "reloads": 4
       }
     }
@@ -1114,7 +1114,7 @@
     {
       "turnId": "modern-squad-run-2-t6",
       "source": "battle-transcript",
-      "input": "Sergeant Mara Voss shakes her head and slides in beside Reyes behind the concrete wall. \"Not hit. Chen keeps hammering that gunner—once the smoke drifts, I'm cutting through the laundry shop doorway on the left to hit their flank.\"",
+      "input": "Sergeant Mara Voss shakes her head and slides in beside Reyes behind the concrete wall. \"Not hit. Chen keeps hammering that gunner\u2014once the smoke drifts, I'm cutting through the laundry shop doorway on the left to hit their flank.\"",
       "informedInputEstimatedTokens": 3988,
       "decisions": [
         {
@@ -4085,17 +4085,18 @@
   "cacheSimulation": {
     "originalImmediate": {
       "lowTurnsToEvict": 1,
-      "unsafeCacheMisses": 4,
+      "unsafeCacheMisses": 2,
       "judgeHighTurns": 15,
-      "unsafeCacheMissRate": 0.26666666666666666,
-      "avoidedTokens": 11572,
-      "evictedBlockTurns": 29,
+      "unsafeCacheMissRate": 0.13333333333333333,
+      "avoidedTokens": 8480,
+      "evictedBlockTurns": 21,
       "reloads": 8,
       "rows": [
         {
           "turnId": "coastal-market-1",
           "blockType": "worldBrief",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4103,6 +4104,7 @@
           "turnId": "coastal-market-1",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4110,6 +4112,7 @@
           "turnId": "coastal-market-1",
           "blockType": "compressedChapters",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 0,
           "judgeScore": 0
         },
@@ -4117,6 +4120,7 @@
           "turnId": "coastal-market-1",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4124,6 +4128,7 @@
           "turnId": "coastal-market-1",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4131,6 +4136,7 @@
           "turnId": "coastal-market-1",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 2
         },
@@ -4138,6 +4144,7 @@
           "turnId": "coastal-market-1",
           "blockType": "playerCapabilities",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 2
         },
@@ -4145,6 +4152,7 @@
           "turnId": "coastal-market-1",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4152,6 +4160,7 @@
           "turnId": "coastal-market-1",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -4159,6 +4168,7 @@
           "turnId": "coastal-market-2",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4166,6 +4176,7 @@
           "turnId": "coastal-market-2",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4173,6 +4184,7 @@
           "turnId": "coastal-market-2",
           "blockType": "compressedChapters",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 0,
           "judgeScore": 0
         },
@@ -4180,6 +4192,7 @@
           "turnId": "coastal-market-2",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 1
         },
@@ -4187,6 +4200,7 @@
           "turnId": "coastal-market-2",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4194,6 +4208,7 @@
           "turnId": "coastal-market-2",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 2
         },
@@ -4201,6 +4216,7 @@
           "turnId": "coastal-market-2",
           "blockType": "playerCapabilities",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4208,6 +4224,7 @@
           "turnId": "coastal-market-2",
           "blockType": "retrievedJournal",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4215,6 +4232,7 @@
           "turnId": "coastal-market-2",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -4222,6 +4240,7 @@
           "turnId": "coastal-market-3",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4229,6 +4248,7 @@
           "turnId": "coastal-market-3",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4236,6 +4256,7 @@
           "turnId": "coastal-market-3",
           "blockType": "compressedChapters",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 0,
           "judgeScore": 0
         },
@@ -4243,6 +4264,7 @@
           "turnId": "coastal-market-3",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4250,6 +4272,7 @@
           "turnId": "coastal-market-3",
           "blockType": "locationsPresence",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4257,6 +4280,7 @@
           "turnId": "coastal-market-3",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 2
         },
@@ -4264,13 +4288,15 @@
           "turnId": "coastal-market-3",
           "blockType": "playerCapabilities",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
         {
           "turnId": "coastal-market-3",
           "blockType": "retrievedJournal",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 3,
           "judgeScore": 1
         },
@@ -4278,6 +4304,7 @@
           "turnId": "coastal-market-3",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -4285,6 +4312,7 @@
           "turnId": "coastal-market-4",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4292,6 +4320,7 @@
           "turnId": "coastal-market-4",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4299,6 +4328,7 @@
           "turnId": "coastal-market-4",
           "blockType": "compressedChapters",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 3
         },
@@ -4306,13 +4336,15 @@
           "turnId": "coastal-market-4",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 1
         },
         {
           "turnId": "coastal-market-4",
           "blockType": "locationsPresence",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4320,6 +4352,7 @@
           "turnId": "coastal-market-4",
           "blockType": "characterKnowledge",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4327,6 +4360,7 @@
           "turnId": "coastal-market-4",
           "blockType": "playerCapabilities",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 0
         },
@@ -4334,6 +4368,7 @@
           "turnId": "coastal-market-4",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4341,6 +4376,7 @@
           "turnId": "coastal-market-4",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 0
         },
@@ -4348,6 +4384,7 @@
           "turnId": "coastal-market-5",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4355,6 +4392,7 @@
           "turnId": "coastal-market-5",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4362,6 +4400,7 @@
           "turnId": "coastal-market-5",
           "blockType": "compressedChapters",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4369,6 +4408,7 @@
           "turnId": "coastal-market-5",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4376,13 +4416,15 @@
           "turnId": "coastal-market-5",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
         {
           "turnId": "coastal-market-5",
           "blockType": "characterKnowledge",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 3,
           "judgeScore": 2
         },
@@ -4390,20 +4432,23 @@
           "turnId": "coastal-market-5",
           "blockType": "playerCapabilities",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 0
         },
         {
           "turnId": "coastal-market-5",
           "blockType": "retrievedJournal",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 2,
           "judgeScore": 1
         },
         {
           "turnId": "coastal-market-5",
           "blockType": "activeTranscript",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 3,
           "judgeScore": 2
         },
@@ -4411,6 +4456,7 @@
           "turnId": "coastal-market-6",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4418,6 +4464,7 @@
           "turnId": "coastal-market-6",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4425,6 +4472,7 @@
           "turnId": "coastal-market-6",
           "blockType": "compressedChapters",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4432,6 +4480,7 @@
           "turnId": "coastal-market-6",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4439,6 +4488,7 @@
           "turnId": "coastal-market-6",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4446,13 +4496,15 @@
           "turnId": "coastal-market-6",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
         {
           "turnId": "coastal-market-6",
           "blockType": "playerCapabilities",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4460,6 +4512,7 @@
           "turnId": "coastal-market-6",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4467,6 +4520,7 @@
           "turnId": "coastal-market-6",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -4474,6 +4528,7 @@
           "turnId": "coastal-market-7",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4481,6 +4536,7 @@
           "turnId": "coastal-market-7",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4488,6 +4544,7 @@
           "turnId": "coastal-market-7",
           "blockType": "compressedChapters",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 2
         },
@@ -4495,6 +4552,7 @@
           "turnId": "coastal-market-7",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4502,6 +4560,7 @@
           "turnId": "coastal-market-7",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4509,6 +4568,7 @@
           "turnId": "coastal-market-7",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 1
         },
@@ -4516,6 +4576,7 @@
           "turnId": "coastal-market-7",
           "blockType": "playerCapabilities",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 0
         },
@@ -4523,6 +4584,7 @@
           "turnId": "coastal-market-7",
           "blockType": "retrievedJournal",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4530,6 +4592,7 @@
           "turnId": "coastal-market-7",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -4537,13 +4600,15 @@
           "turnId": "coastal-market-8",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 0
         },
         {
           "turnId": "coastal-market-8",
           "blockType": "characterSetup",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 2,
           "judgeScore": 0
         },
@@ -4551,6 +4616,7 @@
           "turnId": "coastal-market-8",
           "blockType": "compressedChapters",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4558,13 +4624,15 @@
           "turnId": "coastal-market-8",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 2
         },
         {
           "turnId": "coastal-market-8",
           "blockType": "locationsPresence",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4572,6 +4640,7 @@
           "turnId": "coastal-market-8",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4579,6 +4648,7 @@
           "turnId": "coastal-market-8",
           "blockType": "playerCapabilities",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 0
         },
@@ -4586,6 +4656,7 @@
           "turnId": "coastal-market-8",
           "blockType": "retrievedJournal",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4593,6 +4664,7 @@
           "turnId": "coastal-market-8",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         }
@@ -4600,17 +4672,18 @@
     },
     "informedImmediate": {
       "lowTurnsToEvict": 1,
-      "unsafeCacheMisses": 2,
+      "unsafeCacheMisses": 0,
       "judgeHighTurns": 15,
-      "unsafeCacheMissRate": 0.13333333333333333,
-      "avoidedTokens": 5462,
-      "evictedBlockTurns": 24,
+      "unsafeCacheMissRate": 0.0,
+      "avoidedTokens": 1379,
+      "evictedBlockTurns": 17,
       "reloads": 7,
       "rows": [
         {
           "turnId": "coastal-market-1",
           "blockType": "worldBrief",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4618,6 +4691,7 @@
           "turnId": "coastal-market-1",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4625,6 +4699,7 @@
           "turnId": "coastal-market-1",
           "blockType": "compressedChapters",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 0,
           "judgeScore": 0
         },
@@ -4632,6 +4707,7 @@
           "turnId": "coastal-market-1",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4639,6 +4715,7 @@
           "turnId": "coastal-market-1",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4646,6 +4723,7 @@
           "turnId": "coastal-market-1",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 2
         },
@@ -4653,6 +4731,7 @@
           "turnId": "coastal-market-1",
           "blockType": "playerCapabilities",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 2
         },
@@ -4660,6 +4739,7 @@
           "turnId": "coastal-market-1",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4667,6 +4747,7 @@
           "turnId": "coastal-market-1",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -4674,6 +4755,7 @@
           "turnId": "coastal-market-2",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4681,6 +4763,7 @@
           "turnId": "coastal-market-2",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4688,6 +4771,7 @@
           "turnId": "coastal-market-2",
           "blockType": "compressedChapters",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 0,
           "judgeScore": 0
         },
@@ -4695,6 +4779,7 @@
           "turnId": "coastal-market-2",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 1
         },
@@ -4702,6 +4787,7 @@
           "turnId": "coastal-market-2",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4709,6 +4795,7 @@
           "turnId": "coastal-market-2",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 2
         },
@@ -4716,6 +4803,7 @@
           "turnId": "coastal-market-2",
           "blockType": "playerCapabilities",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4723,6 +4811,7 @@
           "turnId": "coastal-market-2",
           "blockType": "retrievedJournal",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4730,6 +4819,7 @@
           "turnId": "coastal-market-2",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -4737,6 +4827,7 @@
           "turnId": "coastal-market-3",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4744,6 +4835,7 @@
           "turnId": "coastal-market-3",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4751,6 +4843,7 @@
           "turnId": "coastal-market-3",
           "blockType": "compressedChapters",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 0,
           "judgeScore": 0
         },
@@ -4758,6 +4851,7 @@
           "turnId": "coastal-market-3",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4765,6 +4859,7 @@
           "turnId": "coastal-market-3",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4772,6 +4867,7 @@
           "turnId": "coastal-market-3",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 2
         },
@@ -4779,13 +4875,15 @@
           "turnId": "coastal-market-3",
           "blockType": "playerCapabilities",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
         {
           "turnId": "coastal-market-3",
           "blockType": "retrievedJournal",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4793,6 +4891,7 @@
           "turnId": "coastal-market-3",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -4800,6 +4899,7 @@
           "turnId": "coastal-market-4",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4807,13 +4907,15 @@
           "turnId": "coastal-market-4",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
         {
           "turnId": "coastal-market-4",
           "blockType": "compressedChapters",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -4821,6 +4923,7 @@
           "turnId": "coastal-market-4",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4828,13 +4931,15 @@
           "turnId": "coastal-market-4",
           "blockType": "locationsPresence",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
         {
           "turnId": "coastal-market-4",
           "blockType": "characterKnowledge",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4842,6 +4947,7 @@
           "turnId": "coastal-market-4",
           "blockType": "playerCapabilities",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 0
         },
@@ -4849,6 +4955,7 @@
           "turnId": "coastal-market-4",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4856,6 +4963,7 @@
           "turnId": "coastal-market-4",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 0,
           "judgeScore": 0
         },
@@ -4863,6 +4971,7 @@
           "turnId": "coastal-market-5",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4870,6 +4979,7 @@
           "turnId": "coastal-market-5",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4877,6 +4987,7 @@
           "turnId": "coastal-market-5",
           "blockType": "compressedChapters",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4884,13 +4995,15 @@
           "turnId": "coastal-market-5",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
         {
           "turnId": "coastal-market-5",
           "blockType": "locationsPresence",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4898,6 +5011,7 @@
           "turnId": "coastal-market-5",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 2
         },
@@ -4905,6 +5019,7 @@
           "turnId": "coastal-market-5",
           "blockType": "playerCapabilities",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 0,
           "judgeScore": 0
         },
@@ -4912,13 +5027,15 @@
           "turnId": "coastal-market-5",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
         {
           "turnId": "coastal-market-5",
           "blockType": "activeTranscript",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 3,
           "judgeScore": 2
         },
@@ -4926,6 +5043,7 @@
           "turnId": "coastal-market-6",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4933,6 +5051,7 @@
           "turnId": "coastal-market-6",
           "blockType": "characterSetup",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4940,6 +5059,7 @@
           "turnId": "coastal-market-6",
           "blockType": "compressedChapters",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4947,6 +5067,7 @@
           "turnId": "coastal-market-6",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4954,6 +5075,7 @@
           "turnId": "coastal-market-6",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4961,6 +5083,7 @@
           "turnId": "coastal-market-6",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4968,6 +5091,7 @@
           "turnId": "coastal-market-6",
           "blockType": "playerCapabilities",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 0,
           "judgeScore": 1
         },
@@ -4975,6 +5099,7 @@
           "turnId": "coastal-market-6",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -4982,6 +5107,7 @@
           "turnId": "coastal-market-6",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -4989,6 +5115,7 @@
           "turnId": "coastal-market-7",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -4996,6 +5123,7 @@
           "turnId": "coastal-market-7",
           "blockType": "characterSetup",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5003,6 +5131,7 @@
           "turnId": "coastal-market-7",
           "blockType": "compressedChapters",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 2
         },
@@ -5010,6 +5139,7 @@
           "turnId": "coastal-market-7",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5017,13 +5147,15 @@
           "turnId": "coastal-market-7",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
         {
           "turnId": "coastal-market-7",
           "blockType": "characterKnowledge",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 3,
           "judgeScore": 1
         },
@@ -5031,6 +5163,7 @@
           "turnId": "coastal-market-7",
           "blockType": "playerCapabilities",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 0
         },
@@ -5038,6 +5171,7 @@
           "turnId": "coastal-market-7",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5045,6 +5179,7 @@
           "turnId": "coastal-market-7",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -5052,13 +5187,15 @@
           "turnId": "coastal-market-8",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 0
         },
         {
           "turnId": "coastal-market-8",
           "blockType": "characterSetup",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 2,
           "judgeScore": 0
         },
@@ -5066,6 +5203,7 @@
           "turnId": "coastal-market-8",
           "blockType": "compressedChapters",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5073,6 +5211,7 @@
           "turnId": "coastal-market-8",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 2
         },
@@ -5080,6 +5219,7 @@
           "turnId": "coastal-market-8",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5087,6 +5227,7 @@
           "turnId": "coastal-market-8",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5094,6 +5235,7 @@
           "turnId": "coastal-market-8",
           "blockType": "playerCapabilities",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 0,
           "judgeScore": 0
         },
@@ -5101,6 +5243,7 @@
           "turnId": "coastal-market-8",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5108,6 +5251,7 @@
           "turnId": "coastal-market-8",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 3
         }
@@ -5115,17 +5259,18 @@
     },
     "originalTwoLowTurns": {
       "lowTurnsToEvict": 2,
-      "unsafeCacheMisses": 3,
+      "unsafeCacheMisses": 2,
       "judgeHighTurns": 15,
-      "unsafeCacheMissRate": 0.2,
-      "avoidedTokens": 7232,
-      "evictedBlockTurns": 17,
+      "unsafeCacheMissRate": 0.13333333333333333,
+      "avoidedTokens": 5885,
+      "evictedBlockTurns": 13,
       "reloads": 4,
       "rows": [
         {
           "turnId": "coastal-market-1",
           "blockType": "worldBrief",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5133,6 +5278,7 @@
           "turnId": "coastal-market-1",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5140,6 +5286,7 @@
           "turnId": "coastal-market-1",
           "blockType": "compressedChapters",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 0,
           "judgeScore": 0
         },
@@ -5147,6 +5294,7 @@
           "turnId": "coastal-market-1",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5154,6 +5302,7 @@
           "turnId": "coastal-market-1",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5161,6 +5310,7 @@
           "turnId": "coastal-market-1",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 2
         },
@@ -5168,6 +5318,7 @@
           "turnId": "coastal-market-1",
           "blockType": "playerCapabilities",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 2
         },
@@ -5175,6 +5326,7 @@
           "turnId": "coastal-market-1",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5182,6 +5334,7 @@
           "turnId": "coastal-market-1",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -5189,6 +5342,7 @@
           "turnId": "coastal-market-2",
           "blockType": "worldBrief",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5196,6 +5350,7 @@
           "turnId": "coastal-market-2",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5203,6 +5358,7 @@
           "turnId": "coastal-market-2",
           "blockType": "compressedChapters",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 0,
           "judgeScore": 0
         },
@@ -5210,6 +5366,7 @@
           "turnId": "coastal-market-2",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 1
         },
@@ -5217,6 +5374,7 @@
           "turnId": "coastal-market-2",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5224,6 +5382,7 @@
           "turnId": "coastal-market-2",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 2
         },
@@ -5231,6 +5390,7 @@
           "turnId": "coastal-market-2",
           "blockType": "playerCapabilities",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5238,6 +5398,7 @@
           "turnId": "coastal-market-2",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5245,6 +5406,7 @@
           "turnId": "coastal-market-2",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -5252,6 +5414,7 @@
           "turnId": "coastal-market-3",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5259,6 +5422,7 @@
           "turnId": "coastal-market-3",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5266,6 +5430,7 @@
           "turnId": "coastal-market-3",
           "blockType": "compressedChapters",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 0,
           "judgeScore": 0
         },
@@ -5273,6 +5438,7 @@
           "turnId": "coastal-market-3",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5280,6 +5446,7 @@
           "turnId": "coastal-market-3",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5287,6 +5454,7 @@
           "turnId": "coastal-market-3",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 2
         },
@@ -5294,13 +5462,15 @@
           "turnId": "coastal-market-3",
           "blockType": "playerCapabilities",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
         {
           "turnId": "coastal-market-3",
           "blockType": "retrievedJournal",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 3,
           "judgeScore": 1
         },
@@ -5308,6 +5478,7 @@
           "turnId": "coastal-market-3",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -5315,6 +5486,7 @@
           "turnId": "coastal-market-4",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5322,6 +5494,7 @@
           "turnId": "coastal-market-4",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5329,6 +5502,7 @@
           "turnId": "coastal-market-4",
           "blockType": "compressedChapters",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 3
         },
@@ -5336,13 +5510,15 @@
           "turnId": "coastal-market-4",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 1
         },
         {
           "turnId": "coastal-market-4",
           "blockType": "locationsPresence",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5350,6 +5526,7 @@
           "turnId": "coastal-market-4",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5357,6 +5534,7 @@
           "turnId": "coastal-market-4",
           "blockType": "playerCapabilities",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 0
         },
@@ -5364,6 +5542,7 @@
           "turnId": "coastal-market-4",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5371,6 +5550,7 @@
           "turnId": "coastal-market-4",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 0
         },
@@ -5378,6 +5558,7 @@
           "turnId": "coastal-market-5",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5385,6 +5566,7 @@
           "turnId": "coastal-market-5",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5392,6 +5574,7 @@
           "turnId": "coastal-market-5",
           "blockType": "compressedChapters",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5399,6 +5582,7 @@
           "turnId": "coastal-market-5",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5406,13 +5590,15 @@
           "turnId": "coastal-market-5",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
         {
           "turnId": "coastal-market-5",
           "blockType": "characterKnowledge",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 3,
           "judgeScore": 2
         },
@@ -5420,6 +5606,7 @@
           "turnId": "coastal-market-5",
           "blockType": "playerCapabilities",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 0
         },
@@ -5427,6 +5614,7 @@
           "turnId": "coastal-market-5",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5434,6 +5622,7 @@
           "turnId": "coastal-market-5",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 2
         },
@@ -5441,6 +5630,7 @@
           "turnId": "coastal-market-6",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5448,6 +5638,7 @@
           "turnId": "coastal-market-6",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5455,6 +5646,7 @@
           "turnId": "coastal-market-6",
           "blockType": "compressedChapters",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5462,6 +5654,7 @@
           "turnId": "coastal-market-6",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5469,6 +5662,7 @@
           "turnId": "coastal-market-6",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5476,13 +5670,15 @@
           "turnId": "coastal-market-6",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
         {
           "turnId": "coastal-market-6",
           "blockType": "playerCapabilities",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5490,6 +5686,7 @@
           "turnId": "coastal-market-6",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5497,6 +5694,7 @@
           "turnId": "coastal-market-6",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -5504,6 +5702,7 @@
           "turnId": "coastal-market-7",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5511,6 +5710,7 @@
           "turnId": "coastal-market-7",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5518,6 +5718,7 @@
           "turnId": "coastal-market-7",
           "blockType": "compressedChapters",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 2
         },
@@ -5525,6 +5726,7 @@
           "turnId": "coastal-market-7",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5532,6 +5734,7 @@
           "turnId": "coastal-market-7",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5539,6 +5742,7 @@
           "turnId": "coastal-market-7",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 1
         },
@@ -5546,6 +5750,7 @@
           "turnId": "coastal-market-7",
           "blockType": "playerCapabilities",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 0
         },
@@ -5553,6 +5758,7 @@
           "turnId": "coastal-market-7",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5560,6 +5766,7 @@
           "turnId": "coastal-market-7",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -5567,6 +5774,7 @@
           "turnId": "coastal-market-8",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 0
         },
@@ -5574,6 +5782,7 @@
           "turnId": "coastal-market-8",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 0
         },
@@ -5581,6 +5790,7 @@
           "turnId": "coastal-market-8",
           "blockType": "compressedChapters",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5588,6 +5798,7 @@
           "turnId": "coastal-market-8",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 2
         },
@@ -5595,6 +5806,7 @@
           "turnId": "coastal-market-8",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5602,6 +5814,7 @@
           "turnId": "coastal-market-8",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5609,6 +5822,7 @@
           "turnId": "coastal-market-8",
           "blockType": "playerCapabilities",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 0
         },
@@ -5616,6 +5830,7 @@
           "turnId": "coastal-market-8",
           "blockType": "retrievedJournal",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5623,6 +5838,7 @@
           "turnId": "coastal-market-8",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         }
@@ -5630,17 +5846,18 @@
     },
     "informedTwoLowTurns": {
       "lowTurnsToEvict": 2,
-      "unsafeCacheMisses": 1,
+      "unsafeCacheMisses": 0,
       "judgeHighTurns": 15,
-      "unsafeCacheMissRate": 0.06666666666666667,
-      "avoidedTokens": 2192,
-      "evictedBlockTurns": 15,
+      "unsafeCacheMissRate": 0.0,
+      "avoidedTokens": 759,
+      "evictedBlockTurns": 11,
       "reloads": 4,
       "rows": [
         {
           "turnId": "coastal-market-1",
           "blockType": "worldBrief",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5648,6 +5865,7 @@
           "turnId": "coastal-market-1",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5655,6 +5873,7 @@
           "turnId": "coastal-market-1",
           "blockType": "compressedChapters",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 0,
           "judgeScore": 0
         },
@@ -5662,6 +5881,7 @@
           "turnId": "coastal-market-1",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5669,6 +5889,7 @@
           "turnId": "coastal-market-1",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5676,6 +5897,7 @@
           "turnId": "coastal-market-1",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 2
         },
@@ -5683,6 +5905,7 @@
           "turnId": "coastal-market-1",
           "blockType": "playerCapabilities",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 2
         },
@@ -5690,6 +5913,7 @@
           "turnId": "coastal-market-1",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5697,6 +5921,7 @@
           "turnId": "coastal-market-1",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -5704,6 +5929,7 @@
           "turnId": "coastal-market-2",
           "blockType": "worldBrief",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5711,6 +5937,7 @@
           "turnId": "coastal-market-2",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5718,6 +5945,7 @@
           "turnId": "coastal-market-2",
           "blockType": "compressedChapters",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 0,
           "judgeScore": 0
         },
@@ -5725,6 +5953,7 @@
           "turnId": "coastal-market-2",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 1
         },
@@ -5732,6 +5961,7 @@
           "turnId": "coastal-market-2",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5739,6 +5969,7 @@
           "turnId": "coastal-market-2",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 2
         },
@@ -5746,6 +5977,7 @@
           "turnId": "coastal-market-2",
           "blockType": "playerCapabilities",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5753,6 +5985,7 @@
           "turnId": "coastal-market-2",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5760,6 +5993,7 @@
           "turnId": "coastal-market-2",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -5767,6 +6001,7 @@
           "turnId": "coastal-market-3",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5774,6 +6009,7 @@
           "turnId": "coastal-market-3",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5781,6 +6017,7 @@
           "turnId": "coastal-market-3",
           "blockType": "compressedChapters",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 0,
           "judgeScore": 0
         },
@@ -5788,6 +6025,7 @@
           "turnId": "coastal-market-3",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5795,6 +6033,7 @@
           "turnId": "coastal-market-3",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5802,6 +6041,7 @@
           "turnId": "coastal-market-3",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 2
         },
@@ -5809,13 +6049,15 @@
           "turnId": "coastal-market-3",
           "blockType": "playerCapabilities",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
         {
           "turnId": "coastal-market-3",
           "blockType": "retrievedJournal",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5823,6 +6065,7 @@
           "turnId": "coastal-market-3",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -5830,6 +6073,7 @@
           "turnId": "coastal-market-4",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5837,13 +6081,15 @@
           "turnId": "coastal-market-4",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
         {
           "turnId": "coastal-market-4",
           "blockType": "compressedChapters",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -5851,6 +6097,7 @@
           "turnId": "coastal-market-4",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5858,6 +6105,7 @@
           "turnId": "coastal-market-4",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5865,6 +6113,7 @@
           "turnId": "coastal-market-4",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5872,6 +6121,7 @@
           "turnId": "coastal-market-4",
           "blockType": "playerCapabilities",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 0
         },
@@ -5879,6 +6129,7 @@
           "turnId": "coastal-market-4",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5886,6 +6137,7 @@
           "turnId": "coastal-market-4",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 0,
           "judgeScore": 0
         },
@@ -5893,6 +6145,7 @@
           "turnId": "coastal-market-5",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5900,6 +6153,7 @@
           "turnId": "coastal-market-5",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5907,6 +6161,7 @@
           "turnId": "coastal-market-5",
           "blockType": "compressedChapters",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5914,13 +6169,15 @@
           "turnId": "coastal-market-5",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
         {
           "turnId": "coastal-market-5",
           "blockType": "locationsPresence",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5928,6 +6185,7 @@
           "turnId": "coastal-market-5",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 2
         },
@@ -5935,6 +6193,7 @@
           "turnId": "coastal-market-5",
           "blockType": "playerCapabilities",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 0,
           "judgeScore": 0
         },
@@ -5942,6 +6201,7 @@
           "turnId": "coastal-market-5",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5949,6 +6209,7 @@
           "turnId": "coastal-market-5",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 2
         },
@@ -5956,6 +6217,7 @@
           "turnId": "coastal-market-6",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5963,6 +6225,7 @@
           "turnId": "coastal-market-6",
           "blockType": "characterSetup",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5970,6 +6233,7 @@
           "turnId": "coastal-market-6",
           "blockType": "compressedChapters",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5977,6 +6241,7 @@
           "turnId": "coastal-market-6",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5984,6 +6249,7 @@
           "turnId": "coastal-market-6",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -5991,6 +6257,7 @@
           "turnId": "coastal-market-6",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -5998,6 +6265,7 @@
           "turnId": "coastal-market-6",
           "blockType": "playerCapabilities",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 0,
           "judgeScore": 1
         },
@@ -6005,6 +6273,7 @@
           "turnId": "coastal-market-6",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -6012,6 +6281,7 @@
           "turnId": "coastal-market-6",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -6019,6 +6289,7 @@
           "turnId": "coastal-market-7",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -6026,6 +6297,7 @@
           "turnId": "coastal-market-7",
           "blockType": "characterSetup",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -6033,6 +6305,7 @@
           "turnId": "coastal-market-7",
           "blockType": "compressedChapters",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 2
         },
@@ -6040,6 +6313,7 @@
           "turnId": "coastal-market-7",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -6047,6 +6321,7 @@
           "turnId": "coastal-market-7",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -6054,6 +6329,7 @@
           "turnId": "coastal-market-7",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 1
         },
@@ -6061,6 +6337,7 @@
           "turnId": "coastal-market-7",
           "blockType": "playerCapabilities",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 0
         },
@@ -6068,6 +6345,7 @@
           "turnId": "coastal-market-7",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -6075,6 +6353,7 @@
           "turnId": "coastal-market-7",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 3
         },
@@ -6082,13 +6361,15 @@
           "turnId": "coastal-market-8",
           "blockType": "worldBrief",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 0
         },
         {
           "turnId": "coastal-market-8",
           "blockType": "characterSetup",
-          "available": false,
+          "available": true,
+          "reloadedBeforeUse": true,
           "decisionScore": 2,
           "judgeScore": 0
         },
@@ -6096,6 +6377,7 @@
           "turnId": "coastal-market-8",
           "blockType": "compressedChapters",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -6103,6 +6385,7 @@
           "turnId": "coastal-market-8",
           "blockType": "inventoryStates",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 3,
           "judgeScore": 2
         },
@@ -6110,6 +6393,7 @@
           "turnId": "coastal-market-8",
           "blockType": "locationsPresence",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 1
         },
@@ -6117,6 +6401,7 @@
           "turnId": "coastal-market-8",
           "blockType": "characterKnowledge",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -6124,6 +6409,7 @@
           "turnId": "coastal-market-8",
           "blockType": "playerCapabilities",
           "available": false,
+          "reloadedBeforeUse": false,
           "decisionScore": 0,
           "judgeScore": 0
         },
@@ -6131,6 +6417,7 @@
           "turnId": "coastal-market-8",
           "blockType": "retrievedJournal",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 1,
           "judgeScore": 1
         },
@@ -6138,6 +6425,7 @@
           "turnId": "coastal-market-8",
           "blockType": "activeTranscript",
           "available": true,
+          "reloadedBeforeUse": false,
           "decisionScore": 2,
           "judgeScore": 3
         }

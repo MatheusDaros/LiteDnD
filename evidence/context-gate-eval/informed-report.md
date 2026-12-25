@@ -2,7 +2,7 @@
 
 ## Verdict
 
-**Close score-based confident gating and cache eviction as measured.** Giving the gate real compressed state improves over a truly blind manifest-only gate, and the richest informed variant raises correlation further, but unsafe low scores do not collapse: across three independent rich batches the first-call unsafe-drop rate was 7.9%, 13.2%, and 15.8% (mean 12.3%), statistically the same range as the original 13.2%. The same scores are also not reliable cache-eviction evidence: even the rich variant still scored a block low immediately before it became load-bearing in 2/12, 3/12, and 4/12 next-turn cases.
+**Close score-based confident gating as measured; treat cache eviction as economically unproven rather than adopt it.** Giving the gate real compressed state improves over a truly blind manifest-only gate, and the richest informed variant raises correlation further, but unsafe low scores do not collapse: across three independent rich batches the first-call unsafe-drop rate was 7.9%, 13.2%, and 15.8% (mean 12.3%), statistically the same range as the original 13.2%. The corrected cache simulation is more forgiving because a high same-turn score reloads an evicted block before use; in that limited 8-turn sequence, rich two-low-turn eviction produced 0/15 load-bearing misses in all three batches, but avoided only 759-3,097 tokens, so the measured benefit is too small and too narrow to justify the machinery.
 
 Volatility ordering remains the safer cache optimization because it drops nothing. It is small but nonzero: stable-first ordering of the rich gate input raised theoretical byte-prefix cache eligibility from 38 to 5,793 estimated tokens across the 7 adjacent coastal transitions. That is an upper-bound input saving of `$0.001295` across the sequence (about `$0.000162`/turn), not a measured provider cache hit.
 
@@ -59,16 +59,16 @@ A block scored 0-1 on the current turn is dangerous eviction evidence if the sam
 
 ### Stateful two-low-turn eviction simulation
 
-Policy: a cached block is evicted only after two consecutive low-scoring turns and reloaded when a later score rises. This is a type-level simulation, not a provider-cache test.
+Policy: a cached block is evicted only after two consecutive low-scoring turns. Because this is a pre-narration decision, a later high score reloads the evicted block before that turn uses it; a reload turn is available, not a cache miss. This is a type-level simulation, not a provider-cache test.
 
 | Scores | Load-bearing block-turns missed while evicted | Avoided tokens over sequence |
 | --- | ---: | ---: |
-| Preserved original | 3/15 (20.0%) | 7,232 |
-| Rich informed batch 1 | 1/15 (6.7%) | 2,192 |
-| Rich informed batch 2 | 2/15 (13.3%) | 2,915 |
-| Rich informed batch 3 | 1/15 (6.7%) | 5,085 |
+| Preserved original | 2/15 (13.3%) | 5,885 |
+| Rich informed batch 1 | 0/15 (0.0%) | 759 |
+| Rich informed batch 2 | 0/15 (0.0%) | 829 |
+| Rich informed batch 3 | 0/15 (0.0%) | 3,097 |
 
-The rich policy is better than the original but still not safe enough for eviction, and the token avoidance is small. Within-batch scoring stability also limits confidence: rich exact-all-3 scoring agreement was 72.8%, mean score range 0.278.
+The rich two-low policy was safe in this small sequence, but the corrected reload accounting also removes most of the supposed savings: 759-3,097 avoided tokens over 8 turns is only about 95-387 tokens/turn before cache/reload overhead. Immediate eviction remained unsafe in one of three rich batches (2/15 misses). Within-batch scoring stability also limits confidence: rich exact-all-3 scoring agreement was 72.8%, mean score range 0.278. The evidence does not justify cache eviction machinery; stable-first ordering is the proportional cache optimization.
 
 ## Byte-prefix cache ordering for the gate input
 

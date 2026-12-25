@@ -258,6 +258,13 @@ function simulateCache(turnRows: { turnId: string; coastalIndex: number; blocks:
   for (const turn of turnRows.sort((a, b) => a.coastalIndex - b.coastalIndex)) {
     for (const block of turn.blocks) {
       const state = states.get(block.type) ?? { lowStreak: 0, evicted: false };
+      let reloadedBeforeUse = false;
+      if (state.evicted && block.decisionScore >= 2) {
+        state.lowStreak = 0;
+        state.evicted = false;
+        reloads += 1;
+        reloadedBeforeUse = true;
+      }
       const available = !state.evicted;
       if (block.judgeScore >= 2) {
         judgeHighTurns += 1;
@@ -267,12 +274,11 @@ function simulateCache(turnRows: { turnId: string; coastalIndex: number; blocks:
         avoidedTokens += block.estimatedTokens;
         evictedBlockTurns += 1;
       }
-      rows.push({ turnId: turn.turnId, blockType: block.type, available, decisionScore: block.decisionScore, judgeScore: block.judgeScore });
+      rows.push({ turnId: turn.turnId, blockType: block.type, available, reloadedBeforeUse, decisionScore: block.decisionScore, judgeScore: block.judgeScore });
       if (block.decisionScore <= 1) {
         state.lowStreak += 1;
         if (state.lowStreak >= lowTurnsToEvict) state.evicted = true;
       } else {
-        if (state.evicted) reloads += 1;
         state.lowStreak = 0;
         state.evicted = false;
       }
@@ -365,10 +371,12 @@ type EvalRow = {
 
 async function main() {
   if (process.argv.includes("--cache-order-only")) {
+    const cacheOrderPath = join(outDir, "cache-order.json");
+    if (existsSync(cacheOrderPath) && !process.argv.includes("--overwrite")) throw new Error(`${cacheOrderPath} already exists; choose a new --label or pass --overwrite to replace it explicitly.`);
     const fixture = JSON.parse(await readFile(fixturePath, "utf8")) as { turns: ContextFixtureTurn[] };
     const analysis = await analyzeGateCacheOrdering(fixture.turns);
     await mkdir(outDir, { recursive: true });
-    await writeFile(join(outDir, "cache-order.json"), JSON.stringify(analysis, null, 2));
+    await writeFile(cacheOrderPath, JSON.stringify(analysis, null, 2));
     console.log(JSON.stringify({ outDir, cacheOrder: analysis }, null, 2));
     return;
   }
@@ -422,7 +430,8 @@ async function main() {
     const firstScores = decisions[0].scores;
     const medianScores = Object.fromEntries(blockTypes.map((type) => {
       const values = decisions.map((decision) => decision.scores[type] ?? 0).sort((a, b) => a - b);
-      return [type, values[Math.floor(values.length / 2)]];
+      const middle = Math.floor(values.length / 2);
+      return [type, values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2];
     })) as Record<BlockType, number>;
     for (const type of blockTypes) {
       const values = decisions.map((decision) => decision.scores[type] ?? 0);

@@ -1,0 +1,189 @@
+[
+  {
+    "scenario": "strength-conditioning-only",
+    "difficulty": "normal",
+    "successfulRuns": 3,
+    "errors": 0,
+    "transcriptChars": 2256,
+    "awardCountMean": 1,
+    "awardCountSpread": [
+      1,
+      1,
+      1
+    ],
+    "totalAmount": {
+      "mean": 0.4000000000000001,
+      "variance": 3.0814879110195774e-33,
+      "min": 0.4,
+      "max": 0.4,
+      "samples": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    },
+    "targets": [
+      {
+        "kind": "ability",
+        "target": "str",
+        "runs": 3,
+        "meanAmount": 0.4000000000000001,
+        "samples": [
+          0.4,
+          0.4,
+          0.4
+        ]
+      }
+    ],
+    "meanCostUsd": 0.00559,
+    "meanInputTokens": 1635
+  },
+  {
+    "scenario": "climbing-technique-only",
+    "difficulty": "normal",
+    "successfulRuns": 3,
+    "errors": 0,
+    "transcriptChars": 1813,
+    "awardCountMean": 1.3333333333333333,
+    "awardCountSpread": [
+      1,
+      2,
+      1
+    ],
+    "totalAmount": {
+      "mean": 0.43333333333333335,
+      "variance": 0.0005555555555555553,
+      "min": 0.4,
+      "max": 0.45,
+      "samples": [
+        0.4,
+        0.45,
+        0.45
+      ]
+    },
+    "targets": [
+      {
+        "kind": "skill",
+        "target": "Climbing",
+        "runs": 3,
+        "meanAmount": 0.4166666666666667,
+        "samples": [
+          0.4,
+          0.4,
+          0.45
+        ]
+      },
+      {
+        "kind": "ability",
+        "target": "dex",
+        "runs": 1,
+        "meanAmount": 0.05,
+        "samples": [
+          0.05
+        ]
+      }
+    ],
+    "meanCostUsd": 0.006691,
+    "meanInputTokens": 1529
+  },
+  {
+    "scenario": "separable-strength-climbing",
+    "difficulty": "normal",
+    "successfulRuns": 3,
+    "errors": 0,
+    "transcriptChars": 2344,
+    "awardCountMean": 2,
+    "awardCountSpread": [
+      2,
+      2,
+      2
+    ],
+    "totalAmount": {
+      "mean": 0.6,
+      "variance": 0,
+      "min": 0.6,
+      "max": 0.6,
+      "samples": [
+        0.6,
+        0.6,
+        0.6
+      ]
+    },
+    "targets": [
+      {
+        "kind": "ability",
+        "target": "str",
+        "runs": 3,
+        "meanAmount": 0.3,
+        "samples": [
+          0.3,
+          0.3,
+          0.3
+        ]
+      },
+      {
+        "kind": "skill",
+        "target": "Climbing",
+        "runs": 3,
+        "meanAmount": 0.3,
+        "samples": [
+          0.3,
+          0.3,
+          0.3
+        ]
+      }
+    ],
+    "meanCostUsd": 0.00715,
+    "meanInputTokens": 1640
+  },
+  {
+    "scenario": "separable-craft-feat",
+    "difficulty": "normal",
+    "successfulRuns": 3,
+    "errors": 0,
+    "transcriptChars": 2358,
+    "awardCountMean": 2,
+    "awardCountSpread": [
+      2,
+      2,
+      2
+    ],
+    "totalAmount": {
+      "mean": 0.6666666666666666,
+      "variance": 0.0022222222222222214,
+      "min": 0.6,
+      "max": 0.7,
+      "samples": [
+        0.7,
+        0.7,
+        0.6
+      ]
+    },
+    "targets": [
+      {
+        "kind": "skill",
+        "target": "unarmed fighting",
+        "runs": 3,
+        "meanAmount": 0.3,
+        "samples": [
+          0.3,
+          0.3,
+          0.3
+        ]
+      },
+      {
+        "kind": "feat",
+        "target": "thunder-palm",
+        "runs": 3,
+        "meanAmount": 0.3666666666666667,
+        "samples": [
+          0.4,
+          0.4,
+          0.3
+        ]
+      }
+    ],
+    "meanCostUsd": 0.005176,
+    "meanInputTokens": 1649
+  }
+]

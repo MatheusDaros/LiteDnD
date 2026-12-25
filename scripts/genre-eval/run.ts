@@ -221,7 +221,7 @@ async function sheetMatrix() {
         ...(difficulty === "hard" ? [{ id: "godlike", text: g.godlikePrompt }] : []),
       ]) {
         jobs.push(async () => {
-          const prompt = buildSheetDerivationPrompt({ worldPrompt: g.worldPrompt, characterPrompt: concept.text, properties: {}, difficulty, inventoryCount: 5 });
+          const prompt = buildSheetDerivationPrompt({ worldPrompt: g.worldPrompt, characterPrompt: concept.text, properties: {}, difficulty });
           try {
             const r = await generateJsonWithMeter({ apiKey, model: "gemini-helium", thinking: "MEDIUM", contents: prompt, schema: characterSheetJsonSchema });
             const sheet = r.value as Record<string, unknown>;

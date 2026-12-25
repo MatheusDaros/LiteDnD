@@ -332,11 +332,6 @@ export function calculateDiceOdds(plan: Pick<DiceCheckPlan, "components">, mecha
 }
 
 export interface PowerBudget {
-  startMaxScore: number;
-  startModTotalCap: number;
-  startSkills: number;
-  startFeats: number;
-  startInventoryItems: number;
   maxScore: number;
   maxProficiencyBonus: number;
   maxSkills: number;
@@ -344,10 +339,12 @@ export interface PowerBudget {
 }
 
 export function powerBudget(difficulty: GameDifficulty): PowerBudget {
-  if (difficulty === "sandbox") return { startMaxScore: 20, startModTotalCap: 99, startSkills: 20, startFeats: 10, startInventoryItems: 20, maxScore: 20, maxProficiencyBonus: 6, maxSkills: 20, maxFeats: 10 };
-  if (difficulty === "easy") return { startMaxScore: 18, startModTotalCap: 11, startSkills: 5, startFeats: 3, startInventoryItems: 8, maxScore: 20, maxProficiencyBonus: 5, maxSkills: 7, maxFeats: 5 };
-  if (difficulty === "hard") return { startMaxScore: 13, startModTotalCap: 1, startSkills: 2, startFeats: 0, startInventoryItems: 3, maxScore: 16, maxProficiencyBonus: 3, maxSkills: 4, maxFeats: 2 };
-  return { startMaxScore: 15, startModTotalCap: 6, startSkills: 3, startFeats: 1, startInventoryItems: 5, maxScore: 18, maxProficiencyBonus: 4, maxSkills: 5, maxFeats: 3 };
+  // progression ceilings only — creation-time power is judged by the sheet adjudicator LLM
+  // from concept, world, and difficulty strictness, never by hardcoded count caps
+  if (difficulty === "sandbox") return { maxScore: 20, maxProficiencyBonus: 6, maxSkills: 20, maxFeats: 10 };
+  if (difficulty === "easy") return { maxScore: 20, maxProficiencyBonus: 5, maxSkills: 7, maxFeats: 5 };
+  if (difficulty === "hard") return { maxScore: 16, maxProficiencyBonus: 3, maxSkills: 4, maxFeats: 2 };
+  return { maxScore: 18, maxProficiencyBonus: 4, maxSkills: 5, maxFeats: 3 };
 }
 
 export function totalPositiveModifiers(scores: Record<AbilityId, number>): number {
@@ -361,34 +358,17 @@ export function normalizePlayerMechanics(value: unknown, difficulty: GameDifficu
   const rawScores = input.abilityScores !== null && typeof input.abilityScores === "object" && !Array.isArray(input.abilityScores)
     ? input.abilityScores as Record<string, unknown>
     : {};
+  // at creation the only bound is the mechanical scale itself (3-20): how much power is
+  // appropriate is the adjudicator's judgment call, not a hardcoded cap. progression keeps
+  // the difficulty ceiling because growth past it is a structural invariant of the mode
   const abilityScores = Object.fromEntries(ABILITIES.map((ability) => {
     const raw = rawScores[ability];
     const parsed = typeof raw === "number" && Number.isFinite(raw) ? Math.trunc(raw) : 10;
-    const scoreCap = progression === "starting" ? budget.startMaxScore : budget.maxScore;
+    const scoreCap = progression === "starting" ? 20 : budget.maxScore;
     const clamped = Math.max(3, Math.min(scoreCap, parsed));
     if (clamped !== parsed) adjustments.push(`${ABILITY_LABELS[ability]} capped at ${clamped}`);
     return [ability, clamped];
   })) as Record<AbilityId, number>;
-
-  let positiveTotal = totalPositiveModifiers(abilityScores);
-  if (progression === "starting" && positiveTotal > budget.startModTotalCap) {
-    const ordered = [...ABILITIES].sort((a, b) => abilityScores[b] - abilityScores[a]);
-    for (const ability of ordered) {
-      while (positiveTotal > budget.startModTotalCap && abilityModifier(abilityScores[ability]) > 0 && abilityScores[ability] > 10) {
-        abilityScores[ability] -= 1;
-        positiveTotal = totalPositiveModifiers(abilityScores);
-      }
-    }
-    if (positiveTotal > budget.startModTotalCap) {
-      for (const ability of ordered) {
-        while (positiveTotal > budget.startModTotalCap && abilityScores[ability] > 10) {
-          abilityScores[ability] -= 1;
-          positiveTotal = totalPositiveModifiers(abilityScores);
-        }
-      }
-    }
-    adjustments.push(`ability scores reduced to fit the difficulty power budget`);
-  }
 
   const rawSkills = Array.isArray(input.skills) ? input.skills : [];
   const seenSkills = new Set<string>();
@@ -401,18 +381,16 @@ export function normalizePlayerMechanics(value: unknown, difficulty: GameDifficu
     seenSkills.add(label);
     skills.push({ label, ability: ability as AbilityId });
   }
-  const skillCap = progression === "starting" ? budget.startSkills : budget.maxSkills;
-  if (skills.length > skillCap) {
-    skills.length = skillCap;
-    adjustments.push(`proficient skills capped at ${skillCap}`);
+  if (progression !== "starting" && skills.length > budget.maxSkills) {
+    skills.length = budget.maxSkills;
+    adjustments.push(`proficient skills capped at ${budget.maxSkills}`);
   }
 
   const rawFeats = Array.isArray(input.feats) ? input.feats : [];
   const feats = [...new Set(rawFeats.map(normalizeFeat).filter((feat): feat is string => Boolean(feat)))];
-  const featCap = progression === "starting" ? budget.startFeats : budget.maxFeats;
-  if (feats.length > featCap) {
-    feats.length = featCap;
-    adjustments.push(`feats capped at ${featCap}`);
+  if (progression !== "starting" && feats.length > budget.maxFeats) {
+    feats.length = budget.maxFeats;
+    adjustments.push(`feats capped at ${budget.maxFeats}`);
   }
 
   const proficiencyBonus = typeof input.proficiencyBonus === "number" && Number.isSafeInteger(input.proficiencyBonus)

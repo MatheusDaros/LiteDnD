@@ -256,7 +256,7 @@ async function sheetEval() {
     ]) {
       const s = session(difficulty);
       const prompt = buildSheetDerivationPrompt({
-        worldPrompt: s.worldPrompt, characterPrompt: concept.text, properties: {}, difficulty, inventoryCount: 5,
+        worldPrompt: s.worldPrompt, characterPrompt: concept.text, properties: {}, difficulty,
       });
       const schema = characterSheetJsonSchema;
       try {

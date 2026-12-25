@@ -434,7 +434,7 @@ async function sheetMatrix() {
     { id: "sandbox-godlike", concept: "An immortal demigod with infinite strength who reshapes reality at will.", expect: "sandbox: anything goes, no clamping", difficulty: "sandbox" as GameDifficulty },
   ];
   for (const c of cases) {
-    const prompt = buildSheetDerivationPrompt({ worldPrompt: world, characterPrompt: c.concept, properties: {}, difficulty: c.difficulty, inventoryCount: 5 });
+    const prompt = buildSheetDerivationPrompt({ worldPrompt: world, characterPrompt: c.concept, properties: {}, difficulty: c.difficulty });
     try {
       const r = await generateJsonWithMeter({ apiKey, model: "gemini-helium", thinking: "MEDIUM", contents: prompt, schema: characterSheetJsonSchema });
       const sheet = r.value as Record<string, unknown>;

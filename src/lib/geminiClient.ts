@@ -482,7 +482,6 @@ export async function deriveCharacterSheet(request: ModelRequest & {
   tweakRequest?: string;
   progression?: "starting" | "progressed";
 }): Promise<CharacterSheetProposal & { adjustments: string[] }> {
-  const budget = powerBudget(request.difficulty);
   const result = await generateJson({ ...request, costKind: "other" }, buildSheetDerivationPrompt({
     worldPrompt: request.worldPrompt,
     characterPrompt: request.characterPrompt,
@@ -490,7 +489,6 @@ export async function deriveCharacterSheet(request: ModelRequest & {
     difficulty: request.difficulty,
     currentSheet: request.currentSheet,
     tweakRequest: request.tweakRequest,
-    inventoryCount: budget.startInventoryItems,
   }), characterSheetJsonSchema, "MEDIUM");
   if (!object(result)) throw new Error("Google AI returned an invalid character sheet.");
   const progression = request.progression ?? (request.currentSheet ? "progressed" : "starting");
@@ -510,10 +508,7 @@ export async function deriveCharacterSheet(request: ModelRequest & {
       description: typeof entry.description === "string" ? entry.description.replace(/\s+/g, " ").trim().slice(0, 200) : "",
     });
   }
-  if (startingInventory.length > budget.startInventoryItems) {
-    startingInventory.length = budget.startInventoryItems;
-    adjustments.push(`starting inventory capped at ${budget.startInventoryItems} items`);
-  }
+
   const explanation = nonblank(result.explanation) ? result.explanation.trim() : "Sheet generated.";
   return { mechanics, startingInventory, explanation, adjustments };
 }

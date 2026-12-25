@@ -99,6 +99,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   const playingAsRef = useRef<string | undefined>(undefined);
   const setPlayingAs = (next: string | undefined) => { playingAsRef.current = next; setPlayingAsState(next); };
   const playingAsSeed = useRef("");
+  const customDraftStash = useRef("");
   const lastAdopted = useRef<{ name: string; portrait?: string } | undefined>(undefined);
   const briefPainted = useRef(new Set<string>());
   const detailsSeed = useRef("");
@@ -170,6 +171,24 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   useEffect(() => {
     assessWorldFitRef.current = onAssessWorldFit;
   });
+  // a revised or regenerated brief can rename, rewrite, or remove the selected starting
+  // character. reseed the adoption when they still exist; drop back to custom creation when
+  // they are gone — a stale preset must never survive into the sheet or story
+  useEffect(() => {
+    if (!playingAs || !worldBrief) return;
+    const entity = worldBrief.startingCharacters.find((candidate) => candidate.name === playingAs);
+    if (!entity) {
+      setPlayingAs(undefined);
+      playingAsSeed.current = "";
+      lastAdopted.current = undefined;
+      return;
+    }
+    if (entity.summary !== playingAsSeed.current) {
+      playingAsSeed.current = entity.summary;
+      setCharacter(entity.summary);
+    }
+  }, [worldBrief, playingAs]);
+
 
   useEffect(() => {
     fitKeyRef.current = fitKey;
@@ -234,8 +253,10 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
     setPlayingAs(entity.name);
     setProperties((current) => ({ ...current, name: entity.name }));
     setCharacter((current) => {
-      const untouched = !current.trim() || current === playingAsSeed.current;
-      if (!untouched) return current;
+      // the preset's concept IS the character now — a hidden custom draft must never drive the
+      // sheet or story for a pre-made character. custom writing is stashed, not destroyed:
+      // switching back to creation restores it exactly as typed
+      if (current.trim() && current !== playingAsSeed.current) customDraftStash.current = current;
       playingAsSeed.current = seedText;
       return seedText;
     });
@@ -258,7 +279,12 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
       if (adopted.portrait) setPortrait((current) => current === adopted.portrait ? undefined : current);
     }
     const seed = playingAsSeed.current;
-    setCharacter((current) => current === seed ? "" : current);
+    setCharacter((current) => {
+      if (current !== seed) return current;
+      const stashed = customDraftStash.current;
+      customDraftStash.current = "";
+      return stashed;
+    });
     setPlayingAs(undefined);
     playingAsSeed.current = "";
     lastAdopted.current = undefined;
@@ -587,6 +613,14 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
             <p className="font-serif text-xl text-stone-100">{playingAs}</p>
             <p className="mt-1 text-sm leading-relaxed text-stone-400">{worldBrief?.startingCharacters.find((entity) => entity.name === playingAs)?.summary}</p>
             <p className="mt-2 text-xs text-stone-500">Their concept and portrait are set. The sheet is derived from who they are — continue when ready.</p>
+            <label className="mt-3 flex items-center gap-2 text-sm font-medium text-stone-300">
+              <span className="shrink-0">Gender <span className="text-amber-300" aria-hidden="true">*</span></span>
+              <select required className="field block w-40 min-w-0 px-2.5! py-1.5! text-sm" value={properties.gender ?? ""} disabled={busy}
+                onChange={(event) => setProperties({ ...properties, gender: event.target.value })}>
+                <option value="" disabled>Select</option>
+                {CHARACTER_GENDERS.map((gender) => <option key={gender} value={gender}>{gender}</option>)}
+              </select>
+            </label>
           </div>
         </section>}
 

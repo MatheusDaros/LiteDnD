@@ -1471,13 +1471,6 @@ export default function GameView() {
     void send(input);
   }
 
-  function inputKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === "Enter" && !event.shiftKey && !coarsePointer && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      void send(input);
-    }
-  }
-
   function closeTopbarMenu() {
     if (topbarMenu.current) topbarMenu.current.open = false;
   }
@@ -1707,12 +1700,10 @@ export default function GameView() {
             </section>}
             <form onSubmit={submit} className="mb-3 shrink-0 rounded-2xl border border-zinc-800 bg-zinc-900/90 transition focus-within:border-amber-500/50 focus-within:ring-2 focus-within:ring-amber-500/15">
               <textarea ref={composerInput} className="block max-h-44 min-h-[3.4rem] w-full resize-none overflow-y-auto bg-transparent px-4 pb-1 pt-3 leading-relaxed placeholder:text-stone-400 focus-visible:outline-none! disabled:opacity-60 sm:min-h-[4.15rem] sm:pt-3.5" rows={2} aria-label="Your action" aria-describedby="composer-shortcuts" placeholder={session.activeDialogue ? "What do you say or do?" : "What do you do?"}
-                value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={inputKeyDown}
+                value={input} onChange={(event) => setInput(event.target.value)}
                 disabled={blocked || session.turnCount === 0 || Boolean(session.pendingDiceCheck)} />
               <div className="flex items-center justify-between gap-3 pb-2 pl-4 pr-2">
-                <p id="composer-shortcuts" className="text-xs leading-snug text-stone-400">
-                  {coarsePointer ? "Enter adds a new line · Send submits" : "Enter to send · Shift+Enter for a new line"}
-                </p>
+                <p id="composer-shortcuts" className="text-xs leading-snug text-stone-400"> Enter adds a new line · Send submits </p>
                 <div className="flex shrink-0 items-center gap-2">
                   <DictationButton key={session.id} apiKey={settings.apiKey} model={settings.models.sttModel}
                     vocabulary={[...new Set([session.playerProperties?.name, ...session.characterFacts.map(({ name }) => name)].filter((name): name is string => Boolean(name?.trim())))]}
@@ -1732,7 +1723,10 @@ export default function GameView() {
             {!activeStream && !session.pendingCompression && Boolean(latestGm?.vectors?.length) && <section className="mb-3" aria-label="Possible vectors">
               <p className="mb-1.5 text-xs font-medium text-stone-400">Suggested actions</p>
               <div className="grid gap-1.5 sm:grid-cols-2 sm:gap-2">
-                {latestGm?.vectors?.map((vector, index) => <button key={index} type="button" className="vector max-w-full rounded-xl! px-3.5! py-2.5! text-left text-xs! leading-snug [overflow-wrap:anywhere] focus-visible:outline-offset-[-2px]!" disabled={blocked} onClick={() => void send(vector)}>{vector.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\*([^*]+)\*/g, "$1")}</button>)}
+                {latestGm?.vectors?.map((vector, index) => <button key={index} type="button" className="vector flex max-w-full items-start gap-2.5 rounded-xl! px-3! py-2.5! text-left text-xs! leading-snug [overflow-wrap:anywhere] focus-visible:outline-offset-[-2px]!" disabled={blocked} onClick={() => void send(vector)}>
+                  <span className="mt-px grid size-5 shrink-0 place-items-center rounded-full border border-amber-200/30 bg-amber-200/10 text-[11px] font-semibold tabular-nums text-amber-200/90" aria-hidden="true">{index + 1}</span>
+                  <span className="min-w-0">{vector.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\*([^*]+)\*/g, "$1")}</span>
+                </button>)}
               </div>
             </section>}
             {session.activeDialogue && <section className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-emerald-800/60 bg-emerald-950/40 px-4 py-2.5" aria-label="Active conversation">

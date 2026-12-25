@@ -358,15 +358,9 @@ export function GmChatPanel({ session, hasKey, onClose, onAsk, onRemoveTweaks, o
             <textarea className="block w-full resize-none bg-transparent px-3.5 pb-1 pt-3 text-sm leading-relaxed placeholder:text-stone-400 focus-visible:outline-none! disabled:opacity-60" rows={2} aria-label="Ask the GM" placeholder="Ask the GM a question…" disabled={pending}
               value={question} onChange={(event) => setQuestion(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey && !coarsePointer && !event.nativeEvent.isComposing) {
-                  event.preventDefault();
-                  void ask(Date.now());
-                }
               }} />
             <div className="flex items-center justify-between gap-3 pb-2 pl-3.5 pr-2">
-              <p className="text-xs leading-snug text-stone-500">
-                {coarsePointer ? "Enter adds a new line · Ask GM submits" : "Enter to send · Shift+Enter for a new line"}
-              </p>
+              <p className="text-xs leading-snug text-stone-500"> Enter adds a new line · Ask GM submits </p>
               <button type="submit" className="button button-primary shrink-0 rounded-xl!" disabled={!hasKey || pending || !question.trim()}>
                 <ArrowUp size={16} aria-hidden="true" /> Ask GM
               </button>

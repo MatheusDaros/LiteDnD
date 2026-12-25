@@ -111,12 +111,7 @@ export function SheetStep({ proposal, explanation, adjustments, deriving, diffic
             placeholder="“I trained as a battlefield medic” or “make me sneakier, less strong”…"
             className="field block min-w-0 flex-1 resize-none px-2.5! py-2! text-sm disabled:opacity-60"
             onChange={(event) => setInstruction(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                void submit();
-              }
-            }} />
+ />
           <button type="button" className="button button-primary px-3 py-2" disabled={deriving || !instruction.trim()} onClick={() => void submit()} aria-label="Apply sheet revision">
             {deriving ? <Loader2 className="animate-spin" size={16} aria-hidden="true" /> : <Send size={16} aria-hidden="true" />}
           </button>

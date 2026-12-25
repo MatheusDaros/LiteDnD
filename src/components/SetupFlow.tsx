@@ -99,6 +99,8 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   const playingAsRef = useRef<string | undefined>(undefined);
   const setPlayingAs = (next: string | undefined) => { playingAsRef.current = next; setPlayingAsState(next); };
   const playingAsSeed = useRef("");
+  const customDraftStash = useRef("");
+  const customGenderStash = useRef("");
   const lastAdopted = useRef<{ name: string; portrait?: string } | undefined>(undefined);
   const briefPainted = useRef(new Set<string>());
   const detailsSeed = useRef("");
@@ -170,6 +172,39 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   useEffect(() => {
     assessWorldFitRef.current = onAssessWorldFit;
   });
+  // a revised or regenerated brief can rename, rewrite, or remove the selected starting
+  // character. reseed the adoption when they still exist; drop back to custom creation when
+  // they are gone — a stale preset must never survive into the sheet or story
+  useEffect(() => {
+    if (!playingAs || !worldBrief) return;
+    const entity = worldBrief.startingCharacters.find((candidate) => candidate.name === playingAs);
+    if (!entity) {
+      // same undo as choosing custom creation: the stashed custom draft, name, and gender
+      // return exactly as the player left them rather than vanishing with the preset
+      if (lastAdopted.current) {
+        const adopted = lastAdopted.current;
+        setProperties((current) => {
+          if (current.name !== adopted.name) return current;
+          const stashedGender = customGenderStash.current;
+          customGenderStash.current = "";
+          return { ...current, name: "", ...(stashedGender ? { gender: stashedGender } : {}) };
+        });
+        if (adopted.portrait) setPortrait((current) => current === adopted.portrait ? undefined : current);
+      }
+      const stashedDraft = customDraftStash.current;
+      customDraftStash.current = "";
+      setCharacter(stashedDraft);
+      setPlayingAs(undefined);
+      playingAsSeed.current = "";
+      lastAdopted.current = undefined;
+      return;
+    }
+    if (entity.summary !== playingAsSeed.current) {
+      playingAsSeed.current = entity.summary;
+      setCharacter(entity.summary);
+    }
+  }, [worldBrief, playingAs]);
+
 
   useEffect(() => {
     fitKeyRef.current = fitKey;
@@ -232,10 +267,17 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   function adoptCastCharacter(entity: WorldBriefEntity) {
     const seedText = entity.summary;
     setPlayingAs(entity.name);
-    setProperties((current) => ({ ...current, name: entity.name }));
+    setProperties((current) => {
+      // the custom profile's gender is stashed with its draft — the preset's gender choice
+      // must never overwrite what the player picked for their own character
+      if (current.gender) customGenderStash.current = current.gender;
+      return { ...current, name: entity.name };
+    });
     setCharacter((current) => {
-      const untouched = !current.trim() || current === playingAsSeed.current;
-      if (!untouched) return current;
+      // the preset's concept IS the character now — a hidden custom draft must never drive the
+      // sheet or story for a pre-made character. custom writing is stashed, not destroyed:
+      // switching back to creation restores it exactly as typed
+      if (current.trim() && current !== playingAsSeed.current) customDraftStash.current = current;
       playingAsSeed.current = seedText;
       return seedText;
     });
@@ -254,11 +296,21 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
     // undo whatever the adoption planted, but only where the player left it untouched
     if (lastAdopted.current) {
       const adopted = lastAdopted.current;
-      setProperties((current) => current.name === adopted.name ? { ...current, name: "" } : current);
+      setProperties((current) => {
+        if (current.name !== adopted.name) return current;
+        const stashed = customGenderStash.current;
+        customGenderStash.current = "";
+        return { ...current, name: "", ...(stashed ? { gender: stashed } : {}) };
+      });
       if (adopted.portrait) setPortrait((current) => current === adopted.portrait ? undefined : current);
     }
     const seed = playingAsSeed.current;
-    setCharacter((current) => current === seed ? "" : current);
+    setCharacter((current) => {
+      if (current !== seed) return current;
+      const stashed = customDraftStash.current;
+      customDraftStash.current = "";
+      return stashed;
+    });
     setPlayingAs(undefined);
     playingAsSeed.current = "";
     lastAdopted.current = undefined;
@@ -579,7 +631,26 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
           {playingAs && <p className="text-[11px] leading-relaxed text-stone-500">Their painted portrait and concept are yours now — reshape anything below. They will not appear as an NPC in your story.</p>}
         </section>}
 
-        <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)]">
+        {isCharacter && playingAs && <section aria-label="Your starting character" className="journal-card mt-8 flex items-center gap-4">
+          {briefPortraits[playingAs]
+            ? <img src={briefPortraits[playingAs]} alt="" className="h-20 w-16 shrink-0 rounded-lg border border-stone-700 object-cover" />
+            : <span className="grid h-20 w-16 shrink-0 place-items-center rounded-lg border border-dashed border-stone-700 text-stone-500"><Feather size={18} aria-hidden="true" /></span>}
+          <div className="min-w-0">
+            <p className="font-serif text-xl text-stone-100">{playingAs}</p>
+            <p className="mt-1 text-sm leading-relaxed text-stone-400">{worldBrief?.startingCharacters.find((entity) => entity.name === playingAs)?.summary}</p>
+            <p className="mt-2 text-xs text-stone-500">Their concept and portrait are set. The sheet is derived from who they are — continue when ready.</p>
+            <label className="mt-3 flex items-center gap-2 text-sm font-medium text-stone-300">
+              <span className="shrink-0">Gender <span className="text-amber-300" aria-hidden="true">*</span></span>
+              <select required className="field block w-40 min-w-0 px-2.5! py-1.5! text-sm" value={properties.gender ?? ""} disabled={busy}
+                onChange={(event) => setProperties({ ...properties, gender: event.target.value })}>
+                <option value="" disabled>Select</option>
+                {CHARACTER_GENDERS.map((gender) => <option key={gender} value={gender}>{gender}</option>)}
+              </select>
+            </label>
+          </div>
+        </section>}
+
+        {(isWorld || !playingAs) && <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)]">
           <section className="journal-card flex h-full flex-col space-y-4" aria-label={isWorld ? "World draft" : "Character draft"}>
             {isCharacter && <div className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
@@ -668,7 +739,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
               if (!isCharacter || !result.characterProperties) return result;
               return { ...result, characterProperties: normalizeAssistantProperties(result.characterProperties, measurementSystems) };
             }} />
-        </div>
+          </div>}
 
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8" style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}>
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">

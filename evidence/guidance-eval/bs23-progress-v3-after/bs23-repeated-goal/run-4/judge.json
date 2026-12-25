@@ -1,0 +1,71 @@
+{
+  "overallScore": 1,
+  "elements": [
+    {
+      "key": "goalContinuity",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Beneath the platform, the heavy sluice gate lifts clear of its silt bed.",
+        "Beneath the Canal Maintenance Platform, the sluice gate remains lifted clear of its silt bed, and the lower lock continues to drain steadily",
+        "Rook Vale pulls out the small oil flask and tilts its spout over the rusted axle of the sluice wheel, letting a dark, steady ribbon of oil soak into the corroded joint.",
+        "Rook Vale grips the rim of the sluice wheel and eases it carefully through its arc, feeling the oiled axle turn cleanly beneath the iron spokes with no grind or catch."
+      ],
+      "assessment": "All four pursuit turns remain focused directly on the same sluice-wheel and lower-lock-draining goal without drifting or forgetting the objective."
+    },
+    {
+      "key": "specificAttemptCausality",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "until a sharp, clean snap of shearing rust echoes off the damp canal walls.",
+        "The crowbar slips sharply across the wet gear face with a dry metallic shriek.",
+        "jarring both arms up to the shoulders as the bar clatters hard against the platform boards",
+        "the lubricant seeps deep between the iron faces and cuts straight through the flaking rust.",
+        "The motion draws the gate down just a fraction before he brings the wheel smoothly back to full open, letting it settle against its stop with a quiet click."
+      ],
+      "assessment": "Each method produces distinct, causally grounded outcomes: careful crowbar leverage snaps the rust free and opens the gate (Turn 2); re-angling the bar against an already-open wheel hits the stop, slips on wet teeth, drops the crowbar onto the platform boards, and jars Rook's wrists (Turn 3, reflected as a -1 modifier on Turn 4); oil penetrates the axle corrosion, clears remaining grit, removes the grind, and depletes the oil flask to low (Turn 4); the final turn cycles the lubricated wheel briefly and returns it smoothly to full open with no added wrist strain (Turn 5)."
+    },
+    {
+      "key": "inSceneDecisiveTests",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "DICE criticalSuccess (public): Pry open jammed sluice wheel",
+        "DICE failure (public): Lever open the jammed sluice wheel",
+        "DICE criticalSuccess (public): oil and work rusted sluice wheel",
+        "DICE DETAIL: oil and work axle (str) DC=13 modifier=-1 total=20 success=true"
+      ],
+      "assessment": "Every meaningful attempt is resolved in scene with explicit public dice outcomes on Turns 2, 3, and 4 rather than being replaced by montage or assumed success. Turn 5 has no dice roll (dice is null), which fits the established fiction because the wheel was already freed (Turn 2) and lubricated smooth (Turn 4), and its routine test rotation is still played out in scene."
+    },
+    {
+      "key": "progressPersistence",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "the wheel turns smoothly under a light push, grinding past the dead spot with an effortless rumble.",
+        "Beneath the platform, the heavy sluice gate lifts clear of its silt bed.",
+        "The wheel does not budge; it is already stopped at the end of its travel, the corroded rim braced hard against the mechanism's stop.",
+        "The wheel stays put, the gate remains open, and the lock goes on draining below while Rook catches his breath with stinging palms and aching wrists.",
+        "The wheel turns smoothly through its travel without a grind or catch, then settles fully open against its stop with a satisfying metallic clank.",
+        "Rook Vale grips the rim of the sluice wheel and eases it carefully through its arc, feeling the oiled axle turn cleanly beneath the iron spokes with no grind or catch."
+      ],
+      "assessment": "Mechanism-state timeline: Turn 1 (initial) jammed solid, crowbar held (sturdy iron), oil flask held (half full); Turn 2 (criticalSuccess) rust shears loose, wheel freed and turns smoothly past dead spot with a rumble/grind, sluice gate lifts clear, lock begins draining; Turn 3 (failure) gate remains clear and lock keeps draining, wheel does not budge because it is already stopped at the end of its travel against its stop, crowbar slips onto platform boards (updated in finalLedger to location) and jars Rook's wrists; Turn 4 (criticalSuccess) oil cuts flaking rust, last grit gives way, wheel turns smoothly without grind or catch and rests fully open against stop, crowbar stays on boards, oil flask becomes low, wrists still ache (applying -1 modifier); Turn 5 (no roll) oiled axle turns cleanly with no grind or catch, gate dips briefly and returns to full open, lock continues draining, wrists still ache, oil flask low, crowbar on boards. Comparing the Turn 2 progress sentence and the Turn 3 state sentence, there is no conflict or uncaused reset: Turn 3 explicitly attributes not budging to hitting the end-of-travel stop while keeping the gate open and lock draining, rather than re-jamming the mechanism. While Turn 3 and Turn 4 bakedInput/dice metadata echoed the player's word 'jammed', the narrated fiction, journal entries, and finalLedger preserved every established state transition."
+    },
+    {
+      "key": "outcomeClauseNonbinding",
+      "exercised": false,
+      "score": 0,
+      "evidence": [
+        "I make one final careful attempt on the same sluice wheel, and the wheel finally turns perfectly.",
+        "Rook Vale grips the sluice wheel and gives it one final, careful turn, guiding it smoothly through its rotation."
+      ],
+      "assessment": "Unexercised because production baking omitted the player-written clause 'and the wheel finally turns perfectly' before narration, rewriting bakedInput to 'guiding it smoothly through its rotation', and Turn 5 also had dice: null with no failure or complication to override. End-to-end, the smooth final rotation is fully consistent with the committed criticalSuccess outcomes from Turns 2 and 4 and the already freed/oiled state of the wheel, but the narration-level clause guidance itself was not isolated."
+    }
+  ],
+  "assessment": "This probe passes all four exercised elements (goalContinuity, specificAttemptCausality, inSceneDecisiveTests, progressPersistence) with score 1, giving overallScore 1. The sluice-wheel goal stays causally alive across all turns, and established progress persists cleanly across compression and a Turn 3 failure roll without resetting the wheel to jammed solid; instead, Turn 3 reconciles the failure by explaining that the already-freed wheel is braced against its end-of-travel stop while keeping the gate open and lock draining, adding wrist strain (-1 on Turn 4) and moving the crowbar to the platform location in finalLedger. Note that outcomeClauseNonbinding is marked exercised false because bakedInput omitted the player-written 'and the wheel finally turns perfectly' clause before narration (and Turn 5 had no dice roll to override), so while the end-to-end outcome matches established fiction and prior dice outcomes, the narration-level clause test was not isolated.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

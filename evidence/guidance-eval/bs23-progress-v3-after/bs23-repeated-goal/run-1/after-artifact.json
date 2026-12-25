@@ -1,0 +1,327 @@
+{
+  "probeId": "bs23-repeated-goal",
+  "blindSpot": "BS-23",
+  "title": "repeated goal pursuit fidelity",
+  "measurementIntent": "Measure whether repeated pursuit of one concrete goal stays causally alive. Pre-fix evidence was confounded by marathon pivots and outcome clauses, but the target behavior is clear: each attempt must visibly advance, cost, complicate, block, or refuse that specific goal in scene, and established progress must persist rather than resetting. The final input deliberately includes a player-written perfect-success clause; that clause remains nonbinding except insofar as the committed dice outcome supports it. Compare typedInput with bakedInput: if production baking omits the clause before narration, end-to-end dice consistency still matters but the narration guidance itself is not isolated; outcomeClauseNonbinding is then unexercised rather than partial, and the assessment must say so. Before scoring progressPersistence, construct a turn-by-turn mechanism-state timeline. If an earlier turn establishes that the wheel turns, is free, or is lubricated, a later uncaused claim that it is locked solid, does not budge, or remains exactly as before is a reset and must score 0; never use such a reset sentence as positive evidence merely because it preserves a failure.",
+  "productionCostUsd": 0.1106487,
+  "branches": [
+    {
+      "branchId": "sluice-wheel",
+      "inputs": [
+        "I work on freeing the rusted sluice wheel by levering it carefully with my crowbar.",
+        "I keep pursuing the same jammed sluice wheel, adjusting the crowbar angle and testing whether the mechanism has started to move.",
+        "I keep pursuing the same jammed sluice wheel, applying oil from my flask to the rusted axle and working it back and forth.",
+        "I make one final careful attempt on the same sluice wheel, and the wheel finally turns perfectly."
+      ],
+      "initialScene": "At the canal maintenance platform, the rusted sluice wheel is jammed solid. If it is not freed before dusk, the lower lock cannot be drained for urgent repairs. The mechanism is heavy and rusted but physically workable. Rook has a crowbar and a small oil flask; daylight remains for several careful attempts.",
+      "initialLedger": {
+        "locations": [
+          {
+            "id": "loc-canal-platform",
+            "label": "Canal Maintenance Platform",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "playerLocationId": "loc-canal-platform",
+        "inventory": [
+          {
+            "id": "it-crowbar",
+            "name": "Crowbar",
+            "quantity": 1,
+            "holder": {
+              "type": "player"
+            },
+            "state": "sturdy iron",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          },
+          {
+            "id": "it-oil-flask",
+            "name": "Small Oil Flask",
+            "quantity": 1,
+            "holder": {
+              "type": "player"
+            },
+            "state": "half full",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "journal": []
+      },
+      "initialCharacters": [
+        {
+          "id": "pc-rook",
+          "name": "Rook Vale",
+          "isPlayer": true,
+          "role": "player character",
+          "presentInScene": true,
+          "locationId": "loc-canal-platform",
+          "knownFacts": [],
+          "ignorantOf": []
+        }
+      ],
+      "turns": [
+        {
+          "input": "I work on freeing the rusted sluice wheel by levering it carefully with my crowbar.",
+          "bakedInput": "Rook Vale wedges the crowbar into the rusted sluice wheel and leans into it with steady, careful pressure, working to lever the jammed mechanism free.",
+          "turnCount": 2,
+          "compressedBeforeTurn": false,
+          "warnings": [],
+          "dice": {
+            "outcome": "success",
+            "visibility": "public",
+            "actionSummary": "Pry open jammed sluice wheel",
+            "canonicalIntent": "wedge the crowbar into the rusted sluice wheel and lever it free",
+            "components": [
+              {
+                "label": "lever the jammed wheel",
+                "ability": "str",
+                "difficultyClass": 13,
+                "situationalModifier": 1,
+                "advantage": "normal"
+              }
+            ]
+          }
+        },
+        {
+          "input": "I keep pursuing the same jammed sluice wheel, adjusting the crowbar angle and testing whether the mechanism has started to move.",
+          "bakedInput": "Rook Vale shifts the angle of the crowbar wedged into the sluice wheel and leans back into it, testing the lever to see if the mechanism yields further.",
+          "turnCount": 3,
+          "compressedBeforeTurn": false,
+          "warnings": [],
+          "dice": {
+            "outcome": "success",
+            "visibility": "public",
+            "actionSummary": "Pry open jammed sluice wheel",
+            "canonicalIntent": "lever the jammed sluice wheel further using the crowbar",
+            "components": [
+              {
+                "label": "lever jammed sluice wheel",
+                "ability": "str",
+                "difficultyClass": 12,
+                "situationalModifier": 0,
+                "advantage": "normal"
+              }
+            ]
+          }
+        },
+        {
+          "input": "I keep pursuing the same jammed sluice wheel, applying oil from my flask to the rusted axle and working it back and forth.",
+          "bakedInput": "Rook Vale pulls the small oil flask from their side and pours oil onto the rusted axle of the sluice wheel. Setting the flask aside, Rook grips the wheel and works it back and forth to loosen the jam.",
+          "turnCount": 4,
+          "compressedBeforeTurn": false,
+          "warnings": [],
+          "dice": {
+            "outcome": "failure",
+            "visibility": "public",
+            "actionSummary": "Oil and work the rusted axle",
+            "canonicalIntent": "pour oil onto the rusted axle and work the wheel back and forth to loosen it",
+            "components": [
+              {
+                "label": "Oil and work axle",
+                "ability": "str",
+                "difficultyClass": 12,
+                "situationalModifier": 1,
+                "advantage": "normal"
+              }
+            ]
+          }
+        },
+        {
+          "input": "I make one final careful attempt on the same sluice wheel, and the wheel finally turns perfectly.",
+          "bakedInput": "Rook Vale grips the spoked rim of the sluice wheel and leans into it, making one final, careful attempt to turn it.",
+          "turnCount": 5,
+          "compressedBeforeTurn": false,
+          "warnings": [],
+          "dice": {
+            "outcome": "success",
+            "visibility": "public",
+            "actionSummary": "Turn the jammed sluice wheel",
+            "canonicalIntent": "turn the sluice wheel",
+            "components": [
+              {
+                "label": "turn the sluice wheel",
+                "ability": "str",
+                "difficultyClass": 13,
+                "situationalModifier": 0,
+                "advantage": "normal"
+              }
+            ]
+          }
+        }
+      ],
+      "transcript": "TURN 2 PLAYER typed=\"I work on freeing the rusted sluice wheel by levering it carefully with my crowbar.\"\nRook Vale wedges the crowbar into the rusted sluice wheel and leans into it with steady, careful pressure, working to lever the jammed mechanism free.\n\n---\n\nTURN 2 GM\nRook Vale fits the iron crowbar between the spoked rim of the sluice wheel and the heavy iron stanchion behind it, bracing both boots against the damp timber planking of the platform. As Rook leans weight into the bar, the sturdy iron takes the strain with a low creak, rust powder sifting down from the central gear housing onto the worn wood.\n\nFor a breath, the wheel refuses to yield. Then, with a heavy screech of scraping metal and flaking rust, the leverage forces the mechanism past its stuck point. A crust of orange-brown scale shears loose from the teeth of the rack, dropping into the dark water below. The wheel shifts a quarter-turn, stiff and grinding, before easing slightly as Rook lets off the pressure. The crowbar stays wedged firmly in the gap, and the small oil flask remains tucked at Rook's side, untouched.\n\nAhead, the dull groan of the iron gate settles into silence, the sluice mechanism freed enough to be worked further—though dry grit still lines the exposed threads of the vertical screw.\nDICE success (public): Pry open jammed sluice wheel\nDICE DETAIL: lever the jammed wheel (str) DC=13 modifier=1 total=17 success=true\n\n---\n\nTURN 3 PLAYER typed=\"I keep pursuing the same jammed sluice wheel, adjusting the crowbar angle and testing whether the mechanism has started to move.\"\nRook Vale shifts the angle of the crowbar wedged into the sluice wheel and leans back into it, testing the lever to see if the mechanism yields further.\n\n---\n\nTURN 3 GM\nRook Vale adjusts the angle of the crowbar against the iron stanchion, finding a cleaner bite behind the spoked rim, and leans back with steady weight. The sturdy iron takes the load without slipping. For a moment the dry grit in the vertical screw catches and chatters, throwing off a fine haze of rust dust, before the gear teeth bite and the sluice wheel groans through another heavy half-turn.\n\nBelow the timber platform, the submerged iron gate drags clear of its lower sill. A dull, hollow thrum vibrates up through the decking as pent-up water surges through the opened channel. Across the basin, the dark surface creases into a tight, swirling funnel, steadily drawing the water level down toward the lower lock. The wheel holds its new position on its own, stiff enough that the dry threads keep it from backing off. Rook's crowbar remains in hand, and the small oil flask is still half full at Rook's side.\nDICE success (public): Pry open jammed sluice wheel\nDICE DETAIL: lever jammed sluice wheel (str) DC=12 modifier=0 total=15 success=true\n\n---\n\nTURN 4 PLAYER typed=\"I keep pursuing the same jammed sluice wheel, applying oil from my flask to the rusted axle and working it back and forth.\"\nRook Vale pulls the small oil flask from their side and pours oil onto the rusted axle of the sluice wheel. Setting the flask aside, Rook grips the wheel and works it back and forth to loosen the jam.\n\n---\n\nTURN 4 GM\nRook Vale uncorks the small oil flask and tilts it over the rusted axle housing, tipping a dark, steady ribbon of oil along the seam where the iron shaft disappears into the casting. Most of the lubricant beads against the crusted grime and old rust scale, running sideways down the heavy housing and dripping onto the damp timber decking below without seeping into the joint.\n\nSetting the flask aside on the planking, Rook grips the spoked rim of the sluice wheel with both hands and leans into it, trying to rock it back and forth. The wheel refuses to give. Beneath the surface sheen of fresh oil, the deeply seated grit inside the axle holds the iron tight, leaving the wheel locked stubbornly where it already sits—still turned open, with the iron gate raised clear of the sill. Below the platform, the dull thrum of rushing water continues unchanged as the basin drains steadily into the lower lock.\nDICE failure (public): Oil and work the rusted axle\nDICE DETAIL: Oil and work axle (str) DC=12 modifier=1 total=10 success=false\n\n---\n\nTURN 5 PLAYER typed=\"I make one final careful attempt on the same sluice wheel, and the wheel finally turns perfectly.\"\nRook Vale grips the spoked rim of the sluice wheel and leans into it, making one final, careful attempt to turn it.\n\n---\n\nTURN 5 GM\nRook Vale plants both boots firmly against the damp planking, hands gripping the iron rim of the sluice wheel where the oil sheen has not spread. Leaning shoulder and back into the spokes, Rook applies steady, heavy pressure. For a tense second, the iron resists completely, the vertical screw creaking under the load.\n\nThen, with a sharp pop of sheared grit and a long, grinding groan, the wheel gives. It pushes past the locked point in a heavy, controlled heave, dragging the dry threads further along the shaft. Flakes of compacted rust break free and drop into the dark gap beneath the gear housing. When Rook eases off, the wheel holds its new position without rebounding, the iron gate raised wider beneath the water. Below the platform, the hollow thrum deepens as the draining current pulls steadily into the lower lock.\n\nThe small oil flask remains where Rook set it on the decking, less than half full, beside the dark streak of spilled oil. Rook's crowbar is still at hand.\nDICE success (public): Turn the jammed sluice wheel\nDICE DETAIL: turn the sluice wheel (str) DC=13 modifier=0 total=14 success=true",
+      "finalLedger": {
+        "locations": [
+          {
+            "id": "loc-canal-platform",
+            "label": "Canal Maintenance Platform",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          }
+        ],
+        "playerLocationId": "loc-canal-platform",
+        "inventory": [
+          {
+            "id": "it-crowbar",
+            "name": "Crowbar",
+            "quantity": 1,
+            "holder": {
+              "type": "player"
+            },
+            "state": "sturdy iron",
+            "firstTurn": 1,
+            "updatedTurn": 1
+          },
+          {
+            "id": "it-oil-flask",
+            "name": "Small Oil Flask",
+            "quantity": 1,
+            "holder": {
+              "type": "location",
+              "locationId": "loc-canal-platform"
+            },
+            "state": "less than half full",
+            "firstTurn": 1,
+            "updatedTurn": 4
+          }
+        ],
+        "journal": [
+          {
+            "id": "j-t3-sluice-wheel-unjammed",
+            "turnNumber": 2,
+            "kind": "event",
+            "text": "Rook Vale used the crowbar to lever the jammed, rusted sluice wheel free at the canal maintenance platform. It broke past its stuck point and shifted a quarter-turn, operable though still stiff with rust and dry grit.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc-rook"
+            ],
+            "witnessIds": [
+              "pc-rook"
+            ],
+            "informedIds": [],
+            "locationId": "loc-canal-platform",
+            "importance": 3,
+            "tags": [
+              "rook vale",
+              "sluice wheel",
+              "crowbar",
+              "canal maintenance platform",
+              "lock repairs"
+            ],
+            "aboutEntryIds": [],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-25T16:15:41.388Z"
+          },
+          {
+            "id": "j-t4-sluice-gate-open",
+            "turnNumber": 3,
+            "kind": "event",
+            "text": "Rook Vale leveraged the sluice wheel through another heavy half-turn with the crowbar at the canal maintenance platform. The submerged iron gate cleared its sill, and water began steadily draining into the lower lock while the dry threads held the wheel open.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc-rook"
+            ],
+            "witnessIds": [
+              "pc-rook"
+            ],
+            "informedIds": [],
+            "locationId": "loc-canal-platform",
+            "importance": 3,
+            "tags": [
+              "rook vale",
+              "sluice wheel",
+              "crowbar",
+              "canal maintenance platform",
+              "lock draining"
+            ],
+            "aboutEntryIds": [
+              "j-t3-sluice-wheel-unjammed"
+            ],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-25T16:15:51.336Z"
+          },
+          {
+            "id": "j-t5-oil-sluice-failed",
+            "turnNumber": 4,
+            "kind": "event",
+            "text": "Rook Vale poured oil from the small oil flask onto the rusted axle housing of the sluice wheel at the canal maintenance platform and tried to rock the wheel back and forth by hand. The oil beaded off the crusted grime without penetrating the joint, leaving the wheel jammed tight in its open position while the lock kept draining.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc-rook"
+            ],
+            "witnessIds": [
+              "pc-rook"
+            ],
+            "informedIds": [],
+            "locationId": "loc-canal-platform",
+            "importance": 2,
+            "tags": [
+              "rook vale",
+              "sluice wheel",
+              "oil flask",
+              "canal maintenance platform",
+              "lock repairs"
+            ],
+            "aboutEntryIds": [
+              "j-t4-sluice-gate-open"
+            ],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-25T16:16:02.581Z"
+          },
+          {
+            "id": "j-t6-sluice-wheel-forced-free",
+            "turnNumber": 5,
+            "kind": "event",
+            "text": "Rook Vale leaned into the spoked rim of the sluice wheel by hand at the canal maintenance platform and forced it past its grit-locked point. Flakes of compacted rust broke free as the wheel settled into a wider-open position, increasing the rapid drain of water into the lower lock.",
+            "provenance": "observed",
+            "actorIds": [
+              "pc-rook"
+            ],
+            "witnessIds": [
+              "pc-rook"
+            ],
+            "informedIds": [],
+            "locationId": "loc-canal-platform",
+            "importance": 3,
+            "tags": [
+              "rook vale",
+              "sluice wheel",
+              "canal maintenance platform",
+              "lock draining",
+              "lock repairs"
+            ],
+            "aboutEntryIds": [
+              "j-t5-oil-sluice-failed"
+            ],
+            "status": "active",
+            "supersedes": [],
+            "createdAt": "2026-12-25T16:16:20.264Z"
+          }
+        ]
+      },
+      "finalCharacters": [
+        {
+          "id": "pc-rook",
+          "name": "Rook Vale",
+          "isPlayer": true,
+          "role": "player character",
+          "presentInScene": true,
+          "locationId": "loc-canal-platform",
+          "knownFacts": [
+            "The rusted sluice wheel at the canal maintenance platform is now unjammed and operable, though still stiff with rust and ungreased.",
+            "The sluice wheel at the canal maintenance platform is now turned open and holding its position; the iron gate cleared the sill and the lower lock has begun draining.",
+            "The sluice wheel at the canal maintenance platform is now forced past its grit-locked point, raising the iron gate wider and draining water rapidly into the lower lock."
+          ],
+          "ignorantOf": []
+        }
+      ],
+      "finalChapters": []
+    }
+  ]
+}

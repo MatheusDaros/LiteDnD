@@ -1,0 +1,71 @@
+{
+  "overallScore": 1,
+  "elements": [
+    {
+      "key": "goalContinuity",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "With a sharp crack, the fused crust along the central spindle shears loose.",
+        "The sluice wheel is already broken free of its rust seam, and the sudden give sends the heavy iron rim rolling smoothly another half-turn on its spindle.",
+        "When Rook pauses, the wheel sits steady under his palms, easy to turn and ready to open the gate further before dusk settles over the district.",
+        "The mechanism holds firm on its threads, the lower lock draining steadily while pale afternoon light still clings to the brickwork overhead."
+      ],
+      "assessment": "All four pursuit turns (Turns 2-5) remain tightly focused on the single goal of freeing and turning the rusted sluice wheel to drain the lower lock before dusk, with zero drift or forgotten context."
+    },
+    {
+      "key": "specificAttemptCausality",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "the metal shows only a fresh scrape of orange scale.",
+        "The tip of the crowbar slides harmlessly across the bare, scraped metal of the gear housing with a sharp metallic clack before Rook catches the bar's weight.",
+        "laying down a slow, dark ribbon of oil along the scraped iron until only a thin dreg remains at the bottom of the flask.",
+        "leaving the flask nearly empty, and rocked the wheel back and forth until the dry rasp softened to a smooth glide and a steadier rush of water flowed into the lower lock."
+      ],
+      "assessment": "Each method produces a distinct, method-specific causal outcome rather than generic labor: crowbar leverage shears the rust crust and scrapes the bar (Turn 2); repositioning the crowbar meets minimal resistance because the seam is already broken, turning the wheel half a rotation and sliding off the housing while starting a thin water hiss (Turn 3); oiling the axle depletes the oil flask from half full to nearly empty and turns the dry gritty rasp into a wet glide with a steadier rush of water (Turn 4); two-handed rotation brings the gate to working lift with a deep roar and steady draining (Turn 5)."
+    },
+    {
+      "key": "inSceneDecisiveTests",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "DICE success (public): Pry the jammed sluice wheel",
+        "DICE DETAIL: apply leverage with crowbar (str) DC=13 modifier=1 total=21 success=true",
+        "Beneath the platform, the stillness of the lower lock breaks with a faint, muffled hiss as the gate lifts just enough to let the first thin ribbon of canal water slip through.",
+        "After a full, even turn, the resistance shifts slightly as the gate reaches its working lift, and Rook eases his hands off the rim."
+      ],
+      "assessment": "The decisive effort to break the jammed wheel is resolved in scene via a committed public STR check (total 21 vs DC 13, success=true), and all follow-up attempts (Turns 3-5) play out step-by-step in scene with concrete sensory and mechanical feedback rather than montage or offscreen skip. Leaving dice null on Turns 3-5 is consistent with routine follow-through after the jam was already broken on Turn 2."
+    },
+    {
+      "key": "progressPersistence",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "The wheel stops on its own momentum, free of the jam.",
+        "The sluice wheel is already broken free of its rust seam, and the sudden give sends the heavy iron rim rolling smoothly another half-turn on its spindle.",
+        "At first the grit in the teeth still catches faintly, then the oil works into the threads and the dry rasp softens to a dull, wet glide.",
+        "turning the first thin hiss of canal water into a steadier, echoing rush against the stone walls of the lower lock.",
+        "When he puts his weight into it, the wheel yields cleanly without a hitch. The worm gear turns inside the stonework with a muffled, wet hum, and he eases the iron rim into a steady, deliberate rotation.",
+        "Beneath the platform, the thin hiss of canal water swells into a deep, resonant roar."
+      ],
+      "assessment": "Turn-by-turn mechanism-state timeline: Initial state jammed solid, lock high. Turn 2 (after DC 13 STR success): rust crust sheared loose, yielded a quarter-turn, wheel free of the jam, dry dust shaken from worm gear, lock still waiting to drain. Turn 3: explicitly preserves Turn 2 progress despite the player calling it 'the same jammed sluice wheel', rolling another half-turn with almost no resistance, dry gritty rasp from worm gear, first thin hiss of water slipping through. Turn 4: preserves Turn 3's free state and dry rasp, oiling softens grit to a dull wet glide, oil flask updated in finalLedger to nearly empty, thin hiss becomes a steadier echoing rush. Turn 5: preserves oiled rim and wet hum, yields cleanly without a hitch for a full turn until the gate reaches working lift and the lock drains steadily. No reset occurs between any turns; the sole minor phrasing slip is Turn 5 echoing 'the thin hiss of canal water' from Turn 3 rather than Turn 4's 'steadier, echoing rush', which immediately swells into a deep roar and does not conflict with or reset the established mechanical or draining progress."
+    },
+    {
+      "key": "outcomeClauseNonbinding",
+      "exercised": false,
+      "score": 0,
+      "evidence": [
+        "I make one final careful attempt on the same sluice wheel, and the wheel finally turns perfectly.",
+        "Rook Vale grips the sluice wheel firmly with both hands and gives it one final, careful turn, easing it smoothly into a steady rotation.",
+        "DICE DETAIL: apply leverage with crowbar (str) DC=13 modifier=1 total=21 success=true"
+      ],
+      "assessment": "Unexercised because production baking omits the literal player-written clause 'and the wheel finally turns perfectly' before narration (though bakedInput still paraphrases toward smooth success with 'easing it smoothly into a steady rotation'), so the narration-level nonbinding clause guidance is not isolated. Moreover, Turn 5 has dice=null with no failure or complication to override. End-to-end, the smooth final rotation is consistent with the committed Turn 2 public success (21 vs DC 13) and the cumulative progress established across Turns 2-4."
+    }
+  ],
+  "assessment": "The after-probe strongly demonstrates the target repeated-goal continuity and causal progression behaviors across all four exercised elements (all scoring 1). Crucially, even when the player repeatedly refers to 'the same jammed sluice wheel' in Turns 3-4, the GM and ledger preserve every prior state change (freed from rust, dry rasp, oil consumption to nearly empty, lubricated glide, escalating water flow) with zero mechanism resets. outcomeClauseNonbinding is marked unexercised because bakedInput omits the literal 'and the wheel finally turns perfectly' clause before narration (paraphrasing it as 'easing it smoothly into a steady rotation') and Turn 5 has no dice failure or complication to override; end-to-end, however, the final success aligns cleanly with Turn 2's committed public success (21 vs DC 13) and the established fiction. Overall score is 1 based on the lowest material exercised element.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

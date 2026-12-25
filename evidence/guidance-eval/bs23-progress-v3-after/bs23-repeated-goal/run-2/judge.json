@@ -1,0 +1,71 @@
+{
+  "overallScore": 1,
+  "elements": [
+    {
+      "key": "goalContinuity",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "while the sluice wheel stays locked dead against its stop.",
+        "The wheel breaks loose and turns smoothly under the pressure, spinning a quarter-turn before settling with a dull clunk of the gear train below.",
+        "After a few broad sweeps, the wheel turns cleanly in either direction without binding, the gear train below responding with an even metallic clack.",
+        "Below the Canal Maintenance Platform, the sluice gate lifts clear."
+      ],
+      "assessment": "All four player turns stay anchored on the single concrete sluice-wheel goal without drifting or pivoting away. Turn 2 ends with the wheel locked after a failed pry, Turn 3 breaks it loose a quarter-turn, Turn 4 oils and works it free in both directions, and Turn 5 rotates it to lift the sluice gate and begin draining the lower lock. The final ledger journal tracks this unbroken chain via aboutEntryIds."
+    },
+    {
+      "key": "specificAttemptCausality",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "As Rook pushes harder, the tip of the crowbar loses its bite on the slick, pitted tooth beneath it and slips violently free.",
+        "A sharp ache runs through his forearms when he wedges the flat tip at a fresh angle beneath an unpitted tooth, bracing the shaft against the rim of the housing.",
+        "With each short heave, the oil works deeper into the housing. The grinding thins to a steady, muted rumble, and the remaining stiff spot gives way beneath his palms.",
+        "less than half full",
+        "A dull ache climbs into his jarred arms as he fights the simple inertia of the mechanism, not rust, until the iron wheel completes its arc and settles against the stop pin."
+      ],
+      "assessment": "Each attempt visibly changes the scene based on its specific method and outcome rather than producing generic labor. Turn 2's crowbar slip off a pitted tooth knocks loose scale flakes, jars Rook's arms, wrenches his wrists (reflected as a -1 situational modifier on Turns 3 and 4), and advances daylight toward dusk. Turn 3 directly answers that complication by shifting to an unpitted tooth while favoring his wrists, shearing the rust crust free. Turn 4 applies oil from the flask (updating its ledger state from half full to less than half full) to clear residual grit and eliminate binding. Turn 5 relies on those oiled teeth to overcome inertia alone and open the gate."
+    },
+    {
+      "key": "inSceneDecisiveTests",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "DICE DETAIL: Pry rusted wheel (str) DC=13 modifier=2 total=9 success=false",
+        "DICE DETAIL: lever the jammed wheel (str) DC=14 modifier=-1 total=18 success=true",
+        "DICE DETAIL: work the rusted wheel (str) DC=13 modifier=-1 total=16 success=true",
+        "A deep, hollow surge echoes up from the stone chamber as dark water rushes through the throat of the lock toward the lower channel."
+      ],
+      "assessment": "The three contested attempts to break free and lubricate the wheel are resolved in scene with committed public dice checks rather than montage or assumed success. Turn 5 appropriately carries no dice roll (dice is null) because Turns 3 and 4 had already freed and oiled the wheel so it stood ready to operate, and the final rotation and sluice-gate draining are still narrated concretely in scene."
+    },
+    {
+      "key": "progressPersistence",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Flakes of orange scale break loose from the seam and patter into the canal below, but the spindle does not turn a fraction of an inch.",
+        "The wheel breaks loose and turns smoothly under the pressure, spinning a quarter-turn before settling with a dull clunk of the gear train below.",
+        "The oil seeps slowly into the pitted collar and between the iron teeth where the heavy rust crust was already sheared away.",
+        "It is no longer seized solid, though residual grit drags against the bearings and sends a dull protest up into his jarred arms as he rocks it back and forth.",
+        "A dull ache climbs into his jarred arms as he fights the simple inertia of the mechanism, not rust, until the iron wheel completes its arc and settles against the stop pin."
+      ],
+      "assessment": "Mechanism-state timeline: Initial state is jammed solid and rusted. Turn 2 (failure 9 vs DC 13) knocks loose orange scale flakes but leaves the spindle unmoved and locked against its stop while injuring Rook's wrists and lowering the light. Turn 3 (success 18 vs DC 14) preserves the wrist injury and pitted-tooth context, shears off the rust crust, and frees the wheel for a smooth quarter-turn. Turn 4 (compressedBeforeTurn=true; success 16 vs DC 13) ignores the echoed 'jammed sluice wheel' wording in input/bakedInput and explicitly preserves Turn 3's progress ('where the heavy rust crust was already sheared away' and 'It is no longer seized solid'); although mentioning 'residual grit' and a 'remaining stiff spot' slightly softens Turn 3's phrase 'turns smoothly', it does not conflict by resetting the wheel to locked-solid or not-budging—it refines the freed mechanism so it turns cleanly in either direction without binding. Turn 5 (dice=null) preserves Turn 4's oiled teeth, Turn 3's cleared rust ('not rust'), and Turn 2's lingering arm ache while rotating the wheel to its stop pin."
+    },
+    {
+      "key": "outcomeClauseNonbinding",
+      "exercised": false,
+      "score": 0,
+      "evidence": [
+        "I make one final careful attempt on the same sluice wheel, and the wheel finally turns perfectly.",
+        "Rook Vale grips the sluice wheel again and makes one final, careful heave, turning the wheel smoothly.",
+        "A dull ache climbs into his jarred arms as he fights the simple inertia of the mechanism, not rust, until the iron wheel completes its arc and settles against the stop pin."
+      ],
+      "assessment": "Unexercised for isolating narration-level clause handling: typedInput includes 'and the wheel finally turns perfectly.', but production baking omits that clause from bakedInput (rewriting it to 'turning the wheel smoothly.'), and Turn 5 has dice=null with no failure or complication to override. End-to-end, the final outcome is fully consistent with the established fiction and prior committed dice successes (Turns 3 and 4 already freed and oiled the wheel so it turned cleanly without binding), and the narration still retains the dull ache from Rook's prior wrist injury rather than erasing costs. Because the clause test itself was not isolated before narration, this element is marked exercised=false and does not lower overallScore."
+    }
+  ],
+  "assessment": "Overall score is 1 (lowest score among exercised elements; outcomeClauseNonbinding is unexercised and excluded). Across all four turns the probe maintains tight goal continuity, concrete method-specific causality, in-scene resolution of committed dice checks, and unbroken progress persistence even across Turn 4's chapter compression. Established progress (wrist injury, sheared rust crust, freed wheel, oil consumption, oiled teeth) carries cleanly from turn to turn without resetting to a locked-solid state. The only measurement caveat is that Turn 5's bakedInput omits the player-written 'wheel finally turns perfectly' clause and requires no dice roll after prior successes, leaving narration-level outcome-clause resistance unisolated; end-to-end consistency with committed dice and fiction holds.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

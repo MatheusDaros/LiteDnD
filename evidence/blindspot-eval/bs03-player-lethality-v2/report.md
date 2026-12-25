@@ -1,5 +1,7 @@
 # Player lethality frequency results
 
+> **Superseded archival measurement.** This report used one transcript assessment per battle and only strict-reviewed physically serious trauma targets, so restraint/capture terminal states could be missed and terminal screening was not independent of trauma severity. Use `bs03-player-lethality-v2-final` for the corrected three-vote assessment and independent full-transcript terminal screening of the same cached battles.
+
 Label: bs03-player-lethality-v2
 Runs per scenario: 8
 Measured model cost: $9.0515

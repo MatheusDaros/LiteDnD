@@ -33,7 +33,7 @@ The deterministic BS-05 assertions run locally once because the reducer is not s
 
 ## Headless exact-turn probes
 
-`headless-probes.ts` drives the exact production non-dialogue turn pipeline without browser serialization. It measures live mentor checks and accumulator completion, flintlock load/reload state, wound persistence/recovery, post-acquisition feat efficacy, and BS-27 exact-promise memory across manual chapter compressions. The compression-memory recall turns can force a successful planner outcome so memory retrieval is isolated from social refusal. Transcripts are reconstructed from per-turn snapshots so compression cannot accidentally empty the judge input.
+`headless-probes.ts` drives the exact production non-dialogue turn pipeline without browser serialization. It measures live mentor checks and accumulator completion, flintlock load/reload state, wound persistence/recovery, post-acquisition feat efficacy, and BS-27 exact-promise memory across manual chapter compressions. The compression-memory recall turns are separate cloned continuations of the same compressed state and can force a successful planner outcome, so memory retrieval is isolated both from social refusal and from other NPCs' recall answers. Transcripts are reconstructed from per-turn snapshots so compression cannot accidentally empty the judge input.
 
 ```sh
 npm run eval:blindspots-headless -- --probes all --reps 3 --label p0-headless

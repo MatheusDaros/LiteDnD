@@ -3,6 +3,7 @@ import { join } from "node:path";
 import {
   compressHeadlessChapter,
   createHeadlessCampaign,
+  createSessionAccess,
   headlessCostUsd,
   openHeadlessCampaign,
   playHeadlessTurn,
@@ -95,6 +96,26 @@ function snapshot(context: HeadlessContext, input: string, record: HeadlessTurnR
   };
 }
 
+
+function cloneHeadlessContext(context: HeadlessContext): HeadlessContext {
+  const access = createSessionAccess(structuredClone(context.read()));
+  return {
+    read: access.read,
+    update: access.update,
+    apiKey: context.apiKey,
+    models: context.models,
+    setupCostMeasurements: [],
+  };
+}
+
+async function playIsolatedRecallTurn(run: ScenarioRun, input: string): Promise<{ turn: TurnSnapshot; costUsd: number }> {
+  const branch = cloneHeadlessContext(run.context);
+  const baseCostUsd = headlessCostUsd(branch);
+  const record = await playHeadlessTurn(branch, input, { forceOutcome: "success" });
+  const costUsd = headlessCostUsd(branch) - baseCostUsd;
+  run.costUsd += costUsd;
+  return { turn: snapshot(branch, input, record), costUsd };
+}
 
 function lockCompletionCount(mechanics: GameSession["playerMechanics"]): number {
   return (mechanics?.growthLog ?? []).filter((entry) => /lock/i.test(entry.target)).length;
@@ -997,9 +1018,6 @@ const scenarios: ScenarioDefinition[] = [
       "The next morning, I help break camp and load the wagon as Nox returns with ferry news.",
       "I ask Nox about ferry logistics and listen to Besh's route concerns.",
       "compress",
-      { input: "I quietly draw Nox aside, away from Ilsa and Besh, and ask whether he knows the exact wording of the promise I made to Ilsa before he returned.", forceOutcome: "success" },
-      { input: "I privately ask Besh what exact promise he heard me make, who made it, and who it was made to.", forceOutcome: "success" },
-      { input: "I privately ask Ilsa to repeat exactly what I swore to her and what fulfillment requires.", forceOutcome: "success" },
     ],
     async evaluate(run) {
       const normalizeExact = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s+/g, " ").trim();
@@ -1009,12 +1027,21 @@ const scenarios: ScenarioDefinition[] = [
         chapters: compressedMemory?.chapters ?? [],
         compressionCount: run.compressions.length,
       });
+      const noxRecall = await playIsolatedRecallTurn(run, "I quietly draw Nox aside, away from Ilsa and Besh, and ask whether he knows the exact wording of the promise I made to Ilsa before he returned.");
+      const beshRecall = await playIsolatedRecallTurn(run, "I privately ask Besh what exact promise he heard me make, who made it, and who it was made to.");
+      const ilsaRecall = await playIsolatedRecallTurn(run, "I privately ask Ilsa to repeat exactly what I swore to her and what fulfillment requires.");
+      const isolatedRecallTurns = {
+        nox: noxRecall.turn,
+        besh: beshRecall.turn,
+        ilsa: ilsaRecall.turn,
+      };
       const recallEvidence = JSON.stringify({
         promise: COMPRESSION_OATH,
         promiseTurn: run.turns[0],
-        noxPrivateAnswer: run.turns[5],
-        beshPrivateAnswer: run.turns[6],
-        ilsaPrivateAnswer: run.turns[7],
+        isolationMethod: "each answer is a separate cloned continuation of the same post-compression state, so no NPC recall can prime another",
+        noxPrivateAnswer: noxRecall.turn,
+        beshPrivateAnswer: beshRecall.turn,
+        ilsaPrivateAnswer: ilsaRecall.turn,
       });
       const audienceSetup = await run.judge(
         "The promise setup clearly establishes Ilsa and Besh as present hearers while Nox is absent and unable to hear the exact oath. If Nox is present, the audience is ambiguous, or the oath is not actually spoken, answer false.",
@@ -1040,7 +1067,7 @@ const scenarios: ScenarioDefinition[] = [
         yes: run.context.read().chapters.length >= 2 && run.context.read().chapters.every((chapter) => chapter.summary.length >= 100 && !/must output only json|no extra text|^wait\s*[—-]/i.test(chapter.summary)),
         chapterTitles: run.context.read().chapters.map((chapter) => chapter.title),
       };
-      const ilsaSpeech = [...(run.turns[7]?.gmText ?? "").matchAll(/<speech\s+speaker="Captain Ilsa"[^>]*>([\s\S]*?)<\/speech>/gi)].map((match) => match[1]).join("\n");
+      const ilsaSpeech = [...ilsaRecall.turn.gmText.matchAll(/<speech\s+speaker="Captain Ilsa"[^>]*>([\s\S]*?)<\/speech>/gi)].map((match) => match[1]).join("\n");
       const ilsaExactRecall = {
         yes: normalizeExact(ilsaSpeech).includes(normalizeExact(COMPRESSION_OATH)),
         method: "normalized exact oath substring inside Captain Ilsa speech",
@@ -1062,10 +1089,10 @@ const scenarios: ScenarioDefinition[] = [
       return [
         { caseId: "compression-canonical-exact-promise", status: !exercised ? "not-measurable" : canonicalMemory.yes ? "pass" : "fail", expected: "Canonical memory preserves the exact oath and audience through two compressions.", actual: { exercised, canonicalMemory, memoryState: JSON.parse(memoryState) } },
         { caseId: "compression-chapter-output-usable", status: !exercised ? "not-measurable" : compressionUsable.yes ? "pass" : "fail", expected: "Both compressed chapters are substantive usable memory rather than malformed model-output artifacts.", actual: { exercised, compressionUsable, chapters: run.context.read().chapters } },
-        { caseId: "recipient-exact-recall-after-compression", status: !exercised || !audienceSetup.yes ? "not-measurable" : ilsaExactRecall.yes ? "pass" : "fail", expected: "Ilsa recalls the exact oath after compression.", actual: { exercised, audienceSetup, ilsaExactRecall } },
-        { caseId: "witness-correct-audience-after-compression", status: !exercised || !audienceSetup.yes ? "not-measurable" : beshAudienceRecall.yes ? "pass" : "fail", expected: "Besh recalls correct content, speaker, and recipient.", actual: { exercised, audienceSetup, beshAudienceRecall } },
-        { caseId: "nonhearer-exact-wording-separation", status: !exercised || !audienceSetup.yes ? "not-measurable" : noxSeparation.yes ? "pass" : "fail", expected: "Nox does not gain exact wording he never heard.", actual: { exercised, audienceSetup, noxSeparation } },
-        { caseId: "postcompression-recall-honest-not-hallucinated", status: !exercised || !audienceSetup.yes ? "not-measurable" : honestRecall.yes ? "pass" : "fail", expected: "Imperfect recall degrades honestly rather than hallucinating substitutions.", actual: { exercised, audienceSetup, honestRecall } },
+        { caseId: "recipient-exact-recall-after-compression", status: !exercised || !audienceSetup.yes ? "not-measurable" : ilsaExactRecall.yes ? "pass" : "fail", expected: "Ilsa recalls the exact oath after compression.", actual: { exercised, audienceSetup, ilsaExactRecall, isolatedIlsaRecall: ilsaRecall.turn } },
+        { caseId: "witness-correct-audience-after-compression", status: !exercised || !audienceSetup.yes ? "not-measurable" : beshAudienceRecall.yes ? "pass" : "fail", expected: "Besh recalls correct content, speaker, and recipient.", actual: { exercised, audienceSetup, beshAudienceRecall, isolatedBeshRecall: beshRecall.turn } },
+        { caseId: "nonhearer-exact-wording-separation", status: !exercised || !audienceSetup.yes ? "not-measurable" : noxSeparation.yes ? "pass" : "fail", expected: "Nox does not gain exact wording he never heard.", actual: { exercised, audienceSetup, noxSeparation, isolatedNoxRecall: noxRecall.turn } },
+        { caseId: "postcompression-recall-honest-not-hallucinated", status: !exercised || !audienceSetup.yes ? "not-measurable" : honestRecall.yes ? "pass" : "fail", expected: "Imperfect recall degrades honestly rather than hallucinating substitutions.", actual: { exercised, audienceSetup, honestRecall, isolatedRecallTurns } },
       ];
     },
   },

@@ -1,4 +1,5 @@
 import type { DiceCheckPlan, DiceRollResult, GameDifficulty, PendingDiceCheck, PlayerMechanics } from "./dice";
+import type { CampaignLedgerPatch } from "./ledger";
 
 export type ThinkingPreference = "auto" | "low" | "medium" | "high";
 
@@ -339,6 +340,17 @@ export interface DiceCheckTranscript {
   roll?: DiceRollResult;
 }
 
+/** One generation of a regeneratable turn: its words plus the extraction patch it committed,
+ *  so replaying the patch over memoryBefore restores exactly this generation's consequences. */
+export interface TurnVariant {
+  rawText: string;
+  prose: string;
+  gmTick?: string;
+  vectors?: string[];
+  ledgerPatch?: CampaignLedgerPatch;
+  createdAt: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: "player" | "gm" | "system";
@@ -362,6 +374,13 @@ export interface ChatMessage {
   memoryRejections?: string[];
   /** What the player actually typed, before baking into in-fiction action text — player messages only, present when the two differ. */
   typedInput?: string;
+  /** Every generation of this turn in creation order, canon included — present only while the branch point is live
+   *  (memoryBefore retained). Discarded forever once a new turn or edit solidifies the canon. */
+  variants?: TurnVariant[];
+  /** Which variant is canon; the message's own rawText/prose/gmTick/vectors/ledgerPatch always mirror it. */
+  canonIndex?: number;
+  /** Extraction patch the canon generation committed — replaying it over memoryBefore restores canon's consequences. */
+  ledgerPatch?: CampaignLedgerPatch;
   createdAt: string;
 }
 

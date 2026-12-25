@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, BookOpen, Bug, Check, ChevronDown, Download, FastForward, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, RefreshCw, Rewind, Settings, Volume2, X , Dices } from "lucide-react";
+import { ChevronLeft, ChevronRight, ArrowUp, BookOpen, Bug, Check, ChevronDown, Download, FastForward, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, RefreshCw, Rewind, Settings, Volume2, X , Dices } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
 import { mergeRefreshedCampaigns } from "@/lib/campaignRefresh";
@@ -39,7 +39,7 @@ import { SetupFlow } from "./SetupFlow";
 import { SideDrawer } from "./SideDrawer";
 import { TurnDetails } from "./TurnDetails";
 import { ZoomableSceneImage } from "./ZoomableSceneImage";
-import { cancelDiceCheck, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, oocCompression, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, setCharacterPortrait, type PipelineWarningKind, type SessionUpdate } from "./turnPipeline";
+import { cancelDiceCheck, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, oocCompression, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, switchTurnVariant, setCharacterPortrait, type PipelineWarningKind, type SessionUpdate } from "./turnPipeline";
 import { useStoredImage } from "./useStoredImage";
 import { ExpandablePortrait } from "./ExpandablePortrait";
 import { BrandMark } from "./BrandMark";
@@ -218,7 +218,7 @@ function fallbackCampaignTitle(worldPrompt: string): string {
   return (cut.slice(0, cut.lastIndexOf(" ") + 1) || cut).trim() || "Untitled campaign";
 }
 
-function GmMessage({ message, session, painting, imageError, onPaint, onEdit, onRegenerate, locked, speech, speechControls, onListen, gmMode, match, characters, onCharacter }: {
+function GmMessage({ message, session, painting, imageError, onPaint, onEdit, onRegenerate, onNavigateVariant, locked, speech, speechControls, onListen, gmMode, match, characters, onCharacter }: {
   message: ChatMessage;
   session: GameSession;
   painting: boolean;
@@ -226,6 +226,7 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
   onPaint: () => void;
   onEdit?: () => void;
   onRegenerate?: () => void;
+  onNavigateVariant?: (canonIndex: number) => void;
   locked: boolean;
   speech?: NarrationPlayback;
   speechControls: { seek: (position: number) => void; skip: (seconds: number) => void; setRate: (rate: number) => void };
@@ -312,6 +313,15 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
         {onRegenerate && <button className="subtle-button text-amber-300!" type="button" onClick={onRegenerate} disabled={locked} title="Re-narrate this turn with the same dice outcome — the words change, the mechanics do not">
           <RefreshCw size={14} aria-hidden="true" /> Regenerate
         </button>}
+        {message.variants && message.canonIndex !== undefined && onNavigateVariant && <span className="flex items-center gap-0.5 text-xs text-stone-400" role="group" aria-label="Narration variants">
+          <button type="button" className="grid size-6 place-items-center rounded-md text-stone-400 transition hover:bg-stone-800 hover:text-amber-100 disabled:opacity-30"
+            disabled={locked || message.canonIndex === 0} aria-label="Previous narration variant"
+            onClick={() => onNavigateVariant(message.canonIndex! - 1)}><ChevronLeft size={14} aria-hidden="true" /></button>
+          <span className="tabular-nums" aria-live="polite">{message.canonIndex + 1} / {message.variants.length}</span>
+          <button type="button" className="grid size-6 place-items-center rounded-md text-stone-400 transition hover:bg-stone-800 hover:text-amber-100 disabled:opacity-30"
+            disabled={locked || message.canonIndex === message.variants.length - 1} aria-label="Next narration variant"
+            onClick={() => onNavigateVariant(message.canonIndex! + 1)}><ChevronRight size={14} aria-hidden="true" /></button>
+        </span>}
       </div>
       {speech && speechActive && typeof speech.duration === "number" && <div className="mt-3 max-w-2xl rounded-xl border border-stone-800 bg-zinc-950/55 px-3 py-2 text-xs text-stone-400">
         <div className="flex items-center gap-2.5">
@@ -749,13 +759,29 @@ export default function GameView() {
     }).catch(() => newTypedInput);
     const updated = update(target.id)((current) => ({
       ...current,
-      activeMessages: current.activeMessages.map((entry) => entry.id === playerMessage.id
-        ? { ...entry, rawText: baked, prose: baked, typedInput: newTypedInput !== baked ? newTypedInput : undefined }
-        : entry),
+      activeMessages: current.activeMessages.map((entry) => {
+        if (entry.id === playerMessage.id) {
+          return { ...entry, rawText: baked, prose: baked, typedInput: newTypedInput !== baked ? newTypedInput : undefined };
+        }
+        // editing the input answers a different action: branched variants of the GM turn are
+        // answers to the old one and must never survive under the new input — the canon resets
+        if (entry.id === latestGm.id && entry.variants) {
+          return { ...entry, variants: undefined, canonIndex: undefined, ledgerPatch: undefined };
+        }
+        return entry;
+      }),
     }));
     if (!updated) throw new Error("Campaign no longer exists.");
     setEditInputMessageId(null);
     await regenerateGmTurn(latestGm);
+  }
+
+  function navigateVariant(message: ChatMessage, canonIndex: number) {
+    narrationSpeech.stop();
+    if (!session || campaignMutationBusy()) return;
+    // deterministic replay: rollback to the pre-turn snapshot and re-apply the target
+    // variant's committed extraction — no model calls, instant and free
+    update(session.id)((current) => switchTurnVariant({ session: current, messageId: message.id, canonIndex }));
   }
 
   async function regenerateGmTurn(message: ChatMessage) {
@@ -1635,6 +1661,7 @@ export default function GameView() {
                   onListen={() => listen(message)}
                   onEdit={gmMode && !message.closingBeat && latestGm?.id === message.id && editableLatestGm ? () => setEditTurnId(message.id) : undefined}
                   onRegenerate={gmMode && !message.closingBeat && latestGm?.id === message.id && editableLatestGm ? () => void regenerateGmTurn(message) : undefined}
+                  onNavigateVariant={latestGm?.id === message.id && editableLatestGm ? (canonIndex) => navigateVariant(message, canonIndex) : undefined}
                   onPaint={() => settings.apiKey ? void paint(session, message) : setShowSettings(true)} />
               : <div key={message.id} className={message.dialogue ? "player-line max-w-2xl !py-2.5 border-emerald-900/30!" : "player-line max-w-2xl"}>
                   <p className="eyebrow">{message.role === "player" ? "You" : "Story note"}</p>

@@ -73,7 +73,9 @@ export function replaceTurnMemorySnapshots(session: GameSession, messageId: stri
   return {
     ...session,
     activeMessages: session.activeMessages.map((entry) => {
-      const stripped = entry.memoryBefore ? { ...entry, memoryBefore: undefined } : entry;
+      // the branch point dies with the snapshot: once memoryBefore is gone there is no faithful
+      // rollback, so variants and replay patches are dead weight — canon is solidified forever
+      const stripped = (entry.memoryBefore || entry.variants) ? { ...entry, memoryBefore: undefined, variants: undefined, canonIndex: undefined, ledgerPatch: undefined } : entry;
       return entry.id === messageId && entry.role === "gm" ? { ...stripped, memoryBefore } : stripped;
     }),
   };
@@ -207,7 +209,12 @@ export async function rewriteEditedTurnMemory({
     return {
       ...rebuilt.session,
       activeMessages: rebuilt.session.activeMessages.map((entry) =>
-        entry.id === latest.id ? { ...entry, inventoryDelta: inventoryDelta.length ? inventoryDelta : undefined } : entry),
+        entry.id === latest.id ? {
+          ...entry, inventoryDelta: inventoryDelta.length ? inventoryDelta : undefined,
+          // the edit rewrote this turn's words and memory: any branched variants are answers to
+          // the pre-edit fiction and must never be restorable — canon is the edit, solidified
+          variants: undefined, canonIndex: undefined, ledgerPatch: undefined,
+        } : entry),
       characterFacts: withCurrentReferenceImages(ledgerUpdate.characterFacts, latestCurrent.characterFacts),
       ledger: ledgerUpdate.ledger,
       currentSceneLabel: latestCurrent.currentSceneLabel === latest.prose ? replacement.prose : latestCurrent.currentSceneLabel,
@@ -341,10 +348,15 @@ export async function runTurn({
     const memoryRejections = ledgerUpdate?.rejected.length
       ? ledgerUpdate.rejected.map((rejection) => `${rejection.section}[${rejection.index}]: ${rejection.reason}`)
       : undefined;
-    if (inventoryDelta.length || memoryRejections) {
-      withMemorySnapshot.activeMessages = withMemorySnapshot.activeMessages.map((entry) =>
-        entry.id === message.id ? { ...entry, ...(inventoryDelta.length ? { inventoryDelta } : {}), ...(memoryRejections ? { memoryRejections } : {}) } : entry);
-    }
+    withMemorySnapshot.activeMessages = withMemorySnapshot.activeMessages.map((entry) =>
+      entry.id === message.id ? {
+        ...entry,
+        ...(inventoryDelta.length ? { inventoryDelta } : {}),
+        ...(memoryRejections ? { memoryRejections } : {}),
+        // canon consequences captured at commit time: replaying this patch over memoryBefore
+        // restores exactly this generation's world state — the backbone of turn branching
+        ...(ledgerPatch ? { ledgerPatch } : {}),
+      } : entry);
     return {
       ...withMemorySnapshot,
       characterFacts: ledgerUpdate?.characterFacts ?? current.characterFacts,
@@ -416,6 +428,77 @@ function maybeObservePlayer({ session, input, apiKey, models, onGenerationCost }
 }
 
 /**
+ * Switch which generation of a branched turn is canon. Fully deterministic: rolls the world
+ * back to the turn's pre-turn snapshot and replays the target variant's committed extraction
+ * patch — no model calls, so arrows are instant and free.
+ */
+export function switchTurnVariant({ session, messageId, canonIndex }: {
+  session: GameSession;
+  messageId: string;
+  canonIndex: number;
+}): GameSession | null {
+  if (session.pendingCompression || session.activeDialogue || session.pendingDiceCheck) return null;
+  const index = session.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
+  const latest = session.activeMessages[index];
+  if (!latest || latest.id !== messageId) return null;
+  if (!latest.memoryBefore || !latest.variants?.length || latest.canonIndex === undefined) return null;
+  if (canonIndex < 0 || canonIndex >= latest.variants.length || canonIndex === latest.canonIndex) return null;
+  if (session.activeMessages.slice(index + 1).some(({ dialogue }) => dialogue)) return null;
+
+  const target = latest.variants[canonIndex];
+  const memoryBefore = latest.memoryBefore;
+  const rolledBackFacts = withCurrentReferenceImages(memoryBefore.characterFacts, session.characterFacts);
+  const ledgerUpdate = target.ledgerPatch
+    ? applyLedgerPatch({ characterFacts: rolledBackFacts, ledger: memoryBefore.ledger }, target.ledgerPatch, latest.turnNumber)
+    : null;
+  if (ledgerUpdate?.rejected.length) {
+    console.warn("Rejected invalid ledger operations while switching canon", ledgerUpdate.rejected);
+  }
+  const finalLedger = ledgerUpdate?.ledger ?? memoryBefore.ledger;
+  // identity survives canon switches exactly as it survives regeneration: a portrait or voice
+  // card generated after the turn is stable identity, not a turn outcome — carry it from the
+  // current facts or an NPC existing in only one variant would lose their assets
+  // portraits and voice cards carry across a switch — surface identity of the same person,
+  // generated assets rather than turn outcomes. agendas never carry: they are generated from
+  // the discarded telling's own narration, so even the initial want/scheme is colored by events
+  // that never happened in the selected branch. a missing agenda is regenerated from canon the
+  // next time the character is mentioned — the faithful source for the selected telling
+  const currentIdentity = new Map(session.characterFacts.flatMap(({ id, voiceCard, referenceImageId }) =>
+    (voiceCard || referenceImageId) ? [[id, { voiceCard, referenceImageId }] as const] : []));
+  const finalFacts = (ledgerUpdate?.characterFacts ?? rolledBackFacts).map((character) => {
+    const carried = currentIdentity.get(character.id);
+    if (!carried) return character;
+    return {
+      ...character,
+      ...(character.referenceImageId || !carried.referenceImageId ? {} : { referenceImageId: carried.referenceImageId }),
+      ...(character.voiceCard || !carried.voiceCard ? {} : { voiceCard: carried.voiceCard }),
+    };
+  });
+  const inventoryDelta = diffInventory(memoryBefore.ledger.inventory, finalLedger.inventory);
+
+  const message: ChatMessage = {
+    ...latest,
+    rawText: target.rawText, prose: target.prose,
+    gmTick: target.gmTick, vectors: target.vectors,
+    canonIndex,
+    ledgerPatch: target.ledgerPatch,
+    inventoryDelta: inventoryDelta.length ? inventoryDelta : undefined,
+    memoryRejections: ledgerUpdate?.rejected.length
+      ? ledgerUpdate.rejected.map((rejection) => `${rejection.section}[${rejection.index}]: ${rejection.reason}`)
+      : undefined,
+  };
+  return {
+    ...session,
+    characterFacts: finalFacts,
+    ledger: finalLedger,
+    activeMessages: session.activeMessages.map((entry) => entry.id === latest.id ? message : entry),
+    // the scene label is only this turn's prose when this turn set it — preserve an older
+    // scene's label when canon switches within a turn that never changed the scene
+    currentSceneLabel: session.currentSceneLabel === latest.prose ? target.prose : session.currentSceneLabel,
+  };
+}
+
+/**
  * Regenerate the latest GM narration in place: same player input, same turn number, same
  * committed dice outcome — only the words change. this is the GM's re-narration tool, NOT
  * a re-roll: the dice result is part of the turn's mechanical frame and reproducing it is
@@ -476,7 +559,10 @@ export async function regenerateTurn({
   let streamed = "";
   let writingAnnounced = false;
   onProgress?.("planning");
-  const rollbackBase: GameSession = { ...session, characterFacts: rolledBackFacts, ledger: memoryBefore.ledger };
+  // the regenerated turn must vanish from the transcript the narrator reads: leaving the
+  // original answer in context makes NPCs answer as if they already knew it — the classic
+  // regeneration foreknowledge bug. everything before it (including the player input) stays.
+  const rollbackBase: GameSession = { ...session, characterFacts: rolledBackFacts, ledger: memoryBefore.ledger, activeMessages: session.activeMessages.slice(0, index) };
   const raw = await streamNarration({
     apiKey,
     model: models.narrationModel,
@@ -511,7 +597,7 @@ export async function regenerateTurn({
   onProgress?.("saving");
   const probeSession: GameSession = {
     ...rollbackBase,
-    activeMessages: rollbackBase.activeMessages.map((entry) => entry.id === latest.id ? message : entry),
+    activeMessages: [...rollbackBase.activeMessages, message],
   };
   const [decisions, ledgerPatch] = await Promise.all([
     evaluateTurnDecisions({
@@ -543,6 +629,26 @@ export async function regenerateTurn({
   message.memoryRejections = ledgerUpdate?.rejected.length
     ? ledgerUpdate.rejected.map((rejection) => `${rejection.section}[${rejection.index}]: ${rejection.reason}`)
     : undefined;
+
+  // branching: the previous canon becomes a navigable variant and the new generation takes
+  // canon. branching requires the canon to be faithfully replayable — a turn that predates
+  // patch capture has consequences in the ledger that no patch can restore, so its original
+  // generation can never be a restorable variant and regeneration replaces in place, exactly
+  // as before branching existed. turns created or regenerated after patch capture always carry one.
+  const canBranch = latest.variants !== undefined || latest.ledgerPatch !== undefined;
+  if (canBranch) {
+    const priorVariants = latest.variants ?? [{
+      rawText: latest.rawText, prose: latest.prose, gmTick: latest.gmTick, vectors: latest.vectors,
+      ledgerPatch: latest.ledgerPatch, createdAt: latest.createdAt,
+    }];
+    const variants = [...priorVariants, {
+      rawText: raw, prose: parsed.prose, gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors,
+      ledgerPatch: ledgerPatch ?? undefined, createdAt,
+    }].slice(-8);
+    message.variants = variants;
+    message.canonIndex = variants.length - 1;
+  }
+  message.ledgerPatch = ledgerPatch ?? undefined;
 
   const next = update((current) => {
     const currentIndex = current.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);

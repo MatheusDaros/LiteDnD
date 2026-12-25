@@ -3,6 +3,7 @@
 //
 // usage: GEMINI_API_KEY=... npx tsx scripts/context-gate-eval/soft-probe.ts [--label soft-v1] [--skip-judge]
 
+import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { generateJsonWithMeter } from "../model-eval/api";
@@ -408,8 +409,10 @@ async function main() {
     digestTokenOverheadVsHardDrop: 28595 - (totalOriginalTokens - totalDigestTokens),
   };
 
+  const resultsPath = join(outDir, "results.json");
+  if (existsSync(resultsPath) && !process.argv.includes("--overwrite")) throw new Error(`${resultsPath} already exists; choose a new --label or pass --overwrite to replace it explicitly.`);
   await mkdir(outDir, { recursive: true });
-  await writeFile(join(outDir, "results.json"), JSON.stringify({ softSummary, digestRows, unsafeDigestJudgments: judgedRows, cacheSummary, cacheRows, judgeCostUsd }, null, 2));
+  await writeFile(resultsPath, JSON.stringify({ softSummary, digestRows, unsafeDigestJudgments: judgedRows, cacheSummary, cacheRows, judgeCostUsd }, null, 2));
   console.log(JSON.stringify({ outDir, softSummary, cacheSummary, judgeCostUsd, unsafeTargets: unsafeTargets.length }, null, 2));
 }
 

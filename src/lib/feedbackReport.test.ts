@@ -81,6 +81,19 @@ describe("buildFeedbackReport", () => {
     expect(report).not.toContain("hit him");
   });
 
+  it("never attributes the voiced player line to the GM in silent dialogue beats", () => {
+    const session = benchmarkSession("small");
+    session.activeMessages = [
+      { id: "p1", role: "player", turnNumber: 2, rawText: "hi", prose: "I say hello.", dialogue: true, createdAt: new Date().toISOString() },
+      { id: "g1", role: "gm", turnNumber: 2, rawText: "YOU: I say hello.\n", prose: "", dialogue: true, createdAt: new Date().toISOString() },
+    ];
+    const report = buildFeedbackReport({ feedback: "x", session, includeTranscript: true, userAgent: "ua" });
+    const gmLine = report.split("\n").find((line) => line.startsWith("**gm**"));
+    expect(gmLine).toBeDefined();
+    expect(gmLine).not.toContain("I say hello");
+    expect(gmLine).toContain("no NPC speech");
+  });
+
   it("trims long transcript text", () => {
     const session = benchmarkSession("small");
     session.activeMessages = [{ id: "m1", role: "gm", turnNumber: 1, rawText: "x".repeat(600), prose: "y".repeat(600), createdAt: new Date().toISOString() }];

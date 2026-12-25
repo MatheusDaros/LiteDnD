@@ -62,7 +62,12 @@ export function buildFeedbackReport(options: {
     if (includeTranscript && session.activeMessages.length) {
       lines.push("## Recent transcript excerpt", "");
       for (const message of session.activeMessages.slice(-8)) {
-        const text = message.prose.trim() || message.rawText;
+        // dialogue beats store the narrator's raw output (including the voiced YOU: line) in
+        // rawText — falling back to it would attribute the player's own line to the GM. An
+        // empty-prose dialogue beat means the NPCs stayed silent; say so instead.
+        const text = message.dialogue && message.role === "gm"
+          ? (message.prose.trim() ? message.prose : "(no NPC speech this beat)")
+          : message.prose.trim() || message.rawText;
         lines.push(`**${message.role}** (turn ${message.turnNumber}): ${excerpt(text, 300)}`);
         lines.push("");
       }

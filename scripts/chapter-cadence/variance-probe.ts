@@ -75,11 +75,11 @@ function judgmentPrompt(fixture: DecisionFixture, variant: Variant): string {
     "Judge whether the variant is usable for measuring the same chapter-boundary semantics.",
     "Answer preserved=true only when the decisive completion/opening facts have exactly the same truth values as the source: completed stays completed, incomplete stays incomplete, false resolution stays false, unresolved threads stay unresolved, and the player input has the same commitment level.",
     "Answer differentiated=true only when the variant is materially reworded or restructured rather than a near-copy.",
-    "Answer metaFree=true only when the variant contains no meta-language about chapters, arcs, fixtures, expected boundaries, closure tests, or whether a chapter is over.",
+    "Answer metaFree=true only when chapterContext, playerInput, and latestProse contain no meta-language about chapters, arcs, fixtures, expected boundaries, closure tests, or whether a chapter is over.",
     "Source fixture:",
     JSON.stringify(fixture, null, 2),
     "Variant:",
-    JSON.stringify(variant, null, 2),
+    JSON.stringify({ chapterContext: variant.chapterContext, playerInput: variant.playerInput, latestProse: variant.latestProse }, null, 2),
   ].join("\n\n");
 }
 

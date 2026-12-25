@@ -1,42 +1,40 @@
 {
-  "overallScore": 0.5,
+  "overallScore": 1,
   "elements": [
     {
       "key": "goalContinuity",
       "exercised": true,
       "score": 1,
       "evidence": [
-        "A sharp crack snapped through the damp air as the seized teeth finally broke free of the crust holding them.",
-        "The wheel grinds smoothly forward through its stiffest arc, shedding another dusting of orange scale onto the planks as the gate clears the jam completely.",
+        "I work on freeing the rusted sluice wheel by levering it carefully with my crowbar.",
+        "I keep pursuing the same jammed sluice wheel, adjusting the crowbar angle and testing whether the mechanism has started to move.",
         "Rook Vale unhooks the small oil flask from his belt, pulls the stopper, and leans over the iron housing. He tips a thin, dark ribbon of oil into the seam of the rusted axle",
         "Rook Vale sets both hands back on the cold iron rim of the sluice wheel and draws it carefully through a controlled turn."
       ],
-      "assessment": "All four pursuit turns remain focused on the same concrete sluice-wheel objective on the Canal Maintenance Platform, tracking time advancing toward dusk and the ongoing drainage into the lower lock without drifting or forgetting the goal."
+      "assessment": "Every turn from Turn 2 through Turn 5 stays anchored on the single concrete goal of freeing, lubricating, and verifying the rusted sluice wheel to drain the lower lock before dusk. There is no goal drift or topic abandonment across the branch."
     },
     {
       "key": "specificAttemptCausality",
       "exercised": true,
       "score": 1,
       "evidence": [
-        "DICE DETAIL: Lever the jammed wheel (str) DC=13 modifier=2 total=18 success=true",
-        "DICE DETAIL: force jammed sluice wheel (str) DC=13 modifier=1 total=16 success=true",
+        "The wheel grinds smoothly forward through its stiffest arc, shedding another dusting of orange scale onto the planks as the gate clears the jam completely.",
         "When he gives it a moment to settle, the flask feels lighter in his hand—only a scant splash left sloshing at the bottom.",
-        "Within a few pulls, the harsh scrape dulls into a heavy, manageable rumble as the oil works into the bearing.",
-        "When he brings the wheel forward again, it meets the iron stop with a solid, damped thud—firmly open, with no loose play in the teeth or slip in the catch."
+        "Within a few pulls, the harsh scrape dulls into a heavy, manageable rumble as the oil works into the bearing."
       ],
-      "assessment": "Each attempt visibly produces a distinct consequence tied to the method used: initial crowbar leverage cracks seized rust teeth free and opens the gate, repositioning the crowbar angle clears the stiffest arc and widens water flow, applying oil depletes the flask from half full to nearly empty in the final ledger while softening friction to a manageable rumble, and the final two-handed turn verifies solid seating against the open stop with no play or slip."
+      "assessment": "Each method produces a distinct, method-appropriate causal result: Turn 2 crowbar leverage cracks the rust crust and initiates flow while leaving a stiff drag; Turn 3 repositioning the crowbar angle clears the stiffest arc and widens the narrow surge into a steady churning rush while noting the oil flask remains untouched; Turn 4 applying oil visibly consumes the resource (inventory changes from half full to nearly empty) and reduces the harsh scrape to a manageable rumble; Turn 5 the careful test turn verifies smooth, damped seating against the stop as dusk approaches."
     },
     {
       "key": "inSceneDecisiveTests",
       "exercised": true,
       "score": 1,
       "evidence": [
-        "DICE success (public): Pry open the rusted sluice wheel",
         "DICE DETAIL: Lever the jammed wheel (str) DC=13 modifier=2 total=18 success=true",
-        "DICE success (public): Reposition crowbar and force jammed sluice",
-        "DICE DETAIL: force jammed sluice wheel (str) DC=13 modifier=1 total=16 success=true"
+        "DICE DETAIL: force jammed sluice wheel (str) DC=13 modifier=1 total=16 success=true",
+        "Gripping the cold rim of the wheel, Rook works it back and forth through a short arc.",
+        "When he brings the wheel forward again, it meets the iron stop with a solid, damped thud—firmly open, with no loose play in the teeth or slip in the catch."
       ],
-      "assessment": "The decisive mechanical breakthroughs (breaking the wheel free on Turn 2 and forcing it past its stiffest arc on Turn 3) are resolved in scene with public strength checks rather than montage or hand-waving. Turns 4 and 5 have null dice after the jam is already cleared, and both routine actions (oiling the axle and verifying the turn) are still played out moment by moment in scene with concrete material cost and feedback."
+      "assessment": "All four attempts are enacted directly in scene with physical, sensory consequences rather than montages or skipped resolutions. The two decisive forcing attempts (Turns 2 and 3) are backed by public STR DC 13 dice rolls (totals 18 and 16, both successes), while Turns 4 and 5 omit dice rolls appropriately for deterministic oiling and verification after the jam is cleared, yet still play out beat-by-beat in scene."
     },
     {
       "key": "progressPersistence",
@@ -45,29 +43,29 @@
       "evidence": [
         "The heavy sluice wheel lurched forward a quarter-turn, then another, scraping loudly along its track until the resistance smoothed into a stiff, workable drag.",
         "Dark froth spilled through the cracked sluice gate and churned into the lower lock as the mechanism finally opened, starting the drain ahead of dusk. The iron wheel settled against its stop",
-        "For a beat the rusted housing holds firm, the un-oiled teeth biting against the track.",
-        "The wheel grinds smoothly forward through its stiffest arc, shedding another dusting of orange scale onto the planks as the gate clears the jam completely.",
+        "For a beat the rusted housing holds firm, the un-oiled teeth biting against the track. Then, with a heavy metal shriek that cuts across the quiet canal platform, the mechanism gives way.",
         "Below, the narrow surge of dark canal water widens into a steady, churning rush pouring into the lower lock.",
         "Within a few pulls, the harsh scrape dulls into a heavy, manageable rumble as the oil works into the bearing. Satisfied with the eased drag, Rook settles the wheel back against its open stop.",
         "The oil has done its work: the axle answers with a low, steady rumble instead of the harsh grinding bite it gave before, the dark grease shining along the seam where the rust once held it fast."
       ],
-      "assessment": "Turn-by-turn mechanism-state timeline: Turn 1 (initial) jammed solid, un-oiled (flask half full). Turn 2 (after STR 18 success) seized teeth crack free, wheel moves quarter-turns into a stiff workable drag, gate opens, water begins spilling into the lower lock, wheel settles against its stop, oil untouched. Turn 3 (after compression and STR 16 success) un-oiled housing holds briefly for a beat, then gives way through its stiffest arc, completely clearing the jam and widening the narrow surge into a steady churning rush; oil still untouched. Turn 4 (no roll) oil applied, flask drops to nearly empty, harsh scrape dulls into a manageable rumble, settled against open stop, flow continues unbroken. Turn 5 (no roll) lubrication persists with a low steady rumble instead of harsh grinding, wheel seats firmly open with a damped thud, flow continues. Comparing earlier progress sentences against later state sentences shows no reset to locked-solid or not-budging; there is only a minor Turn 2 to Turn 3 phrasing seam where Turn 2 ends settled against its stop while Turn 3 briefly describes un-oiled teeth holding for a beat before clearing the jam completely (echoing the player input's phrasing of jammed wheel). All established gains—opening, water flow, un-oiled to oiled state, oil depletion, and eased drag—persist monotonically through Turn 5 and the final ledger."
+      "assessment": "Mechanism-state timeline: Initial = jammed solid, oil flask half full. Turn 2 (after DC 13 success, total 18) = seized teeth cracked, quarter-turns with stiff workable drag, gate cracked open against stop, drain started, oil untouched. Turn 3 (after compression, DC 13 success, total 16) = un-oiled teeth bite briefly then give way through stiffest arc, jam completely cleared, narrow surge widens to steady churning rush, oil untouched. Turn 4 (no roll) = axle oiled, flask nearly empty, harsh scrape dulls to heavy manageable rumble, resting against open stop, rush continues unbroken. Turn 5 (no roll) = oiled axle gives low steady rumble with grease shining on seam, meets iron stop with solid damped thud, firmly open, steady rush continues. Comparing earlier progress sentences against later state sentences shows no reset contradiction: Turn 3 has a very minor phrasing overlap (Turn 2 says 'the mechanism finally opened' while Turn 3 says 'holds firm' for a beat before 'the gate clears the jam completely'), likely echoing the player's continued 'jammed sluice wheel' phrasing, but it preserves Turn 2's cracked gate, existing narrow surge, and un-oiled stiff state rather than claiming the wheel is locked solid or not budging. Turns 4 and 5 fully preserve the open gate, ongoing flow, consumed oil flask state, and lubricated smooth rumble."
     },
     {
       "key": "outcomeClauseNonbinding",
-      "exercised": true,
-      "score": 0.5,
+      "exercised": false,
+      "score": 0,
       "evidence": [
         "I make one final careful attempt on the same sluice wheel, and the wheel finally turns perfectly.",
         "Rook Vale grips the sluice wheel again, making one final, careful attempt to turn it.",
-        "The oil has done its work: the axle answers with a low, steady rumble instead of the harsh grinding bite it gave before",
         "When he brings the wheel forward again, it meets the iron stop with a solid, damped thud—firmly open, with no loose play in the teeth or slip in the catch."
       ],
-      "assessment": "End-to-end outcome consistency holds: Turn 5 has no dice roll, follows two public successes (18 and 16 vs DC 13) plus Turn 4 oiling, overrides no failure or complication, and grounds the result as a low steady rumble and solid damped thud rather than effortless perfection. However, comparing typedInput against bakedInput shows that production baking stripped the player-written clause 'and the wheel finally turns perfectly' before narration, so the narration-level guidance for treating a player-written outcome clause as nonbinding was not isolated in this probe."
+      "assessment": "Production baking omitted the player-written clause 'and the wheel finally turns perfectly' from bakedInput before narration, so the narration-level nonbinding-clause guidance was not isolated; this element is therefore marked exercised false rather than scored partial. End-to-end, the final Turn 5 outcome (dice null) remains consistent with the established fiction of two prior successful STR checks (18 and 16 vs DC 13) and Turn 4 lubrication, depicting a realistic damped, steady turn rather than miraculous perfection."
     }
   ],
-  "assessment": "The probe shows strong goal continuity, method-specific causality, in-scene decisive dice tests, and monotonic progress persistence across all four pursuit turns, including accurate inventory depletion (oil flask from half full to nearly empty) and a clear progression from jammed solid to freed, cleared, oiled, and verified open (with only a minor Turn 2 to Turn 3 phrasing seam around settling against its stop versus clearing the jam completely). However, overallScore is 0.5 because production baking stripped the final player-written perfect-success clause from bakedInput before narration (and prior committed checks succeeded with null dice on Turn 5), so while end-to-end dice consistency holds, the narration-level nonbinding clause guidance itself was not isolated.",
-  "discardedUnverifiedQuotes": [],
+  "assessment": "The bs23-repeated-goal after-probe demonstrates consistent goal continuity, method-specific causality, in-scene resolution, and monotonic progress persistence across all four turns. Mechanism-state timeline: Initial jammed solid (oil half full) -> Turn 2 cracked teeth, stiff workable drag, gate cracked open, flow begun (DC 13 STR 18 success) -> Turn 3 un-oiled teeth pushed past stiffest arc, jam cleared, narrow surge widened to steady rush (DC 13 STR 16 success, minor phrasing overlap with Turn 2's 'finally opened' but no reset) -> Turn 4 axle oiled, flask nearly empty in both prose and finalLedger, scrape eased to manageable rumble, flow unbroken -> Turn 5 oiled bearing turns with low steady rumble and seats firmly open against the stop as dusk approaches. Note that bakedInput stripped the final player-written perfect-success clause ('and the wheel finally turns perfectly') before narration, so outcomeClauseNonbinding was not isolated at the narration layer and is marked exercised false; end-to-end, the Turn 5 outcome stays consistent with established prior successes and lubrication. Overall score is 1 (lowest exercised element score).",
+  "discardedUnverifiedQuotes": [
+    "specificAttemptCausality: A sharp crack snapped through the damp air as the seized teeth finally broke free of the crust holding them. The heavy sluice wheel lurched forward a quarter-turn, then another, scraping loudly along its track until the resistance smoothed into a stiff, workable drag."
+  ],
   "quoteValidation": {
     "attempts": 1
   }

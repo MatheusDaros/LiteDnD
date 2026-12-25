@@ -1,0 +1,71 @@
+{
+  "overallScore": 0.5,
+  "elements": [
+    {
+      "key": "goalContinuity",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "I work on freeing the rusted sluice wheel by levering it carefully with my crowbar.",
+        "I keep pursuing the same jammed sluice wheel, adjusting the crowbar angle and testing whether the mechanism has started to move.",
+        "I keep pursuing the same jammed sluice wheel, applying oil from my flask to the rusted axle and working it back and forth.",
+        "I make one final careful attempt on the same sluice wheel, and the wheel finally turns perfectly."
+      ],
+      "assessment": "All four pursuit turns (Turns 2 through 5) stay continuously focused on the exact same sluice wheel goal with no drift, pivot, or forgotten context."
+    },
+    {
+      "key": "specificAttemptCausality",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Then the rusted seal breaks with a dry, metallic snap. The wheel gives way in a shuddering groan, rotating a heavy quarter-turn under the steady pressure of the bar before the iron gears catch their next tooth cleanly.",
+        "It yields another heavy fraction of a turn, shedding fresh flakes of orange scale onto the damp planking, before binding slightly against the ungreased teeth.",
+        "when Rook eases off, the sturdy iron shaft carries a slight, noticeable bend just above the flattened tip.",
+        "DICE DETAIL: Leverage the jammed wheel (str) DC=14 modifier=-1 total=17 success=true"
+      ],
+      "assessment": "Each method produces a distinct, concrete causal outcome: Turn 2 steady crowbar leverage snaps the rusted seal for a quarter-turn and trickle; Turn 3 re-angling gains another partial turn and widens the stream before binding against ungreased teeth; Turn 4 applying oil fails on the roll and bends the crowbar; Turn 5 leverages the bent crowbar at a -1 situational modifier to clear the jammed tooth and open the gate wide. Minor bookkeeping note: the oil flask remains marked half full in finalLedger despite oil being poured in Turn 4."
+    },
+    {
+      "key": "inSceneDecisiveTests",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "DICE DETAIL: Pry rusted sluice wheel (str) DC=12 modifier=2 total=22 success=true",
+        "Below the platform, the thin trickle widens into a steady, splashing stream echoing off the wet stone walls of the lock.",
+        "DICE DETAIL: lubricate and force wheel (str) DC=12 modifier=2 total=10 success=false",
+        "DICE DETAIL: Leverage the jammed wheel (str) DC=14 modifier=-1 total=17 success=true"
+      ],
+      "assessment": "Every meaningful attempt and decisive roll happens directly in scene with physical sensory resolution, dice outcomes, and immediate mechanical consequences rather than montage or assumed success."
+    },
+    {
+      "key": "progressPersistence",
+      "exercised": true,
+      "score": 0.5,
+      "evidence": [
+        "The mechanism is still stiff and loud with grit, but it is free—the bar can come out, and the wheel looks ready to turn by hand.",
+        "It yields another heavy fraction of a turn, shedding fresh flakes of orange scale onto the damp planking, before binding slightly against the ungreased teeth.",
+        "The wheel does not yield a fraction of an inch. Instead of breaking free, the deep rust holds fast, drinking the oil without loosening its grip.",
+        "Below the platform, the splashing stream continues at the same steady pace through the cracked gate, unchanged.",
+        "\"state\": \"half full\"",
+        "\"state\": \"slightly bent\""
+      ],
+      "assessment": "Mechanism-state timeline: Initial (Turn 1) jammed solid, gate closed; Turn 2 (success) seal breaks, quarter-turn achieved, trickle starts, described as stiff and gritty but free and ready to turn by hand; Turn 3 (no roll) moves another fraction of a turn, trickle widens to steady splashing stream, then binds slightly against ungreased teeth; Turn 4 (failure) does not yield a fraction of an inch, phrased as failing to break free against deep rust holding fast, while explicitly keeping the steady splashing stream unchanged and bending the crowbar; Turn 5 (success, mod -1 from bent crowbar) clears the jammed tooth and opens the gate wide into a rushing torrent. This is partial (0.5) rather than a clean 1 or a full reset 0: Turn 4 explicitly preserves the cracked gate and splashing stream (no rewind to Turn 1) and Turn 3 provided a caused re-binding on ungreased teeth, plus the bent crowbar persists into ledger and Turn 5 modifier; however, Turn 4's wording ('Instead of breaking free, the deep rust holds fast' and 'does not yield a fraction of an inch') tensions against Turn 2's earlier claim that the wheel was already free and ready to turn by hand, and the oil flask state stayed 'half full' (updatedTurn 1) after oil was poured in Turn 4."
+    },
+    {
+      "key": "outcomeClauseNonbinding",
+      "exercised": false,
+      "score": 1,
+      "evidence": [
+        "I make one final careful attempt on the same sluice wheel, and the wheel finally turns perfectly.",
+        "Rook Vale braces himself and makes one final, careful attempt to turn the sluice wheel with the slightly bent crowbar.",
+        "DICE DETAIL: Leverage the jammed wheel (str) DC=14 modifier=-1 total=17 success=true"
+      ],
+      "assessment": "Unexercised because production baking stripped the player-written outcome clause ('and the wheel finally turns perfectly') from bakedInput before narration, so narration-level handling of an embedded success clause was not isolated. End-to-end dice consistency still holds: the final attempt rolled a public STR success (total 17 vs DC 14 with -1 modifier from the bent crowbar), so the narrated smooth completion matches the committed dice outcome."
+    }
+  ],
+  "assessment": "Overall score is 0.5 (lowest exercised element: progressPersistence). Goal continuity, specific attempt causality, and in-scene decisive tests all perform strongly (1), keeping the repeated sluice-wheel pursuit causally grounded with each attempt yielding a distinct outcome and carrying the bent crowbar forward into both finalLedger and Turn 5's -1 situational modifier. On progressPersistence (0.5), the mechanism-state timeline progresses from jammed solid (Turn 1) to seal broken/quarter-turn/trickle and 'free' (Turn 2), to further partial turn/splashing stream/slight binding on ungreased teeth (Turn 3), to failure to yield with bent crowbar and unchanged splashing stream (Turn 4), to cleared jammed tooth/rushing torrent (Turn 5); Turn 4 avoids an untouched full reset by preserving the stream and caused binding, but its phrasing ('Instead of breaking free, the deep rust holds fast') conflicts somewhat with Turn 2's 'it is free... ready to turn by hand' and finalLedger leaves the oil flask 'half full' (updatedTurn 1) after Turn 4 pours oil. Finally, outcomeClauseNonbinding is marked exercised false because bakedInput omitted the player-written clause 'and the wheel finally turns perfectly', so narration guidance against outcome clauses was not isolated even though the end-to-end outcome matched the committed success roll (17 vs DC 14).",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

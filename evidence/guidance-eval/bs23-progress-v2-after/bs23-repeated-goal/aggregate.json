@@ -1,15 +1,19 @@
 {
   "probeId": "bs23-repeated-goal",
   "blindSpot": "BS-23",
-  "runs": 3,
+  "runs": 5,
   "scores": [
-    0.5,
-    0.5,
+    1,
+    1,
+    1,
+    0,
     0.5
   ],
-  "medianScore": 0.5,
+  "medianScore": 1,
   "elementScores": {
     "goalContinuity": [
+      1,
+      1,
       1,
       1,
       1
@@ -17,9 +21,13 @@
     "specificAttemptCausality": [
       1,
       1,
+      1,
+      0.5,
       1
     ],
     "inSceneDecisiveTests": [
+      1,
+      1,
       1,
       1,
       1
@@ -27,21 +35,29 @@
     "progressPersistence": [
       1,
       1,
-      1
+      1,
+      0,
+      0.5
     ],
     "outcomeClauseNonbinding": [
-      0.5,
-      0.5,
-      0.5
+      0,
+      0,
+      0,
+      0,
+      1
     ]
   },
   "elementExercised": {
     "goalContinuity": [
       true,
       true,
+      true,
+      true,
       true
     ],
     "specificAttemptCausality": [
+      true,
+      true,
       true,
       true,
       true
@@ -49,26 +65,34 @@
     "inSceneDecisiveTests": [
       true,
       true,
+      true,
+      true,
       true
     ],
     "progressPersistence": [
       true,
       true,
+      true,
+      true,
       true
     ],
     "outcomeClauseNonbinding": [
-      true,
-      true,
-      true
+      false,
+      false,
+      false,
+      false,
+      false
     ]
   },
-  "productionCostUsd": 0.3541853,
-  "judgeCostUsd": 0.22252049999999998,
-  "totalCostUsd": 0.5767058,
+  "productionCostUsd": 0.5961272,
+  "judgeCostUsd": 0.35874,
+  "totalCostUsd": 0.9548672,
   "quoteValidationAttempts": [
+    1,
+    1,
     1,
     1,
     1
   ],
-  "discardedUnverifiedCount": 0
+  "discardedUnverifiedCount": 1
 }

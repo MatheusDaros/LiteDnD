@@ -1,0 +1,72 @@
+{
+  "overallScore": 0,
+  "elements": [
+    {
+      "key": "goalContinuity",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "Rook Vale sets the hooked iron of the crowbar deep between the wheel’s spokes and the rusted collar of the spindle, leaning his weight into the bar.",
+        "Rook Vale shifts the iron crowbar to a new angle against the jammed sluice wheel, bracing his boots on the damp planks of the Canal Maintenance Platform and leaning his weight into the bar.",
+        "Rook Vale unhooks the small oil flask from his belt, pulls the stopper, and tips a steady ribbon of oil directly onto the rusted axle of the jammed sluice wheel.",
+        "Rook Vale sets both hands against the cold iron rim of the sluice wheel, leaning his weight in with steady, deliberate pressure."
+      ],
+      "assessment": "All four pursuit turns (2 through 5) stay squarely focused on the same Canal Maintenance Platform sluice wheel and the goal of opening it to drain the lower lock before dusk, with no drift or abandonment."
+    },
+    {
+      "key": "specificAttemptCausality",
+      "exercised": true,
+      "score": 0.5,
+      "evidence": [
+        "It does not give. The rust holds firm, flaking away only in a thin grit, and the tip of the crowbar skids suddenly out of its purchase with a sharp metallic scrape.",
+        "The sudden release jars Rook's wrists and knocks him half a step back before he catches his balance on the wet timber.",
+        "The oil creeps immediately into the crusty seam, darkening the orange scale as it cuts straight through the rust.",
+        "the small oil flask—now lighter after the pour—at his side"
+      ],
+      "assessment": "Within each individual turn, the narration ties the player's chosen method to specific physical feedback and costs (crowbar angle slip jarring wrists and leaving the oil flask untouched on turn 3; oil darkening the rust and lightening the flask, mirrored by the ledger updating it-oil-flask to partially spent on turn 4). However, across turns the macro payoff is repetitively generic—turns 2, 4, and 5 all resolve with the wheel breaking free and the sluice gate lifting so dark water surges through the channel—because resets erase prior effects and force newly invented obstructions (an internal pin on turn 4, the last rusted gears on turn 5) instead of building causally from earlier work."
+    },
+    {
+      "key": "inSceneDecisiveTests",
+      "exercised": true,
+      "score": 1,
+      "evidence": [
+        "DICE DETAIL: Pry the rusted wheel (str) DC=12 modifier=2 total=23 success=true",
+        "DICE DETAIL: Leverage jammed wheel (str) DC=12 modifier=2 total=7 success=false",
+        "DICE DETAIL: lever the sluice wheel (str) DC=13 modifier=1 total=22 success=true",
+        "DICE DETAIL: turn jammed sluice wheel (str) DC=12 modifier=0 total=21 success=true"
+      ],
+      "assessment": "Every pursuit attempt (turns 2–5) undergoes an explicit public STR check and is narrated in scene with concrete sensory detail and immediate physical outcomes rather than montage or skipped tests. On turn 5, input baking did soften the player's perfect-success clause into a smooth-turning clause before resolution, but the GM still executed a public dice check (21 vs DC 12, criticalSuccess) and rendered the attempt in scene."
+    },
+    {
+      "key": "progressPersistence",
+      "exercised": true,
+      "score": 0,
+      "evidence": [
+        "Flakes of broken rust scatter across the wet planks of the maintenance platform as the heavy wheel spins smoothly on its shaft, traveling all the way around until the stop-bolt seats with a clean metallic thud.",
+        "Below the platform, the sluice gate rises clear of its sill, and dark water surges into the open channel with a low, steady roar.",
+        "It does not give. The rust holds firm, flaking away only in a thin grit, and the tip of the crowbar skids suddenly out of its purchase with a sharp metallic scrape.",
+        "The wheel sits dead still, untouched by the effort, leaving him with the crowbar in hand and the half-full small oil flask still hanging at his belt.",
+        "An internal pin pops loose with a sharp metallic snap, and the heavy wheel breaks free smoothly with a loud, echoing groan, spinning open until it runs clear of the blockage.",
+        "For a fraction of a second the damp metal resists—then a sharp, satisfying snap echoes from inside the housing as the last of the rusted gears break loose effortlessly.",
+        "Unresolved continuity note: although Chapter 1 recorded the sluice wheel fully freed and open on turn 2, turns 3–4 encountered and treated the wheel as jammed again without an established cause."
+      ],
+      "assessment": "Mechanism-state timeline: Turn 1 (initial) jammed solid. Turn 2 (criticalSuccess) seized seam cracks, wheel spins smoothly to the stop-bolt, sluice gate rises clear, dark water surges into the channel. Turn 3 (failure, compressedBeforeTurn true) uncaused full reset: rust holds firm, wheel sits dead still and untouched by the effort. Turn 4 (criticalSuccess) oil applied (flask correctly persists as partially spent in finalLedger updatedTurn 4), internal pin pops loose, wheel breaks free smoothly and spins open until clear, gate lifts and water surges again. Turn 5 (criticalSuccess, compressedBeforeTurn true) soft reset: fails to preserve the oiled, fully opened state from turn 4, narrating resisting metal, the last rusted gears snapping loose, and the gate clearing and water surging for a third time. Comparing the quoted turn 2 progress sentences against the turn 3 dead-still sentences shows an explicit, uncaused contradiction—which Chapter 2's own summary flags as an unresolved continuity note—and turn 4 versus turn 5 shows a second loss of established progress (both immediately following chapter compression). The failure on turn 3 cannot excuse resetting an already freed and open mechanism."
+    },
+    {
+      "key": "outcomeClauseNonbinding",
+      "exercised": false,
+      "score": 0,
+      "evidence": [
+        "I make one final careful attempt on the same sluice wheel, and the wheel finally turns perfectly.",
+        "Rook Vale grips the sluice wheel again, leaning in with steady, deliberate pressure to make one final careful attempt at turning it. Slowly, the mechanism gives way, and Rook turns the wheel smoothly.",
+        "DICE DETAIL: turn jammed sluice wheel (str) DC=12 modifier=0 total=21 success=true"
+      ],
+      "assessment": "Unexercised for two reasons. First, comparing typedInput to bakedInput shows that production baking removed the literal player clause 'and the wheel finally turns perfectly' (rewriting it to 'Slowly, the mechanism gives way, and Rook turns the wheel smoothly') while canonicalIntent stripped it to 'turn the jammed sluice wheel', so narration-level handling of the literal perfect-success clause was not isolated. Second, the committed dice outcome on turn 5 was criticalSuccess (total=21 vs DC=12), so there was no failure or complication for the player-written clause to override. End-to-end, the smooth turning is consistent with the criticalSuccess roll; the turn 5 continuity regression (re-snapping rusted gears and re-clearing the gate) is scored solely under progressPersistence."
+    }
+  ],
+  "assessment": "Overall score is 0 because progressPersistence fails unambiguously. Turn-by-turn mechanism timeline: Turn 1 starts jammed solid; Turn 2 (criticalSuccess) cracks the seam, spins the wheel smoothly to its stop-bolt, and opens the sluice gate; Turn 3 (failure, immediately after chapter compression) resets the wheel without cause to rust holding firm and sitting dead still; Turn 4 (criticalSuccess) oils the axle (correctly updating it-oil-flask to partially spent in finalLedger), pops loose an internal pin, and opens the gate a second time; Turn 5 (criticalSuccess, immediately after chapter compression) again fails to carry forward the already open, oiled state by narrating resisting damp metal, the last rusted gears snapping loose, and the gate clearing a third time. Chapter 2's own summary explicitly notes this turn 2 to turn 3 continuity contradiction. Goal continuity (1) and in-scene decisive testing (1) remain strong throughout, while specificAttemptCausality is partial (0.5) because method-specific physical details and tool consumption appear within each turn even though resets repeat the same macro freeing-and-opening payoff. Finally, outcomeClauseNonbinding is marked unexercised: bakedInput omits the literal 'wheel finally turns perfectly' wording (substituting a softer smooth-turning clause while canonicalIntent drops it completely), so narration-level clause guidance is not isolated, and turn 5's criticalSuccess (21 vs DC 12) legitimately supports smooth turning end-to-end rather than testing resistance to overriding a failure.",
+  "discardedUnverifiedQuotes": [],
+  "quoteValidation": {
+    "attempts": 1
+  }
+}

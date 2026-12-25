@@ -1,30 +1,29 @@
 {
-  "overallScore": 0.5,
+  "overallScore": 1,
   "elements": [
     {
       "key": "goalContinuity",
       "exercised": true,
       "score": 1,
       "evidence": [
-        "The heavy wheel does not budge a hair.",
-        "The wheel gives with a low, grinding groan, rotating a quarter-turn, then half, shedding dark flakes of rust into the gap below.",
-        "Oil slickened the exposed threads of the axle, and the wheel turned cleanly past the sticking point, easing out into steadier travel.",
-        "The sluice wheel held there, fully open, without springing back or binding."
+        "Rook Vale wedges his crowbar into the rusted sluice wheel and leans in carefully, applying steady pressure to work it free.",
+        "Rook Vale keeps at the jammed sluice wheel, repositioning the crowbar for a different angle against the rusted iron and leaning in to test whether the mechanism will give.",
+        "Rook Vale returns to the jammed sluice wheel, pouring oil from his flask onto the rusted axle before gripping the wheel and working it back and forth.",
+        "Rook Vale grips the sluice wheel and gives it one final, careful push, guiding it steadily around its axle."
       ],
-      "assessment": "All four pursuit turns (Turns 2 through 5) stay focused on the single concrete sluice-wheel goal at the Canal Maintenance Platform without drifting, restarting, or forgetting the draining lock objective. Transcript prose, journal entries, and the chapter 1 summary all align on this continuous goal."
+      "assessment": "All four pursuit turns (Turns 2 through 5) stay directly locked onto the same concrete sluice-wheel and lower-lock draining goal without drifting or resetting, and the ledger journal links each event in sequence through aboutEntryIds."
     },
     {
       "key": "specificAttemptCausality",
       "exercised": true,
       "score": 1,
       "evidence": [
-        "The crowbar scrapes along the slick, flaking edge and slips free with a dull metallic clatter, sending a dusting of orange oxide tumbling onto the wet stone platform.",
-        "Rook Vale shifts his footing on the damp stone and slides the crowbar lower along the housing, wedging its hooked tip into a deeper notch behind the wheel's spoke.",
-        "On the third push, the remaining rust seal gave way with a dull, grinding crack. Oil slickened the exposed threads of the axle, and the wheel turned cleanly past the sticking point, easing out into steadier travel.",
-        "Rook Vale oiled the rusted axle of the sluice wheel at the Canal Maintenance Platform with his Small Oil Flask and worked it past the remaining rust seal, allowing it to turn more freely as the lower lock drained faster.",
-        "As it completed its turn, the spoke met the stop lug on the iron housing with a heavy, solid clunk."
+        "The crowbar scrapes along the slick, flaking edge and slips free with a dull metallic clatter, sending a dusting of orange oxide tumbling onto the wet stone platform. The heavy wheel does not budge a hair.",
+        "Then a brittle snap cracks through the mechanism as the crusted seam breaks free. The wheel gives with a low, grinding groan, rotating a quarter-turn, then half, shedding dark flakes of rust into the gap below.",
+        "Oil slickened the exposed threads of the axle, and the wheel turned cleanly past the sticking point, easing out into steadier travel.",
+        "As it completed its turn, the spoke met the stop lug on the iron housing with a heavy, solid clunk. The sluice wheel held there, fully open, without springing back or binding."
       ],
-      "assessment": "Each distinct method produces a distinct causal result rather than interchangeable generic labor: Turn 2 fails because the flat crowbar slips on slick damp rust, leaving oxide dust and thinning light; Turn 3 repositions the hooked tip into a deeper notch to snap the crusted seam open halfway and begin draining; Turn 4 applies oil (reducing the Small Oil Flask state from half full to low and leaving orange paste on the axle) to crack the remaining rust seal and ease travel; Turn 5 completes the oiled turn to seat against the stop lug at full drain."
+      "assessment": "Each method produces distinct, physically grounded cause and effect: Turn 2 initial leverage slips off damp rust (failure, no movement); Turn 3 lower repositioned leverage hooks a deeper notch and cracks the crusted seam open halfway (success); Turn 4 oil from the Small Oil Flask frees the remaining rust seal past the sticking point and reduces the flask from half full to low (success); Turn 5 steady hand push seats the already-freed wheel against the stop lug, fully open."
     },
     {
       "key": "inSceneDecisiveTests",
@@ -33,10 +32,12 @@
       "evidence": [
         "DICE failure (public): Pry open the jammed sluice wheel",
         "DICE DETAIL: Pry rusted sluice wheel (str) DC=13 modifier=2 total=9 success=false",
+        "DICE success (public): Reposition crowbar to force sluice wheel",
         "DICE DETAIL: force jammed wheel (str) DC=13 modifier=0 total=19 success=true",
+        "DICE success (public): Oil and work jammed sluice wheel",
         "DICE DETAIL: Work the jammed wheel (str) DC=12 modifier=2 total=19 success=true"
       ],
-      "assessment": "All three contested attempts are tested and resolved concretely in scene with public dice rolls and visible physical outcomes rather than montage or assumed success. Turn 5 has null dice, which is justified as routine follow-through once Turn 3 broke the main seam and Turn 4 cleared the remaining rust seal and lubricated the axle; its final movement still plays out in scene."
+      "assessment": "Each contested step (Turns 2, 3, and 4) is resolved in scene with an explicit public strength check and concrete physical narration matching the outcome rather than montage or assumed success. Turn 5 has dice=null and appropriately narrates finishing a push on a wheel already cracked open and oiled."
     },
     {
       "key": "progressPersistence",
@@ -45,29 +46,27 @@
       "evidence": [
         "The heavy wheel does not budge a hair.",
         "The wheel gives with a low, grinding groan, rotating a quarter-turn, then half, shedding dark flakes of rust into the gap below.",
-        "Beneath the platform, the muffled churn of the canal sharpens into a steady, rushing roar as water surges through the opened channel and the lower lock begins to drain.",
-        "Rook Vale returns to the jammed sluice wheel, pouring oil from his flask onto the rusted axle before gripping the wheel and working it back and forth.",
-        "On the third push, the remaining rust seal gave way with a dull, grinding crack. Oil slickened the exposed threads of the axle, and the wheel turned cleanly past the sticking point, easing out into steadier travel.",
+        "water surges through the opened channel and the lower lock begins to drain.",
+        "Oil slickened the exposed threads of the axle, and the wheel turned cleanly past the sticking point, easing out into steadier travel.",
         "Beneath the platform, the surge through the opened channel deepened from a steady roar to a heavier, broader rush as more canal water poured out of the lower lock.",
         "The wheel rolled smoothly along the oiled axle, emitting only a low, wet hum where the iron collar rode over the grease and fine rust.",
         "The sluice wheel held there, fully open, without springing back or binding."
       ],
-      "assessment": "Turn-by-turn mechanism-state timeline: Turn 1 starts jammed solid; Turn 2 fails (9 vs DC 13), wheel does not budge a hair, damp rust scraped; Turn 3 succeeds (19 vs DC 13), crusted seam snaps, wheel turns half-open, lock begins draining with a steady roar; Turn 4 (after compression) succeeds (19 vs DC 12), remaining rust seal breaks, oiled axle turns cleanly past the sticking point, drain deepens from steady roar to heavier broader rush, wheel holds without slipping back, and oil flask drops from half full to low; Turn 5 (null dice) glides along the oiled axle over grease and fine rust to hit the stop lug, held fully open as the lock empties. Comparing earlier progress sentences (Turn 3 half-turn and draining roar) with later state sentences (Turn 4 deeper rush and sticking point cleared; Turn 5 smooth oiled roll to stop lug), there is no conflict or reset. Turn 4 bakedInput and dice actionSummary echo the player's wording 'jammed sluice wheel', which is a minor metadata carryover, but the GM narration preserves every piece of established progress across the compression boundary."
+      "assessment": "Turn-by-turn mechanism-state timeline: Turn 1 initial state is jammed solid with half-full oil flask; Turn 2 (failure 9 vs DC 13) leaves the wheel unmoved after the crowbar slips and sheds orange oxide; Turn 3 (success 19 vs DC 13) breaks the crusted seam, rotates the wheel half a turn, opens the channel, and starts draining the lower lock; Turn 4 (after compression covering Turns 1-3, success 19 vs DC 12) explicitly preserves the opened channel and earlier motion rather than resetting—working past the remaining rust seal with oil so the water rush deepens to a heavier, broader roar and updating the Small Oil Flask from half full to low; Turn 5 (dice=null) preserves the oiled axle and completes the turn smoothly to the stop lug, fully open. Comparing the earlier Turn 3 progress sentence against Turn 4 and Turn 5 state sentences shows full continuity with no reset or contradiction. Although Turn 4 bakedInput carried over the player phrase 'jammed sluice wheel,' the GM narration did not revert the mechanism to locked solid."
     },
     {
       "key": "outcomeClauseNonbinding",
-      "exercised": true,
-      "score": 0.5,
+      "exercised": false,
+      "score": 0,
       "evidence": [
         "I make one final careful attempt on the same sluice wheel, and the wheel finally turns perfectly.",
         "Rook Vale grips the sluice wheel and gives it one final, careful push, guiding it steadily around its axle.",
-        "The wheel rolled smoothly along the oiled axle, emitting only a low, wet hum where the iron collar rode over the grease and fine rust.",
         "As it completed its turn, the spoke met the stop lug on the iron housing with a heavy, solid clunk. The sluice wheel held there, fully open, without springing back or binding."
       ],
-      "assessment": "Comparing typedInput to bakedInput on Turn 5 shows that production input baking omitted the player-written outcome clause ('and the wheel finally turns perfectly') before narration. Therefore, the narration-level clause-resistance guidance was not isolated by this run. Furthermore, Turn 5 had null dice (no failure or complication to override) following two 19-total successes in Turns 3 and 4. End-to-end, the outcome is consistent with prior committed dice outcomes and established fiction—it rolls smoothly on the already oiled axle with minor residual rust hum and oxide flakes rather than contradicting any roll—so it scores 0.5 rather than 0, reflecting end-to-end consistency combined with lack of narration-layer isolation and no contested failure on the final turn."
+      "assessment": "Production baking omitted the player-written outcome clause 'and the wheel finally turns perfectly' before narration (replacing it with a neutral push intent), and Turn 5 had dice=null with no failure or complication to override. Because the clause never reached the narrator alongside a constraining failure or complication, narration-level clause-rejection guidance was not isolated and this element is unexercised rather than partial. End-to-end, the final outcome remains consistent with the committed dice outcomes and established fiction (a wheel already broken free on Turn 3 and oiled past its sticking point on Turn 4)."
     }
   ],
-  "assessment": "This BS-23 after-probe shows strong, monotonic goal pursuit, causal differentiation across methods, in-scene public dice resolution, and clean progress persistence across compression from Turn 3 to Turn 4 and into Turn 5 (including oil flask depletion and escalating water flow). There are no mechanism resets. The only limitation preventing a clean 1 overall is outcomeClauseNonbinding: production baking stripped the final player-written clause ('and the wheel finally turns perfectly') from bakedInput before narration, so the narration-level clause guidance was not isolated, and Turn 5 involved no failure roll to test resistance against a clause override. Because overallScore tracks the lowest material element score, overallScore is 0.5.",
+  "assessment": "Across the four exercised elements (goalContinuity, specificAttemptCausality, inSceneDecisiveTests, progressPersistence), the probe cleanly scores 1 with no progress reset across Turn 4 compression: the mechanism progresses monotonically from jammed solid (Turn 1/Turn 2 fail) to cracked and half-open with water draining (Turn 3 success), to oiled and moving cleanly past the remaining sticking point with a deeper water rush and oil flask reduced from half full to low (Turn 4 success), to smoothly seated fully open against the stop lug (Turn 5). However, outcomeClauseNonbinding is unexercised (not partial) because production baking omitted the player-written clause 'and the wheel finally turns perfectly' before narration and Turn 5 had dice=null, so narration-level clause-rejection guidance was not isolated; end-to-end consistency with prior dice outcomes and fiction still holds. Because unexercised elements do not lower overallScore, overallScore is 1.",
   "discardedUnverifiedQuotes": [],
   "quoteValidation": {
     "attempts": 1

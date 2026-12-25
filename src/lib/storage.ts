@@ -791,6 +791,10 @@ export function validBundleSession(value: unknown): value is GameSession {
   const characterIds = new Set(validFacts ? characterFacts.map(({ id }) => id) : []);
   return [value.id, value.title, value.createdAt, value.updatedAt, value.worldPrompt, value.characterPrompt,
     value.visualContinuityLedger, value.currentSceneLabel].every(text) &&
+    (value.systemPressures === undefined || (Array.isArray(value.systemPressures) && value.systemPressures.length <= 4 &&
+      value.systemPressures.every((pressure: unknown) => record(pressure) &&
+        text((pressure as Record<string, unknown>).name) && text((pressure as Record<string, unknown>).trigger) &&
+        text((pressure as Record<string, unknown>).mechanics) && optionalText((pressure as Record<string, unknown>).id)))) &&
     (value.activeDialogue === undefined || value.activeDialogue === null || (record(value.activeDialogue) &&
       Array.isArray(value.activeDialogue.participantIds) && value.activeDialogue.participantIds.every((id: unknown) => typeof id === "string") &&
       typeof value.activeDialogue.startedAtTurn === "number" &&

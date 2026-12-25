@@ -52,7 +52,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   hasKey: boolean;
   locked: boolean;
   onSettings: () => void;
-  onBegin: (worldPrompt: string, characterPrompt: string, properties: CharacterSetupProperties, portrait: string | undefined, worldFitNote: string | undefined, setup: { difficulty: GameDifficulty; sheet?: CharacterSheetProposal; worldCast?: { name: string; summary: string; portrait?: string }[] }) => Promise<void>;
+  onBegin: (worldPrompt: string, characterPrompt: string, properties: CharacterSetupProperties, portrait: string | undefined, worldFitNote: string | undefined, setup: { difficulty: GameDifficulty; sheet?: CharacterSheetProposal; worldCast?: { name: string; summary: string; portrait?: string }[]; systemPressures?: import("@/lib/types").SystemPressure[] }) => Promise<void>;
   onDeriveSheet: (input: {
     worldPrompt: string;
     characterPrompt: string;
@@ -421,7 +421,10 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
     const worldCast = briefIsCurrent && worldBrief
       ? worldBrief.startingCharacters.filter((entity) => entity.name !== playingAs).map((entity) => ({ name: entity.name, summary: entity.summary, ...(briefPortraits[entity.name] ? { portrait: briefPortraits[entity.name] } : {}) }))
       : undefined;
-    await onBegin(fullWorldPrompt, characterPrompt, profile, portrait, worldFitNote, { difficulty, sheet, worldCast });
+    await onBegin(fullWorldPrompt, characterPrompt, profile, portrait, worldFitNote, {
+      difficulty, sheet, worldCast,
+      ...(briefIsCurrent && worldBrief?.systemPressures?.length ? { systemPressures: worldBrief.systemPressures } : {}),
+    });
   }
 
   async function advance() {

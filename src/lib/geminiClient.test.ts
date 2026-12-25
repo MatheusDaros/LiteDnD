@@ -471,6 +471,60 @@ describe("narration journal recall", () => {
     expect(sdk.decide).toHaveBeenCalledTimes(1);
   });
 
+  it("selects world pressures fresh each turn when their trigger matches, never cached", async () => {
+    const pressure = { id: "pressure-1", name: "Hunger", trigger: "when the vampire has not fed", mechanics: "the hunger clock tightens; frenzy risk grows" };
+    const recallSession = {
+      ...session,
+      ledger: { ...session.ledger, journal: [memory("j1", "Ari fed last week.", [])] },
+      systemPressures: [pressure],
+    };
+    sdk.decide.mockResolvedValueOnce({
+      answers: {
+        memory_needed: { type: "noul", noul: 0.8 },
+        relevant_memories: { type: "choice", choice: "none", confidence: 0.9, probabilities: { j1: 0.7 } },
+        relevant_pressures: { type: "choice", choice: "pressure-1", confidence: 0.9, probabilities: { "pressure-1": 0.8, none: 0.1 } },
+      },
+    });
+    const result = await recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I resist the thirst gnawing at me." });
+    expect(result.pressures).toEqual([pressure]);
+    // below-threshold pressure stays out of context
+    sdk.decide.mockResolvedValueOnce({
+      answers: {
+        memory_needed: { type: "noul", noul: 0.8 },
+        relevant_memories: { type: "choice", choice: "none", confidence: 0.9, probabilities: { j1: 0.7 } },
+        relevant_pressures: { type: "choice", choice: "none", confidence: 0.9, probabilities: { "pressure-1": 0.02, none: 0.9 } },
+      },
+    });
+    const quiet = await recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: recallSession, playerInput: "I browse the market stalls." });
+    expect(quiet.pressures).toBeUndefined();
+    // the decision input carries the pressure definitions so the ranker can judge triggers
+    expect(sdk.decide.mock.calls[0][0].input).toContain("hunger clock");
+    expect(sdk.decide.mock.calls[0][0].input).toContain("when the vampire has not fed");
+  });
+
+  it("omits single-criterion choice questions entirely — decision API requires two options", async () => {
+    // no pressures declared: relevant_pressures must not exist in the call, or the API 400s
+    // and the campaign loses semantic recall to the degraded fallback
+    const plain = { ...session, ledger: { ...session.ledger, journal: [memory("j1", "Ari owes three coins.", [])] } };
+    sdk.decide.mockResolvedValueOnce(rankAnswers({ j1: 0.7 }));
+    await recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: plain, playerInput: "I pay the debt." });
+    expect(sdk.decide.mock.calls[0][0].questions).not.toHaveProperty("relevant_pressures");
+    expect(sdk.decide.mock.calls[0][0].questions).toHaveProperty("relevant_memories");
+    // and with an empty journal the memory question likewise cannot exist
+    const young = { ...session, systemPressures: [{ id: "pressure-1", name: "Hunger", trigger: "unfed", mechanics: "frenzy" }] };
+    sdk.decide.mockResolvedValueOnce({
+      answers: {
+        memory_needed: { type: "noul", noul: 0.2 },
+        relevant_pressures: { type: "choice", choice: "pressure-1", confidence: 0.9, probabilities: { "pressure-1": 0.9, none: 0.05 } },
+      },
+    });
+    const young1 = { ...young, ledger: { ...session.ledger, journal: [] } };
+    const result = await recallNarrationJournalMemories({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: young1, playerInput: "I feed." });
+    expect(sdk.decide.mock.calls[1][0].questions).not.toHaveProperty("relevant_memories");
+    expect(sdk.decide.mock.calls[1][0].questions).toHaveProperty("relevant_pressures");
+    expect(result.pressures).toHaveLength(1);
+  });
+
   it("falls back to precise deterministic recall when the decision ranker fails", async () => {
     const exact = memory("j_key", "The iron key opens the blue door.", ["iron key", "blue door"]);
     const recallSession = { ...session, ledger: { ...session.ledger, journal: [exact] } };
@@ -706,6 +760,21 @@ describe("reviseWorldBrief", () => {
     sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify(brief) });
     const result = await reviseWorldBrief({ apiKey, model: "m", brief, instruction: "add magic", worldPrompt: "w" });
     expect(result.reply).toBe("The brief is updated.");
+  });
+
+  it("preserves system pressures when a revision omits them, drops them only on explicit empty array", async () => {
+    const withPressures = {
+      ...brief,
+      systemPressures: [{ name: "Hunger", trigger: "unfed nights", mechanics: "frenzy risk grows" }],
+    };
+    // a revision about something else entirely omits the optional field — omission is not removal
+    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({ ...brief, reply: "Moved the tavern." }) });
+    const preserved = await reviseWorldBrief({ apiKey, model: "m", brief: withPressures, instruction: "move the tavern", worldPrompt: "w" });
+    expect(preserved.brief.systemPressures).toEqual(withPressures.systemPressures);
+    // an explicit empty array is an intentional removal
+    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({ ...brief, systemPressures: [], reply: "Cleared the mechanics." }) });
+    const cleared = await reviseWorldBrief({ apiKey, model: "m", brief: withPressures, instruction: "remove the hunger mechanic", worldPrompt: "w" });
+    expect(cleared.brief.systemPressures).toBeUndefined();
   });
 });
 

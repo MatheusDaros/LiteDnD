@@ -459,6 +459,7 @@ function ledgerExtractionState(session: GameSession, queryText: string): string 
   }));
   return JSON.stringify({
     turnCount: session.turnCount,
+    worldTime: session.ledger.worldTime,
     locations: session.ledger.locations.map(({ id, label }) => ({ id, label })),
     playerLocationId: session.ledger.playerLocationId,
     inventory: extractionInventory(session, queryText),

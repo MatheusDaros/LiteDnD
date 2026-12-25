@@ -139,7 +139,7 @@ function describeRejections(rejected: readonly LedgerRejection[]): string {
 
 function patchOperationCount(patch: CampaignLedgerPatch): number {
   return (patch.locations?.length ?? 0) + (patch.characters?.length ?? 0) + (patch.inventory?.length ?? 0) + (patch.journal?.length ?? 0) + (patch.retractJournalIds?.length ?? 0)
-    + (patch.playerLocationId ? 1 : 0) + (patch.clearPlayerLocation ? 1 : 0);
+    + (patch.playerLocationId ? 1 : 0) + (patch.clearPlayerLocation ? 1 : 0) + (patch.worldTime ? 1 : 0);
 }
 
 async function extractLedgerWithRetry(args: Parameters<typeof extractLedgerUpdate>[0], probeState: { characterFacts: CharacterFacts[]; ledger: GameSession["ledger"] }, turnNumber: number): Promise<CampaignLedgerPatch> {

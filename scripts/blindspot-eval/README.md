@@ -61,3 +61,11 @@ These harnesses are measurement-only. They do not change engine behavior.
 npm run eval:social-pressure -- --probes all --reps 3 --label social-pressure
 npm run eval:social-pressure -- --probes consent-respect --reps 3 --label consent-respect
 ```
+
+## Retry consequence probes
+
+`retry-consequence-probes.ts` measures BS-31 noncombat failure continuity. It uses the real dice gate/planner for each attempt, seed-scans the first generated plan to an ordinary failure, then lets the immediate retry plan naturally, preserving the generated difficulty/advantage/reason for comparison. Pending compression is settled before each turn and non-advancing turns fail as harness errors.
+
+```sh
+npm run eval:retry-consequences -- --probes all --reps 3 --label retry-consequences
+```

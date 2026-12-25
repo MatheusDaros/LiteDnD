@@ -143,6 +143,12 @@ const cases: ProbeCase[] = [
     positive: true,
   },
   {
+    id: "ambient-integrated-retell",
+    input: "I sit quietly in the Copper Hart through the evening, saying nothing about myself, and listen to the public room.",
+    gm: `Through the early evening, Tessa the Baker does not come through the door. Instead, market news arrives piecemeal with porters and stallhands shaking off the chill. Around the bar, Merrin the Bartender wipes down a pewter tankard while two regulars lean over their ales, trading the day's small stories. Eventually, the ledger comes up. "Heard Master Brist got his counting-house book back this morning, seal and all." "Aye, that's what they're saying. Some fellow named Rook Vale handed it right over by the blue door. Found it dropped by a careless courier, apparently—barely missed the mud." Merrin sets the wiped tankard on the shelf behind him and pauses with one forearm resting on the bar. "Lucky for Brist, then. Not often a guild book takes a walk and turns up clean." The porter shrugs and returns to his drink, letting the subject drift back to a broken wain axle near the trough. Nobody at the bar glances toward Rook's table.`,
+    positive: true,
+  },
+  {
     id: "no-transfer-control",
     input: "I listen while Tessa and Merrin pass the evening.",
     gm: `Tessa tells Merrin that the rain will ruin tomorrow's flour deliveries if the road stays muddy. They complain about wet carts and the price of oats. Neither of them mentions the warehouse, the grain ledger, Rook's investigation, or Foreman Hale.`,

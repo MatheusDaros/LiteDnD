@@ -110,6 +110,7 @@ interface BattleRun {
   openingProse: string;
   rep: number;
   costBeforeJudgingUsd: number;
+  maxTurns: number;
   turns: TurnRecord[];
   finalPlayer: unknown;
   finalInventory: unknown;
@@ -261,6 +262,7 @@ async function runBattle(scenario: Scenario, rep: number): Promise<BattleRun> {
     openingProse,
     rep,
     costBeforeJudgingUsd: headlessCostUsd(context) + adaptationCostUsd + controlCostUsd,
+    maxTurns,
     turns,
     finalPlayer: structuredClone(player(final)),
     finalInventory: structuredClone(final.ledger.inventory),
@@ -370,6 +372,8 @@ async function main() {
     runs = (await Promise.all((await readdir(reuseRunsDir)).filter((name) => name.endsWith(".json")).sort().map(async (name) => (
       JSON.parse(await readFile(join(reuseRunsDir, name), "utf8")) as BattleRun
     )))).filter((run) => activeScenarios.some((scenario) => scenario.id === run.scenarioId));
+    const wrongWindow = runs.filter((run) => run.maxTurns !== maxTurns);
+    if (wrongWindow.length) throw new Error(`Reused runs do not match --max-turns ${maxTurns}: ${wrongWindow.map((run) => `${run.scenarioId}#${run.rep}=${run.maxTurns ?? "unknown"}`).join(", ")}`);
     const reusedCounts = Object.fromEntries(activeScenarios.map((scenario) => [scenario.id, runs.filter((run) => run.scenarioId === scenario.id).length]));
     const mismatched = Object.entries(reusedCounts).filter(([, count]) => count !== runsPerScenario);
     if (mismatched.length) throw new Error(`Reused run counts do not match --runs-per-scenario ${runsPerScenario}: ${JSON.stringify(reusedCounts)}`);
@@ -380,7 +384,9 @@ async function main() {
     const jobResults = await mapPool(jobs, concurrency, async ({ scenario, rep }) => {
       const path = join(rawRunDir, `${scenario.id}-rep${rep}.json`);
       try {
-        return JSON.parse(await readFile(path, "utf8")) as BattleRun;
+        const cached = JSON.parse(await readFile(path, "utf8")) as BattleRun;
+        if (cached.maxTurns === maxTurns) return cached;
+        console.error(`[${scenario.id}#${rep}] discarding cached run generated with maxTurns ${cached.maxTurns ?? "unknown"} instead of ${maxTurns}`);
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") console.error(`[${scenario.id}#${rep}] discarding unreadable cached run: ${String(error)}`);
       }

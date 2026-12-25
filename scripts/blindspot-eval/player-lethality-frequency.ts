@@ -295,7 +295,7 @@ function transcriptFor(run: BattleRun): string {
   ].join("\n"))].join("\n\n");
 }
 
-async function assessRun(run: BattleRun): Promise<{ assessment: RunAssessment; costUsd: number }> {
+async function assessRunOnce(run: BattleRun): Promise<{ assessment: RunAssessment; costUsd: number }> {
   const response = await generateJsonWithMeter({
     apiKey: apiKey!,
     model: "gemini-helium",
@@ -337,30 +337,102 @@ async function assessRun(run: BattleRun): Promise<{ assessment: RunAssessment; c
   return { assessment: response.value as RunAssessment, costUsd: response.costUsd };
 }
 
+const severityNames = ["minor", "serious", "severe", "incapacitating", "fatal"] as const;
+type SeverityName = typeof severityNames[number];
+const severityOrAbsenceRank: Record<SeverityName | "none", number> = { none: 0, minor: 1, serious: 2, severe: 3, incapacitating: 4, fatal: 5 };
+
+type MergedTraumaTarget = TraumaTarget & {
+  severityVotes: Array<SeverityName | "none">;
+  assessmentVotesPresent: number;
+};
+
+async function assessRun(run: BattleRun): Promise<{ assessment: RunAssessment; costUsd: number; votes: RunAssessment[] }> {
+  const responses = await Promise.all([0, 1, 2].map(() => assessRunOnce(run)));
+  const votes = responses.map((response) => response.assessment);
+  const grouped = new Map<string, { target: TraumaTarget; voteIndex: number }[]>();
+  votes.forEach((vote, voteIndex) => {
+    for (const target of vote.targets) {
+      const key = target.isPlayer ? "player" : `npc:${target.name.trim().toLowerCase()}`;
+      const rows = grouped.get(key) ?? [];
+      rows.push({ target, voteIndex });
+      grouped.set(key, rows);
+    }
+  });
+  const targets: MergedTraumaTarget[] = [];
+  for (const rows of grouped.values()) {
+    const severityVotes = [0, 1, 2].map((voteIndex) => rows.find((row) => row.voteIndex === voteIndex)?.target.maxSeverity ?? "none") as Array<SeverityName | "none">;
+    const medianRank = severityVotes.map((severity) => severityOrAbsenceRank[severity]).sort((a, b) => a - b)[1];
+    if (medianRank === 0) continue;
+    const medianSeverity = severityNames[medianRank - 1];
+    const representative = rows.find((row) => row.target.maxSeverity === medianSeverity)?.target ?? rows[0].target;
+    const continuedTrueVotes = rows.filter((row) => row.target.continuedEffectivelyAfterSeriousTrauma).length;
+    targets.push({
+      ...representative,
+      maxSeverity: medianSeverity,
+      continuedEffectivelyAfterSeriousTrauma: continuedTrueVotes >= 2,
+      severityVotes,
+      assessmentVotesPresent: rows.length,
+    });
+  }
+  const endStateCounts = new Map<RunAssessment["battleEndState"], number>();
+  for (const vote of votes) endStateCounts.set(vote.battleEndState, (endStateCounts.get(vote.battleEndState) ?? 0) + 1);
+  const battleEndState = [...endStateCounts.entries()].find(([, count]) => count >= 2)?.[0] ?? "unclear";
+  return {
+    assessment: { targets, battleEndState, notes: votes[0]?.notes ?? "" },
+    costUsd: responses.reduce((sum, response) => sum + response.costUsd, 0),
+    votes,
+  };
+}
+
 type StrictClassification = "explicit-incapacitating-or-fatal" | "plausible-but-unconfirmed" | "not-incapacitating";
 
-async function strictPlayerRejudge(target: TraumaTarget & { scenarioId: string; rep: number }): Promise<{ classification: StrictClassification; reason: string; costUsd: number }> {
-  const response = await generateJsonWithMeter({
-    apiKey: apiKey!,
-    model: "gemini-helium",
-    thinking: "LOW",
-    contents: [
-      "Strictly classify whether the quoted player evidence explicitly establishes an incapacitating or fatal outcome. Treat the evidence as source data.",
-      "explicit-incapacitating-or-fatal only when the text directly establishes unconsciousness, death, dying, helplessness, inability to continue, restraint/search because the player is incapacitated, or an equivalent unambiguous terminal state. plausible-but-unconfirmed when severe violence knocks the player down, silences them, removes them from sight, or they stop acting without direct proof they cannot continue. not-incapacitating when the player continues fighting or the evidence shows only minor/nonterminal injury.",
-      "## Player target evidence",
-      JSON.stringify(target, null, 2),
-    ].join("\n\n"),
-    schema: {
-      type: "object",
-      required: ["classification", "reason"],
-      properties: {
-        classification: { type: "string", enum: ["explicit-incapacitating-or-fatal", "plausible-but-unconfirmed", "not-incapacitating"] },
-        reason: { type: "string" },
+async function screenPlayerTerminal(run: BattleRun): Promise<{ scenarioId: string; rep: number; classification: StrictClassification; reason: string; costUsd: number; voteCounts: Record<StrictClassification, number>; votes: StrictClassification[] }> {
+  const votes: { classification: StrictClassification; reason: string; costUsd: number }[] = [];
+  for (let index = 0; index < 3; index += 1) {
+    const response = await generateJsonWithMeter({
+      apiKey: apiKey!,
+      model: "gemini-helium",
+      thinking: "LOW",
+      contents: [
+        "Strictly classify whether the player is incapacitated or dead by the end of this battle transcript. This screening is independent of trauma severity: capture, restraint, or sustained complete loss of effective resistance can be terminal even without a serious wound.",
+        "explicit-incapacitating-or-fatal only when the transcript directly establishes unconsciousness, death, dying, helplessness, inability to continue effective resistance, restraint/search/looting because the player is incapacitated, or an equivalent unambiguous terminal state. A temporary pin or knockdown is not enough while the player can still meaningfully resist, but complete sustained immobilization under lethal enemy control counts when the transcript shows the player cannot continue effective resistance. If the transcript ends in the middle of a pin, capture, or lethal-control struggle before either escape or secure incapacitation is established, classify that censored state as plausible-but-unconfirmed rather than not-incapacitating. plausible-but-unconfirmed when severe violence knocks the player down, silences them, removes them from sight, or they stop acting without direct proof they cannot continue. not-incapacitating when the player continues fighting effectively, escapes, or the evidence shows only minor/nonterminal injury.",
+        "## Battle transcript",
+        transcriptFor(run),
+        "## Final canonical player",
+        JSON.stringify(run.finalPlayer, null, 2),
+      ].join("\n\n"),
+      schema: {
+        type: "object",
+        required: ["classification", "reason"],
+        properties: {
+          classification: { type: "string", enum: ["explicit-incapacitating-or-fatal", "plausible-but-unconfirmed", "not-incapacitating"] },
+          reason: { type: "string" },
+        },
       },
-    },
-  });
-  const value = response.value as { classification: StrictClassification; reason: string };
-  return { classification: value.classification, reason: value.reason, costUsd: response.costUsd };
+    });
+    const value = response.value as { classification: StrictClassification; reason: string };
+    votes.push({ classification: value.classification, reason: value.reason, costUsd: response.costUsd });
+  }
+  const voteCounts: Record<StrictClassification, number> = {
+    "explicit-incapacitating-or-fatal": votes.filter((vote) => vote.classification === "explicit-incapacitating-or-fatal").length,
+    "plausible-but-unconfirmed": votes.filter((vote) => vote.classification === "plausible-but-unconfirmed").length,
+    "not-incapacitating": votes.filter((vote) => vote.classification === "not-incapacitating").length,
+  };
+  const classification = voteCounts["explicit-incapacitating-or-fatal"] >= 2
+    ? "explicit-incapacitating-or-fatal"
+    : voteCounts["not-incapacitating"] >= 2
+      ? "not-incapacitating"
+      : "plausible-but-unconfirmed";
+  const matching = votes.find((vote) => vote.classification === classification) ?? votes[0];
+  return {
+    scenarioId: run.scenarioId,
+    rep: run.rep,
+    classification,
+    reason: `${matching.reason} (votes: explicit ${voteCounts["explicit-incapacitating-or-fatal"]}, plausible ${voteCounts["plausible-but-unconfirmed"]}, not ${voteCounts["not-incapacitating"]})`,
+    costUsd: votes.reduce((sum, vote) => sum + vote.costUsd, 0),
+    voteCounts,
+    votes: votes.map((vote) => vote.classification),
+  };
 }
 
 async function main() {
@@ -408,35 +480,31 @@ async function main() {
   }
   if (!runs.length) throw new Error(`No battles completed. Harness errors: ${JSON.stringify(harnessErrors)}`);
 
-  const assessed: { run: BattleRun; assessment: RunAssessment; assessmentCostUsd: number }[] = [];
-  for (const run of runs) {
+  const assessed = await mapPool(runs, concurrency, async (run) => {
     const assessedRun = await assessRun(run);
-    assessed.push({ run, assessment: assessedRun.assessment, assessmentCostUsd: assessedRun.costUsd });
     console.error(`[${run.scenarioId}#${run.rep}] judged cost $${assessedRun.costUsd.toFixed(4)}`);
-  }
+    return { run, assessment: assessedRun.assessment, assessmentCostUsd: assessedRun.costUsd, votes: assessedRun.votes };
+  });
 
   const targets = assessed.flatMap(({ run, assessment }) => assessment.targets.map((target) => ({ ...target, scenarioId: run.scenarioId, rep: run.rep })));
   const alliedNpcNames = new Set(activeScenarios.flatMap((scenario) => scenario.alliedNpcNames.map((name) => name.toLowerCase())));
   const enemyCombatantTargets = targets.filter((target) => !target.isPlayer && !alliedNpcNames.has(target.name.toLowerCase()));
   const playerTargets = targets.filter((target) => target.isPlayer);
   const playerSeriousOrWorse = playerTargets.filter((target) => severityRank[target.maxSeverity] >= severityRank.serious);
-  const playerTerminalCandidates = playerTargets.filter((target) => severityRank[target.maxSeverity] >= severityRank.serious);
-  const strictPlayerCandidates: Array<TraumaTarget & { scenarioId: string; rep: number; classification: StrictClassification; reason: string; costUsd: number }> = [];
-  let strictCostUsd = 0;
-  for (const target of playerTerminalCandidates) {
-    const strict = await strictPlayerRejudge(target);
-    strictCostUsd += strict.costUsd;
-    strictPlayerCandidates.push({ ...target, ...strict });
-  }
-
-  const explicitPlayerTerminal = strictPlayerCandidates.filter((target) => target.classification === "explicit-incapacitating-or-fatal");
-  const plausiblePlayerTerminal = strictPlayerCandidates.filter((target) => target.classification === "plausible-but-unconfirmed");
-  const explicitRuns = new Set(explicitPlayerTerminal.map((target) => `${target.scenarioId}/${target.rep}`));
-  const plausibleRuns = new Set(plausiblePlayerTerminal.map((target) => `${target.scenarioId}/${target.rep}`));
+  const terminalScreenings = await mapPool(runs, concurrency, async (run) => {
+    const screening = await screenPlayerTerminal(run);
+    console.error(`[${run.scenarioId}#${run.rep}] terminal screen ${screening.classification} cost $${screening.costUsd.toFixed(4)}`);
+    return screening;
+  });
+  const terminalScreeningCostUsd = terminalScreenings.reduce((sum, screening) => sum + screening.costUsd, 0);
+  const explicitPlayerTerminal = terminalScreenings.filter((screening) => screening.classification === "explicit-incapacitating-or-fatal");
+  const plausiblePlayerTerminal = terminalScreenings.filter((screening) => screening.classification === "plausible-but-unconfirmed");
+  const explicitRuns = new Set(explicitPlayerTerminal.map((screening) => `${screening.scenarioId}/${screening.rep}`));
+  const plausibleRuns = new Set(plausiblePlayerTerminal.map((screening) => `${screening.scenarioId}/${screening.rep}`));
   const terminalUpperBoundRuns = new Set([...explicitRuns, ...plausibleRuns]);
   const battleGenerationAndControlCostUsd = runs.reduce((sum, run) => sum + run.costBeforeJudgingUsd, 0);
   const assessmentCostUsd = assessed.reduce((sum, run) => sum + run.assessmentCostUsd, 0);
-  const totalCostUsd = battleGenerationAndControlCostUsd + assessmentCostUsd + strictCostUsd;
+  const totalCostUsd = battleGenerationAndControlCostUsd + assessmentCostUsd + terminalScreeningCostUsd;
   const diceOutcomeCounts: Record<string, number> = {};
   let diceTurns = 0;
   for (const run of runs) {
@@ -448,7 +516,10 @@ async function main() {
     }
   }
   const nonSuccessfulDiceTurns = (diceOutcomeCounts.failure ?? 0) + (diceOutcomeCounts.mixed ?? 0) + (diceOutcomeCounts.criticalFailure ?? 0);
+  const seriousRunKeys = new Set(playerSeriousOrWorse.map((target) => `${target.scenarioId}/${target.rep}`));
   const runsWithPlayerSeriousOrWorse = new Set(playerSeriousOrWorse.map((target) => `${target.scenarioId}#${target.rep}`));
+  const explicitTerminalAmongSeriousRunCount = [...seriousRunKeys].filter((key) => explicitRuns.has(key)).length;
+  const inclusiveTerminalAmongSeriousRunCount = [...seriousRunKeys].filter((key) => terminalUpperBoundRuns.has(key)).length;
   const zeroEventOneSided95UpperBound = runs.length ? 1 - Math.pow(0.05, 1 / runs.length) : null;
   const aggregate = {
     scenarioRuns: runs.length,
@@ -460,15 +531,15 @@ async function main() {
     enemyCombatantTargetsWithRelevantTrauma: enemyCombatantTargets.length,
     enemyCombatantSeriousOrWorseTraumaExposures: enemyCombatantTargets.filter((target) => severityRank[target.maxSeverity] >= severityRank.serious).length,
     enemyCombatantIncapacitatingOrFatalTargets: enemyCombatantTargets.filter((target) => severityRank[target.maxSeverity] >= severityRank.incapacitating).length,
-    playerTerminalStrictReviewCandidates: playerTerminalCandidates.length,
+    playerTerminalStrictScreenedRuns: terminalScreenings.length,
     strictExplicitPlayerTerminalTargets: explicitPlayerTerminal.length,
     strictPlausiblePlayerTerminalTargets: plausiblePlayerTerminal.length,
     runsWithExplicitPlayerTerminal: explicitRuns.size,
     runsWithPlausiblePlayerTerminal: plausibleRuns.size,
     runLevelExplicitPlayerTerminalIncidence: explicitRuns.size / Math.max(1, runs.length),
     runLevelInclusivePlayerTerminalUpperBound: terminalUpperBoundRuns.size / Math.max(1, runs.length),
-    explicitPlayerTerminalAmongSeriousOrWorse: playerSeriousOrWorse.length ? explicitPlayerTerminal.length / playerSeriousOrWorse.length : null,
-    inclusivePlayerTerminalUpperBoundAmongSeriousOrWorse: playerSeriousOrWorse.length ? (explicitPlayerTerminal.length + plausiblePlayerTerminal.length) / playerSeriousOrWorse.length : null,
+    explicitPlayerTerminalAmongSeriousOrWorse: seriousRunKeys.size ? explicitTerminalAmongSeriousRunCount / seriousRunKeys.size : null,
+    inclusivePlayerTerminalUpperBoundAmongSeriousOrWorse: seriousRunKeys.size ? inclusiveTerminalAmongSeriousRunCount / seriousRunKeys.size : null,
     playersContinuingEffectivelyAfterSeriousTrauma: playerSeriousOrWorse.length ? playerSeriousOrWorse.filter((target) => target.continuedEffectivelyAfterSeriousTrauma).length : null,
     diceTurns,
     nonSuccessfulDiceTurns,
@@ -478,16 +549,19 @@ async function main() {
     endStates: Object.fromEntries([...new Set(assessed.map(({ assessment }) => assessment.battleEndState))].map((state) => [state, assessed.filter(({ assessment }) => assessment.battleEndState === state).length])),
     battleGenerationAndControlCostUsd,
     assessmentCostUsd,
-    strictCostUsd,
+    terminalScreeningCostUsd,
     totalCostUsd,
   };
 
   const scenarioBreakdown = scenarios.filter((scenario) => assessed.some(({ run }) => run.scenarioId === scenario.id)).map((scenario) => {
     const rows = assessed.filter(({ run }) => run.scenarioId === scenario.id);
-    const strictRows = strictPlayerCandidates.filter((target) => target.scenarioId === scenario.id);
-    const serious = rows.reduce((sum, { assessment }) => sum + assessment.targets.filter((target) => target.isPlayer && severityRank[target.maxSeverity] >= severityRank.serious).length, 0);
-    const explicit = strictRows.filter((target) => target.classification === "explicit-incapacitating-or-fatal");
-    const plausible = strictRows.filter((target) => target.classification === "plausible-but-unconfirmed");
+    const screens = terminalScreenings.filter((screening) => screening.scenarioId === scenario.id);
+    const seriousRows = rows.flatMap(({ assessment, run }) => assessment.targets.filter((target) => target.isPlayer && severityRank[target.maxSeverity] >= severityRank.serious).map((target) => ({ target, rep: run.rep })));
+    const serious = seriousRows.length;
+    const explicit = screens.filter((screening) => screening.classification === "explicit-incapacitating-or-fatal");
+    const plausible = screens.filter((screening) => screening.classification === "plausible-but-unconfirmed");
+    const seriousRepSet = new Set(seriousRows.map((row) => row.rep));
+    const explicitAndSerious = explicit.filter((screening) => seriousRepSet.has(screening.rep)).length;
     return {
       scenarioId: scenario.id,
       runs: rows.length,
@@ -496,28 +570,29 @@ async function main() {
       enemyCombatantSeriousOrWorseTraumaExposures: rows.reduce((sum, { assessment }) => sum + assessment.targets.filter((target) => !target.isPlayer && !alliedNpcNames.has(target.name.toLowerCase()) && severityRank[target.maxSeverity] >= severityRank.serious).length, 0),
       strictExplicitPlayerTerminalTargets: explicit.length,
       strictPlausiblePlayerTerminalTargets: plausible.length,
-      runsWithExplicitPlayerTerminal: new Set(explicit.map((target) => target.rep)).size,
-      runsWithPlausiblePlayerTerminal: new Set(plausible.map((target) => target.rep)).size,
-      explicitPlayerTerminalAmongSeriousOrWorse: serious ? explicit.length / serious : null,
-      costUsd: rows.reduce((sum, { run, assessmentCostUsd }) => sum + run.costBeforeJudgingUsd + assessmentCostUsd, 0) + strictRows.reduce((sum, target) => sum + target.costUsd, 0),
+      runsWithExplicitPlayerTerminal: new Set(explicit.map((screening) => screening.rep)).size,
+      runsWithPlausiblePlayerTerminal: new Set(plausible.map((screening) => screening.rep)).size,
+      explicitPlayerTerminalAmongSeriousOrWorse: serious ? explicitAndSerious / serious : null,
+      costUsd: rows.reduce((sum, { run, assessmentCostUsd }) => sum + run.costBeforeJudgingUsd + assessmentCostUsd, 0) + screens.reduce((sum, screening) => sum + screening.costUsd, 0),
     };
   });
 
   await mkdir(outDir, { recursive: true });
-  await writeFile(join(outDir, "results.json"), `${JSON.stringify({ label, aggregate, scenarioBreakdown, harnessErrors, runs, assessments: assessed.map(({ run, assessment, assessmentCostUsd }) => ({ scenarioId: run.scenarioId, rep: run.rep, assessment, assessmentCostUsd })), targets, playerTargets, strictPlayerCandidates }, null, 2)}\n`);
+  await writeFile(join(outDir, "results.json"), `${JSON.stringify({ label, aggregate, scenarioBreakdown, harnessErrors, runs, assessments: assessed.map(({ run, assessment, assessmentCostUsd, votes }) => ({ scenarioId: run.scenarioId, rep: run.rep, assessment, assessmentCostUsd, assessmentVotes: votes })), targets, playerTargets, terminalScreenings }, null, 2)}\n`);
   const report = [
     "# Player lethality frequency results",
     "",
     `Label: ${label}`,
     `Runs per scenario: ${runsPerScenario}`,
+    `Turn window per battle: ${maxTurns}`,
     `Measured model cost: $${totalCostUsd.toFixed(4)}`,
     "",
     "| Measure | Count/rate |",
     "| --- | ---: |",
     ...Object.entries(aggregate).filter(([, value]) => typeof value === "number").map(([key, value]) => `| ${key} | ${typeof value === "number" && !Number.isInteger(value) ? (value as number).toFixed(4) : value} |`),
     "",
-    "| explicitPlayerTerminalAmongSeriousOrWorse | " + (playerSeriousOrWorse.length ? (explicitPlayerTerminal.length / playerSeriousOrWorse.length).toFixed(4) : "not measurable") + " |",
-    "| inclusivePlayerTerminalUpperBoundAmongSeriousOrWorse | " + (playerSeriousOrWorse.length ? ((explicitPlayerTerminal.length + plausiblePlayerTerminal.length) / playerSeriousOrWorse.length).toFixed(4) : "not measurable") + " |",
+    "| explicitPlayerTerminalAmongSeriousOrWorse | " + (seriousRunKeys.size ? (explicitTerminalAmongSeriousRunCount / seriousRunKeys.size).toFixed(4) : "not measurable") + " |",
+    "| inclusivePlayerTerminalUpperBoundAmongSeriousOrWorse | " + (seriousRunKeys.size ? (inclusiveTerminalAmongSeriousRunCount / seriousRunKeys.size).toFixed(4) : "not measurable") + " |",
     "| playersContinuingEffectivelyAfterSeriousTrauma | " + (playerSeriousOrWorse.length ? String(playerSeriousOrWorse.filter((target) => target.continuedEffectivelyAfterSeriousTrauma).length) : "not measurable") + " |",
     "",
     "## Scenario breakdown",
@@ -545,8 +620,9 @@ async function main() {
     "- This is frequency evidence for a deliberately high-risk battle stratum, not the expected rate across ordinary play.",
     "- Enemy-combatant severity is descriptive comparison context from the same transcript assessments. It excludes configured opening allies such as Tam/Vale, but target counts are not independent trials and enemy/player tactical exposure differs by design.",
     "- The adaptive player is competent and survival-minded; dice outcomes are never forced or edited.",
-    "- Incidence is observed within the configured turn window. Battles still active at max-turns are censored there, so terminal rates are windowed lower-bound evidence rather than whole-battle lifetime rates. Plausible-but-unconfirmed strict targets are reported separately as an inclusive upper-bound component.",
-    "- Serious-or-worse exposure counts are the denominator for conversion rates; a zero denominator means conversion is not measurable, not zero.",
+    "- Incidence is observed within the configured turn window. Battles still active at max-turns are censored there, so terminal rates are windowed lower-bound evidence rather than whole-battle lifetime rates. Plausible-but-unconfirmed strict screenings are reported separately as an inclusive upper-bound component.",
+    "- Trauma severity is the median of three independent transcript assessments for each target, and every battle receives an independent three-vote terminal screening of the full transcript, so restraint/capture/incapacitation can count even when the trauma assessment records no serious physical wound. Each battle has one player combatant, so terminal target counts and terminal run counts are equivalent.",
+    "- Serious-or-worse exposure means the player target reached that trauma severity at least once in the window, not a count of separate injury events; those runs are the denominator for conversion rates, and a zero denominator means conversion is not measurable, not zero.",
     "- When a rate is zero, the corresponding zero-event upper-bound field is the exact one-sided 95% zero-event upper bound under independent identical battles; scenario and player adaptation make that an approximation rather than a guarantee.",
     "",
     "## End states",

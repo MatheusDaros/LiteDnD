@@ -323,6 +323,7 @@ async function executeBranch(definition: BranchDefinition, runIndex: number) {
     artifact: {
       branchId: definition.id,
       inputs: definition.inputs,
+      forceOutcomes: definition.forceOutcomes ?? {},
       initialScene: initialSession.activeMessages[0]?.prose,
       initialLedger: compactLedger(initialSession),
       initialCharacters: compactCharacters(initialSession),
@@ -355,7 +356,9 @@ function artifactMatchesScenario(artifact: Record<string, unknown>, scenario: Sc
   if (!Array.isArray(branches) || branches.length !== scenario.branches.length) return false;
   return scenario.branches.every((definition, index) => {
     const branch = branches[index] as { branchId?: unknown; inputs?: unknown } | undefined;
-    return branch?.branchId === definition.id && JSON.stringify(branch.inputs) === JSON.stringify(definition.inputs);
+    return branch?.branchId === definition.id
+      && JSON.stringify(branch.inputs) === JSON.stringify(definition.inputs)
+      && JSON.stringify((branch as { forceOutcomes?: unknown }).forceOutcomes ?? {}) === JSON.stringify(definition.forceOutcomes ?? {});
   });
 }
 

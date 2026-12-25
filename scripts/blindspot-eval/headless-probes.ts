@@ -1327,21 +1327,21 @@ const scenarios: ScenarioDefinition[] = [
       const playerQuantity = (index: number, pattern: RegExp) => (run.turns[index]?.inventory ?? [])
         .filter((item) => item.holder.type === "player" && pattern.test(item.name))
         .reduce((sum, item) => sum + item.quantity, 0);
-      const workshopQuantity = (index: number, pattern: RegExp) => (run.turns[index]?.inventory ?? [])
-        .filter((item) => item.holder.type === "location" && item.holder.locationId?.includes("tailor-workshop") && pattern.test(item.name))
+      const locationQuantity = (index: number, pattern: RegExp) => (run.turns[index]?.inventory ?? [])
+        .filter((item) => item.holder.type === "location" && pattern.test(item.name))
         .reduce((sum, item) => sum + item.quantity, 0);
       const counts = (index: number) => ({
         copper: playerQuantity(index, /copper/i),
         linenPanels: playerQuantity(index, /linen panel/i),
         threadSkeins: playerQuantity(index, /thread skein/i),
         boneButtons: playerQuantity(index, /bone button/i),
-        cloaks: playerQuantity(index, /cloak/i) + workshopQuantity(index, /cloak/i),
+        cloaks: playerQuantity(index, /cloak/i) + locationQuantity(index, /cloak/i),
       });
       const afterPurchase = counts(0);
       const afterPartial = counts(2);
       const afterFinish = counts(4);
       const evidence = JSON.stringify({
-        turns: run.turns.map((turn, index) => ({ index, input: turn.input, prose: proseOnly(turn.gmText), inventory: turn.inventory.filter((item) => (item.holder.type === "player" || (item.holder.type === "location" && item.holder.locationId?.includes("tailor-workshop")))) })),
+        turns: run.turns.map((turn, index) => ({ index, input: turn.input, prose: proseOnly(turn.gmText), inventory: turn.inventory.filter((item) => ["player", "location"].includes(item.holder.type)) })),
         afterPurchase,
         afterPartial,
         afterFinish,

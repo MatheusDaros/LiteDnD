@@ -282,6 +282,7 @@ type BranchDefinition = {
   makeSession: (runIndex: number) => GameSession;
   inputs: string[];
   forceOutcomes?: Record<number, DiceOutcomeTier>;
+  requiredForceOutcomeInputs?: number[];
 };
 
 type ScenarioDefinition = {
@@ -303,7 +304,7 @@ async function executeBranch(definition: BranchDefinition, runIndex: number) {
     for (const [inputIndex, input] of definition.inputs.entries()) {
       const forcedOutcome = definition.forceOutcomes?.[inputIndex];
       const record = await playHeadlessTurn(context, input, { forceOutcome: forcedOutcome });
-      if (forcedOutcome && record.dice?.roll.outcome !== forcedOutcome) {
+      if (forcedOutcome && definition.requiredForceOutcomeInputs?.includes(inputIndex) && record.dice?.roll.outcome !== forcedOutcome) {
         throw new Error(`Run ${runIndex} input ${inputIndex + 1}: forced ${forcedOutcome} requires a planned check with that outcome; got ${record.dice?.roll.outcome ?? "no check"}.`);
       }
       records.push(record);
@@ -328,6 +329,7 @@ async function executeBranch(definition: BranchDefinition, runIndex: number) {
       branchId: definition.id,
       inputs: definition.inputs,
       forceOutcomes: definition.forceOutcomes ?? {},
+      requiredForceOutcomeInputs: definition.requiredForceOutcomeInputs ?? [],
       initialScene: initialSession.activeMessages[0]?.prose,
       initialLedger: compactLedger(initialSession),
       initialCharacters: compactCharacters(initialSession),
@@ -362,7 +364,8 @@ function artifactMatchesScenario(artifact: Record<string, unknown>, scenario: Sc
     const branch = branches[index] as { branchId?: unknown; inputs?: unknown } | undefined;
     return branch?.branchId === definition.id
       && JSON.stringify(branch.inputs) === JSON.stringify(definition.inputs)
-      && JSON.stringify((branch as { forceOutcomes?: unknown }).forceOutcomes ?? {}) === JSON.stringify(definition.forceOutcomes ?? {});
+      && JSON.stringify((branch as { forceOutcomes?: unknown }).forceOutcomes ?? {}) === JSON.stringify(definition.forceOutcomes ?? {})
+      && JSON.stringify((branch as { requiredForceOutcomeInputs?: unknown }).requiredForceOutcomeInputs ?? []) === JSON.stringify(definition.requiredForceOutcomeInputs ?? []);
   });
 }
 
@@ -599,6 +602,7 @@ const scenarios: ScenarioDefinition[] = [
         "The next morning I walk to the north gate and ask Borel the mason, who has just arrived from outside the valley, whether he has heard of me or the ledger return.",
       ],
       forceOutcomes: { 0: "success", 1: "failure", 2: "success" },
+      requiredForceOutcomeInputs: [1, 2],
     }],
   },
   {

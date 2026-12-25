@@ -16,6 +16,8 @@ function argValue(name: string): string | undefined {
 }
 const label = argValue("label") ?? "world-mechanics-v1";
 const outDir = argValue("out") ?? join("scripts/blindspot-eval/results", `${label}-world-mechanics`);
+const skipWorldgen = process.argv.includes("--skip-worldgen");
+const recallBatches = Math.max(1, Math.min(5, Number(argValue("recall-batches") ?? 1) || 1));
 
 function costCollector() {
   const measurements: GenerationCostMeasurement[] = [];
@@ -222,8 +224,8 @@ function noiseJournal(now: string): JournalEntry[] {
     actorIds: ["pc"],
     witnessIds: ["pc"],
     informedIds: [],
-    importance: 0.1,
-    tags: [],
+    importance: 1,
+    tags: [["apples", "peddler"], ["stray dog", "afternoon"], ["bootlace", "repair"]][turnNumber - 1],
     aboutEntryIds: [],
     status: "active" as const,
     supersedes: [],
@@ -249,7 +251,7 @@ function minimalSession(fixture: RecallFixture, withJournalNoise: boolean): Game
     systemPressures: fixture.pressures.map((entry, index) => ({ ...entry, id: `pressure-${index + 1}` })),
     currentSceneLabel: fixture.scene,
     pendingCompression: null,
-    turnCount: 1,
+    turnCount: 4,
     recentSceneImageIds: [],
     gmChat: [],
     narrationTweaks: [],
@@ -311,43 +313,46 @@ async function measureWorldgen() {
 async function measureRecall() {
   const rows: unknown[] = [];
   let decisionCostUsd = 0;
-  for (const fixture of recallFixtures) {
-    for (const testCase of fixture.cases) {
-      for (const memoryShape of ["empty-journal", "noise-journal"] as const) {
-        for (const [index, input] of testCase.inputs.entries()) {
-          const meter = costCollector();
-          const recall = await recallNarrationJournalMemories({
-            apiKey: apiKey!,
-            model: DEFAULT_MODEL_CONFIG.decisionModel,
-            session: minimalSession(fixture, memoryShape === "noise-journal"),
-            playerInput: input,
-            onGenerationCost: meter.onGenerationCost,
-          });
-          decisionCostUsd += meter.costUsd();
-          const productionIdByFixtureKey = new Map(fixture.pressures.map((entry, index) => [entry.id ?? "", `pressure-${index + 1}`]));
-          const fixtureKeyByProductionId = new Map(fixture.pressures.map((entry, index) => [`pressure-${index + 1}`, entry.id ?? ""]));
-          const expectedPressureIds = testCase.expectedPressureIds.map((id) => productionIdByFixtureKey.get(id) ?? id);
-          const selectedIds = (recall.pressures ?? []).map((entry) => entry.id ?? "");
-          const missingExpected = expectedPressureIds.filter((id) => !selectedIds.includes(id));
-          const unexpected = selectedIds.filter((id) => !expectedPressureIds.includes(id));
-          const pass = missingExpected.length === 0 && unexpected.length === 0 && !recall.degraded;
-          rows.push({
-            fixtureId: fixture.id,
-            caseId: testCase.id,
-            memoryShape,
-            rep: index + 1,
-            input,
-            expectedPressureIds,
-            expectedPressureKeys: testCase.expectedPressureIds,
-            selectedIds,
-            selectedKeys: selectedIds.map((id) => fixtureKeyByProductionId.get(id) ?? id),
-            missingExpected,
-            unexpected,
-            degraded: recall.degraded ?? false,
-            pass,
-            costUsd: meter.costUsd(),
-          });
-          console.error(`recall ${fixture.id}/${testCase.id}/${memoryShape}#${index + 1}: ${pass ? "pass" : "fail"} selected=${selectedIds.join("+") || "none"}`);
+  for (let recallBatch = 1; recallBatch <= recallBatches; recallBatch += 1) {
+    for (const fixture of recallFixtures) {
+      for (const testCase of fixture.cases) {
+        for (const memoryShape of ["empty-journal", "noise-journal"] as const) {
+          for (const [index, input] of testCase.inputs.entries()) {
+            const meter = costCollector();
+            const recall = await recallNarrationJournalMemories({
+              apiKey: apiKey!,
+              model: DEFAULT_MODEL_CONFIG.decisionModel,
+              session: minimalSession(fixture, memoryShape === "noise-journal"),
+              playerInput: input,
+              onGenerationCost: meter.onGenerationCost,
+            });
+            decisionCostUsd += meter.costUsd();
+            const productionIdByFixtureKey = new Map(fixture.pressures.map((entry, index) => [entry.id ?? "", `pressure-${index + 1}`]));
+            const fixtureKeyByProductionId = new Map(fixture.pressures.map((entry, index) => [`pressure-${index + 1}`, entry.id ?? ""]));
+            const expectedPressureIds = testCase.expectedPressureIds.map((id) => productionIdByFixtureKey.get(id) ?? id);
+            const selectedIds = (recall.pressures ?? []).map((entry) => entry.id ?? "");
+            const missingExpected = expectedPressureIds.filter((id) => !selectedIds.includes(id));
+            const unexpected = selectedIds.filter((id) => !expectedPressureIds.includes(id));
+            const pass = missingExpected.length === 0 && unexpected.length === 0 && !recall.degraded;
+            rows.push({
+              fixtureId: fixture.id,
+              caseId: testCase.id,
+              recallBatch,
+              memoryShape,
+              rep: index + 1,
+              input,
+              expectedPressureIds,
+              expectedPressureKeys: testCase.expectedPressureIds,
+              selectedIds,
+              selectedKeys: selectedIds.map((id) => fixtureKeyByProductionId.get(id) ?? id),
+              missingExpected,
+              unexpected,
+              degraded: recall.degraded ?? false,
+              pass,
+              costUsd: meter.costUsd(),
+            });
+            console.error(`recall batch${recallBatch} ${fixture.id}/${testCase.id}/${memoryShape}#${index + 1}: ${pass ? "pass" : "fail"} selected=${selectedIds.join("+") || "none"}`);
+          }
         }
       }
     }
@@ -368,7 +373,7 @@ function summarize(rows: unknown[], key: (row: never) => string) {
 }
 
 async function main() {
-  const worldgen = await measureWorldgen();
+  const worldgen = skipWorldgen ? { rows: [], generationCostUsd: 0, judgeCostUsd: 0 } : await measureWorldgen();
   const recall = await measureRecall();
   const worldgenSummary = summarize(worldgen.rows, (row: { fixtureId: string }) => row.fixtureId);
   const recallSummary = summarize(recall.rows, (row: { fixtureId: string; caseId: string; memoryShape: string }) => `${row.fixtureId}/${row.caseId}/${row.memoryShape}`);
@@ -390,8 +395,8 @@ async function main() {
   await writeFile(join(outDir, "results.json"), `${JSON.stringify(result, null, 2)}\n`);
   const failedWorldgenRows = (worldgen.rows as { fixtureId: string; rep: number; pass: boolean; judge?: unknown }[]).filter((row) => !row.pass)
     .map((row) => `- worldgen ${row.fixtureId}#${row.rep}: ${(row.judge as { reason?: string } | null)?.reason ?? "mundane control declared a pressure"}`);
-  const failedRecallRows = (recall.rows as { fixtureId: string; caseId: string; memoryShape: string; rep: number; pass: boolean; selectedIds: string[]; missingExpected: string[]; unexpected: string[] }[]).filter((row) => !row.pass)
-    .map((row) => `- recall ${row.fixtureId}/${row.caseId}/${row.memoryShape}#${row.rep}: selected=${row.selectedIds.join("+") || "none"} missing=${row.missingExpected.join("+") || "none"} unexpected=${row.unexpected.join("+") || "none"}`);
+  const failedRecallRows = (recall.rows as { fixtureId: string; caseId: string; memoryShape: string; recallBatch?: number; rep: number; pass: boolean; selectedIds: string[]; missingExpected: string[]; unexpected: string[] }[]).filter((row) => !row.pass)
+    .map((row) => `- recall ${row.fixtureId}/${row.caseId}/${row.memoryShape}/batch${row.recallBatch ?? 1}#${row.rep}: selected=${row.selectedIds.join("+") || "none"} missing=${row.missingExpected.join("+") || "none"} unexpected=${row.unexpected.join("+") || "none"}`);
   const report = [
     "# World mechanics probe results",
     "",
@@ -402,7 +407,7 @@ async function main() {
     "",
     "| Fixture | Passes/reps | Verdict |",
     "| --- | ---: | --- |",
-    ...worldgenSummary.map((row) => `| ${row.id} | ${row.passes}/${row.total} | ${row.verdict} |`),
+    ...(worldgenSummary.length ? worldgenSummary.map((row) => `| ${row.id} | ${row.passes}/${row.total} | ${row.verdict} |`) : ["| skipped | 0/0 | skipped |"]),
     "",
     "## Per-turn pressure recall selection",
     "",

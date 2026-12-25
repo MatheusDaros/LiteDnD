@@ -300,6 +300,8 @@ async function main() {
         softContextParts.push(`## ${block.type}\n${block.content}`);
       }
     }
+    if (turn.diceCheck?.plan && turn.diceCheck.roll) softContextParts.push(diceBindingBlock(turn.diceCheck.plan, turn.diceCheck.roll));
+    softContextParts.push(`## Player Input\n${JSON.stringify(turn.input)}`);
     const availableSoftContext = softContextParts.join("\n\n");
     for (const target of turnUnsafe) unsafeTargets.push({ turn, ...target, availableSoftContext });
     digestRows.push({

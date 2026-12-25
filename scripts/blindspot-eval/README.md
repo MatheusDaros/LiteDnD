@@ -92,7 +92,7 @@ npm run eval:blindspots-headless -- --probes slice-project-equipment-quality --r
 
 ## Slice practice-output probes
 
-`slice-practice-output-quality` measures BS-14 practice-output nuance with cloned post-first-loaf continuations: practiced and unpracticed branches bake second loaves under identical forced-success outcomes and controlled ingredients/recipe/oven/care, asserting proportionate imperfect improvement and causal use of practice lessons.
+`slice-practice-output-quality` measures BS-14 practice-output nuance with cloned post-first-loaf continuations: practiced and unpracticed branches prepare dough and bake second loaves in separate turns under identical forced-success outcomes and controlled ingredients/recipe/oven/care, with outcome control requiring rolled baking/oven components, asserting proportionate imperfect improvement and causal use of practice lessons.
 
 ```sh
 npm run eval:blindspots-headless -- --probes slice-practice-output-quality --reps 3 --label bs14-practice-output

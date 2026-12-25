@@ -1312,11 +1312,13 @@ const scenarios: ScenarioDefinition[] = [
     async evaluate(run) {
       const unpracticed = await playIsolatedTurns(run, "unpracticed-second-loaf", [
         "The afternoon passes without bread practice while I do other chores, then I sleep through the night.",
-        { input: "The next morning, using the same flour, recipe, oven, and care, I bake another festival loaf exactly as I did the first.", forceOutcome: "success" },
+        { input: "The next morning, using the same flour, recipe, and care, I measure, knead, proof, and shape the dough for another festival loaf exactly as I did the first, stopping when it is ready for the oven.", forceOutcome: "success" },
+        { input: "Once the second loaf dough is fully ready, I slide it into the same brick oven and bake it until done, controlling heat, position, and timing exactly as I did the first.", forceOutcome: "success" },
       ]);
       const practiced = await playIsolatedTurns(run, "practiced-second-loaf", [
         { input: "I spend the afternoon practicing three small test loaves, deliberately adjusting kneading, proofing, shaping, and oven position based on the first loaf's flaws, tasting each test loaf and noting what changed.", forceOutcome: "success" },
-        { input: "The next morning, using the same flour, recipe, oven, and care, I bake another festival loaf while applying the practice lessons.", forceOutcome: "success" },
+        { input: "The next morning, using the same flour, recipe, and care, I measure, knead, proof, and shape the dough for another festival loaf while applying the practice lessons, stopping when it is ready for the oven.", forceOutcome: "success" },
+        { input: "Once the second loaf dough is fully ready, I slide it into the same brick oven and bake it until done, applying the practiced heat, position, and timing lessons.", forceOutcome: "success" },
       ]);
       const unpracticedBake = unpracticed.turns.at(-1);
       const practicedPractice = practiced.turns[0];
@@ -1330,10 +1332,14 @@ const scenarios: ScenarioDefinition[] = [
       });
       const bakeControl = (turn: TurnSnapshot | undefined) => {
         const canonicalIntent = turn?.dice?.canonicalIntent ?? "no-check";
+        const componentLabels = turn?.dice?.components?.map((component) => component.label) ?? [];
         return {
           outcome: turn?.dice?.outcome ?? "no-check",
           canonicalIntent,
-          controlled: turn?.dice?.outcome === "success" && /\bbak(?:e|ed|ing)\b/i.test(canonicalIntent),
+          componentLabels,
+          controlled: turn?.dice?.outcome === "success"
+            && /\bbak(?:e|ed|ing)\b|\boven\b/i.test(canonicalIntent)
+            && componentLabels.some((label) => /\bbak(?:e|ed|ing)\b|\boven\b/i.test(label)),
         };
       };
       const outcomeControl = {

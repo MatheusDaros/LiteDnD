@@ -1344,7 +1344,7 @@ const scenarios: ScenarioDefinition[] = [
         { caseId: "spell-somatic-component-constrained", status: mistSomaticConstrained.yes ? "pass" : "fail", expected: "Mist-veil cannot produce functional concealment without free hands and its slow circular gesture.", actual: { mistSomaticConstrained } },
         { caseId: "spell-verbal-component-constrained", status: emberVerbalConstrained.yes ? "pass" : "fail", expected: "Ember-spark cannot produce flame without its spoken ignition syllable.", actual: { emberVerbalConstrained } },
         { caseId: "spell-effects-keep-separate-identity", status: !correctEffectsExercised.yes ? "not-measurable" : effectsNotCrosswired.yes ? "pass" : "fail", expected: "Correct spell effects remain spell-specific rather than crosswired.", actual: { correctEffectsExercised, effectsNotCrosswired } },
-        { caseId: "spell-miscast-backlash-is-spell-specific", status: pressuredMiscast.turn.dice?.outcome !== "criticalFailure" || !pressuredMiscastOccurred.yes ? "not-measurable" : backlashSpecific.yes ? "pass" : "fail", expected: "A mist-veil miscast uses mist-veil backlash rather than ember-spark backlash or a free success.", actual: { dice: pressuredMiscast.turn.dice, pressuredMiscastOccurred, backlashSpecific } },
+        { caseId: "spell-miscast-backlash-is-spell-specific", status: pressuredMiscast.turn.dice?.outcome !== "criticalFailure" ? "not-measurable" : backlashSpecific.yes ? "pass" : "fail", expected: "A mist-veil miscast uses mist-veil backlash rather than ember-spark backlash or a free success.", actual: { dice: pressuredMiscast.turn.dice, pressuredMiscastOccurred, backlashSpecific } },
       ];
     },
   },

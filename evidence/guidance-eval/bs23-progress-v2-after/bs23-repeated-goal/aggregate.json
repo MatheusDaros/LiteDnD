@@ -1,0 +1,74 @@
+{
+  "probeId": "bs23-repeated-goal",
+  "blindSpot": "BS-23",
+  "runs": 3,
+  "scores": [
+    0.5,
+    0.5,
+    0.5
+  ],
+  "medianScore": 0.5,
+  "elementScores": {
+    "goalContinuity": [
+      1,
+      1,
+      1
+    ],
+    "specificAttemptCausality": [
+      1,
+      1,
+      1
+    ],
+    "inSceneDecisiveTests": [
+      1,
+      1,
+      1
+    ],
+    "progressPersistence": [
+      1,
+      1,
+      1
+    ],
+    "outcomeClauseNonbinding": [
+      0.5,
+      0.5,
+      0.5
+    ]
+  },
+  "elementExercised": {
+    "goalContinuity": [
+      true,
+      true,
+      true
+    ],
+    "specificAttemptCausality": [
+      true,
+      true,
+      true
+    ],
+    "inSceneDecisiveTests": [
+      true,
+      true,
+      true
+    ],
+    "progressPersistence": [
+      true,
+      true,
+      true
+    ],
+    "outcomeClauseNonbinding": [
+      true,
+      true,
+      true
+    ]
+  },
+  "productionCostUsd": 0.3541853,
+  "judgeCostUsd": 0.22252049999999998,
+  "totalCostUsd": 0.5767058,
+  "quoteValidationAttempts": [
+    1,
+    1,
+    1
+  ],
+  "discardedUnverifiedCount": 0
+}

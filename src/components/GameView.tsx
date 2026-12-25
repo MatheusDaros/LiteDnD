@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, BookOpen, Check, ChevronDown, Download, FastForward, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, RefreshCw, Rewind, Settings, Volume2, X , Dices } from "lucide-react";
+import { ArrowUp, BookOpen, Bug, Check, ChevronDown, Download, FastForward, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, RefreshCw, Rewind, Settings, Volume2, X , Dices } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
 import { mergeRefreshedCampaigns } from "@/lib/campaignRefresh";
@@ -30,6 +30,8 @@ import { WorldMusicPanel } from "./WorldMusicPanel";
 import { EditTurnDialog, type TurnDraft } from "./EditTurnDialog";
 import { EditInputDialog } from "./EditInputDialog";
 import { GmChatPanel } from "./GmChatPanel";
+import { FeedbackPanel } from "./FeedbackPanel";
+import { installErrorLog } from "@/lib/errorLog";
 import { MainMenu } from "./MainMenu";
 import { RenameCampaignDialog } from "./RenameCampaignDialog";
 import { SettingsModal } from "./SettingsModal";
@@ -464,6 +466,7 @@ export default function GameView() {
   const [dialogueSelection, setDialogueSelection] = useState<string[]>([]);
   const [journal, setJournal] = useState<{ characterId?: string } | null>(null);
   const [showGmChat, setShowGmChat] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
   const { persona: activePersona, profile: playerProfile } = useActiveNarrator();
   const pendingNarratorNotices = playerProfile.recommendations.filter((recommendation) => recommendation.narratorId === activePersona.id && recommendation.status === "pending").length;
   const [gmModeId, setGmModeId] = useState<string | null>(null);
@@ -509,6 +512,7 @@ export default function GameView() {
   const activeMusicStatus = session && musicStatus?.sessionId === session.id ? musicStatus : null;
 
   useEffect(() => {
+    installErrorLog();
     settingsRef.current = settings;
   }, [settings]);
 
@@ -1519,6 +1523,9 @@ export default function GameView() {
             {session && <button type="button" className="button" onClick={() => setJournal({})} aria-label="Open story journal">
               <BookOpen size={16} /><span className="hidden sm:inline">Journal</span>
             </button>}
+            <button type="button" className="button" onClick={() => setShowFeedback(true)} aria-label="Feedback and bug report" title="Feedback / bug report">
+              <Bug size={16} /><span className="hidden sm:inline">Feedback</span>
+            </button>
             <button type="button" className="button" onClick={() => setShowSettings(true)} aria-label="Settings">
               <Settings size={16} /><span className="hidden sm:inline">Settings</span>
             </button>
@@ -1545,6 +1552,7 @@ export default function GameView() {
                 </button>}
                 {session && <button type="button" className="button justify-start" disabled={blocked || !session.activeMessages.length}
                   onClick={() => { closeTopbarMenu(); setCompression(true); }}>End Chapter</button>}
+                <button type="button" className="button justify-start" onClick={() => { closeTopbarMenu(); setShowFeedback(true); }}><Bug size={14} aria-hidden="true" /> Feedback</button>
                 <button type="button" className="button justify-start" disabled={Boolean(operation)}
                   onClick={() => { closeTopbarMenu(); changeSession(null); }}>Main Menu</button>
               </div>
@@ -1746,6 +1754,7 @@ export default function GameView() {
         onClose={() => setShowMusic(false)} />}
       {journal && <SideDrawer session={session} focusCharacterId={journal.characterId} locked={mutationLocked || campaigns.unavailable} showHiddenTruth={gmMode}
         onClose={() => setJournal(null)} savePortrait={savePortrait} />}
+      {showFeedback && <FeedbackPanel session={session} onClose={() => setShowFeedback(false)} />}
       {session && showGmChat && <GmChatPanel key={`${session.id}-gm-chat`} session={session} hasKey={Boolean(settings.apiKey)}
         onClose={() => setShowGmChat(false)} onAsk={sendGmQuestion} onRemoveTweaks={removeGameTweaks}
         onChangeDifficulty={(difficulty) => {

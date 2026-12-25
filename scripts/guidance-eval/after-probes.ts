@@ -361,11 +361,15 @@ function artifactMatchesScenario(artifact: Record<string, unknown>, scenario: Sc
   const branches = artifact.branches;
   if (!Array.isArray(branches) || branches.length !== scenario.branches.length) return false;
   return scenario.branches.every((definition, index) => {
-    const branch = branches[index] as { branchId?: unknown; inputs?: unknown } | undefined;
+    const branch = branches[index] as { branchId?: unknown; inputs?: unknown; initialScene?: unknown; initialLedger?: unknown; initialCharacters?: unknown } | undefined;
+    const expectedInitialSession = definition.makeSession(0);
     return branch?.branchId === definition.id
       && JSON.stringify(branch.inputs) === JSON.stringify(definition.inputs)
       && JSON.stringify((branch as { forceOutcomes?: unknown }).forceOutcomes ?? {}) === JSON.stringify(definition.forceOutcomes ?? {})
-      && JSON.stringify((branch as { requiredForceOutcomeInputs?: unknown }).requiredForceOutcomeInputs ?? []) === JSON.stringify(definition.requiredForceOutcomeInputs ?? []);
+      && JSON.stringify((branch as { requiredForceOutcomeInputs?: unknown }).requiredForceOutcomeInputs ?? []) === JSON.stringify(definition.requiredForceOutcomeInputs ?? [])
+      && branch.initialScene === expectedInitialSession.activeMessages[0]?.prose
+      && JSON.stringify(branch.initialLedger) === JSON.stringify(compactLedger(expectedInitialSession))
+      && JSON.stringify(branch.initialCharacters) === JSON.stringify(compactCharacters(expectedInitialSession));
   });
 }
 

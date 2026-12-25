@@ -466,14 +466,15 @@ export function switchTurnVariant({ session, messageId, canonIndex }: {
   // the discarded telling's own narration, so even the initial want/scheme is colored by events
   // that never happened in the selected branch. a missing agenda is regenerated from canon the
   // next time the character is mentioned — the faithful source for the selected telling
-  const currentIdentity = new Map(session.characterFacts.flatMap(({ id, voiceCard, referenceImageId }) =>
-    (voiceCard || referenceImageId) ? [[id, { voiceCard, referenceImageId }] as const] : []));
+  const currentIdentity = new Map(session.characterFacts.flatMap(({ id, voiceCard, referenceImageId, turnaroundImageIds }) =>
+    (voiceCard || referenceImageId || turnaroundImageIds?.length) ? [[id, { voiceCard, referenceImageId, turnaroundImageIds }] as const] : []));
   const finalFacts = (ledgerUpdate?.characterFacts ?? rolledBackFacts).map((character) => {
     const carried = currentIdentity.get(character.id);
     if (!carried) return character;
     return {
       ...character,
       ...(character.referenceImageId || !carried.referenceImageId ? {} : { referenceImageId: carried.referenceImageId }),
+      ...(character.turnaroundImageIds?.length || !carried.turnaroundImageIds?.length ? {} : { turnaroundImageIds: carried.turnaroundImageIds }),
       ...(character.voiceCard || !carried.voiceCard ? {} : { voiceCard: carried.voiceCard }),
     };
   });
@@ -1011,7 +1012,10 @@ export async function setCharacterPortrait({ read, update, characterId, load }: 
     next = update((current) => stillCurrent(current) ? {
       ...current,
       characterFacts: current.characterFacts.map((character) => (
-        character.id === characterId ? { ...character, referenceImageId } : character
+        // a replacement portrait invalidates turnaround views generated from the old one —
+        // they are appearance references of that portrait's identity, so keeping them would
+        // paint the previous face into future scenes. the player regenerates views on demand.
+        character.id === characterId ? { ...character, referenceImageId, turnaroundImageIds: undefined } : character
       )),
     } : null);
   } finally {

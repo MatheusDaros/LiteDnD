@@ -1439,8 +1439,10 @@ export default function GameView() {
         update(next.id)((current) => current.title === provisionalTitle ? { ...current, title } : current);
       }).catch(() => {});
       // full-body turnaround references generate automatically once the sheet is complete —
-      // inventory-aware, since they become the canonical reference for scene generation
-      if (portrait && referenceImageId) {
+      // inventory-aware, since they become the canonical reference for scene generation.
+      // gated on the same automatic-media setting as character portraits: manual-media presets
+      // (cheapest) promise no image charges the player did not ask for
+      if (portrait && referenceImageId && settings.ui.autoCharacterPortraits) {
         const access = { read: () => read(next.id), update: update(next.id) };
         void generateCharacterTurnarounds({
           ...access,

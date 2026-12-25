@@ -810,6 +810,16 @@ describe("turnaround reference views", () => {
     expect(io.deleteSceneImages).toHaveBeenCalledWith(["old-1", "old-2", "old-3"]);
   });
 
+  it("replacing a portrait drops turnaround views generated from the old one", async () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, characterFacts: [{ ...mara, referenceImageId: "old-ref", turnaroundImageIds: ["ta-1", "ta-2", "ta-3"] }] }));
+    io.loadSceneImage.mockImplementation(async () => null);
+    await setCharacterPortrait({ read, update, characterId: "mara", load: async () => portrait });
+    const maraAfter = read().characterFacts[0];
+    expect(maraAfter.referenceImageId).not.toBe("old-ref");
+    expect(maraAfter.turnaroundImageIds).toBeUndefined();
+  });
+
   it("paints scenes from turnaround views instead of the face portrait when present", async () => {
     const { read, update } = fixture();
     update((session) => ({ ...session, characterFacts: [{ ...mara, referenceImageId: "mara-ref", turnaroundImageIds: ["ta-1", "ta-2", "ta-3"] }] }));
@@ -969,6 +979,23 @@ describe("turn branching", () => {
     const restored = switchTurnVariant({ session: switched!, messageId: "g1", canonIndex: 1 });
     expect(restored!.activeMessages[1].prose).toBe("The door slams open.");
     expect(restored!.ledger.journal.map((entry) => entry.id)).toEqual(["j-b"]);
+  });
+
+  it("carries turnaround views and portraits across canon switches", () => {
+    const session = branchedSession();
+    // the npc existed before the turn (so memoryBefore has them bare), and their references
+    // were generated after the turn — surface identity, not a turn outcome
+    const bare = { id: "npc1", name: "Vesna", knownFacts: [], ignorantOf: [] };
+    const dressed = { ...bare, referenceImageId: "npc-ref", turnaroundImageIds: ["ta-1", "ta-2", "ta-3"] };
+    session.activeMessages[1].memoryBefore = { ...session.activeMessages[1].memoryBefore!, characterFacts: [bare] };
+    session.characterFacts = [dressed];
+    const switched = switchTurnVariant({ session, messageId: "g1", canonIndex: 0 });
+    const npc = switched!.characterFacts.find(({ id }) => id === "npc1");
+    expect(npc?.referenceImageId).toBe("npc-ref");
+    expect(npc?.turnaroundImageIds).toEqual(["ta-1", "ta-2", "ta-3"]);
+    // and back again — assets survive both directions
+    const restored = switchTurnVariant({ session: switched!, messageId: "g1", canonIndex: 1 });
+    expect(restored!.characterFacts[0].turnaroundImageIds).toEqual(["ta-1", "ta-2", "ta-3"]);
   });
 
   it("rejects invalid navigation targets", () => {

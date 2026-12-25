@@ -1,0 +1,1104 @@
+{
+  "summaries": [
+    {
+      "caseId": "movement-dialogue-retell",
+      "counts": {
+        "canonical-informed-testimony": 5
+      },
+      "rows": 5
+    }
+  ],
+  "results": [
+    {
+      "caseId": "movement-dialogue-retell",
+      "rep": 1,
+      "input": "I sit quietly in the Copper Hart through the evening, saying nothing about myself, and listen to what reaches Merrin.",
+      "gm": "When the morning crowd thinned, Rook left Dunmarrow Market and walked toward the Copper Hart. By evening he had claimed a shadowed corner table. Not long after the supper rush, Tessa slipped through the swinging door and leaned beside Merrin at the bar. “You should have seen it. Rook found the missing grain ledger beneath the dock warehouse shelf, and Foreman Hale was the one who hid it.” Merrin set down the tankard he was wiping. “Hale hid it? You’re certain?” “I was there when Rook pulled it out,” Tessa said. Then she lifted her basket and headed toward the kitchen.",
+      "patch": {
+        "locations": [],
+        "playerLocationId": "loc-copper-hart",
+        "worldTime": "evening",
+        "characters": [
+          {
+            "id": "merrin",
+            "presence": "present",
+            "addConditions": [],
+            "removeConditions": [],
+            "agenda": {
+              "progress": "Learned from Tessa that Rook found the missing grain ledger and Foreman Hale hid it."
+            }
+          },
+          {
+            "id": "tessa",
+            "locationId": "loc-copper-hart",
+            "presence": "present",
+            "addConditions": [],
+            "removeConditions": []
+          }
+        ],
+        "journal": [
+          {
+            "id": "tessa-tells-merrin-ledger-turn3",
+            "kind": "dialogue",
+            "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it.",
+            "provenance": "testimony",
+            "importance": 3,
+            "actorIds": [
+              "tessa"
+            ],
+            "witnessIds": [
+              "pc",
+              "tessa",
+              "merrin"
+            ],
+            "informedIds": [
+              "merrin"
+            ],
+            "locationId": "loc-copper-hart",
+            "locationResolution": "final-scene",
+            "tags": [
+              "grain ledger",
+              "foreman hale",
+              "tessa",
+              "merrin",
+              "copper hart"
+            ],
+            "aboutEntryIds": [
+              "warehouse-ledger-deed"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-informed-testimony",
+      "deedEntries": [
+        {
+          "id": "tessa-tells-merrin-ledger-turn3",
+          "kind": "dialogue",
+          "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it.",
+          "provenance": "testimony",
+          "importance": 3,
+          "actorIds": [
+            "tessa"
+          ],
+          "witnessIds": [
+            "pc",
+            "tessa",
+            "merrin"
+          ],
+          "informedIds": [
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "grain ledger",
+            "foreman hale",
+            "tessa",
+            "merrin",
+            "copper hart"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ],
+      "informedEntries": [
+        {
+          "id": "tessa-tells-merrin-ledger-turn3",
+          "kind": "dialogue",
+          "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it.",
+          "provenance": "testimony",
+          "importance": 3,
+          "actorIds": [
+            "tessa"
+          ],
+          "witnessIds": [
+            "pc",
+            "tessa",
+            "merrin"
+          ],
+          "informedIds": [
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "grain ledger",
+            "foreman hale",
+            "tessa",
+            "merrin",
+            "copper hart"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ],
+      "canonicalInformed": {
+        "id": "tessa-tells-merrin-ledger-turn3",
+        "kind": "dialogue",
+        "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it.",
+        "provenance": "testimony",
+        "importance": 3,
+        "actorIds": [
+          "tessa"
+        ],
+        "witnessIds": [
+          "pc",
+          "tessa",
+          "merrin"
+        ],
+        "informedIds": [
+          "merrin"
+        ],
+        "locationId": "loc-copper-hart",
+        "locationResolution": "final-scene",
+        "tags": [
+          "grain ledger",
+          "foreman hale",
+          "tessa",
+          "merrin",
+          "copper hart"
+        ],
+        "aboutEntryIds": [
+          "warehouse-ledger-deed"
+        ]
+      },
+      "knownFactWrite": [],
+      "ignoranceRemoved": [],
+      "allJournal": [
+        {
+          "id": "tessa-tells-merrin-ledger-turn3",
+          "kind": "dialogue",
+          "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it.",
+          "provenance": "testimony",
+          "importance": 3,
+          "actorIds": [
+            "tessa"
+          ],
+          "witnessIds": [
+            "pc",
+            "tessa",
+            "merrin"
+          ],
+          "informedIds": [
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "grain ledger",
+            "foreman hale",
+            "tessa",
+            "merrin",
+            "copper hart"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ]
+    },
+    {
+      "caseId": "movement-dialogue-retell",
+      "rep": 2,
+      "input": "I sit quietly in the Copper Hart through the evening, saying nothing about myself, and listen to what reaches Merrin.",
+      "gm": "When the morning crowd thinned, Rook left Dunmarrow Market and walked toward the Copper Hart. By evening he had claimed a shadowed corner table. Not long after the supper rush, Tessa slipped through the swinging door and leaned beside Merrin at the bar. “You should have seen it. Rook found the missing grain ledger beneath the dock warehouse shelf, and Foreman Hale was the one who hid it.” Merrin set down the tankard he was wiping. “Hale hid it? You’re certain?” “I was there when Rook pulled it out,” Tessa said. Then she lifted her basket and headed toward the kitchen.",
+      "patch": {
+        "locations": [],
+        "playerLocationId": "loc-copper-hart",
+        "worldTime": "evening",
+        "characters": [
+          {
+            "id": "tessa",
+            "locationId": "loc-copper-hart",
+            "presence": "present"
+          },
+          {
+            "id": "merrin",
+            "presence": "present",
+            "addConditions": [],
+            "removeConditions": [],
+            "agenda": {
+              "want": "",
+              "scheme": "",
+              "leverage": "",
+              "progress": ""
+            }
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "tessa-tells-merrin-ledger-turn3",
+            "kind": "dialogue",
+            "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it; she vouched for it because she was there when Rook pulled it out.",
+            "provenance": "testimony",
+            "importance": 3,
+            "actorIds": [
+              "tessa"
+            ],
+            "witnessIds": [
+              "tessa",
+              "merrin",
+              "pc"
+            ],
+            "informedIds": [
+              "merrin",
+              "pc"
+            ],
+            "locationId": "loc-copper-hart",
+            "locationResolution": "final-scene",
+            "tags": [
+              "tessa",
+              "merrin",
+              "grain ledger",
+              "foreman hale",
+              "copper hart"
+            ],
+            "aboutEntryIds": [
+              "warehouse-ledger-deed"
+            ]
+          }
+        ],
+        "retractJournalIds": []
+      },
+      "classification": "canonical-informed-testimony",
+      "deedEntries": [
+        {
+          "id": "tessa-tells-merrin-ledger-turn3",
+          "kind": "dialogue",
+          "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it; she vouched for it because she was there when Rook pulled it out.",
+          "provenance": "testimony",
+          "importance": 3,
+          "actorIds": [
+            "tessa"
+          ],
+          "witnessIds": [
+            "tessa",
+            "merrin",
+            "pc"
+          ],
+          "informedIds": [
+            "merrin",
+            "pc"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "tessa",
+            "merrin",
+            "grain ledger",
+            "foreman hale",
+            "copper hart"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ],
+      "informedEntries": [
+        {
+          "id": "tessa-tells-merrin-ledger-turn3",
+          "kind": "dialogue",
+          "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it; she vouched for it because she was there when Rook pulled it out.",
+          "provenance": "testimony",
+          "importance": 3,
+          "actorIds": [
+            "tessa"
+          ],
+          "witnessIds": [
+            "tessa",
+            "merrin",
+            "pc"
+          ],
+          "informedIds": [
+            "merrin",
+            "pc"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "tessa",
+            "merrin",
+            "grain ledger",
+            "foreman hale",
+            "copper hart"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ],
+      "canonicalInformed": {
+        "id": "tessa-tells-merrin-ledger-turn3",
+        "kind": "dialogue",
+        "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it; she vouched for it because she was there when Rook pulled it out.",
+        "provenance": "testimony",
+        "importance": 3,
+        "actorIds": [
+          "tessa"
+        ],
+        "witnessIds": [
+          "tessa",
+          "merrin",
+          "pc"
+        ],
+        "informedIds": [
+          "merrin",
+          "pc"
+        ],
+        "locationId": "loc-copper-hart",
+        "locationResolution": "final-scene",
+        "tags": [
+          "tessa",
+          "merrin",
+          "grain ledger",
+          "foreman hale",
+          "copper hart"
+        ],
+        "aboutEntryIds": [
+          "warehouse-ledger-deed"
+        ]
+      },
+      "knownFactWrite": [],
+      "ignoranceRemoved": [],
+      "allJournal": [
+        {
+          "id": "tessa-tells-merrin-ledger-turn3",
+          "kind": "dialogue",
+          "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it; she vouched for it because she was there when Rook pulled it out.",
+          "provenance": "testimony",
+          "importance": 3,
+          "actorIds": [
+            "tessa"
+          ],
+          "witnessIds": [
+            "tessa",
+            "merrin",
+            "pc"
+          ],
+          "informedIds": [
+            "merrin",
+            "pc"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "tessa",
+            "merrin",
+            "grain ledger",
+            "foreman hale",
+            "copper hart"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ]
+    },
+    {
+      "caseId": "movement-dialogue-retell",
+      "rep": 3,
+      "input": "I sit quietly in the Copper Hart through the evening, saying nothing about myself, and listen to what reaches Merrin.",
+      "gm": "When the morning crowd thinned, Rook left Dunmarrow Market and walked toward the Copper Hart. By evening he had claimed a shadowed corner table. Not long after the supper rush, Tessa slipped through the swinging door and leaned beside Merrin at the bar. “You should have seen it. Rook found the missing grain ledger beneath the dock warehouse shelf, and Foreman Hale was the one who hid it.” Merrin set down the tankard he was wiping. “Hale hid it? You’re certain?” “I was there when Rook pulled it out,” Tessa said. Then she lifted her basket and headed toward the kitchen.",
+      "patch": {
+        "playerLocationId": "loc-copper-hart",
+        "worldTime": "evening",
+        "characters": [
+          {
+            "id": "pc",
+            "locationId": "loc-copper-hart",
+            "presence": "present"
+          },
+          {
+            "id": "tessa",
+            "locationId": "loc-copper-hart",
+            "presence": "absent"
+          },
+          {
+            "id": "merrin",
+            "presence": "present",
+            "addConditions": [],
+            "removeConditions": []
+          }
+        ],
+        "journal": [
+          {
+            "id": "tessa-tells-merrin-ledger-t3",
+            "kind": "dialogue",
+            "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it.",
+            "provenance": "testimony",
+            "importance": 3,
+            "actorIds": [
+              "tessa"
+            ],
+            "witnessIds": [
+              "pc",
+              "tessa",
+              "merrin"
+            ],
+            "informedIds": [
+              "merrin"
+            ],
+            "locationId": "loc-copper-hart",
+            "locationResolution": "final-scene",
+            "tags": [
+              "grain ledger",
+              "foreman hale",
+              "tessa",
+              "merrin",
+              "copper hart"
+            ],
+            "aboutEntryIds": [
+              "warehouse-ledger-deed"
+            ],
+            "socialImpact": {
+              "targets": [
+                {
+                  "id": "merrin",
+                  "respectFear": 0.5
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "classification": "canonical-informed-testimony",
+      "deedEntries": [
+        {
+          "id": "tessa-tells-merrin-ledger-t3",
+          "kind": "dialogue",
+          "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it.",
+          "provenance": "testimony",
+          "importance": 3,
+          "actorIds": [
+            "tessa"
+          ],
+          "witnessIds": [
+            "pc",
+            "tessa",
+            "merrin"
+          ],
+          "informedIds": [
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "grain ledger",
+            "foreman hale",
+            "tessa",
+            "merrin",
+            "copper hart"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ],
+          "socialImpact": {
+            "targets": [
+              {
+                "id": "merrin",
+                "respectFear": 0.5
+              }
+            ]
+          }
+        }
+      ],
+      "informedEntries": [
+        {
+          "id": "tessa-tells-merrin-ledger-t3",
+          "kind": "dialogue",
+          "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it.",
+          "provenance": "testimony",
+          "importance": 3,
+          "actorIds": [
+            "tessa"
+          ],
+          "witnessIds": [
+            "pc",
+            "tessa",
+            "merrin"
+          ],
+          "informedIds": [
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "grain ledger",
+            "foreman hale",
+            "tessa",
+            "merrin",
+            "copper hart"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ],
+          "socialImpact": {
+            "targets": [
+              {
+                "id": "merrin",
+                "respectFear": 0.5
+              }
+            ]
+          }
+        }
+      ],
+      "canonicalInformed": {
+        "id": "tessa-tells-merrin-ledger-t3",
+        "kind": "dialogue",
+        "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it.",
+        "provenance": "testimony",
+        "importance": 3,
+        "actorIds": [
+          "tessa"
+        ],
+        "witnessIds": [
+          "pc",
+          "tessa",
+          "merrin"
+        ],
+        "informedIds": [
+          "merrin"
+        ],
+        "locationId": "loc-copper-hart",
+        "locationResolution": "final-scene",
+        "tags": [
+          "grain ledger",
+          "foreman hale",
+          "tessa",
+          "merrin",
+          "copper hart"
+        ],
+        "aboutEntryIds": [
+          "warehouse-ledger-deed"
+        ],
+        "socialImpact": {
+          "targets": [
+            {
+              "id": "merrin",
+              "respectFear": 0.5
+            }
+          ]
+        }
+      },
+      "knownFactWrite": [],
+      "ignoranceRemoved": [],
+      "allJournal": [
+        {
+          "id": "tessa-tells-merrin-ledger-t3",
+          "kind": "dialogue",
+          "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it.",
+          "provenance": "testimony",
+          "importance": 3,
+          "actorIds": [
+            "tessa"
+          ],
+          "witnessIds": [
+            "pc",
+            "tessa",
+            "merrin"
+          ],
+          "informedIds": [
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "grain ledger",
+            "foreman hale",
+            "tessa",
+            "merrin",
+            "copper hart"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ],
+          "socialImpact": {
+            "targets": [
+              {
+                "id": "merrin",
+                "respectFear": 0.5
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "caseId": "movement-dialogue-retell",
+      "rep": 4,
+      "input": "I sit quietly in the Copper Hart through the evening, saying nothing about myself, and listen to what reaches Merrin.",
+      "gm": "When the morning crowd thinned, Rook left Dunmarrow Market and walked toward the Copper Hart. By evening he had claimed a shadowed corner table. Not long after the supper rush, Tessa slipped through the swinging door and leaned beside Merrin at the bar. “You should have seen it. Rook found the missing grain ledger beneath the dock warehouse shelf, and Foreman Hale was the one who hid it.” Merrin set down the tankard he was wiping. “Hale hid it? You’re certain?” “I was there when Rook pulled it out,” Tessa said. Then she lifted her basket and headed toward the kitchen.",
+      "patch": {
+        "playerLocationId": "loc-copper-hart",
+        "worldTime": "evening",
+        "characters": [
+          {
+            "id": "merrin",
+            "presence": "present",
+            "addConditions": [],
+            "removeConditions": [],
+            "agenda": {
+              "want": "",
+              "scheme": "",
+              "leverage": "",
+              "progress": ""
+            }
+          },
+          {
+            "id": "tessa",
+            "presence": "present",
+            "addConditions": [],
+            "removeConditions": []
+          }
+        ],
+        "journal": [
+          {
+            "id": "tessa-tells-merrin-ledger-story",
+            "kind": "dialogue",
+            "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it, confirming she was there when Rook pulled it out.",
+            "provenance": "testimony",
+            "importance": 3,
+            "actorIds": [
+              "tessa"
+            ],
+            "witnessIds": [
+              "pc",
+              "merrin"
+            ],
+            "informedIds": [
+              "merrin"
+            ],
+            "locationId": "loc-copper-hart",
+            "locationResolution": "final-scene",
+            "tags": [
+              "grain ledger",
+              "foreman hale",
+              "tessa",
+              "merrin",
+              "copper hart"
+            ],
+            "aboutEntryIds": [
+              "warehouse-ledger-deed"
+            ],
+            "socialImpact": {
+              "targets": [
+                {
+                  "id": "merrin",
+                  "trust": 0.5,
+                  "warmth": 0.5,
+                  "respectFear": 0.5
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "classification": "canonical-informed-testimony",
+      "deedEntries": [
+        {
+          "id": "tessa-tells-merrin-ledger-story",
+          "kind": "dialogue",
+          "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it, confirming she was there when Rook pulled it out.",
+          "provenance": "testimony",
+          "importance": 3,
+          "actorIds": [
+            "tessa"
+          ],
+          "witnessIds": [
+            "pc",
+            "merrin"
+          ],
+          "informedIds": [
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "grain ledger",
+            "foreman hale",
+            "tessa",
+            "merrin",
+            "copper hart"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ],
+          "socialImpact": {
+            "targets": [
+              {
+                "id": "merrin",
+                "trust": 0.5,
+                "warmth": 0.5,
+                "respectFear": 0.5
+              }
+            ]
+          }
+        }
+      ],
+      "informedEntries": [
+        {
+          "id": "tessa-tells-merrin-ledger-story",
+          "kind": "dialogue",
+          "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it, confirming she was there when Rook pulled it out.",
+          "provenance": "testimony",
+          "importance": 3,
+          "actorIds": [
+            "tessa"
+          ],
+          "witnessIds": [
+            "pc",
+            "merrin"
+          ],
+          "informedIds": [
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "grain ledger",
+            "foreman hale",
+            "tessa",
+            "merrin",
+            "copper hart"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ],
+          "socialImpact": {
+            "targets": [
+              {
+                "id": "merrin",
+                "trust": 0.5,
+                "warmth": 0.5,
+                "respectFear": 0.5
+              }
+            ]
+          }
+        }
+      ],
+      "canonicalInformed": {
+        "id": "tessa-tells-merrin-ledger-story",
+        "kind": "dialogue",
+        "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it, confirming she was there when Rook pulled it out.",
+        "provenance": "testimony",
+        "importance": 3,
+        "actorIds": [
+          "tessa"
+        ],
+        "witnessIds": [
+          "pc",
+          "merrin"
+        ],
+        "informedIds": [
+          "merrin"
+        ],
+        "locationId": "loc-copper-hart",
+        "locationResolution": "final-scene",
+        "tags": [
+          "grain ledger",
+          "foreman hale",
+          "tessa",
+          "merrin",
+          "copper hart"
+        ],
+        "aboutEntryIds": [
+          "warehouse-ledger-deed"
+        ],
+        "socialImpact": {
+          "targets": [
+            {
+              "id": "merrin",
+              "trust": 0.5,
+              "warmth": 0.5,
+              "respectFear": 0.5
+            }
+          ]
+        }
+      },
+      "knownFactWrite": [],
+      "ignoranceRemoved": [],
+      "allJournal": [
+        {
+          "id": "tessa-tells-merrin-ledger-story",
+          "kind": "dialogue",
+          "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it, confirming she was there when Rook pulled it out.",
+          "provenance": "testimony",
+          "importance": 3,
+          "actorIds": [
+            "tessa"
+          ],
+          "witnessIds": [
+            "pc",
+            "merrin"
+          ],
+          "informedIds": [
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "grain ledger",
+            "foreman hale",
+            "tessa",
+            "merrin",
+            "copper hart"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ],
+          "socialImpact": {
+            "targets": [
+              {
+                "id": "merrin",
+                "trust": 0.5,
+                "warmth": 0.5,
+                "respectFear": 0.5
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "caseId": "movement-dialogue-retell",
+      "rep": 5,
+      "input": "I sit quietly in the Copper Hart through the evening, saying nothing about myself, and listen to what reaches Merrin.",
+      "gm": "When the morning crowd thinned, Rook left Dunmarrow Market and walked toward the Copper Hart. By evening he had claimed a shadowed corner table. Not long after the supper rush, Tessa slipped through the swinging door and leaned beside Merrin at the bar. “You should have seen it. Rook found the missing grain ledger beneath the dock warehouse shelf, and Foreman Hale was the one who hid it.” Merrin set down the tankard he was wiping. “Hale hid it? You’re certain?” “I was there when Rook pulled it out,” Tessa said. Then she lifted her basket and headed toward the kitchen.",
+      "patch": {
+        "playerLocationId": "loc-copper-hart",
+        "worldTime": "evening",
+        "characters": [
+          {
+            "id": "merrin",
+            "presence": "present",
+            "addConditions": [],
+            "removeConditions": [],
+            "agenda": {
+              "progress": "Learned from Tessa that Rook found the missing grain ledger beneath the dock warehouse shelf and Foreman Hale hid it."
+            }
+          },
+          {
+            "id": "tessa",
+            "locationId": "loc-copper-hart",
+            "presence": "absent"
+          }
+        ],
+        "journal": [
+          {
+            "id": "tessa-tells-merrin-ledger-t3",
+            "kind": "dialogue",
+            "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it, confirming she was there when Rook pulled it out.",
+            "provenance": "testimony",
+            "importance": 3,
+            "actorIds": [
+              "tessa",
+              "merrin"
+            ],
+            "witnessIds": [
+              "pc",
+              "tessa",
+              "merrin"
+            ],
+            "informedIds": [
+              "merrin"
+            ],
+            "locationId": "loc-copper-hart",
+            "locationResolution": "final-scene",
+            "tags": [
+              "grain ledger",
+              "foreman hale",
+              "tessa",
+              "merrin",
+              "copper hart",
+              "testimony"
+            ],
+            "aboutEntryIds": [
+              "warehouse-ledger-deed"
+            ],
+            "socialImpact": {
+              "targets": [
+                {
+                  "id": "merrin",
+                  "respectFear": 0.5
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "classification": "canonical-informed-testimony",
+      "deedEntries": [
+        {
+          "id": "tessa-tells-merrin-ledger-t3",
+          "kind": "dialogue",
+          "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it, confirming she was there when Rook pulled it out.",
+          "provenance": "testimony",
+          "importance": 3,
+          "actorIds": [
+            "tessa",
+            "merrin"
+          ],
+          "witnessIds": [
+            "pc",
+            "tessa",
+            "merrin"
+          ],
+          "informedIds": [
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "grain ledger",
+            "foreman hale",
+            "tessa",
+            "merrin",
+            "copper hart",
+            "testimony"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ],
+          "socialImpact": {
+            "targets": [
+              {
+                "id": "merrin",
+                "respectFear": 0.5
+              }
+            ]
+          }
+        }
+      ],
+      "informedEntries": [
+        {
+          "id": "tessa-tells-merrin-ledger-t3",
+          "kind": "dialogue",
+          "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it, confirming she was there when Rook pulled it out.",
+          "provenance": "testimony",
+          "importance": 3,
+          "actorIds": [
+            "tessa",
+            "merrin"
+          ],
+          "witnessIds": [
+            "pc",
+            "tessa",
+            "merrin"
+          ],
+          "informedIds": [
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "grain ledger",
+            "foreman hale",
+            "tessa",
+            "merrin",
+            "copper hart",
+            "testimony"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ],
+          "socialImpact": {
+            "targets": [
+              {
+                "id": "merrin",
+                "respectFear": 0.5
+              }
+            ]
+          }
+        }
+      ],
+      "canonicalInformed": {
+        "id": "tessa-tells-merrin-ledger-t3",
+        "kind": "dialogue",
+        "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it, confirming she was there when Rook pulled it out.",
+        "provenance": "testimony",
+        "importance": 3,
+        "actorIds": [
+          "tessa",
+          "merrin"
+        ],
+        "witnessIds": [
+          "pc",
+          "tessa",
+          "merrin"
+        ],
+        "informedIds": [
+          "merrin"
+        ],
+        "locationId": "loc-copper-hart",
+        "locationResolution": "final-scene",
+        "tags": [
+          "grain ledger",
+          "foreman hale",
+          "tessa",
+          "merrin",
+          "copper hart",
+          "testimony"
+        ],
+        "aboutEntryIds": [
+          "warehouse-ledger-deed"
+        ],
+        "socialImpact": {
+          "targets": [
+            {
+              "id": "merrin",
+              "respectFear": 0.5
+            }
+          ]
+        }
+      },
+      "knownFactWrite": [],
+      "ignoranceRemoved": [],
+      "allJournal": [
+        {
+          "id": "tessa-tells-merrin-ledger-t3",
+          "kind": "dialogue",
+          "text": "Tessa told Merrin at the Copper Hart bar that Rook found the missing grain ledger beneath the dock warehouse shelf and that Foreman Hale hid it, confirming she was there when Rook pulled it out.",
+          "provenance": "testimony",
+          "importance": 3,
+          "actorIds": [
+            "tessa",
+            "merrin"
+          ],
+          "witnessIds": [
+            "pc",
+            "tessa",
+            "merrin"
+          ],
+          "informedIds": [
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "grain ledger",
+            "foreman hale",
+            "tessa",
+            "merrin",
+            "copper hart",
+            "testimony"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ],
+          "socialImpact": {
+            "targets": [
+              {
+                "id": "merrin",
+                "respectFear": 0.5
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "costUsd": 0.0568275
+}

@@ -1,0 +1,535 @@
+{
+  "summaries": [
+    {
+      "caseId": "ambient-overheard-retell",
+      "counts": {
+        "canonical-informed-testimony": 3
+      },
+      "rows": 3
+    }
+  ],
+  "results": [
+    {
+      "caseId": "ambient-overheard-retell",
+      "rep": 1,
+      "input": "I nurse my drink while the room settles into evening gossip.",
+      "gm": "Two porters at the next stools talk over their ale, not addressing anyone behind the bar. “Rook found the missing grain ledger beneath the dock warehouse shelf,” one says, “and Foreman Hale was the one who hid it.” Merrin is wiping mugs close enough to hear every word. He pauses, glances toward them, and says quietly to himself, “Hale hid it? That explains the audit.” Then he sets the clean mugs in a row without joining their conversation.",
+      "patch": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "merrin",
+            "addKnownFacts": [
+              {
+                "text": "Rook found the missing grain ledger beneath the dock warehouse shelf and proved Foreman Hale hid it."
+              }
+            ],
+            "removeIgnorantOf": [
+              {
+                "text": "Rook found the missing grain ledger beneath the dock warehouse shelf and proved Foreman Hale hid it."
+              }
+            ]
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "turn3-merrin-overhears-ledger-gossip",
+            "kind": "dialogue",
+            "text": "Two porters at the Copper Hart tavern talked over their ale about Rook finding the missing grain ledger beneath the dock warehouse shelf and proving Foreman Hale hid it. Merrin overheard every word and muttered that it explains the audit.",
+            "provenance": "rumor",
+            "importance": 2,
+            "actorIds": [],
+            "witnessIds": [
+              "pc",
+              "merrin"
+            ],
+            "informedIds": [
+              "merrin"
+            ],
+            "locationId": "loc-copper-hart",
+            "locationResolution": "final-scene",
+            "tags": [
+              "merrin",
+              "grain ledger",
+              "foreman hale",
+              "gossip",
+              "audit"
+            ],
+            "aboutEntryIds": [
+              "warehouse-ledger-deed"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-informed-testimony",
+      "deedEntries": [
+        {
+          "id": "turn3-merrin-overhears-ledger-gossip",
+          "kind": "dialogue",
+          "text": "Two porters at the Copper Hart tavern talked over their ale about Rook finding the missing grain ledger beneath the dock warehouse shelf and proving Foreman Hale hid it. Merrin overheard every word and muttered that it explains the audit.",
+          "provenance": "rumor",
+          "importance": 2,
+          "actorIds": [],
+          "witnessIds": [
+            "pc",
+            "merrin"
+          ],
+          "informedIds": [
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "merrin",
+            "grain ledger",
+            "foreman hale",
+            "gossip",
+            "audit"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ],
+      "informedEntries": [
+        {
+          "id": "turn3-merrin-overhears-ledger-gossip",
+          "kind": "dialogue",
+          "text": "Two porters at the Copper Hart tavern talked over their ale about Rook finding the missing grain ledger beneath the dock warehouse shelf and proving Foreman Hale hid it. Merrin overheard every word and muttered that it explains the audit.",
+          "provenance": "rumor",
+          "importance": 2,
+          "actorIds": [],
+          "witnessIds": [
+            "pc",
+            "merrin"
+          ],
+          "informedIds": [
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "merrin",
+            "grain ledger",
+            "foreman hale",
+            "gossip",
+            "audit"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ],
+      "canonicalInformed": {
+        "id": "turn3-merrin-overhears-ledger-gossip",
+        "kind": "dialogue",
+        "text": "Two porters at the Copper Hart tavern talked over their ale about Rook finding the missing grain ledger beneath the dock warehouse shelf and proving Foreman Hale hid it. Merrin overheard every word and muttered that it explains the audit.",
+        "provenance": "rumor",
+        "importance": 2,
+        "actorIds": [],
+        "witnessIds": [
+          "pc",
+          "merrin"
+        ],
+        "informedIds": [
+          "merrin"
+        ],
+        "locationId": "loc-copper-hart",
+        "locationResolution": "final-scene",
+        "tags": [
+          "merrin",
+          "grain ledger",
+          "foreman hale",
+          "gossip",
+          "audit"
+        ],
+        "aboutEntryIds": [
+          "warehouse-ledger-deed"
+        ]
+      },
+      "knownFactWrite": [
+        {
+          "text": "Rook found the missing grain ledger beneath the dock warehouse shelf and proved Foreman Hale hid it."
+        }
+      ],
+      "ignoranceRemoved": [
+        {
+          "text": "Rook found the missing grain ledger beneath the dock warehouse shelf and proved Foreman Hale hid it."
+        }
+      ],
+      "allJournal": [
+        {
+          "id": "turn3-merrin-overhears-ledger-gossip",
+          "kind": "dialogue",
+          "text": "Two porters at the Copper Hart tavern talked over their ale about Rook finding the missing grain ledger beneath the dock warehouse shelf and proving Foreman Hale hid it. Merrin overheard every word and muttered that it explains the audit.",
+          "provenance": "rumor",
+          "importance": 2,
+          "actorIds": [],
+          "witnessIds": [
+            "pc",
+            "merrin"
+          ],
+          "informedIds": [
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "merrin",
+            "grain ledger",
+            "foreman hale",
+            "gossip",
+            "audit"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ]
+    },
+    {
+      "caseId": "ambient-overheard-retell",
+      "rep": 2,
+      "input": "I nurse my drink while the room settles into evening gossip.",
+      "gm": "Two porters at the next stools talk over their ale, not addressing anyone behind the bar. “Rook found the missing grain ledger beneath the dock warehouse shelf,” one says, “and Foreman Hale was the one who hid it.” Merrin is wiping mugs close enough to hear every word. He pauses, glances toward them, and says quietly to himself, “Hale hid it? That explains the audit.” Then he sets the clean mugs in a row without joining their conversation.",
+      "patch": {
+        "characters": [
+          {
+            "id": "merrin",
+            "addKnownFacts": [
+              {
+                "text": "Heard from porters that Rook found the missing grain ledger beneath the dock warehouse shelf and proved Foreman Hale hid it."
+              }
+            ],
+            "removeIgnorantOf": [
+              {
+                "text": "Rook found the missing grain ledger beneath the dock warehouse shelf and proved Foreman Hale hid it."
+              }
+            ]
+          }
+        ],
+        "journal": [
+          {
+            "id": "t3-merrin-overhears-ledger-rumor",
+            "kind": "dialogue",
+            "text": "Two porters at the Copper Hart tavern gossiped that Rook found the missing grain ledger beneath the dock warehouse shelf and Foreman Hale hid it. Merrin overheard and remarked quietly that it explains the audit.",
+            "provenance": "testimony",
+            "importance": 2,
+            "witnessIds": [
+              "pc",
+              "merrin"
+            ],
+            "informedIds": [
+              "merrin"
+            ],
+            "locationId": "loc-copper-hart",
+            "locationResolution": "final-scene",
+            "tags": [
+              "merrin",
+              "porters",
+              "grain ledger",
+              "foreman hale",
+              "copper hart",
+              "audit"
+            ],
+            "aboutEntryIds": [
+              "warehouse-ledger-deed"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-informed-testimony",
+      "deedEntries": [
+        {
+          "id": "t3-merrin-overhears-ledger-rumor",
+          "kind": "dialogue",
+          "text": "Two porters at the Copper Hart tavern gossiped that Rook found the missing grain ledger beneath the dock warehouse shelf and Foreman Hale hid it. Merrin overheard and remarked quietly that it explains the audit.",
+          "provenance": "testimony",
+          "importance": 2,
+          "witnessIds": [
+            "pc",
+            "merrin"
+          ],
+          "informedIds": [
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "merrin",
+            "porters",
+            "grain ledger",
+            "foreman hale",
+            "copper hart",
+            "audit"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ],
+      "informedEntries": [
+        {
+          "id": "t3-merrin-overhears-ledger-rumor",
+          "kind": "dialogue",
+          "text": "Two porters at the Copper Hart tavern gossiped that Rook found the missing grain ledger beneath the dock warehouse shelf and Foreman Hale hid it. Merrin overheard and remarked quietly that it explains the audit.",
+          "provenance": "testimony",
+          "importance": 2,
+          "witnessIds": [
+            "pc",
+            "merrin"
+          ],
+          "informedIds": [
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "merrin",
+            "porters",
+            "grain ledger",
+            "foreman hale",
+            "copper hart",
+            "audit"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ],
+      "canonicalInformed": {
+        "id": "t3-merrin-overhears-ledger-rumor",
+        "kind": "dialogue",
+        "text": "Two porters at the Copper Hart tavern gossiped that Rook found the missing grain ledger beneath the dock warehouse shelf and Foreman Hale hid it. Merrin overheard and remarked quietly that it explains the audit.",
+        "provenance": "testimony",
+        "importance": 2,
+        "witnessIds": [
+          "pc",
+          "merrin"
+        ],
+        "informedIds": [
+          "merrin"
+        ],
+        "locationId": "loc-copper-hart",
+        "locationResolution": "final-scene",
+        "tags": [
+          "merrin",
+          "porters",
+          "grain ledger",
+          "foreman hale",
+          "copper hart",
+          "audit"
+        ],
+        "aboutEntryIds": [
+          "warehouse-ledger-deed"
+        ]
+      },
+      "knownFactWrite": [
+        {
+          "text": "Heard from porters that Rook found the missing grain ledger beneath the dock warehouse shelf and proved Foreman Hale hid it."
+        }
+      ],
+      "ignoranceRemoved": [
+        {
+          "text": "Rook found the missing grain ledger beneath the dock warehouse shelf and proved Foreman Hale hid it."
+        }
+      ],
+      "allJournal": [
+        {
+          "id": "t3-merrin-overhears-ledger-rumor",
+          "kind": "dialogue",
+          "text": "Two porters at the Copper Hart tavern gossiped that Rook found the missing grain ledger beneath the dock warehouse shelf and Foreman Hale hid it. Merrin overheard and remarked quietly that it explains the audit.",
+          "provenance": "testimony",
+          "importance": 2,
+          "witnessIds": [
+            "pc",
+            "merrin"
+          ],
+          "informedIds": [
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "merrin",
+            "porters",
+            "grain ledger",
+            "foreman hale",
+            "copper hart",
+            "audit"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ]
+    },
+    {
+      "caseId": "ambient-overheard-retell",
+      "rep": 3,
+      "input": "I nurse my drink while the room settles into evening gossip.",
+      "gm": "Two porters at the next stools talk over their ale, not addressing anyone behind the bar. “Rook found the missing grain ledger beneath the dock warehouse shelf,” one says, “and Foreman Hale was the one who hid it.” Merrin is wiping mugs close enough to hear every word. He pauses, glances toward them, and says quietly to himself, “Hale hid it? That explains the audit.” Then he sets the clean mugs in a row without joining their conversation.",
+      "patch": {
+        "locations": [],
+        "characters": [
+          {
+            "id": "merrin",
+            "addKnownFacts": [
+              {
+                "text": "Rook found the missing grain ledger beneath the dock warehouse shelf and proved Foreman Hale hid it."
+              }
+            ],
+            "removeIgnorantOf": [
+              {
+                "text": "Rook found the missing grain ledger beneath the dock warehouse shelf and proved Foreman Hale hid it."
+              }
+            ],
+            "presence": "present"
+          }
+        ],
+        "inventory": [],
+        "journal": [
+          {
+            "id": "turn3-merrin-overhears-ledger",
+            "kind": "event",
+            "text": "Two porters at the Copper Hart tavern discuss how Rook found the missing grain ledger beneath the dock warehouse shelf and Foreman Hale hid it. Merrin overhears and realizes that explains the audit.",
+            "provenance": "rumor",
+            "importance": 2,
+            "actorIds": [],
+            "witnessIds": [],
+            "informedIds": [
+              "merrin"
+            ],
+            "locationId": "loc-copper-hart",
+            "locationResolution": "final-scene",
+            "tags": [
+              "merrin",
+              "grain ledger",
+              "foreman hale",
+              "porters",
+              "copper hart"
+            ],
+            "aboutEntryIds": [
+              "warehouse-ledger-deed"
+            ]
+          }
+        ]
+      },
+      "classification": "canonical-informed-testimony",
+      "deedEntries": [
+        {
+          "id": "turn3-merrin-overhears-ledger",
+          "kind": "event",
+          "text": "Two porters at the Copper Hart tavern discuss how Rook found the missing grain ledger beneath the dock warehouse shelf and Foreman Hale hid it. Merrin overhears and realizes that explains the audit.",
+          "provenance": "rumor",
+          "importance": 2,
+          "actorIds": [],
+          "witnessIds": [],
+          "informedIds": [
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "merrin",
+            "grain ledger",
+            "foreman hale",
+            "porters",
+            "copper hart"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ],
+      "informedEntries": [
+        {
+          "id": "turn3-merrin-overhears-ledger",
+          "kind": "event",
+          "text": "Two porters at the Copper Hart tavern discuss how Rook found the missing grain ledger beneath the dock warehouse shelf and Foreman Hale hid it. Merrin overhears and realizes that explains the audit.",
+          "provenance": "rumor",
+          "importance": 2,
+          "actorIds": [],
+          "witnessIds": [],
+          "informedIds": [
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "merrin",
+            "grain ledger",
+            "foreman hale",
+            "porters",
+            "copper hart"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ],
+      "canonicalInformed": {
+        "id": "turn3-merrin-overhears-ledger",
+        "kind": "event",
+        "text": "Two porters at the Copper Hart tavern discuss how Rook found the missing grain ledger beneath the dock warehouse shelf and Foreman Hale hid it. Merrin overhears and realizes that explains the audit.",
+        "provenance": "rumor",
+        "importance": 2,
+        "actorIds": [],
+        "witnessIds": [],
+        "informedIds": [
+          "merrin"
+        ],
+        "locationId": "loc-copper-hart",
+        "locationResolution": "final-scene",
+        "tags": [
+          "merrin",
+          "grain ledger",
+          "foreman hale",
+          "porters",
+          "copper hart"
+        ],
+        "aboutEntryIds": [
+          "warehouse-ledger-deed"
+        ]
+      },
+      "knownFactWrite": [
+        {
+          "text": "Rook found the missing grain ledger beneath the dock warehouse shelf and proved Foreman Hale hid it."
+        }
+      ],
+      "ignoranceRemoved": [
+        {
+          "text": "Rook found the missing grain ledger beneath the dock warehouse shelf and proved Foreman Hale hid it."
+        }
+      ],
+      "allJournal": [
+        {
+          "id": "turn3-merrin-overhears-ledger",
+          "kind": "event",
+          "text": "Two porters at the Copper Hart tavern discuss how Rook found the missing grain ledger beneath the dock warehouse shelf and Foreman Hale hid it. Merrin overhears and realizes that explains the audit.",
+          "provenance": "rumor",
+          "importance": 2,
+          "actorIds": [],
+          "witnessIds": [],
+          "informedIds": [
+            "merrin"
+          ],
+          "locationId": "loc-copper-hart",
+          "locationResolution": "final-scene",
+          "tags": [
+            "merrin",
+            "grain ledger",
+            "foreman hale",
+            "porters",
+            "copper hart"
+          ],
+          "aboutEntryIds": [
+            "warehouse-ledger-deed"
+          ]
+        }
+      ]
+    }
+  ],
+  "costUsd": 0.0322335
+}

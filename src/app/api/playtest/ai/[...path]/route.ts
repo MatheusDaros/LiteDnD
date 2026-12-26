@@ -19,7 +19,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pat
   try { body = JSON.parse(prompt); } catch { return refuse(400, "The request is not JSON."); }
   const target = vertexTarget((await params).path, body, googleProject(), new URL(request.url).searchParams.get("alt") === "sse");
   if (!target) return refuse(403, "The playtest site does not allow this call.");
-  const limit = Number(process.env.PLAYTEST_DAILY_USD ?? 20);
+  const limit = Number(process.env.PLAYTEST_DAILY_USD ?? 100);
   if (await spentTodayUsd() >= limit) return refuse(403, `Today's playtest limit of $${limit} is used up. It resets at midnight UTC.`);
 
   const startedAt = new Date();

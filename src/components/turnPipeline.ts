@@ -194,11 +194,15 @@ export async function rewriteEditedTurnMemory({
   const candidate = buildEditedTurnSession(current, messageId, replacement);
   if (!candidate) throw new Error("This is no longer the latest GM turn.");
   const turnNumber = candidate.session.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue)?.turnNumber;
-  const ledgerPatch = await extractLedgerWithRetry({
+  const onGenerationCost = costReporter(current.id, update, turnNumber);
+  const before = { ...candidate.session, activeMessages: candidate.session.activeMessages.slice(0, candidate.session.activeMessages.findIndex(({ id }) => id === messageId)) };
+  const [danger, ledgerPatch] = await Promise.all([readDanger({
+    session: before, input: candidate.playerInput, prose: replacement.prose, apiKey, models, onGenerationCost,
+  }), extractLedgerWithRetry({
     apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
     session: candidate.session, latestGmRaw: replacement.rawText, playerInput: candidate.playerInput, assetCharacters: candidate.assetCharacters,
-    onGenerationCost: costReporter(current.id, update, turnNumber),
-  }, { characterFacts: candidate.session.characterFacts, ledger: candidate.session.ledger }, turnNumber ?? candidate.session.turnCount);
+    onGenerationCost,
+  }, { characterFacts: candidate.session.characterFacts, ledger: candidate.session.ledger }, turnNumber ?? candidate.session.turnCount)]);
   let rejected: LedgerRejection[] = [];
   const saved = update((latestCurrent) => {
     const rebuilt = buildEditedTurnSession(latestCurrent, messageId, replacement);
@@ -216,7 +220,7 @@ export async function rewriteEditedTurnMemory({
       ...rebuilt.session,
       activeMessages: rebuilt.session.activeMessages.map((entry) =>
         entry.id === latest.id ? {
-          ...entry, inventoryDelta: inventoryDelta.length ? inventoryDelta : undefined,
+          ...entry, danger, inventoryDelta: inventoryDelta.length ? inventoryDelta : undefined,
           // the edit rewrote this turn's words and memory: any branched variants are answers to
           // the pre-edit fiction and must never be restorable — canon is the edit, solidified
           variants: undefined, canonIndex: undefined, ledgerPatch: undefined,

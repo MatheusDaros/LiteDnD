@@ -1262,6 +1262,15 @@ describe("danger through a turn", () => {
     expect(latest(access)?.danger).toEqual(wolves);
   });
 
+  it("follows an edit that rewrites how the turn went", async () => {
+    const access = fixture();
+    io.assessDanger.mockResolvedValueOnce(wolves);
+    await turn(access);
+    const messageId = latest(access)!.id;
+    await rewriteEditedTurnMemory({ ...settings, ...access, messageId, replacement: { prose: "The woods are empty.", rawText: "The woods are empty." } });
+    expect(latest(access)).toMatchObject({ prose: "The woods are empty.", danger: undefined });
+  });
+
   it("does not close a chapter while the danger lasts", async () => {
     const access = fixture();
     io.evaluateTurnDecisions.mockResolvedValue({ sceneChanged: false, chapterBoundary: true, isOocCompress: false });

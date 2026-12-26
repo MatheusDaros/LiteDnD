@@ -194,6 +194,22 @@ export function normalizeRecommendationFingerprint(text: string): string {
   return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ").slice(0, 120);
 }
 
+// GM chat reads campaign text, which anyone who shared a save can author, so what the model
+// proposes from it waits for the player like any other observation
+export function fileChatPreferences(profile: PlayerProfile, narratorId: string, notes: readonly string[]): PlayerProfile {
+  return notes.reduce((current, note) => {
+    const fingerprint = normalizeRecommendationFingerprint(note);
+    if (!canFileRecommendation(current, narratorId, fingerprint)) return current;
+    return {
+      ...current,
+      recommendations: [...current.recommendations, {
+        id: crypto.randomUUID(), narratorId, proposal: "Should I remember this for all your campaigns?", note,
+        fingerprint, status: "pending", createdAt: new Date().toISOString(),
+      }],
+    };
+  }, profile);
+}
+
 function axis(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 4;
 }
@@ -267,6 +283,6 @@ export function resolveRecommendationInProfile(
 export function canFileRecommendation(profile: PlayerProfile, narratorId: string, fingerprint: string): boolean {
   if (!fingerprint) return false;
   const known = (profile.notesByNarrator[narratorId] ?? []).some((note) => normalizeRecommendationFingerprint(note.text) === fingerprint);
-  const filed = profile.recommendations.some((recommendation) => recommendation.fingerprint === fingerprint);
+  const filed = profile.recommendations.some((recommendation) => recommendation.narratorId === narratorId && recommendation.fingerprint === fingerprint);
   return !known && !filed;
 }

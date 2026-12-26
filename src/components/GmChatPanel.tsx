@@ -253,7 +253,7 @@ export function GmChatPanel({ session, hasKey, onClose, onAsk, onRemoveTweaks, o
   useEffect(() => {
     const element = feed.current;
     if (element) element.scrollTop = element.scrollHeight;
-  }, [pending, session.gmChat]);
+  }, [pending, session.gmChat, pendingRecommendations.length]);
 
   function removeTweaks(values: string[]) {
     setError("");
@@ -319,20 +319,6 @@ export function GmChatPanel({ session, hasKey, onClose, onAsk, onRemoveTweaks, o
           </ul>
         </section>}
         <div ref={feed} aria-label="GM Chat messages" role="log" className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
-          {pendingRecommendations.map((recommendation) => <aside key={recommendation.id} className="rounded-xl border border-amber-300/35 bg-amber-400/8 px-3.5 py-3">
-            <p className="eyebrow mb-1.5">{persona.name} noticed something about you</p>
-            <p className="text-sm leading-relaxed text-stone-200">{recommendation.proposal}</p>
-            <div className="mt-2.5 flex items-center gap-2">
-              <button type="button" onClick={() => resolveRecommendation(recommendation, "accepted")}
-                className="rounded-lg bg-amber-400 px-2.5 py-1 text-xs font-semibold text-stone-950 transition hover:bg-amber-300">
-                Yes, remember this
-              </button>
-              <button type="button" onClick={() => resolveRecommendation(recommendation, "dismissed")}
-                className="btn-ghost rounded-lg px-2.5 py-1 text-xs">
-                Dismiss
-              </button>
-            </div>
-          </aside>)}
           {!session.gmChat.length && !pending && <div className="journal-card space-y-2 text-sm text-stone-400">
             <p>Try asking “What do we know about the harbor?” or “From now on, write in shorter paragraphs.”</p>
             <p className="text-xs text-amber-200/80">Out-of-character answers may reveal hidden motives, secrets, or off-screen events.</p>
@@ -349,6 +335,21 @@ export function GmChatPanel({ session, hasKey, onClose, onAsk, onRemoveTweaks, o
               </div>}
             </article>;
           })}
+          {pendingRecommendations.map((recommendation) => <aside key={recommendation.id} className="rounded-xl border border-amber-300/35 bg-amber-400/8 px-3.5 py-3">
+            <p className="eyebrow mb-1.5">{persona.name} noticed something about you</p>
+            <p className="text-sm leading-relaxed text-stone-200">{recommendation.proposal}</p>
+            <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-amber-100 [overflow-wrap:anywhere]">“{recommendation.note}”</p>
+            <div className="mt-2.5 flex items-center gap-2">
+              <button type="button" onClick={() => resolveRecommendation(recommendation, "accepted")}
+                className="rounded-lg bg-amber-400 px-2.5 py-1 text-xs font-semibold text-stone-950 transition hover:bg-amber-300">
+                Yes, remember this
+              </button>
+              <button type="button" onClick={() => resolveRecommendation(recommendation, "dismissed")}
+                className="btn-ghost rounded-lg px-2.5 py-1 text-xs">
+                Dismiss
+              </button>
+            </div>
+          </aside>)}
           {pending && <p role="status" className="text-sm text-stone-400">The GM is replying…</p>}
         </div>
         <form className="shrink-0 space-y-2 border-t border-stone-800 p-4 sm:px-5" onSubmit={(event) => { event.preventDefault(); void ask(Date.now()); }}>

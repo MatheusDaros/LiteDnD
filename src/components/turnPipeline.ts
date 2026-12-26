@@ -410,7 +410,7 @@ function maybeObservePlayer({ session, input, apiKey, models, onGenerationCost }
   const inputs = session.activeMessages.filter((message) => message.role === "player").slice(-10).map((message) => message.rawText);
   inputs.push(input);
   const existing = profile.notesByNarrator[persona.id] ?? [];
-  const dismissed = profile.recommendations.filter((recommendation) => recommendation.status !== "pending").map(({ fingerprint }) => fingerprint);
+  const dismissed = profile.recommendations.filter((recommendation) => recommendation.narratorId === persona.id && recommendation.status !== "pending").map(({ fingerprint }) => fingerprint);
   void observePlayerPreference({
     apiKey, model: models.mechanicsModel, playerInputs: inputs,
     existingNotes: existing.map(({ text }) => text), dismissedFingerprints: dismissed, onGenerationCost,

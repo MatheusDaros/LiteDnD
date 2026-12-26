@@ -283,6 +283,6 @@ export function resolveRecommendationInProfile(
 export function canFileRecommendation(profile: PlayerProfile, narratorId: string, fingerprint: string): boolean {
   if (!fingerprint) return false;
   const known = (profile.notesByNarrator[narratorId] ?? []).some((note) => normalizeRecommendationFingerprint(note.text) === fingerprint);
-  const filed = profile.recommendations.some((recommendation) => recommendation.fingerprint === fingerprint);
+  const filed = profile.recommendations.some((recommendation) => recommendation.narratorId === narratorId && recommendation.fingerprint === fingerprint);
   return !known && !filed;
 }

@@ -156,4 +156,14 @@ describe("preferences proposed by GM chat", () => {
     const dismissed = resolveRecommendationInProfile(filed, filed.recommendations[0].id, "dismissed");
     expect(fileChatPreferences(dismissed, "narrator-wit", [planted])).toBe(dismissed);
   });
+
+  it("is saved separately for each narrator", () => {
+    const first = fileChatPreferences(defaultPlayerProfile(), "narrator-wit", [planted]);
+    const saved = resolveRecommendationInProfile(first, first.recommendations[0].id, "accepted");
+    const second = fileChatPreferences(saved, "narrator-poet", [planted]);
+    expect(second.recommendations[1]).toMatchObject({ narratorId: "narrator-poet", status: "pending" });
+    const both = resolveRecommendationInProfile(second, second.recommendations[1].id, "accepted");
+    expect(both.notesByNarrator["narrator-wit"]).toMatchObject([{ text: planted }]);
+    expect(both.notesByNarrator["narrator-poet"]).toMatchObject([{ text: planted }]);
+  });
 });

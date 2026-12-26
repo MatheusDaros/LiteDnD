@@ -44,7 +44,7 @@ import { TurnDetails } from "./TurnDetails";
 import { ZoomableSceneImage } from "./ZoomableSceneImage";
 import { DiceRollReveal, type DiceReveal } from "./DiceRollReveal";
 import { Embers } from "./Embers";
-import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, asksToEndChapter, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, switchTurnVariant, generateCharacterTurnarounds, setCharacterPortrait, type PipelineWarningKind, type SessionUpdate } from "./turnPipeline";
+import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, asksToEndChapter, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, switchTurnVariant, generateCharacterTurnarounds, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
 import { ConversationShiftDialog } from "./ConversationShiftDialog";
 import { StoryBlockFrame } from "./StoryBlockFrame";
 import { activeDanger, closingReading, dangerBlocks, inEncounter } from "@/lib/danger";
@@ -466,7 +466,7 @@ function VisualPromptDialog({ prompt, onClose }: { prompt: string; onClose: () =
 type SharedOperation = "turn" | "chapter" | "import" | "setup" | null;
 type SharedStream = { id: string; previousTurn: number; input: string; prose: string; progress: TurnProgressState } | null;
 
-const MEMORY_LOST = "Your story was saved, but the GM could not note down this turn, so it may forget what happened in it.";
+const MEMORY_LOST = "Your story is saved, but the GM may forget this turn. To fix that, regenerate the turn from GM Tools.";
 /** An action written while the last turn finishes saving. The text itself stays in the action box until it plays. */
 type QueuedAction = { sessionId: string; text: string; afterMessageId?: string } | null;
 
@@ -492,6 +492,12 @@ function advanceStreamPhase(phase: TurnProgressPhase) {
   streamStore.write({ ...current, progress: advanceTurnProgress(current.progress, phase) });
 }
 
+/** A failed background step is being tried again. The player only needs to know the turn takes longer. */
+function markStreamSlow() {
+  const current = streamStore.read();
+  if (current && !current.progress.slow) streamStore.write({ ...current, progress: { ...current.progress, slow: true } });
+}
+
 function TurnProgressLine({ progress }: { progress: TurnProgressState }) {
   const [now, setNow] = useState(() => Date.now());
 
@@ -502,7 +508,7 @@ function TurnProgressLine({ progress }: { progress: TurnProgressState }) {
 
   return <div className="turn-enter flex w-fit max-w-full items-center gap-2 py-1 text-sm text-stone-400">
     <LoaderCircle className="shrink-0 text-amber-200 motion-safe:animate-spin" size={15} aria-hidden="true" />
-    <p role="status" aria-live="polite" className="min-w-0">{TURN_PROGRESS_LABELS[progress.phase]}</p>
+    <p role="status" aria-live="polite" className="min-w-0">{TURN_PROGRESS_LABELS[progress.phase]}{progress.slow && ". This turn is taking a little longer."}</p>
     <span aria-hidden="true" className="shrink-0 text-xs tabular-nums text-stone-500">{formatProgressDuration(now - progress.startedAt)}</span>
   </div>;
 }
@@ -815,11 +821,6 @@ export default function GameView() {
     }
   });
 
-  function handlePipelineWarning(kind: PipelineWarningKind) {
-    // the turn still played on a simpler check, and the player has nothing to do about it
-    console.warn(`Turn check fell back: ${kind}`);
-  }
-
   function renameCampaignById(id: string, title: string) {
     const saved = update(id)((current) => ({ ...current, title }));
     if (!saved) showError("Wait for the current sync or campaign update before renaming.");
@@ -929,7 +930,7 @@ export default function GameView() {
         onFactsError: (kind) => {
           if (kind === "extraction-failed") showError(MEMORY_LOST);
         },
-        onPipelineWarning: handlePipelineWarning,
+        onRetry: markStreamSlow,
         onMessage: (regenerated, narratedSession) => {
           if (settingsRef.current.ui.autoNarrationSpeech) listen(regenerated, narratedSession);
         },
@@ -976,7 +977,6 @@ export default function GameView() {
       });
       if (rejected.length) {
         console.warn("Rejected invalid ledger operations while rebuilding memory", rejected);
-        showError("The turn was edited, but the GM could not note down all of its changes.");
       }
       setEditTurnId(null);
     } finally {
@@ -1284,14 +1284,13 @@ export default function GameView() {
 
   async function openConversation(id: string, shift?: ConversationShift | null) {
     if (!shift) return;
-    const { memoriesPreserved } = await openConversationShift({ read: () => read(id), update: update(id), apiKey: settings.apiKey, models: settings.models, shift });
-    if (!memoriesPreserved) showError("The conversation ended, but some of its memories could not be saved.");
+    await openConversationShift({ read: () => read(id), update: update(id), apiKey: settings.apiKey, models: settings.models, onRetry: markStreamSlow, shift });
   }
 
   /** Whether everyone who was leaving has left. */
   async function closeConversation(id: string, shift?: ConversationShift | null) {
-    if (!shift || await closeConversationShift({ read: () => read(id), update: update(id), apiKey: settings.apiKey, models: settings.models, shift })) return true;
-    showError("Nobody has left the conversation yet, because its memories could not be saved. Your turn was saved.");
+    if (!shift || await closeConversationShift({ read: () => read(id), update: update(id), apiKey: settings.apiKey, models: settings.models, onRetry: markStreamSlow, shift })) return true;
+    showError("Your turn is saved, but nobody has left the conversation yet. Try having them leave again.");
     return false;
   }
 
@@ -1380,7 +1379,7 @@ export default function GameView() {
           read: () => read(target.id), update: recordTurn,
           dice,
           onMessage: speakReply,
-          onPipelineWarning: handlePipelineWarning,
+          onRetry: markStreamSlow,
           onProgress: advanceStreamPhase,
           onProse: (prose) => {
             const current = streamStore.read();
@@ -1388,11 +1387,9 @@ export default function GameView() {
           },
         });
         if (outcome.interrupted) {
-          const result = await exitDialogue({ interrupted: true, read: () => read(target.id), update: recordTurn, apiKey: settings.apiKey, models: settings.models });
+          const result = await exitDialogue({ interrupted: true, read: () => read(target.id), update: recordTurn, apiKey: settings.apiKey, models: settings.models, onRetry: markStreamSlow });
           settled = result.memoriesPreserved;
-          setNotice(result.memoriesPreserved
-            ? "The scene interrupts — the conversation is cut short."
-            : "The scene interrupts — the conversation is cut short. Some of its memories could not be saved.");
+          setNotice("The scene interrupts — the conversation is cut short.");
         } else settled = await closeConversation(target.id, decided?.shift);
       } else {
         const played = await runTurn({
@@ -1410,7 +1407,7 @@ export default function GameView() {
             settled = false;
             showError(MEMORY_LOST);
           },
-          onPipelineWarning: handlePipelineWarning,
+          onRetry: markStreamSlow,
           onMessage: (message, narratedSession) => {
             if (settingsRef.current.ui.autoNarrationSpeech) listen(message, narratedSession);
           },
@@ -1462,7 +1459,7 @@ export default function GameView() {
           read: () => read(target.id), update: update(target.id),
           dice: committed,
           onMessage: speakReply,
-          onPipelineWarning: handlePipelineWarning,
+          onRetry: markStreamSlow,
           onProgress: advanceStreamPhase,
           onProse: (prose) => {
             const current = streamStore.read();
@@ -1470,11 +1467,9 @@ export default function GameView() {
           },
         });
         if (outcome.interrupted) {
-          const result = await exitDialogue({ interrupted: true, read: () => read(target.id), update: update(target.id), apiKey: settings.apiKey, models: settings.models });
+          const result = await exitDialogue({ interrupted: true, read: () => read(target.id), update: update(target.id), apiKey: settings.apiKey, models: settings.models, onRetry: markStreamSlow });
           settled = result.memoriesPreserved;
-          setNotice(result.memoriesPreserved
-            ? "The scene interrupts — the conversation is cut short."
-            : "The scene interrupts — the conversation is cut short. Some of its memories could not be saved.");
+          setNotice("The scene interrupts — the conversation is cut short.");
         } else settled = await closeConversation(target.id, target.pendingDiceCheck.conversationShift);
       } else {
         const scene = await runTurn({
@@ -1493,7 +1488,7 @@ export default function GameView() {
             settled = false;
             showError(MEMORY_LOST);
           },
-          onPipelineWarning: handlePipelineWarning,
+          onRetry: markStreamSlow,
           onMessage: (message, narratedSession) => {
             if (settingsRef.current.ui.autoNarrationSpeech) listen(message, narratedSession);
           },
@@ -1525,11 +1520,10 @@ export default function GameView() {
     if (!target?.activeDialogue || campaignMutationBusy()) return;
     operationStore.write("turn");
     try {
-      const result = await exitDialogue({
+      await exitDialogue({
         read: () => read(target.id), update: update(target.id),
         apiKey: settings.apiKey, models: settings.models,
       });
-      if (!result.memoriesPreserved) showError("The conversation ended, but some of its memories could not be saved.");
     } finally {
       operationStore.write(null);
     }

@@ -5,6 +5,7 @@ export type TurnProgressPhase = (typeof TURN_PROGRESS_PHASES)[number];
 export interface TurnProgressState {
   phase: TurnProgressPhase;
   startedAt: number;
+  slow?: boolean;
 }
 
 export function createTurnProgress(initialPhase: TurnProgressPhase = "reading", now = Date.now()): TurnProgressState {

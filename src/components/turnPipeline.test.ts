@@ -1423,9 +1423,10 @@ describe("changing who is in a conversation", () => {
   });
 
   it("counts only this conversation as missed by someone who joins it late, every time", async () => {
+    io.summarizeConversation.mockResolvedValue("They talked.");
     const access = talk();
     const line = (id: string, turnNumber: number) => ({ id, role: "gm" as const, rawText: id, prose: id, turnNumber, createdAt: "", dialogue: true });
-    access.update((session) => ({ ...session, activeMessages: [line("old", 1), ...session.activeMessages],
+    access.update((session) => ({ ...session, activeMessages: [line("old", 1), ...session.activeMessages.map((message) => ({ ...message, blockId: "talk" }))],
       storyBlocks: [{ id: "talk", kind: "talk", people: ["serah"] }], activeDialogue: { ...session.activeDialogue!, blockId: "talk" } }));
     await changeDialogueParticipants({ ...access, ...settings, joining: ["orsin"], leaving: [] });
     expect(access.read().activeDialogue?.absences?.orsin).toEqual([{ after: "old", until: "m2" }]);

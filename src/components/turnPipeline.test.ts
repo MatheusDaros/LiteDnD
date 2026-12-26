@@ -1220,6 +1220,26 @@ describe("turn branching", () => {
     update((current) => switchTurnVariant({ session: current, messageId: "g1", canonIndex: 2 }));
     expect(read().activeMessages[1].sceneImageId).toBe(sceneImageId);
   });
+
+  it("attaches in-flight art to the same canon after its variants are solidified", async () => {
+    const { read, update } = fixture();
+    const session = switchTurnVariant({ session: branchedSession(), messageId: "g1", canonIndex: 0 })!;
+    update(() => session);
+    const message = session.activeMessages[1];
+    io.directSceneImagePrompt.mockResolvedValue({ ledger: "", primaryPrompt: "A quiet doorway", negativeTags: "" });
+    io.generateSceneImage.mockResolvedValue("data:image/png;base64,Ag==");
+    io.saveSceneImage.mockImplementationOnce(async () => {
+      update((current) => replaceTurnMemorySnapshots(current, "g-next", { characterFacts: [], ledger: current.ledger }));
+    });
+
+    await paintScene({ ...settings, session, message, read, update });
+
+    const solidified = read().activeMessages[1];
+    expect(solidified.variants).toBeUndefined();
+    expect(solidified.sceneImageId).toBe(io.saveSceneImage.mock.calls[0][0]);
+    expect(solidified.scenePrompt).toContain("A quiet doorway");
+    expect(io.deleteSceneImages).not.toHaveBeenCalled();
+  });
 });
 
 describe("changing who is in a conversation", () => {

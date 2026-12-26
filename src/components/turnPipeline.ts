@@ -80,7 +80,11 @@ export function replaceTurnMemorySnapshots(session: GameSession, messageId: stri
     activeMessages: session.activeMessages.map((entry) => {
       // the branch point dies with the snapshot: once memoryBefore is gone there is no faithful
       // rollback, so variants and replay patches are dead weight — canon is solidified forever
-      const stripped = (entry.memoryBefore || entry.variants) ? { ...entry, memoryBefore: undefined, variants: undefined, canonIndex: undefined, ledgerPatch: undefined } : entry;
+      const canon = entry.canonIndex === undefined ? undefined : entry.variants?.[entry.canonIndex];
+      const stripped = (entry.memoryBefore || entry.variants) ? {
+        ...entry, createdAt: canon?.createdAt ?? entry.createdAt,
+        memoryBefore: undefined, variants: undefined, canonIndex: undefined, ledgerPatch: undefined,
+      } : entry;
       return entry.id === messageId && entry.role === "gm" ? { ...stripped, memoryBefore } : stripped;
     }),
   };
@@ -1353,7 +1357,7 @@ export async function paintScene({
   const activeVariantIndex = message.canonIndex;
   const generation = (entry: ChatMessage) => (entry.canonIndex === undefined ? undefined : entry.variants?.[entry.canonIndex]?.createdAt) ?? entry.createdAt;
   const sameTurn = (entry: ChatMessage) => entry.id === message.id && entry.prose === message.prose
-    && entry.canonIndex === activeVariantIndex && generation(entry) === generation(message);
+    && (!entry.variants || entry.canonIndex === activeVariantIndex) && generation(entry) === generation(message);
   const hasTarget = () => read()?.activeMessages.some(sameTurn);
   if (!hasTarget() || !generationEnabled(autoSceneImages)) return;
 

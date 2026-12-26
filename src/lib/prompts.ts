@@ -321,7 +321,7 @@ function dangerBlock(session: GameSession): string[] {
 }
 
 /** Placed last in the prompt, because long earlier prose otherwise pulls each new turn toward its own length. */
-const DANGER_PACE = "## Pace (sets the length of this turn's prose)\nDanger plays fast, like quick exchanges at a table. The whole prose is one or two short lines, 40 words at most: the action lands or fails, then the danger answers. One short shout may join them when someone would really speak. Every sentence changes the situation; the place, the weather, and everyone's looks are already known. Then the turn goes back to the player. When this turn ends the danger, a short paragraph may show how it ended. A length set by the permanent narration tweaks comes first.";
+const DANGER_PACE = "## Pace (sets the length of this turn's prose)\nDanger plays fast, like quick exchanges at a table. An ordinary beat (an attack, a dodge, a step, a missed grab) is one or two short lines, 40 words at most: the action lands or fails, then the danger answers. One short shout may join them when someone would really speak. Every sentence changes the situation; the place, the weather, and everyone's looks are already known. Then the turn goes back to the player. A crucial moment earns one paragraph: someone falls or dies, the danger ends, or something happens that changes what this fight is about. A length set by the permanent narration tweaks comes first.";
 
 export function buildNarrationContext(
   session: GameSession,
@@ -423,7 +423,7 @@ export function buildDialogueContext(
     options.interrupt
       ? "## Interruption\nThe volatile scene NOW interrupts the conversation — narrate the interruption through the participants' reactions and end the dialogue."
       : "## Player intent\n" + JSON.stringify(playerInput),
-    "## Pace\nSpeech carries this reply: the YOU line, then one to three short sentences from each person who answers. At most one italic action beat of about 12 words in the whole reply, only for a gesture that changes what the words mean.",
+    "## Pace\nSpeech carries this reply: the YOU line, then one to three short sentences from each person who answers. An ordinary reply holds at most one italic action beat of about 12 words, for a gesture that changes what the words mean. A crucial moment earns one short paragraph of narration in italics: a revelation, a betrayal, or an act that changes where these people stand with each other.",
   ].filter(Boolean).join("\n\n");
 }
 

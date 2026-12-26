@@ -44,6 +44,9 @@ const scenes: Record<string, { start: () => HeadlessContext; talk?: string[]; be
   "punch starts a fight": { start: shed, beats: [
     { input: "I punch Orsin in the jaw", startsDanger: true, force: "success" }, { input: "I kick the stool out from under him" }, { input: "I grab the ledger and shove past him to the door" },
   ] },
+  "crucial moment": { start: wolves, beats: [
+    { input: "I sidestep and jab the torch at the nearest wolf", force: "success" }, { input: "I throw myself at the lead wolf and drive the hatchet into its skull to break the pack", force: "criticalSuccess" },
+  ] },
   wolves: { start: wolves, beats: [
     { input: "I swing the torch at the nearest wolf", force: "success" }, { input: "I back up onto the cart", force: "failure" },
     { input: "I bury the hatchet in the one that jumps at me", force: "success" }, { input: "I hurl the torch into the lead wolf's face and scream", force: "success" },

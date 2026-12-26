@@ -20,6 +20,11 @@ it("splits batches by size without losing or reordering events, even one bigger 
   expect(seen).toEqual(["a", "b", "c", "d"]);
 });
 
+it("leaves out embedded pictures but keeps the text around them", () => {
+  const { lines } = recorder.takeBatch([{ at: 1, kind: "save", session: { portrait: `data:image/png;base64,${"iVBO/+9".repeat(1000)}==`, name: "Tomas", icon: "data:image/png;base64,AAAA" } }]);
+  expect(JSON.parse(lines).session).toEqual({ portrait: "[image/png, 7024 characters]", name: "Tomas", icon: "data:image/png;base64,AAAA" });
+});
+
 it("sends a failed batch again under the same number, then moves on", async () => {
   const fetchMock = vi.fn().mockResolvedValueOnce(new Response(null, { status: 503 })).mockImplementation(async () => new Response(null, { status: 204 }));
   vi.stubGlobal("fetch", fetchMock);

@@ -1,3 +1,4 @@
+import { PLAYTEST, PLAYTEST_KEY } from "./playtest";
 import { validDangerReading } from "./danger";
 import { validDiceCheckPlan, validDiceRoll, validPendingDiceCheck } from "./dice";
 import { parseCampaignLedgerPatch } from "./ledger";
@@ -37,7 +38,7 @@ export interface StoredApiKeyState {
 }
 
 export function loadApiKey(): string | null {
-  return read(keys.apiKey);
+  return PLAYTEST ? PLAYTEST_KEY : read(keys.apiKey);
 }
 
 export function loadApiKeyState(): StoredApiKeyState | null {

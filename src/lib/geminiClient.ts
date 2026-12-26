@@ -1,3 +1,4 @@
+import { playtestHttpOptions } from "./playtest";
 import { GoogleGenAI, ThinkingLevel, type Decisions, type GenerateContentResponse, type ImageContent } from "@google/genai";
 import { parseImageDirectionResponse, stripJsonFence, stripTitleQuotes } from "./parser";
 import { stripDialogueMarkup } from "./dialogue";
@@ -71,12 +72,12 @@ function reportFixedCost(request: ModelRequest, kind: GenerationCostKind, detail
 
 function createClient(apiKey: string): GoogleGenAI {
   if (!apiKey.trim()) throw new Error("A Google AI Studio API key is required.");
-  return new GoogleGenAI({ apiKey });
+  return new GoogleGenAI({ apiKey, httpOptions: playtestHttpOptions() });
 }
 
 function createInteractionClient(apiKey: string, timeout?: number): GoogleGenAI {
   if (!apiKey.trim()) throw new Error("A Google AI Studio API key is required.");
-  return new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1beta", ...(timeout ? { timeout } : {}) } });
+  return new GoogleGenAI({ apiKey, httpOptions: { ...playtestHttpOptions(), apiVersion: "v1beta", ...(timeout ? { timeout } : {}) } });
 }
 
 type ThinkingDepth = keyof Pick<typeof ThinkingLevel, "MINIMAL" | "LOW" | "MEDIUM" | "HIGH">;

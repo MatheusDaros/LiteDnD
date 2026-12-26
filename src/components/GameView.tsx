@@ -1839,7 +1839,7 @@ export default function GameView() {
         Saved campaigns could not be read. Check this browser’s storage before starting another story.
       </main> : !session ? <>
         {notice && <p role="alert" className="mx-auto mt-5 px-5 text-sm text-rose-300">{notice}</p>}
-        {showSetup ? <SetupFlow initialDraft={setupDraft ?? undefined} hasKey={Boolean(settings.apiKey)} locked={mutationLocked} onSettings={() => setShowSettings(true)} onBegin={begin} onDeriveSheet={deriveSheet} onImport={restoreSave}
+        {showSetup ? <SetupFlow initialDraft={setupDraft ?? undefined} hasKey={Boolean(settings.apiKey)} canPaint={Boolean(settings.apiKey) && !settings.textOnly} locked={mutationLocked} onSettings={() => setShowSettings(true)} onBegin={begin} onDeriveSheet={deriveSheet} onImport={restoreSave}
           onGeneratePortrait={(world, visualAnchor, physicalProperties) => generateReferencePortrait({
             apiKey: settings.apiKey, model: settings.models.imageModel,
             subject: { world, visualAnchor, physicalProperties, role: "Player character" },

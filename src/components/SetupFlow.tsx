@@ -49,9 +49,10 @@ function sheetInputKeyFor(worldPrompt: string, characterPrompt: string, properti
   return JSON.stringify([clean(worldPrompt), clean(characterPrompt), Object.keys(properties).sort().map((key) => [key, clean(properties[key] ?? "")])]);
 }
 
-export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, onDeriveSheet, onImport, onAssistant, onGeneratePortrait, onTweakPortrait, onGenerateWorldBrief, onReviseWorldBrief, onPaintBriefEntity, autoPaintBriefCast, onCharacterSuggestions, onAssessWorldFit }: {
+export function SetupFlow({ initialDraft, hasKey, canPaint, locked, onSettings, onBegin, onDeriveSheet, onImport, onAssistant, onGeneratePortrait, onTweakPortrait, onGenerateWorldBrief, onReviseWorldBrief, onPaintBriefEntity, autoPaintBriefCast, onCharacterSuggestions, onAssessWorldFit }: {
   initialDraft?: SetupDraft;
   hasKey: boolean;
+  canPaint: boolean;
   locked: boolean;
   onSettings: () => void;
   onBegin: (worldPrompt: string, characterPrompt: string, properties: CharacterSetupProperties, portrait: string | undefined, worldFitNote: string | undefined, setup: { difficulty: GameDifficulty; sheet?: CharacterSheetProposal; worldCast?: { name: string; summary: string; portrait?: string }[]; systemPressures?: import("@/lib/types").SystemPressure[] }) => Promise<void>;
@@ -367,7 +368,7 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
   }
 
   function paintBriefEntity(entity: WorldBriefEntity, worldContext?: string) {
-    if (!hasKey || briefPainted.current.has(entity.name)) return;
+    if (!canPaint || briefPainted.current.has(entity.name)) return;
     briefPainted.current.add(entity.name);
     setBriefPortraitBusy((current) => ({ ...current, [entity.name]: true }));
     void onPaintBriefEntity({ name: entity.name, summary: entity.summary, worldPrompt: worldContext ?? fullWorldPrompt })
@@ -626,7 +627,7 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
             <WorldBriefStep brief={worldBrief} status={detailsStatus} stale={briefIsStale}
               iterating={briefIterating} replies={briefReplies} iterationError={briefIterationError}
               portraits={briefPortraits} portraitBusy={briefPortraitBusy}
-              hasKey={hasKey} busy={busy} instruction={briefInstruction} onInstructionChange={setBriefInstruction}
+              hasKey={hasKey} canPaint={canPaint} busy={busy} instruction={briefInstruction} onInstructionChange={setBriefInstruction}
               onIterate={iterateBrief} onRegenerate={() => void generateBrief()} onPaint={paintBriefEntity} />
           </div>
           <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8" style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}>

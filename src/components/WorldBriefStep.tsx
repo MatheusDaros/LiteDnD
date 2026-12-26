@@ -68,7 +68,7 @@ function EntitySection({ title, icon: Icon, entries, portraits, portraitBusy, pa
   );
 }
 
-export function WorldBriefStep({ brief, status, stale, iterating, replies, iterationError, portraits, portraitBusy, hasKey, busy, instruction, onInstructionChange: setInstruction, onIterate, onRegenerate, onPaint }: {
+export function WorldBriefStep({ brief, status, stale, iterating, replies, iterationError, portraits, portraitBusy, hasKey, canPaint, busy, instruction, onInstructionChange: setInstruction, onIterate, onRegenerate, onPaint }: {
   brief: WorldBrief | undefined;
   status: "idle" | "loading" | "ready" | "failed";
   stale: boolean;
@@ -78,6 +78,7 @@ export function WorldBriefStep({ brief, status, stale, iterating, replies, itera
   portraits: Record<string, string>;
   portraitBusy: Record<string, boolean>;
   hasKey: boolean;
+  canPaint: boolean;
   busy: boolean;
   instruction: string;
   onInstructionChange: (instruction: string) => void;
@@ -148,9 +149,9 @@ export function WorldBriefStep({ brief, status, stale, iterating, replies, itera
 
       <EntitySection title="Locations" icon={MapPin} entries={brief.locations} />
       <EntitySection title="Starting characters" icon={Users} entries={brief.startingCharacters}
-        portraits={portraits} portraitBusy={portraitBusy} paintable={hasKey} onPaint={onPaint} />
+        portraits={portraits} portraitBusy={portraitBusy} paintable={canPaint} onPaint={onPaint} />
       <EntitySection title="Public figures" icon={VenetianMask} entries={brief.publicFigures}
-        portraits={portraits} portraitBusy={portraitBusy} paintable={hasKey} onPaint={onPaint} />
+        portraits={portraits} portraitBusy={portraitBusy} paintable={canPaint} onPaint={onPaint} />
       <EntitySection title="Factions" icon={Landmark} entries={brief.factions} />
       {brief.systemPressures?.length ? <section aria-label="World mechanics" className="space-y-2">
         <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-500"><Zap size={14} className="accent" aria-hidden="true" /> World mechanics</h3>

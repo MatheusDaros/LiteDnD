@@ -447,6 +447,8 @@ export interface StoryBlock {
   /** For danger, which is read from the messages and never stored as a block. */
   reading?: DangerReading;
   ended?: true;
+  /** Who had missed what when the talk closed, so the next conversation still knows it. */
+  absences?: ActiveDialogue["absences"];
 }
 
 export interface ActiveDialogue {

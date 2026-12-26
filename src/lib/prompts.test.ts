@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildNarrationContext, chapterDecisionContext } from "./prompts";
+import { DIALOGUE_SYSTEM_PROMPT, WORLD_SIMULATION_SYSTEM_PROMPT, buildDialogueContext, buildDicePlanningPrompt, buildNarrationContext, chapterDecisionContext, withPlayerWords } from "./prompts";
 import { createEmptyCampaignLedger, type GameSession, type JournalEntry } from "./types";
 
 function journal(partial: Partial<JournalEntry> & Pick<JournalEntry, "id" | "text" | "turnNumber" | "importance">): JournalEntry {
@@ -107,7 +107,8 @@ it("keeps extraction input compact instead of resending the whole chapter transc
   // state/new-money/coinage rules — each sentence there pins a failure observed in live play
   // → 12100 for contextual magnitude judgment guidance + socialImpact visibility in the
   // journal slice — the model cannot judge repetition against history it cannot see
-  expect(prompt.length).toBeLessThan(12100);
+  // → 12250 so a recorded death lasts until its cause of return is named
+  expect(prompt.length).toBeLessThan(12250);
 });
 
 
@@ -232,6 +233,22 @@ it("preserves both ends of an overlong recent message in narration context", () 
 });
 
 
+describe("encounter pace", () => {
+  const inDanger = (ended?: true): GameSession => ({ ...fixture(), activeMessages: [{ id: "g1", role: "gm", turnNumber: 1, rawText: "x", prose: "x", createdAt: "", danger: { title: "Wolves", status: "Circling", ended } }] });
+
+  it("reaches conversations and danger only", () => {
+    expect(buildDialogueContext(fixture(), "I nod", { participantIds: [] })).toContain("## Pace");
+    expect(buildNarrationContext(inDanger(), "I swing", false)).toContain("## Pace");
+    expect(buildNarrationContext(fixture(), "I punch him", false, { mayStartDanger: true })).toContain("## Pace");
+    for (const prompt of [
+      buildNarrationContext(fixture(), "I look at the sky", false),
+      buildNarrationContext(fixture(), "", true),
+      buildNarrationContext(inDanger(true), "I catch my breath", false),
+      WORLD_SIMULATION_SYSTEM_PROMPT, DIALOGUE_SYSTEM_PROMPT,
+    ]) expect(prompt).not.toMatch(/## Pace|back-and-forth/);
+  });
+});
+
 describe("dice gate input", () => {
   it("includes world description and character capabilities so impossible-in-world actions can be refused", async () => {
     const { buildDiceGateInput } = await import("./prompts");
@@ -267,5 +284,60 @@ describe("world mechanics in play", () => {
     const without = buildNarrationContext(fixture(), "I feed in the alley.", false);
     expect(without).not.toContain("World Mechanics In Play");
     expect(without).not.toContain("Masquerade");
+  });
+});
+
+describe("facts the GM must not lose", () => {
+  it("treats a dead player's words as a wish, and a living one's as the action", () => {
+    const session = fixture();
+    expect(buildNarrationContext(session, "I lunge", false)).toContain("Execute only the action declared");
+    session.characterFacts[0].healthState = "dead";
+    const context = buildNarrationContext(session, "I lunge", false);
+    expect(context).toContain("Courier is dead, so these words are a wish");
+    expect(context).not.toContain("Execute only the action declared");
+  });
+
+  it("keeps a dead player character silent in a conversation", () => {
+    const session = fixture();
+    expect(buildDialogueContext(session, "I greet her", { participantIds: [] })).toContain("## Player intent");
+    session.characterFacts[0].healthState = "dead";
+    const context = buildDialogueContext(session, "I greet her", { participantIds: [] });
+    expect(context).toContain("Courier is dead, so these words are a wish");
+    expect(context).not.toContain("## Player intent");
+  });
+
+  it("tells story turns and dice plans what someone was away for, during the talk and after it", () => {
+    const line = (id: string, prose: string) => ({ id, role: "gm" as const, turnNumber: 20, rawText: prose, prose, dialogue: true, createdAt: "" });
+    const session: GameSession = { ...fixture(), activeMessages: [line("m1", "Welcome."), line("m2", "Ninety gold."), line("m3", "Sal is back.")] };
+    const gate = { secret: false, savingThrow: false, passive: false };
+    const missed = '[{"name":"Sal","didNotHear":["gm: Ninety gold."]}]';
+    const absences = { sal: [{ after: "m1", until: "m2" }] };
+    const talking: GameSession = { ...session, activeDialogue: { participantIds: ["sal"], startedAtTurn: 1, volatility: "calm", exchangesSinceExtraction: 0, absences } };
+    const over: GameSession = { ...session, storyBlocks: [{ id: "b", kind: "talk", people: ["sal"], ended: true, absences }] };
+    for (const state of [talking, over]) {
+      expect(buildNarrationContext(state, "What was the price?", false)).toContain(missed);
+      expect(buildDicePlanningPrompt(state, "What was the price?", gate)).toContain(missed);
+    }
+    const stillAway: GameSession = { ...over, storyBlocks: [{ ...over.storyBlocks![0], absences: { sal: [{ after: "m1" }] } }] };
+    expect(buildNarrationContext(stillAway, "Go on", false)).toContain('"didNotHear":["gm: Ninety gold.","gm: Sal is back."]');
+    expect(buildNarrationContext(session, "Go on", false)).not.toContain("didNotHear");
+    expect(buildDicePlanningPrompt(session, "Go on", gate)).not.toContain("saidWhileAway");
+  });
+
+  it("keeps what the player typed beside its rewrite, and adds nothing when they match", () => {
+    expect(withPlayerWords("Rook whispers to her.", 'I offer ninety crowns, password "marigold"')).toContain('ninety crowns, password "marigold"');
+    expect(withPlayerWords("I wave.", " I wave. ")).toBe("I wave.");
+    expect(withPlayerWords("I wave.")).toBe("I wave.");
+  });
+
+  it("repeats the wounds of those present beside the action, never of those elsewhere or in an opening", () => {
+    const session = fixture();
+    session.characterFacts[1].conditions = ["dead"];
+    session.characterFacts[2].conditions = ["broken leg"];
+    const bodies = buildNarrationContext(session, "I kneel", false).split("## Bodies Right Now")[1];
+    expect(bodies).toContain("Mara Vale");
+    expect(bodies).not.toContain("broken leg");
+    expect(buildNarrationContext(session, "I kneel", true)).not.toContain("## Bodies Right Now");
+    expect(buildNarrationContext(fixture(), "I kneel", false)).not.toContain("## Bodies Right Now");
   });
 });

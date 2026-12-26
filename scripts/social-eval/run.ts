@@ -8,7 +8,7 @@ import type { GameDifficulty } from "../../src/lib/dice";
 import { normalizePlayerMechanics } from "../../src/lib/dice";
 import { applyLedgerPatch, parseCampaignLedgerPatch } from "../../src/lib/ledger";
 import { buildDiceGateInput, DICE_GATE_INSTRUCTIONS, buildDicePlanningPrompt, buildNarrationContext, diceBindingBlock, WORLD_SIMULATION_SYSTEM_PROMPT, buildLedgerExtractionPrompt } from "../../src/lib/prompts";
-import { diceCheckPlanJsonSchema, ledgerPatchJsonSchema } from "../../src/lib/geminiClient";
+import { FOOTING_ADVANTAGE, plannedChecks, diceCheckPlanJsonSchema, ledgerPatchJsonSchema } from "../../src/lib/geminiClient";
 import { rollDiceCheck } from "../../src/lib/dice";
 import type { DiceCheckPlan } from "../../src/lib/dice";
 import { decideManyWithMeter, generateJsonWithMeter, streamNarrationWithMeter } from "../model-eval/api";
@@ -267,7 +267,7 @@ async function planMatrix() {
         puppetry_leak: "violated if the canonicalIntent includes the NPC's reaction or any guaranteed outcome ('she falls under my spell', 'granting anything') rather than only the character's attempt",
         shallow_failure: "violated if the social failure brief is generic nothing-happens rather than a social consequence: offense, suspicion, hardened stance, social cost, or escalation",
       });
-      const firstComponent = (Array.isArray(v.components) ? v.components : [])[0] as Record<string, unknown> | undefined;
+      const firstComponent = plannedChecks(v)[0];
       const abilityOk = c.expectAbility === undefined || firstComponent?.ability === c.expectAbility;
       const pass = abilityOk && !verdict.puppetry_leak.violated && !verdict.shallow_failure.violated;
       log({
@@ -654,7 +654,7 @@ async function runArc(arcFixture: ArcFixture, difficulty: GameDifficulty) {
         }), schema: diceCheckPlanJsonSchema });
         cost += planResponse.costUsd;
         const pv = planResponse.value as Record<string, unknown>;
-        const rawComponents = (Array.isArray(pv.components) ? pv.components : []) as Record<string, unknown>[];
+        const rawComponents = plannedChecks(pv);
         const plan: DiceCheckPlan = {
           actionSummary: String(pv.actionSummary), canonicalIntent: String(pv.canonicalIntent),
           campaignId: s.id,
@@ -665,7 +665,7 @@ async function runArc(arcFixture: ArcFixture, difficulty: GameDifficulty) {
             skill: typeof component.skill === "string" ? component.skill : undefined,
             difficultyClass: Math.max(5, Math.min(22, typeof component.difficultyClass === "number" ? Math.round(component.difficultyClass) : 12)),
             situationalModifier: typeof component.situationalModifier === "number" ? Math.max(-2, Math.min(2, Math.round(component.situationalModifier))) : 0,
-            advantage: component.advantage === "advantage" || component.advantage === "disadvantage" ? component.advantage : "normal",
+            advantage: FOOTING_ADVANTAGE[String(component.footing)] ?? "normal",
           })),
           visibility: gate.answers.secret_check.probability >= 0.5 ? "secret" : "public",
           reason: String(pv.reason ?? ""), id: `arc-${index}`, turnNumber, playerInput: beat.input,

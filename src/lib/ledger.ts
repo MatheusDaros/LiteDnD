@@ -36,6 +36,8 @@ export interface CharacterLedgerPatch {
   /** Durable agenda evolution: partial updates merge into the character's existing agenda; progress moves forward, never sideways. */
   agenda?: { want?: string; scheme?: string; leverage?: string; progress?: string };
   healthState?: string;
+  /** What in the story returned someone who was dead. The GM decides; without it a death stands. */
+  broughtBackBy?: string;
   clearHealthState?: boolean;
   addConditions?: string[];
   removeConditions?: string[];
@@ -222,6 +224,11 @@ function cloneState(characterFacts: CharacterFacts[], ledger: CampaignLedger): {
   return structuredClone({ characterFacts, ledger });
 }
 
+/** Extraction is told to record a death as exactly "dead". */
+export function isDead(healthState: string | undefined): boolean {
+  return healthState?.trim().toLowerCase() === "dead";
+}
+
 function rejectionsPush(rejected: LedgerRejection[], section: LedgerRejection["section"], index: number, reason: string) {
   rejected.push({ section, index, reason });
 }
@@ -258,9 +265,40 @@ export function diffInventory(before: InventoryItem[], after: InventoryItem[]): 
   return lines;
 }
 
+const placeKey = (value: string) => normalized(value).replace(/^new:/, "").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
+
+/**
+ * Points every place reference in a patch at a known location. Models name the same place with and without
+ * its `new:` prefix, or by its label. A `new:` place nobody defined is still a place the story named, so it is added.
+ */
+function resolvePlaces(patch: CampaignLedgerPatch, ledger: CampaignLedger, turnNumber: number): CampaignLedgerPatch {
+  const resolve = (reference: string): string => {
+    const id = clean(reference);
+    if (!id || ledger.locations.some((location) => location.id === id)) return id;
+    const key = placeKey(id);
+    const matches = ledger.locations.filter((location) => placeKey(location.id) === key || placeKey(location.label) === key);
+    if (key && matches.length === 1) return matches[0].id;
+    if (matches.length || !/^new:[a-z0-9]/.test(id)) return id;
+    const words = key.replace(/-/g, " ");
+    ledger.locations.push({ id, label: words[0].toUpperCase() + words.slice(1), firstTurn: turnNumber, updatedTurn: turnNumber });
+    return id;
+  };
+  const holder = (value: InventoryHolder | undefined): InventoryHolder | undefined =>
+    value?.type === "location" ? { ...value, locationId: resolve(value.locationId) } : value;
+  return {
+    ...patch,
+    ...(patch.playerLocationId ? { playerLocationId: resolve(patch.playerLocationId) } : {}),
+    ...(patch.characters ? { characters: patch.characters.map((entry) => entry.locationId ? { ...entry, locationId: resolve(entry.locationId) } : entry) } : {}),
+    ...(patch.inventory ? { inventory: patch.inventory.map((entry) => ({
+      ...entry, ...(entry.holder ? { holder: holder(entry.holder) } : {}), ...(entry.to ? { to: holder(entry.to) } : {}),
+    })) } : {}),
+    ...(patch.journal ? { journal: patch.journal.map((entry) => entry.locationId ? { ...entry, locationId: resolve(entry.locationId) } : entry) } : {}),
+  };
+}
+
 export function applyLedgerPatch(
   state: { characterFacts: CharacterFacts[]; ledger: CampaignLedger },
-  patch: CampaignLedgerPatch,
+  proposed: CampaignLedgerPatch,
   turnNumber: number,
   createdAt = new Date().toISOString(),
 ): ApplyLedgerPatchResult {
@@ -274,7 +312,7 @@ export function applyLedgerPatch(
     ignoranceRemovals: KnowledgePatch[];
   }> = [];
 
-  for (const [index, locationPatch] of (patch.locations ?? []).entries()) {
+  for (const [index, locationPatch] of (proposed.locations ?? []).entries()) {
     const id = clean(locationPatch.id);
     const label = clean(locationPatch.label);
     if (!id || !label) {
@@ -294,6 +332,7 @@ export function applyLedgerPatch(
     }
   }
 
+  const patch = resolvePlaces(proposed, ledger, turnNumber);
   const locationIds = () => new Set(ledger.locations.map(({ id }) => id));
   let playerLocationChanged = false;
   if (patch.clearPlayerLocation && patch.playerLocationId) {
@@ -353,10 +392,6 @@ export function applyLedgerPatch(
       rejectionsPush(rejected, "characters", index, "Use playerLocationId for player movement; character location patches cannot move the player.");
       continue;
     }
-    if (existing?.isPlayer && characterPatch.presence === "absent") {
-      rejectionsPush(rejected, "characters", index, "The player character cannot be absent from their own scene.");
-      continue;
-    }
 
     const target = existing ?? {
       id,
@@ -390,13 +425,13 @@ export function applyLedgerPatch(
       };
       if (merged.want) target.agenda = merged;
     }
-    if (characterPatch.clearHealthState && characterPatch.healthState !== undefined) {
-      rejectionsPush(rejected, "characters", index, "Health state cannot be set and cleared together.");
-    } else if (characterPatch.clearHealthState) delete target.healthState;
-    else if (characterPatch.healthState !== undefined) {
-      const health = clean(characterPatch.healthState);
-      if (health) target.healthState = health;
-    }
+    // a named state replaces the old one, so a clear sent beside it has nothing left to say
+    const health = clean(characterPatch.healthState);
+    const unexplainedReturn = isDead(target.healthState) && !clean(characterPatch.broughtBackBy)
+      && (health ? !isDead(health) : characterPatch.clearHealthState);
+    if (unexplainedReturn) rejectionsPush(rejected, "characters", index, `${target.name} is dead, and nothing in the story was named as bringing them back`);
+    else if (health) target.healthState = health;
+    else if (characterPatch.clearHealthState) delete target.healthState;
     target.conditions = removeStrings(target.conditions ?? [], characterPatch.removeConditions);
     const mergedConditions = mergeFacts(target.conditions, characterPatch.addConditions);
     if (mergedConditions.length) target.conditions = mergedConditions;
@@ -406,6 +441,8 @@ export function applyLedgerPatch(
     if (characterPatch.clearLocation) delete target.locationId;
     else if (characterPatch.locationId) target.locationId = clean(characterPatch.locationId);
     if (characterLocationChanged && characterPatch.presence === undefined) delete target.presentInScene;
+    // the scene is wherever the player character is, dead or not; losing their whole entry over this once lost a death
+    if (target.isPlayer && characterPatch.presence === "absent") continue;
     if (characterPatch.presence === "present") target.presentInScene = true;
     else if (characterPatch.presence === "absent") target.presentInScene = false;
     else if (characterPatch.presence === "unknown") delete target.presentInScene;
@@ -488,7 +525,7 @@ export function applyLedgerPatch(
       reject("Inventory quantity must be a positive integer.");
       continue;
     }
-    const rawTargetHolder = operation.op === "add" ? operation.holder : operation.to;
+    const rawTargetHolder = operation.op === "add" ? operation.holder ?? operation.to : operation.to ?? (operation.op === "move" ? operation.holder : undefined);
     const targetHolder = rawTargetHolder ? normalizeHolder(rawTargetHolder) : undefined;
     if ((operation.op === "add" || operation.op === "move") && (!targetHolder || !holderValid(targetHolder, characterIds(), locationIds()))) {
       reject("Inventory holder does not exist.");
@@ -497,14 +534,14 @@ export function applyLedgerPatch(
 
     if (operation.op === "add") {
       const name = clean(operation.name);
-      if (!name || !operation.holder) {
+      if (!name || !targetHolder) {
         reject("Added inventory requires a name and holder.");
         continue;
       }
       const id = clean(operation.id);
       const quantity = operation.quantity ?? 1;
       const state = clean(operation.state) || undefined;
-      const holder = normalizeHolder(operation.holder);
+      const holder = targetHolder;
       const canonical = canonicalizeCurrency(name, state);
       const existingStack = ledger.inventory.find((item) => sameStack(item, canonical.name, canonical.state, holder));
       // merge before the id-collision check: models repeat natural ids like "copper-coins"
@@ -843,13 +880,14 @@ function optionalKnowledgeArray(value: unknown, field: string): KnowledgePatch[]
   });
 }
 
-function parseHolder(value: unknown, field: string): InventoryHolder | undefined {
+function parseHolder(value: unknown): InventoryHolder | undefined {
   if (value === undefined) return undefined;
   const holder = asRecord(value);
+  // an unusable holder is left out, so only its own operation is rejected and the turn's other memories survive
   if (holder.type === "player") return { type: "player" };
   if (holder.type === "character" && typeof holder.characterId === "string") return { type: "character", characterId: holder.characterId };
   if (holder.type === "location" && typeof holder.locationId === "string") return { type: "location", locationId: holder.locationId };
-  throw new Error(`Invalid ledger update field: ${field}.`);
+  return undefined;
 }
 
 function parseSocialImpact(value: unknown): { targets?: Array<{ id: string; trust?: number; warmth?: number; respectFear?: number }> } | undefined {
@@ -911,6 +949,7 @@ export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
         clearLocation: optionalBoolean(character.clearLocation, `characters.${index}.clearLocation`),
         presence: presence as PresencePatch | undefined,
         healthState: optionalString(character.healthState, `characters.${index}.healthState`),
+        broughtBackBy: optionalString(character.broughtBackBy, `characters.${index}.broughtBackBy`),
         clearHealthState: optionalBoolean(character.clearHealthState, `characters.${index}.clearHealthState`),
         addConditions: optionalStringArray(character.addConditions, `characters.${index}.addConditions`),
         removeConditions: optionalStringArray(character.removeConditions, `characters.${index}.removeConditions`),
@@ -941,8 +980,8 @@ export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
         id: optionalString(operation.id, `inventory.${index}.id`),
         name: optionalString(operation.name, `inventory.${index}.name`),
         quantity: optionalNumber(operation.quantity, `inventory.${index}.quantity`),
-        holder: parseHolder(operation.holder, `inventory.${index}.holder`),
-        to: parseHolder(operation.to, `inventory.${index}.to`),
+        holder: parseHolder(operation.holder),
+        to: parseHolder(operation.to),
         state: optionalString(operation.state, `inventory.${index}.state`),
         clearState: optionalBoolean(operation.clearState, `inventory.${index}.clearState`),
       };

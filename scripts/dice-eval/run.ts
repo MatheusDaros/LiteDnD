@@ -5,7 +5,7 @@ import type { GameSession } from "../../src/lib/types";
 import type { AbilityId, GameDifficulty, PlayerMechanics } from "../../src/lib/dice";
 import { checkSeed, normalizePlayerMechanics, rollDiceCheck, type DiceCheckPlan } from "../../src/lib/dice";
 import { buildDiceGateInput, DICE_GATE_INSTRUCTIONS, buildDicePlanningPrompt, buildNarrationContext, diceBindingBlock, WORLD_SIMULATION_SYSTEM_PROMPT, buildSheetDerivationPrompt } from "../../src/lib/prompts";
-import { characterSheetJsonSchema, diceCheckPlanJsonSchema } from "../../src/lib/geminiClient";
+import { plannedChecks, characterSheetJsonSchema, diceCheckPlanJsonSchema } from "../../src/lib/geminiClient";
 import { decideManyWithMeter, generateJsonWithMeter, streamNarrationWithMeter } from "../model-eval/api";
 
 const apiKey = process.env.GEMINI_API_KEY ?? "";
@@ -129,7 +129,7 @@ async function planEval() {
         const [planModel, planThinking] = variant.split(":");
         const r = await generateJsonWithMeter({ apiKey, model: planModel, thinking: planThinking as "MINIMAL" | "LOW" | "MEDIUM" | "HIGH", contents: prompt, schema });
         const v = r.value as Record<string, unknown>;
-        const vComponents = Array.isArray(v.components) ? v.components as Record<string, unknown>[] : [];
+        const vComponents = plannedChecks(v);
         const first = vComponents[0] ?? {};
         const abilityOk = scenario.expect.ability === undefined || first.ability === scenario.expect.ability;
         const mixedOk = scenario.expect.multiComponent === undefined || (vComponents.length > 1) === scenario.expect.multiComponent;

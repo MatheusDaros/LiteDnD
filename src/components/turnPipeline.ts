@@ -23,20 +23,20 @@ import { applyChapterGrowth, playerMechanics, rollDiceCheck, type DiceCheckPlan,
 import { assessChapterGrowth } from "../lib/geminiClient";
 import { createCharacterMatcher } from "../lib/characterLinks";
 import { stripDialogueMarkup } from "../lib/dialogue";
-import { applyLedgerPatch, diffInventory, type CampaignLedgerPatch, type LedgerRejection } from "../lib/ledger";
+import { applyLedgerPatch, diffInventory, type CampaignLedgerPatch, type LedgerRejection, isDead } from "../lib/ledger";
 import { retrievePreciseJournal } from "../lib/ledgerRetrieval";
 import { parseGmResponse, splitVoicedIntent } from "../lib/parser";
 import { canFileRecommendation, normalizeRecommendationFingerprint } from "../lib/narrator";
 import { narratorPromptOptions, resolveActiveNarrator } from "../lib/playerNarrator";
 import { loadPlayerProfile, loadUiConfig, savePlayerProfile } from "../lib/storage";
-import { buildDialogueContext, buildNarrationContext, chapterDecisionContext, diceBindingBlock, DIALOGUE_SYSTEM_PROMPT, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
+import { buildDialogueContext, buildNarrationContext, chapterDecisionContext, diceBindingBlock, DIALOGUE_SYSTEM_PROMPT, withPlayerWords, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
 import { sessionGenerationCostReporter } from "../lib/generationCostQueue";
 import type { GenerationCostReporter } from "../lib/generationCosts";
 import type { TurnProgressPhase } from "../lib/turnProgress";
 import { messageSceneImageIds, ownedImageIds } from "../lib/sessionImages";
 import { deleteSceneImages, loadSceneImage, saveSceneImage } from "../lib/storage";
 import { activeDanger, endedElsewhere, inEncounter } from "../lib/danger";
-import type { CharacterFacts, ChatMessage, ConversationShift, DangerReading, GameSession, ModelConfig, PendingCompression, StoryBlock, TurnMemorySnapshot, TurnVariant } from "../lib/types";
+import type { ActiveDialogue, CharacterFacts, ChatMessage, ConversationShift, DangerReading, GameSession, ModelConfig, PendingCompression, StoryBlock, TurnMemorySnapshot, TurnVariant } from "../lib/types";
 
 type Settings = { apiKey: string; models: ModelConfig; /** Called when a background step is tried again, so the turn takes longer. */ onRetry?: () => void };
 type GenerationToggle = boolean | (() => boolean);
@@ -343,13 +343,19 @@ async function readDanger({ session, input, prose, apiKey, models, onGenerationC
   });
 }
 
+function rollMayStartDanger(dice?: { plan: DiceCheckPlan; roll: DiceRollResult }): boolean {
+  return dice?.plan.outcomes[dice.roll.outcome].mayLeadTo?.kind === "danger";
+}
+
 export async function runTurn({
-  session, input, typedInput, opening, apiKey, models, read, update, onProse, onFactsError, onRetry, onProgress, onMessage, autoCharacterPortraits = true, dice, recall,
+  session, input, typedInput, opening, apiKey, models, read, update, onProse, onFactsError, onRetry, onProgress, onMessage, autoCharacterPortraits = true, dice, recall, startsDanger = false,
 }: Settings & {
   session: GameSession;
   input: string;
   typedInput?: string;
   opening: boolean;
+  /** The player confirmed an action that leads into danger. */
+  startsDanger?: boolean;
   read: () => GameSession | null;
   update: SessionUpdate;
   onProse: (text: string) => void;
@@ -380,7 +386,7 @@ export async function runTurn({
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
-    prompt: buildNarrationContext(session, input, opening, { ...narratorPromptOptions(), journalMemories, ...(recalled.pressures?.length ? { systemPressures: recalled.pressures } : {}), ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
+    prompt: buildNarrationContext(session, withPlayerWords(input, typedInput), opening, { ...narratorPromptOptions(), journalMemories, mayStartDanger: startsDanger || rollMayStartDanger(dice), ...(recalled.pressures?.length ? { systemPressures: recalled.pressures } : {}), ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
     onGenerationCost,
   }, onProse, onProgress);
   if (!parsed.prose) throw new Error("No visible narration");
@@ -425,7 +431,7 @@ export async function runTurn({
       chapterTurnCount: narrated.turnCount - (narrated.chapters.at(-1)?.turnRange[1] ?? 0),
     }), onRetry, ({ degraded }) => !degraded),
     extractLedgerWithRetry({
-      apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: narrated, latestGmRaw: raw, playerInput: input,
+      apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: narrated, latestGmRaw: raw, playerInput: withPlayerWords(input, typedInput),
       onGenerationCost,
     }, { characterFacts: narrated.characterFacts, ledger: narrated.ledger }, turnNumber, onRetry).catch((error) => {
       console.warn("Ledger extraction failed entirely", error);
@@ -675,7 +681,7 @@ export async function regenerateTurn({
       if (gate.requiresCheck) {
         const plan = await planDiceCheck({
           apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
-          session: preTurn, playerInput, turnNumber, gate, onGenerationCost,
+          session: preTurn, playerInput, typedInput: editedPlayerText.trim(), turnNumber, gate, onGenerationCost,
         });
         dice = { plan, roll: rollDiceCheck(plan, playerMechanics(preTurn)) };
       }
@@ -703,7 +709,7 @@ export async function regenerateTurn({
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
-    prompt: buildNarrationContext(rollbackBase, playerInput, false, { ...narratorPromptOptions(), journalMemories: recall.memories, ...(recall.pressures?.length ? { systemPressures: recall.pressures } : {}), ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
+    prompt: buildNarrationContext(rollbackBase, withPlayerWords(playerInput, replacementPlayer.typedInput), false, { ...narratorPromptOptions(), journalMemories: recall.memories, mayStartDanger: (!changedInput && Boolean(latest.danger)) || rollMayStartDanger(dice), ...(recall.pressures?.length ? { systemPressures: recall.pressures } : {}), ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
     onGenerationCost,
   }, onProse, onProgress);
   if (!parsed.prose) throw new Error("No visible narration");
@@ -739,7 +745,7 @@ export async function regenerateTurn({
       latestProse: parsed.prose, isFirstTurn: false, onGenerationCost,
     }), onRetry, ({ degraded }) => !degraded),
     extractLedgerWithRetry({
-      apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: probeSession, latestGmRaw: raw, playerInput,
+      apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: probeSession, latestGmRaw: raw, playerInput: withPlayerWords(playerInput, replacementPlayer.typedInput),
       onGenerationCost, assetCharacters,
     }, { characterFacts: rolledBackFacts, ledger: memoryBefore.ledger }, turnNumber, onRetry).catch((error) => {
       if (editedPlayerText !== undefined) throw error;
@@ -854,13 +860,21 @@ export async function regenerateTurn({
 }
 
 
+type Absences = NonNullable<ActiveDialogue["absences"]>;
+
+/** Ends each person's time away at the last thing said without them. */
+function endAbsences(absences: Absences, ids: string[], lastSpoken: string): Absences {
+  return { ...absences, ...Object.fromEntries(ids.flatMap((id) => absences[id]
+    ? [[id, absences[id].map((away) => away.until ? away : { ...away, until: lastSpoken })]] : [])) };
+}
+
 export async function enterDialogue({
   read, update, apiKey, models, participantIds,
 }: Settings & SessionAccess & { participantIds: string[] }): Promise<boolean> {
   const session = read();
   if (!session || session.activeDialogue || session.pendingDiceCheck?.status === "awaiting-confirmation") return false;
-  const present = new Set(session.characterFacts.filter((character) => character.presentInScene === true && !character.isPlayer).map(({ id }) => id));
-  const valid = participantIds.filter((id) => present.has(id));
+  const reachable = new Set(session.characterFacts.filter((character) => character.presentInScene !== false && !character.isPlayer).map(({ id }) => id));
+  const valid = participantIds.filter((id) => reachable.has(id));
   if (!valid.length) return false;
   // volatility: calm scenes can run for hours, volatile ones can interrupt
   const volatile = await assessSceneVolatility({
@@ -868,13 +882,19 @@ export async function enterDialogue({
     onGenerationCost: costReporter(session.id, update, session.turnCount),
   }).catch(() => false);
   const blockId = crypto.randomUUID();
-  const saved = update((current) => current.activeDialogue || current.pendingDiceCheck?.status === "awaiting-confirmation" ? null : {
-    ...current,
-    storyBlocks: [...(current.storyBlocks ?? []), { id: blockId, kind: "talk", people: valid }],
-    // presence in conversation is canonical fact: participants are in the scene while the dialogue lasts
-    characterFacts: current.characterFacts.map((character) =>
-      valid.includes(character.id) && character.presentInScene !== true ? { ...character, presentInScene: true } : character),
-    activeDialogue: { blockId, participantIds: valid, startedAtTurn: current.turnCount, volatility: volatile ? "volatile" : "calm", exchangesSinceExtraction: 0 },
+  const saved = update((current) => {
+    if (current.activeDialogue || current.pendingDiceCheck?.status === "awaiting-confirmation") return null;
+    const missed = current.storyBlocks?.findLast(({ kind }) => kind === "talk")?.absences;
+    const lastSpoken = current.activeMessages.findLast((message) => message.dialogue)?.id;
+    const absences = missed && lastSpoken ? endAbsences(missed, valid, lastSpoken) : undefined;
+    return {
+      ...current,
+      storyBlocks: [...(current.storyBlocks ?? []), { id: blockId, kind: "talk", people: valid }],
+      // presence in conversation is canonical fact: participants are in the scene while the dialogue lasts
+      characterFacts: current.characterFacts.map((character) =>
+        valid.includes(character.id) && character.presentInScene !== true ? { ...character, presentInScene: true } : character),
+      activeDialogue: { blockId, participantIds: valid, startedAtTurn: current.turnCount, volatility: volatile ? "volatile" : "calm", exchangesSinceExtraction: 0, ...(absences ? { absences } : {}) },
+    };
   });
   return Boolean(saved);
 }
@@ -893,13 +913,19 @@ export async function changeDialogueParticipants({
     const participantIds = [...dialogue.participantIds.filter((id) => !leaving.includes(id)), ...arriving];
     if (!participantIds.length) return null;
     const lastSpoken = current.activeMessages.findLast((message) => message.dialogue && message.turnNumber > dialogue.startedAtTurn)?.id;
-    const absences = { ...dialogue.absences };
+    let absences = { ...dialogue.absences };
     if (lastSpoken) {
       for (const id of departing) absences[id] = [...(absences[id] ?? []), { after: lastSpoken }];
-      for (const id of arriving) absences[id] = [...(absences[id] ?? [{}])].map((away) => away.until ? away : { ...away, until: lastSpoken });
+      const beforeThisTalk = current.activeMessages.findLast((message) => message.dialogue && message.turnNumber <= dialogue.startedAtTurn)?.id;
+      for (const id of arriving) {
+        if (!absences[id]?.some(({ until }) => !until)) absences[id] = [...(absences[id] ?? []), beforeThisTalk ? { after: beforeThisTalk } : {}];
+      }
+      absences = endAbsences(absences, arriving, lastSpoken);
     }
     return {
       ...current, activeDialogue: { ...dialogue, participantIds, absences },
+      characterFacts: current.characterFacts.map((character) =>
+        arriving.includes(character.id) && character.presentInScene !== true ? { ...character, presentInScene: true } : character),
       storyBlocks: current.storyBlocks?.map((block) => block.id === dialogue.blockId ? { ...block, people: [...new Set([...block.people, ...arriving])] } : block),
     };
   }));
@@ -920,8 +946,9 @@ export async function openConversationShift({ shift, ...access }: ConversationAc
   return { memoriesPreserved: true };
 }
 
-/** Applied after the action plays, so whoever is sent away still hears it and can answer. */
-export async function closeConversationShift({ shift, ...access }: ConversationAccess): Promise<boolean> {
+/** Applied after the action plays, so whoever is sent away still hears it and can answer. A failed roll means they stayed. */
+export async function closeConversationShift({ shift, roll, ...access }: ConversationAccess & { roll?: DiceRollResult }): Promise<boolean> {
+  if (roll?.outcome === "failure" || roll?.outcome === "criticalFailure") return true;
   const present = access.read()?.activeDialogue?.participantIds ?? [];
   const leaving = shift.leaving.filter((id) => present.includes(id));
   return !leaving.length || changeDialogueParticipants({ ...access, joining: [], leaving });
@@ -959,7 +986,7 @@ export async function runDialogueExchange({
     model: models.dialogueModel,
     thinkingLevel: "low",
     systemInstruction: DIALOGUE_SYSTEM_PROMPT,
-    prompt: buildDialogueContext(session, input, dialogue, {
+    prompt: buildDialogueContext(session, withPlayerWords(input, typedInput), dialogue, {
       journalMemories,
       interrupt,
       ...(recalled.pressures?.length ? { systemPressures: recalled.pressures } : {}),
@@ -971,9 +998,11 @@ export async function runDialogueExchange({
   // the narrator voices the player's intent as a YOU: line — surface it as the player's rendered line
   const { voicedIntent, rest } = splitVoicedIntent(text);
   text = rest;
+  // later turns and memory read rawText as what happened, and nobody heard a dead character's wish
+  const spoken = session.characterFacts.some(({ isPlayer, healthState }) => isPlayer && isDead(healthState)) ? voicedIntent || "…" : input;
   const playerMessage: ChatMessage = {
-    id: crypto.randomUUID(), role: "player", turnNumber, rawText: input, prose: voicedIntent || input, dialogue: true, blockId: dialogue.blockId, createdAt: new Date().toISOString(),
-    ...(typedInput && typedInput !== input ? { typedInput } : {}),
+    id: crypto.randomUUID(), role: "player", turnNumber, rawText: spoken, prose: voicedIntent || spoken, dialogue: true, blockId: dialogue.blockId, createdAt: new Date().toISOString(),
+    ...((typedInput ?? input) !== spoken ? { typedInput: typedInput ?? input } : {}),
   };
   const gmMessage: ChatMessage = {
     id: crypto.randomUUID(), role: "gm", turnNumber, rawText: reply.prose, prose: text, dialogue: true, blockId: dialogue.blockId, createdAt: new Date().toISOString(),
@@ -1102,7 +1131,7 @@ export async function exitDialogue({ read, update, apiKey, models, onRetry, clos
     try {
       closingProse = (await streamNarration({
         apiKey, model: models.narrationModel, thinkingLevel: models.narrationThinking,
-        systemInstruction: "You write the brief closing beat when a conversation ends inside a larger scene. Two or three sentences of narrative prose, past tense: how the exchange winds down, the small movements of the room resuming around the characters, time rejoining its normal flow. Never summarize what was said — render the moment of parting, and end in the present tension of the scene. No lists, no headers, no meta text.",
+        systemInstruction: "You write the brief closing beat when a conversation ends inside a larger scene. One or two short sentences of narrative prose, past tense, 30 words at most: the moment of parting, or what breaks in, ending on the present tension of the scene. What was said is already on the page. No lists, no headers, no meta text.",
         prompt: `Scene: ${preExit.currentSceneLabel}\nDifficulty: ${preExit.difficulty}\nThe conversation just ended. Recent exchanges:\n${transcript.slice(-1800)}`,
         onChunk: () => {},
         onGenerationCost: costReporter(preExit.id, update, preExit.turnCount),
@@ -1123,7 +1152,7 @@ export async function exitDialogue({ read, update, apiKey, models, onRetry, clos
     delete next.activeDialogue;
     // a conversation that never got a word in leaves nothing to fold
     next.storyBlocks = current.storyBlocks?.flatMap((block): StoryBlock[] => block.id !== blockId ? [block]
-      : spoken.length || closingProse ? [{ ...block, ended: true, ...(summary ? { summary } : {}) }] : []);
+      : spoken.length || closingProse ? [{ ...block, ended: true, ...(current.activeDialogue?.absences ? { absences: current.activeDialogue.absences } : {}), ...(summary ? { summary } : {}) }] : []);
     if (closingProse) {
       next.activeMessages = [...next.activeMessages, {
         id: crypto.randomUUID(), role: "gm" as const, turnNumber: current.turnCount,
@@ -1160,7 +1189,7 @@ export async function prepareDiceForTurn({
   if (!gate.requiresCheck) return { kind: "no-check" };
   const plan = await planDiceCheck({
     apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
-    session, playerInput: input, turnNumber, gate, onGenerationCost,
+    session, playerInput: input, typedInput, turnNumber, gate, onGenerationCost,
   });
   if (gate.passive) {
     const roll = rollDiceCheck(plan, playerMechanics(session));

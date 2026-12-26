@@ -121,6 +121,16 @@ describe("inventory ownership transitions", () => {
     });
   });
 
+  it("accepts a new item whose holder was given as its destination, and only for someone who exists", () => {
+    const result = apply({ inventory: [
+      { op: "add", id: "item_purse", name: "stolen purse", to: { type: "character", characterId: "mara" } },
+      { op: "add", id: "item_knife", name: "knife", to: { type: "character", characterId: "ghost" } },
+      { op: "add", id: "item_hat", name: "hat" },
+    ] });
+    expect(result.ledger.inventory.find(({ id }) => id === "item_purse")?.holder).toEqual({ type: "character", characterId: "mara" });
+    expect(result.rejected).toHaveLength(2);
+  });
+
   it("rejects missing items, impossible quantities, and nonexistent holders", () => {
     const result = apply({
       inventory: [
@@ -301,10 +311,41 @@ describe("location and presence consistency", () => {
     expect(result.characterFacts.find(({ id }) => id === "pc")?.presentInScene).toBe(true);
   });
 
-  it("rejects marking the player absent from their own scene", () => {
-    const result = apply({ characters: [{ id: "pc", presence: "absent" }] });
-    expect(result.characterFacts.find(({ id }) => id === "pc")?.presentInScene).not.toBe(false);
-    expect(result.rejected[0].reason).toMatch(/player character/i);
+  it("keeps the player's death when the same entry calls them absent and clears the old health", () => {
+    const player: CharacterFacts = { id: "pc", name: "Ansel", isPlayer: true, knownFacts: [], ignorantOf: [], healthState: "critically wounded", presentInScene: true };
+    const result = applyLedgerPatch({ characterFacts: [player], ledger: createEmptyCampaignLedger() }, {
+      characters: [{ id: "pc", healthState: "dead", clearHealthState: true, addConditions: ["severed spine"], presence: "absent" }],
+    }, 5);
+    expect(result.rejected).toEqual([]);
+    expect(result.characterFacts[0]).toMatchObject({ healthState: "dead", conditions: ["severed spine"], presentInScene: true });
+  });
+
+  it("keeps a death until the story names what brought them back, and keeps the rest of the entry", () => {
+    const player: CharacterFacts = { id: "pc", name: "Ansel", isPlayer: true, knownFacts: [], ignorantOf: [], healthState: "dead", presentInScene: true };
+    const apply = (entry: object) => applyLedgerPatch({ characterFacts: [player], ledger: createEmptyCampaignLedger() }, { characters: [{ id: "pc", ...entry }] }, 5);
+    for (const entry of [{ healthState: "critically wounded" }, { clearHealthState: true }]) {
+      const result = apply({ ...entry, addConditions: ["mud-caked"] });
+      expect(result.rejected).toHaveLength(1);
+      expect(result.characterFacts[0]).toMatchObject({ healthState: "dead", conditions: ["mud-caked"] });
+    }
+    expect(apply({ healthState: "Dead" }).rejected).toEqual([]);
+    expect(apply({ healthState: "weak", broughtBackBy: "the healer's rite" })).toMatchObject({ rejected: [], characterFacts: [{ healthState: "weak" }] });
+    expect(apply({ clearHealthState: true, broughtBackBy: "the healer's rite" }).characterFacts[0].healthState).toBeUndefined();
+  });
+
+  it("still clears health when no new state is named", () => {
+    const player: CharacterFacts = { id: "pc", name: "Ansel", isPlayer: true, knownFacts: [], ignorantOf: [], healthState: "wounded" };
+    const result = applyLedgerPatch({ characterFacts: [player], ledger: createEmptyCampaignLedger() }, { characters: [{ id: "pc", clearHealthState: true }] }, 5);
+    expect(result.characterFacts[0].healthState).toBeUndefined();
+  });
+
+  it("moves an item to its holder when the model names no other destination", () => {
+    const ledger = { ...createEmptyCampaignLedger(), playerLocationId: "bridge", locations: [{ id: "bridge", label: "Bridge", firstTurn: 1, updatedTurn: 1 }],
+      inventory: [{ id: "pike", name: "pike", quantity: 1, holder: { type: "character" as const, characterId: "pc" }, firstTurn: 1, updatedTurn: 1 }] };
+    const player: CharacterFacts = { id: "pc", name: "Ansel", isPlayer: true, knownFacts: [], ignorantOf: [] };
+    const result = applyLedgerPatch({ characterFacts: [player], ledger }, { inventory: [{ op: "move", itemId: "pike", holder: { type: "location", locationId: "bridge" } }] } as never, 5);
+    expect(result.rejected).toEqual([]);
+    expect(result.ledger.inventory[0].holder).toEqual({ type: "location", locationId: "bridge" });
   });
 
   it("does not overwrite the player-chosen canonical name with an alias", () => {
@@ -326,6 +367,30 @@ describe("parseCampaignLedgerPatch", () => {
       inventory: [{ op: "move", to: { type: "character", characterId: "mara" } }],
       journal: [{ id: "j1", importance: 4 }],
     });
+  });
+
+  it("finds a place under its new: id, its bare id or its label, and adds one the story only named", () => {
+    const place = (reference: string, locations: { id: string; label: string }[] = []) =>
+      applyLedgerPatch({ characterFacts: characters(), ledger: ledger() }, parseCampaignLedgerPatch({ locations, playerLocationId: reference }), 3);
+    const street = [{ id: "street", label: "Rope Street" }];
+    for (const reference of ["street", "new:street", "Rope Street"]) expect(place(reference, street).ledger.playerLocationId).toBe("street");
+    // the same place defined twice resolves to the one already known
+    expect(place("new:market", [{ id: "new:market", label: "Market" }]).ledger.playerLocationId).toBe("loc_market");
+    const coined = place("new:tide-gate");
+    expect(coined.rejected).toEqual([]);
+    expect(coined.ledger.locations.at(-1)).toMatchObject({ id: "new:tide-gate", label: "Tide gate" });
+    expect(place("tide-gate").rejected).toMatchObject([{ reason: "Player location does not exist." }]);
+  });
+
+  it("loses only the item whose holder it cannot place, and reports it", () => {
+    const patch = parseCampaignLedgerPatch({
+      inventory: [{ op: "move", itemId: "item_key", to: { type: "environment" } }, { op: "move", itemId: "item_coins", to: { type: "character", characterId: "mara" } }],
+      journal: [{ id: "j1", kind: "event", text: "The key fell into the shadows.", provenance: "observed", importance: 3, locationResolution: "final-scene" }],
+    });
+    const result = applyLedgerPatch({ characterFacts: characters(), ledger: ledger() }, patch, 3);
+    expect(result.rejected).toMatchObject([{ section: "inventory", index: 0, reason: "Inventory holder does not exist." }]);
+    expect(result.ledger.inventory.map(({ id, holder }) => [id, holder.type])).toEqual([["item_key", "player"], ["item_coins", "character"]]);
+    expect(result.ledger.journal.map(({ id }) => id)).toContain("j1");
   });
 
   it("rejects malformed operation types rather than guessing", () => {

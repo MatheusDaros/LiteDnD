@@ -1363,6 +1363,24 @@ describe("turn branching", () => {
   });
 });
 
+describe("a dead player character in a conversation", () => {
+  it.each([["dead", "YOU: The body lies still.\nSERAH: He is gone.", "The body lies still."], ["dead", "SERAH: He is gone.", "…"], ["bruised", "YOU: Who rang it?\nSERAH: Not me.", "I ask who rang it"]])("remembers what happened when %s, not an unheard wish", async (healthState, reply, remembered) => {
+    const { read, update } = fixture();
+    const person = (id: string, name: string, isPlayer: boolean) => ({ id, name, role: "local", isPlayer, knownFacts: [], ignorantOf: [], locationId: "", presentInScene: true });
+    update((session) => ({
+      ...session, turnCount: 1,
+      characterFacts: [{ ...person("pc", "Rook", true), healthState }, person("serah", "Serah", false)],
+      activeDialogue: { participantIds: ["serah"], startedAtTurn: 1, volatility: "calm", exchangesSinceExtraction: 0 },
+    }));
+    io.assessDialogueInterruption.mockResolvedValue(false);
+    io.streamNarration.mockResolvedValue(reply);
+    await runDialogueExchange({ ...settings, session: read(), read, update, input: "I ask who rang it", onProse: vi.fn() });
+    const line = read().activeMessages.findLast(({ role }) => role === "player")!;
+    expect(line.rawText).toBe(remembered);
+    expect(line.typedInput ?? line.rawText).toBe("I ask who rang it");
+  });
+});
+
 describe("changing who is in a conversation", () => {
   const talk = () => {
     const access = fixture();
@@ -1413,6 +1431,56 @@ describe("changing who is in a conversation", () => {
     const context = buildDialogueContext(session, "Hello again", session.activeDialogue!);
     expect(context).toContain('"didNotHear":"messages 1 to 2, messages 4 to 4"');
     expect(context).toContain("3. gm: Line heard");
+    expect(context).toMatch(/Line heard\n\([^)]*is away[^)]*\)\n4\. gm: Line missed\n\([^)]*joins now/);
+  });
+
+  it("still knows what someone missed when a new conversation starts", async () => {
+    const access = talk();
+    io.summarizeConversation.mockResolvedValue("They agreed.");
+    access.update((session) => ({
+      ...session, storyBlocks: [{ id: "b1", kind: "talk", people: ["serah", "orsin"] }],
+      activeDialogue: { ...session.activeDialogue!, blockId: "b1", participantIds: ["serah", "orsin"] },
+      activeMessages: session.activeMessages.map((message) => ({ ...message, blockId: "b1" })),
+    }));
+    await changeDialogueParticipants({ ...access, ...settings, joining: [], leaving: ["orsin"] });
+    access.update((session) => ({
+      ...session, activeMessages: [...session.activeMessages, { id: "price", role: "gm", turnNumber: 2, rawText: "Ninety gold.", prose: "Ninety gold.", dialogue: true, blockId: "b1", createdAt: "" }],
+    }));
+    await exitDialogue({ ...access, ...settings, closingBeat: false });
+    await enterDialogue({ ...access, ...settings, participantIds: ["serah"] });
+    expect(access.read().activeDialogue?.absences).toEqual({ orsin: [{ after: "m2" }] });
+    await changeDialogueParticipants({ ...access, ...settings, joining: ["orsin"], leaving: ["serah"] });
+    await exitDialogue({ ...access, ...settings, closingBeat: false });
+    await enterDialogue({ ...access, ...settings, participantIds: ["orsin"] });
+    const session = access.read();
+    expect(session.activeDialogue?.absences?.orsin).toEqual([{ after: "m2", until: "price" }]);
+    expect(buildDialogueContext(session, "What did we agree?", session.activeDialogue!)).toContain('"didNotHear":"messages 3 to 3"');
+  });
+
+  it("counts only this conversation as missed by someone who joins it late, every time", async () => {
+    io.summarizeConversation.mockResolvedValue("They talked.");
+    const access = talk();
+    const line = (id: string, turnNumber: number) => ({ id, role: "gm" as const, rawText: id, prose: id, turnNumber, createdAt: "", dialogue: true });
+    access.update((session) => ({ ...session, activeMessages: [line("old", 1), ...session.activeMessages.map((message) => ({ ...message, blockId: "talk" }))],
+      storyBlocks: [{ id: "talk", kind: "talk", people: ["serah"] }], activeDialogue: { ...session.activeDialogue!, blockId: "talk" } }));
+    await changeDialogueParticipants({ ...access, ...settings, joining: ["orsin"], leaving: [] });
+    expect(access.read().activeDialogue?.absences?.orsin).toEqual([{ after: "old", until: "m2" }]);
+    await exitDialogue({ ...access, ...settings, closingBeat: false });
+    access.update((session) => ({ ...session, turnCount: 5 }));
+    await enterDialogue({ ...access, ...settings, participantIds: ["serah"] });
+    access.update((session) => ({ ...session, turnCount: 6, activeMessages: [...session.activeMessages, line("new", 6)] }));
+    await changeDialogueParticipants({ ...access, ...settings, joining: ["orsin"], leaving: [] });
+    expect(access.read().activeDialogue?.absences?.orsin).toEqual([{ after: "old", until: "m2" }, { after: "m2", until: "new" }]);
+  });
+
+  it("keeps someone in the conversation when the roll to send them away failed", async () => {
+    const access = talk();
+    const shift = { joining: [], leaving: ["serah"], ends: false };
+    await openConversationShift({ ...access, ...settings, shift: { ...shift, joining: ["orsin"] } });
+    expect(await closeConversationShift({ ...access, ...settings, shift, roll: { outcome: "failure" } as never })).toBe(true);
+    expect(access.read().activeDialogue?.participantIds).toEqual(["serah", "orsin"]);
+    await closeConversationShift({ ...access, ...settings, shift, roll: { outcome: "success" } as never });
+    expect(access.read().activeDialogue?.participantIds).toEqual(["orsin"]);
   });
 
   it("lets people leave only once the action has played, and repeats safely", async () => {
@@ -1459,6 +1527,15 @@ describe("replies in a conversation", () => {
   });
 });
 
+describe("who can join a conversation", () => {
+  it.each([[undefined, true], [false, false]])("treats presence %s as reachable: %s", async (presentInScene, opens) => {
+    const access = fixture();
+    access.update((session) => ({ ...session, characterFacts: [{ id: "orsin", name: "Orsin", role: "local", isPlayer: false, knownFacts: [], ignorantOf: [], locationId: "", presentInScene }] }));
+    expect(await enterDialogue({ ...settings, ...access, participantIds: ["orsin"] })).toBe(opens);
+    expect(access.read().characterFacts[0].presentInScene).toBe(opens);
+  });
+});
+
 describe("the block a conversation plays out in", () => {
   const start = async () => {
     const access = fixture();
@@ -1483,7 +1560,7 @@ describe("the block a conversation plays out in", () => {
     io.streamNarration.mockResolvedValueOnce("The lamp gutters.");
     await exitDialogue({ ...settings, ...access });
     const { storyBlocks, activeMessages } = access.read();
-    expect(storyBlocks).toEqual([{ id: expect.any(String), kind: "talk", people: ["serah", "orsin"], ended: true, summary: "The patrols have doubled." }]);
+    expect(storyBlocks).toEqual([{ id: expect.any(String), kind: "talk", people: ["serah", "orsin"], ended: true, absences: { orsin: [{ until: expect.any(String) }] }, summary: "The patrols have doubled." }]);
     expect(activeMessages.map(({ blockId }) => blockId)).toEqual(Array(3).fill(storyBlocks?.[0].id));
   });
 
@@ -1565,6 +1642,21 @@ describe("danger through a turn", () => {
   const turn = (access: ReturnType<typeof fixture>, input = "I raise the torch") =>
     runTurn({ ...settings, ...access, ...callbacks, session: access.read(), input, opening: false });
   const latest = (access: ReturnType<typeof fixture>) => access.read().activeMessages.at(-1);
+
+  it("keeps the turn that starts danger, and every turn inside it, short", async () => {
+    const access = fixture();
+    const paced = (call: number) => io.streamNarration.mock.calls[call][0].prompt.includes("## Pace");
+    await turn(access);
+    expect(paced(0)).toBe(false);
+    io.assessDanger.mockResolvedValueOnce(wolves);
+    await runTurn({ ...settings, ...access, ...callbacks, session: access.read(), input: "I punch him", opening: false, startsDanger: true });
+    expect(paced(1)).toBe(true);
+    io.assessDanger.mockResolvedValueOnce({ ...wolves, status: "", ended: true, outcome: "Driven off" });
+    await turn(access);
+    expect(paced(2)).toBe(true);
+    await turn(access);
+    expect(paced(3)).toBe(false);
+  });
 
   it("begins with one narration and tells the next one about it", async () => {
     const access = fixture();

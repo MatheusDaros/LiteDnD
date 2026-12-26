@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   askGmChat,
   assessCharacterWorldFit,
+  assessConversationShift,
   compressChapter,
   directSceneImagePrompt,
   evaluateTurnDecisions,
   extractLedgerUpdate,
   generateCampaignTitle,
+  planDiceCheck,
   generateCharacterSuggestions,
   generateMusicTheme,
   generateSceneImage,
@@ -1094,5 +1096,76 @@ describe("generation cost metering", () => {
     expect(onGenerationCost).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       kind: "music-theme", model: "lyria-4", costUsd: 0.10, costBasis: "fixed-rate", detail: "calm theme",
     }));
+  });
+});
+
+describe("who assessConversationShift asks about", () => {
+  const ask = async (presentInScene: boolean | undefined, prose: string) => {
+    sdk.decide.mockReset();
+    sdk.decide.mockResolvedValue({ answers: {} });
+    await assessConversationShift({ apiKey: "key", model: "decision", playerInput: "I sit down to talk", session: {
+      currentSceneLabel: "Shed", characterFacts: [{ id: "orsin", name: "Orsin", role: "dockmaster", presentInScene }],
+      activeMessages: [{ role: "gm", rawText: prose, prose }],
+    } as unknown as GameSession });
+    return Object.keys(sdk.decide.mock.calls[0][0].questions);
+  };
+  it("includes someone whose presence is unknown when the story just named them", async () => {
+    expect(await ask(undefined, "Orsin looks up.")).toContain("person_0");
+  });
+  it("leaves out people known to be absent and unknown people the story has not named", async () => {
+    expect(await ask(false, "Orsin left.")).not.toContain("person_0");
+    expect(await ask(undefined, "The shed is quiet.")).not.toContain("person_0");
+  });
+});
+
+describe("calling someone back into a conversation", () => {
+  const read = (absences: object | undefined, answers: object) => {
+    sdk.decide.mockReset();
+    sdk.decide.mockResolvedValue({ answers });
+    return assessConversationShift({ apiKey: "key", model: "decision", playerInput: "I call Brann back into the room", session: {
+      currentSceneLabel: "Back room",
+      characterFacts: [{ id: "mirelle", name: "Mirelle", role: "keeper", presentInScene: true }, { id: "brann", name: "Brann", role: "enforcer", presentInScene: false }],
+      activeMessages: [], activeDialogue: { participantIds: ["mirelle"], startedAtTurn: 1, volatility: "calm", exchangesSinceExtraction: 0, absences },
+    } as unknown as GameSession });
+  };
+  const yes = { type: "noul", noul: 0.95 };
+  it("brings back whoever stepped out, even when the action also reads as an ending", async () => {
+    expect(await read({ brann: [{ after: "m1" }] }, { person_1: yes, ends: yes })).toEqual({ joining: ["brann"], leaving: [], ends: false });
+  });
+  it("does not offer someone who never took part, or who has already returned", async () => {
+    for (const absences of [undefined, { brann: [{ after: "m1", until: "m2" }] }]) {
+      await read(absences, {});
+      expect(Object.keys(sdk.decide.mock.calls[0][0].questions)).not.toContain("person_1");
+    }
+  });
+});
+
+describe("dice checks", () => {
+  const plan = async (check: object, separateGoals: object[] = []) => {
+    const outcome = { publicSummary: "It ends.", narrationDetails: "It ends." };
+    const base = { label: "strike", ability: "str", difficultyClass: 13, situationalModifier: 0, footing: "fair" };
+    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({
+      actionSummary: "strike", canonicalIntent: "strike the guard", reason: "a fight",
+      check: { ...base, ...check }, separateGoals: separateGoals.map((goal) => ({ ...base, ...goal })),
+      outcomes: Object.fromEntries(["criticalSuccess", "success", "mixed", "failure", "criticalFailure"].map((tier) => [tier, outcome])),
+    }) });
+    const session = { id: "s", difficulty: "normal", currentSceneLabel: "", narrationTweaks: [], worldPrompt: "", characterPrompt: "", characterFacts: [], activeMessages: [], chapters: [], ledger: createEmptyCampaignLedger() } as unknown as GameSession;
+    return (await planDiceCheck({ apiKey: "key", model: "", session, playerInput: "I strike", turnNumber: 1, gate: { secret: false, savingThrow: false, passive: false } })).components;
+  };
+  it("counts a hard task in the difficulty alone", async () => {
+    expect(await plan({ footing: "hard-task", situationalModifier: -2 })).toMatchObject([{ advantage: "normal", situationalModifier: 0 }]);
+  });
+  it("keeps a small penalty on a fair try", async () => {
+    expect(await plan({ situationalModifier: -1 })).toMatchObject([{ advantage: "normal", situationalModifier: -1 }]);
+  });
+  it("counts a wound once", async () => {
+    expect(await plan({ footing: "hurt", situationalModifier: -2 })).toMatchObject([{ advantage: "disadvantage", situationalModifier: 0 }]);
+  });
+  it("gives advantage for an opening", async () => {
+    expect(await plan({ footing: "opening" })).toMatchObject([{ advantage: "advantage" }]);
+  });
+  it("rolls the main check first, then separate goals, up to four in all", async () => {
+    const labels = (await plan({ label: "get past the guard" }, ["one", "two", "three", "four"].map((label) => ({ label })))).map(({ label }) => label);
+    expect(labels).toEqual(["get past the guard", "one", "two", "three"]);
   });
 });

@@ -826,7 +826,9 @@ export function validBundleSession(value: unknown): value is GameSession {
       Array.isArray(value.activeDialogue.participantIds) && value.activeDialogue.participantIds.every((id: unknown) => typeof id === "string") &&
       typeof value.activeDialogue.startedAtTurn === "number" &&
       (value.activeDialogue.volatility === "calm" || value.activeDialogue.volatility === "volatile") &&
-      typeof value.activeDialogue.exchangesSinceExtraction === "number")) &&
+      typeof value.activeDialogue.exchangesSinceExtraction === "number" &&
+      (value.activeDialogue.absences === undefined || (record(value.activeDialogue.absences) && Object.values(value.activeDialogue.absences).every((spans) =>
+        Array.isArray(spans) && spans.every((span) => record(span) && [span.after, span.until].every((id) => id === undefined || typeof id === "string"))))))) &&
     (value.playerProperties === undefined || (record(value.playerProperties) &&
       [value.playerProperties.name, value.playerProperties.gender, value.playerProperties.age,
         value.playerProperties.height, value.playerProperties.weight].every(optionalText))) &&

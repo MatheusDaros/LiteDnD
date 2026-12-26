@@ -16,7 +16,7 @@ import {
   SETUP_ASSISTANT_SYSTEM_PROMPT,
   narrationLedgerQueryText,
 } from "./prompts";
-import { CHARACTER_GENDERS, type CharacterGender, type CharacterSetupProperties, type GameSession, type GenerationCostKind, type JournalEntry, type MusicMood, type ThinkingPreference, type WorldBrief, type WorldBriefEntity } from "./types";
+import { CHARACTER_GENDERS, type CharacterGender, type CharacterSetupProperties, type ConversationShift, type GameSession, type GenerationCostKind, type JournalEntry, type MusicMood, type ThinkingPreference, type WorldBrief, type WorldBriefEntity } from "./types";
 import { parseCampaignLedgerPatch, type CampaignLedgerPatch } from "./ledger";
 import { loadUiConfig } from "./storage";
 import {
@@ -1597,12 +1597,6 @@ export async function assessDialogueInterruption(request: ModelRequest & { sessi
   } catch {
     return false;
   }
-}
-
-export interface ConversationShift {
-  joining: string[];
-  leaving: string[];
-  ends: boolean;
 }
 
 /** Reads whether the player's own words start, change or end a conversation. Never guesses: a failed call changes nothing. */

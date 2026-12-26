@@ -31,7 +31,7 @@ import type { GenerationCostReporter } from "../lib/generationCosts";
 import type { TurnProgressPhase } from "../lib/turnProgress";
 import { ownedImageIds } from "../lib/sessionImages";
 import { deleteSceneImages, loadSceneImage, saveSceneImage } from "../lib/storage";
-import type { CharacterFacts, ChatMessage, GameSession, ModelConfig, PendingCompression, TurnMemorySnapshot } from "../lib/types";
+import type { CharacterFacts, ChatMessage, ConversationShift, GameSession, ModelConfig, PendingCompression, TurnMemorySnapshot } from "../lib/types";
 
 type Settings = { apiKey: string; models: ModelConfig };
 type GenerationToggle = boolean | (() => boolean);
@@ -714,7 +714,7 @@ export async function enterDialogue({
   read, update, apiKey, models, participantIds,
 }: Settings & SessionAccess & { participantIds: string[] }): Promise<boolean> {
   const session = read();
-  if (!session || session.activeDialogue || session.pendingDiceCheck) return false;
+  if (!session || session.activeDialogue || session.pendingDiceCheck?.status === "awaiting-confirmation") return false;
   const present = new Set(session.characterFacts.filter((character) => character.presentInScene === true && !character.isPlayer).map(({ id }) => id));
   const valid = participantIds.filter((id) => present.has(id));
   if (!valid.length) return false;
@@ -723,7 +723,7 @@ export async function enterDialogue({
     apiKey, model: models.decisionModel, session,
     onGenerationCost: costReporter(session.id, update, session.turnCount),
   }).catch(() => false);
-  const saved = update((current) => current.activeDialogue || current.pendingDiceCheck ? null : {
+  const saved = update((current) => current.activeDialogue || current.pendingDiceCheck?.status === "awaiting-confirmation" ? null : {
     ...current,
     // presence in conversation is canonical fact: participants are in the scene while the dialogue lasts
     characterFacts: current.characterFacts.map((character) =>
@@ -743,13 +743,39 @@ export async function changeDialogueParticipants({
     if (!dialogue) return null;
     const known = new Set(current.characterFacts.filter((character) => !character.isPlayer).map(({ id }) => id));
     const arriving = joining.filter((id) => known.has(id) && !dialogue.participantIds.includes(id));
+    const departing = dialogue.participantIds.filter((id) => leaving.includes(id));
     const participantIds = [...dialogue.participantIds.filter((id) => !leaving.includes(id)), ...arriving];
     if (!participantIds.length) return null;
     const lastSpoken = current.activeMessages.findLast((message) => message.dialogue && message.turnNumber > dialogue.startedAtTurn)?.id;
-    const joinedAfter = Object.fromEntries(Object.entries(dialogue.joinedAfter ?? {}).filter(([id]) => participantIds.includes(id)));
-    if (lastSpoken) for (const id of arriving) joinedAfter[id] = lastSpoken;
-    return { ...current, activeDialogue: { ...dialogue, participantIds, joinedAfter } };
+    const absences = { ...dialogue.absences };
+    if (lastSpoken) {
+      for (const id of departing) absences[id] = [...(absences[id] ?? []), { after: lastSpoken }];
+      for (const id of arriving) absences[id] = [...(absences[id] ?? [{}])].map((away) => away.until ? away : { ...away, until: lastSpoken });
+    }
+    return { ...current, activeDialogue: { ...dialogue, participantIds, absences } };
   }));
+}
+
+type ConversationAccess = Settings & SessionAccess & { shift: ConversationShift };
+
+/** Applied before the action plays: people arrive, or the conversation ends. Safe to repeat when a failed turn is retried. */
+export async function openConversationShift({ shift, ...access }: ConversationAccess): Promise<{ memoriesPreserved: boolean }> {
+  const dialogue = access.read()?.activeDialogue;
+  if (shift.ends) {
+    // the player's own action is the way out, so no closing beat is written before it
+    return dialogue ? exitDialogue({ ...access, closingBeat: false }) : { memoriesPreserved: true };
+  }
+  const joining = shift.joining.filter((id) => !dialogue?.participantIds.includes(id));
+  if (joining.length && !(dialogue ? await changeDialogueParticipants({ ...access, joining, leaving: [] })
+    : await enterDialogue({ ...access, participantIds: joining }))) throw new Error("The conversation could not be changed.");
+  return { memoriesPreserved: true };
+}
+
+/** Applied after the action plays, so whoever is sent away still hears it and can answer. */
+export async function closeConversationShift({ shift, ...access }: ConversationAccess): Promise<boolean> {
+  const present = access.read()?.activeDialogue?.participantIds ?? [];
+  const leaving = shift.leaving.filter((id) => present.includes(id));
+  return !leaving.length || changeDialogueParticipants({ ...access, joining: [], leaving });
 }
 
 export async function runDialogueExchange({
@@ -959,11 +985,12 @@ export type DicePreparation =
   | { kind: "resolved"; plan: DiceCheckPlan; roll: DiceRollResult };
 
 export async function prepareDiceForTurn({
-  session, input, typedInput, apiKey, models, update, onProgress,
+  session, input, typedInput, conversationShift, apiKey, models, update, onProgress,
 }: Settings & {
   session: GameSession;
   input: string;
   typedInput?: string;
+  conversationShift?: ConversationShift;
   update: SessionUpdate;
   onProgress?: TurnProgressHandler;
 }): Promise<DicePreparation> {
@@ -983,7 +1010,7 @@ export async function prepareDiceForTurn({
     const roll = rollDiceCheck(plan, playerMechanics(session));
     return { kind: "resolved", plan, roll };
   }
-  const pending: PendingDiceCheck = { plan, status: "awaiting-confirmation", ...(typedInput && typedInput !== input ? { typedInput } : {}) };
+  const pending: PendingDiceCheck = { plan, status: "awaiting-confirmation", ...(typedInput && typedInput !== input ? { typedInput } : {}), ...(conversationShift ? { conversationShift } : {}) };
   const saved = update((current) => current.pendingDiceCheck ? null : { ...current, pendingDiceCheck: pending });
   if (!saved) throw new Error("A dice check is already pending.");
   return { kind: "pending", pending };

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
-import { buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, commitDiceRoll, ensureIdentityCard, prepareDiceForTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, confirmChapter, ensureCharacterPortrait, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, type SessionUpdate } from "./turnPipeline";
+import { buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, confirmChapter, ensureCharacterPortrait, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, type SessionUpdate } from "./turnPipeline";
+import { buildDialogueContext } from "../lib/prompts";
 import { normalizePlayerMechanics, type DiceCheckPlan } from "../lib/dice";
 
 const io = vi.hoisted(() => ({
@@ -1079,7 +1080,7 @@ describe("changing who is in a conversation", () => {
     const access = talk();
     expect(await changeDialogueParticipants({ ...access, ...settings, joining: ["orsin"], leaving: [] })).toBe(true);
     expect(io.extractLedgerUpdate.mock.calls[0][0].latestGmRaw).toContain("the player and Serah.");
-    expect(access.read().activeDialogue).toMatchObject({ participantIds: ["serah", "orsin"], joinedAfter: { orsin: "m2" }, exchangesSinceExtraction: 0 });
+    expect(access.read().activeDialogue).toMatchObject({ participantIds: ["serah", "orsin"], absences: { orsin: [{ until: "m2" }] }, exchangesSinceExtraction: 0 });
   });
 
   it("changes nobody when the talk so far cannot be remembered", async () => {
@@ -1093,6 +1094,42 @@ describe("changing who is in a conversation", () => {
     const access = talk();
     expect(await changeDialogueParticipants({ ...access, ...settings, joining: [], leaving: ["serah"] })).toBe(false);
     expect(access.read().activeDialogue?.participantIds).toEqual(["serah"]);
+  });
+
+  it("remembers only the stretch a returning person was away for", async () => {
+    const access = talk();
+    const say = (id: string) => access.update((session) => ({
+      ...session, activeMessages: [...session.activeMessages, { id, role: "gm", turnNumber: session.turnCount, rawText: `Line ${id}`, prose: `Line ${id}`, dialogue: true, createdAt: "" }],
+    }));
+    const change = (joining: string[], leaving: string[]) => changeDialogueParticipants({ ...access, ...settings, joining, leaving });
+    await change(["orsin"], []);
+    say("heard");
+    await change([], ["orsin"]);
+    say("missed");
+    await change(["orsin"], []);
+    const session = access.read();
+    expect(session.activeDialogue?.absences).toEqual({ orsin: [{ until: "m2" }, { after: "heard", until: "missed" }] });
+    const context = buildDialogueContext(session, "Hello again", session.activeDialogue!);
+    expect(context).toContain('"didNotHear":"messages 1 to 2, messages 4 to 4"');
+    expect(context).toContain("3. gm: Line heard");
+  });
+
+  it("lets people leave only once the action has played, and repeats safely", async () => {
+    const access = talk();
+    const shift = { joining: ["orsin"], leaving: ["serah"], ends: false };
+    await openConversationShift({ ...access, ...settings, shift });
+    await openConversationShift({ ...access, ...settings, shift });
+    expect(access.read().activeDialogue?.participantIds).toEqual(["serah", "orsin"]);
+    expect(await closeConversationShift({ ...access, ...settings, shift })).toBe(true);
+    expect(await closeConversationShift({ ...access, ...settings, shift })).toBe(true);
+    expect(access.read().activeDialogue?.participantIds).toEqual(["orsin"]);
+  });
+
+  it("reports memories lost when an action ends the conversation", async () => {
+    const access = talk();
+    io.extractLedgerUpdate.mockRejectedValue(new Error("offline"));
+    expect(await openConversationShift({ ...access, ...settings, shift: { joining: [], leaving: [], ends: true } })).toMatchObject({ memoriesPreserved: false });
+    expect(access.read().activeDialogue).toBeUndefined();
   });
 });
 

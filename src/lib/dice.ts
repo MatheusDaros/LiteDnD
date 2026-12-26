@@ -1,3 +1,5 @@
+import type { ConversationShift } from "./types";
+
 export const GAME_DIFFICULTIES = ["sandbox", "easy", "normal", "hard"] as const;
 export type GameDifficulty = typeof GAME_DIFFICULTIES[number];
 
@@ -163,6 +165,8 @@ export interface PendingDiceCheck {
   roll?: DiceRollResult;
   /** What the player originally typed, preserved across the confirmation pause so the stored turn keeps it. */
   typedInput?: string;
+  /** The conversation change the player confirmed; it happens only once the roll is committed. */
+  conversationShift?: ConversationShift;
 }
 
 export function emptyPlayerMechanics(): PlayerMechanics {
@@ -579,12 +583,19 @@ export function validDiceRoll(value: unknown): value is DiceRollResult {
     && typeof roll.committedAt === "string";
 }
 
+function validConversationShift(value: unknown): value is ConversationShift {
+  if (value === null || typeof value !== "object") return false;
+  const { joining, leaving, ends } = value as Record<string, unknown>;
+  return [joining, leaving].every((ids) => Array.isArray(ids) && ids.every((id) => typeof id === "string")) && typeof ends === "boolean";
+}
+
 export function validPendingDiceCheck(value: unknown): value is PendingDiceCheck {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
   const pending = value as Record<string, unknown>;
   return validDiceCheckPlan(pending.plan)
     && (pending.status === "awaiting-confirmation" || pending.status === "awaiting-narration")
     && (pending.roll === undefined || validDiceRoll(pending.roll))
+    && (pending.conversationShift === undefined || validConversationShift(pending.conversationShift))
     && (pending.status === "awaiting-confirmation" || pending.roll !== undefined);
 }
 

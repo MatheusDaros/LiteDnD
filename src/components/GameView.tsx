@@ -8,11 +8,11 @@ import { parseDialogue } from "@/lib/dialogue";
 import {
   deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
   clearSessionDeleted, deleteAudioAssets, loadActionDeckOpen, loadActionDraft, loadUiConfig, retireSession, saveActionDeckOpen, saveActionDraft, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSession, saveSessions, saveUiConfig, subscribeCampaignChanges, loadPlayerProfile, savePlayerProfile } from "@/lib/storage";
-import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type GameSession, type MusicMood } from "@/lib/types";
+import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type ConversationShift, type GameSession, type MusicMood } from "@/lib/types";
 import type { GenerationCostReporter } from "@/lib/generationCosts";
 import { flushQueuedGenerationCosts, queuedGenerationCostSessionIds, sessionGenerationCostReporter } from "@/lib/generationCostQueue";
 import { ownedImageIds } from "@/lib/sessionImages";
-import { askGmChat, assessCharacterWorldFit, assessConversationShift, bakePlayerAction, type ConversationShift, deriveCharacterSheet, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, generateWorldBrief, reviseWorldBrief, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
+import { askGmChat, assessCharacterWorldFit, assessConversationShift, bakePlayerAction, deriveCharacterSheet, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, generateWorldBrief, reviseWorldBrief, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
 import { formatRollForDisplay, type CharacterSheetProposal, type GameDifficulty } from "@/lib/dice";
 import { DiceCheckDialog } from "./DiceCheckDialog";
 import { ownedAudioIds } from "@/lib/sessionAudio";
@@ -43,7 +43,7 @@ import { TurnDetails } from "./TurnDetails";
 import { ZoomableSceneImage } from "./ZoomableSceneImage";
 import { DiceRollReveal, type DiceReveal } from "./DiceRollReveal";
 import { Embers } from "./Embers";
-import { cancelDiceCheck, changeDialogueParticipants, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, oocCompression, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, switchTurnVariant, generateCharacterTurnarounds, setCharacterPortrait, type PipelineWarningKind, type SessionUpdate } from "./turnPipeline";
+import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, oocCompression, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, switchTurnVariant, generateCharacterTurnarounds, setCharacterPortrait, type PipelineWarningKind, type SessionUpdate } from "./turnPipeline";
 import { ConversationHeader } from "./ConversationHeader";
 import { ConversationShiftDialog } from "./ConversationShiftDialog";
 import { UndoDeleteToast } from "./UndoDeleteToast";
@@ -1276,13 +1276,15 @@ export default function GameView() {
     if (!generated) throw new Error("The reference views could not be generated right now — one may already be in progress.");
   }
 
-  async function applyConversationShift(target: GameSession, shift: ConversationShift) {
-    const access = { read: () => read(target.id), update: update(target.id), apiKey: settings.apiKey, models: settings.models };
-    const applied = !target.activeDialogue ? await enterDialogue({ ...access, participantIds: shift.joining })
-      // the player's own action is the way out, so no closing beat is written before it
-      : shift.ends ? (await exitDialogue({ ...access, closingBeat: false })).exited
-        : await changeDialogueParticipants({ ...access, joining: shift.joining, leaving: shift.leaving });
-    if (!applied) throw new Error("The conversation could not be changed.");
+  async function openConversation(id: string, shift?: ConversationShift | null) {
+    if (!shift) return;
+    const { memoriesPreserved } = await openConversationShift({ read: () => read(id), update: update(id), apiKey: settings.apiKey, models: settings.models, shift });
+    if (!memoriesPreserved) showError("The conversation ended, but some of its memories could not be saved.");
+  }
+
+  async function closeConversation(id: string, shift?: ConversationShift | null) {
+    if (!shift || await closeConversationShift({ read: () => read(id), update: update(id), apiKey: settings.apiKey, models: settings.models, shift })) return;
+    showError("Nobody has left the conversation yet, because its memories could not be saved. Your turn was saved.");
   }
 
   async function send(value: string, opening = false, id = campaignStore.read().activeId, decided?: { baked: string; shift: ConversationShift | null }) {
@@ -1344,16 +1346,11 @@ export default function GameView() {
         return;
       }
     }
-    let scene = target;
     try {
-      if (decided?.shift) {
-        await applyConversationShift(target, decided.shift);
-        scene = read(target.id) ?? target;
-      }
       let dice;
       if (!opening && !localRequest && !target.pendingDiceCheck) {
         const preparation = await prepareDiceForTurn({
-          session: scene, input: bakedAction, typedInput: action, apiKey: settings.apiKey, models: settings.models, update: recordTurn, onProgress: advanceStreamPhase,
+          session: target, input: bakedAction, typedInput: action, conversationShift: decided?.shift ?? undefined, apiKey: settings.apiKey, models: settings.models, update: recordTurn, onProgress: advanceStreamPhase,
         });
         if (preparation.kind === "pending") {
           updateInput("", target.id);
@@ -1361,6 +1358,9 @@ export default function GameView() {
         }
         if (preparation.kind === "resolved") dice = { plan: preparation.plan, roll: preparation.roll };
       }
+      // the conversation changes only once the action really plays, so canceling a roll leaves it untouched
+      await openConversation(target.id, decided?.shift);
+      const scene = read(target.id) ?? target;
       if (!opening && scene.activeDialogue) {
         const outcome = await runDialogueExchange({
           session: read(target.id) ?? target, input: bakedAction, typedInput: action, apiKey: settings.apiKey, models: settings.models,
@@ -1379,7 +1379,7 @@ export default function GameView() {
           setNotice(result.memoriesPreserved
             ? "The scene interrupts — the conversation is cut short."
             : "The scene interrupts — the conversation is cut short. Some of its memories could not be saved.");
-        }
+        } else await closeConversation(target.id, decided?.shift);
       } else {
         const played = await runTurn({
           session: scene, input: bakedAction, typedInput: action, opening, apiKey: settings.apiKey, models: settings.models,
@@ -1430,7 +1430,8 @@ export default function GameView() {
       if (!committed) throw new Error("The dice check could not be committed.");
       if (!target.pendingDiceCheck.roll) setDiceReveal({ sessionId: target.id, plan: committed.plan, roll: committed.roll });
       beginTurnStream(target, committed.plan.playerInput, "remembering");
-      if (target.activeDialogue) {
+      await openConversation(target.id, target.pendingDiceCheck.conversationShift);
+      if (read(target.id)?.activeDialogue) {
         const outcome = await runDialogueExchange({
           session: read(target.id) ?? target, input: committed.plan.playerInput, typedInput: committed.typedInput, apiKey: settings.apiKey, models: settings.models,
           read: () => read(target.id), update: update(target.id),
@@ -1448,7 +1449,7 @@ export default function GameView() {
           setNotice(result.memoriesPreserved
             ? "The scene interrupts — the conversation is cut short."
             : "The scene interrupts — the conversation is cut short. Some of its memories could not be saved.");
-        }
+        } else await closeConversation(target.id, target.pendingDiceCheck.conversationShift);
       } else {
         const scene = await runTurn({
           session: read(target.id) ?? target, input: committed.plan.playerInput, typedInput: committed.typedInput, opening: false,
@@ -1482,7 +1483,7 @@ export default function GameView() {
   function cancelDice() {
     const target = session;
     if (!target?.pendingDiceCheck || target.pendingDiceCheck.status !== "awaiting-confirmation") return;
-    const playerInput = target.pendingDiceCheck.plan.playerInput;
+    const playerInput = target.pendingDiceCheck.typedInput ?? target.pendingDiceCheck.plan.playerInput;
     cancelDiceCheck(update(target.id));
     updateInput(playerInput, target.id);
   }

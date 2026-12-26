@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { ConversationShift } from "@/lib/geminiClient";
-import type { GameSession } from "@/lib/types";
+import type { ConversationShift, GameSession } from "@/lib/types";
 
 const list = new Intl.ListFormat("en", { type: "conjunction" });
 

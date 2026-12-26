@@ -321,7 +321,7 @@ function dangerBlock(session: GameSession): string[] {
 }
 
 /** Sent only inside a conversation or danger. Placed last in the prompt, because long earlier prose otherwise pulls each new turn toward its own length. */
-const ENCOUNTER_PACE = "## Pace (sets the length of this reply)\nThis is a quick back-and-forth. What people say and do carries it, told in a line or two, then the turn goes back to the player. Extra narration is there only when it shows the player something worth noticing that the words or actions leave out: a sign of what someone feels or hides, a shift in the mood, a touch of life in the place. Many replies need none. Show what can be seen or heard and let the player read its meaning. A moment that changes everything may take a paragraph. Permanent narration tweaks take priority.";
+const ENCOUNTER_PACE = "## Pace (sets the length of this reply)\nThis is a quick back-and-forth. Speech and action carry it, then the turn goes back to the player. Everything outside the spoken words, the action itself included, fits in one or two short sentences, about 30 words in total: what happens, and how it is answered. When the spoken words say it all, the reply is speech alone. Spend the narration on what the player would want to notice: a sign of what someone feels or hides, a shift in the mood, a touch of life in the place. Show what can be seen or heard and let the player read its meaning. A moment that changes everything may take a paragraph. Permanent narration tweaks take priority.";
 
 export function buildNarrationContext(
   session: GameSession,
@@ -483,7 +483,7 @@ export function diceBindingBlock(plan: {
     }),
     // positive framing throughout: negated instructions ("never X") prime the forbidden
     // behavior and the negation erodes in long contexts — say what the output IS instead
-    "The dice result is final and controls the direction of this turn's narration. Dramatize and ground it exactly as committed: portray precisely this outcome tier, its degree of success or failure, and consequences that match it — in this narration and in everything it sets up."
+    "The dice result is final and controls the direction of this turn's narration. Ground it exactly as committed: portray precisely this outcome tier, its degree of success or failure, and consequences that match it — in this narration and in everything it sets up."
     + (plan.visibility === "secret"
       ? " SECRET CHECK: write pure fiction — only what the character perceives or believes at this outcome tier. Dice, rolls, numbers, and the evaluation itself stay invisible in every part of your output: the prose, the gm_tick metadata, and the suggested vectors. On failure or mixed results the character may hold mistaken beliefs with full confidence."
       : " The player can see the result; the outcome may be obvious in the fiction."),

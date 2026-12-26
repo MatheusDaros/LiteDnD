@@ -328,6 +328,17 @@ describe("parseCampaignLedgerPatch", () => {
     });
   });
 
+  it("loses only the item whose holder it cannot place, and reports it", () => {
+    const patch = parseCampaignLedgerPatch({
+      inventory: [{ op: "move", itemId: "item_key", to: { type: "environment" } }, { op: "move", itemId: "item_coins", to: { type: "character", characterId: "mara" } }],
+      journal: [{ id: "j1", kind: "event", text: "The key fell into the shadows.", provenance: "observed", importance: 3, locationResolution: "final-scene" }],
+    });
+    const result = applyLedgerPatch({ characterFacts: characters(), ledger: ledger() }, patch, 3);
+    expect(result.rejected).toMatchObject([{ section: "inventory", index: 0, reason: "Inventory holder does not exist." }]);
+    expect(result.ledger.inventory.map(({ id, holder }) => [id, holder.type])).toEqual([["item_key", "player"], ["item_coins", "character"]]);
+    expect(result.ledger.journal.map(({ id }) => id)).toContain("j1");
+  });
+
   it("rejects malformed operation types rather than guessing", () => {
     expect(() => parseCampaignLedgerPatch({ inventory: [{ op: "teleport", itemId: "item_key" }] })).toThrow("Invalid inventory operation");
     expect(() => parseCampaignLedgerPatch({ journal: [{ id: "j", kind: "event", text: "x", provenance: "observed" }] })).toThrow("importance");

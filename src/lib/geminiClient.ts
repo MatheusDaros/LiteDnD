@@ -1502,7 +1502,7 @@ export const ledgerPatchJsonSchema = {
         type: "object",
         required: ["op"],
         properties: {
-          op: stringSchema,
+          op: { ...stringSchema, enum: ["add", "move", "update", "remove"] },
           itemId: stringSchema,
           id: stringSchema,
           name: stringSchema,
@@ -1568,11 +1568,11 @@ export function buildLedgerPatchSchema(session: GameSession, assetCharacters: Ga
   const locationRef = entityRefSchema(locationIds);
   const schema = structuredClone(ledgerPatchJsonSchema);
   const { characters, inventory, journal } = schema.properties;
-  const holder = {
-    type: "object",
-    required: ["type"],
-    properties: { type: stringSchema, characterId: characterRef, locationId: locationRef },
-  };
+  const holderVariant = (type: string, reference: Record<string, unknown> = {}) => ({
+    type: "object", required: ["type", ...Object.keys(reference)],
+    properties: { type: { ...stringSchema, enum: [type] }, ...reference },
+  });
+  const holder = { anyOf: [holderVariant("player"), holderVariant("character", { characterId: characterRef }), holderVariant("location", { locationId: locationRef })] };
   const characterRefs = { type: "array", items: characterRef };
   Object.assign(schema.properties, { playerLocationId: locationRef });
   Object.assign(characters.items.properties, { locationId: locationRef });

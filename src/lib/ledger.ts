@@ -843,13 +843,14 @@ function optionalKnowledgeArray(value: unknown, field: string): KnowledgePatch[]
   });
 }
 
-function parseHolder(value: unknown, field: string): InventoryHolder | undefined {
+function parseHolder(value: unknown): InventoryHolder | undefined {
   if (value === undefined) return undefined;
   const holder = asRecord(value);
+  // an unusable holder is left out, so only its own operation is rejected and the turn's other memories survive
   if (holder.type === "player") return { type: "player" };
   if (holder.type === "character" && typeof holder.characterId === "string") return { type: "character", characterId: holder.characterId };
   if (holder.type === "location" && typeof holder.locationId === "string") return { type: "location", locationId: holder.locationId };
-  throw new Error(`Invalid ledger update field: ${field}.`);
+  return undefined;
 }
 
 function parseSocialImpact(value: unknown): { targets?: Array<{ id: string; trust?: number; warmth?: number; respectFear?: number }> } | undefined {
@@ -941,8 +942,8 @@ export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
         id: optionalString(operation.id, `inventory.${index}.id`),
         name: optionalString(operation.name, `inventory.${index}.name`),
         quantity: optionalNumber(operation.quantity, `inventory.${index}.quantity`),
-        holder: parseHolder(operation.holder, `inventory.${index}.holder`),
-        to: parseHolder(operation.to, `inventory.${index}.to`),
+        holder: parseHolder(operation.holder),
+        to: parseHolder(operation.to),
         state: optionalString(operation.state, `inventory.${index}.state`),
         clearState: optionalBoolean(operation.clearState, `inventory.${index}.clearState`),
       };

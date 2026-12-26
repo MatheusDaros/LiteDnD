@@ -1190,6 +1190,19 @@ describe("the block a conversation plays out in", () => {
     expect(activeMessages.map(({ blockId }) => blockId)).toEqual(Array(3).fill(storyBlocks?.[0].id));
   });
 
+  it("breaks off when the reply turns dangerous", async () => {
+    const access = await start();
+    const knife: DangerReading = { title: "Serah's knife", status: "At your throat" };
+    io.assessDanger.mockResolvedValueOnce(knife);
+    io.summarizeConversation.mockResolvedValue("She drew a knife.");
+    expect(await talk(access)).toEqual({ interrupted: true });
+    io.assessDanger.mockResolvedValueOnce(knife);
+    io.streamNarration.mockResolvedValueOnce("The blade stays where it is.");
+    await exitDialogue({ ...settings, ...access, interrupted: true });
+    expect(access.read().activeDialogue).toBeUndefined();
+    expect(access.read().activeMessages.at(-1)?.danger).toEqual(knife);
+  });
+
   it("carries on into a new chapter", async () => {
     const access = await start();
     await talk(access);

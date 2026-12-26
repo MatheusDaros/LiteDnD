@@ -897,6 +897,11 @@ export async function runDialogueExchange({
   });
   if (!next) throw new Error("Dialogue was interrupted.");
   onMessage?.(gmMessage, next);
+  // a lost roll or a lie gone wrong can turn the talk dangerous in ways nobody could foresee before the reply
+  if (!interrupt) {
+    const danger = await readDanger({ session, input, prose: text, apiKey, models, onGenerationCost });
+    if (danger && !danger.ended) return { interrupted: true };
+  }
   // long conversations batch-extract every 10 exchanges without leaving dialogue mode
   if (next.activeDialogue && next.activeDialogue.exchangesSinceExtraction >= 10) {
     onProgress?.("saving");

@@ -191,6 +191,8 @@ export function SettingsModal({ apiKey, coArenaKey, provider, models, ui, driveB
 
   function changeKey(value: string) {
     if (usesCoArena || isCoArenaKey(value)) {
+      // the first characters typed over the Google key landed in its draft
+      if (!usesCoArena) setKeyDraft({ saved: apiKey, value: apiKey, edited: false });
       setDraftProvider("coarena");
       setCoArenaDraft(value);
     } else {

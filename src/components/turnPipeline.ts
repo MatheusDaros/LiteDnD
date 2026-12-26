@@ -638,7 +638,7 @@ export async function regenerateTurn({
   onProgress?: TurnProgressHandler;
   onMessage?: (message: ChatMessage, session: GameSession) => void;
   autoCharacterPortraits?: GenerationToggle;
-}): Promise<(Scene & { sceneChanged: boolean }) | null | "dice-unavailable" | "snapshot-unavailable"> {
+}): Promise<(Scene & { sceneChanged: boolean }) | null | "snapshot-unavailable"> {
   if (turnRollbackBlockReason(session, messageId)) return null;
   const index = session.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
   const latest = session.activeMessages[index];
@@ -688,7 +688,6 @@ export async function regenerateTurn({
     }
   } else if (latest.diceCheck) {
     const { plan, roll } = latest.diceCheck;
-    if (!plan || !roll) return "dice-unavailable";
     dice = { plan, roll };
   }
 

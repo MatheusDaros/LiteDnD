@@ -12,7 +12,6 @@ export interface DriveSyncResult {
   backup: DriveBackup;
   file: DriveFileMetadata | null;
   remoteExisted: boolean;
-  hasLegacyKeyVault: boolean;
   offeredKey?: SyncedApiKey;
 }
 
@@ -47,6 +46,5 @@ export async function synchronizeDrive(
     file,
     remoteExisted: Boolean(remote),
     ...(offeredKey ? { offeredKey } : {}),
-    hasLegacyKeyVault: parsedRemotes.some(({ hasLegacyKeyVault }) => hasLegacyKeyVault),
   };
 }

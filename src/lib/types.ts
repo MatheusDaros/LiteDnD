@@ -354,8 +354,8 @@ export interface DiceCheckTranscript {
   /** Full committed payload, stored regardless of visibility so a regenerated turn can
    *  reproduce the exact mechanical frame. never rendered for secret checks — spoiler
    *  safety is a display concern; the data is local to the player's own browser anyway. */
-  plan?: DiceCheckPlan;
-  roll?: DiceRollResult;
+  plan: DiceCheckPlan;
+  roll: DiceRollResult;
 }
 
 /** One generation of a regeneratable turn: its words plus the extraction patch it committed,

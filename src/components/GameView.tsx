@@ -336,9 +336,9 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
       ? <span className="text-stone-400">A hidden evaluation was made — <span className="text-stone-300">{message.diceCheck.actionSummary}</span></span>
       : <span className="flex flex-wrap items-center gap-x-2 text-stone-300">
           <span className="font-medium">{message.diceCheck.actionSummary}</span>
-          {message.diceCheck.plan && message.diceCheck.roll && <span className="tabular-nums text-stone-400">
+          <span className="tabular-nums text-stone-400">
             {formatRollForDisplay(message.diceCheck.plan, message.diceCheck.roll)}
-          </span>}
+          </span>
           <span className={`font-semibold capitalize ${message.diceCheck.outcome === "criticalSuccess" ? "text-emerald-300" : message.diceCheck.outcome === "success" ? "text-emerald-400/90" : message.diceCheck.outcome === "mixed" ? "text-amber-300" : "text-red-300"}`}>
             {message.diceCheck.outcome?.replace(/([A-Z])/g, " $1").trim()}
           </span>
@@ -492,7 +492,7 @@ const CommittedMessage = memo(function CommittedMessage({
     {message.diceCheck && <div className="mt-1.5 flex items-center gap-2 text-xs text-stone-400"><Dices size={12} aria-hidden="true" className="text-amber-300/80" />
       {message.diceCheck.visibility === "secret"
         ? <span>A hidden evaluation was made</span>
-        : <span>{message.diceCheck.actionSummary}{message.diceCheck.plan && message.diceCheck.roll ? ` — ${formatRollForDisplay(message.diceCheck.plan, message.diceCheck.roll)}` : ""}: <span className="capitalize">{message.diceCheck.outcome?.replace(/([A-Z])/g, " $1").trim()}</span></span>}
+        : <span>{message.diceCheck.actionSummary} — {formatRollForDisplay(message.diceCheck.plan, message.diceCheck.roll)}: <span className="capitalize">{message.diceCheck.outcome?.replace(/([A-Z])/g, " $1").trim()}</span></span>}
     </div>}
     <ReplyVoiceButton speech={speech} onListen={() => actions.listen(message)} />
     <TurnChanges session={session} message={message} onOpen={actions.journal} />
@@ -1092,9 +1092,7 @@ export default function GameView() {
         },
       });
       if (!scene || typeof scene === "string") {
-        const reason = scene === "dice-unavailable"
-          ? "This turn's dice outcome predates regeneration support — it cannot be re-narrated faithfully."
-          : scene === "snapshot-unavailable"
+        const reason = scene === "snapshot-unavailable"
             ? "This turn predates memory snapshots — regenerating it would duplicate its consequences, so it is not eligible."
             : turnRollbackBlockReason(read(target.id) ?? target, message.id) ?? "The turn could not be regenerated — it is no longer the latest narration.";
         if (editedPlayerText !== undefined) throw new Error(reason);

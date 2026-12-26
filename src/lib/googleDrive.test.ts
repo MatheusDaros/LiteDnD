@@ -6,7 +6,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("Google Drive REST client", () => {
   it("finds the newest hidden app-data backup with the minimal scope query", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      files: [{ id: "file-1", name: "litednd-backup.json", modifiedTime: "2026-12-17T00:00:00.000Z" }],
+      files: [{ id: "file-1", name: "litednd-backup-device.json", modifiedTime: "2026-12-17T00:00:00.000Z" }],
     }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
@@ -29,7 +29,7 @@ describe("Google Drive REST client", () => {
   it("creates hidden app-data backups through a resumable upload", async () => {
     const responses = [
       new Response("", { status: 200, headers: { Location: "https://upload.example/session" } }),
-      new Response(JSON.stringify({ id: "file-1", name: "litednd-backup.json" }), { status: 200 }),
+      new Response(JSON.stringify({ id: "file-1", name: "litednd-backup-device.json" }), { status: 200 }),
     ];
     const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(responses.shift()));
     vi.stubGlobal("fetch", fetchMock);

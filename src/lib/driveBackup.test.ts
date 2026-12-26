@@ -131,50 +131,6 @@ describe("Google Drive backup merge", () => {
     }))).toThrow("damaged");
     expect(parseDriveBackup(JSON.stringify({ ...valid, apiKeySyncConsent: { enabled: true } }))).not.toHaveProperty("apiKeySyncConsent");
   });
-
-  it("accepts and preserves legacy encrypted key vault fields for migration", () => {
-    const valid = backup([], {}, syncedKey("synced-key", "2026-12-17T10:30:00.000Z"));
-    const keyVault = { format: "litednd-key-vault", version: 1, updatedAt: "2026-12-17T10:00:00.000Z" };
-    const legacy = { ...valid, keyVault };
-    const parsed = parseDriveBackupDetails(JSON.stringify(legacy));
-    expect(parsed.backup.syncedApiKey?.value).toBe("synced-key");
-    expect(parsed.hasLegacyKeyVault).toBe(true);
-    expect(parsed.backup.keyVault).toEqual(keyVault);
-  });
-
-  it("carries the newest legacy vault until plaintext key state exists", () => {
-    const olderVault = { format: "litednd-key-vault", version: 1, updatedAt: "2026-12-17T10:00:00.000Z" };
-    const newerVault = { format: "litednd-key-vault", version: 1, updatedAt: "2026-12-17T11:00:00.000Z" };
-    const older = { ...backup([]), keyVault: olderVault };
-    const newer = { ...backup([]), keyVault: newerVault };
-
-    expect(mergeDriveBackups(older, newer).keyVault).toEqual(newerVault);
-    expect(mergeDriveBackups(newer, older).keyVault).toEqual(newerVault);
-
-    const olderSecretWithNewerPasskeyEdit = {
-      format: "litednd-key-vault",
-      version: 1,
-      secretUpdatedAt: "2026-12-17T10:00:00.000Z",
-      updatedAt: "2026-12-17T12:00:00.000Z",
-    };
-    const newerSecret = {
-      format: "litednd-key-vault",
-      version: 1,
-      secretUpdatedAt: "2026-12-17T11:00:00.000Z",
-      updatedAt: "2026-12-17T11:00:00.000Z",
-    };
-    const olderSecretBackup = { ...backup([]), keyVault: olderSecretWithNewerPasskeyEdit };
-    const newerSecretBackup = { ...backup([]), keyVault: newerSecret };
-    expect(mergeDriveBackups(olderSecretBackup, newerSecretBackup).keyVault).toEqual(newerSecret);
-    expect(mergeDriveBackups(newerSecretBackup, olderSecretBackup).keyVault).toEqual(newerSecret);
-
-    const withPlaintextKey = mergeDriveBackups(
-      backup([], {}, syncedKey("synced-key", "2026-12-17T12:00:00.000Z")),
-      newer,
-    );
-    expect(withPlaintextKey.syncedApiKey?.value).toBe("synced-key");
-    expect(withPlaintextKey.keyVault).toBeUndefined();
-  });
 });
 
 describe("applying a Google Drive backup", () => {

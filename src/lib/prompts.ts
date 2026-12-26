@@ -321,7 +321,7 @@ function dangerBlock(session: GameSession): string[] {
 }
 
 /** Placed last in the prompt, because long earlier prose otherwise pulls each new turn toward its own length. */
-const DANGER_PACE = "## Pace (sets the length of this turn's prose)\nDanger plays fast, like quick exchanges at a table. An ordinary beat (an attack, a dodge, a step, a missed grab) is one or two short lines, 40 words at most: the action lands or fails, then the danger answers. One short shout may join them when someone would really speak. Every sentence changes the situation; the place, the weather, and everyone's looks are already known. Then the turn goes back to the player. A crucial moment earns one paragraph: someone falls or dies, the danger ends, or something happens that changes what this fight is about. A length set by the permanent narration tweaks comes first.";
+const DANGER_PACE = "## Pace (sets the length of this turn's prose)\nDanger plays fast, like quick exchanges at a table. An ordinary beat (an attack, a dodge, a step, a missed grab) takes one short line, two at most, 40 words in all: the action lands or fails, then the danger answers. One short shout may join them when someone would really speak, and when the shout is the whole answer it stands alone. Every sentence changes the situation; the place, the weather, and everyone's looks are already known. Then the turn goes back to the player. A crucial moment earns one paragraph: someone falls or dies, the danger ends, or something happens that changes what this fight is about. A length set by the permanent narration tweaks comes first.";
 
 export function buildNarrationContext(
   session: GameSession,
@@ -358,7 +358,7 @@ export function buildNarrationContext(
 
 export const DIALOGUE_SYSTEM_PROMPT = [
   "You are the dialogue voice of a tabletop RPG. Voice the player's supplied intent in the leading YOU line, then speak as the listed NPC participants.",
-  "Format: each participant speaks in turn as 'NAME: dialogue' — 1-3 short sentences each. The reply may hold one small action beat in italics on its own line. Not every participant must speak every exchange; silence is fine when natural.",
+  "Format: each participant speaks in turn as 'NAME: dialogue' — 1-3 short sentences each. A reply is normally spoken lines alone, and several can pass that way in a row. When something visibly changes, one small action beat in italics on its own line shows it. Not every participant must speak every exchange; silence is fine when natural.",
   "VOICE FIDELITY: each participant's voiceCard is binding — follow its speechPattern and verbalTics, with the sampleLine as the canonical reference. Each participant must sound distinct and recognizable. Verbal tics are seasoning, not structure: an endearment or pet phrase in more than one line out of three is a failure — most lines must have none. Vary imagery across lines: never reuse the same metaphor, topic device, or object in consecutive replies.",
   "AGENDA FIDELITY: each participant's agenda is canonical motivational truth. They pursue it through subtext and self-interest, stating it flatly only when the fiction truly calls for it, holding it consistent through the whole conversation.",
   "KNOWLEDGE GATE: participants speak only from what they personally know. Information in their ignorantOf stays unspoken and unconfirmed; knowledge belonging to others stays with its owner.",
@@ -423,7 +423,7 @@ export function buildDialogueContext(
     options.interrupt
       ? "## Interruption\nThe volatile scene NOW interrupts the conversation — narrate the interruption through the participants' reactions and end the dialogue."
       : "## Player intent\n" + JSON.stringify(playerInput),
-    "## Pace\nSpeech carries this reply: the YOU line, then one to three short sentences from each person who answers. An ordinary reply holds at most one italic action beat of about 12 words, for a gesture that changes what the words mean. A crucial moment earns one short paragraph of narration in italics: a revelation, a betrayal, or an act that changes where these people stand with each other.",
+    "## Pace\nSpeech carries this reply: the YOU line, then one to three short sentences from each person who answers. Words alone are the usual reply, exchange after exchange. One italic action beat of about 12 words joins them when something changes that the words cannot show: a voice drops or hardens, a posture shifts, someone answers with an act instead of words. A crucial moment earns one short paragraph of narration in italics: a revelation, a betrayal, or an act that changes where these people stand with each other.",
   ].filter(Boolean).join("\n\n");
 }
 

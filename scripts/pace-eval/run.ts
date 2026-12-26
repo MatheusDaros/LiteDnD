@@ -110,7 +110,7 @@ async function main() {
   console.log("\n===== narration per turn");
   for (const mode of ["talk", "danger", "closing", "story"]) {
     const words = all.filter((turn) => turn.mode === mode).map((turn) => turn.narration.words).sort((a, b) => a - b);
-    if (words.length) console.log(`${mode}: ${words.length} turns, median ${words[Math.floor(words.length / 2)]} words, longest ${words.at(-1)}`);
+    if (words.length) console.log(`${mode}: ${words.length} turns, ${words.filter((n) => !n).length} with no narration, median ${words[Math.floor(words.length / 2)]} words, longest ${words.at(-1)}`);
   }
   mkdirSync("scripts/pace-eval/results", { recursive: true });
   writeFileSync("scripts/pace-eval/results/latest.json", JSON.stringify(report, null, 2));

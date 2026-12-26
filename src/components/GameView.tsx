@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, ArrowUp, BookOpen, Bug, Check, ChevronDown, Download, FastForward, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, RefreshCw, Rewind, Settings, Volume2, X , Dices } from "lucide-react";
+import { ChevronLeft, ChevronRight, ArrowUp, Bookmark, BookOpen, Bug, Check, ChevronDown, Download, FastForward, House, ImagePlus, Info, LoaderCircle, MessageCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, RefreshCw, Rewind, Settings, Volume2, X , Dices } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
 import { mergeRefreshedCampaigns } from "@/lib/campaignRefresh";
@@ -39,6 +39,8 @@ import { SetupFlow } from "./SetupFlow";
 import { SideDrawer } from "./SideDrawer";
 import { TurnDetails } from "./TurnDetails";
 import { ZoomableSceneImage } from "./ZoomableSceneImage";
+import { DiceRollReveal, type DiceReveal } from "./DiceRollReveal";
+import { Embers } from "./Embers";
 import { cancelDiceCheck, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, oocCompression, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, switchTurnVariant, generateCharacterTurnarounds, setCharacterPortrait, type PipelineWarningKind, type SessionUpdate } from "./turnPipeline";
 import { useStoredImage } from "./useStoredImage";
 import { ExpandablePortrait } from "./ExpandablePortrait";
@@ -142,7 +144,11 @@ function LinkedText({ text, match, onCharacter }: { text: string } & CharacterLi
   return <>{match(text).map(({ text: partText, characterId }, part) => characterId
     ? <button key={part} type="button" className="inline cursor-pointer text-amber-300/95 underline decoration-amber-400/40 underline-offset-4 transition-colors hover:text-amber-200 hover:decoration-amber-300"
         onClick={() => onCharacter(characterId)}>{partText}</button>
-    : partText)}</>;
+    : <EmphasizedText key={part} text={partText} />)}</>;
+}
+
+function EmphasizedText({ text }: { text: string }) {
+  return <>{text.split(/(\*[^*\s](?:[^*\n]*[^*\s])?\*)/g).map((part, index) => index % 2 ? <em key={index}>{part.slice(1, -1)}</em> : part)}</>;
 }
 
 function DialoguePortrait({ character }: { character: Pick<CharacterFacts, "id" | "name" | "referenceImageId"> }) {
@@ -177,10 +183,10 @@ function DialogueBubble({ quote, speakerId, speakerName, match, characters, onCh
 }
 
 function Prose({ text, match, characters, onCharacter }: { text: string } & CharacterLinks) {
-  return <div className="narrative">{text.split(/\n[ \t]*\n/).map((paragraph, index) => <div key={index}>
+  return <div className="narrative">{text.replaceAll("**", "").split(/\n[ \t]*\n/).map((paragraph, index) => <div key={index}>
     {parseDialogue(paragraph, match).map((piece, pieceIndex) => piece.kind === "dialogue"
       ? <DialogueBubble key={pieceIndex} quote={piece.quote} speakerId={piece.speakerId} speakerName={piece.speaker} match={match} characters={characters} onCharacter={onCharacter} />
-      : piece.text.trim() ? <p key={pieceIndex}><LinkedText text={piece.text} match={match} characters={characters} onCharacter={onCharacter} /></p> : null)}
+      : piece.text.trim() ? <p key={pieceIndex}><LinkedText text={piece.text.trim()} match={match} characters={characters} onCharacter={onCharacter} /></p> : null)}
   </div>)}</div>;
 }
 
@@ -247,7 +253,7 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
   const speechLabel = speech?.status === "generating" ? "Cancel voice" : speech?.status === "playing" ? "Pause voice"
     : speech?.status === "paused" ? "Resume voice" : speech?.status === "failed" ? "Retry voice" : "Read aloud";
 
-  const diceCard = message.diceCheck ? <div className="mb-3 flex max-w-2xl items-center gap-2.5 rounded-xl border border-stone-700/80 bg-stone-900/50 px-3 py-2 text-xs" aria-label="Dice check result">
+  const diceCard = message.diceCheck ? <div className="dice-chip mb-3 flex max-w-2xl items-center gap-2.5 rounded-xl border border-stone-700/80 bg-stone-900/50 px-3 py-2 text-xs" aria-label="Dice check result">
     <Dices size={15} aria-hidden="true" className={message.diceCheck.outcome === "criticalSuccess" ? "text-emerald-300" : message.diceCheck.outcome === "criticalFailure" ? "text-red-400" : "text-amber-300"} />
     {message.diceCheck.visibility === "secret"
       ? <span className="text-stone-400">A hidden evaluation was made — <span className="text-stone-300">{message.diceCheck.actionSummary}</span></span>
@@ -263,7 +269,7 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
   </div> : null;
 
   return (
-    <article className={image ? "min-w-0 max-w-[76rem]" : "min-w-0 max-w-5xl"}>
+    <article data-outcome={message.diceCheck?.visibility === "secret" ? undefined : message.diceCheck?.outcome} className={image ? "min-w-0 max-w-[76rem]" : "min-w-0 max-w-5xl"}>
       {diceCard}
       <div className={image ? "flex flex-col md:flow-root" : "flex max-w-2xl flex-col"}>
         {image && <figure className="order-last mt-4 w-fit max-w-full md:float-right md:mb-5 md:ml-8 md:mt-0 md:max-w-[44%]">
@@ -365,6 +371,15 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
   );
 }
 
+function SceneBackdrop({ imageId }: { imageId?: string }) {
+  const image = useStoredImage(imageId);
+  return <div className="scene-backdrop" aria-hidden="true">
+    {/* eslint-disable-next-line @next/next/no-img-element -- scene art is a local data URL */}
+    {image && <img key={imageId} src={image} alt="" className="scene-backdrop-art" />}
+    <Embers />
+  </div>;
+}
+
 function VisualPromptDialog({ prompt, onClose }: { prompt: string; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -422,7 +437,7 @@ function TurnProgressCard({ progress }: { progress: TurnProgressState }) {
   }, []);
 
   const copy = TURN_PROGRESS_COPY[progress.phase];
-  return <section className="max-w-2xl rounded-xl border border-amber-900/35 bg-zinc-950/70 px-4 py-3 shadow-lg shadow-black/10" aria-label="Turn generation progress">
+  return <section className="turn-enter max-w-2xl rounded-xl border border-amber-900/35 bg-stone-950/70 px-4 py-3 shadow-lg shadow-black/10" aria-label="Turn generation progress">
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <p role="status" aria-live="polite" className="flex items-center gap-2 text-sm font-medium text-amber-100">
@@ -507,6 +522,7 @@ export default function GameView() {
   const thread = useRef<HTMLDivElement>(null);
   const composerInput = useRef<HTMLTextAreaElement>(null);
   const topbarMenu = useRef<HTMLDetailsElement>(null);
+  const [diceReveal, setDiceReveal] = useState<DiceReveal | null>(null);
   const atBottom = useRef(true);
 
   const session = campaigns.sessions.find(({ id }) => id === campaigns.activeId) ?? null;
@@ -1267,6 +1283,7 @@ export default function GameView() {
     try {
       const committed = commitDiceRoll(target, update(target.id));
       if (!committed) throw new Error("The dice check could not be committed.");
+      if (!target.pendingDiceCheck.roll) setDiceReveal({ sessionId: target.id, plan: committed.plan, roll: committed.roll });
       beginTurnStream(target, committed.plan.playerInput, "remembering");
       if (target.activeDialogue) {
         const outcome = await runDialogueExchange({
@@ -1549,17 +1566,19 @@ export default function GameView() {
   const blocked = Boolean(operation || driveSyncing || session?.pendingCompression);
   const mutationLocked = Boolean(operation) || driveSyncing || campaigns.loading || campaigns.unavailable;
   const chapter = (session?.chapters.length ?? 0) + 1;
+  const canStartDialogue = Boolean(session && !session.activeDialogue && presentNpcs.length > 0 && session.turnCount > 0 && !session.pendingCompression);
   const hasActionDeck = Boolean(session && (
     (!activeStream && !session.pendingCompression && Boolean(latestGm?.vectors?.length))
     || session.activeDialogue
-    || (!session.activeDialogue && presentNpcs.length > 0 && session.turnCount > 0 && !session.pendingCompression)
+    || (canStartDialogue && dialoguePickerOpen)
   ));
   const characterLinks = { match: matchCharacters, characters: session?.characterFacts ?? [], onCharacter: (characterId: string) => setJournal({ characterId }) };
 
   return (
-    <div className="game-shell">
+    <div className="game-shell" data-dialogue={session?.activeDialogue ? "" : undefined}>
+      {session && <SceneBackdrop imageId={session.activeMessages.findLast(({ sceneImageId }) => sceneImageId)?.sceneImageId} />}
       <header className="top-bar">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <button type="button" className="flex items-center gap-3 rounded-sm text-left disabled:cursor-default"
               aria-label={session || showSetup ? "LiteDnD — Main Menu" : undefined} disabled={Boolean(operation) || (!session && !showSetup)}
@@ -1570,32 +1589,29 @@ export default function GameView() {
             {session && <span className="chapter-badge max-[420px]:hidden">Chapter {chapter}</span>}
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2">
-            {session && <button type="button" className="button max-lg:hidden! lg:inline-flex" title="Download a portable save file" onClick={() => void downloadSave()} disabled={download === "saving"}>
-              <Download size={15} aria-hidden="true" /> <span aria-live="polite">{download === "saved" ? "Exported" : download === "saving" ? "Exporting…" : "Export"}</span>
-            </button>}
+            {session && gmMode && <button type="button" className="button max-lg:hidden! border-amber-400/50! text-amber-200!" aria-pressed="true"
+              title="Turn off GM Mode" onClick={() => setGmModeId(null)}><Pencil size={14} aria-hidden="true" /> GM Mode on</button>}
+            <span role="status" className="sr-only">{download === "saved" ? "Save exported" : download === "saving" ? "Exporting save" : ""}</span>
             {session && <>
               <button type="button" className="button max-lg:hidden! aria-pressed:border-amber-400/50! aria-pressed:text-amber-200! lg:inline-flex" aria-pressed={showMusic}
                 onClick={() => setShowMusic((open) => !open)}><Music size={14} aria-hidden="true" /> Music</button>
-              <button type="button" className="button max-lg:hidden! aria-pressed:border-amber-400/50! aria-pressed:text-amber-200! lg:inline-flex" aria-pressed={gmMode}
-                title="Inspect hidden truth and edit the latest turn"
-                onClick={() => setGmModeId(gmMode ? null : session.id)}><Pencil size={14} aria-hidden="true" /> GM Mode</button>
               <button type="button" className="button relative max-lg:hidden! lg:inline-flex" onClick={() => setShowGmChat(true)}><Info size={14} aria-hidden="true" /> GM Tools
                 {pendingNarratorNotices > 0 && <span className="absolute -right-1.5 -top-1.5 grid size-4.5 place-items-center rounded-full bg-amber-400 text-[10px] font-bold text-stone-950" aria-label={`${pendingNarratorNotices} narrator notices`}>{pendingNarratorNotices}</span>}
               </button>
             </>}
-            {session && <button type="button" className="button max-lg:hidden! lg:inline-flex" onClick={() => setCompression(true)}
-              disabled={blocked || !session.activeMessages.length}>End Chapter</button>}
-            {(session || showSetup) && <button type="button" className="button max-lg:hidden! lg:inline-flex" disabled={Boolean(operation)} onClick={() => changeSession(null)}>Main Menu</button>}
+            {(session || showSetup) && <button type="button" className={session ? "button max-lg:hidden!" : "button"} aria-label="Main Menu" disabled={Boolean(operation)} onClick={() => changeSession(null)}>
+              <House size={15} aria-hidden="true" /><span className="hidden sm:inline">Main Menu</span>
+            </button>}
             {session && <button type="button" className="button" onClick={() => setJournal({})} aria-label="Open story journal">
               <BookOpen size={16} /><span className="hidden sm:inline">Journal</span>
             </button>}
-            <button type="button" className="button" onClick={() => setShowFeedback(true)} aria-label="Feedback and bug report" title="Feedback / bug report">
+            {!session && <button type="button" className="button" onClick={() => setShowFeedback(true)} aria-label="Feedback and bug report" title="Feedback / bug report">
               <Bug size={16} /><span className="hidden sm:inline">Feedback</span>
-            </button>
+            </button>}
             <button type="button" className="button" onClick={() => setShowSettings(true)} aria-label="Settings">
               <Settings size={16} /><span className="hidden sm:inline">Settings</span>
             </button>
-            {(session || showSetup) && <details ref={topbarMenu} className="relative lg:hidden"
+            {session && <details ref={topbarMenu} className="relative"
               onBlur={(event) => {
                 if (!event.currentTarget.contains(event.relatedTarget)) closeTopbarMenu();
               }}
@@ -1605,22 +1621,22 @@ export default function GameView() {
               <summary aria-label="More game actions" className="button grid size-9 cursor-pointer list-none place-items-center px-0! [&::-webkit-details-marker]:hidden">
                 <MoreHorizontal size={17} aria-hidden="true" />
               </summary>
-              <div className="absolute right-0 top-full z-40 mt-2 grid w-52 gap-1 rounded-xl border border-stone-700 bg-stone-950/98 p-1.5 shadow-xl shadow-black/40">
-                {session && <button type="button" className="button justify-start" disabled={download === "saving"} onClick={() => { closeTopbarMenu(); void downloadSave(); }}>
+              <div className="absolute right-0 top-full z-40 menu-pop mt-2 grid w-52 gap-1 rounded-xl border border-stone-700 bg-stone-950/98 p-1.5 shadow-xl shadow-black/40">
+                {session && <button type="button" className="button justify-start!" disabled={download === "saving"} onClick={() => { closeTopbarMenu(); void downloadSave(); }}>
                   <Download size={15} aria-hidden="true" /> {download === "saved" ? "Exported" : download === "saving" ? "Exporting…" : "Export save"}
                 </button>}
-                {session && <button type="button" className="button justify-start aria-pressed:border-amber-400/50! aria-pressed:text-amber-200!" aria-pressed={showMusic}
+                {session && <button type="button" className="button justify-start! aria-pressed:border-amber-400/50! aria-pressed:text-amber-200! lg:hidden!" aria-pressed={showMusic}
                   onClick={() => { closeTopbarMenu(); setShowMusic((open) => !open); }}><Music size={14} aria-hidden="true" /> Music</button>}
-                {session && <button type="button" className="button justify-start aria-pressed:border-amber-400/50! aria-pressed:text-amber-200!" aria-pressed={gmMode}
+                {session && <button type="button" className="button justify-start! aria-pressed:border-amber-400/50! aria-pressed:text-amber-200!" aria-pressed={gmMode}
                   onClick={() => { closeTopbarMenu(); setGmModeId(gmMode ? null : session.id); }}><Pencil size={14} aria-hidden="true" /> GM Mode</button>}
-                {session && <button type="button" className="button justify-start" onClick={() => { closeTopbarMenu(); setShowGmChat(true); }}><Info size={14} aria-hidden="true" /> GM Tools
+                {session && <button type="button" className="button justify-start! lg:hidden!" onClick={() => { closeTopbarMenu(); setShowGmChat(true); }}><Info size={14} aria-hidden="true" /> GM Tools
                   {pendingNarratorNotices > 0 && <span className="ml-auto grid size-4.5 place-items-center rounded-full bg-amber-400 text-[10px] font-bold text-stone-950">{pendingNarratorNotices}</span>}
                 </button>}
-                {session && <button type="button" className="button justify-start" disabled={blocked || !session.activeMessages.length}
-                  onClick={() => { closeTopbarMenu(); setCompression(true); }}>End Chapter</button>}
-                <button type="button" className="button justify-start" onClick={() => { closeTopbarMenu(); setShowFeedback(true); }}><Bug size={14} aria-hidden="true" /> Feedback</button>
-                <button type="button" className="button justify-start" disabled={Boolean(operation)}
-                  onClick={() => { closeTopbarMenu(); changeSession(null); }}>Main Menu</button>
+                {session && <button type="button" className="button justify-start!" disabled={blocked || !session.activeMessages.length}
+                  onClick={() => { closeTopbarMenu(); setCompression(true); }}><Bookmark size={14} aria-hidden="true" /> End Chapter</button>}
+                <button type="button" className="button justify-start!" onClick={() => { closeTopbarMenu(); setShowFeedback(true); }}><Bug size={14} aria-hidden="true" /> Feedback</button>
+                <button type="button" className="button justify-start! lg:hidden!" disabled={Boolean(operation)}
+                  onClick={() => { closeTopbarMenu(); changeSession(null); }}><House size={14} aria-hidden="true" /> Main Menu</button>
               </div>
             </details>}
           </div>
@@ -1672,10 +1688,10 @@ export default function GameView() {
           atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}>
           <div className={`mx-auto w-full max-w-5xl space-y-7 px-5 pb-10 pt-8 sm:px-9 ${illustrated ? "md:max-w-[82rem]" : "sm:pt-12"}`}>
-            <div className="max-w-2xl border-b border-stone-800 pb-4">
+            <div className="chapter-heading max-w-2xl">
               <p className="eyebrow">Chapter {chapter}</p>
               <div className="mt-2 flex items-start gap-2">
-                <h1 className="min-w-0 break-words font-serif text-3xl sm:text-4xl">{session.title}</h1>
+                <h1 className="min-w-0 text-balance break-words font-serif text-3xl sm:text-4xl">{session.title}</h1>
                 <button type="button" className="icon-button mt-1 size-8! shrink-0" aria-label="Rename campaign" onClick={() => setRenamingCampaign(true)}>
                   <Pencil size={14} aria-hidden="true" />
                 </button>
@@ -1712,8 +1728,8 @@ export default function GameView() {
             {session.activeDialogue && session.pendingDiceCheck && <DiceCheckDialog session={session} streaming={Boolean(activeStream?.prose)} ui={settings.ui}
               busy={operation === "turn"} compact onConfirm={() => void confirmDice()} onCancel={cancelDice} />}
             {(activeStream || operation === "turn") && <>
-              {streamDraftVisible && activeStream?.input && <div className="player-line max-w-2xl"><p className="eyebrow">You</p><p className="mt-2 whitespace-pre-wrap break-words">{activeStream.input}</p></div>}
-              {streamDraftVisible && activeStream?.prose && <div className="max-w-2xl"><Prose text={activeStream.prose} {...characterLinks} /></div>}
+              {streamDraftVisible && activeStream?.input && <div className="player-line turn-enter max-w-2xl"><p className="eyebrow">You</p><p className="mt-2 whitespace-pre-wrap break-words">{activeStream.input}</p></div>}
+              {streamDraftVisible && activeStream?.prose && <div className="prose-stream max-w-2xl"><Prose text={activeStream.prose} {...characterLinks} /></div>}
               {activeStream
                 ? <TurnProgressCard progress={activeStream.progress} />
                 : <p className="subtle-button" role="status"><LoaderCircle className="motion-safe:animate-spin" size={14} /> Updating…</p>}
@@ -1724,13 +1740,17 @@ export default function GameView() {
         </main>
 
         <footer className="composer">
-          <div className="mx-auto flex max-h-[62dvh] max-w-5xl flex-col overflow-y-auto px-5 sm:px-9">
-            {hasActionDeck && <div className="flex shrink-0 justify-end py-1.5">
-              <button type="button" className="subtle-button rounded-full px-3 py-1.5" aria-expanded={actionsOpen} aria-controls="action-drawer"
+          <div className={`mx-auto flex max-h-[62dvh] flex-col overflow-y-auto px-5 sm:px-9 ${illustrated ? "max-w-[82rem]" : "max-w-5xl"}`}>
+            {(hasActionDeck || canStartDialogue) && <div className="flex shrink-0 items-center justify-between gap-3 py-1.5">
+              {canStartDialogue && !dialoguePickerOpen && <button type="button" className="subtle-button rounded-full px-3 py-1.5 sm:-ml-3" disabled={mutationLocked || Boolean(session.pendingDiceCheck)}
+                onClick={() => { setActionsOpenState(true); setDialoguePickerOpen(true); setDialogueSelection([]); }}>
+                <MessageCircle size={14} aria-hidden="true" /> Talk to someone…
+              </button>}
+              {hasActionDeck && <button type="button" className="subtle-button ml-auto rounded-full px-3 py-1.5" aria-expanded={actionsOpen} aria-controls="action-drawer"
                 onClick={() => setActionsOpen(!actionsOpen)}>
                 <ChevronDown className={actionsOpen ? "" : "rotate-180"} size={15} aria-hidden="true" />
                 {actionsOpen ? "Hide suggestions" : "Show suggestions"}
-              </button>
+              </button>}
             </div>}
             {notice && <p role="status" className="mb-3 text-sm text-rose-300">{notice}</p>}
             {pipelineWarnings["memory-recall"] && <p role="status" className="mb-3 text-sm text-amber-300">Memory recall degraded: this turn used only exact story references. Recall retries automatically next turn.</p>}
@@ -1744,13 +1764,13 @@ export default function GameView() {
                 <button type="button" className="button" disabled={mutationLocked} onClick={() => setCompression(false)}>Keep Playing</button>
               </div>
             </section>}
-            <form onSubmit={submit} className="mb-3 shrink-0 rounded-2xl border border-zinc-800 bg-zinc-900/90 transition focus-within:border-amber-500/50 focus-within:ring-2 focus-within:ring-amber-500/15">
+            <form onSubmit={submit} className="mb-3 shrink-0 rounded-2xl border border-stone-700/80 bg-[#201c18] transition focus-within:border-amber-500/50 focus-within:ring-2 focus-within:ring-amber-500/15">
               <textarea ref={composerInput} className="block max-h-44 min-h-[3.4rem] w-full resize-none overflow-y-auto bg-transparent px-4 pb-1 pt-3 leading-relaxed placeholder:text-stone-400 focus-visible:outline-none! disabled:opacity-60 sm:min-h-[4.15rem] sm:pt-3.5" rows={2} aria-label="Your action" aria-describedby="composer-shortcuts" placeholder={session.activeDialogue ? "What do you say or do?" : "What do you do?"}
                 value={input} onChange={(event) => setInput(event.target.value)}
                 disabled={blocked || session.turnCount === 0 || Boolean(session.pendingDiceCheck)} />
               <div className="flex items-center justify-between gap-3 pb-2 pl-4 pr-2">
-                <p id="composer-shortcuts" className="text-xs leading-snug text-stone-400"> Enter adds a new line · Send submits </p>
-                <div className="flex shrink-0 items-center gap-2">
+                <p id="composer-shortcuts" className="text-xs leading-snug text-stone-400 max-sm:sr-only"> Enter adds a new line · Send submits </p>
+                <div className="ml-auto flex shrink-0 items-center gap-2">
                   <DictationButton key={session.id} apiKey={settings.apiKey} model={settings.models.sttModel}
                     vocabulary={[...new Set([session.playerProperties?.name, ...session.characterFacts.map(({ name }) => name)].filter((name): name is string => Boolean(name?.trim())))]}
                     disabled={blocked || session.turnCount === 0}
@@ -1767,9 +1787,9 @@ export default function GameView() {
             </form>
             <div id="action-drawer" className="pb-4" hidden={!actionsOpen || !hasActionDeck}>
             {!activeStream && !session.pendingCompression && Boolean(latestGm?.vectors?.length) && <section className="mb-3" aria-label="Possible vectors">
-              <p className="mb-1.5 text-xs font-medium text-stone-400">Suggested actions</p>
-              <div className="grid gap-1.5 sm:grid-cols-2 sm:gap-2">
-                {latestGm?.vectors?.map((vector, index) => <button key={index} type="button" className="vector flex max-w-full items-start gap-2.5 rounded-xl! px-3! py-2.5! text-left text-xs! leading-snug [overflow-wrap:anywhere] focus-visible:outline-offset-[-2px]!" disabled={blocked} onClick={() => void send(vector)}>
+              <p className="mb-1.5 text-xs font-medium text-stone-400 max-sm:sr-only">Suggested actions</p>
+              <div className="suggestion-strip">
+                {latestGm?.vectors?.map((vector, index) => <button key={index} type="button" style={{ "--order": index } as CSSProperties} className="vector suggestion flex max-w-full items-start gap-2.5 rounded-xl! px-3! py-2.5! text-left text-xs! leading-snug [overflow-wrap:anywhere] focus-visible:outline-offset-[-2px]!" disabled={blocked} onClick={() => void send(vector)}>
                   <span className="mt-px grid size-5 shrink-0 place-items-center rounded-full border border-amber-200/30 bg-amber-200/10 text-[11px] font-semibold tabular-nums text-amber-200/90" aria-hidden="true">{index + 1}</span>
                   <span className="min-w-0">{vector.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\*([^*]+)\*/g, "$1")}</span>
                 </button>)}
@@ -1785,31 +1805,26 @@ export default function GameView() {
                 Leave conversation
               </button>
             </section>}
-            {!session.activeDialogue && presentNpcs.length > 0 && session.turnCount > 0 && !session.pendingCompression && <section className="mb-3" aria-label="Start a conversation">
-              {!dialoguePickerOpen
-                ? <button type="button" className="button rounded-full! px-3! py-1.5! text-xs!" disabled={mutationLocked || Boolean(session.pendingDiceCheck)}
-                    onClick={() => { setDialoguePickerOpen(true); setDialogueSelection([]); }}>
-                    Talk to someone…
+            {canStartDialogue && dialoguePickerOpen && <section className="mb-3" aria-label="Start a conversation">
+              <div className="rounded-xl border border-stone-700/80 bg-[#201c18] px-4 py-3">
+                <p className="text-xs font-medium text-stone-400">Talk with whom? Quick back-and-forth conversation, seconds per exchange.</p>
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {presentNpcs.map((npc) => {
+                    const selected = dialogueSelection.includes(npc.id);
+                    return <button key={npc.id} type="button" aria-pressed={selected}
+                      className={`max-w-full rounded-full border px-3 py-1.5 text-xs transition [overflow-wrap:anywhere] ${selected ? "border-emerald-500/70 bg-emerald-900/40 text-emerald-100" : "border-stone-700 bg-stone-800/60 text-stone-300 hover:border-stone-500"}`}
+                      onClick={() => setDialogueSelection((current) => selected ? current.filter((id) => id !== npc.id) : [...current, npc.id])}>
+                      {npc.name}
+                    </button>;
+                  })}
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <button type="button" className="button button-primary rounded-xl! px-3! py-1.5! text-xs!" disabled={!dialogueSelection.length || mutationLocked} onClick={() => void startDialogue()}>
+                    Start conversation
                   </button>
-                : <div className="rounded-xl border border-zinc-800 bg-zinc-900/90 px-4 py-3">
-                    <p className="text-xs font-medium text-stone-400">Talk with whom? Quick back-and-forth conversation, seconds per exchange.</p>
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
-                      {presentNpcs.map((npc) => {
-                        const selected = dialogueSelection.includes(npc.id);
-                        return <button key={npc.id} type="button" aria-pressed={selected}
-                          className={`max-w-full rounded-full border px-3 py-1.5 text-xs transition [overflow-wrap:anywhere] ${selected ? "border-emerald-500/70 bg-emerald-900/40 text-emerald-100" : "border-zinc-700 bg-zinc-800/60 text-stone-300 hover:border-zinc-500"}`}
-                          onClick={() => setDialogueSelection((current) => selected ? current.filter((id) => id !== npc.id) : [...current, npc.id])}>
-                          {npc.name}
-                        </button>;
-                      })}
-                    </div>
-                    <div className="mt-3 flex gap-2">
-                      <button type="button" className="button button-primary rounded-xl! px-3! py-1.5! text-xs!" disabled={!dialogueSelection.length || mutationLocked} onClick={() => void startDialogue()}>
-                        Start conversation
-                      </button>
-                      <button type="button" className="button rounded-xl! px-3! py-1.5! text-xs!" onClick={() => setDialoguePickerOpen(false)}>Cancel</button>
-                    </div>
-                  </div>}
+                  <button type="button" className="button rounded-xl! px-3! py-1.5! text-xs!" onClick={() => setDialoguePickerOpen(false)}>Cancel</button>
+                </div>
+              </div>
             </section>}
             </div>
           </div>
@@ -1852,6 +1867,7 @@ export default function GameView() {
       {session && renamingCampaign && <RenameCampaignDialog title={session.title} onSave={renameCampaign} onClose={() => setRenamingCampaign(false)} />}
       {session?.pendingDiceCheck && !session.activeDialogue && <DiceCheckDialog session={session} streaming={Boolean(activeStream)} ui={settings.ui}
         busy={operation === "turn"} onConfirm={() => void confirmDice()} onCancel={cancelDice} />}
+      {session && diceReveal?.sessionId === session.id && <DiceRollReveal key={diceReveal.plan.id} reveal={diceReveal} onDone={() => setDiceReveal(null)} />}
       {gmMode && latestGm && editTurnId === latestGm.id && <EditTurnDialog key={latestGm.id} message={latestGm}
         onClose={() => setEditTurnId(null)} onSave={(draft) => saveTurnEdit(latestGm, draft)} />}
       {gmMode && editInputMessageId && (() => {

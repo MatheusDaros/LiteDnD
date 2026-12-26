@@ -126,7 +126,7 @@ export function DiceCheckDialog({ session, streaming, ui, busy, compact = false,
   return (
     <div className={compact
       ? "mx-auto w-full max-w-xl"
-      : "fixed inset-0 z-40 flex items-end justify-center bg-black/60 p-3 backdrop-blur-sm sm:items-center sm:p-6"}
+      : "dice-prompt fixed inset-0 z-40 flex items-end justify-center bg-black/60 p-3 outline-none backdrop-blur-sm sm:items-center sm:p-6"}
       role="dialog" aria-modal={compact ? undefined : true} aria-label="Dice check" ref={overlay} tabIndex={compact ? undefined : -1}
       onKeyDown={(event) => {
         if (!compact && event.key === "Escape" && awaitingConfirmation) {
@@ -161,7 +161,7 @@ export function DiceCheckDialog({ session, streaming, ui, busy, compact = false,
                     <span className={`h-2 w-2 shrink-0 rounded-full ${TIER_COLORS[tier]}`} aria-hidden="true" />
                     <span className="shrink-0 font-medium text-stone-300">{TIER_LABELS[tier]}</span>
                     <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-stone-800">
-                      <div className={`h-full rounded-full ${TIER_COLORS[tier]}`} style={{ width: `${Math.max(odds[tier], odds[tier] > 0 ? 2 : 0)}%` }} />
+                      <div className={`odds-bar h-full rounded-full ${TIER_COLORS[tier]}`} style={{ width: `${Math.max(odds[tier], odds[tier] > 0 ? 2 : 0)}%` }} />
                     </div>
                     <span className="w-10 shrink-0 text-right tabular-nums text-stone-300">{odds[tier].toFixed(0)}%</span>
                   </div>

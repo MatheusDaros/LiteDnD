@@ -23,7 +23,7 @@ import { applyChapterGrowth, playerMechanics, rollDiceCheck, type DiceCheckPlan,
 import { assessChapterGrowth } from "../lib/geminiClient";
 import { createCharacterMatcher } from "../lib/characterLinks";
 import { stripDialogueMarkup } from "../lib/dialogue";
-import { applyLedgerPatch, diffInventory, type CampaignLedgerPatch, type LedgerRejection } from "../lib/ledger";
+import { applyLedgerPatch, diffInventory, type CampaignLedgerPatch, type LedgerRejection, isDead } from "../lib/ledger";
 import { retrievePreciseJournal } from "../lib/ledgerRetrieval";
 import { parseGmResponse, splitVoicedIntent } from "../lib/parser";
 import { canFileRecommendation, normalizeRecommendationFingerprint } from "../lib/narrator";
@@ -999,9 +999,11 @@ export async function runDialogueExchange({
   // the narrator voices the player's intent as a YOU: line — surface it as the player's rendered line
   const { voicedIntent, rest } = splitVoicedIntent(text);
   text = rest;
+  // later turns and memory read rawText as what happened, and nobody heard a dead character's wish
+  const spoken = session.characterFacts.some(({ isPlayer, healthState }) => isPlayer && isDead(healthState)) ? voicedIntent || "…" : input;
   const playerMessage: ChatMessage = {
-    id: crypto.randomUUID(), role: "player", turnNumber, rawText: input, prose: voicedIntent || input, dialogue: true, blockId: dialogue.blockId, createdAt: new Date().toISOString(),
-    ...(typedInput && typedInput !== input ? { typedInput } : {}),
+    id: crypto.randomUUID(), role: "player", turnNumber, rawText: spoken, prose: voicedIntent || spoken, dialogue: true, blockId: dialogue.blockId, createdAt: new Date().toISOString(),
+    ...((typedInput ?? input) !== spoken ? { typedInput: typedInput ?? input } : {}),
   };
   const gmMessage: ChatMessage = {
     id: crypto.randomUUID(), role: "gm", turnNumber, rawText: reply.prose, prose: text, dialogue: true, blockId: dialogue.blockId, createdAt: new Date().toISOString(),

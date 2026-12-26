@@ -1363,6 +1363,24 @@ describe("turn branching", () => {
   });
 });
 
+describe("a dead player character in a conversation", () => {
+  it.each([["dead", "YOU: The body lies still.\nSERAH: He is gone.", "The body lies still."], ["dead", "SERAH: He is gone.", "…"], ["bruised", "YOU: Who rang it?\nSERAH: Not me.", "I ask who rang it"]])("remembers what happened when %s, not an unheard wish", async (healthState, reply, remembered) => {
+    const { read, update } = fixture();
+    const person = (id: string, name: string, isPlayer: boolean) => ({ id, name, role: "local", isPlayer, knownFacts: [], ignorantOf: [], locationId: "", presentInScene: true });
+    update((session) => ({
+      ...session, turnCount: 1,
+      characterFacts: [{ ...person("pc", "Rook", true), healthState }, person("serah", "Serah", false)],
+      activeDialogue: { participantIds: ["serah"], startedAtTurn: 1, volatility: "calm", exchangesSinceExtraction: 0 },
+    }));
+    io.assessDialogueInterruption.mockResolvedValue(false);
+    io.streamNarration.mockResolvedValue(reply);
+    await runDialogueExchange({ ...settings, session: read(), read, update, input: "I ask who rang it", onProse: vi.fn() });
+    const line = read().activeMessages.findLast(({ role }) => role === "player")!;
+    expect(line.rawText).toBe(remembered);
+    expect(line.typedInput ?? line.rawText).toBe("I ask who rang it");
+  });
+});
+
 describe("changing who is in a conversation", () => {
   const talk = () => {
     const access = fixture();

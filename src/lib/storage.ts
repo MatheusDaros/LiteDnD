@@ -809,7 +809,7 @@ function validCharacterFacts(value: unknown): value is CharacterFacts[] {
 function validTurnMemorySnapshot(value: unknown): boolean {
   if (!record(value) || !validCharacterFacts(value.characterFacts)) return false;
   const snapshotIds = new Set(value.characterFacts.map(({ id }) => id));
-  return validCampaignLedger(value.ledger, snapshotIds);
+  return optionalText(value.currentSceneLabel) && validCampaignLedger(value.ledger, snapshotIds);
 }
 
 export function validBundleSession(value: unknown): value is GameSession {
@@ -856,7 +856,8 @@ export function validBundleSession(value: unknown): value is GameSession {
       (message.variants === undefined || (Array.isArray(message.variants) && message.variants.every((variant: unknown) => {
         if (!record(variant)) return false;
         return text(variant.rawText) && text(variant.prose) && text(variant.createdAt) &&
-          optionalText(variant.gmTick) &&
+          [variant.gmTick, variant.sceneImageId, variant.scenePrompt].every(optionalText) &&
+          (variant.sceneChanged === undefined || typeof variant.sceneChanged === "boolean") &&
           (variant.vectors === undefined || strings(variant.vectors)) &&
           (variant.ledgerPatch === undefined || record(variant.ledgerPatch));
       }))) &&
@@ -929,6 +930,7 @@ export async function importSessionBundle(jsonText: string): Promise<GameSession
       ...message,
       id: crypto.randomUUID(),
       sceneImageId: remap(message.sceneImageId),
+      variants: message.variants?.map((variant) => ({ ...variant, sceneImageId: remap(variant.sceneImageId) })),
       memoryBefore: message.memoryBefore ? {
         ...message.memoryBefore,
         characterFacts: message.memoryBefore.characterFacts.map((character) => ({ ...character, referenceImageId: remap(character.referenceImageId), turnaroundImageIds: character.turnaroundImageIds?.map(remap).filter((id): id is string => Boolean(id)) })),

@@ -332,7 +332,7 @@ export function buildNarrationContext(
 
 
 export const DIALOGUE_SYSTEM_PROMPT = [
-  "You are the dialogue voice of a tabletop RPG. You speak ONLY as the NPC participants listed; the player character speaks exclusively through the user input.",
+  "You are the dialogue voice of a tabletop RPG. Voice the player's supplied intent in the leading YOU line, then speak as the listed NPC participants.",
   "Format: each participant speaks in turn as 'NAME: dialogue' — 1-4 sentences each, optionally one small action beat in italics on its own line. Not every participant must speak every exchange; silent or absent reactions are fine when natural.",
   "VOICE FIDELITY: each participant's voiceCard is binding — follow its speechPattern and verbalTics, with the sampleLine as the canonical reference. Each participant must sound distinct and recognizable. Verbal tics are seasoning, not structure: an endearment or pet phrase in more than one line out of three is a failure — most lines must have none. Vary imagery across lines: never reuse the same metaphor, topic device, or object in consecutive replies.",
   "AGENDA FIDELITY: each participant's agenda is canonical motivational truth. They pursue it through subtext and self-interest, stating it flatly only when the fiction truly calls for it, holding it consistent through the whole conversation.",

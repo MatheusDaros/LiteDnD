@@ -21,7 +21,7 @@ import { CHARACTER_GENDERS, DEFAULT_MODEL_CONFIG, type CharacterGender, type Cha
 import { parseCampaignLedgerPatch, type CampaignLedgerPatch } from "./ledger";
 import { loadUiConfig } from "./storage";
 import {
-  ABILITIES, DICE_OUTCOME_TIERS, MAX_CHECK_COMPONENTS, clampDifficultyClass, normalizePlayerMechanics, normalizeSkillLabel, powerBudget,
+  ABILITIES, DICE_OUTCOME_TIERS, MAX_CHECK_COMPONENTS, clampDifficultyClass, normalizePlayerMechanics, normalizeSkillLabel,
   type AbilityId, type CharacterSheetProposal, type DiceCheckComponent, type DiceCheckPlan, type GameDifficulty, type GrowthEntry, type StartingItem,
 } from "./dice";
 import { journalRecallCandidates, retrievePreciseJournal } from "./ledgerRetrieval";
@@ -525,7 +525,6 @@ export async function deriveCharacterSheet(request: ModelRequest & {
     tweakRequest: request.tweakRequest,
   }), characterSheetJsonSchema, "MEDIUM");
   if (!object(result)) throw new Error("Google AI returned an invalid character sheet.");
-  const progression = request.progression ?? (request.currentSheet ? "progressed" : "starting");
   const { mechanics, adjustments } = normalizePlayerMechanics(result);
   const rawInventory = Array.isArray(result.startingInventory) ? result.startingInventory : [];
   const seen = new Set<string>();
@@ -1565,20 +1564,21 @@ export function buildLedgerPatchSchema(session: GameSession, assetCharacters: Ga
   const locationIds = (session.ledger?.locations ?? []).map(({ id }) => id);
   const characterRef = entityRefSchema(characterIds);
   const locationRef = entityRefSchema(locationIds);
-  const schema = JSON.parse(JSON.stringify(ledgerPatchJsonSchema)) as Record<string, any>;
-  schema.properties.playerLocationId = locationRef;
-  schema.properties.characters.items.properties.locationId = locationRef;
-  schema.properties.inventory.items.properties.holder = {
+  const schema = structuredClone(ledgerPatchJsonSchema);
+  const { characters, inventory, journal } = schema.properties;
+  const holder = {
     type: "object",
     required: ["type"],
     properties: { type: stringSchema, characterId: characterRef, locationId: locationRef },
   };
-  schema.properties.inventory.items.properties.to = schema.properties.inventory.items.properties.holder;
-  for (const field of ["actorIds", "witnessIds", "informedIds"]) {
-    schema.properties.journal.items.properties[field] = { type: "array", items: characterRef };
-  }
-  schema.properties.journal.items.properties.locationId = locationRef;
-  schema.properties.journal.items.properties.socialImpact.properties.targets.items.properties.id = characterRef;
+  const characterRefs = { type: "array", items: characterRef };
+  Object.assign(schema.properties, { playerLocationId: locationRef });
+  Object.assign(characters.items.properties, { locationId: locationRef });
+  Object.assign(inventory.items.properties, { holder, to: holder });
+  Object.assign(journal.items.properties, {
+    actorIds: characterRefs, witnessIds: characterRefs, informedIds: characterRefs, locationId: locationRef,
+  });
+  Object.assign(journal.items.properties.socialImpact.properties.targets.items.properties, { id: characterRef });
   return schema;
 }
 

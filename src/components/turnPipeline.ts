@@ -1,5 +1,6 @@
 import {
   assessDiceGate,
+  bakePlayerAction,
   compressChapter,
   generateTurnaroundReferences,
   assessDialogueInterruption,
@@ -31,10 +32,10 @@ import { buildDialogueContext, buildNarrationContext, chapterDecisionContext, di
 import { sessionGenerationCostReporter } from "../lib/generationCostQueue";
 import type { GenerationCostReporter } from "../lib/generationCosts";
 import type { TurnProgressPhase } from "../lib/turnProgress";
-import { ownedImageIds } from "../lib/sessionImages";
+import { messageSceneImageIds, ownedImageIds } from "../lib/sessionImages";
 import { deleteSceneImages, loadSceneImage, saveSceneImage } from "../lib/storage";
 import { activeDanger, inEncounter } from "../lib/danger";
-import type { CharacterFacts, ChatMessage, ConversationShift, DangerReading, GameSession, ModelConfig, PendingCompression, StoryBlock, TurnMemorySnapshot } from "../lib/types";
+import type { CharacterFacts, ChatMessage, ConversationShift, DangerReading, GameSession, ModelConfig, PendingCompression, StoryBlock, TurnMemorySnapshot, TurnVariant } from "../lib/types";
 
 type Settings = { apiKey: string; models: ModelConfig };
 type GenerationToggle = boolean | (() => boolean);
@@ -87,7 +88,11 @@ export function replaceTurnMemorySnapshots(session: GameSession, messageId: stri
     activeMessages: session.activeMessages.map((entry) => {
       // the branch point dies with the snapshot: once memoryBefore is gone there is no faithful
       // rollback, so variants and replay patches are dead weight — canon is solidified forever
-      const stripped = (entry.memoryBefore || entry.variants) ? { ...entry, memoryBefore: undefined, variants: undefined, canonIndex: undefined, ledgerPatch: undefined } : entry;
+      const canon = entry.canonIndex === undefined ? undefined : entry.variants?.[entry.canonIndex];
+      const stripped = (entry.memoryBefore || entry.variants) ? {
+        ...entry, createdAt: canon?.createdAt ?? entry.createdAt,
+        memoryBefore: undefined, variants: undefined, canonIndex: undefined, ledgerPatch: undefined,
+      } : entry;
       return entry.id === messageId && entry.role === "gm" ? { ...stripped, memoryBefore } : stripped;
     }),
   };
@@ -375,7 +380,7 @@ export async function runTurn({
       console.warn("Rejected invalid ledger operations", ledgerUpdate.rejected);
       onFactsError("validation-rejected");
     }
-    const memoryBefore = { characterFacts: current.characterFacts, ledger: current.ledger };
+    const memoryBefore = { characterFacts: current.characterFacts, ledger: current.ledger, currentSceneLabel: session.currentSceneLabel };
     const withMemorySnapshot = replaceTurnMemorySnapshots(current, message.id, memoryBefore);
     // capture the inventory delta at commit time — render-time diffs would misattribute
     // later dialogue-batch extractions to this narration turn
@@ -517,6 +522,10 @@ export function switchTurnVariant({ session, messageId, canonIndex }: {
     ...latest,
     rawText: target.rawText, prose: target.prose,
     gmTick: target.gmTick, vectors: target.vectors,
+    sceneImageId: target.sceneImageId, scenePrompt: target.scenePrompt,
+    variants: latest.variants.map((variant, index) => index === latest.canonIndex
+      ? { ...variant, sceneImageId: latest.sceneImageId, scenePrompt: latest.scenePrompt }
+      : variant),
     canonIndex,
     ledgerPatch: target.ledgerPatch,
     danger: target.danger,
@@ -525,28 +534,33 @@ export function switchTurnVariant({ session, messageId, canonIndex }: {
       ? ledgerUpdate.rejected.map((rejection) => `${rejection.section}[${rejection.index}]: ${rejection.reason}`)
       : undefined,
   };
+  const activeMessages = session.activeMessages.map((entry) => entry.id === latest.id ? message : entry);
   return {
     ...session,
     characterFacts: finalFacts,
     ledger: finalLedger,
-    activeMessages: session.activeMessages.map((entry) => entry.id === latest.id ? message : entry),
-    // the scene label is only this turn's prose when this turn set it — preserve an older
-    // scene's label when canon switches within a turn that never changed the scene
-    currentSceneLabel: session.currentSceneLabel === latest.prose ? target.prose : session.currentSceneLabel,
+    activeMessages,
+    recentSceneImageIds: recentImages(session, activeMessages),
+    currentSceneLabel: target.sceneChanged ? target.prose : preTurnSceneLabel(session, latest),
   };
 }
 
+function preTurnSceneLabel(session: GameSession, latest: ChatMessage): string {
+  return latest.memoryBefore?.currentSceneLabel
+    ?? (session.currentSceneLabel === latest.prose || latest.variants?.some(({ prose }) => prose === session.currentSceneLabel)
+      ? "" : session.currentSceneLabel);
+}
+
 /**
- * Regenerate the latest GM narration in place: same player input, same turn number, same
- * committed dice outcome — only the words change. this is the GM's re-narration tool, NOT
- * a re-roll: the dice result is part of the turn's mechanical frame and reproducing it is
- * what makes regeneration abuse-proof (there is no way to fish for a better roll).
+ * Regenerate the latest GM narration in place. The committed dice outcome is
+ * preserved unless an edited player input changes the action.
  */
 export async function regenerateTurn({
-  session, messageId, apiKey, models, read, update, onProse, onFactsError, onPipelineWarning, onProgress, onMessage, autoCharacterPortraits = true,
+  session, messageId, editedPlayerText, apiKey, models, read, update, onProse, onFactsError, onPipelineWarning, onProgress, onMessage, autoCharacterPortraits = true,
 }: Settings & {
   session: GameSession;
   messageId: string;
+  editedPlayerText?: string;
   read: () => GameSession | null;
   update: SessionUpdate;
   onProse: (text: string) => void;
@@ -568,39 +582,69 @@ export async function regenerateTurn({
   if (!latest.memoryBefore) return "snapshot-unavailable";
   const memoryBefore = latest.memoryBefore;
   const rolledBackFacts = withCurrentReferenceImages(memoryBefore.characterFacts, session.characterFacts);
-  const playerInput = session.activeMessages.slice(0, index).findLast(
+  const precedingMessages = session.activeMessages.slice(0, index);
+  const playerMessage = precedingMessages.findLast(
     ({ role, turnNumber }) => role === "player" && turnNumber === latest.turnNumber,
-  )?.rawText ?? "";
-  if (!playerInput) return null;
+  );
+  if (!playerMessage?.rawText || editedPlayerText?.trim() === "") return null;
   const baselineCharacterIds = new Set(memoryBefore.characterFacts.map(({ id }) => id));
   const assetCharacters = session.characterFacts.filter(({ id }) => !baselineCharacterIds.has(id));
   const turnNumber = latest.turnNumber;
-
-  // the mechanical frame is part of the turn: a check that happened re-narrates against its
-  // committed outcome; a turn without a check stays without one. turns that predate full
-  // transcript storage can't be regenerated faithfully when a check was involved.
-  const dice = latest.diceCheck
-    ? (latest.diceCheck.plan && latest.diceCheck.roll ? { plan: latest.diceCheck.plan, roll: latest.diceCheck.roll } : null)
-    : undefined;
-  if (dice === null) return "dice-unavailable";
-
   const onGenerationCost = costReporter(session.id, update, turnNumber);
+  const preTurn: GameSession = {
+    ...session, characterFacts: rolledBackFacts, ledger: memoryBefore.ledger,
+    activeMessages: precedingMessages.filter(({ id }) => id !== playerMessage.id),
+    currentSceneLabel: preTurnSceneLabel(session, latest), turnCount: turnNumber - 1,
+  };
+  const changedInput = editedPlayerText !== undefined
+    && editedPlayerText.trim() !== (playerMessage.typedInput ?? playerMessage.rawText).trim();
+  let playerInput = playerMessage.rawText;
+  let dice: { plan: DiceCheckPlan; roll: DiceRollResult } | undefined;
+  if (changedInput) {
+    onProgress?.("reading");
+    const previousGm = preTurn.activeMessages.findLast(({ role }) => role === "gm");
+    playerInput = await bakePlayerAction({
+      apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
+      input: editedPlayerText.trim(), characterName: rolledBackFacts.find(({ isPlayer }) => isPlayer)?.name ?? "the player character",
+      sceneExcerpt: previousGm?.prose.slice(-600), suggestedActions: previousGm?.vectors, onGenerationCost,
+    }).catch(() => editedPlayerText.trim());
+    if (preTurn.difficulty !== "sandbox") {
+      const gate = await assessDiceGate({ apiKey, model: models.decisionModel, session: preTurn, playerInput, onGenerationCost });
+      if (gate.requiresCheck) {
+        const plan = await planDiceCheck({
+          apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
+          session: preTurn, playerInput, turnNumber, gate, onGenerationCost,
+        });
+        dice = { plan, roll: rollDiceCheck(plan, playerMechanics(preTurn)) };
+      }
+    }
+  } else if (latest.diceCheck) {
+    const { plan, roll } = latest.diceCheck;
+    if (!plan || !roll) return "dice-unavailable";
+    dice = { plan, roll };
+  }
+
+  const replacementPlayer = changedInput ? {
+    ...playerMessage, rawText: playerInput, prose: playerInput,
+    typedInput: editedPlayerText.trim() !== playerInput ? editedPlayerText.trim() : undefined,
+  } : playerMessage;
+  const rollbackBase: GameSession = {
+    ...preTurn,
+    activeMessages: precedingMessages.map((entry) => entry.id === playerMessage.id ? replacementPlayer : entry),
+  };
+
   onProgress?.("remembering");
   const recall = await recallNarrationJournalMemories({
-    apiKey, model: models.decisionModel, session, playerInput, onGenerationCost,
+    apiKey, model: models.decisionModel, session: rollbackBase, playerInput, onGenerationCost,
   }).catch((error) => {
     console.warn("Journal memory recall failed; using precise deterministic recall", error);
-    return { memories: retrievePreciseJournal(session, playerInput, 12), degraded: true as const, pressures: undefined as undefined | import('../lib/types').SystemPressure[] };
+    return { memories: retrievePreciseJournal(rollbackBase, playerInput, 12), degraded: true as const, pressures: undefined as undefined | import('../lib/types').SystemPressure[] };
   });
   if (recall.degraded) onPipelineWarning?.("memory-recall");
 
   let streamed = "";
   let writingAnnounced = false;
   onProgress?.("planning");
-  // the regenerated turn must vanish from the transcript the narrator reads: leaving the
-  // original answer in context makes NPCs answer as if they already knew it — the classic
-  // regeneration foreknowledge bug. everything before it (including the player input) stays.
-  const rollbackBase: GameSession = { ...session, characterFacts: rolledBackFacts, ledger: memoryBefore.ledger, activeMessages: session.activeMessages.slice(0, index) };
   const raw = await streamNarration({
     apiKey,
     model: models.narrationModel,
@@ -626,6 +670,13 @@ export async function regenerateTurn({
     ...latest,
     rawText: raw, prose: parsed.prose,
     gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors, createdAt,
+    sceneImageId: undefined, scenePrompt: undefined,
+    variants: undefined, canonIndex: undefined, ledgerPatch: undefined,
+    diceCheck: changedInput ? (dice ? {
+      actionSummary: dice.plan.actionSummary, visibility: dice.plan.visibility,
+      ...(dice.plan.visibility === "public" ? { outcome: dice.roll.outcome } : {}),
+      plan: dice.plan, roll: dice.roll,
+    } : undefined) : latest.diceCheck,
     memoryBefore,
   };
 
@@ -635,18 +686,20 @@ export async function regenerateTurn({
   onProgress?.("saving");
   const probeSession: GameSession = {
     ...rollbackBase,
+    turnCount: turnNumber,
     activeMessages: [...rollbackBase.activeMessages, message],
   };
   const [danger, decisions, ledgerPatch] = await Promise.all([
     readDanger({ session: rollbackBase, input: playerInput, prose: parsed.prose, apiKey, models, onGenerationCost }),
     evaluateTurnDecisions({
-      apiKey, model: models.decisionModel, playerInput, previousScene: session.currentSceneLabel,
+      apiKey, model: models.decisionModel, playerInput, previousScene: rollbackBase.currentSceneLabel,
       latestProse: parsed.prose, isFirstTurn: false, onGenerationCost,
     }),
     extractLedgerWithRetry({
       apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: probeSession, latestGmRaw: raw, playerInput,
       onGenerationCost, assetCharacters,
     }, { characterFacts: rolledBackFacts, ledger: memoryBefore.ledger }, turnNumber).catch((error) => {
+      if (editedPlayerText !== undefined) throw error;
       console.warn("Ledger extraction failed entirely", error);
       onFactsError("extraction-failed");
       return null;
@@ -675,25 +728,34 @@ export async function regenerateTurn({
   // patch capture has consequences in the ledger that no patch can restore, so its original
   // generation can never be a restorable variant and regeneration replaces in place, exactly
   // as before branching existed. turns created or regenerated after patch capture always carry one.
-  const canBranch = latest.variants !== undefined || latest.ledgerPatch !== undefined;
-  if (canBranch) {
-    const priorVariants = latest.variants ?? [{
-      rawText: latest.rawText, prose: latest.prose, gmTick: latest.gmTick, vectors: latest.vectors,
-      ledgerPatch: latest.ledgerPatch, danger: latest.danger, createdAt: latest.createdAt,
-    }];
-    const variants = [...priorVariants, {
-      rawText: raw, prose: parsed.prose, gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors,
-      ledgerPatch: ledgerPatch ?? undefined, danger, createdAt,
-    }].slice(-8);
-    message.variants = variants;
-    message.canonIndex = variants.length - 1;
-  }
   message.ledgerPatch = ledgerPatch ?? undefined;
 
+  let beforeCommit = session;
   const next = update((current) => {
     const currentIndex = current.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
     const currentLatest = current.activeMessages[currentIndex];
-    if (!currentLatest || currentLatest.id !== latest.id) return null;
+    if (!currentLatest || currentLatest.id !== latest.id || currentLatest.rawText !== latest.rawText
+      || currentLatest.createdAt !== latest.createdAt || currentLatest.canonIndex !== latest.canonIndex
+      || !current.activeMessages.some(({ id, rawText, typedInput }) => id === playerMessage.id && rawText === playerMessage.rawText && typedInput === playerMessage.typedInput)
+      || current.pendingCompression || current.activeDialogue || current.pendingDiceCheck
+      || current.activeMessages.slice(currentIndex + 1).some(({ dialogue }) => dialogue)) return null;
+    beforeCommit = current;
+    if (!changedInput && (currentLatest.variants !== undefined || currentLatest.ledgerPatch !== undefined)) {
+      const priorCanon: TurnVariant = {
+        rawText: currentLatest.rawText, prose: currentLatest.prose, gmTick: currentLatest.gmTick, vectors: currentLatest.vectors,
+        ledgerPatch: currentLatest.ledgerPatch, danger: currentLatest.danger, createdAt: currentLatest.createdAt,
+        sceneImageId: currentLatest.sceneImageId, scenePrompt: currentLatest.scenePrompt,
+        sceneChanged: current.currentSceneLabel === currentLatest.prose,
+      };
+      const priorVariants = currentLatest.variants?.map((variant, index) => index === currentLatest.canonIndex
+        ? { ...variant, sceneImageId: priorCanon.sceneImageId, scenePrompt: priorCanon.scenePrompt }
+        : variant) ?? [priorCanon];
+      message.variants = [...priorVariants, {
+        rawText: raw, prose: parsed.prose, gmTick: message.gmTick, vectors: message.vectors,
+        ledgerPatch: message.ledgerPatch, danger, createdAt, sceneChanged: decisions.sceneChanged,
+      }].slice(-8);
+      message.canonIndex = message.variants.length - 1;
+    }
     // stable identity survives regeneration: characters re-extracted under the same id keep
     // their reference image AND voice card — both are identity, not turn outcomes. the
     // carry-forward reads the CURRENT facts inside the atomic updater — a portrait or voice
@@ -714,17 +776,20 @@ export async function regenerateTurn({
         ...(character.voiceCard || !carried.voiceCard ? {} : { voiceCard: carried.voiceCard }),
       };
     });
+    const activeMessages = current.activeMessages.map((entry) => entry.id === latest.id ? message
+      : changedInput && entry.id === playerMessage.id ? replacementPlayer : entry);
     return {
       ...current,
       characterFacts: finalFacts,
       ledger: finalLedger,
-      activeMessages: current.activeMessages.map((entry) => entry.id === latest.id ? message : entry),
-      currentSceneLabel: decisions.sceneChanged ? message.prose : current.currentSceneLabel,
+      activeMessages,
+      recentSceneImageIds: recentImages(current, activeMessages),
+      currentSceneLabel: decisions.sceneChanged ? message.prose : rollbackBase.currentSceneLabel,
     };
   });
   if (!next) return null;
 
-  await pruneImages(session, next);
+  await pruneImages(beforeCommit, next);
   onMessage?.(message, next);
   const match = createCharacterMatcher(next.characterFacts);
   const mentioned = new Set(match(message.prose).flatMap(({ characterId }) => characterId ? [characterId] : []));
@@ -1251,7 +1316,7 @@ export async function confirmChapter({ read, update, apiKey, models }: Settings 
 }
 
 function recentImages(current: GameSession, messages: ChatMessage[]): string[] {
-  const oldActiveIds = new Set(current.activeMessages.map(({ sceneImageId }) => sceneImageId));
+  const oldActiveIds = new Set(current.activeMessages.flatMap(messageSceneImageIds));
   const archived = current.recentSceneImageIds.filter((id) => !oldActiveIds.has(id));
   const active = messages.flatMap(({ sceneImageId }) => sceneImageId ? [sceneImageId] : []);
   return [...new Set([...archived, ...active])].slice(-3);
@@ -1335,7 +1400,10 @@ export function ensureCharacterPortrait(sessionId: string, character: CharacterF
 export async function paintScene({
   session, message, read, update, apiKey, models, autoCharacterPortraits = true, autoSceneImages = true,
 }: Settings & Scene & SessionAccess & { autoCharacterPortraits?: GenerationToggle; autoSceneImages?: GenerationToggle }): Promise<void> {
-  const sameTurn = (entry: ChatMessage) => entry.id === message.id && entry.prose === message.prose;
+  const activeVariantIndex = message.canonIndex;
+  const generation = (entry: ChatMessage) => (entry.canonIndex === undefined ? undefined : entry.variants?.[entry.canonIndex]?.createdAt) ?? entry.createdAt;
+  const sameTurn = (entry: ChatMessage) => entry.id === message.id && entry.prose === message.prose
+    && (!entry.variants || entry.canonIndex === activeVariantIndex) && generation(entry) === generation(message);
   const hasTarget = () => read()?.activeMessages.some(sameTurn);
   if (!hasTarget() || !generationEnabled(autoSceneImages)) return;
 
@@ -1415,8 +1483,9 @@ export async function paintScene({
   try {
     next = update((current) => {
       if (!current.activeMessages.some(sameTurn)) return null;
+      const art = { sceneImageId: imageId, scenePrompt: primaryPrompt };
       const activeMessages = current.activeMessages.map((entry) => entry.id === message.id
-        ? { ...entry, sceneImageId: imageId, scenePrompt: primaryPrompt }
+        ? { ...entry, ...art, variants: entry.variants?.map((variant, index) => index === activeVariantIndex ? { ...variant, ...art } : variant) }
         : entry);
       return {
         ...current, activeMessages,

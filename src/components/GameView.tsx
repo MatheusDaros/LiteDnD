@@ -870,40 +870,9 @@ export default function GameView() {
   }
 
   async function saveInputEdit(playerMessage: ChatMessage, newTypedInput: string) {
-    if (!session || !settings.apiKey || !latestGm) return;
-    const target = session;
-    // regeneration is the second half of this operation — if it is deterministically blocked,
-    // refuse before persisting anything, or the transcript keeps an input the narration never ran
-    if (target.pendingCompression) throw new Error("Resolve the pending chapter compression before editing input.");
-    if (!latestGm.memoryBefore) throw new Error("This turn predates memory snapshots — editing its input cannot be regenerated faithfully.");
-    if (latestGm.diceCheck && !(latestGm.diceCheck.plan && latestGm.diceCheck.roll)) throw new Error("This turn's dice outcome predates regeneration support.");
-    // rebake the edited input, update the stored player message, then regenerate the turn —
-    // regeneration reads the baked text from the message, so the whole pipeline stays consistent
-    const pc = target.characterFacts.find((character) => character.isPlayer);
-    const gmBefore = target.activeMessages.filter((message) => message.role === "gm" && message.turnNumber < playerMessage.turnNumber).at(-1);
-    const baked = await bakePlayerAction({
-      apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking,
-      input: newTypedInput, characterName: pc?.name ?? "the player character", sceneExcerpt: gmBefore?.prose.slice(-600),
-      suggestedActions: gmBefore?.vectors,
-      onGenerationCost: generationCostReporter(target.id, target.turnCount),
-    }).catch(() => newTypedInput);
-    const updated = update(target.id)((current) => ({
-      ...current,
-      activeMessages: current.activeMessages.map((entry) => {
-        if (entry.id === playerMessage.id) {
-          return { ...entry, rawText: baked, prose: baked, typedInput: newTypedInput !== baked ? newTypedInput : undefined };
-        }
-        // editing the input answers a different action: branched variants of the GM turn are
-        // answers to the old one and must never survive under the new input — the canon resets
-        if (entry.id === latestGm.id && entry.variants) {
-          return { ...entry, variants: undefined, canonIndex: undefined, ledgerPatch: undefined };
-        }
-        return entry;
-      }),
-    }));
-    if (!updated) throw new Error("Campaign no longer exists.");
+    if (!latestGm || latestGm.turnNumber !== playerMessage.turnNumber) throw new Error("This is no longer the latest turn.");
+    await regenerateGmTurn(latestGm, newTypedInput);
     setEditInputMessageId(null);
-    await regenerateGmTurn(latestGm);
   }
 
   function navigateVariant(message: ChatMessage, canonIndex: number) {
@@ -914,23 +883,28 @@ export default function GameView() {
     update(session.id)((current) => switchTurnVariant({ session: current, messageId: message.id, canonIndex }));
   }
 
-  async function regenerateGmTurn(message: ChatMessage) {
+  async function regenerateGmTurn(message: ChatMessage, editedPlayerText?: string) {
     narrationSpeech.stop();
-    if (!session || !gmMode || campaignMutationBusy()) return;
+    if (!session || !gmMode || campaignMutationBusy()) {
+      if (editedPlayerText !== undefined) throw new Error("This turn cannot be edited right now.");
+      return;
+    }
     if (!settings.apiKey) {
+      if (editedPlayerText !== undefined) throw new Error("An API key is required to regenerate this turn.");
       setShowSettings(true);
       return;
     }
-    // fresh read, not the render-time snapshot: preceding writes (edited player input, a portrait
-    // that finished saving) must be visible to the rollback or regeneration narrates the past
     const target = read(session.id) ?? session;
+    if (editedPlayerText !== undefined && target.pendingCompression) {
+      throw new Error("Resolve the pending chapter compression before editing input.");
+    }
     operationStore.write("turn");
     setNotice("");
     setPipelineWarnings({});
-    beginTurnStream(target, "", "remembering");
+    beginTurnStream(target, "", editedPlayerText === undefined ? "remembering" : "reading");
     try {
       const scene = await regenerateTurn({
-        session: target, messageId: message.id, apiKey: settings.apiKey, models: settings.models,
+        session: target, messageId: message.id, editedPlayerText, apiKey: settings.apiKey, models: settings.models,
         autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
         read: () => read(target.id), update: update(target.id),
         onProgress: advanceStreamPhase,
@@ -946,16 +920,19 @@ export default function GameView() {
           if (settingsRef.current.ui.autoNarrationSpeech) listen(regenerated, narratedSession);
         },
       });
-      if (scene === "dice-unavailable") {
-        showError("This turn's dice outcome predates regeneration support — it cannot be re-narrated faithfully.");
-      } else if (scene === "snapshot-unavailable") {
-        showError("This turn predates memory snapshots — regenerating it would duplicate its consequences, so it is not eligible.");
-      } else if (!scene) {
-        showError("The turn could not be regenerated — it is no longer the latest narration.");
+      if (!scene || typeof scene === "string") {
+        const reason = scene === "dice-unavailable"
+          ? "This turn's dice outcome predates regeneration support — it cannot be re-narrated faithfully."
+          : scene === "snapshot-unavailable"
+            ? "This turn predates memory snapshots — regenerating it would duplicate its consequences, so it is not eligible."
+            : "The turn could not be regenerated — it is no longer the latest narration.";
+        if (editedPlayerText !== undefined) throw new Error(reason);
+        showError(reason);
       } else if (scene.sceneChanged && settingsRef.current.ui.autoSceneImages) {
         void paint(scene.session, scene.message, true);
       }
-    } catch {
+    } catch (error) {
+      if (editedPlayerText !== undefined) throw error;
       showError("The turn could not be regenerated. The original narration is unchanged.");
     } finally {
       operationStore.write(null);
@@ -1689,7 +1666,7 @@ export default function GameView() {
   // future native shells. same-origin only — this crosses no trust boundary in a
   // local-first app. re-assigned every render so closures never go stale.
   useEffect(() => {
-    (window as unknown as { litednd: unknown }).litednd = {
+    const automation = {
       campaigns: () => campaignStore.read().sessions.map(({ id, title, turnCount, chapters, updatedAt }) => ({ id, title, turnCount, chapterCount: chapters.length, updatedAt })),
       activeId: () => campaignStore.read().activeId,
       readState: (id?: string) => {
@@ -1708,6 +1685,7 @@ export default function GameView() {
       proposeCompression: () => setCompression(true),
       compress: () => compress(),
     };
+    Object.assign(window, { litednd: automation });
   });
 
   const blocked = Boolean(operation || driveSyncing || session?.pendingCompression);

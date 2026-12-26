@@ -909,7 +909,10 @@ export async function changeDialogueParticipants({
     let absences = { ...dialogue.absences };
     if (lastSpoken) {
       for (const id of departing) absences[id] = [...(absences[id] ?? []), { after: lastSpoken }];
-      for (const id of arriving) absences[id] ??= [{}];
+      const beforeThisTalk = current.activeMessages.findLast((message) => message.dialogue && message.turnNumber <= dialogue.startedAtTurn)?.id;
+      for (const id of arriving) {
+        if (!absences[id]?.some(({ until }) => !until)) absences[id] = [...(absences[id] ?? []), beforeThisTalk ? { after: beforeThisTalk } : {}];
+      }
       absences = endAbsences(absences, arriving, lastSpoken);
     }
     return {

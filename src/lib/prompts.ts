@@ -423,7 +423,7 @@ export function buildDialogueContext(
   const comings = session.characterFacts.flatMap((character) => (dialogue.absences?.[character.id] ?? []).flatMap(({ after, until }) => {
     const left = spoken.findIndex((message) => message.id === after), back = spoken.findIndex((message) => message.id === until);
     return [
-      ...(left >= 0 ? [{ at: left, note: `(${character.name} leaves and hears nothing said from here on)` }] : []),
+      ...(left >= 0 ? [{ at: left, note: `(${character.name} is away and hears nothing said from here on)` }] : []),
       ...(back >= 0 ? [{ at: back, note: `(${character.name} joins now, having heard none of what was said while away)` }] : []),
     ];
   }));

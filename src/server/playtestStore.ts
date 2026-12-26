@@ -38,8 +38,12 @@ export async function putObject(name: string, body: string | ArrayBuffer, conten
   }), "writing");
 }
 
+export async function getBytes(name: string): Promise<Buffer> {
+  return Buffer.from(await (await ok(await call(`${api}/storage/v1/b/${playtestBucket()}/o/${encodeURIComponent(name)}?alt=media`), "reading")).arrayBuffer());
+}
+
 export async function getObject(name: string): Promise<string> {
-  return (await ok(await call(`${api}/storage/v1/b/${playtestBucket()}/o/${encodeURIComponent(name)}?alt=media`), "reading")).text();
+  return (await getBytes(name)).toString();
 }
 
 export async function deleteObject(name: string): Promise<void> {

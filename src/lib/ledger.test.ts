@@ -121,6 +121,16 @@ describe("inventory ownership transitions", () => {
     });
   });
 
+  it("accepts a new item whose holder was given as its destination, and only for someone who exists", () => {
+    const result = apply({ inventory: [
+      { op: "add", id: "item_purse", name: "stolen purse", to: { type: "character", characterId: "mara" } },
+      { op: "add", id: "item_knife", name: "knife", to: { type: "character", characterId: "ghost" } },
+      { op: "add", id: "item_hat", name: "hat" },
+    ] });
+    expect(result.ledger.inventory.find(({ id }) => id === "item_purse")?.holder).toEqual({ type: "character", characterId: "mara" });
+    expect(result.rejected).toHaveLength(2);
+  });
+
   it("rejects missing items, impossible quantities, and nonexistent holders", () => {
     const result = apply({
       inventory: [

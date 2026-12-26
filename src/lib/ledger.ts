@@ -525,7 +525,7 @@ export function applyLedgerPatch(
       reject("Inventory quantity must be a positive integer.");
       continue;
     }
-    const rawTargetHolder = operation.op === "add" ? operation.holder : operation.to ?? (operation.op === "move" ? operation.holder : undefined);
+    const rawTargetHolder = operation.op === "add" ? operation.holder ?? operation.to : operation.to ?? (operation.op === "move" ? operation.holder : undefined);
     const targetHolder = rawTargetHolder ? normalizeHolder(rawTargetHolder) : undefined;
     if ((operation.op === "add" || operation.op === "move") && (!targetHolder || !holderValid(targetHolder, characterIds(), locationIds()))) {
       reject("Inventory holder does not exist.");
@@ -534,14 +534,14 @@ export function applyLedgerPatch(
 
     if (operation.op === "add") {
       const name = clean(operation.name);
-      if (!name || !operation.holder) {
+      if (!name || !targetHolder) {
         reject("Added inventory requires a name and holder.");
         continue;
       }
       const id = clean(operation.id);
       const quantity = operation.quantity ?? 1;
       const state = clean(operation.state) || undefined;
-      const holder = normalizeHolder(operation.holder);
+      const holder = targetHolder;
       const canonical = canonicalizeCurrency(name, state);
       const existingStack = ledger.inventory.find((item) => sameStack(item, canonical.name, canonical.state, holder));
       // merge before the id-collision check: models repeat natural ids like "copper-coins"

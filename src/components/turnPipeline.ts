@@ -215,7 +215,7 @@ export async function rewriteEditedTurnMemory({
     onGenerationCost,
   }, { characterFacts: candidate.session.characterFacts, ledger: candidate.session.ledger }, turnNumber ?? candidate.session.turnCount)]);
   // an edit rewords the turn without moving it to another scene
-  const danger = endedElsewhere(reading, Boolean(current.activeMessages.find(({ id }) => id === messageId)?.danger?.newScene));
+  const danger = endedElsewhere(reading, current.activeMessages.find(({ id }) => id === messageId)?.prose === current.currentSceneLabel);
   let rejected: LedgerRejection[] = [];
   const saved = update((latestCurrent) => {
     const rebuilt = buildEditedTurnSession(latestCurrent, messageId, replacement);

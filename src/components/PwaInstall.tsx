@@ -1,7 +1,7 @@
 "use client";
 
 import { Download, Share } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 type BeforeInstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
@@ -31,6 +31,13 @@ function subscribeStore(listener: () => void): () => void {
   storeListeners.add(listener);
   return () => storeListeners.delete(listener);
 }
+
+function readInstallOption(): BeforeInstallPromptEvent | "ios" | null {
+  if (isStandalone() || appInstalledStore || localStorage.getItem(DISMISSED_KEY) === "1") return null;
+  return deferredPromptStore ?? (isIos() ? "ios" : null);
+}
+
+const readServerInstallOption = () => null;
 
 // Registers the pass-through service worker and owns the global install events.
 export function PwaServiceWorker() {
@@ -63,40 +70,21 @@ export function PwaServiceWorker() {
 // Safari never fires beforeinstallprompt), or the app is already installed /
 // the browser declined and the button disappears entirely.
 export function InstallAppButton() {
-  const [, forceRender] = useState(0);
-  const [ios, setIos] = useState(false);
-  const [installed, setInstalled] = useState(true); // hidden until proven otherwise — no flash
-  const [dismissed, setDismissed] = useState(true);
+  const option = useSyncExternalStore(subscribeStore, readInstallOption, readServerInstallOption);
   const [showIosHelp, setShowIosHelp] = useState(false);
 
-  useEffect(() => {
-    setInstalled(isStandalone() || appInstalledStore);
-    setDismissed(localStorage.getItem(DISMISSED_KEY) === "1");
-    setIos(isIos());
-    return subscribeStore(() => {
-      if (appInstalledStore) setInstalled(true);
-      forceRender((n) => n + 1);
-    });
-  }, []);
-
-  const deferredPrompt = deferredPromptStore;
-
-  if (installed || dismissed) return null;
-  if (!deferredPrompt && !ios) return null;
+  if (!option) return null;
 
   const install = async () => {
-    if (!deferredPrompt) return;
-    await deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
+    if (option === "ios") return;
+    await option.prompt();
+    const { outcome } = await option.userChoice;
     deferredPromptStore = null;
+    if (outcome === "dismissed") localStorage.setItem(DISMISSED_KEY, "1");
     notifyStore();
-    if (outcome === "dismissed") {
-      localStorage.setItem(DISMISSED_KEY, "1");
-      setDismissed(true);
-    }
   };
 
-  if (ios && !deferredPrompt) {
+  if (option === "ios") {
     return <span className="relative">
       <button type="button" className="button" onClick={() => setShowIosHelp((open) => !open)} aria-expanded={showIosHelp}>
         <Share size={16} aria-hidden="true" /> Install app

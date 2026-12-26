@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
-import { buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, type SessionUpdate } from "./turnPipeline";
+import { buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, type SessionUpdate } from "./turnPipeline";
 import { buildDialogueContext } from "../lib/prompts";
-import { normalizePlayerMechanics, type DiceCheckPlan } from "../lib/dice";
+import { normalizePlayerMechanics, playerMechanics, rollDiceCheck, type DiceCheckPlan } from "../lib/dice";
 
 const io = vi.hoisted(() => ({
   streamNarration: vi.fn(),
+  bakePlayerAction: vi.fn(),
   summarizeConversation: vi.fn(),
   assessSceneVolatility: vi.fn(async () => false),
   recallNarrationJournalMemories: vi.fn(),
@@ -62,6 +63,7 @@ beforeEach(() => {
     return "<gm_tick>private</gm_tick>Fog rolls in.";
   });
   io.recallNarrationJournalMemories.mockResolvedValue({ memories: [] });
+  io.bakePlayerAction.mockImplementation(async ({ input }) => input);
   io.evaluateTurnDecisions.mockResolvedValue({ sceneChanged: false, chapterBoundary: false, isOocCompress: false });
   io.extractLedgerUpdate.mockResolvedValue({});
   io.generateIdentityCard.mockResolvedValue({
@@ -1002,6 +1004,17 @@ describe("turn branching", () => {
     expect(restored!.characterFacts[0].turnaroundImageIds).toEqual(["ta-1", "ta-2", "ta-3"]);
   });
 
+  it.each([undefined, "On the pier"])("does not infer a legacy variant's scene from outgoing canon (snapshot %j)", (preTurnScene) => {
+    const session = branchedSession();
+    const original = session.activeMessages[1];
+    original.memoryBefore = { ...original.memoryBefore!, currentSceneLabel: preTurnScene };
+
+    const switched = switchTurnVariant({ session, messageId: "g1", canonIndex: 0 });
+
+    expect(switched?.currentSceneLabel).toBe(preTurnScene ?? "");
+    expect(switched?.activeMessages[1].prose).toBe("The door opens quietly.");
+  });
+
   it("rejects invalid navigation targets", () => {
     const session = branchedSession();
     expect(switchTurnVariant({ session, messageId: "g1", canonIndex: 1 })).toBeNull(); // already canon
@@ -1061,6 +1074,190 @@ describe("turn branching", () => {
     expect(regenerated.variants?.length).toBe(2);
     expect(regenerated.canonIndex).toBe(1);
     expect(regenerated.variants?.[0].prose).toBe("The door creaks open.");
+  });
+
+  it.each(["semantic", "fallback"])("recalls only pre-turn state with %s recall", async (recallMode) => {
+    const access = fixture();
+    const { read } = access;
+    const handlers = { onProse: vi.fn(), onFactsError: vi.fn(), onPipelineWarning: vi.fn() };
+    const args = { ...settings, ...access, ...handlers };
+    const remembered = { kind: "event", provenance: "observed", locationResolution: "unknown", importance: 3, tags: ["brass key"] };
+    io.extractLedgerUpdate.mockResolvedValueOnce({ journal: [{ ...remembered, id: "kept", text: "The brass key came from the locksmith." }] });
+    await runTurn({ ...args, session: read(), input: "", opening: true });
+    const before = read();
+    io.extractLedgerUpdate.mockResolvedValueOnce({
+      characters: [{ id: "discarded-witness", name: "Discarded witness" }],
+      journal: [{ ...remembered, id: "discarded", text: "Discarded outcome with the brass key." }],
+    });
+    io.evaluateTurnDecisions.mockResolvedValueOnce({ sceneChanged: true });
+    io.streamNarration.mockResolvedValueOnce("Discarded scene by the brass vault.");
+    await runTurn({ ...args, session: read(), input: "I inspect the brass key", opening: false });
+    expect(read().ledger.journal.map(({ id }) => id)).toEqual(["kept", "discarded"]);
+    expect(read().characterFacts.map(({ id }) => id)).toContain("discarded-witness");
+    expect(read().currentSceneLabel).toBe("Discarded scene by the brass vault.");
+    io.recallNarrationJournalMemories.mockImplementationOnce(async ({ session }) => {
+      if (recallMode === "fallback") throw new Error("Recall offline");
+      return { memories: session.ledger.journal };
+    });
+    const original = read().activeMessages.at(-1)!;
+
+    await regenerateTurn({ ...args, session: read(), messageId: original.id });
+
+    const recalled = io.recallNarrationJournalMemories.mock.lastCall?.[0].session;
+    expect(recalled.ledger).toEqual(before.ledger);
+    expect(recalled.characterFacts).toEqual(before.characterFacts);
+    expect(recalled.currentSceneLabel).toBe(before.currentSceneLabel);
+    expect(recalled.activeMessages.map(({ id }: { id: string }) => id)).not.toContain(original.id);
+    const prompt = io.streamNarration.mock.lastCall?.[0].prompt;
+    expect(prompt).toContain("The brass key came from the locksmith.");
+    expect(prompt).not.toMatch(/Discarded outcome|Discarded scene|Discarded witness/);
+    expect(read().currentSceneLabel).toBe(before.currentSceneLabel);
+    expect(io.evaluateTurnDecisions.mock.lastCall?.[0].previousScene).toBe(before.currentSceneLabel);
+    if (recallMode === "fallback") expect(handlers.onPipelineWarning).toHaveBeenCalledWith("memory-recall");
+    expect(read().turnCount).toBe(2);
+  });
+
+  function branchedDiceTurn() {
+    const access = fixture();
+    const session = branchedSession();
+    const plan = dicePlanFixture();
+    const roll = rollDiceCheck(plan, playerMechanics(session), () => 0.1, "original");
+    session.activeMessages[0].typedInput = "I pick the lock";
+    session.activeMessages[1].diceCheck = { actionSummary: plan.actionSummary, visibility: plan.visibility, outcome: roll.outcome, plan, roll };
+    access.update(() => session);
+    return { ...settings, ...access, session, messageId: "g1", onProse: vi.fn(), onFactsError: vi.fn() };
+  }
+
+  it.each(["narration", "extraction"])("keeps the original input, branches, replay patch and dice when edited regeneration fails in %s", async (stage) => {
+    const args = branchedDiceTurn();
+    io.assessDiceGate.mockResolvedValue({ requiresCheck: false });
+    (stage === "narration" ? io.streamNarration : io.extractLedgerUpdate).mockRejectedValueOnce(new Error("offline"));
+
+    await expect(regenerateTurn({ ...args, editedPlayerText: "I knock instead" })).rejects.toThrow("offline");
+
+    expect(args.read()).toBe(args.session);
+  });
+
+  it("re-plans and rolls a changed action against pre-turn state and commits it with the new narration", async () => {
+    const args = branchedDiceTurn();
+    const plan = dicePlanFixture({ id: "new-check", playerInput: "Pry the window", canonicalIntent: "pry the window with a crowbar" });
+    io.bakePlayerAction.mockResolvedValueOnce(plan.playerInput);
+    io.assessDiceGate.mockResolvedValue({ requiresCheck: true });
+    io.planDiceCheck.mockResolvedValueOnce(plan);
+    io.streamNarration.mockImplementationOnce(async () => {
+      expect(args.read()).toBe(args.session);
+      return "The window gives way.";
+    });
+
+    await regenerateTurn({ ...args, editedPlayerText: "I pry the window" });
+
+    const [player, gm] = args.read().activeMessages;
+    expect(player).toMatchObject({ rawText: plan.playerInput, prose: plan.playerInput, typedInput: "I pry the window" });
+    expect(gm).toMatchObject({ prose: "The window gives way.", diceCheck: { plan, roll: { componentRolls: [expect.anything()] } } });
+    expect(gm.diceCheck?.roll).not.toEqual(args.session.activeMessages[1].diceCheck?.roll);
+    expect(gm.variants).toBeUndefined();
+    expect(gm.canonIndex).toBeUndefined();
+    expect(gm.ledgerPatch).toEqual({});
+    expect(args.read().ledger.journal).toEqual([]);
+    expect(io.planDiceCheck).toHaveBeenCalledWith(expect.objectContaining({
+      playerInput: plan.playerInput, turnNumber: 1,
+      session: expect.objectContaining({ ledger: args.session.activeMessages[1].memoryBefore?.ledger, activeMessages: [], turnCount: 0 }),
+    }));
+    const prompt = io.streamNarration.mock.lastCall?.[0].prompt;
+    expect(prompt).toContain(plan.canonicalIntent);
+    expect(prompt).not.toContain("pick the lock with picks");
+  });
+
+  it("drops the old check when the edited action does not need dice", async () => {
+    const args = branchedDiceTurn();
+    io.assessDiceGate.mockResolvedValue({ requiresCheck: false });
+    await regenerateTurn({ ...args, editedPlayerText: "I wait" });
+    expect(args.read().activeMessages[1].diceCheck).toBeUndefined();
+    expect(io.planDiceCheck).not.toHaveBeenCalled();
+    expect(io.streamNarration.mock.lastCall?.[0].prompt).not.toContain("Committed Dice Result");
+  });
+
+  it.each(["I pick the lock", "  I pick the lock  "])("preserves committed dice, baked input, and branches for unchanged edit %j", async (editedPlayerText) => {
+    const args = branchedDiceTurn();
+    const original = args.session.activeMessages[1];
+    Object.assign(original, { sceneImageId: "original-art", scenePrompt: "The door" });
+    await regenerateTurn({ ...args, editedPlayerText });
+    expect(args.read().activeMessages[0]).toBe(args.session.activeMessages[0]);
+    const gm = args.read().activeMessages[1];
+    expect(gm.diceCheck).toBe(original.diceCheck);
+    expect(gm.variants).toHaveLength(3);
+    expect(gm.variants?.[1]).toMatchObject({ sceneImageId: "original-art", scenePrompt: "The door" });
+    expect(gm.canonIndex).toBe(2);
+    expect(ownedImageIds(args.read())).toContain("original-art");
+    expect(io.deleteSceneImages).not.toHaveBeenCalled();
+    expect(io.assessDiceGate).not.toHaveBeenCalled();
+    expect(io.bakePlayerAction).not.toHaveBeenCalled();
+    expect(io.streamNarration.mock.lastCall?.[0].prompt).toContain("pick the lock with picks");
+  });
+
+  it("does not start regeneration for a blank input edit", async () => {
+    const args = branchedDiceTurn();
+    await expect(regenerateTurn({ ...args, editedPlayerText: "  " })).resolves.toBeNull();
+    expect(args.read()).toBe(args.session);
+    expect(io.recallNarrationJournalMemories).not.toHaveBeenCalled();
+  });
+
+  it("isolates branch art, including an in-flight paint after a same-prose variant switch", async () => {
+    const { read, update } = fixture();
+    const session = branchedSession();
+    Object.assign(session.activeMessages[1], { sceneImageId: "old-art", scenePrompt: "Old direction" });
+    session.recentSceneImageIds = ["old-art"];
+    update(() => session);
+    io.streamNarration.mockResolvedValueOnce(session.activeMessages[1].prose);
+    const result = await regenerateTurn({ ...settings, session, messageId: "g1", read, update, onProse: vi.fn(), onFactsError: vi.fn() });
+    if (!result || typeof result === "string") throw new Error("Expected regenerated scene");
+    const regenerated = read().activeMessages[1];
+    expect(regenerated.sceneImageId).toBeUndefined();
+    expect(regenerated.scenePrompt).toBeUndefined();
+    expect(regenerated.variants?.[1]).toMatchObject({ sceneImageId: "old-art", scenePrompt: "Old direction" });
+    expect(ownedImageIds(read())).toContain("old-art");
+    expect(read().recentSceneImageIds).not.toContain("old-art");
+    expect(io.deleteSceneImages).not.toHaveBeenCalled();
+
+    io.directSceneImagePrompt.mockResolvedValue({ ledger: "", primaryPrompt: "New direction", negativeTags: "" });
+    io.generateSceneImage.mockResolvedValue("data:image/png;base64,Ag==");
+    io.saveSceneImage.mockImplementationOnce(async () => {
+      update((current) => switchTurnVariant({ session: current, messageId: "g1", canonIndex: 1 }));
+    });
+    await paintScene({ ...settings, ...result, read, update });
+    expect(read().activeMessages[1]).toMatchObject({ sceneImageId: "old-art", scenePrompt: "Old direction" });
+    expect(io.deleteSceneImages).toHaveBeenCalledWith([io.saveSceneImage.mock.calls[0][0]]);
+
+    update((current) => switchTurnVariant({ session: current, messageId: "g1", canonIndex: 2 }));
+    await paintScene({ ...settings, ...result, session: read(), read, update });
+    const { sceneImageId, scenePrompt, variants } = read().activeMessages[1];
+    expect(sceneImageId).toEqual(expect.any(String));
+    expect(scenePrompt).toContain("New direction");
+    expect(variants?.[2]).toMatchObject({ sceneImageId, scenePrompt });
+    update((current) => switchTurnVariant({ session: current, messageId: "g1", canonIndex: 1 }));
+    expect(read().activeMessages[1].sceneImageId).toBe("old-art");
+    update((current) => switchTurnVariant({ session: current, messageId: "g1", canonIndex: 2 }));
+    expect(read().activeMessages[1].sceneImageId).toBe(sceneImageId);
+  });
+
+  it("attaches in-flight art to the same canon after its variants are solidified", async () => {
+    const { read, update } = fixture();
+    const session = switchTurnVariant({ session: branchedSession(), messageId: "g1", canonIndex: 0 })!;
+    update(() => session);
+    const message = session.activeMessages[1];
+    io.directSceneImagePrompt.mockResolvedValue({ ledger: "", primaryPrompt: "A quiet doorway", negativeTags: "" });
+    io.generateSceneImage.mockResolvedValue("data:image/png;base64,Ag==");
+    io.saveSceneImage.mockImplementationOnce(async () => {
+      update((current) => replaceTurnMemorySnapshots(current, "g-next", { characterFacts: [], ledger: current.ledger }));
+    });
+
+    await paintScene({ ...settings, session, message, read, update });
+
+    const solidified = read().activeMessages[1];
+    expect(solidified.variants).toBeUndefined();
+    expect(solidified.sceneImageId).toBe(io.saveSceneImage.mock.calls[0][0]);
+    expect(solidified.scenePrompt).toContain("A quiet doorway");
+    expect(io.deleteSceneImages).not.toHaveBeenCalled();
   });
 });
 

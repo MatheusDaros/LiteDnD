@@ -295,15 +295,8 @@ export function narrationLedgerQueryText(session: GameSession, playerInput: stri
 function dangerBlock(session: GameSession): string[] {
   const danger = activeDanger(session);
   if (!danger) return [];
-  return ["## Danger Under Way (binding for this turn)\n" + JSON.stringify({ danger: danger.title, now: danger.status }) + "\n" + [
-    "Keep this turn short and physical: about 70 to 130 words, covering only the seconds or minutes this one action takes.",
-    "The threat acts on every turn, on its own motives, whether or not the player does anything effective. Move it closer, further, hurt it or let it change tactics, and make clear in the prose where it stands now.",
-    "Good results buy distance, time or an opening; bad ones cost blood, gear, footing or somebody else's safety. Wounds are described, never counted.",
-    "If the last turns changed nothing, break the stalemate now: the threat escalates, tires, flees or the place itself gives way.",
-    "Allies present act for themselves and can be hurt or run. The rest of the world keeps moving, so help, enemies or a closing exit may arrive when the story has set them up.",
-    "The danger can end by escape, victory, surrender, bargaining, rescue or a fall. Let it end when it has been earned, and let whatever the player searches, takes or is owed come from the fiction.",
-    session.difficulty === "hard" ? "The threat fights cleverly and gives little warning." : session.difficulty === "easy" ? "The threat makes mistakes and gives clear warning." : "The threat behaves as a capable opponent would.",
-  ].join(" ")];
+  return ["## Danger Under Way\n" + JSON.stringify({ danger: danger.title, now: danger.status }) + "\n"
+    + "The player character is in the thick of this, and hesitating has a cost. Tell it in short, physical beats that cover the one action the player declared and how the danger answers it. The threat, any allies and the world around them act on their own motives, and the prose shows where the danger stands now. You judge how it unfolds, what it costs and when it is over: escape, victory, surrender, a bargain, rescue or a fall are all real endings."];
 }
 
 export function buildNarrationContext(

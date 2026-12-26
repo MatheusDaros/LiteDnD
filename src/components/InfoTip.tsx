@@ -5,7 +5,7 @@ import { useId, useState, type ReactNode } from "react";
 
 /** Explanatory microcopy as an on-demand tooltip instead of permanent clutter:
  *  hover/focus reveals on desktop, tap toggles on touch. */
-export function InfoTip({ text, label = "More information", icon = <Info size={13} aria-hidden="true" /> }: { text: string; label?: string; icon?: ReactNode }) {
+export function InfoTip({ text, label = "More information", icon = <Info size={13} aria-hidden="true" />, align = "center" }: { text: string; label?: string; icon?: ReactNode; align?: "center" | "start" }) {
   const [open, setOpen] = useState(false);
   const tipId = useId();
   return (
@@ -17,7 +17,7 @@ export function InfoTip({ text, label = "More information", icon = <Info size={1
         {icon}
       </button>
       <span role="tooltip" id={tipId}
-        className={`absolute bottom-full left-1/2 z-30 mb-1.5 w-52 -translate-x-1/2 rounded-lg border border-stone-700 bg-stone-900/95 px-2.5 py-2 text-xs leading-snug text-stone-300 shadow-xl shadow-black/40 ${open ? "block" : "hidden group-hover/tip:block group-focus-within/tip:block"}`}>
+        className={`absolute bottom-full z-30 mb-1.5 w-52 ${align === "center" ? "left-1/2 -translate-x-1/2" : "-left-16"} rounded-lg border border-stone-700 bg-stone-900/95 px-2.5 py-2 text-xs leading-snug text-stone-300 shadow-xl shadow-black/40 ${open ? "block" : "hidden group-hover/tip:block group-focus-within/tip:block"}`}>
         {text}
       </span>
     </span>

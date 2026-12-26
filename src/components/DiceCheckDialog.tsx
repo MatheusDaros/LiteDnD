@@ -60,7 +60,7 @@ const RISKS = {
 
 function OutcomeRisk({ kind, why }: NonNullable<DiceOutcomeBrief["mayLeadTo"]>) {
   const { icon: Icon, label, tone } = RISKS[kind];
-  return <InfoTip label={label} text={`${label}: ${why}`} icon={<Icon size={14} className={tone} aria-hidden="true" />} />;
+  return <InfoTip label={label} text={`${label}: ${why}`} align="start" icon={<Icon size={14} className={tone} aria-hidden="true" />} />;
 }
 
 export function DiceCheckDialog({ session, streaming, ui, busy, compact = false, onConfirm, onCancel }: {

@@ -238,10 +238,6 @@ function mergeFacts(existing: readonly string[], additions: readonly string[] | 
   return merged;
 }
 
-function establishedLocation(character: CharacterFacts | undefined, playerLocationId: string | undefined): string | undefined {
-  return character?.locationId ?? (character?.isPlayer ? playerLocationId : undefined);
-}
-
 export function diffInventory(before: InventoryItem[], after: InventoryItem[]): InventoryDeltaLine[] {
   const lines: InventoryDeltaLine[] = [];
   const prior = new Map(before.map((item) => [item.id, item]));
@@ -269,8 +265,6 @@ export function applyLedgerPatch(
   createdAt = new Date().toISOString(),
 ): ApplyLedgerPatchResult {
   const before = JSON.stringify(state);
-  const initialCharacterFacts = structuredClone(state.characterFacts);
-  const initialPlayerLocationId = state.ledger.playerLocationId;
   const { characterFacts, ledger } = cloneState(state.characterFacts, state.ledger);
   const rejected: LedgerRejection[] = [];
   const pendingKnowledge: Array<{
@@ -321,14 +315,10 @@ export function applyLedgerPatch(
     if (player && ledger.playerLocationId) player.presentInScene = true;
   }
 
-  let worldTimeChanged = false;
   if (patch.worldTime !== undefined) {
     const value = clean(patch.worldTime);
     if (!value) rejectionsPush(rejected, "playerLocation", 0, "World time cannot be blank; omit it when unchanged.");
-    else {
-      worldTimeChanged = ledger.worldTime !== value;
-      ledger.worldTime = value;
-    }
+    else ledger.worldTime = value;
   }
 
   for (const [index, characterPatch] of (patch.characters ?? []).entries()) {

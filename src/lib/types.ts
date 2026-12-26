@@ -344,6 +344,7 @@ export interface ChapterSummary {
 export interface TurnMemorySnapshot {
   characterFacts: CharacterFacts[];
   ledger: CampaignLedger;
+  currentSceneLabel?: string;
 }
 
 export interface DiceCheckTranscript {
@@ -365,6 +366,9 @@ export interface TurnVariant {
   gmTick?: string;
   vectors?: string[];
   ledgerPatch?: CampaignLedgerPatch;
+  sceneImageId?: string;
+  scenePrompt?: string;
+  sceneChanged?: boolean;
   createdAt: string;
 }
 
@@ -396,7 +400,7 @@ export interface ChatMessage {
   /** Every generation of this turn in creation order, canon included — present only while the branch point is live
    *  (memoryBefore retained). Discarded forever once a new turn or edit solidifies the canon. */
   variants?: TurnVariant[];
-  /** Which variant is canon; the message's own rawText/prose/gmTick/vectors/ledgerPatch always mirror it. */
+  /** Which variant is canon; the message mirrors its narration, replay patch, and scene art. */
   canonIndex?: number;
   /** Extraction patch the canon generation committed — replaying it over memoryBefore restores canon's consequences. */
   ledgerPatch?: CampaignLedgerPatch;

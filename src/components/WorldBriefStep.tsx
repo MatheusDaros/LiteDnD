@@ -116,7 +116,7 @@ export function WorldBriefStep({ brief, status, stale, iterating, replies, itera
   if (!brief) {
     return (
       <div className="journal-card space-y-3 px-5 py-6 text-sm text-stone-300">
-        <p>No world brief yet{hasKey ? "" : ". Add a Google AI Studio key to generate one"}. You can continue without it; the story works from your seed alone.</p>
+        <p>No world brief yet{hasKey ? "" : ". Add an API key to generate one"}. You can continue without it; the story works from your seed alone.</p>
         {hasKey && <button type="button" className="button button-primary px-3 py-1.5" disabled={busy} onClick={onRegenerate}>Generate world brief</button>}
       </div>
     );

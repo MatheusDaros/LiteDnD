@@ -7,15 +7,15 @@ export const metadata: Metadata = {
 };
 
 export default function PrivacyPolicy() {
-  return <LegalPage eyebrow="Privacy" title="Privacy Policy" updated="December 21, 2026">
+  return <LegalPage eyebrow="Privacy" title="Privacy Policy" updated="December 26, 2026">
     <LegalSection title="The short version">
-      <p>LiteDnD is local-first. Campaigns, settings, generated assets, and your Google AI Studio key are stored in your browser, not in a LiteDnD account database. Gameplay content is sent to Google so Google’s models can generate story, images, speech, transcription, and music. Google Drive backup is optional and stores backups in the hidden app-data area of your own Drive.</p>
+      <p>LiteDnD is local-first. Campaigns, settings, generated assets, and your Google AI Studio or OpenRouter key are stored in your browser, not in a LiteDnD account database. Gameplay content is sent to Google so Google’s models can generate story, images, speech, transcription, and music. If you choose OpenRouter in Settings, story text goes to OpenRouter instead, which passes it to Google’s models. Google Drive backup is optional and stores backups in the hidden app-data area of your own Drive.</p>
     </LegalSection>
 
     <LegalSection title="Information stored in your browser">
       <p>Depending on how you use LiteDnD, your browser may store:</p>
       <ul className="list-disc space-y-2 pl-5">
-        <li>your Google AI Studio API key and model preferences;</li>
+        <li>your Google AI Studio and OpenRouter API keys and model preferences;</li>
         <li>world prompts, character descriptions, campaign messages, chapter summaries, character facts, narration preferences, and GM chat content;</li>
         <li>generated portraits, scene images, audio assets, music themes, and references to those assets;</li>
         <li>a random backup device identifier, deletion tombstones, API-key update time, API-key sync opt-in preference, last-sync time, and optional Google account email.</li>
@@ -47,7 +47,7 @@ export default function PrivacyPolicy() {
     </LegalSection>
 
     <LegalSection title="Third-party services">
-      <p>LiteDnD depends on Google AI Studio and Google generative AI APIs, optional Google Drive sign-in and storage, and Vercel hosting and Vercel Connect. Those providers process information under their own privacy policies and terms.</p>
+      <p>LiteDnD depends on Google AI Studio and Google generative AI APIs, OpenRouter if you choose it, optional Google Drive sign-in and storage, and Vercel hosting and Vercel Connect. Those providers process information under their own privacy policies and terms.</p>
     </LegalSection>
 
     <LegalSection title="Security">

@@ -155,7 +155,7 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
         <p className="eyebrow"><Sparkles size={13} aria-hidden="true" /> Setup assistant</p>
         <h2 className="mt-2 font-serif text-2xl">{messages.length ? "What should change?" : kind === "world" ? "What world do you want?" : "Who do you want to play?"}</h2>
         {!hasKey && <p className="mt-2 text-sm leading-relaxed text-stone-400">
-          The assistant needs a Google AI Studio key. <button type="button" className="accent underline underline-offset-4" onClick={onSettings}>Add key</button>, or write the draft yourself.
+          The assistant needs a Google AI Studio or OpenRouter key. <button type="button" className="accent underline underline-offset-4" onClick={onSettings}>Add key</button>, or write the draft yourself.
         </p>}
       </div>
       {(messages.length > 0 || pending) && <div ref={logRef} className="mt-3 max-h-72 min-h-0 space-y-4 overflow-y-auto border-t border-stone-700 px-4 py-4 lg:max-h-none lg:flex-1">

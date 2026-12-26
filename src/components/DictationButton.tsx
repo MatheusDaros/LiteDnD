@@ -1,5 +1,6 @@
 "use client";
 
+import { isOpenRouterKey, OPENROUTER_TEXT_ONLY } from "@/lib/openRouter";
 import { LoaderCircle, Mic, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { chooseRecorderMimeType } from "@/lib/audio";
@@ -79,6 +80,10 @@ export function DictationButton({ apiKey, model, vocabulary = [], disabled, onTe
     if (!apiKey.trim()) {
       if (onMissingKey) onMissingKey();
       else onError("Add a Google AI Studio key in Settings before dictating.");
+      return;
+    }
+    if (isOpenRouterKey(apiKey)) {
+      onError(OPENROUTER_TEXT_ONLY);
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {

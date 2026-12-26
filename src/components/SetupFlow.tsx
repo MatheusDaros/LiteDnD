@@ -807,7 +807,7 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
             </button>
           </div>
         </div>
-        {!hasKey && <p className="mt-6 text-sm text-stone-400">To play, <button type="button" className="accent underline underline-offset-4" onClick={onSettings}>add a Google AI Studio key</button>.</p>}
+        {!hasKey && <p className="mt-6 text-sm text-stone-400">To play, <button type="button" className="accent underline underline-offset-4" onClick={onSettings}>add a Google AI Studio or OpenRouter key</button>.</p>}
         <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-stone-800 pt-4 text-sm text-stone-400">
           <span>Already have a campaign file?</span>
           <ImportSaveButton onImport={onImport} disabled={locked} />

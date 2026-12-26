@@ -19,6 +19,7 @@ import {
 import { activeDanger } from "./danger";
 import { CHARACTER_GENDERS, DEFAULT_MODEL_CONFIG, type CharacterGender, type CharacterSetupProperties, type ConversationShift, type DangerReading, type GameSession, type GenerationCostKind, type JournalEntry, type MusicMood, type ThinkingPreference, type WorldBrief, type WorldBriefEntity } from "./types";
 import { parseCampaignLedgerPatch, type CampaignLedgerPatch } from "./ledger";
+import { createOpenRouterClient, isOpenRouterKey } from "./openRouter";
 import { loadUiConfig } from "./storage";
 import {
   ABILITIES, DICE_OUTCOME_TIERS, MAX_CHECK_COMPONENTS, clampDifficultyClass, normalizePlayerMechanics, normalizeSkillLabel,
@@ -68,12 +69,14 @@ function reportFixedCost(request: ModelRequest, kind: GenerationCostKind, detail
 }
 
 function createClient(apiKey: string): GoogleGenAI {
-  if (!apiKey.trim()) throw new Error("A Google AI Studio API key is required.");
+  if (!apiKey.trim()) throw new Error("An API key is required.");
+  if (isOpenRouterKey(apiKey)) return createOpenRouterClient(apiKey);
   return new GoogleGenAI({ apiKey });
 }
 
 function createInteractionClient(apiKey: string, timeout?: number): GoogleGenAI {
-  if (!apiKey.trim()) throw new Error("A Google AI Studio API key is required.");
+  if (!apiKey.trim()) throw new Error("An API key is required.");
+  if (isOpenRouterKey(apiKey)) return createOpenRouterClient(apiKey);
   return new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1beta", ...(timeout ? { timeout } : {}) } });
 }
 

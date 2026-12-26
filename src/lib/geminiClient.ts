@@ -1,4 +1,4 @@
-import { PLAYTEST, playtestHttpOptions } from "./playtest";
+import { PLAYTEST, playtestHttpOptions, playtestReferences } from "./playtest";
 import { GoogleGenAI, ThinkingLevel, type Decisions, type GenerateContentResponse, type ImageContent } from "@google/genai";
 import { parseImageDirectionResponse, stripJsonFence, stripTitleQuotes } from "./parser";
 import { stripDialogueMarkup } from "./dialogue";
@@ -1837,7 +1837,7 @@ export async function generateSceneImage(request: ModelRequest & { primaryPrompt
   // taste, not truth — the player owns what their game looks like
   const override = loadUiConfig().imageStyleContract?.trim();
   const styledPrompt = (override || IMAGE_STYLE_CONTRACT) + " " + primaryPrompt;
-  const references = referenceImages.slice(0, 14).map(imageReference);
+  const references = (await playtestReferences(referenceImages.slice(0, 14))).map(imageReference);
   const interaction = await createClient(apiKey).interactions.create({
     api_version: "v1beta",
     model,

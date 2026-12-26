@@ -37,6 +37,19 @@ it("does not let one rejected batch block the ones after it", async () => {
   expect(await recorder.flushPlaytest()).toBe(true);
 });
 
+it("keeps a flag when the batch holding it is rejected", async () => {
+  const fetchMock = vi.fn().mockResolvedValueOnce(new Response(null, { status: 413 })).mockImplementation(async () => new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", fetchMock);
+  recorder.record("click");
+  recorder.record("flag", { text: "the dead man spoke" });
+  expect(await recorder.flushPlaytest()).toBe(false);
+  expect(await recorder.flushPlaytest()).toBe(true);
+  const body = fetchMock.mock.calls[1][1].body as Blob;
+  const sent = await new Response(body.stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  expect(sent).toContain("the dead man spoke");
+  expect(sent).not.toContain('"kind":"click"');
+});
+
 it("records nothing on the normal site", async () => {
   vi.resetModules();
   vi.stubEnv("NEXT_PUBLIC_PLAYTEST", "");

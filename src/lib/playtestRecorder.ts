@@ -9,7 +9,7 @@ let queue: PlaytestEvent[] = [];
 let pendingSaves = new Map<string, GameSession>();
 let batchNumber = 0;
 let sending: Promise<boolean> | undefined;
-let retry: { number: number; body: Blob } | undefined;
+let retry: { number: number; body: Blob; flags: PlaytestEvent[] } | undefined;
 let view = "loading";
 
 export function record(kind: PlaytestEvent["kind"], detail: Record<string, unknown> = {}): void {
@@ -51,11 +51,12 @@ async function sendOne(): Promise<boolean> {
     pendingSaves = new Map();
     if (!queue.length) return true;
     const { lines, rest } = takeBatch(queue);
+    const flags = queue.slice(0, queue.length - rest.length).filter(({ kind }) => kind === "flag");
     queue = rest;
     // the number is fixed before sending, so sending again replaces the batch instead of adding a copy
-    retry = { number: ++batchNumber, body: await gzip(lines) };
+    retry = { number: ++batchNumber, body: await gzip(lines), flags };
   }
-  const { number, body } = retry;
+  const { number, body, flags } = retry;
   try {
     const response = await fetch(`/api/playtest/log?session=${playSessionId()}&batch=${number}`, {
       method: "POST", body, headers: { "content-type": "application/gzip" }, keepalive: body.size < 60_000,
@@ -63,6 +64,8 @@ async function sendOne(): Promise<boolean> {
     // too large or malformed will never succeed, and must not hold back everything after it
     if (!response.ok && response.status !== 413 && response.status !== 400) return false;
     retry = undefined;
+    // a flag is the player's own words, so it goes out again with the next batch
+    if (!response.ok) queue.unshift(...flags);
     if (!response.ok) record("error", { message: `Recorder dropped batch ${number} (${response.status}, ${body.size} bytes)` });
     return response.ok;
   } catch {

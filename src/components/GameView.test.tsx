@@ -201,3 +201,58 @@ it("starts recall before dice preparation resolves, binds the roll, and handles 
     vi.unstubAllGlobals();
   }
 });
+
+it("keeps a conversation and says so when leaving or ending it cannot save its memories", async () => {
+  vi.resetModules();
+  const { default: GameView } = await import("./GameView");
+  const stamp = "2026-12-01T00:00:00Z";
+  const session: GameSession = {
+    id: "stuck-talk", title: "At the pier", createdAt: stamp, updatedAt: stamp,
+    worldPrompt: "A coastal city.", characterPrompt: "A courier.", difficulty: "sandbox",
+    chapters: [], characterFacts: [{ id: "serah", name: "Serah", knownFacts: [], ignorantOf: [], presentInScene: true }],
+    ledger: createEmptyCampaignLedger(), visualContinuityLedger: "",
+    currentSceneLabel: "", pendingCompression: null, turnCount: 1, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    activeDialogue: { participantIds: ["serah"], startedAtTurn: 1, volatility: "calm", exchangesSinceExtraction: 1 },
+    storyBlocks: [{ id: "talk", kind: "talk", people: ["Serah"] }],
+    activeMessages: [
+      { id: "opening", role: "gm", rawText: "The pier is slick.", prose: "The pier is slick.", turnNumber: 1, createdAt: stamp },
+      { id: "line", role: "player", rawText: "Where is the bell?", prose: "Where is the bell?", turnNumber: 1, createdAt: stamp, dialogue: true, blockId: "talk" },
+    ],
+  };
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  const button = (label: string) => Array.from(container.querySelectorAll("button")).find(({ textContent }) => textContent?.startsWith(label));
+  const notices = () => Array.from(container.querySelectorAll('[role="status"]'), ({ textContent }) => textContent).join(" ");
+  vi.mocked(gemini.extractLedgerUpdate).mockRejectedValue(new Error("offline"));
+  vi.mocked(gemini.assessConversationShift).mockResolvedValueOnce({ joining: [], leaving: [], ends: true });
+  vi.mocked(runTurn).mockClear();
+  HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.open = true; };
+  HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.open = false; };
+  try {
+    saveApiKey("test-key");
+    vi.mocked(loadSessions).mockResolvedValue([session]);
+    saveActiveSessionId(session.id);
+    await act(async () => { root.render(createElement(GameView)); });
+
+    await act(async () => { button("Leave")?.click(); });
+    await vi.waitFor(() => expect(notices()).toContain("Try leaving again"), { timeout: 5000 });
+    expect(button("Leave")).toBeDefined();
+
+    const automation = (window as unknown as { litednd: { send: (value: string) => Promise<void> } }).litednd;
+    await act(async () => { await automation.send("I walk away."); });
+    const confirm = container.querySelector<HTMLButtonElement>("dialog button.button-primary");
+    await act(async () => { confirm?.click(); });
+    await vi.waitFor(() => expect(notices()).toContain("still in the box"), { timeout: 5000 });
+    expect(container.querySelector("textarea")?.value).toBe("I walk away.");
+    expect(button("Leave")).toBeDefined();
+    expect(runTurn).not.toHaveBeenCalled();
+  } finally {
+    vi.mocked(gemini.extractLedgerUpdate).mockResolvedValue({});
+    await act(async () => { root.unmount(); });
+    container.remove();
+    vi.unstubAllGlobals();
+  }
+});

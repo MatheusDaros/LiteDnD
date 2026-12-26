@@ -356,21 +356,72 @@ describe("browser storage", () => {
     expect(await loadSessions()).toEqual([]);
   });
 
-  it("migrates the legacy localStorage array into keyed per-campaign records", async () => {
-    const other = { ...session, id: "session-2", title: "Second campaign", updatedAt: "2026-12-02T00:00:00Z" };
-    items.set("litednd:sessions", JSON.stringify([session, other]));
+  it("sets corrupt local records aside without deleting them or hiding healthy campaigns", async () => {
+    const corrupt = [
+      { ...session, id: "bad-facts", characterFacts: null },
+      { ...session, id: "bad-message", activeMessages: [{ prose: "Missing fields." }] },
+    ] as unknown as GameSession[];
+    await saveSessions([session, ...corrupt]);
+    const onUnreadable = vi.fn();
+    expect(await loadSessions(onUnreadable)).toEqual([session]);
+    expect(onUnreadable).toHaveBeenCalledWith(2);
+    await saveSession({ ...session, title: "Still playable" });
+    expect((await rawCampaignRecords()).map(({ id }) => id).sort()).toEqual(["bad-facts", "bad-message", "session-1"]);
+  });
 
-    expect((await loadSessions()).map(({ id }) => id).sort()).toEqual(["session-1", "session-2"]);
-    expect(items.has("litednd:sessions")).toBe(false);
+  const branched = (): GameSession => ({
+    ...session,
+    activeMessages: [{
+      id: "turn", role: "gm", turnNumber: 1, rawText: "Rain.", prose: "Rain.", createdAt: session.createdAt,
+      ledgerPatch: {},
+      variants: [{ rawText: "Sun.", prose: "Sun.", createdAt: session.createdAt, danger: { title: "Wolves", status: "Close" }, ledgerPatch: {
+        locations: [{ id: "loc_pier", label: "Pier" }], playerLocationId: "loc_pier", retractJournalIds: ["old"],
+        characters: [{ id: "pc", addKnownFacts: [{ text: "The tide is out." }] }],
+        inventory: [{ op: "add", name: "rope", quantity: 1, holder: { type: "player" } }],
+        journal: [{ id: "j1", kind: "event", text: "Sun.", provenance: "observed", importance: 2, locationResolution: "unknown", actorIds: ["pc"], socialImpact: { targets: [{ id: "pc", trust: 1 }] } }],
+      } }],
+    }],
+  });
 
-    let records = await rawCampaignRecords();
-    expect(records.map(({ id }) => id).sort()).toEqual(["session-1", "session-2"]);
+  it("round-trips a branched turn's replay data", async () => {
+    const restored = await importSessionBundle(await exportSessionBundle(branched()));
+    expect(restored.activeMessages[0].variants).toEqual(branched().activeMessages[0].variants);
+  });
 
-    await saveSession({ ...session, title: "Only the first campaign changed", updatedAt: "2026-12-03T00:00:00Z" });
-    records = await rawCampaignRecords();
-    expect(records).toHaveLength(2);
-    expect(records.find(({ id }) => id === "session-1")?.title).toBe("Only the first campaign changed");
-    expect(records.find(({ id }) => id === "session-2")?.title).toBe("Second campaign");
+  it.each([
+    ["locations", { locations: {} }],
+    ["characters", { characters: [null] }],
+    ["character facts", { characters: [{ id: "pc", addKnownFacts: "all" }] }],
+    ["inventory", { inventory: "rope" }],
+    ["journal", { journal: [{ id: "j1", actorIds: "pc" }] }],
+    ["retractions", { retractJournalIds: [1] }],
+  ])("rejects a hostile branched variant with malformed %s", async (_name, ledgerPatch) => {
+    for (const hostile of [
+      (message: Record<string, unknown>) => { (message.variants as Record<string, unknown>[])[0].ledgerPatch = ledgerPatch; },
+      (message: Record<string, unknown>) => { message.ledgerPatch = ledgerPatch; },
+    ]) {
+      const bundle = JSON.parse(await exportSessionBundle(branched()));
+      hostile(bundle.session.activeMessages[0]);
+      await expect(importSessionBundle(JSON.stringify(bundle))).rejects.toThrow("Invalid LiteDnD save");
+    }
+  });
+
+  it("rejects a hostile branched variant with a malformed danger reading", async () => {
+    const bundle = JSON.parse(await exportSessionBundle(branched()));
+    bundle.session.activeMessages[0].variants[0].danger = { title: "", status: 3 };
+    await expect(importSessionBundle(JSON.stringify(bundle))).rejects.toThrow("Invalid LiteDnD save");
+  });
+
+  it("points dialogue absences at the imported message ids", async () => {
+    const line = (id: string) => ({ id, role: "gm" as const, turnNumber: 1, rawText: id, prose: id, dialogue: true, createdAt: session.createdAt });
+    const restored = await importSessionBundle(await exportSessionBundle({
+      ...session,
+      activeMessages: [line("heard"), line("missed")],
+      activeDialogue: { participantIds: [], startedAtTurn: 0, volatility: "calm", exchangesSinceExtraction: 0,
+        absences: { orsin: [{ until: "heard" }, { after: "heard", until: "missed" }, { after: "missed" }, { after: "gone" }] } },
+    }));
+    const [heard, missed] = restored.activeMessages.map(({ id }) => id);
+    expect(restored.activeDialogue?.absences).toEqual({ orsin: [{ until: heard }, { after: heard, until: missed }, { after: missed }] });
   });
 
   it("does not let a stale tombstoned copy delete a newer campaign record", async () => {
@@ -381,28 +432,6 @@ describe("browser storage", () => {
     await saveSession({ ...session, updatedAt: "2026-12-10T00:00:00Z" });
 
     expect(await loadSessions()).toEqual([newer]);
-  });
-
-  it("does not overwrite a newer IndexedDB campaign while migrating a stale legacy array", async () => {
-    const newer = { ...session, title: "Newer IndexedDB copy", updatedAt: "2026-12-20T00:00:00Z" };
-    await saveSession(newer);
-    items.set("litednd:sessions", JSON.stringify([{ ...session, title: "Stale legacy copy", updatedAt: "2026-12-10T00:00:00Z" }]));
-
-    expect(await loadSessions()).toEqual([newer]);
-    expect(items.has("litednd:sessions")).toBe(false);
-  });
-
-  it("migrates a legacy save written while migration is in progress", async () => {
-    const migratedDuringWrite = { ...session, title: "Written during migration", updatedAt: "2026-12-20T00:00:00Z" };
-    items.set("litednd:sessions", JSON.stringify([{ ...session, title: "Original legacy copy", updatedAt: "2026-12-10T00:00:00Z" }]));
-
-    const loading = loadSessions();
-    await Promise.resolve();
-    items.set("litednd:sessions", JSON.stringify([migratedDuringWrite]));
-
-    expect(await loading).toEqual([migratedDuringWrite]);
-    expect(items.has("litednd:sessions")).toBe(false);
-    expect(await rawCampaignRecords()).toEqual([migratedDuringWrite]);
   });
 
   it("keeps a record updated after the deletion timestamp when enforcing tombstones", async () => {
@@ -439,7 +468,6 @@ describe("browser storage", () => {
     // cloud deletion at t1; a device updates the campaign afterwards (t2) — the update wins
     await saveSessions([session]);
     markSessionDeleted(session.id, Date.parse("2025-12-01T00:00:00Z"));
-    window.localStorage.setItem("litednd:sessions", JSON.stringify([session]));
     await saveSessions([{ ...session, updatedAt: "2026-12-20T00:00:00Z" }]);
     expect((await loadSessions()).map(({ id }) => id)).toEqual(["session-1"]);
   });
@@ -492,15 +520,10 @@ describe("browser storage", () => {
     expect(loadUiConfig()).toEqual(DEFAULT_UI_CONFIG);
   });
 
-  it("distinguishes corrupt or inaccessible storage from an empty session list", async () => {
-    items.set("litednd:sessions", "[");
+  it("surfaces inaccessible storage instead of reporting success", async () => {
+    vi.stubGlobal("indexedDB", undefined);
+    await expect(saveSessions([session])).rejects.toThrow();
     await expect(loadSessions()).rejects.toThrow();
-    items.set("litednd:sessions", "{}");
-    await expect(loadSessions()).rejects.toThrow("Invalid saved sessions");
-    vi.stubGlobal("window", {
-      get localStorage() { throw new Error("Storage denied"); },
-    });
-    await expect(saveSessions([session])).rejects.toThrow("Storage denied");
   });
 
   it("upgrades saved Hydrogen model IDs to Helium without touching custom IDs", () => {

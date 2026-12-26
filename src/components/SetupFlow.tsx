@@ -442,6 +442,8 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
 
   async function deriveSheet(tweakRequest?: string) {
     if (!hasKey) return;
+    // A sheet being replaced is out of date: it must not be saved with the draft.
+    if (!tweakRequest) setSheet(undefined);
     setSheetDeriving(true);
     try {
       const proposal = await onDeriveSheet({

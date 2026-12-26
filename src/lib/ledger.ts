@@ -158,6 +158,22 @@ const CURRENCY_WORDS = /^(?:(?:bag|pouch|handful|pile|stack|small|large|few|some
 // strong state words are never provenance — prefix match even in multi-word notes ("Counterfeit Replicas");
 // weak form words are ambiguous ("ore" the form vs "ore sale" the provenance) — those require exact match
 const COIN_STATE_WEAK = /^\((?:scrap|foreign|dust|nugget|nuggets|bar|bars|ingot|ingots|ore|flake|flakes)\)$/i;
+/** Where the run of parenthesized notes ending a name begins; the name's length when there is none.
+ *  Scans from the end, one note at a time, because a repeated-group regex backtracks exponentially. */
+function trailingNotesStart(name: string): number {
+  let start = name.length;
+  let end = name.length - 1;
+  while (name[end] === ")") {
+    const previous = name.lastIndexOf(")", end - 1);
+    const open = name.indexOf("(", previous + 1);
+    if (open === -1 || open > end) break;
+    start = open;
+    if (previous === -1 || name.slice(previous + 1, open).trim()) break;
+    end = previous;
+  }
+  return start;
+}
+
 /** Money is fungible: provenance belongs in the journal, not in the item name —
  *  "Silver Coins (Loan)" and "Silver Coins" are one stack. Provenance vocabulary is
  *  open-ended, so parentheticals on wholly-denomination names strip by default and only
@@ -165,8 +181,8 @@ const COIN_STATE_WEAK = /^\((?:scrap|foreign|dust|nugget|nuggets|bar|bars|ingot|
  *  the same money, "Bronze (Scrap)" is not spendable coin, "Gold Ring" is jewelry. */
 function canonicalizeCurrency(name: string, state: string | undefined): { name: string; state: string | undefined } {
   const trimmed = name.trim();
-  const match = trimmed.match(/^(.*?)(\s*\([^)]*\)\s*)+$/);
-  const base = match ? match[1].replace(/\s{2,}/g, " ").trim() : trimmed;
+  const notesStart = trailingNotesStart(trimmed);
+  const base = trimmed.slice(0, notesStart).replace(/\s{2,}/g, " ").trim();
   // state canonicalizes as a sorted condition set for currency only — arbitrary item
   // states are freeform descriptions where commas and word order carry meaning
   if (!base || !CURRENCY_WORDS.test(base)) return { name: trimmed, state };
@@ -178,8 +194,7 @@ function canonicalizeCurrency(name: string, state: string | undefined): { name: 
     const sorted = [...stateParts].sort();
     return { name: canonicalName, state: sorted.length ? sorted.join(", ") : undefined };
   };
-  if (!match) return finish(trimmed);
-  const notes = trimmed.slice(match[1].length).match(/\([^)]*\)/g) ?? [];
+  const notes = trimmed.slice(notesStart).match(/\([^)]*\)/g) ?? [];
   if (!notes.length) return finish(trimmed);
   // strong qualifiers strip into state even when weak form words are present, so a stored
   // name never carries a condition — otherwise clearing the state could not lift it.

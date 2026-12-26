@@ -1455,7 +1455,7 @@ export default function GameView() {
     const now = new Date().toISOString();
     const referenceImageId = portrait ? crypto.randomUUID() : undefined;
     const playerName = playerProperties.name
-      || characterPrompt.match(/^\s*(?:name|character name):\s*([^\r\n]+)/im)?.[1].trim().slice(0, 80)
+      || characterPrompt.match(/^[^\S\r\n]*(?:name|character name):\s*([^\r\n]+)/im)?.[1].trim().slice(0, 80)
       || characterPrompt.match(/^[ \t]*([A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+){0,2})(?=[ \t]*[,\n\u2014.-])/m)?.[1]?.slice(0, 80)
       || characterPrompt.match(/([A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+){0,2})(?=[ \t]*,[ \t]+(?:a|an|the)[ \t])/)?.[1]?.slice(0, 80)
       || "Player Character";

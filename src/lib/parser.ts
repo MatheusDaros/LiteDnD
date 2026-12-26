@@ -1,4 +1,23 @@
-const vectorHeading = /^\s*(?:#{1,6}\s*)?(?:\*\*|__)?POSSIBLE VECTORS(?:\*\*|__)?\s*:\s*(?:\*\*|__)?\s*$/i;
+const nextSpeakerLine = /\n[^\S\n]*[A-Z][A-Z ]{1,40}:/gi;
+
+/** Splits a leading "YOU:" line from the narration that follows it. */
+export function splitVoicedIntent(text: string): { voicedIntent?: string; rest: string } {
+  const opening = /^YOU:\s*(?=\S)/i.exec(text);
+  if (!opening) return { rest: text };
+  nextSpeakerLine.lastIndex = opening[0].length + 1;
+  const end = nextSpeakerLine.exec(text)?.index ?? text.length;
+  return { voicedIntent: text.slice(opening[0].length, end).trim(), rest: text.slice(end).trim() };
+}
+
+export function stripTitleQuotes(title: string): string {
+  return title.replace(/^["“”'\s]+|(?<!["“”'\s])["“”'\s]+$/g, "");
+}
+
+export function stripJsonFence(text: string): string {
+  return text.trim().replace(/^```(?:json)?\s*/i, "").replace(/(?<!\s)\s*```$/, "");
+}
+
+const vectorHeading = /^\s*(?:#{1,6}\s*)?(?:\*\*|__)?POSSIBLE VECTORS(?:\*\*|__)?\s*:\s*(?:(?:\*\*|__)\s*)?$/i;
 
 function markerText(line: string): string {
   return line.replace(/\\([*.])/g, "$1");
@@ -69,7 +88,7 @@ export function parseGmTick(raw: string) {
   for (const line of raw.split(/\r\n?|\n/)) {
     const text = markerText(line).trim().replace(/^(?:[-*•]\s+|#{1,6}\s+|\d+\.\s+)/, "").replace(/\*\*|__/g, "");
     if (!text) continue;
-    const heading = /^(Outcome & Pacing|NPC Knowledge Gate|World Facts & Clocks|Scene Cut[-–]Off Point)(?:\s*:\s*(.*)|\s*)$/i.exec(text);
+    const heading = /^(Outcome & Pacing|NPC Knowledge Gate|World Facts & Clocks|Scene Cut[-–]Off Point)(?:\s*:\s*([\s\S]*)|\s*)$/i.exec(text);
     if (heading) {
       active = tickHeadings[heading[1].toLowerCase().replace("–", "-") as TickHeading];
       if (heading[2]) sections[active].push(heading[2]);
@@ -81,16 +100,23 @@ export function parseGmTick(raw: string) {
   const knowledge: { name: string; knows: string; ignorant: string }[] = [];
   const knowledgeNotes: string[] = [];
   for (const line of sections.knowledge) {
-    const matched = /^(.+?)\s*(?:->|→)\s*(?:knows\s*\/\s*believes|knows|believes)\s*:\s*(.*?)(?:\s*\|\s*ignorant of\s*:\s*(.*))?$/i.exec(line);
-    if (!matched) {
+    const entry = line.trim();
+    const arrow = /(?<=[\s\S])(?:->|→)\s*(?:knows\s*\/\s*believes|knows|believes)\s*:/i.exec(entry);
+    if (!arrow) {
       knowledgeNotes.push(line);
       continue;
     }
     const unwrap = (value = "") => value.trim().replace(/^\((.*)\)$/, "$1");
-    knowledge.push({ name: matched[1], knows: unwrap(matched[2]), ignorant: unwrap(matched[3]) });
+    const claim = entry.slice(arrow.index + arrow[0].length);
+    const gap = /\|\s*ignorant of\s*:/i.exec(claim);
+    knowledge.push({
+      name: entry.slice(0, arrow.index).trimEnd(),
+      knows: unwrap(claim.slice(0, gap?.index)),
+      ignorant: unwrap(gap ? claim.slice(gap.index + gap[0].length) : ""),
+    });
   }
   return {
-    outcomes: sections.outcomes.flatMap((outcome) => outcome.split(/\s+\|\s+/)),
+    outcomes: sections.outcomes.flatMap((outcome) => outcome.split(/(?<!\s)\s+\|\s+/)),
     knowledge,
     knowledgeNotes,
     clocks: sections.clocks,
@@ -99,7 +125,7 @@ export function parseGmTick(raw: string) {
   };
 }
 
-const imageHeading = /^\s*(?:#{1,6}\s*)?(?:[1-3]\.\s*)?(?:\*\*|__)?(VISUAL CONTINUITY LEDGER|PRIMARY IMAGE PROMPT|NEGATIVE\s*\/\s*EXCLUSION TAGS)\s*(?:\([^)]*\))?\s*(?:\*\*|__)?\s*:\s*(?:\*\*|__)?\s*(.*)$/i;
+const imageHeading = /^\s*(?:#{1,6}\s*)?(?:[1-3]\.\s*)?(?:\*\*|__)?(VISUAL CONTINUITY LEDGER|PRIMARY IMAGE PROMPT|NEGATIVE\s*\/\s*EXCLUSION TAGS)\s*(?:\([^)]*\)\s*)?(?:(?:\*\*|__)\s*)?:\s*(?:(?:\*\*|__)\s*)?([\s\S]*)$/i;
 
 export function parseImageDirectionResponse(raw: string): {
   ledger: string;

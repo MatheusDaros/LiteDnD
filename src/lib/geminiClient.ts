@@ -1,5 +1,5 @@
 import { GoogleGenAI, ThinkingLevel, type Decisions, type GenerateContentResponse, type ImageContent } from "@google/genai";
-import { parseImageDirectionResponse } from "./parser";
+import { parseImageDirectionResponse, stripJsonFence, stripTitleQuotes } from "./parser";
 import { stripDialogueMarkup } from "./dialogue";
 import {
   buildChapterCompressionPrompt,
@@ -752,7 +752,7 @@ export async function generateCampaignTitle(request: ModelRequest & { worldPromp
     properties: { title: stringSchema },
   }, "MINIMAL");
   if (!object(result) || typeof result.title !== "string") throw new Error("Google AI returned no campaign title.");
-  const title = result.title.replace(/\s+/g, " ").trim().replace(/^["“”'\s]+|["“”'\s]+$/g, "");
+  const title = stripTitleQuotes(result.title.replace(/\s+/g, " ").trim());
   if (!title || title.length > 42) throw new Error("Google AI returned an invalid campaign title.");
   return title;
 }
@@ -1207,7 +1207,7 @@ function changedSetupProperties(value: unknown, current: CharacterSetupPropertie
 }
 
 function parseJsonObjectText(text: string): Record<string, unknown> {
-  const trimmed = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const trimmed = stripJsonFence(text);
   const start = trimmed.indexOf("{");
   const end = trimmed.lastIndexOf("}");
   if (start < 0 || end <= start) throw new Error("Google AI returned no structured setup revision.");

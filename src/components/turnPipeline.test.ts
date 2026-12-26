@@ -483,13 +483,14 @@ describe("turn edit memory rewriting", () => {
     }));
     io.extractLedgerUpdate.mockResolvedValueOnce({
       inventory: [{ op: "add", id: "item_shard", name: "iron shard", quantity: 1, holder: { type: "player" } }],
+      playerLocationId: "nowhere",
     });
     const result = await rewriteEditedTurnMemory({
       ...settings, read, update, messageId: "gm",
       replacement: { prose: "The key crumbles into a shard", rawText: "The key crumbles into a shard", vectors: [] },
     });
-    expect(result.rejected).toEqual([]);
-    expect(read().activeMessages.findLast(({ role }) => role === "gm")?.memoryRejections).toHaveLength(result.rejected.length);
+    expect(result.rejected).toHaveLength(1);
+    expect(read().activeMessages[1].memoryRejections).toEqual(["playerLocation[0]: Player location does not exist."]);
     expect(io.extractLedgerUpdate.mock.lastCall?.[0].playerInput).toBe("I take the key");
     expect(io.extractLedgerUpdate.mock.lastCall?.[0].session.ledger.inventory).toEqual([]);
     expect(read().activeMessages[1].prose).toBe("The key crumbles into a shard");

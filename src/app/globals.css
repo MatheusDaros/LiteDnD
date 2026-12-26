@@ -748,18 +748,30 @@ button, a, textarea, input, select {
 .dice-reveal {
   position: fixed;
   inset: 0;
-  z-index: 50;
-  display: grid;
-  place-items: center;
   width: 100%;
-  padding: 1.25rem;
-  cursor: pointer;
-  background: radial-gradient(circle, #0c0a08e0, #0c0a08b3);
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  color: var(--foreground);
+  background: radial-gradient(circle, #0c0a08f5 30%, #0c0a08b8);
   animation: fade-in 180ms ease-out;
   transition: opacity 240ms ease;
 }
 
-.dice-reveal:focus-visible {
+.dice-reveal::backdrop {
+  background: none;
+}
+
+.dice-reveal-surface {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 1.25rem;
+  cursor: pointer;
+}
+
+.dice-reveal-surface:focus-visible {
   outline: none;
 }
 

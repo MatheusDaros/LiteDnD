@@ -34,9 +34,16 @@ export function DiceRollReveal({ reveal, onDone }: { reveal: DiceReveal; onDone:
   const { plan, roll } = reveal;
   const [stage, setStage] = useState<"rolling" | "landed" | "leaving">(() =>
     window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "landed" : "rolling");
+  const dialog = useRef<HTMLDialogElement>(null);
   const onDoneRef = useRef(onDone);
   const secret = plan.visibility === "secret";
   const componentCount = roll.componentRolls.length;
+
+  useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
 
   useEffect(() => {
     onDoneRef.current = onDone;
@@ -58,14 +65,15 @@ export function DiceRollReveal({ reveal, onDone }: { reveal: DiceReveal; onDone:
   const size = diceCount === 1 ? 184 : diceCount <= 2 ? 136 : 92;
   const effect = secret || !settled ? undefined : roll.outcome;
 
-  return <>
-    <button type="button" autoFocus className="dice-reveal" data-stage={stage} data-effect={effect}
-      style={{ "--outcome": secret ? "#cbbfae" : outcome.color } as CSSProperties}
+  return <dialog ref={dialog} className="dice-reveal" aria-label="Dice roll" data-stage={stage} data-effect={effect}
+    style={{ "--outcome": secret ? "#cbbfae" : outcome.color } as CSSProperties}
+    onCancel={(event) => {
+      event.preventDefault();
+      setStage("leaving");
+    }}>
+    <button type="button" autoFocus className="dice-reveal-surface"
       aria-label={settled ? "Dismiss dice result" : "Skip dice animation"}
-      onClick={() => setStage(settled ? "leaving" : "landed")}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") setStage("leaving");
-      }}>
+      onClick={() => setStage(settled ? "leaving" : "landed")}>
       <span className="dice-reveal-content">
         <span className="font-serif text-xl text-stone-100 sm:text-2xl">{plan.actionSummary}</span>
         <span className="dice-reveal-dice">
@@ -97,5 +105,5 @@ export function DiceRollReveal({ reveal, onDone }: { reveal: DiceReveal; onDone:
     <p role="status" className="sr-only">
         {!settled ? "Rolling the dice" : secret ? "Rolled. The result stays hidden." : `${outcome.label}. ${roll.componentRolls.map((component, index) => `Rolled ${component.keptRoll}, total ${component.total} against difficulty ${plan.components[index]?.difficultyClass}`).join(". ")}`}
     </p>
-  </>;
+  </dialog>;
 }

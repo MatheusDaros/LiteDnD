@@ -3,6 +3,7 @@
 import { AudioLines, LoaderCircle, Music, Pause, Play, Sparkles, Volume2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { musicMoodForGmTick } from "@/lib/audio";
+import { activeDanger } from "@/lib/danger";
 import { loadAudioAsset } from "@/lib/storage";
 import type { GameSession, MusicMood } from "@/lib/types";
 
@@ -34,7 +35,7 @@ export function WorldMusicPanel({ session, open, generating, error, musicModel, 
   }, [onMissingAsset]);
 
   const themes = useMemo(() => session.musicThemes ?? [], [session.musicThemes]);
-  const storyMood = musicMoodForGmTick(session.activeMessages.findLast(({ role }) => role === "gm")?.gmTick);
+  const storyMood = activeDanger(session) ? "tension" : musicMoodForGmTick(session.activeMessages.findLast(({ role }) => role === "gm")?.gmTick);
   const selectedMood = selection === "auto" ? storyMood : selection;
   const selectedTheme = themes.find(({ mood }) => mood === selectedMood) ?? themes[0];
   const missing = moods.filter((mood) => !themes.some((theme) => theme.mood === mood));

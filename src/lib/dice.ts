@@ -106,6 +106,8 @@ export type DiceCheckType = "skill" | "saving-throw";
 export interface DiceOutcomeBrief {
   publicSummary: string;
   narrationDetails: string;
+  /** Where this outcome may lead, as far as the player character could expect. */
+  mayLeadTo?: { kind: "danger" | "talk"; why: string };
 }
 
 /** One independently-uncertain element of a check. A simple action is a single
@@ -547,6 +549,13 @@ function validComponent(value: unknown): value is DiceCheckComponent {
     && ["normal", "advantage", "disadvantage"].includes(String(component.advantage));
 }
 
+function validOutcomeRisk(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (value === null || typeof value !== "object") return false;
+  const { kind, why } = value as Record<string, unknown>;
+  return (kind === "danger" || kind === "talk") && typeof why === "string" && Boolean(why.trim());
+}
+
 export function validDiceCheckPlan(value: unknown): value is DiceCheckPlan {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
   const plan = value as Record<string, unknown>;
@@ -561,7 +570,8 @@ export function validDiceCheckPlan(value: unknown): value is DiceCheckPlan {
     const outcome = (outcomes as Record<string, unknown>)[tier];
     return outcome !== null && typeof outcome === "object" && !Array.isArray(outcome)
       && typeof (outcome as Record<string, unknown>).publicSummary === "string"
-      && typeof (outcome as Record<string, unknown>).narrationDetails === "string";
+      && typeof (outcome as Record<string, unknown>).narrationDetails === "string"
+      && validOutcomeRisk((outcome as Record<string, unknown>).mayLeadTo);
   });
 }
 
@@ -585,8 +595,9 @@ export function validDiceRoll(value: unknown): value is DiceRollResult {
 
 function validConversationShift(value: unknown): value is ConversationShift {
   if (value === null || typeof value !== "object") return false;
-  const { joining, leaving, ends } = value as Record<string, unknown>;
-  return [joining, leaving].every((ids) => Array.isArray(ids) && ids.every((id) => typeof id === "string")) && typeof ends === "boolean";
+  const { joining, leaving, ends, danger } = value as Record<string, unknown>;
+  return [joining, leaving].every((ids) => Array.isArray(ids) && ids.every((id) => typeof id === "string")) && typeof ends === "boolean"
+    && ["undefined", "string"].includes(typeof danger);
 }
 
 export function validPendingDiceCheck(value: unknown): value is PendingDiceCheck {

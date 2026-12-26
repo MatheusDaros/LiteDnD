@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
-import { buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, type SessionUpdate } from "./turnPipeline";
+import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, type SessionUpdate } from "./turnPipeline";
+import type { DangerReading } from "../lib/types";
 import { buildDialogueContext } from "../lib/prompts";
 import { normalizePlayerMechanics, playerMechanics, rollDiceCheck, type DiceCheckPlan } from "../lib/dice";
 
@@ -19,6 +20,7 @@ const io = vi.hoisted(() => ({
   generateReferencePortrait: vi.fn(),
   generateTurnaroundReferences: vi.fn(),
   compressChapter: vi.fn(),
+  assessDanger: vi.fn<() => Promise<DangerReading | undefined>>(async () => undefined),
   assessDiceGate: vi.fn(),
   assessDialogueInterruption: vi.fn(),
   planDiceCheck: vi.fn(),
@@ -1385,15 +1387,27 @@ describe("the block a conversation plays out in", () => {
     expect(activeMessages.map(({ blockId }) => blockId)).toEqual(Array(3).fill(storyBlocks?.[0].id));
   });
 
-  it("carries on into a new chapter", async () => {
+  it("breaks off when the reply turns dangerous", async () => {
+    const access = await start();
+    const knife: DangerReading = { title: "Serah's knife", status: "At your throat" };
+    io.assessDanger.mockResolvedValueOnce(knife);
+    io.summarizeConversation.mockResolvedValue("She drew a knife.");
+    expect(await talk(access)).toEqual({ interrupted: true });
+    io.assessDanger.mockResolvedValueOnce(knife);
+    io.streamNarration.mockResolvedValueOnce("The blade stays where it is.");
+    await exitDialogue({ ...settings, ...access, interrupted: true });
+    expect(access.read().activeDialogue).toBeUndefined();
+    expect(access.read().activeMessages.at(-1)?.danger).toEqual(knife);
+  });
+
+  it("never closes a chapter in the middle of it", async () => {
     const access = await start();
     await talk(access);
     access.update((session) => ({ ...session, pendingCompression: { reason: "asked", suggestedTitle: "Bells" } }));
-    io.compressChapter.mockResolvedValue("They spoke of bells.");
     await confirmChapter({ ...settings, ...access });
-    const { storyBlocks, activeDialogue, activeMessages } = access.read();
-    expect(activeMessages).toEqual([]);
-    expect(storyBlocks?.map(({ id }) => id)).toEqual([activeDialogue?.blockId]);
+    expect(io.compressChapter).not.toHaveBeenCalled();
+    expect(access.read()).toMatchObject({ chapters: [], pendingCompression: null, activeDialogue: { participantIds: ["serah"] } });
+    expect(access.read().activeMessages.length).toBeGreaterThan(0);
   });
 
   it("still closes when the summary cannot be written", async () => {
@@ -1410,4 +1424,75 @@ describe("the block a conversation plays out in", () => {
     await exitDialogue({ ...settings, ...access, closingBeat: false });
     expect(access.read().storyBlocks).toEqual([]);
   });
+});
+
+describe("danger through a turn", () => {
+  const wolves: DangerReading = { title: "Pack of wolves", status: "Three circling you" };
+  const callbacks = { onProse: vi.fn(), onFactsError: vi.fn() };
+  const turn = (access: ReturnType<typeof fixture>, input = "I raise the torch") =>
+    runTurn({ ...settings, ...access, ...callbacks, session: access.read(), input, opening: false });
+  const latest = (access: ReturnType<typeof fixture>) => access.read().activeMessages.at(-1);
+
+  it("begins with one narration and tells the next one about it", async () => {
+    const access = fixture();
+    io.assessDanger.mockResolvedValueOnce(wolves);
+    await turn(access);
+    expect(latest(access)?.danger).toEqual(wolves);
+    expect(io.streamNarration.mock.calls[0][0].prompt).not.toContain("Danger Under Way");
+
+    io.assessDanger.mockResolvedValueOnce({ ...wolves, status: "", ended: true, outcome: "Driven off" });
+    await turn(access);
+    const { prompt } = io.streamNarration.mock.calls[1][0];
+    expect(prompt).toContain("Pack of wolves");
+    expect(latest(access)?.danger).toMatchObject({ ended: true, outcome: "Driven off" });
+  });
+
+  it("belongs to each version of a regenerated turn", async () => {
+    const access = fixture();
+    io.assessDanger.mockResolvedValueOnce(wolves);
+    await turn(access);
+    await regenerateTurn({ ...settings, ...access, ...callbacks, session: access.read(), messageId: latest(access)!.id });
+    expect(latest(access)?.danger).toBeUndefined();
+    expect(latest(access)?.variants?.map(({ danger }) => danger)).toEqual([wolves, undefined]);
+    access.update((session) => switchTurnVariant({ session, messageId: latest(access)!.id, canonIndex: 0 }));
+    expect(latest(access)?.danger).toEqual(wolves);
+  });
+
+  it("neither begins nor ends danger when the reading fails", async () => {
+    const access = fixture();
+    io.assessDanger.mockRejectedValueOnce(new Error("offline"));
+    await turn(access);
+    expect(latest(access)?.danger).toBeUndefined();
+    io.assessDanger.mockResolvedValueOnce(wolves).mockRejectedValueOnce(new Error("offline"));
+    await turn(access);
+    await turn(access);
+    expect(latest(access)?.danger).toEqual(wolves);
+  });
+
+  it("follows an edit that rewrites how the turn went", async () => {
+    const access = fixture();
+    io.assessDanger.mockResolvedValueOnce(wolves);
+    await turn(access);
+    const messageId = latest(access)!.id;
+    await rewriteEditedTurnMemory({ ...settings, ...access, messageId, replacement: { prose: "The woods are empty.", rawText: "The woods are empty." } });
+    expect(latest(access)).toMatchObject({ prose: "The woods are empty.", danger: undefined });
+  });
+
+  it.each([{ chapterBoundary: true, isOocCompress: false }, { chapterBoundary: false, isOocCompress: true }])("never closes a chapter while the danger lasts: %j", async (decision) => {
+    const access = fixture();
+    io.evaluateTurnDecisions.mockResolvedValue({ sceneChanged: false, ...decision });
+    io.assessDanger.mockResolvedValueOnce(wolves);
+    await turn(access);
+    expect(access.read().pendingCompression).toBeNull();
+    await turn(access, "/end-chapter");
+    expect(access.read().pendingCompression).toBeNull();
+    expect(asksToEndChapter(access.read(), "(OOC: is it dark?) I back away")).toBe(false);
+    access.update((session) => ({ ...session, pendingCompression: { reason: "asked", suggestedTitle: "Wolves" } }));
+    await confirmChapter({ ...settings, ...access });
+    expect(io.compressChapter).not.toHaveBeenCalled();
+    expect(access.read()).toMatchObject({ chapters: [], pendingCompression: null });
+    await turn(access);
+    expect(access.read().pendingCompression).not.toBeNull();
+  });
+
 });

@@ -16,6 +16,7 @@ import {
   streamNarration,
   observePlayerPreference,
   summarizeConversation,
+  assessDanger,
 } from "../lib/geminiClient";
 import { applyChapterGrowth, playerMechanics, rollDiceCheck, type DiceCheckPlan, type DiceRollResult, type PendingDiceCheck } from "../lib/dice";
 import { assessChapterGrowth } from "../lib/geminiClient";
@@ -33,7 +34,8 @@ import type { GenerationCostReporter } from "../lib/generationCosts";
 import type { TurnProgressPhase } from "../lib/turnProgress";
 import { messageSceneImageIds, ownedImageIds } from "../lib/sessionImages";
 import { deleteSceneImages, loadSceneImage, saveSceneImage } from "../lib/storage";
-import type { CharacterFacts, ChatMessage, ConversationShift, GameSession, ModelConfig, PendingCompression, StoryBlock, TurnMemorySnapshot, TurnVariant } from "../lib/types";
+import { activeDanger, inEncounter } from "../lib/danger";
+import type { CharacterFacts, ChatMessage, ConversationShift, DangerReading, GameSession, ModelConfig, PendingCompression, StoryBlock, TurnMemorySnapshot, TurnVariant } from "../lib/types";
 
 type Settings = { apiKey: string; models: ModelConfig };
 type GenerationToggle = boolean | (() => boolean);
@@ -52,7 +54,13 @@ function generationEnabled(value: GenerationToggle | undefined): boolean {
   return typeof value === "function" ? value() : value !== false;
 }
 
-export const oocCompression = /^\s*(\(\s*ooc|\[ooc|\/compress|\/end-?chapter)/i;
+const chapterCommand = /^\s*\/(compress|end-?chapter)/i;
+const oocAside = /^\s*(\(\s*ooc|\[ooc)/i;
+
+/** Mid-encounter an aside stays part of the player's action, since no chapter can end there. */
+export function asksToEndChapter(session: GameSession, input: string): boolean {
+  return chapterCommand.test(input) || (!inEncounter(session) && oocAside.test(input));
+}
 
 export function compressionProposal(session: GameSession, reason: string): PendingCompression {
   return { reason, suggestedTitle: "Chapter " + (session.chapters.length + 1) };
@@ -197,11 +205,15 @@ export async function rewriteEditedTurnMemory({
   const candidate = buildEditedTurnSession(current, messageId, replacement);
   if (!candidate) throw new Error("This is no longer the latest GM turn.");
   const turnNumber = candidate.session.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue)?.turnNumber;
-  const ledgerPatch = await extractLedgerWithRetry({
+  const onGenerationCost = costReporter(current.id, update, turnNumber);
+  const before = { ...candidate.session, activeMessages: candidate.session.activeMessages.slice(0, candidate.session.activeMessages.findIndex(({ id }) => id === messageId)) };
+  const [danger, ledgerPatch] = await Promise.all([readDanger({
+    session: before, input: candidate.playerInput, prose: replacement.prose, apiKey, models, onGenerationCost,
+  }), extractLedgerWithRetry({
     apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
     session: candidate.session, latestGmRaw: replacement.rawText, playerInput: candidate.playerInput, assetCharacters: candidate.assetCharacters,
-    onGenerationCost: costReporter(current.id, update, turnNumber),
-  }, { characterFacts: candidate.session.characterFacts, ledger: candidate.session.ledger }, turnNumber ?? candidate.session.turnCount);
+    onGenerationCost,
+  }, { characterFacts: candidate.session.characterFacts, ledger: candidate.session.ledger }, turnNumber ?? candidate.session.turnCount)]);
   let rejected: LedgerRejection[] = [];
   const saved = update((latestCurrent) => {
     const rebuilt = buildEditedTurnSession(latestCurrent, messageId, replacement);
@@ -219,7 +231,7 @@ export async function rewriteEditedTurnMemory({
       ...rebuilt.session,
       activeMessages: rebuilt.session.activeMessages.map((entry) =>
         entry.id === latest.id ? {
-          ...entry, inventoryDelta: inventoryDelta.length ? inventoryDelta : undefined,
+          ...entry, danger, inventoryDelta: inventoryDelta.length ? inventoryDelta : undefined,
           // the edit rewrote this turn's words and memory: any branched variants are answers to
           // the pre-edit fiction and must never be restorable — canon is the edit, solidified
           variants: undefined, canonIndex: undefined, ledgerPatch: undefined,
@@ -232,6 +244,21 @@ export async function rewriteEditedTurnMemory({
   if (!saved) throw new Error("This is no longer the latest GM turn.");
   await pruneImages(current, saved);
   return { rejected };
+}
+
+/** Danger survives a failed reading: only a narration that was understood can begin or end it. */
+async function readDanger({ session, input, prose, apiKey, models, onGenerationCost }: Settings & {
+  /** The story as it stood before the narration being read. */
+  session: GameSession;
+  input: string;
+  prose: string;
+  onGenerationCost?: GenerationCostReporter;
+}): Promise<DangerReading | undefined> {
+  const current = activeDanger(session);
+  return assessDanger({ apiKey, model: models.dialogueModel, session, playerInput: input, latestProse: prose, current, onGenerationCost }).catch((error) => {
+    console.warn("Danger reading failed", error);
+    return current;
+  });
 }
 
 export async function runTurn({
@@ -252,10 +279,10 @@ export async function runTurn({
   dice?: { plan: DiceCheckPlan; roll: DiceRollResult };
 }): Promise<Scene | null> {
   if (session.pendingCompression) return null;
-  if (!opening && oocCompression.test(input)) {
-    if (session.activeMessages.length) update((current) => ({
+  if (!opening && asksToEndChapter(session, input)) {
+    if (session.activeMessages.length) update((current) => inEncounter(current) ? null : {
       ...current, pendingCompression: compressionProposal(current, "Chapter compression requested"),
-    }));
+    });
     return null;
   }
 
@@ -306,6 +333,9 @@ export async function runTurn({
     roll: dice.roll,
   } : undefined;
   if (diceTranscript) message.diceCheck = diceTranscript;
+  const dangerBefore = activeDanger(session);
+  // until this narration has been read, the danger stands where it was
+  if (dangerBefore) message.danger = dangerBefore;
   const messages: ChatMessage[] = opening ? [] : [{
     id: crypto.randomUUID(), role: "player", turnNumber, rawText: input, prose: input, createdAt,
     ...(typedInput && typedInput !== input ? { typedInput } : {}),
@@ -321,7 +351,8 @@ export async function runTurn({
   if (!narrated) return null;
 
   onProgress?.("saving");
-  const [decisions, ledgerPatch] = await Promise.all([
+  const [danger, decisions, ledgerPatch] = await Promise.all([
+    readDanger({ session, input, prose: parsed.prose, apiKey, models, onGenerationCost }),
     evaluateTurnDecisions({
       apiKey, model: models.decisionModel, playerInput: input, previousScene: session.currentSceneLabel,
       latestProse: parsed.prose, isFirstTurn: opening, onGenerationCost,
@@ -340,8 +371,8 @@ export async function runTurn({
 
   if (decisions.degraded) onPipelineWarning?.("turn-decisions");
   const sceneChanged = opening || decisions.sceneChanged;
-  const reason = decisions.isOocCompress
-    ? "Chapter compression requested"
+  const reason = danger && !danger.ended ? null
+    : decisions.isOocCompress ? "Chapter compression requested"
     : decisions.chapterBoundary ? "Chapter/Day boundary detected" : null;
   const next = update((current) => {
     const ledgerUpdate = ledgerPatch ? applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, ledgerPatch, turnNumber) : null;
@@ -360,6 +391,7 @@ export async function runTurn({
     withMemorySnapshot.activeMessages = withMemorySnapshot.activeMessages.map((entry) =>
       entry.id === message.id ? {
         ...entry,
+        danger,
         ...(inventoryDelta.length ? { inventoryDelta } : {}),
         ...(memoryRejections ? { memoryRejections } : {}),
         // canon consequences captured at commit time: replaying this patch over memoryBefore
@@ -496,6 +528,7 @@ export function switchTurnVariant({ session, messageId, canonIndex }: {
       : variant),
     canonIndex,
     ledgerPatch: target.ledgerPatch,
+    danger: target.danger,
     inventoryDelta: inventoryDelta.length ? inventoryDelta : undefined,
     memoryRejections: ledgerUpdate?.rejected.length
       ? ledgerUpdate.rejected.map((rejection) => `${rejection.section}[${rejection.index}]: ${rejection.reason}`)
@@ -656,7 +689,8 @@ export async function regenerateTurn({
     turnCount: turnNumber,
     activeMessages: [...rollbackBase.activeMessages, message],
   };
-  const [decisions, ledgerPatch] = await Promise.all([
+  const [danger, decisions, ledgerPatch] = await Promise.all([
+    readDanger({ session: rollbackBase, input: playerInput, prose: parsed.prose, apiKey, models, onGenerationCost }),
     evaluateTurnDecisions({
       apiKey, model: models.decisionModel, playerInput, previousScene: rollbackBase.currentSceneLabel,
       latestProse: parsed.prose, isFirstTurn: false, onGenerationCost,
@@ -684,6 +718,7 @@ export async function regenerateTurn({
   // of the fields — recompute both from the regenerated extraction so details never report the
   // discarded outcome (and stale rejections drop when the regenerated extraction is clean)
   message.inventoryDelta = inventoryDelta.length ? inventoryDelta : undefined;
+  message.danger = danger;
   message.memoryRejections = ledgerUpdate?.rejected.length
     ? ledgerUpdate.rejected.map((rejection) => `${rejection.section}[${rejection.index}]: ${rejection.reason}`)
     : undefined;
@@ -708,7 +743,7 @@ export async function regenerateTurn({
     if (!changedInput && (currentLatest.variants !== undefined || currentLatest.ledgerPatch !== undefined)) {
       const priorCanon: TurnVariant = {
         rawText: currentLatest.rawText, prose: currentLatest.prose, gmTick: currentLatest.gmTick, vectors: currentLatest.vectors,
-        ledgerPatch: currentLatest.ledgerPatch, createdAt: currentLatest.createdAt,
+        ledgerPatch: currentLatest.ledgerPatch, danger: currentLatest.danger, createdAt: currentLatest.createdAt,
         sceneImageId: currentLatest.sceneImageId, scenePrompt: currentLatest.scenePrompt,
         sceneChanged: current.currentSceneLabel === currentLatest.prose,
       };
@@ -717,7 +752,7 @@ export async function regenerateTurn({
         : variant) ?? [priorCanon];
       message.variants = [...priorVariants, {
         rawText: raw, prose: parsed.prose, gmTick: message.gmTick, vectors: message.vectors,
-        ledgerPatch: message.ledgerPatch, createdAt, sceneChanged: decisions.sceneChanged,
+        ledgerPatch: message.ledgerPatch, danger, createdAt, sceneChanged: decisions.sceneChanged,
       }].slice(-8);
       message.canonIndex = message.variants.length - 1;
     }
@@ -937,6 +972,11 @@ export async function runDialogueExchange({
   });
   if (!next) throw new Error("Dialogue was interrupted.");
   onMessage?.(gmMessage, next);
+  // a lost roll or a lie gone wrong can turn the talk dangerous in ways nobody could foresee before the reply
+  if (!interrupt) {
+    const danger = await readDanger({ session, input, prose: text, apiKey, models, onGenerationCost });
+    if (danger && !danger.ended) return { interrupted: true };
+  }
   // long conversations batch-extract every 10 exchanges without leaving dialogue mode
   if (next.activeDialogue && next.activeDialogue.exchangesSinceExtraction >= 10) {
     onProgress?.("saving");
@@ -1007,7 +1047,11 @@ export async function extractDialogueBatch({ read, update, apiKey, models }: Set
   }
 }
 
-export async function exitDialogue({ read, update, apiKey, models, closingBeat = true }: Settings & SessionAccess & { closingBeat?: boolean }): Promise<{ exited: boolean; memoriesPreserved: boolean }> {
+export async function exitDialogue({ read, update, apiKey, models, closingBeat = true, interrupted = false }: Settings & SessionAccess & {
+  closingBeat?: boolean;
+  /** The scene broke in, so what follows may already be danger. */
+  interrupted?: boolean;
+}): Promise<{ exited: boolean; memoriesPreserved: boolean }> {
   const session = read();
   if (!session?.activeDialogue) return { exited: false, memoriesPreserved: true };
   const blockId = session.activeDialogue.blockId;
@@ -1037,7 +1081,11 @@ export async function exitDialogue({ read, update, apiKey, models, closingBeat =
     }
   }
 
-  const summary = await summarizing;
+  const [summary, danger] = await Promise.all([summarizing, preExit && interrupted && closingProse ? readDanger({
+    session: preExit, input: preExit.activeMessages.findLast(({ role }) => role === "player")?.prose ?? "",
+    prose: `${preExit.activeMessages.findLast(({ role }) => role === "gm")?.prose ?? ""}\n\n${closingProse}`,
+    apiKey, models, onGenerationCost: costReporter(preExit.id, update, preExit.turnCount),
+  }) : undefined]);
   const saved = update((current) => {
     if (!current.activeDialogue) return null;
     const next = { ...current };
@@ -1048,7 +1096,7 @@ export async function exitDialogue({ read, update, apiKey, models, closingBeat =
     if (closingProse) {
       next.activeMessages = [...next.activeMessages, {
         id: crypto.randomUUID(), role: "gm" as const, turnNumber: current.turnCount,
-        rawText: closingProse, prose: closingProse, closingBeat: true, blockId, createdAt: new Date().toISOString(),
+        rawText: closingProse, prose: closingProse, closingBeat: true, ...(danger ? { danger } : { blockId }), createdAt: new Date().toISOString(),
       }];
     }
     return next;
@@ -1214,9 +1262,9 @@ export async function confirmChapter({ read, update, apiKey, models }: Settings 
   if (!session?.pendingCompression || session.activeMessages.length === 0) return;
   // captured before any async work: if the player cancels or the proposal changes mid-flush, the archive guard must abort
   const pending = session.pendingCompression;
-  // an open conversation's unextracted exchanges must reach the ledger before compression clears the transcript
-  if (session.activeDialogue) {
-    await extractDialogueBatch({ read, update, apiKey, models }).catch(() => false);
+  if (inEncounter(session)) {
+    update((current) => ({ ...current, pendingCompression: null }));
+    return;
   }
   const compressible = read() ?? session;
   const { title, summary } = await compressChapter({ apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: compressible, onGenerationCost: costReporter(compressible.id, update, compressible.turnCount) });
@@ -1236,7 +1284,7 @@ export async function confirmChapter({ read, update, apiKey, models }: Settings 
   }
   const before = read();
   const next = update((current) => {
-    if (current.pendingCompression !== pending || current.turnCount !== session.turnCount) return null;
+    if (current.pendingCompression !== pending || current.turnCount !== session.turnCount || inEncounter(current)) return null;
     let playerMechanicsNext = current.playerMechanics;
     let growthCompleted: import("../lib/dice").GrowthEntry[] = [];
     if (awards.length && current.playerMechanics) {
@@ -1259,8 +1307,7 @@ export async function confirmChapter({ read, update, apiKey, models }: Settings 
         turnRange: [current.activeMessages[0].turnNumber, current.turnCount],
       }],
       activeMessages: growthNote,
-      // a conversation still under way carries on into the new chapter
-      storyBlocks: current.storyBlocks?.filter(({ ended }) => !ended),
+      storyBlocks: [],
       pendingCompression: null,
       ...(playerMechanicsNext ? { playerMechanics: playerMechanicsNext } : {}),
     };

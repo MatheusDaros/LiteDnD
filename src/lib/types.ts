@@ -360,7 +360,21 @@ export interface DiceCheckTranscript {
 
 /** One generation of a regeneratable turn: its words plus the extraction patch it committed,
  *  so replaying the patch over memoryBefore restores exactly this generation's consequences. */
+/** Where the player stands in a danger after a turn, in words only the player character could use. */
+export interface DangerReading {
+  /** What the danger is, as far as the player character knows. */
+  title: string;
+  status: string;
+  /** This could kill the player character. */
+  lethal?: true;
+  ended?: true;
+  /** How it ended, in one line. */
+  outcome?: string;
+  elapsed?: string;
+}
+
 export interface TurnVariant {
+  danger?: DangerReading;
   rawText: string;
   prose: string;
   gmTick?: string;
@@ -387,6 +401,8 @@ export interface ChatMessage {
   dialogue?: boolean;
   /** Narrator-generated transition out of dialogue mode — not a player-turn outcome, never editable as one. */
   closingBeat?: boolean;
+  /** Set on narration that leaves the player in danger, or that ends one. */
+  danger?: DangerReading;
   /** The story block this message belongs to. */
   blockId?: string;
   /** Canonical memory immediately before this turn's extraction; retained only while this is the latest editable turn. */
@@ -421,11 +437,13 @@ export interface PendingCompression {
 /** A stretch of the story played out in one framed block, folded to its summary once it is over. */
 export interface StoryBlock {
   id: string;
-  kind: "talk";
+  kind: "talk" | "danger";
   /** Everyone who took part at any point. */
   people: string[];
   /** What came of it, in one line; absent while it is open or when it could not be written. */
   summary?: string;
+  /** For danger, which is read from the messages and never stored as a block. */
+  reading?: DangerReading;
   ended?: true;
 }
 
@@ -447,6 +465,8 @@ export interface ConversationShift {
   joining: string[];
   leaving: string[];
   ends: boolean;
+  /** Why the action knowingly puts the player character in danger. */
+  danger?: string;
 }
 
 export interface GmChatMessage {
@@ -488,6 +508,7 @@ export type GenerationCostKind =
   | "transcription"
   | "campaign-title"
   | "conversation-summary"
+  | "danger-reading"
   | "other";
 
 export interface GenerationCostEntry {

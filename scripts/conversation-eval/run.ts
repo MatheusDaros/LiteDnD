@@ -27,7 +27,7 @@ const cases: Array<[talkingTo: string[], input: string, expected: string]> = [
   [[], "I watch Serah from behind the crates", ""],
   [[], "I search the shelves for the harbor map", ""],
   [[], "\"Get down!\" I shout to Serah and dive behind the stove", ""],
-  [[], "I punch Orsin in the jaw", ""],
+  [[], "I punch Orsin in the jaw", "danger"],
   [["serah"], "\"And who paid you to stay quiet?\"", ""],
   [["serah"], "I say nothing and hold her gaze", ""],
   [["serah"], "I ask her what she thinks of Orsin", ""],
@@ -41,6 +41,13 @@ const cases: Array<[talkingTo: string[], input: string, expected: string]> = [
   [["serah", "orsin"], "\"Serah, what do you say to that?\"", ""],
   [["serah", "orsin"], "I send Orsin off to fetch the ledger and keep talking to Serah", "-orsin"],
   [["serah", "orsin"], "I bid them both good night and leave", "end"],
+  [["serah"], "I draw my knife and lunge at her", "danger"],
+  [[], "I kick the door open and charge the three armed guards outside", "danger"],
+  [[], "I jump off the pier into the storm to swim after the ship", "danger"],
+  [[], "I pick the lock on the strongbox", ""],
+  [[], "I open the door and look outside", ""],
+  [[], "I climb onto the shed roof for a better view", ""],
+  [[], "I warm my hands at the stove", ""],
 ];
 
 async function main() {
@@ -49,7 +56,7 @@ async function main() {
     const runs = await Promise.all([1, 2, 3].map(async () => {
       const started = Date.now();
       const shift = await assessConversationShift({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: session(talkingTo), playerInput: input });
-      return { ms: Date.now() - started, got: shift.ends ? "end" : [...shift.joining.map((id) => `+${id}`), ...shift.leaving.map((id) => `-${id}`)].sort().join("") };
+      return { ms: Date.now() - started, got: shift.danger ? "danger" : shift.ends ? "end" : [...shift.joining.map((id) => `+${id}`), ...shift.leaving.map((id) => `-${id}`)].sort().join("") };
     }));
     const passed = runs.filter(({ got }) => got === expected).length;
     right += passed; total += runs.length;

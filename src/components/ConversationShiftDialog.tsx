@@ -5,7 +5,8 @@ import type { ConversationShift, GameSession } from "@/lib/types";
 
 const list = new Intl.ListFormat("en", { type: "conjunction" });
 
-function describe(session: GameSession, shift: ConversationShift): { title: string; confirm: string; decline: string } {
+function describe(session: GameSession, shift: ConversationShift): { title: string; note?: string; confirm: string; decline?: string } {
+  if (shift.danger) return { title: "This puts you in danger", note: shift.danger + (shift.ends ? " It also ends the conversation." : ""), confirm: "Go ahead" };
   const names = (ids: string[]) => list.format(ids.map((id) => session.characterFacts.find((character) => character.id === id)?.name ?? "someone"));
   if (!session.activeDialogue) return { title: `This starts a conversation with ${names(shift.joining)}`, confirm: "Start conversation", decline: "Play it as a normal action" };
   if (shift.ends) return { title: "This ends the conversation", confirm: "End conversation", decline: "Keep talking" };
@@ -27,14 +28,15 @@ export function ConversationShiftDialog({ session, action, shift, onConfirm, onD
     element?.showModal();
     return () => element?.close();
   }, []);
-  const { title, confirm, decline } = describe(session, shift);
+  const { title, note, confirm, decline } = describe(session, shift);
   return <dialog ref={dialog} className="modal w-[calc(100%-1.5rem)]! max-w-md p-5!" aria-labelledby="conversation-shift-title"
     onCancel={(event) => { event.preventDefault(); onCancel(); }}>
     <h2 id="conversation-shift-title" className="font-serif text-2xl leading-tight">{title}</h2>
+    {note && <p className="mt-2 text-sm leading-relaxed text-stone-300">{note}</p>}
     <p className="player-line mt-3 line-clamp-4 whitespace-pre-wrap text-sm">{action}</p>
     <div className="mt-5 grid gap-2">
       <button type="button" autoFocus className="button button-primary" onClick={onConfirm}>{confirm}</button>
-      <button type="button" className="button" onClick={onDecline}>{decline}</button>
+      {decline && <button type="button" className="button" onClick={onDecline}>{decline}</button>}
       <button type="button" className="subtle-button py-2" onClick={onCancel}>Cancel and edit</button>
     </div>
   </dialog>;

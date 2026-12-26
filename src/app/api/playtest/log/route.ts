@@ -3,9 +3,10 @@ import { putObject } from "../../../../server/playtestStore";
 export const runtime = "nodejs";
 
 /** Who Vercel signed in, for telling playtests apart. Read without checking the signature, so never use it to grant access. */
-function signedIn(request: Request): unknown {
+function signedIn(request: Request): string | null {
   const token = /(?:^|;\s*)_vercel_jwt=([^;]+)/.exec(request.headers.get("cookie") ?? "")?.[1];
-  try { return token ? JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()) : null; } catch { return null; }
+  // only the account: the other claims can hold a bypass secret
+  try { return token ? String(JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()).sub ?? "") || null : null; } catch { return null; }
 }
 
 export async function POST(request: Request) {

@@ -1118,24 +1118,32 @@ describe("who assessConversationShift asks about", () => {
   });
 });
 
-describe("dice footing", () => {
-  const plan = async (component: object) => {
+describe("dice checks", () => {
+  const plan = async (check: object, separateGoals: object[] = []) => {
     const outcome = { publicSummary: "It ends.", narrationDetails: "It ends." };
+    const base = { label: "strike", ability: "str", difficultyClass: 13, situationalModifier: 0, footing: "fair" };
     sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({
       actionSummary: "strike", canonicalIntent: "strike the guard", reason: "a fight",
-      components: [{ label: "strike", ability: "str", difficultyClass: 13, situationalModifier: 0, ...component }],
+      check: { ...base, ...check }, separateGoals: separateGoals.map((goal) => ({ ...base, ...goal })),
       outcomes: Object.fromEntries(["criticalSuccess", "success", "mixed", "failure", "criticalFailure"].map((tier) => [tier, outcome])),
     }) });
     const session = { id: "s", difficulty: "normal", currentSceneLabel: "", narrationTweaks: [], worldPrompt: "", characterPrompt: "", characterFacts: [], activeMessages: [], chapters: [], ledger: createEmptyCampaignLedger() } as unknown as GameSession;
-    return (await planDiceCheck({ apiKey: "key", model: "", session, playerInput: "I strike", turnNumber: 1, gate: { secret: false, savingThrow: false, passive: false } })).components[0];
+    return (await planDiceCheck({ apiKey: "key", model: "", session, playerInput: "I strike", turnNumber: 1, gate: { secret: false, savingThrow: false, passive: false } })).components;
   };
-  it("ignores an impaired footing with no cause named, and keeps its small penalty", async () => {
-    expect(await plan({ footing: "impaired", footingCause: " ", situationalModifier: -1 })).toMatchObject({ advantage: "normal", situationalModifier: -1 });
+  it("counts a hard task in the difficulty alone", async () => {
+    expect(await plan({ footing: "hard-task", situationalModifier: -2 })).toMatchObject([{ advantage: "normal", situationalModifier: 0 }]);
   });
-  it("counts a named impairment once", async () => {
-    expect(await plan({ footing: "impaired", footingCause: "his arm is broken", situationalModifier: -2 })).toMatchObject({ advantage: "disadvantage", situationalModifier: 0 });
+  it("keeps a small penalty on a fair try", async () => {
+    expect(await plan({ situationalModifier: -1 })).toMatchObject([{ advantage: "normal", situationalModifier: -1 }]);
   });
-  it("gives advantage for a named opening", async () => {
-    expect(await plan({ footing: "favored", footingCause: "the guard is asleep" })).toMatchObject({ advantage: "advantage" });
+  it("counts a wound once", async () => {
+    expect(await plan({ footing: "hurt", situationalModifier: -2 })).toMatchObject([{ advantage: "disadvantage", situationalModifier: 0 }]);
+  });
+  it("gives advantage for an opening", async () => {
+    expect(await plan({ footing: "opening" })).toMatchObject([{ advantage: "advantage" }]);
+  });
+  it("rolls the main check first, then separate goals, up to four in all", async () => {
+    const labels = (await plan({ label: "get past the guard" }, ["one", "two", "three", "four"].map((label) => ({ label })))).map(({ label }) => label);
+    expect(labels).toEqual(["get past the guard", "one", "two", "three"]);
   });
 });

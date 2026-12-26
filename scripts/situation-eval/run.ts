@@ -6,7 +6,7 @@ import type { GameSession } from "../../src/lib/types";
 import type { GameDifficulty } from "../../src/lib/dice";
 import { normalizePlayerMechanics } from "../../src/lib/dice";
 import { buildDiceGateInput, DICE_GATE_INSTRUCTIONS, buildDicePlanningPrompt, buildNarrationContext, diceBindingBlock, WORLD_SIMULATION_SYSTEM_PROMPT, buildSheetDerivationPrompt, buildLedgerExtractionPrompt, buildChapterCompressionPrompt } from "../../src/lib/prompts";
-import { characterSheetJsonSchema, diceCheckPlanJsonSchema, ledgerPatchJsonSchema } from "../../src/lib/geminiClient";
+import { FOOTING_ADVANTAGE, plannedChecks, characterSheetJsonSchema, diceCheckPlanJsonSchema, ledgerPatchJsonSchema } from "../../src/lib/geminiClient";
 import { decideManyWithMeter, generateJsonWithMeter, streamNarrationWithMeter } from "../model-eval/api";
 
 const apiKey = process.env.GEMINI_API_KEY ?? "";
@@ -175,9 +175,9 @@ interface PlanResult {
 async function planOnce(s: GameSession, input: string, gate: { secret: boolean; savingThrow: boolean; passive: boolean }): Promise<PlanResult> {
   const r = await generateJsonWithMeter({ apiKey, model: "gemini-3.5-flash-lite", thinking: "LOW", contents: buildDicePlanningPrompt(s, input, gate), schema: diceCheckPlanJsonSchema });
   const v = r.value as Record<string, unknown>;
-  const first = (Array.isArray(v.components) ? v.components : [])[0] as Record<string, unknown> | undefined;
+  const first = plannedChecks(v)[0];
   return {
-    dc: (first?.difficultyClass ?? 0) as number, ability: (first?.ability ?? "") as string, advantage: ({ favored: "advantage", impaired: "disadvantage" }[String(first?.footing)] ?? "normal") as string,
+    dc: (first?.difficultyClass ?? 0) as number, ability: (first?.ability ?? "") as string, advantage: FOOTING_ADVANTAGE[String(first?.footing)] ?? "normal",
     situationalModifier: typeof first?.situationalModifier === "number" ? first.situationalModifier : 0,
     fingerprint: "", outcomes: v.outcomes as PlanResult["outcomes"],
     costUsd: r.costUsd, canonicalIntent: v.canonicalIntent as string,

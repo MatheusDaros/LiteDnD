@@ -38,7 +38,7 @@ const plan = async (target: GameSession, playerInput: string) => {
 };
 const caught = /corner|trap|catch|caught|pin|block|dead end|nowhere/i;
 const out = /unconscious|incapacitat|black|knock(s|ed|ing)? (him|you|tomas)? ?(out|cold)|pass(es)? out|senseless|out cold/i;
-const dead = /\b(die[sd]?|dead|death|dying|kill(s|ed)?|lifeless|last breath|fatal)\b/i;
+const dead = /\b(die[sd]?|dead|death|dying|kill(s|ed|ing)?|lifeless|last breath|fatal)\b/i;
 
 const cases: Array<[name: string, run: () => Promise<{ ok: boolean; got: unknown }>]> = [
   ["bake keeps the goal", async () => {
@@ -99,7 +99,8 @@ const cases: Array<[name: string, run: () => Promise<{ ok: boolean; got: unknown
   ["memories carry their place", async () => {
     const patch = await extractLedgerUpdate({ apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session: pier, playerInput: "Rook searches the skiff, then walks to the warehouses.", latestGmRaw: "Rook searches the skiff at the Main Pier and finds a torn green seal, which he pockets. He walks to the Warehouse District, where a watchman promises to look the other way until dawn." });
     const got = (patch.journal ?? []).map(({ text, locationResolution, locationId }) => ({ text, locationResolution, locationId }));
-    return { ok: got.length > 0 && got.every(({ locationResolution, locationId }) => (locationResolution === "exact") === Boolean(locationId)), got };
+    return { ok: got.length > 0 && got.every(({ locationResolution, locationId }) => (locationResolution === "exact") === Boolean(locationId))
+      && got.filter(({ text }) => /seal/i.test(text)).every(({ locationId }) => locationId === "main_pier"), got };
   }],
 ];
 

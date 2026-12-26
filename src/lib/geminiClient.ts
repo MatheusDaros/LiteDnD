@@ -473,27 +473,37 @@ export const characterSheetJsonSchema = {
   },
 };
 
+/** What the attempt stands on, and what that does to the die. "hard-task" gives scene difficulty a slot of its own, so models stop reporting it as the character's handicap. */
+export const FOOTING_ADVANTAGE: Record<string, DiceCheckComponent["advantage"]> = {
+  hurt: "disadvantage", "senses-blocked": "disadvantage", opening: "advantage", expert: "advantage", "hard-task": "normal", fair: "normal",
+};
+
+/** One main check and a normally empty list of extras: asked for a bare list, models give every step its own roll. */
+export function plannedChecks(plan: Record<string, unknown>): Record<string, unknown>[] {
+  return [plan.check, ...(Array.isArray(plan.separateGoals) ? plan.separateGoals : [])].filter(object);
+}
+
 const checkComponentSchema = {
   type: "object",
-  required: ["label", "ability", "difficultyClass", "footingCause", "footing", "situationalModifier"],
+  required: ["label", "ability", "difficultyClass", "footing", "situationalModifier"],
   properties: {
     label: stringSchema,
     ability: abilitySchema,
     skill: stringSchema,
     difficultyClass: { type: "number" },
-    footingCause: stringSchema,
-    footing: { type: "string", enum: ["even", "favored", "impaired"] },
+    footing: { type: "string", enum: Object.keys(FOOTING_ADVANTAGE) },
     situationalModifier: { type: "number" },
   },
 };
 
 export const diceCheckPlanJsonSchema = {
   type: "object",
-  required: ["actionSummary", "canonicalIntent", "components", "reason", "outcomes"],
+  required: ["actionSummary", "canonicalIntent", "check", "separateGoals", "reason", "outcomes"],
   properties: {
     actionSummary: stringSchema,
     canonicalIntent: stringSchema,
-    components: { type: "array", items: checkComponentSchema },
+    check: checkComponentSchema,
+    separateGoals: { type: "array", items: checkComponentSchema },
     reason: stringSchema,
     outcomes: {
       type: "object",
@@ -594,24 +604,24 @@ export async function planDiceCheck(request: SessionRequest & {
   if (!object(result) || !nonblank(result.actionSummary) || !nonblank(result.canonicalIntent)) {
     throw new Error("Google AI returned an invalid dice check plan.");
   }
-  const rawComponents = Array.isArray(result.components) ? result.components.filter(object) : [];
-  if (rawComponents.length < 1) throw new Error("Google AI returned a dice check plan without components.");
+  if (!object(result.check)) throw new Error("Google AI returned a dice check plan without a check.");
+  const rawComponents = plannedChecks(result);
   const sheetSkills = session.playerMechanics?.skills ?? [];
   const components: DiceCheckComponent[] = rawComponents.slice(0, MAX_CHECK_COMPONENTS).map((entry) => {
-    const raw = entry as Record<string, unknown>;
+    const raw = entry;
     const ability = typeof raw.ability === "string" && ABILITIES.includes(raw.ability as AbilityId) ? raw.ability as AbilityId : "dex";
     const skill = normalizeSkillLabel(raw.skill);
     const sheetHasSkill = skill && sheetSkills.some((sheetEntry) => normalizeSkillLabel(sheetEntry.label) === skill);
     const situationalRaw = typeof raw.situationalModifier === "number" && Number.isFinite(raw.situationalModifier) ? Math.trunc(raw.situationalModifier) : 0;
-    // an uneven footing counts only with its cause named; the bare label is what models overuse
-    const footing = nonblank(raw.footingCause) ? raw.footing : "even";
+    const advantage = FOOTING_ADVANTAGE[String(raw.footing)] ?? "normal";
+    const hindranceCounted = advantage === "disadvantage" || raw.footing === "hard-task";
     return {
       label: nonblank(raw.label) ? String(raw.label).replace(/\s+/g, " ").trim().slice(0, 60) : "the attempt",
       ability,
       skill: sheetHasSkill ? skill : undefined,
       difficultyClass: clampDifficultyClass(typeof raw.difficultyClass === "number" ? raw.difficultyClass : 12, session.difficulty),
-      situationalModifier: Math.max(footing === "impaired" ? 0 : -2, Math.min(2, situationalRaw)),
-      advantage: footing === "favored" ? "advantage" : footing === "impaired" ? "disadvantage" : "normal",
+      situationalModifier: Math.max(hindranceCounted ? 0 : -2, Math.min(2, situationalRaw)),
+      advantage,
     };
   });
   const outcomesResult = result.outcomes;

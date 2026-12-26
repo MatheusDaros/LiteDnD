@@ -188,7 +188,9 @@ export async function DELETE(request: NextRequest) {
 
   const sessionKey = storedSessionKey(request);
   const subjects = [sessionKey && subjectFor(sessionKey), legacySubject(request)].filter((id): id is string => Boolean(id));
-  if (subjects.length > 0 && !allowAuthorizationCall(clientAddress(request))) return tooManyRequests();
+  const client = clientAddress(request);
+  // one slot per upstream revocation
+  if (!subjects.every(() => allowAuthorizationCall(client))) return tooManyRequests();
   for (const id of subjects) {
     try {
       await revokeToken(connector, { subject: { type: "user", id } });

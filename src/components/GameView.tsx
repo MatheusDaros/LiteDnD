@@ -1312,9 +1312,11 @@ export default function GameView() {
     if (!memoriesPreserved) showError("The conversation ended, but some of its memories could not be saved.");
   }
 
+  /** Whether everyone who was leaving has left. */
   async function closeConversation(id: string, shift?: ConversationShift | null) {
-    if (!shift || await closeConversationShift({ read: () => read(id), update: update(id), apiKey: settings.apiKey, models: settings.models, shift })) return;
+    if (!shift || await closeConversationShift({ read: () => read(id), update: update(id), apiKey: settings.apiKey, models: settings.models, shift })) return true;
     showError("Nobody has left the conversation yet, because its memories could not be saved. Your turn was saved.");
+    return false;
   }
 
   async function send(value: string, opening = false, id = campaignStore.read().activeId, decided?: { baked: string; shift: ConversationShift | null }) {
@@ -1412,10 +1414,11 @@ export default function GameView() {
         });
         if (outcome.interrupted) {
           const result = await exitDialogue({ interrupted: true, read: () => read(target.id), update: recordTurn, apiKey: settings.apiKey, models: settings.models });
+          settled = result.memoriesPreserved;
           setNotice(result.memoriesPreserved
             ? "The scene interrupts — the conversation is cut short."
             : "The scene interrupts — the conversation is cut short. Some of its memories could not be saved.");
-        } else await closeConversation(target.id, decided?.shift);
+        } else settled = await closeConversation(target.id, decided?.shift);
       } else {
         const played = await runTurn({
           session: scene, input: bakedAction, typedInput: action, opening, apiKey: settings.apiKey, models: settings.models,
@@ -1491,10 +1494,11 @@ export default function GameView() {
         });
         if (outcome.interrupted) {
           const result = await exitDialogue({ interrupted: true, read: () => read(target.id), update: update(target.id), apiKey: settings.apiKey, models: settings.models });
+          settled = result.memoriesPreserved;
           setNotice(result.memoriesPreserved
             ? "The scene interrupts — the conversation is cut short."
             : "The scene interrupts — the conversation is cut short. Some of its memories could not be saved.");
-        } else await closeConversation(target.id, target.pendingDiceCheck.conversationShift);
+        } else settled = await closeConversation(target.id, target.pendingDiceCheck.conversationShift);
       } else {
         const scene = await runTurn({
           session: read(target.id) ?? target, input: committed.plan.playerInput, typedInput: committed.typedInput, opening: false,

@@ -370,14 +370,6 @@ export interface DangerReading {
   /** How it ended, in one line. */
   outcome?: string;
   elapsed?: string;
-  /** The player character is permanently gone, with no way back in this world. */
-  storyOver?: true;
-}
-
-/** What death means in this world, settled before it ever happens so it cannot be bent in the moment. */
-export interface DeathRule {
-  kind: "return" | "afterlife" | "final";
-  rule: string;
 }
 
 export interface TurnVariant {
@@ -555,7 +547,6 @@ export interface GameSession {
   pendingCompression: PendingCompression | null;
   activeDialogue?: ActiveDialogue;
   storyBlocks?: StoryBlock[];
-  deathRule?: DeathRule;
   turnCount: number;
   recentSceneImageIds: string[];
   gmChat: GmChatMessage[];

@@ -160,13 +160,6 @@ button, a, textarea, input, select {
   }
 }
 
-.story-end {
-  border-block: 1px solid #57534e80;
-  padding: 2rem 1rem;
-  text-align: center;
-  animation: fade-in 1.2s ease both;
-}
-
 .story-block-changes {
   padding: 0 0.9rem 0.75rem;
 }
@@ -1141,7 +1134,7 @@ button, a, textarea, input, select {
     display: none;
   }
 
-  .danger-flame, .danger-status, .conversation-mood, .story-block, .story-block-body, .story-end,
+  .danger-flame, .danger-status, .conversation-mood, .story-block, .story-block-body,
   .turn-enter, .prose-stream .narrative > div, .suggestion, .scene-reveal, .scene-backdrop-art, .menu-pop, .modal[open], .music-dialog[open],
   .modal[open]::backdrop, .music-dialog[open]::backdrop, .dice-prompt, .dice-prompt > *, .odds-bar, .dice-reveal, .dice-reveal *,
   .dice-reveal[data-effect] .dice-reveal-content, .dice-reveal:not([data-stage="rolling"]) .dice-reveal-outcome {

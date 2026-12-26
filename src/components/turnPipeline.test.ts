@@ -20,7 +20,6 @@ const io = vi.hoisted(() => ({
   generateTurnaroundReferences: vi.fn(),
   compressChapter: vi.fn(),
   assessDanger: vi.fn<() => Promise<DangerReading | undefined>>(async () => undefined),
-  settleDeathRule: vi.fn(async () => ({ kind: "final", rule: "Death is the end." })),
   assessDiceGate: vi.fn(),
   assessDialogueInterruption: vi.fn(),
   planDiceCheck: vi.fn(),
@@ -1231,13 +1230,11 @@ describe("danger through a turn", () => {
     await turn(access);
     expect(latest(access)?.danger).toEqual(wolves);
     expect(io.streamNarration.mock.calls[0][0].prompt).not.toContain("Danger Under Way");
-    await vi.waitFor(() => expect(access.read().deathRule).toEqual({ kind: "final", rule: "Death is the end." }));
 
     io.assessDanger.mockResolvedValueOnce({ ...wolves, status: "", ended: true, outcome: "Driven off" });
     await turn(access);
     const { prompt } = io.streamNarration.mock.calls[1][0];
     expect(prompt).toContain("Pack of wolves");
-    expect(prompt).toContain("Death is the end.");
     expect(latest(access)?.danger).toMatchObject({ ended: true, outcome: "Driven off" });
   });
 
@@ -1262,12 +1259,4 @@ describe("danger through a turn", () => {
     expect(access.read().pendingCompression).not.toBeNull();
   });
 
-  it("settles no death rule in sandbox", async () => {
-    const access = fixture();
-    access.update((session) => ({ ...session, difficulty: "sandbox" }));
-    io.settleDeathRule.mockClear();
-    io.assessDanger.mockResolvedValueOnce(wolves);
-    await turn(access);
-    expect(io.settleDeathRule).not.toHaveBeenCalled();
-  });
 });

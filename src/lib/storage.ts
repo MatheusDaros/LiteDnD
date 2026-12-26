@@ -834,7 +834,6 @@ export function validBundleSession(value: unknown): value is GameSession {
       [value.playerProperties.name, value.playerProperties.gender, value.playerProperties.age,
         value.playerProperties.height, value.playerProperties.weight].every(optionalText))) &&
     optionalText(value.worldFitNote) &&
-    (value.deathRule === undefined || (record(value.deathRule) && ["return", "afterlife", "final"].includes(String(value.deathRule.kind)) && text(value.deathRule.rule))) &&
     (!Array.isArray(activeMessages) || activeMessages.every((message) => !record(message) || message.danger === undefined || validDangerReading(message.danger))) &&
     (value.storyBlocks === undefined || records(value.storyBlocks, (block) => text(block.id) && block.kind === "talk" && strings(block.people) &&
       (block.summary === undefined || text(block.summary)))) &&

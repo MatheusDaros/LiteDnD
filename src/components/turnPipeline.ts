@@ -16,7 +16,6 @@ import {
   observePlayerPreference,
   summarizeConversation,
   assessDanger,
-  settleDeathRule,
 } from "../lib/geminiClient";
 import { applyChapterGrowth, playerMechanics, rollDiceCheck, type DiceCheckPlan, type DiceRollResult, type PendingDiceCheck } from "../lib/dice";
 import { assessChapterGrowth } from "../lib/geminiClient";
@@ -247,22 +246,6 @@ async function readDanger({ session, input, prose, apiKey, models, onGenerationC
   });
 }
 
-const deathRulesInFlight = new Set<string>();
-
-async function ensureDeathRule({ read, update, apiKey, models }: Settings & SessionAccess): Promise<void> {
-  const session = read();
-  if (!session || session.deathRule || session.difficulty === "sandbox" || deathRulesInFlight.has(session.id)) return;
-  deathRulesInFlight.add(session.id);
-  try {
-    const deathRule = await settleDeathRule({ apiKey, model: models.mechanicsModel, session, onGenerationCost: costReporter(session.id, update, session.turnCount) });
-    update((current) => current.deathRule ? null : { ...current, deathRule });
-  } catch (error) {
-    console.warn("The world's death rule could not be settled", error);
-  } finally {
-    deathRulesInFlight.delete(session.id);
-  }
-}
-
 export async function runTurn({
   session, input, typedInput, opening, apiKey, models, read, update, onProse, onFactsError, onPipelineWarning, onProgress, onMessage, autoCharacterPortraits = true, dice,
 }: Settings & {
@@ -409,7 +392,6 @@ export async function runTurn({
     };
   });
   if (next) {
-    if (danger) void ensureDeathRule({ read, update, apiKey, models });
     await pruneImages(narrated, next);
     onMessage?.(message, next);
     const match = createCharacterMatcher(next.characterFacts);
@@ -1039,7 +1021,6 @@ export async function exitDialogue({ read, update, apiKey, models, closingBeat =
     }
     return next;
   });
-  if (saved && danger) void ensureDeathRule({ read, update, apiKey, models });
   return { exited: Boolean(saved), memoriesPreserved };
 }
 

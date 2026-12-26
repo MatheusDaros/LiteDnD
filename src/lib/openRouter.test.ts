@@ -55,6 +55,8 @@ describe("OpenRouter client", () => {
   it("fails a stream that breaks off or reports an error", async () => {
     fetchMock.mockResolvedValueOnce(reply("data: {\"choices\":[{\"delta\":{\"content\":\"Half a\"}}]}\n\n"));
     await expect(collect()).rejects.toThrow("before the reply was complete");
+    fetchMock.mockResolvedValueOnce(reply("data: {\"choices\":[{\"delta\":{\"content\":\"Cut off at the\"},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n\n"));
+    await expect(collect()).rejects.toThrow("before the reply was complete");
     fetchMock.mockResolvedValueOnce(reply("data: {\"error\":{\"message\":\"Provider down\"},\"choices\":[{\"delta\":{},\"finish_reason\":\"error\"}]}\n\n"));
     await expect(collect()).rejects.toThrow("Provider down");
   });

@@ -93,12 +93,9 @@ async function* readStream(response: Response): AsyncGenerator<GenerateContentRe
       for (const line of lines) {
         const data = line.startsWith("data:") ? line.slice(5).trim() : "";
         if (!data) continue;
-        if (data === "[DONE]") {
-          finished = true;
-          continue;
-        }
+        if (data === "[DONE]") continue;
         const completion = JSON.parse(data) as Completion;
-        if (completion.choices?.some(({ finish_reason: reason }) => reason)) finished = true;
+        if (completion.choices?.some(({ finish_reason: reason }) => reason === "stop")) finished = true;
         yield toGoogleResponse(completion);
       }
       if (done) break;

@@ -85,7 +85,6 @@ export function WorldBriefStep({ brief, status, stale, iterating, replies, itera
   onRegenerate: () => void;
   onPaint: (entity: WorldBriefEntity) => void;
 }) {
-
   async function submit() {
     const text = instruction.trim();
     if (!text || iterating || busy) return;

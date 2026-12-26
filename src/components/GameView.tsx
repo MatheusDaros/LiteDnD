@@ -24,6 +24,8 @@ import { advanceTurnProgress, createTurnProgress, formatProgressDuration, TURN_P
 import { readPortraitUpload } from "./CharacterPortrait";
 import { DictationButton } from "./DictationButton";
 import { DriveBackupPanel } from "./DriveBackupPanel";
+import { PlaytestTools } from "./PlaytestTools";
+import { PLAYTEST } from "@/lib/playtest";
 import { DriveBackupSuggestion } from "./DriveBackupSuggestion";
 import { useNarrationSpeech, type NarrationPlayback } from "./useNarrationSpeech";
 import { useCoarsePointer } from "./useCoarsePointer";
@@ -1991,6 +1993,7 @@ export default function GameView() {
             {!session && <button type="button" className="button" onClick={() => setShowFeedback(true)} aria-label="Feedback and bug report" title="Feedback / bug report">
               <Bug size={16} /><span className="hidden sm:inline">Feedback</span>
             </button>}
+            {PLAYTEST && <PlaytestTools session={session} view={showSettings ? "settings" : showFeedback ? "feedback" : journal ? "journal" : showGmChat ? "gm-tools" : session ? "story" : showSetup ? "setup" : "main-menu"} />}
             <button type="button" className="button" onClick={() => setShowSettings(true)} aria-label="Settings">
               <Settings size={16} /><span className="hidden sm:inline">Settings</span>
             </button>
@@ -2068,7 +2071,7 @@ export default function GameView() {
           : <MainMenu sessions={campaigns.sessions.filter(({ id }) => !deletedCampaigns.some((deleted) => deleted.id === id))} locked={Boolean(operation) || driveSyncing} onNew={() => newStory(false)}
               setupDraft={setupDraft} onContinueSetup={() => newStory(true)} onDiscardSetup={discardSetupDraft}
               apiKeyNeeded={!settings.apiKey} onOpenSettings={() => setShowSettings(true)}
-              cloudBackup={<DriveBackupSuggestion onOpenSettings={() => setShowSettings(true)} />}
+              cloudBackup={PLAYTEST ? undefined : <DriveBackupSuggestion onOpenSettings={() => setShowSettings(true)} />}
               onResume={changeSession} onDelete={deleteWithUndo} onImport={restoreSave} onRename={renameCampaignById} />}
       </> : <>
         <main ref={thread} className="story-thread focus-visible:outline-none!" tabIndex={-1} aria-label="Story" style={{ fontSize: `${settings.ui.storyFontScale}%` }} onScroll={(event) => {
@@ -2240,7 +2243,7 @@ export default function GameView() {
           onClose={() => setEditInputMessageId(null)} onSave={(text) => saveInputEdit(playerMessage, text)} /> : null;
       })()}
       {showSettings && <SettingsModal apiKey={settings.apiKey} models={settings.models} ui={settings.ui} onClose={() => setShowSettings(false)}
-        driveBackup={campaigns.unavailable ? undefined : <DriveBackupPanel readSessions={loadSessions} apiKey={settings.apiKey} disabled={mutationLocked || campaigns.unavailable}
+        driveBackup={PLAYTEST || campaigns.unavailable ? undefined : <DriveBackupPanel readSessions={loadSessions} apiKey={settings.apiKey} disabled={mutationLocked || campaigns.unavailable}
           onSynced={applySyncedSessions} onApiKey={saveSyncedApiKey} onSyncBusyChange={(busy) => driveSyncBusyStore.write(busy)} syncBlockReason={driveSyncBlockReason} />}
         onSave={(apiKey, models, ui) => {
           saveModelConfig(models);

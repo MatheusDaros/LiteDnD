@@ -32,7 +32,7 @@ export async function ensureBucket(): Promise<"created" | "exists"> {
   return "created";
 }
 
-export async function putObject(name: string, body: string, contentType = "application/json"): Promise<void> {
+export async function putObject(name: string, body: string | ArrayBuffer, contentType = "application/json"): Promise<void> {
   await ok(await call(`${api}/upload/storage/v1/b/${playtestBucket()}/o?uploadType=media&name=${encodeURIComponent(name)}`, {
     method: "POST", headers: { "content-type": contentType }, body,
   }), "writing");

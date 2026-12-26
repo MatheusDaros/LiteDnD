@@ -18,8 +18,17 @@ export function spendTotalUsd(names: string[]): number {
   return names.reduce((sum, name) => sum + (Number(/_(\d+)$/.exec(name)?.[1]) || 0), 0) / 1_000_000;
 }
 
-export async function spentTodayUsd(now = new Date()): Promise<number> {
-  return spendTotalUsd(await listObjects(`spend/${now.toISOString().slice(0, 10)}/`));
+let recent: { day: string; read: number; total: Promise<number> } | undefined;
+
+/** Read at most every 20 seconds, since a turn makes several calls. */
+export function spentTodayUsd(now = new Date()): Promise<number> {
+  const day = now.toISOString().slice(0, 10);
+  if (recent?.day !== day || now.getTime() - recent.read > 20_000) {
+    const total = listObjects(`spend/${day}/`).then(spendTotalUsd);
+    recent = { day, read: now.getTime(), total };
+    total.catch(() => { recent = undefined; });
+  }
+  return recent.total;
 }
 
 export async function recordAiCall(call: AiCall): Promise<void> {

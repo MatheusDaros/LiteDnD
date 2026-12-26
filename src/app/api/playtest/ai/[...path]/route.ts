@@ -23,11 +23,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ pat
   if (await spentTodayUsd() >= limit) return refuse(403, `Today's playtest limit of $${limit} is used up. It resets at midnight UTC.`);
 
   const startedAt = new Date();
-  const response = await fetch(target.url, {
-    method: "POST", signal: request.signal, body: prompt,
-    headers: { "content-type": "application/json", authorization: `Bearer ${await googleToken()}` },
-  });
-  const entry = { playSession, model: target.model, at: startedAt.toISOString(), status: response.status, prompt: body };
+  const call = { playSession, model: target.model, at: startedAt.toISOString(), prompt: body };
+  let response: Response;
+  try {
+    response = await fetch(target.url, {
+      method: "POST", signal: request.signal, body: prompt,
+      headers: { "content-type": "application/json", authorization: `Bearer ${await googleToken()}` },
+    });
+  } catch (error) {
+    after(() => recordAiCall({ ...call, status: 0, ms: Date.now() - startedAt.getTime(), reply: String(error), cutShort: true }));
+    return refuse(502, "Google AI could not be reached.");
+  }
+  const entry = { ...call, status: response.status };
   const headers = { "content-type": response.headers.get("content-type") ?? "application/json", "cache-control": "no-store" };
   if (!response.body) {
     after(() => recordAiCall({ ...entry, ms: Date.now() - startedAt.getTime(), reply: "" }));

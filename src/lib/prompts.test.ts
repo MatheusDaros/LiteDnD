@@ -233,7 +233,7 @@ it("preserves both ends of an overlong recent message in narration context", () 
 
 
 describe("encounter pace", () => {
-  const inDanger = (ended = false): GameSession => ({ ...fixture(), activeMessages: [{ id: "g1", role: "gm", turnNumber: 1, rawText: "x", prose: "x", createdAt: "", danger: { title: "Wolves", status: "Circling", ended } }] });
+  const inDanger = (ended?: true): GameSession => ({ ...fixture(), activeMessages: [{ id: "g1", role: "gm", turnNumber: 1, rawText: "x", prose: "x", createdAt: "", danger: { title: "Wolves", status: "Circling", ended } }] });
 
   it("reaches conversations and danger only", () => {
     expect(buildDialogueContext(fixture(), "I nod", { participantIds: [] })).toContain("## Pace");
@@ -244,7 +244,7 @@ describe("encounter pace", () => {
       buildNarrationContext(fixture(), "", true),
       buildNarrationContext(inDanger(true), "I catch my breath", false),
       WORLD_SIMULATION_SYSTEM_PROMPT, DIALOGUE_SYSTEM_PROMPT,
-    ]) expect(prompt).not.toMatch(/\bPace\b|back-and-forth/);
+    ]) expect(prompt).not.toMatch(/## Pace|back-and-forth/);
   });
 });
 

@@ -53,7 +53,13 @@ function generationEnabled(value: GenerationToggle | undefined): boolean {
   return typeof value === "function" ? value() : value !== false;
 }
 
-export const oocCompression = /^\s*(\(\s*ooc|\[ooc|\/compress|\/end-?chapter)/i;
+const chapterCommand = /^\s*\/(compress|end-?chapter)/i;
+const oocAside = /^\s*(\(\s*ooc|\[ooc)/i;
+
+/** Mid-encounter an aside stays part of the player's action, since no chapter can end there. */
+export function asksToEndChapter(session: GameSession, input: string): boolean {
+  return chapterCommand.test(input) || (!inEncounter(session) && oocAside.test(input));
+}
 
 export function compressionProposal(session: GameSession, reason: string): PendingCompression {
   return { reason, suggestedTitle: "Chapter " + (session.chapters.length + 1) };
@@ -268,7 +274,7 @@ export async function runTurn({
   dice?: { plan: DiceCheckPlan; roll: DiceRollResult };
 }): Promise<Scene | null> {
   if (session.pendingCompression) return null;
-  if (!opening && oocCompression.test(input)) {
+  if (!opening && asksToEndChapter(session, input)) {
     if (session.activeMessages.length) update((current) => inEncounter(current) ? null : {
       ...current, pendingCompression: compressionProposal(current, "Chapter compression requested"),
     });

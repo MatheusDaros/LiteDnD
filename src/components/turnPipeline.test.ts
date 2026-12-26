@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
-import { activeDanger } from "../lib/danger";
 import { buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, type SessionUpdate } from "./turnPipeline";
 import type { DangerReading } from "../lib/types";
 import { buildDialogueContext } from "../lib/prompts";
@@ -1270,19 +1269,6 @@ describe("danger through a turn", () => {
     const messageId = latest(access)!.id;
     await rewriteEditedTurnMemory({ ...settings, ...access, messageId, replacement: { prose: "The woods are empty.", rawText: "The woods are empty." } });
     expect(latest(access)).toMatchObject({ prose: "The woods are empty.", danger: undefined });
-  });
-
-  it("carries on into a chapter the player opens mid-danger", async () => {
-    const access = fixture();
-    io.assessDanger.mockResolvedValueOnce(wolves);
-    await turn(access);
-    access.update((session) => ({ ...session, pendingCompression: { reason: "asked", suggestedTitle: "Wolves" } }));
-    io.compressChapter.mockResolvedValue({ title: "Wolves", summary: "They circled." });
-    await confirmChapter({ ...settings, ...access });
-    expect(access.read().activeMessages).toEqual([]);
-    expect(activeDanger(access.read())).toEqual(wolves);
-    await turn(access);
-    expect(activeDanger(access.read())).toBeUndefined();
   });
 
   it("does not close a chapter while the danger lasts", async () => {

@@ -249,10 +249,8 @@ function storySegments(session: GameSession): Array<{ block?: StoryBlock; messag
   }
   const open = session.storyBlocks?.find(({ ended }) => !ended);
   if (open && !segments.some(({ block }) => block?.id === open.id)) segments.push({ block: open, messages: [] });
-  const carried = !session.activeMessages.some(({ role }) => role === "gm") && activeDanger(session);
-  if (carried) segments.push({ block: { id: session.chapters.at(-1)!.id, kind: "danger", people: [], reading: carried }, messages: [] });
   return segments.map((segment) => {
-    if (segment.block?.kind !== "danger" || !segment.messages.length) return segment;
+    if (segment.block?.kind !== "danger") return segment;
     const reading = segment.messages.findLast(({ role }) => role === "gm")?.danger;
     return { ...segment, block: { ...segment.block, reading, ...(reading?.ended ? { ended: true as const } : {}) } };
   });

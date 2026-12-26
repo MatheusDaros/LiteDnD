@@ -339,8 +339,6 @@ export interface ChapterSummary {
   summary: string;
   compressedAt: string;
   turnRange: [number, number];
-  /** The danger still under way when the chapter closed. */
-  danger?: DangerReading;
 }
 
 export interface TurnMemorySnapshot {

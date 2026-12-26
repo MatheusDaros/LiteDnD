@@ -1213,7 +1213,6 @@ export async function confirmChapter({ read, update, apiKey, models }: Settings 
   }
   const before = read();
   const next = update((current) => {
-    const danger = activeDanger(current);
     if (current.pendingCompression !== pending || current.turnCount !== session.turnCount) return null;
     let playerMechanicsNext = current.playerMechanics;
     let growthCompleted: import("../lib/dice").GrowthEntry[] = [];
@@ -1235,7 +1234,6 @@ export async function confirmChapter({ read, update, apiKey, models }: Settings 
         id: crypto.randomUUID(), chapterNumber: current.chapters.length + 1, title, summary,
         compressedAt: new Date().toISOString(),
         turnRange: [current.activeMessages[0].turnNumber, current.turnCount],
-        ...(danger ? { danger } : {}),
       }],
       activeMessages: growthNote,
       // a conversation still under way carries on into the new chapter

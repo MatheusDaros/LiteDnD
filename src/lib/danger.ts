@@ -1,11 +1,8 @@
 import type { ChatMessage, DangerReading, GameSession } from "./types";
 
-/**
- * The danger the player is in right now, read from the latest narration so rewriting a turn also rewrites its danger.
- * Until a new chapter has any narration, it is the danger the last chapter closed on.
- */
-export function activeDanger(session: Pick<GameSession, "activeMessages" | "chapters">): DangerReading | undefined {
-  const danger = (session.activeMessages.findLast(({ role }) => role === "gm") ?? session.chapters.at(-1))?.danger;
+/** The danger the player is in right now, read from the latest narration so rewriting a turn also rewrites its danger. */
+export function activeDanger(session: Pick<GameSession, "activeMessages">): DangerReading | undefined {
+  const danger = session.activeMessages.findLast(({ role }) => role === "gm")?.danger;
   return danger?.ended ? undefined : danger;
 }
 

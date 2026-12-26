@@ -95,9 +95,20 @@ describe("Drive authorization is bound to the initiating browser", () => {
     expect((await mallory.authorize()).accessToken).toBeUndefined();
 
     expect(await alice.visitCallback(callbackUrl)).toMatchObject({ http: 403 });
-    expect(grants.size).toBe(0);
     expect((await mallory.poll()).accessToken).toBeUndefined();
+    expect((await mallory.authorize()).accessToken).toBeUndefined();
     expect((await alice.poll()).accessToken).toBeUndefined();
+  });
+
+  it("does not let another browser holding the callback address revoke the player's grant", async () => {
+    const alice = new Browser();
+    const { authorizationUrl } = await alice.authorize();
+    const callbackUrl = approve(authorizationUrl!, "alice");
+
+    expect(await new Browser().visitCallback(callbackUrl)).toMatchObject({ http: 403 });
+    expect(revokeToken).not.toHaveBeenCalled();
+    await alice.visitCallback(callbackUrl);
+    expect(await alice.poll()).toMatchObject({ status: "connected", accessToken: "alice-token" });
   });
 
   it("cannot be confirmed or replayed from what the initiating client holds", async () => {
@@ -106,8 +117,6 @@ describe("Drive authorization is bound to the initiating browser", () => {
     approve(authorizationUrl!, "alice");
     const held = [...mallory.cookies.values()].flatMap((value) => [value, ...value.split(".")]);
 
-    // guessing must not be what revokes the grant under test
-    vi.mocked(revokeToken).mockResolvedValue(undefined);
     for (const guess of held) {
       for (const grant of held) {
         expect((await new Browser().send("?mode=confirm", "POST", { key: guess, grant })).http).not.toBe(200);

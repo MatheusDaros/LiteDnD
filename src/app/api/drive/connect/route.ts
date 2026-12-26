@@ -114,10 +114,6 @@ async function confirmAuthorization(request: NextRequest): Promise<NextResponse>
     }
   }
 
-  // drop the grant the approver just gave to someone else's sign-in
-  if (allowAuthorizationCall(clientAddress(request))) {
-    await revokeToken(connector, { subject: { type: "user", id: subject } }).catch(() => undefined);
-  }
   return NextResponse.json({
     status: "error",
     error: "This sign-in was started in a different browser, so nothing was connected here. If someone sent you the link, remove LiteDnD from your Google Account permissions.",

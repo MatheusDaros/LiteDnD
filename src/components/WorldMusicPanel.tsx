@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { musicMoodForGmTick } from "@/lib/audio";
 import { activeDanger } from "@/lib/danger";
 import { loadAudioAsset } from "@/lib/storage";
+import { PLAYTEST } from "@/lib/playtest";
 import type { GameSession, MusicMood } from "@/lib/types";
 
 const moodLabels: Record<MusicMood, string> = { calm: "Exploration", tension: "Tension" };
@@ -123,7 +124,8 @@ export function WorldMusicPanel({ session, open, generating, error, musicModel, 
   }
 
   const selectedReady = selectedTheme ? Boolean(ready[selectedTheme.assetId]) : false;
-  const costNote = musicModel === "lyria-4"
+  const costNote = PLAYTEST ? "On this test site, music is made with Lyria 3 Clip Preview (about $0.04 per theme)."
+    : musicModel === "lyria-4"
     ? "Music generation uses your Google key. Lyria 4 is paid-tier (about $0.10 per generated theme)."
     : musicModel === "lyria-3-clip-preview"
       ? "Music generation uses your Google key with the lighter Lyria 3 Clip Preview model selected in Settings."

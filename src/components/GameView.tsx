@@ -509,7 +509,7 @@ export default function GameView() {
   const [composerExpanded, setComposerExpanded] = useState(false);
   const composerCollapse = useRef<number | undefined>(undefined);
   const [awayFromLatest, setAwayFromLatest] = useState(false);
-  const [setupDraft, setSetupDraft] = useState<SetupDraft | null>(null);
+  const [setupDraft, setSetupDraft] = useState<SetupDraft | null>();
   const [notice, setNotice] = useState("");
   const [pipelineWarnings, setPipelineWarnings] = useState<Partial<Record<PipelineWarningKind, boolean>>>({});
   const operation = useSyncExternalStore(operationStore.subscribe, operationStore.read, operationStore.read);
@@ -583,8 +583,14 @@ export default function GameView() {
     let cancelled = false;
     void loadSetupDraft().then((draft) => {
       if (!cancelled) setSetupDraft(draft);
-    }).catch((error) => console.error("The unfinished story could not be read", error));
-    return () => { cancelled = true; };
+    }).catch((error) => {
+      console.error("The unfinished story could not be read", error);
+      if (!cancelled) setSetupDraft(null);
+    });
+    return () => {
+      cancelled = true;
+      setSetupDraft(undefined);
+    };
   }, [atMenu]);
 
   function updateInput(text: string, sessionId = session?.id) {

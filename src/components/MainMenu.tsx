@@ -32,7 +32,8 @@ export function MainMenu({ sessions, locked, cloudBackup, apiKeyNeeded, onOpenSe
   cloudBackup?: ReactNode;
   apiKeyNeeded?: boolean;
   onOpenSettings?: () => void;
-  setupDraft: SetupDraft | null;
+  /** undefined while it is still being read */
+  setupDraft: SetupDraft | null | undefined;
   onNew: () => void;
   onContinueSetup: () => void;
   onDiscardSetup: () => void;
@@ -60,7 +61,7 @@ export function MainMenu({ sessions, locked, cloudBackup, apiKeyNeeded, onOpenSe
           {campaigns.length > 0 && <button type="button" className="button button-primary max-w-full" disabled={locked} onClick={() => onResume(campaigns[0].id)}>
             <Play size={15} className="shrink-0" aria-hidden="true" /> <span className="truncate">Continue {campaigns[0].title}</span>
           </button>}
-          <button type="button" className={campaigns.length || setupDraft ? "button" : "button button-primary"} disabled={locked} onClick={() => setupDraft ? setConfirmNew(true) : onNew()}><Plus size={16} aria-hidden="true" /> New Story</button>
+          <button type="button" className={campaigns.length || setupDraft ? "button" : "button button-primary"} disabled={locked || setupDraft === undefined} onClick={() => setupDraft ? setConfirmNew(true) : onNew()}><Plus size={16} aria-hidden="true" /> New Story</button>
           <ImportSaveButton disabled={locked} onImport={onImport} />
           <InstallAppButton />
         </div>

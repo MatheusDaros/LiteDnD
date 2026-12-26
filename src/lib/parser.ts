@@ -6,7 +6,7 @@ export function splitVoicedIntent(text: string): { voicedIntent?: string; rest: 
   if (!opening) return { rest: text };
   const lines = text.slice(opening[0].length).split("\n");
   const end = lines.findIndex((line, index) => index > 0 && line.trim()
-    && (speakerLine.test(line) || (!lines[index - 1].trim() && !/^\s*["“«]/.test(line))));
+    && (speakerLine.test(line) || (!lines[index - 1].trim() && !/^\s*["“”„‟«»‹›‘‚「『《〈—–]/.test(line))));
   if (end === -1) return { voicedIntent: lines.join("\n").trim(), rest: "" };
   return { voicedIntent: lines.slice(0, end).join("\n").trim(), rest: lines.slice(end).join("\n").trim() };
 }

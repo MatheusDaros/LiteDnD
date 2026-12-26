@@ -13,15 +13,13 @@ const amount = (quantity: number) => quantity > 1 ? ` ×${quantity}` : "";
 /** What this turn changed, limited to what the player character owns, saw or was told. */
 export function visibleTurnChanges(session: GameSession, message: ChatMessage): TurnChange[] {
   const changes: TurnChange[] = [];
-  const before = message.memoryBefore?.ledger.inventory;
-  const owned = (name: string) => before?.some((item) => item.name === name && item.holder.type === "player");
   for (const [index, line] of (message.inventoryDelta ?? []).entries()) {
     const key = `item-${index}`;
     if ((line.kind === "added" || line.kind === "moved") && line.holder.type === "player") {
       changes.push({ key, text: `+ ${line.name}${line.kind === "added" ? amount(line.quantity) : ""}`, tone: "gain" });
-    } else if ((line.kind === "removed" || line.kind === "moved") && owned(line.name)) {
+    } else if ((line.kind === "removed" || line.kind === "moved") && line.fromPlayer) {
       changes.push({ key, text: `− ${line.name}${line.kind === "removed" ? amount(line.quantity) : ""}`, tone: "loss" });
-    } else if (line.kind === "quantity" && owned(line.name)) {
+    } else if (line.kind === "quantity" && line.fromPlayer) {
       changes.push({ key, text: `${line.name}: ${line.before} → ${line.after}`, tone: line.after > line.before ? "gain" : "loss" });
     }
   }

@@ -31,6 +31,7 @@ const costKindLabels: Record<GenerationCostKind, string> = {
   "music-theme": "Music theme",
   transcription: "Transcription",
   "campaign-title": "Campaign title",
+  "conversation-summary": "Conversation summary",
   other: "Other generation",
 };
 

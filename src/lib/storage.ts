@@ -718,7 +718,7 @@ const validMusicThemes = (value: unknown): value is MusicTheme[] =>
 const generationCostKinds = new Set([
   "narration", "memory-gate", "memory-rank", "turn-decisions", "ledger-extraction", "chapter-compression",
   "gm-chat", "speech-script", "speech-audio", "image-direction", "scene-image", "portrait-image", "music-theme",
-  "transcription", "campaign-title", "dice-check-assessment", "dice-check-plan", "dice-outcome-validation", "identity-card", "other",
+  "transcription", "campaign-title", "conversation-summary", "dice-check-assessment", "dice-check-plan", "dice-outcome-validation", "identity-card", "other",
 ]);
 
 function validGenerationCosts(value: unknown): value is GenerationCostEntry[] {
@@ -833,6 +833,8 @@ export function validBundleSession(value: unknown): value is GameSession {
       [value.playerProperties.name, value.playerProperties.gender, value.playerProperties.age,
         value.playerProperties.height, value.playerProperties.weight].every(optionalText))) &&
     optionalText(value.worldFitNote) &&
+    (value.storyBlocks === undefined || records(value.storyBlocks, (block) => text(block.id) && block.kind === "talk" && strings(block.people) &&
+      (block.summary === undefined || text(block.summary)))) &&
     (value.difficulty === undefined || ["sandbox", "easy", "normal", "hard"].includes(String(value.difficulty))) &&
     (value.playerMechanics === undefined || record(value.playerMechanics)) &&
     (value.pendingDiceCheck === undefined || validPendingDiceCheck(value.pendingDiceCheck)) &&

@@ -14,6 +14,7 @@ import {
   recallNarrationJournalMemories,
   streamNarration,
   observePlayerPreference,
+  summarizeConversation,
 } from "../lib/geminiClient";
 import { applyChapterGrowth, playerMechanics, rollDiceCheck, type DiceCheckPlan, type DiceRollResult, type PendingDiceCheck } from "../lib/dice";
 import { assessChapterGrowth } from "../lib/geminiClient";
@@ -31,7 +32,7 @@ import type { GenerationCostReporter } from "../lib/generationCosts";
 import type { TurnProgressPhase } from "../lib/turnProgress";
 import { ownedImageIds } from "../lib/sessionImages";
 import { deleteSceneImages, loadSceneImage, saveSceneImage } from "../lib/storage";
-import type { CharacterFacts, ChatMessage, ConversationShift, GameSession, ModelConfig, PendingCompression, TurnMemorySnapshot } from "../lib/types";
+import type { CharacterFacts, ChatMessage, ConversationShift, GameSession, ModelConfig, PendingCompression, StoryBlock, TurnMemorySnapshot } from "../lib/types";
 
 type Settings = { apiKey: string; models: ModelConfig };
 type GenerationToggle = boolean | (() => boolean);
@@ -723,12 +724,14 @@ export async function enterDialogue({
     apiKey, model: models.decisionModel, session,
     onGenerationCost: costReporter(session.id, update, session.turnCount),
   }).catch(() => false);
+  const blockId = crypto.randomUUID();
   const saved = update((current) => current.activeDialogue || current.pendingDiceCheck?.status === "awaiting-confirmation" ? null : {
     ...current,
+    storyBlocks: [...(current.storyBlocks ?? []), { id: blockId, kind: "talk", people: valid }],
     // presence in conversation is canonical fact: participants are in the scene while the dialogue lasts
     characterFacts: current.characterFacts.map((character) =>
       valid.includes(character.id) && character.presentInScene !== true ? { ...character, presentInScene: true } : character),
-    activeDialogue: { participantIds: valid, startedAtTurn: current.turnCount, volatility: volatile ? "volatile" : "calm", exchangesSinceExtraction: 0 },
+    activeDialogue: { blockId, participantIds: valid, startedAtTurn: current.turnCount, volatility: volatile ? "volatile" : "calm", exchangesSinceExtraction: 0 },
   });
   return Boolean(saved);
 }
@@ -752,7 +755,10 @@ export async function changeDialogueParticipants({
       for (const id of departing) absences[id] = [...(absences[id] ?? []), { after: lastSpoken }];
       for (const id of arriving) absences[id] = [...(absences[id] ?? [{}])].map((away) => away.until ? away : { ...away, until: lastSpoken });
     }
-    return { ...current, activeDialogue: { ...dialogue, participantIds, absences } };
+    return {
+      ...current, activeDialogue: { ...dialogue, participantIds, absences },
+      storyBlocks: current.storyBlocks?.map((block) => block.id === dialogue.blockId ? { ...block, people: [...new Set([...block.people, ...arriving])] } : block),
+    };
   }));
 }
 
@@ -840,11 +846,11 @@ export async function runDialogueExchange({
   const { voicedIntent, rest } = splitVoicedIntent(text);
   text = rest;
   const playerMessage: ChatMessage = {
-    id: crypto.randomUUID(), role: "player", turnNumber, rawText: input, prose: voicedIntent || input, dialogue: true, createdAt: new Date().toISOString(),
+    id: crypto.randomUUID(), role: "player", turnNumber, rawText: input, prose: voicedIntent || input, dialogue: true, blockId: dialogue.blockId, createdAt: new Date().toISOString(),
     ...(typedInput && typedInput !== input ? { typedInput } : {}),
   };
   const gmMessage: ChatMessage = {
-    id: crypto.randomUUID(), role: "gm", turnNumber, rawText: reply.prose, prose: text, dialogue: true, createdAt: new Date().toISOString(),
+    id: crypto.randomUUID(), role: "gm", turnNumber, rawText: reply.prose, prose: text, dialogue: true, blockId: dialogue.blockId, createdAt: new Date().toISOString(),
     ...(reply.vectors.length && !interrupt ? { vectors: reply.vectors } : {}),
     ...(dice ? { diceCheck: {
       actionSummary: dice.plan.actionSummary, visibility: dice.plan.visibility,
@@ -939,6 +945,12 @@ export async function extractDialogueBatch({ read, update, apiKey, models }: Set
 export async function exitDialogue({ read, update, apiKey, models, closingBeat = true }: Settings & SessionAccess & { closingBeat?: boolean }): Promise<{ exited: boolean; memoriesPreserved: boolean }> {
   const session = read();
   if (!session?.activeDialogue) return { exited: false, memoriesPreserved: true };
+  const blockId = session.activeDialogue.blockId;
+  const spoken = session.activeMessages.filter((message) => blockId && message.blockId === blockId);
+  const summarizing = spoken.length ? summarizeConversation({
+    apiKey, model: models.dialogueModel, onGenerationCost: costReporter(session.id, update, session.turnCount),
+    transcript: spoken.map((message) => `${message.role}: ${stripDialogueMarkup(message.prose)}`).join("\n").slice(-60_000),
+  }).catch(() => undefined) : undefined;
   const memoriesPreserved = await extractDialogueBatch({ read, update, apiKey, models }).catch(() => false);
 
   // closing beat: the narrator compresses the conversation into the scene's timeflow so
@@ -960,14 +972,18 @@ export async function exitDialogue({ read, update, apiKey, models, closingBeat =
     }
   }
 
+  const summary = await summarizing;
   const saved = update((current) => {
     if (!current.activeDialogue) return null;
     const next = { ...current };
     delete next.activeDialogue;
+    // a conversation that never got a word in leaves nothing to fold
+    next.storyBlocks = current.storyBlocks?.flatMap((block): StoryBlock[] => block.id !== blockId ? [block]
+      : spoken.length || closingProse ? [{ ...block, ended: true, ...(summary ? { summary } : {}) }] : []);
     if (closingProse) {
       next.activeMessages = [...next.activeMessages, {
         id: crypto.randomUUID(), role: "gm" as const, turnNumber: current.turnCount,
-        rawText: closingProse, prose: closingProse, closingBeat: true, createdAt: new Date().toISOString(),
+        rawText: closingProse, prose: closingProse, closingBeat: true, blockId, createdAt: new Date().toISOString(),
       }];
     }
     return next;
@@ -1178,6 +1194,8 @@ export async function confirmChapter({ read, update, apiKey, models }: Settings 
         turnRange: [current.activeMessages[0].turnNumber, current.turnCount],
       }],
       activeMessages: growthNote,
+      // a conversation still under way carries on into the new chapter
+      storyBlocks: current.storyBlocks?.filter(({ ended }) => !ended),
       pendingCompression: null,
       ...(playerMechanicsNext ? { playerMechanics: playerMechanicsNext } : {}),
     };

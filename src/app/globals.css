@@ -77,16 +77,59 @@ button, a, textarea, input, select {
   scrollbar-color: #4b4035 transparent;
 }
 
-.conversation-header {
+.story-block {
+  max-width: 44rem;
+  border: 1px solid #06543f99;
+  border-radius: 1rem;
+  background: #0b20198c;
+  animation: fade-in 320ms ease both;
+}
+
+.story-block-header {
   display: flex;
-  flex-shrink: 0;
+  width: 100%;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+  border-radius: 0.95rem;
+  padding: 0.5rem 0.75rem;
+  background: #0d261e;
+}
+
+/* The header stays in view while its block is scrolled. */
+.story-block[data-open="true"] > .story-block-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   border-bottom: 1px solid #06543f99;
-  padding: 0.4rem 1rem;
-  background: #0b2019e6;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.story-block-summary {
+  align-items: flex-start;
+  padding: 0.75rem 0.9rem;
+  text-align: start;
+  transition: background-color 150ms ease;
+}
+
+.story-block-summary:hover {
+  background: #11302680;
+}
+
+.story-block-body:not([hidden]) {
+  display: grid;
+  gap: 1.1rem;
+  padding: 1rem 0.9rem;
   animation: fade-in 220ms ease both;
+}
+
+.story-block-body:empty {
+  display: none;
+}
+
+.story-block-changes {
+  padding: 0 0.9rem 0.75rem;
 }
 
 .conversation-person {

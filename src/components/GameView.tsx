@@ -8,7 +8,7 @@ import { parseDialogue } from "@/lib/dialogue";
 import {
   deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
   clearSessionDeleted, deleteAudioAssets, loadActionDeckOpen, loadActionDraft, loadUiConfig, retireSession, saveActionDeckOpen, saveActionDraft, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSession, saveSessions, saveUiConfig, subscribeCampaignChanges, loadPlayerProfile, savePlayerProfile } from "@/lib/storage";
-import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type ConversationShift, type GameSession, type MusicMood } from "@/lib/types";
+import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type ConversationShift, type GameSession, type MusicMood, type StoryBlock } from "@/lib/types";
 import type { GenerationCostReporter } from "@/lib/generationCosts";
 import { flushQueuedGenerationCosts, queuedGenerationCostSessionIds, sessionGenerationCostReporter } from "@/lib/generationCostQueue";
 import { ownedImageIds } from "@/lib/sessionImages";
@@ -44,8 +44,9 @@ import { ZoomableSceneImage } from "./ZoomableSceneImage";
 import { DiceRollReveal, type DiceReveal } from "./DiceRollReveal";
 import { Embers } from "./Embers";
 import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, oocCompression, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, switchTurnVariant, generateCharacterTurnarounds, setCharacterPortrait, type PipelineWarningKind, type SessionUpdate } from "./turnPipeline";
-import { ConversationHeader } from "./ConversationHeader";
 import { ConversationShiftDialog } from "./ConversationShiftDialog";
+import { StoryBlockFrame } from "./StoryBlockFrame";
+import { speakerOf } from "@/lib/speaker";
 import { UndoDeleteToast } from "./UndoDeleteToast";
 import { useStoredImage } from "./useStoredImage";
 import { useTurnReadyTitle } from "./useTurnReadyTitle";
@@ -209,11 +210,11 @@ function DialogueProse({ text, match, characters, onCharacter }: { text: string 
       const action = segment.match(/^\*([^*\n]+)\*$/);
       if (action) return [<p key={index} className="text-sm italic leading-snug text-stone-500"><LinkedText text={action[1]} match={match} characters={characters} onCharacter={onCharacter} /></p>];
       return segment.split(/\n+/).filter((line) => line.trim()).map((line, lineIndex) => {
-        const speaker = line.match(/^\s*(YOU|[A-Z][A-Z' -]{1,30}):\s*([\s\S]+)$/);
+        const speaker = speakerOf(line, characters);
         if (speaker) {
           return <p key={`${index}-${lineIndex}`} className="text-[0.95rem] leading-snug text-stone-200">
-            <span className={`mr-1.5 text-[0.7rem] font-semibold uppercase tracking-wider ${speaker[1] === "YOU" ? "text-sky-300/80" : "text-emerald-300/80"}`}>{speaker[1] === "YOU" ? "You" : speaker[1].toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}</span>
-            <LinkedText text={speaker[2]} match={match} characters={characters} onCharacter={onCharacter} />
+            <span className={`mr-1.5 text-[0.7rem] font-semibold uppercase tracking-wider ${speaker.name === "You" ? "text-sky-300/80" : "text-emerald-300/80"}`}>{speaker.name}</span>
+            <LinkedText text={speaker.words} match={match} characters={characters} onCharacter={onCharacter} />
           </p>;
         }
         return <p key={`${index}-${lineIndex}`} className="text-[0.95rem] leading-snug text-stone-200"><LinkedText text={line} match={match} characters={characters} onCharacter={onCharacter} /></p>;
@@ -232,6 +233,20 @@ function fallbackCampaignTitle(worldPrompt: string): string {
   if (first.length <= 48) return first || "Untitled campaign";
   const cut = first.slice(0, 48);
   return (cut.slice(0, cut.lastIndexOf(" ") + 1) || cut).trim() || "Untitled campaign";
+}
+
+/** Groups the messages of each story block, keeping an open block visible before anyone has spoken in it. */
+function storySegments(session: GameSession): Array<{ block?: StoryBlock; messages: ChatMessage[] }> {
+  const segments: Array<{ block?: StoryBlock; messages: ChatMessage[] }> = [];
+  for (const message of session.activeMessages) {
+    const block = session.storyBlocks?.find(({ id }) => id === message.blockId);
+    const last = segments.at(-1);
+    if (last && last.block?.id === block?.id) last.messages.push(message);
+    else segments.push({ block, messages: [message] });
+  }
+  const open = session.storyBlocks?.find(({ ended }) => !ended);
+  if (open && !segments.some(({ block }) => block?.id === open.id)) segments.push({ block: open, messages: [] });
+  return segments;
 }
 
 function voiceLabel(speech?: NarrationPlayback): string {
@@ -1685,6 +1700,48 @@ export default function GameView() {
   const hasActionDeck = Boolean(session && !activeStream && !session.pendingCompression && suggestions.length);
   const characterLinks = { match: matchCharacters, characters: session?.characterFacts ?? [], onCharacter: (characterId: string) => setJournal({ characterId }) };
 
+  const renderMessage = (message: ChatMessage) => session && (message.role === "gm"
+              ? message.dialogue
+                ? <div key={message.id} className={message.blockId ? "max-w-2xl px-1" : "max-w-2xl rounded-xl border border-emerald-900/40 bg-emerald-950/15 px-4 py-2.5"} data-dialogue>
+                    <div className="text-[0.95rem] leading-relaxed whitespace-pre-wrap break-words"><DialogueProse text={message.prose} {...characterLinks} /></div>
+                    {message.diceCheck && <div className="mt-1.5 flex items-center gap-2 text-xs text-stone-400"><Dices size={12} aria-hidden="true" className="text-amber-300/80" />
+                      {message.diceCheck.visibility === "secret"
+                        ? <span>A hidden evaluation was made</span>
+                        : <span>{message.diceCheck.actionSummary}{message.diceCheck.plan && message.diceCheck.roll ? ` — ${formatRollForDisplay(message.diceCheck.plan, message.diceCheck.roll)}` : ""}: <span className="capitalize">{message.diceCheck.outcome?.replace(/([A-Z])/g, " $1").trim()}</span></span>}
+                    </div>}
+                    <ReplyVoiceButton speech={narrationSpeech.playback?.messageId === message.id ? narrationSpeech.playback : undefined} onListen={() => listen(message)} />
+                    <TurnChanges session={session} message={message} onOpen={setJournal} />
+                    <TurnDetails session={session} message={message} showRaw={gmMode} />
+                  </div>
+                : <GmMessage key={message.id} message={message} session={session} painting={painting[message.id] === "pending"} locked={mutationLocked} gmMode={gmMode} {...characterLinks}
+                  imageError={painting[message.id] === "failed" ? "Scene art unavailable. You can try painting again." : undefined}
+                  speech={narrationSpeech.playback?.messageId === message.id ? narrationSpeech.playback : undefined}
+                  speechControls={narrationSpeech}
+                  onJournal={setJournal}
+                  onListen={() => listen(message)}
+                  onEdit={gmMode && !message.closingBeat && latestGm?.id === message.id && editableLatestGm ? () => setEditTurnId(message.id) : undefined}
+                  onRegenerate={gmMode && !message.closingBeat && latestGm?.id === message.id && editableLatestGm ? () => void regenerateGmTurn(message) : undefined}
+                  onNavigateVariant={latestGm?.id === message.id && editableLatestGm ? (canonIndex) => navigateVariant(message, canonIndex) : undefined}
+                  onPaint={() => settings.apiKey ? void paint(session, message) : setShowSettings(true)} />
+              : <div key={message.id} className={message.dialogue ? "player-line max-w-2xl !py-2.5 border-emerald-900/30!" : "player-line max-w-2xl"}>
+                  <p className="eyebrow">{message.role === "player" ? "You" : "Story note"}</p>
+                  <p className="mt-2 whitespace-pre-wrap break-words">{message.prose}</p>
+                  {gmMode && message.role === "player" && message.typedInput && <p className="mt-2 border-t border-stone-700/60 pt-1.5 text-xs text-stone-500">Typed: <span className="whitespace-pre-wrap">{message.typedInput}</span></p>}
+                  {gmMode && message.role === "player" && editableLatestGm && latestGm && message.turnNumber === latestGm.turnNumber && !message.dialogue && <button type="button" className="subtle-button mt-1.5 text-xs text-amber-300!" disabled={mutationLocked}
+                    onClick={() => setEditInputMessageId(message.id)}><Pencil size={12} aria-hidden="true" /> Edit input</button>}
+                </div>);
+  const liveTurn = session && <>
+            {session.activeDialogue && session.pendingDiceCheck && <DiceCheckDialog session={session} streaming={Boolean(activeStream?.prose)} ui={settings.ui}
+              busy={operation === "turn"} compact onConfirm={() => void confirmDice()} onCancel={cancelDice} />}
+            {(activeStream || operation === "turn") && <>
+              {streamDraftVisible && activeStream?.input && <div className="player-line turn-enter max-w-2xl"><p className="eyebrow">You</p><p className="mt-2 whitespace-pre-wrap break-words">{activeStream.input}</p></div>}
+              {streamDraftVisible && activeStream?.prose && <div className="prose-stream max-w-2xl"><Prose text={activeStream.prose} {...characterLinks} /></div>}
+              {activeStream
+                ? <TurnProgressCard progress={activeStream.progress} />
+                : <p className="subtle-button" role="status"><LoaderCircle className="motion-safe:animate-spin" size={14} /> Updating…</p>}
+            </>}
+  </>;
+
   return (
     <div className="game-shell" data-dialogue={session?.activeDialogue ? "" : undefined}>
       {session && <SceneBackdrop imageId={session.activeMessages.findLast(({ sceneImageId }) => sceneImageId)?.sceneImageId} />}
@@ -1795,8 +1852,6 @@ export default function GameView() {
               cloudBackup={<DriveBackupSuggestion onOpenSettings={() => setShowSettings(true)} />}
               onResume={changeSession} onDelete={deleteWithUndo} onImport={restoreSave} onRename={renameCampaignById} />}
       </> : <>
-        {session.activeDialogue && <ConversationHeader session={session} leaveDisabled={mutationLocked || Boolean(session.pendingDiceCheck)}
-          onOpen={(characterId) => setJournal({ characterId })} onLeave={() => void leaveDialogue()} />}
         <main ref={thread} className="story-thread focus-visible:outline-none!" tabIndex={-1} aria-label="Story" style={{ fontSize: `${settings.ui.storyFontScale}%` }} onScroll={(event) => {
           const el = event.currentTarget;
           const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
@@ -1814,45 +1869,15 @@ export default function GameView() {
               </div>
               {gmMode && <p className="mt-2 inline-flex rounded-full border border-amber-400/25 bg-amber-400/10 px-2 py-1 text-xs text-amber-200">GM Mode: hidden knowledge and turn editing visible</p>}
             </div>
-            {session.activeMessages.map((message) => message.role === "gm"
-              ? message.dialogue
-                ? <div key={message.id} className="max-w-2xl rounded-xl border border-emerald-900/40 bg-emerald-950/15 px-4 py-2.5" data-dialogue>
-                    <div className="text-[0.95rem] leading-relaxed whitespace-pre-wrap break-words"><DialogueProse text={message.prose} {...characterLinks} /></div>
-                    {message.diceCheck && <div className="mt-1.5 flex items-center gap-2 text-xs text-stone-400"><Dices size={12} aria-hidden="true" className="text-amber-300/80" />
-                      {message.diceCheck.visibility === "secret"
-                        ? <span>A hidden evaluation was made</span>
-                        : <span>{message.diceCheck.actionSummary}{message.diceCheck.plan && message.diceCheck.roll ? ` — ${formatRollForDisplay(message.diceCheck.plan, message.diceCheck.roll)}` : ""}: <span className="capitalize">{message.diceCheck.outcome?.replace(/([A-Z])/g, " $1").trim()}</span></span>}
-                    </div>}
-                    <ReplyVoiceButton speech={narrationSpeech.playback?.messageId === message.id ? narrationSpeech.playback : undefined} onListen={() => listen(message)} />
-                    <TurnChanges session={session} message={message} onOpen={setJournal} />
-                    <TurnDetails session={session} message={message} showRaw={gmMode} />
-                  </div>
-                : <GmMessage key={message.id} message={message} session={session} painting={painting[message.id] === "pending"} locked={mutationLocked} gmMode={gmMode} {...characterLinks}
-                  imageError={painting[message.id] === "failed" ? "Scene art unavailable. You can try painting again." : undefined}
-                  speech={narrationSpeech.playback?.messageId === message.id ? narrationSpeech.playback : undefined}
-                  speechControls={narrationSpeech}
-                  onJournal={setJournal}
-                  onListen={() => listen(message)}
-                  onEdit={gmMode && !message.closingBeat && latestGm?.id === message.id && editableLatestGm ? () => setEditTurnId(message.id) : undefined}
-                  onRegenerate={gmMode && !message.closingBeat && latestGm?.id === message.id && editableLatestGm ? () => void regenerateGmTurn(message) : undefined}
-                  onNavigateVariant={latestGm?.id === message.id && editableLatestGm ? (canonIndex) => navigateVariant(message, canonIndex) : undefined}
-                  onPaint={() => settings.apiKey ? void paint(session, message) : setShowSettings(true)} />
-              : <div key={message.id} className={message.dialogue ? "player-line max-w-2xl !py-2.5 border-emerald-900/30!" : "player-line max-w-2xl"}>
-                  <p className="eyebrow">{message.role === "player" ? "You" : "Story note"}</p>
-                  <p className="mt-2 whitespace-pre-wrap break-words">{message.prose}</p>
-                  {gmMode && message.role === "player" && message.typedInput && <p className="mt-2 border-t border-stone-700/60 pt-1.5 text-xs text-stone-500">Typed: <span className="whitespace-pre-wrap">{message.typedInput}</span></p>}
-                  {gmMode && message.role === "player" && editableLatestGm && latestGm && message.turnNumber === latestGm.turnNumber && !message.dialogue && <button type="button" className="subtle-button mt-1.5 text-xs text-amber-300!" disabled={mutationLocked}
-                    onClick={() => setEditInputMessageId(message.id)}><Pencil size={12} aria-hidden="true" /> Edit input</button>}
-                </div>)}
-            {session.activeDialogue && session.pendingDiceCheck && <DiceCheckDialog session={session} streaming={Boolean(activeStream?.prose)} ui={settings.ui}
-              busy={operation === "turn"} compact onConfirm={() => void confirmDice()} onCancel={cancelDice} />}
-            {(activeStream || operation === "turn") && <>
-              {streamDraftVisible && activeStream?.input && <div className="player-line turn-enter max-w-2xl"><p className="eyebrow">You</p><p className="mt-2 whitespace-pre-wrap break-words">{activeStream.input}</p></div>}
-              {streamDraftVisible && activeStream?.prose && <div className="prose-stream max-w-2xl"><Prose text={activeStream.prose} {...characterLinks} /></div>}
-              {activeStream
-                ? <TurnProgressCard progress={activeStream.progress} />
-                : <p className="subtle-button" role="status"><LoaderCircle className="motion-safe:animate-spin" size={14} /> Updating…</p>}
-            </>}
+            {storySegments(session).map((segment, index, segments) => segment.block
+              ? <StoryBlockFrame key={segment.block.id} session={session} block={segment.block} messages={segment.messages}
+                  movedOn={index < segments.length - 1 || Boolean(activeStream)} leaveDisabled={mutationLocked || Boolean(session.pendingDiceCheck)}
+                  onOpen={setJournal} onLeave={() => void leaveDialogue()}>
+                  {segment.messages.map(renderMessage)}
+                  {!segment.block.ended && liveTurn}
+                </StoryBlockFrame>
+              : segment.messages.map(renderMessage))}
+            {!session.storyBlocks?.some(({ ended }) => !ended) && liveTurn}
             <PreviouslyCard key={session.id} session={session} onOpenChapters={() => setJournal({ tab: "Chapters" })} />
             {!activeStream && operation !== "turn" && session.turnCount === 0 && <button type="button" className="button button-primary" disabled={blocked} onClick={() => void send("", true)}>Begin Story</button>}
             {!activeStream && !session.activeMessages.length && session.turnCount > 0 && <p className="text-stone-400">The previous chapter is safe in your journal. What do you do next?</p>}

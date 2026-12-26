@@ -538,11 +538,11 @@ describe("diffInventory", () => {
       item("d", "key", 1, player),
     ];
     const lines = diffInventory(before, after);
-    expect(lines).toContainEqual({ kind: "moved", name: "rope", holder: maren });
-    expect(lines).toContainEqual({ kind: "quantity", name: "arrows", before: 20, after: 12 });
-    expect(lines).toContainEqual({ kind: "moved", name: "arrows", holder: maren });
+    expect(lines).toContainEqual({ kind: "moved", name: "rope", holder: maren, fromPlayer: true });
+    expect(lines).toContainEqual({ kind: "quantity", name: "arrows", before: 20, after: 12, fromPlayer: true });
+    expect(lines).toContainEqual({ kind: "moved", name: "arrows", holder: maren, fromPlayer: true });
     expect(lines).toContainEqual({ kind: "added", name: "key", quantity: 1, holder: player });
-    expect(lines).toContainEqual({ kind: "removed", name: "lantern", quantity: 1 });
+    expect(lines).toContainEqual({ kind: "removed", name: "lantern", quantity: 1, fromPlayer: true });
   });
 
   it("reports nothing when inventory is unchanged", () => {

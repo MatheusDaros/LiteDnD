@@ -403,9 +403,9 @@ export interface ChatMessage {
 
 export type InventoryDeltaLine =
   | { kind: "added"; name: string; quantity: number; holder: InventoryHolder }
-  | { kind: "removed"; name: string; quantity: number }
-  | { kind: "quantity"; name: string; before: number; after: number }
-  | { kind: "moved"; name: string; holder: InventoryHolder };
+  | { kind: "removed"; name: string; quantity: number; fromPlayer?: true }
+  | { kind: "quantity"; name: string; before: number; after: number; fromPlayer?: true }
+  | { kind: "moved"; name: string; holder: InventoryHolder; fromPlayer?: true };
 
 export interface PendingCompression {
   reason: string;

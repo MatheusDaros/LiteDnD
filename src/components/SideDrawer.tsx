@@ -96,20 +96,21 @@ function rank(character: CharacterFacts): number {
   return character.isPlayer ? 0 : character.presentInScene ? 1 : 2;
 }
 
-export function SideDrawer({ session, onClose, savePortrait, generateTurnarounds, locked, focusCharacterId, showHiddenTruth = false }: {
+export function SideDrawer({ session, onClose, savePortrait, generateTurnarounds, locked, focusCharacterId, initialTab = "Characters", showHiddenTruth = false }: {
   session: GameSession | null;
   onClose: () => void;
   savePortrait: SavePortrait;
   generateTurnarounds?: (characterId: string) => Promise<void>;
   locked: boolean;
   focusCharacterId?: string;
+  initialTab?: Tab;
   showHiddenTruth?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const targetCard = useRef<HTMLElement>(null);
   const nestedCancelAt = useRef(0);
   const onCloseRef = useRef(onClose);
-  const [tab, setTab] = useState<Tab>("Characters");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [highlightId, setHighlightId] = useState(focusCharacterId);
   const [query, setQuery] = useState("");
   const playerId = session?.characterFacts.find((character) => character.isPlayer)?.id;

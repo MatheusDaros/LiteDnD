@@ -116,7 +116,7 @@ export function MainMenu({ sessions, locked, cloudBackup, apiKeyNeeded, onOpenSe
                   </div>
                 </div>
                 {deleteId === campaign.id && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-stone-800 pt-3">
-                  <p className="mr-1 text-sm text-stone-300">Delete this campaign and its local history?</p>
+                  <p className="mr-1 text-sm text-stone-300">Delete this campaign and its history?</p>
                   <button type="button" className="button text-rose-300" disabled={locked} onClick={() => { onDelete(campaign.id); setDeleteId(null); }}>Delete campaign</button>
                   <button type="button" className="button" onClick={() => setDeleteId(null)}>Cancel</button>
                 </div>}

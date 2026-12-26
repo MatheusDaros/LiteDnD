@@ -147,8 +147,9 @@ export function DiceCheckDialog({ session, streaming, ui, busy, compact = false,
           onCancel();
         }
       }}>
-      <div className="journal-card max-h-[85vh] w-full max-w-lg overflow-y-auto border-stone-600 shadow-2xl">
-        {awaitingConfirmation ? <div className="space-y-4">
+      <div className="journal-card flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden border-stone-600 p-0! shadow-2xl">
+        {awaitingConfirmation ? <>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-[0.9rem]" tabIndex={0} aria-label="Check details">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="eyebrow mb-1"><Dices size={14} aria-hidden="true" /> {plan.checkType === "saving-throw" ? "Saving throw" : "Skill check"}{secret ? " · secret" : ""}</p>
@@ -185,10 +186,10 @@ export function DiceCheckDialog({ session, streaming, ui, busy, compact = false,
             </ul>
           </div>
 
-          {/* sticky action row: the primary decision of the game loop stays on screen
-              while long outcome lists scroll behind it — below-the-fold roll buttons
-              were the biggest mobile friction point */}
-          <div className="sticky bottom-0 -mx-[0.9rem] -mb-[0.9rem] flex items-center justify-between gap-3 border-t border-stone-800 bg-[#211d18] px-[0.9rem] pb-[0.9rem] pt-4">
+        </div>
+        {/* outside the scrolling area, so the roll button always stays on screen */}
+        <div className="shrink-0 space-y-2 border-t border-stone-800 p-[0.9rem]">
+          <div className="flex items-center justify-between gap-3">
             <button type="button" className="button" disabled={busy} onClick={onCancel}>Cancel</button>
             {countdown !== null ? <button type="button" className="button px-3" onClick={() => setPaused((current) => !current)}>
               {paused ? "Resume" : "Pause"}
@@ -198,9 +199,10 @@ export function DiceCheckDialog({ session, streaming, ui, busy, compact = false,
             </button>
           </div>
           {countdown !== null ? <p className="text-center text-xs text-stone-500">{paused ? "Countdown paused — resume when ready." : `Rolling automatically in ${Math.ceil(countdown)}… cancel to reconsider.`}</p> : null}
-        </div> : null}
+        </div>
+        </> : null}
 
-        {!awaitingConfirmation ? <div className="space-y-4 py-4 text-center">
+        {!awaitingConfirmation ? <div className="space-y-4 overflow-y-auto px-[0.9rem] py-8 text-center">
           {rolling && busy ? <>
             <Dices size={40} aria-hidden="true" className="mx-auto animate-spin text-amber-300" style={{ animationDuration: "1.1s" }} />
             <p className="font-serif text-xl">{secret ? "Fate is being decided…" : "The dice are cast…"}</p>

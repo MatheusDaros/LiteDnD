@@ -1,12 +1,14 @@
-const nextSpeakerLine = /\n[^\S\n]*[A-Z][A-Z ]{1,40}:/gi;
+const speakerLine = /^\s*[A-Z][A-Z ]{1,40}:/i;
 
-/** Splits a leading "YOU:" line from the narration that follows it. */
+/** Splits a leading "YOU:" line from the narration that follows it. A later paragraph stays the player's only when it is more speech. */
 export function splitVoicedIntent(text: string): { voicedIntent?: string; rest: string } {
   const opening = /^YOU:\s*(?=\S)/i.exec(text);
   if (!opening) return { rest: text };
-  nextSpeakerLine.lastIndex = opening[0].length + 1;
-  const end = nextSpeakerLine.exec(text)?.index ?? text.length;
-  return { voicedIntent: text.slice(opening[0].length, end).trim(), rest: text.slice(end).trim() };
+  const lines = text.slice(opening[0].length).split("\n");
+  const end = lines.findIndex((line, index) => index > 0 && line.trim()
+    && (speakerLine.test(line) || (!lines[index - 1].trim() && !/^\s*["“«]/.test(line))));
+  if (end === -1) return { voicedIntent: lines.join("\n").trim(), rest: "" };
+  return { voicedIntent: lines.slice(0, end).join("\n").trim(), rest: lines.slice(end).join("\n").trim() };
 }
 
 export function stripTitleQuotes(title: string): string {

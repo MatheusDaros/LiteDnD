@@ -98,8 +98,9 @@ export function TurnDetails({ tick, session, message, showRaw }: { tick?: string
             })}
           </ul>
         </section>}
-        {message?.memoryRejections?.length ? <section className={card + " sm:col-span-2 border-amber-700/60"}>
-          <h3 className={heading + " text-amber-200"}>Memory validation — rejected operations this turn</h3>
+        {message?.memoryRejections?.length ? <section className={card + " sm:col-span-2"}>
+          <h3 className={heading}>Not remembered</h3>
+          <p className="mb-1.5">The story is saved as written. These notes about it did not fit the game&apos;s records, so the GM may not recall them later.</p>
           <Lines lines={message.memoryRejections} />
         </section> : null}
         {enrichment && enrichment.inventoryLines.length > 0 && <section className={card}>

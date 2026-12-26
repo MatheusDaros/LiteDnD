@@ -28,7 +28,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ pat
   try {
     response = await fetch(target.url, {
       method: "POST", signal: request.signal, body: prompt,
-      headers: { "content-type": "application/json", authorization: `Bearer ${await googleToken()}` },
+      // the revision picks the reply format the Google SDK reads; without it music comes back in an older one
+      headers: { "content-type": "application/json", "api-revision": "2026-05-20", authorization: `Bearer ${await googleToken()}` },
     });
   } catch (error) {
     after(() => recordAiCall({ ...call, status: 0, ms: Date.now() - startedAt.getTime(), reply: String(error), cutShort: true }));

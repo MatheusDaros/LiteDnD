@@ -70,9 +70,10 @@ function reportFixedCost(request: ModelRequest, kind: GenerationCostKind, detail
   }
 }
 
-function createClient(apiKey: string): GoogleGenAI {
+/** Google sometimes never answers. Without a limit the turn would wait forever instead of trying again. */
+function createClient(apiKey: string, timeout = 120_000): GoogleGenAI {
   if (!apiKey.trim()) throw new Error("A Google AI Studio API key is required.");
-  return new GoogleGenAI({ apiKey, httpOptions: playtestHttpOptions() });
+  return new GoogleGenAI({ apiKey, httpOptions: { ...playtestHttpOptions(), timeout } });
 }
 
 function createInteractionClient(apiKey: string, timeout?: number): GoogleGenAI {
@@ -435,10 +436,11 @@ async function generateJson(
   responseJsonSchema: object,
   automaticThinkingLevel: ThinkingDepth = "LOW",
 ): Promise<unknown> {
-  const response = await createClient(apiKey).models.generateContent({
+  const thinking = resolveThinkingLevel(thinkingLevel, automaticThinkingLevel);
+  const response = await createClient(apiKey, thinking === "MINIMAL" || thinking === "LOW" ? 60_000 : undefined).models.generateContent({
     model,
     contents,
-    config: { responseMimeType: "application/json", responseJsonSchema, ...generateThinking(model, resolveThinkingLevel(thinkingLevel, automaticThinkingLevel)) },
+    config: { responseMimeType: "application/json", responseJsonSchema, ...generateThinking(model, thinking) },
   });
   try {
     onGenerationCost?.(measuredGenerationCost(costKind ?? "other", model, generationUsageFromMetadata(response.usageMetadata)));
@@ -1121,6 +1123,8 @@ export async function synthesizeSpeech(request: ModelRequest & {
     const speakers = [...new Map(chunk.map((segment) => [segment.speaker, segment])).keys()];
     const speakerIds = new Map(speakers.map((speaker, index) => [speaker, `voice_${index + 1}`]));
     const multiSpeaker = speakers.length > 1;
+    const detail = chunks.length > 1 ? `chunk ${chunkIndex + 1} of ${chunks.length}` : "";
+    if (PLAYTEST) return synthesizeOnVertex(request, client, chunk, speakers.map((speaker) => ({ speaker, voice: voiceForSpeaker(speaker, playerName, playerGender, narratorVoice) })), detail);
     const interaction = await client.interactions.create({
       store: false,
       model,
@@ -1148,11 +1152,31 @@ export async function synthesizeSpeech(request: ModelRequest & {
     });
     const audio = interaction.output_audio;
     const rejected = !audio?.data || !audio.mime_type;
-    const detail = chunks.length > 1 ? `chunk ${chunkIndex + 1} of ${chunks.length}` : "";
     reportMeasuredCost(request, "speech-audio", generationUsageFromInteraction(interaction.usage), [detail, rejected ? "rejected payload" : ""].filter(Boolean).join(" · ") || undefined);
     if (!audio?.data || !audio.mime_type) throw new Error("Google AI returned no speech audio.");
     return { data: audio.data, mimeType: audio.mime_type };
   }));
+}
+
+/** The same reading through generateContent: Vertex, which the playtest site calls, has no speech in its Interactions API. */
+async function synthesizeOnVertex(request: ModelRequest, client: GoogleGenAI, chunk: SpeechSegment[], cast: { speaker: string; voice: string }[], detail: string): Promise<SpeechAudioChunk> {
+  const multiSpeaker = cast.length > 1;
+  const voiceConfig = (voiceName: string) => ({ prebuiltVoiceConfig: { voiceName } });
+  const ids = new Map(cast.map(({ speaker }, index) => [speaker, `voice_${index + 1}`]));
+  const response = await client.models.generateContent({
+    model: request.model,
+    contents: [{ role: "user", parts: chunk.map(({ speaker, text, style }) => ({ text, speechMetadata: { ...(multiSpeaker ? { speaker: ids.get(speaker) } : {}), style } })) }],
+    config: {
+      responseModalities: ["AUDIO"],
+      speechConfig: multiSpeaker
+        ? { multiSpeakerVoiceConfig: { speakerVoiceConfigs: cast.map(({ speaker, voice }) => ({ speaker: ids.get(speaker), voiceConfig: voiceConfig(voice) })) } }
+        : { voiceConfig: voiceConfig(cast[0].voice) },
+    },
+  });
+  const audio = response.candidates?.[0]?.content?.parts?.find(({ inlineData }) => inlineData?.data)?.inlineData;
+  reportMeasuredCost(request, "speech-audio", generationUsageFromMetadata(response.usageMetadata), [detail, audio?.data && audio.mimeType ? "" : "rejected payload"].filter(Boolean).join(" · ") || undefined);
+  if (!audio?.data || !audio.mimeType) throw new Error("Google AI returned no speech audio.");
+  return { data: audio.data, mimeType: audio.mimeType };
 }
 
 async function blobBase64(blob: Blob): Promise<string> {
@@ -1205,6 +1229,8 @@ export async function generateMusicTheme(request: ModelRequest & {
   worldPrompt: string;
   mood: MusicMood;
 }): Promise<{ dataUrl: string; prompt: string }> {
+  // the only one of the game's music models Vertex offers
+  if (PLAYTEST) request = { ...request, model: "lyria-3-clip-preview" };
   const { apiKey, model, worldPrompt, mood } = request;
   const world = worldPrompt.trim();
   if (!world) throw new Error("A world description is required for music generation.");

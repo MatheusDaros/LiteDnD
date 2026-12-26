@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeDanger, dangerBlocks, validDangerReading } from "./danger";
+import { activeDanger, closingReading, dangerBlocks, endedElsewhere, validDangerReading } from "./danger";
 import type { ChatMessage, DangerReading } from "./types";
 
 const message = (id: string, role: "player" | "gm", danger?: DangerReading): ChatMessage =>
@@ -13,6 +13,20 @@ describe("danger", () => {
     expect([...dangerBlocks(messages)]).toEqual([["g1", "g1"], ["p2", "g1"], ["g2", "g1"]]);
     expect(activeDanger({ activeMessages: messages.slice(0, 3) })).toBe(wolves);
     expect(activeDanger({ activeMessages: messages.slice(0, 4) })).toBeUndefined();
+  });
+
+  it("leaves a safe arrival out of the block it closes, but keeps how the danger ended", () => {
+    const arrival = message("g2", "gm", endedElsewhere(won, true));
+    const messages = [message("g1", "gm", wolves), message("p2", "player"), arrival, message("p3", "player")];
+    expect([...dangerBlocks(messages)]).toEqual([["g1", "g1"], ["p2", "g1"]]);
+    expect(activeDanger({ activeMessages: messages })).toBeUndefined();
+    expect(closingReading(messages.slice(0, 2), arrival)).toMatchObject({ ended: true, outcome: "Driven off" });
+    expect(closingReading(messages.slice(0, 2))).toBe(wolves);
+  });
+
+  it("keeps a scene change inside the danger while the threat follows", () => {
+    expect(endedElsewhere(wolves, true)).toBe(wolves);
+    expect(endedElsewhere(won, false)).toBe(won);
   });
 
   it("starts a new stretch when danger returns after ending", () => {

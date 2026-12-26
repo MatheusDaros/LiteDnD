@@ -1188,6 +1188,17 @@ describe("the block a conversation plays out in", () => {
     expect(activeMessages.map(({ blockId }) => blockId)).toEqual(Array(3).fill(storyBlocks?.[0].id));
   });
 
+  it("carries on into a new chapter", async () => {
+    const access = await start();
+    await talk(access);
+    access.update((session) => ({ ...session, pendingCompression: { reason: "asked", suggestedTitle: "Bells" } }));
+    io.compressChapter.mockResolvedValue("They spoke of bells.");
+    await confirmChapter({ ...settings, ...access });
+    const { storyBlocks, activeDialogue, activeMessages } = access.read();
+    expect(activeMessages).toEqual([]);
+    expect(storyBlocks?.map(({ id }) => id)).toEqual([activeDialogue?.blockId]);
+  });
+
   it("still closes when the summary cannot be written", async () => {
     const access = await start();
     await talk(access);

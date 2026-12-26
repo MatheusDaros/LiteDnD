@@ -7,7 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "LiteDnD",
     short_name: "LiteDnD",
     description: "A text-first AI world simulation and RPG.",
-    start_url: "/",
+    // installed users are players, not visitors: open straight into the game
+    start_url: "/play",
     scope: "/",
     display: "standalone",
     orientation: "portrait",

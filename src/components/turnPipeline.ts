@@ -1082,6 +1082,10 @@ export async function exitDialogue({ read, update, apiKey, models, onRetry, clos
   const session = read();
   if (!session?.activeDialogue) return { exited: false, memoriesPreserved: true };
   const blockId = session.activeDialogue.blockId;
+  const brokeIn = interrupted || session.activeDialogue.interrupted;
+  if (interrupted) {
+    update((current) => current.activeDialogue ? { ...current, activeDialogue: { ...current.activeDialogue, interrupted: true } } : null);
+  }
   const spoken = session.activeMessages.filter((message) => blockId && message.blockId === blockId);
   const summarizing = spoken.length ? summarizeConversation({
     apiKey, model: models.dialogueModel, onGenerationCost: costReporter(session.id, update, session.turnCount),
@@ -1109,7 +1113,7 @@ export async function exitDialogue({ read, update, apiKey, models, onRetry, clos
     }
   }
 
-  const [summary, danger] = await Promise.all([summarizing, preExit && interrupted && closingProse ? readDanger({
+  const [summary, danger] = await Promise.all([summarizing, preExit && brokeIn && closingProse ? readDanger({
     session: preExit, input: preExit.activeMessages.findLast(({ role }) => role === "player")?.prose ?? "",
     prose: `${preExit.activeMessages.findLast(({ role }) => role === "gm")?.prose ?? ""}\n\n${closingProse}`,
     apiKey, models, onGenerationCost: costReporter(preExit.id, update, preExit.turnCount),

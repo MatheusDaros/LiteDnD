@@ -1536,6 +1536,22 @@ describe("the block a conversation plays out in", () => {
     expect(access.read().activeDialogue).toBeUndefined();
   });
 
+  it("still reads the danger when leaving is retried after an interrupted exit failed", async () => {
+    const access = await start();
+    await talk(access);
+    io.summarizeConversation.mockResolvedValue("She drew a knife.");
+    io.extractLedgerUpdate.mockRejectedValue(new Error("offline"));
+    expect(await exitDialogue({ ...settings, ...access, interrupted: true })).toEqual({ exited: false, memoriesPreserved: false });
+    expect(access.read().activeDialogue).toMatchObject({ interrupted: true });
+
+    const knife: DangerReading = { title: "Serah's knife", status: "At your throat" };
+    io.extractLedgerUpdate.mockReset().mockResolvedValue({});
+    io.assessDanger.mockResolvedValueOnce(knife);
+    io.streamNarration.mockResolvedValueOnce("The blade stays where it is.");
+    expect(await exitDialogue({ ...settings, ...access })).toEqual({ exited: true, memoriesPreserved: true });
+    expect(access.read().activeMessages.at(-1)).toMatchObject({ closingBeat: true, danger: knife });
+  });
+
   it("leaves no block behind when nobody spoke", async () => {
     const access = await start();
     await exitDialogue({ ...settings, ...access, closingBeat: false });

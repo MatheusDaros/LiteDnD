@@ -724,7 +724,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
             </div>}
             <label htmlFor="setup-draft" className="block text-sm font-medium text-stone-300">{isWorld ? "World description" : "Character description"}</label>
             <textarea key={step} id="setup-draft" aria-describedby="setup-prompt" rows={isCharacter ? 8 : 9}
-              className="field block field-sizing-content min-h-28 w-full flex-1 resize-none leading-relaxed placeholder:text-stone-500 disabled:opacity-70 sm:min-h-56"
+              className="field field-sizing-content block min-h-28 scroll-mt-12 w-full flex-1 resize-none leading-relaxed placeholder:text-stone-500 disabled:opacity-70 sm:min-h-56"
               placeholder={"The assistant writes here. You can also write it yourself."}
               value={draft} disabled={busy} onChange={(event) => setDraft(event.target.value)} />
             <SetupPromptTools key={kind + String(step)} kind={kind} draft={draft} setDraft={setDraft} disabled={busy}

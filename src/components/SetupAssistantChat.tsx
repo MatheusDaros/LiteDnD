@@ -172,7 +172,7 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
               {message.usedWebSearch ? <span className="inline-flex items-center gap-1 rounded-full border border-amber-200/20 px-2 py-0.5 text-amber-200"><Search size={11} /> Web search{message.searchQuery ? `: ${message.searchQuery}` : ""}</span>
                 : !message.draftChanged && <span className="inline-flex items-center gap-1 rounded-full border border-stone-700 px-2 py-0.5"><Sparkles size={11} /> No draft change</span>}
               {message.draftChanged && <button type="button" className="subtle-button inline-flex items-center gap-1 text-amber-200!"
-                onClick={() => document.getElementById("setup-draft")?.scrollIntoView({ block: "center" })}><Sparkles size={11} aria-hidden="true" /> Draft updated · View</button>}
+                onClick={() => document.getElementById("setup-draft")?.scrollIntoView({ block: "start" })}><Sparkles size={11} aria-hidden="true" /> Draft updated · View</button>}
             </div>}
             {message.sources?.length ? <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
               {message.sources.map(({ title, url }) => <li key={url}><a className="text-amber-200 underline underline-offset-2" href={url} target="_blank" rel="noreferrer">{title}</a></li>)}

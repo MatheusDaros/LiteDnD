@@ -1412,7 +1412,7 @@ export default function GameView() {
         ? "The chapter request could not be saved."
         : turnSaved
           ? "Your turn was saved, but its follow-up work could not finish."
-          : `${describeTurnFailure(error)} Your action is still in the box below.`);
+          : `${describeTurnFailure(error)} ${opening ? "Nothing was lost, so you can press Begin Story again." : "Your action is still in the box below."}`);
     } finally {
       operationStore.write(null);
       streamStore.write(null);
@@ -1477,7 +1477,9 @@ export default function GameView() {
         if (scene && settingsRef.current.ui.autoSceneImages) void paint(scene.session, scene.message, true);
       }
     } catch (error) {
-      showError(`${describeTurnFailure(error)} Your roll is saved, so trying again will not roll again.`);
+      showError(read(target.id)?.turnCount !== target.turnCount
+        ? "Your turn was saved, but its follow-up work could not finish."
+        : `${describeTurnFailure(error)} Your roll is saved, so trying again will not roll again.`);
     } finally {
       operationStore.write(null);
       streamStore.write(null);
@@ -1733,7 +1735,7 @@ export default function GameView() {
                 </div>);
   const liveTurn = session && <>
             {session.activeDialogue && session.pendingDiceCheck && <DiceCheckDialog session={session} streaming={Boolean(activeStream?.prose)} ui={settings.ui}
-              busy={operation === "turn"} compact onConfirm={() => void confirmDice()} onCancel={cancelDice} />}
+              busy={operation === "turn"} compact failure={notice} onConfirm={() => void confirmDice()} onCancel={cancelDice} />}
             {(activeStream || operation === "turn") && <>
               {streamDraftVisible && activeStream?.input && <div className="player-line turn-enter max-w-2xl"><p className="eyebrow">You</p><p className="mt-2 whitespace-pre-wrap break-words">{activeStream.input}</p></div>}
               {streamDraftVisible && activeStream?.prose && <div className="prose-stream max-w-2xl"><Prose text={activeStream.prose} {...characterLinks} /></div>}
@@ -2011,7 +2013,7 @@ export default function GameView() {
         }} />}
       {session && renamingCampaign && <RenameCampaignDialog title={session.title} onSave={renameCampaign} onClose={() => setRenamingCampaign(false)} />}
       {session?.pendingDiceCheck && !session.activeDialogue && <DiceCheckDialog session={session} streaming={Boolean(activeStream)} ui={settings.ui}
-        busy={operation === "turn"} onConfirm={() => void confirmDice()} onCancel={cancelDice} />}
+        busy={operation === "turn"} failure={notice} onConfirm={() => void confirmDice()} onCancel={cancelDice} />}
       {session && diceReveal?.sessionId === session.id && <DiceRollReveal key={diceReveal.plan.id} reveal={diceReveal} onDone={() => setDiceReveal(null)} />}
       {gmMode && latestGm && editTurnId === latestGm.id && <EditTurnDialog key={latestGm.id} message={latestGm}
         onClose={() => setEditTurnId(null)} onSave={(draft) => saveTurnEdit(latestGm, draft)} />}

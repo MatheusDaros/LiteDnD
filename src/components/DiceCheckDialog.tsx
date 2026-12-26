@@ -63,12 +63,14 @@ function OutcomeRisk({ kind, why }: NonNullable<DiceOutcomeBrief["mayLeadTo"]>) 
   return <InfoTip label={label} text={`${label}: ${why}`} align="start" icon={<Icon size={14} className={tone} aria-hidden="true" />} />;
 }
 
-export function DiceCheckDialog({ session, streaming, ui, busy, compact = false, onConfirm, onCancel }: {
+export function DiceCheckDialog({ session, streaming, ui, busy, compact = false, failure, onConfirm, onCancel }: {
   session: GameSession;
   streaming: boolean;
   ui: Pick<UiConfig, "diceConfirmMode" | "diceConfirmSeconds">;
   busy: boolean;
   compact?: boolean;
+  /** Why the narration stopped, when this session saw it fail. */
+  failure?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -208,7 +210,7 @@ export function DiceCheckDialog({ session, streaming, ui, busy, compact = false,
           </> : null}
           {interrupted ? <>
             <p className="font-serif text-xl">The narration was interrupted.</p>
-            <p className="text-sm leading-relaxed text-stone-400">The dice result is already committed and cannot change. Continue the story with the same result.</p>
+            <p className="text-sm leading-relaxed text-stone-400">{failure || "Your roll is saved and will not change. Continue the story with the same result."}</p>
             {!secret && pending.roll ? <p className="text-sm text-stone-300">
               {formatRollForDisplay(plan, pending.roll)} — {TIER_LABELS[pending.roll.outcome]}
             </p> : null}

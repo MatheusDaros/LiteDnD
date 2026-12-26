@@ -1,5 +1,3 @@
-import type { ApiKeySyncConsent } from "./driveBackup";
-
 const key = "litednd:driveSync";
 
 export interface DriveSyncState {
@@ -7,7 +5,8 @@ export interface DriveSyncState {
   deviceId: string;
   tombstones: Record<string, string>;
   lastSyncAt?: string;
-  apiKeySyncConsent?: ApiKeySyncConsent;
+  // per-device consent: never read from or written to a Drive backup
+  apiKeyUpload?: boolean;
 }
 
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -17,24 +16,12 @@ function validTombstones(value: unknown): value is Record<string, string> {
   return record(value) && Object.values(value).every(text);
 }
 
-const isoDateTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
-
-function validTimestamp(value: string): boolean {
-  if (!isoDateTime.test(value)) return false;
-  const time = Date.parse(value);
-  return Number.isFinite(time) && new Date(time).toISOString() === value;
-}
-
-function validApiKeySyncConsent(value: unknown): value is ApiKeySyncConsent {
-  return record(value) && typeof value.enabled === "boolean" && text(value.updatedAt) && validTimestamp(value.updatedAt);
-}
-
 function validState(value: unknown): value is DriveSyncState {
   if (!record(value)) return false;
   return text(value.deviceId) && validTombstones(value.tombstones) &&
     (value.accountEmail === undefined || text(value.accountEmail)) &&
     (value.lastSyncAt === undefined || text(value.lastSyncAt)) &&
-    (value.apiKeySyncConsent === undefined || validApiKeySyncConsent(value.apiKeySyncConsent));
+    (value.apiKeyUpload === undefined || typeof value.apiKeyUpload === "boolean");
 }
 
 export function loadDriveSyncState(): DriveSyncState | null {
@@ -49,7 +36,7 @@ export function loadDriveSyncState(): DriveSyncState | null {
       tombstones: { ...value.tombstones },
       ...(typeof value.accountEmail === "string" ? { accountEmail: value.accountEmail } : {}),
       ...(typeof value.lastSyncAt === "string" ? { lastSyncAt: value.lastSyncAt } : {}),
-      ...(value.apiKeySyncConsent ? { apiKeySyncConsent: { ...value.apiKeySyncConsent } } : {}),
+      ...(typeof value.apiKeyUpload === "boolean" ? { apiKeyUpload: value.apiKeyUpload } : {}),
     };
   } catch {
     return null;

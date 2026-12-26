@@ -26,15 +26,10 @@ function session(id: string, updatedAt = "2026-12-17T10:00:00.000Z"): GameSessio
   };
 }
 
-function syncConsent(enabled: boolean, updatedAt = "2026-12-17T09:30:00.000Z") {
-  return { enabled, updatedAt };
-}
-
 function backup(
   game: GameSession,
   deviceId = "other-device",
   syncedApiKey?: { value: string | null; updatedAt: string },
-  apiKeySyncConsent?: { enabled: boolean; updatedAt: string },
 ) {
   return {
     format: "litednd-drive-backup",
@@ -45,7 +40,6 @@ function backup(
     sessions: [{ session: game, images: {}, audio: {} }],
     tombstones: {},
     ...(syncedApiKey ? { syncedApiKey } : {}),
-    ...(apiKeySyncConsent ? { apiKeySyncConsent } : {}),
   };
 }
 
@@ -74,8 +68,7 @@ describe("synchronizeDrive", () => {
       .mockResolvedValueOnce(uploadResponses("litednd-backup-device.json")[1]);
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await synchronizeDrive("token", state, [game], {
-      consent: syncConsent(true),
+    const result = await synchronizeDrive("token", { ...state, apiKeyUpload: true }, [game], {
       localKey: {
         value: "local-synced-key",
         updatedAt: "2026-12-17T10:45:00.000Z",
@@ -89,10 +82,8 @@ describe("synchronizeDrive", () => {
     expect(JSON.parse((fetchMock.mock.calls[1] as [string, RequestInit])[1].body as string).name).toBe("litednd-backup-device.json");
     const uploaded = JSON.parse(await ((fetchMock.mock.calls[2] as [string, RequestInit])[1].body as Blob).text()) as {
       syncedApiKey?: { value?: string };
-      apiKeySyncConsent?: { enabled?: boolean };
     };
     expect(uploaded.syncedApiKey?.value).toBe("local-synced-key");
-    expect(uploaded.apiKeySyncConsent?.enabled).toBe(true);
   });
 
   it("keeps local and remote API keys out of backup writes until sync is enabled", async () => {
@@ -137,35 +128,6 @@ describe("synchronizeDrive", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("propagates opt-out and excludes plaintext keys from the next backup write", async () => {
-    const game = session("shared", "2026-12-17T10:00:00.000Z");
-    const remoteBackup = backup(game, "device-a", {
-      value: "remote-synced-key",
-      updatedAt: "2026-12-17T10:45:00.000Z",
-    }, syncConsent(true, "2026-12-17T10:45:00.000Z"));
-    const disabledConsent = syncConsent(false, "2026-12-17T11:00:00.000Z");
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(jsonResponse({ files: [{ id: "file-a", name: "litednd-backup-device-a.json" }] }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(remoteBackup), { status: 200 }))
-      .mockResolvedValueOnce(uploadResponses("litednd-backup-device.json")[0])
-      .mockResolvedValueOnce(uploadResponses("litednd-backup-device.json")[1]);
-    vi.stubGlobal("fetch", fetchMock);
-
-    const result = await synchronizeDrive("token", state, [game], {
-      consent: disabledConsent,
-      localKey: { value: "local-only-key", updatedAt: "2026-12-17T11:15:00.000Z" },
-    });
-
-    expect(result.backup.apiKeySyncConsent).toEqual(disabledConsent);
-    expect(result.backup.syncedApiKey).toBeUndefined();
-    const uploaded = JSON.parse(await ((fetchMock.mock.calls[3] as [string, RequestInit])[1].body as Blob).text()) as {
-      syncedApiKey?: unknown;
-      apiKeySyncConsent?: { enabled?: boolean; updatedAt?: string };
-    };
-    expect(uploaded.syncedApiKey).toBeUndefined();
-    expect(uploaded.apiKeySyncConsent).toEqual(disabledConsent);
-  });
-
   it("preserves the legacy encrypted vault when campaigns sync before plaintext migration", async () => {
     const localGame = session("shared", "2026-12-17T11:00:00.000Z");
     const remoteGame = session("shared", "2026-12-17T10:00:00.000Z");
@@ -207,7 +169,7 @@ describe("synchronizeDrive", () => {
     expect(fetchMock).toHaveBeenCalledTimes(5);
   });
 
-  it("restores a fresh browser after remote opt-in without requiring another Drive upload", async () => {
+  it("offers a fresh opted-in browser the synced key without requiring another Drive upload", async () => {
     const items = new Map<string, string>();
     vi.stubGlobal("window", {
       localStorage: {
@@ -222,14 +184,14 @@ describe("synchronizeDrive", () => {
       .mockResolvedValueOnce(new Response(JSON.stringify(backup(remoteGame, "device-a", {
         value: "remote-synced-key",
         updatedAt: "2026-12-17T10:45:00.000Z",
-      }, syncConsent(true))), { status: 200 }));
+      })), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await synchronizeDrive("token", state, []);
+    const result = await synchronizeDrive("token", { ...state, apiKeyUpload: true }, []);
 
     expect(result.sessions.map(({ id }) => id)).toEqual(["remote"]);
-    expect(result.backup.apiKeySyncConsent?.enabled).toBe(true);
-    expect(result.backup.syncedApiKey).toEqual({
+    expect(result.backup.syncedApiKey).toBeUndefined();
+    expect(result.offeredKey).toEqual({
       value: "remote-synced-key",
       updatedAt: "2026-12-17T10:45:00.000Z",
     });

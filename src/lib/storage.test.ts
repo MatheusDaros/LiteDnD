@@ -89,6 +89,25 @@ describe("browser storage", () => {
     vi.stubGlobal("indexedDB", new IDBFactory());
   });
 
+  it("coalesces writes for the same session without crossing a bulk-write barrier", async () => {
+    const open = vi.spyOn(indexedDB, "open");
+    const first = saveSession(session);
+    const later = saveSession({ ...session, title: "Second" });
+    const latest = saveSession({ ...session, title: "Third" });
+    await Promise.all([first, later, latest]);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(await loadSessions()).toMatchObject([{ title: "Third" }]);
+
+    open.mockClear();
+    await Promise.all([
+      saveSession({ ...session, title: "Before bulk" }),
+      saveSessions([{ ...session, title: "Bulk" }]),
+      saveSession({ ...session, title: "After bulk" }),
+    ]);
+    expect(open).toHaveBeenCalledTimes(3);
+    expect(await loadSessions()).toMatchObject([{ title: "After bulk" }]);
+  });
+
   it("does not create deletion state when an untouched empty key is saved", () => {
     saveApiKey(null);
 
@@ -555,6 +574,39 @@ describe("browser storage", () => {
     expect(await loadAudioAsset("theme")).toBeNull();
     expect(await loadSceneImage("other")).toBe("data:image/png;base64,AQ==");
     await deleteSceneImages(["other"]);
+  });
+
+  it("shares concurrent and repeated IndexedDB reads per image and invalidates on save and delete", async () => {
+    const ids = ["ava", "sal", "eva"];
+    const original = "data:image/png;base64,AA==";
+    const updated = "data:image/png;base64,Ag==";
+    await Promise.all(ids.map((id) => saveSceneImage(id, original)));
+    const open = vi.spyOn(indexedDB, "open");
+    const images = await Promise.all(Array.from({ length: 60 }, (_, index) => loadSceneImage(ids[index % ids.length])));
+    expect(images).toEqual(Array(60).fill(original));
+    expect(await Promise.all(ids.map(loadSceneImage))).toEqual([original, original, original]);
+    expect(open).toHaveBeenCalledTimes(3);
+
+    await saveSceneImage(ids[0], updated);
+    open.mockClear();
+    expect(await loadSceneImage(ids[0])).toBe(updated);
+    expect(await loadSceneImage(ids[1])).toBe(original);
+    expect(open).toHaveBeenCalledTimes(1);
+    await deleteSceneImages(ids.slice(0, 2));
+    open.mockClear();
+    expect(await Promise.all(ids.map(loadSceneImage))).toEqual([null, null, original]);
+    expect(open).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries an image read after a transient IndexedDB failure", async () => {
+    const image = "data:image/png;base64,AA==";
+    await saveSceneImage("scene", image);
+    const open = vi.spyOn(indexedDB, "open").mockImplementationOnce(() => { throw new Error("temporarily unavailable"); });
+    const results = await Promise.allSettled([loadSceneImage("scene"), loadSceneImage("scene")]);
+    expect(results.map(({ status }) => status)).toEqual(["rejected", "rejected"]);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(await loadSceneImage("scene")).toBe(image);
+    expect(open).toHaveBeenCalledTimes(2);
   });
 
   it("waits for a pending campaign write before pruning images", async () => {

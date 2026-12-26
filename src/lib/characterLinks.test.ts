@@ -1,6 +1,16 @@
 import { expect, it } from "vitest";
 import { createCharacterMatcher } from "./characterLinks";
 
+it("reuses a roster's compiled matcher and rebuilds it for a replacement roster", () => {
+  const roster = [{ id: "ava", name: "Ava St. James" }];
+  const matcher = createCharacterMatcher(roster);
+  expect(createCharacterMatcher(roster)).toBe(matcher);
+  const renamed = createCharacterMatcher([{ ...roster[0], name: "Sam Ellis" }]);
+  expect(renamed).not.toBe(matcher);
+  expect(renamed("Sam")).toEqual([{ text: "Sam", characterId: "ava" }]);
+  expect(renamed("Ava")).toEqual([{ text: "Ava" }]);
+});
+
 it("links longest names first and preserves spelling, punctuation, and non-matches", () => {
   const match = createCharacterMatcher([{ id: "sal", name: "Sal" }, { id: "ava", name: "Ava St. James" }]);
   const text = "The shop’s proprietor, SAL, sees Ava St. James. Ava greets Sal's guest, not Sally or salón.";

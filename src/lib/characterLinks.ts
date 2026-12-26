@@ -1,10 +1,21 @@
 import type { CharacterFacts } from "./types";
 
 type CharacterPart = { text: string; characterId?: string };
+type Matcher = (text: string) => CharacterPart[];
+type Roster = readonly Pick<CharacterFacts, "id" | "name">[];
 
 const genericFirstNames = new Set(["a", "an", "the"]);
+const matchers = new WeakMap<Roster, Matcher>();
 
-export function createCharacterMatcher(characters: readonly Pick<CharacterFacts, "id" | "name">[]) {
+export function createCharacterMatcher(characters: Roster): Matcher {
+  const cached = matchers.get(characters);
+  if (cached) return cached;
+  const matcher = compileMatcher(characters);
+  matchers.set(characters, matcher);
+  return matcher;
+}
+
+function compileMatcher(characters: Roster): Matcher {
   const fullNames = new Map<string, Set<string>>();
   const firstNames = new Map<string, Set<string>>();
   function add(names: Map<string, Set<string>>, name: string, id: string) {

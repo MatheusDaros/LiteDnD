@@ -17,6 +17,7 @@ import {
   observePlayerPreference,
   summarizeConversation,
   assessDanger,
+  type JournalMemoryRecall,
 } from "../lib/geminiClient";
 import { applyChapterGrowth, playerMechanics, rollDiceCheck, type DiceCheckPlan, type DiceRollResult, type PendingDiceCheck } from "../lib/dice";
 import { assessChapterGrowth } from "../lib/geminiClient";
@@ -43,6 +44,48 @@ export type SessionUpdate = (transform: (current: GameSession) => GameSession | 
 type SessionAccess = { read: () => GameSession | null; update: SessionUpdate };
 type Scene = { session: GameSession; message: ChatMessage };
 export type TurnProgressHandler = (phase: TurnProgressPhase) => void;
+
+async function streamVisibleNarration(
+  options: Omit<Parameters<typeof streamNarration>[0], "onChunk">,
+  onProse: (prose: string) => void,
+  onProgress?: TurnProgressHandler,
+  dialogue = false,
+) {
+  let streamed = "";
+  let pushed = "";
+  let writing = false;
+  let frame: number | undefined;
+  function publish(parsed: ReturnType<typeof parseGmResponse>, started: boolean) {
+    if (!writing && started) {
+      writing = true;
+      onProgress?.("writing");
+    }
+    if (parsed.prose !== pushed) {
+      pushed = parsed.prose;
+      onProse(pushed);
+    }
+  }
+  function parseDraft() {
+    frame = undefined;
+    const parsed = parseGmResponse(streamed);
+    publish(parsed, dialogue ? Boolean(streamed.trim()) : parsed.gmTick !== null || Boolean(parsed.prose));
+  }
+  try {
+    const raw = await streamNarration({
+      ...options,
+      onChunk(chunk) {
+        streamed += chunk;
+        if (typeof requestAnimationFrame === "undefined") parseDraft();
+        else if (frame === undefined) frame = requestAnimationFrame(parseDraft);
+      },
+    });
+    const parsed = parseGmResponse(raw);
+    publish(parsed, dialogue ? Boolean(raw.trim()) : parsed.gmTick !== null || Boolean(parsed.prose));
+    return { raw, parsed };
+  } finally {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+  }
+}
 
 function costReporter(sessionId: string, update: SessionUpdate, turnNumber?: number): GenerationCostReporter {
   return sessionGenerationCostReporter(sessionId, update, turnNumber);
@@ -177,6 +220,17 @@ async function onceMore<T>(step: () => Promise<T>, onRetry?: () => void, usable:
   return step();
 }
 
+export function startNarrationRecall({
+  session, input, apiKey, models, onRetry, onGenerationCost,
+}: Settings & { session: GameSession; input: string; onGenerationCost: GenerationCostReporter }): Promise<JournalMemoryRecall> {
+  return onceMore(() => recallNarrationJournalMemories({
+    apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
+  }), onRetry, freshRecall).catch((error) => {
+    console.warn("Journal memory recall failed; using precise deterministic recall", error);
+    return { memories: retrievePreciseJournal(session, input, 12), degraded: true };
+  });
+}
+
 async function extractLedgerWithRetry(args: Parameters<typeof extractLedgerUpdate>[0], probeState: { characterFacts: CharacterFacts[]; ledger: GameSession["ledger"] }, turnNumber: number, onRetry?: () => void): Promise<CampaignLedgerPatch> {
   const complete = (patch: CampaignLedgerPatch) => completeAssetCharacterPatches(patch, args.assetCharacters ?? []);
   const probeRejections = (patch: CampaignLedgerPatch): LedgerRejection[] => {
@@ -280,7 +334,7 @@ async function readDanger({ session, input, prose, apiKey, models, onGenerationC
 }
 
 export async function runTurn({
-  session, input, typedInput, opening, apiKey, models, read, update, onProse, onFactsError, onRetry, onProgress, onMessage, autoCharacterPortraits = true, dice,
+  session, input, typedInput, opening, apiKey, models, read, update, onProse, onFactsError, onRetry, onProgress, onMessage, autoCharacterPortraits = true, dice, recall,
 }: Settings & {
   session: GameSession;
   input: string;
@@ -294,6 +348,7 @@ export async function runTurn({
   onMessage?: (message: ChatMessage, session: GameSession) => void;
   autoCharacterPortraits?: GenerationToggle;
   dice?: { plan: DiceCheckPlan; roll: DiceRollResult };
+  recall?: Promise<JournalMemoryRecall>;
 }): Promise<Scene | null> {
   if (session.pendingCompression) return null;
   if (!opening && asksToEndChapter(session, input)) {
@@ -306,34 +361,18 @@ export async function runTurn({
   const turnNumber = session.turnCount + 1;
   const onGenerationCost = costReporter(session.id, update, turnNumber);
   if (!opening) onProgress?.("remembering");
-  const recall = opening ? { memories: [] } : await onceMore(() => recallNarrationJournalMemories({
-    apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
-  }), onRetry, freshRecall).catch((error) => {
-    console.warn("Journal memory recall failed; using precise deterministic recall", error);
-    return { memories: retrievePreciseJournal(session, input, 12), degraded: true as const, pressures: undefined as undefined | import('../lib/types').SystemPressure[] };
-  });
-  const journalMemories = recall.memories;
-  let streamed = "";
-  let writingAnnounced = false;
+  const recalled: JournalMemoryRecall = opening ? { memories: [] } : await (recall
+    ?? startNarrationRecall({ session, input, apiKey, models, onRetry, onGenerationCost }));
+  const journalMemories = recalled.memories;
   onProgress?.("planning");
-  const raw = await streamNarration({
+  const { raw, parsed } = await streamVisibleNarration({
     apiKey,
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
-    prompt: buildNarrationContext(session, input, opening, { ...narratorPromptOptions(), journalMemories, ...(recall.pressures?.length ? { systemPressures: recall.pressures } : {}), ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
+    prompt: buildNarrationContext(session, input, opening, { ...narratorPromptOptions(), journalMemories, ...(recalled.pressures?.length ? { systemPressures: recalled.pressures } : {}), ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
     onGenerationCost,
-    onChunk: (chunk) => {
-      streamed += chunk;
-      const partial = parseGmResponse(streamed);
-      if (!writingAnnounced && (partial.gmTick !== null || partial.prose)) {
-        writingAnnounced = true;
-        onProgress?.("writing");
-      }
-      onProse(partial.prose);
-    },
-  });
-  const parsed = parseGmResponse(raw);
+  }, onProse, onProgress);
   if (!parsed.prose) throw new Error("No visible narration");
 
   const createdAt = new Date().toISOString();
@@ -649,34 +688,17 @@ export async function regenerateTurn({
   };
 
   onProgress?.("remembering");
-  const recall = await onceMore(() => recallNarrationJournalMemories({
-    apiKey, model: models.decisionModel, session: rollbackBase, playerInput, onGenerationCost,
-  }), onRetry, freshRecall).catch((error) => {
-    console.warn("Journal memory recall failed; using precise deterministic recall", error);
-    return { memories: retrievePreciseJournal(rollbackBase, playerInput, 12), degraded: true as const, pressures: undefined as undefined | import('../lib/types').SystemPressure[] };
-  });
+  const recall = await startNarrationRecall({ session: rollbackBase, input: playerInput, apiKey, models, onRetry, onGenerationCost });
 
-  let streamed = "";
-  let writingAnnounced = false;
   onProgress?.("planning");
-  const raw = await streamNarration({
+  const { raw, parsed } = await streamVisibleNarration({
     apiKey,
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
     prompt: buildNarrationContext(rollbackBase, playerInput, false, { ...narratorPromptOptions(), journalMemories: recall.memories, ...(recall.pressures?.length ? { systemPressures: recall.pressures } : {}), ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
     onGenerationCost,
-    onChunk: (chunk) => {
-      streamed += chunk;
-      const partial = parseGmResponse(streamed);
-      if (!writingAnnounced && (partial.gmTick !== null || partial.prose)) {
-        writingAnnounced = true;
-        onProgress?.("writing");
-      }
-      onProse(partial.prose);
-    },
-  });
-  const parsed = parseGmResponse(raw);
+  }, onProse, onProgress);
   if (!parsed.prose) throw new Error("No visible narration");
 
   const createdAt = new Date().toISOString();
@@ -899,7 +921,7 @@ export async function closeConversationShift({ shift, ...access }: ConversationA
 }
 
 export async function runDialogueExchange({
-  session, input, typedInput, apiKey, models, read, update, onProse, onMessage, onRetry, onProgress, dice,
+  session, input, typedInput, apiKey, models, read, update, onProse, onMessage, onRetry, onProgress, dice, recall,
 }: Settings & SessionAccess & {
   session: GameSession;
   input: string;
@@ -908,30 +930,24 @@ export async function runDialogueExchange({
   onMessage?: (message: ChatMessage, session: GameSession) => void;
   onProgress?: TurnProgressHandler;
   dice?: { plan: DiceCheckPlan; roll: DiceRollResult };
+  recall?: Promise<JournalMemoryRecall>;
 }): Promise<{ interrupted: boolean }> {
   const dialogue = read()?.activeDialogue;
   if (!dialogue) throw new Error("No active dialogue.");
   const turnNumber = session.turnCount + 1;
   const onGenerationCost = costReporter(session.id, update, turnNumber);
   onProgress?.("remembering");
-  const recall = await onceMore(() => recallNarrationJournalMemories({
-    apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
-  }), onRetry, freshRecall).catch((error) => {
-    console.warn("Dialogue journal memory recall failed", error);
-    return { memories: retrievePreciseJournal(session, input, 12), degraded: true as const, pressures: undefined as undefined | import('../lib/types').SystemPressure[] };
-  });
-  const journalMemories = recall.memories;
+  const recalled = await (recall ?? startNarrationRecall({ session, input, apiKey, models, onRetry, onGenerationCost }));
+  const journalMemories = recalled.memories;
   onProgress?.("planning");
   // volatile scenes: does the world interrupt this exchange?
   // assessed every exchange — dice-resolved chaos is exactly when interruption is likeliest,
   // and danger can erupt mid-conversation in a scene calm when the dialogue started
   const interrupt = await assessDialogueInterruption({
     apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
-    ...(recall.pressures?.length ? { systemPressures: recall.pressures } : {}),
+    ...(recalled.pressures?.length ? { systemPressures: recalled.pressures } : {}),
   }).catch(() => false);
-  let streamed = "";
-  let writingAnnounced = false;
-  const raw = await streamNarration({
+  const { parsed: reply } = await streamVisibleNarration({
     apiKey,
     model: models.dialogueModel,
     thinkingLevel: "low",
@@ -939,20 +955,11 @@ export async function runDialogueExchange({
     prompt: buildDialogueContext(session, input, dialogue, {
       journalMemories,
       interrupt,
-      ...(recall.pressures?.length ? { systemPressures: recall.pressures } : {}),
+      ...(recalled.pressures?.length ? { systemPressures: recalled.pressures } : {}),
       ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}),
     }),
     onGenerationCost,
-    onChunk: (chunk) => {
-      streamed += chunk;
-      if (!writingAnnounced && streamed.trim()) {
-        writingAnnounced = true;
-        onProgress?.("writing");
-      }
-      onProse(parseGmResponse(streamed).prose);
-    },
-  });
-  const reply = parseGmResponse(raw);
+  }, onProse, onProgress, true);
   let text = stripDialogueMarkup(reply.prose).trim() || reply.prose;
   // the narrator voices the player's intent as a YOU: line — surface it as the player's rendered line
   const { voicedIntent, rest } = splitVoicedIntent(text);

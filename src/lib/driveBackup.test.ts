@@ -194,6 +194,47 @@ describe("applying a Google Drive backup", () => {
     vi.stubGlobal("indexedDB", indexedDbBacking);
   });
 
+  it("builds Drive bundles without JSON serialization and batches local asset reads and remote apply", async () => {
+    const game = {
+      ...session("batched", "2026-12-17T11:00:00.000Z"),
+      recentSceneImageIds: ["local-image", "remote-image", "another-image"],
+      musicThemes: ["local-audio", "remote-audio", "another-audio"].map((assetId) => ({
+        id: assetId, mood: "calm" as const, assetId, prompt: "Theme", createdAt: "2026-12-17T11:00:00.000Z",
+      })),
+    };
+    const image = "data:image/png;base64,AA==";
+    const audio = "data:audio/mpeg;base64,AA==";
+    await saveSceneImage("local-image", image);
+    await saveAudioAsset("local-audio", audio);
+    const open = vi.spyOn(indexedDB, "open");
+    const opens = (db: string) => open.mock.calls.filter(([name]) => name === db).length;
+    const stringify = vi.spyOn(JSON, "stringify");
+    const parse = vi.spyOn(JSON, "parse");
+    const local = await createLocalBackup([game], "device", {}).finally(() => {
+      const calls = [stringify.mock.calls.length, parse.mock.calls.length];
+      stringify.mockRestore();
+      parse.mockRestore();
+      expect(calls).toEqual([0, 0]);
+    });
+    expect(local.sessions[0]).toMatchObject({ images: { "local-image": image }, audio: { "local-audio": audio } });
+    expect([opens("litednd-images"), opens("litednd-audio")]).toEqual([1, 1]);
+    open.mockClear();
+
+    const cloud = backup([entry(game,
+      { "local-image": image, "remote-image": image, "another-image": image },
+      { "local-audio": audio, "remote-audio": audio, "another-audio": audio },
+    )]);
+    await applyDriveBackup(cloud, [game], local);
+    expect([opens("litednd-images"), opens("litednd-audio")]).toEqual([2, 2]);
+    expect(await loadSceneImage("another-image")).toBe(image);
+    expect(await loadAudioAsset("another-audio")).toBe(audio);
+
+    const reconciled = await createLocalBackup([game], "device", {});
+    open.mockClear();
+    await applyDriveBackup(cloud, [game], reconciled);
+    expect([opens("litednd-images"), opens("litednd-audio")]).toEqual([0, 0]);
+  });
+
   it("restores assets with stable IDs and removes assets for deleted campaigns", async () => {
     const removed = {
       ...session("removed", "2026-12-17T10:00:00.000Z"),
@@ -242,8 +283,12 @@ describe("applying a Google Drive backup", () => {
         return request;
       },
     });
-    const cloud = backup([entry(game, { "shared-image": "data:image/png;base64,AQ==" })]);
+    const cloud = { ...backup([entry(game, { "shared-image": "data:image/png;base64,AQ==" }, {
+      "new-audio": "data:audio/mpeg;base64,AQ==",
+    })]), narratorPortraits: { "narrator-chronicler": "data:image/png;base64,AQ==" } };
     await expect(applyDriveBackup(cloud, [])).rejects.toThrow("campaign storage denied");
     expect(await loadSceneImage("shared-image")).toBe("data:image/png;base64,AA==");
+    expect(await loadSceneImage("narrator-portrait-narrator-chronicler")).toBeNull();
+    expect(await loadAudioAsset("new-audio")).toBeNull();
   });
 });

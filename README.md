@@ -36,7 +36,7 @@ LiteDnD exists because LLM_DND showed where the other path leads: judgment after
 
 - LiteDnD has no account system, central campaign database, or server-side player state.
 - Campaigns, settings, images, and audio live in browser-local storage; save files can be exported and imported.
-- Players bring their own Google AI Studio key. The browser stores it locally and sends it directly to Google for gameplay.
+- Players bring their own Google AI Studio key. The browser stores it locally and sends it directly to Google for gameplay. A CoArena key also works for the story, conversations and dice; art, voice and music need a Google key.
 - Google Drive app-data sync is the intended way to move campaigns between a player's own devices. Key sync must be a separate explicit opt-in using the same player-owned storage path: set the key on one device, sign in with Google on another, and restore it there.
 - When enabled, key sync stores the key as readable plaintext inside the player's own hidden Drive app data; LiteDnD does not encrypt it. That tradeoff is intentional but not harmless: protect the Google account, rotate exposed keys, and configure usage or spending limits in Google AI Studio.
 

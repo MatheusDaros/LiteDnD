@@ -1,5 +1,6 @@
 "use client";
 
+import { COARENA_TEXT_ONLY } from "@/lib/coArena";
 import { ImagePlus, Upload, UserRound } from "lucide-react";
 import { InfoTip } from "./InfoTip";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -35,7 +36,7 @@ export function SetupPortrait({ portrait, onChange, onGenerate, onTweak, onPendi
         setTweak("");
       }
     } catch (failure) {
-      setError(file && failure instanceof Error ? failure.message : "Could not generate a portrait. Check your image model or upload one instead.");
+      setError(failure instanceof Error && (file || failure.message === COARENA_TEXT_ONLY) ? failure.message : "Could not generate a portrait. Check your image model or upload one instead.");
     } finally {
       setPending(null);
     }
@@ -53,8 +54,8 @@ export function SetupPortrait({ portrait, onChange, onGenerate, onTweak, onPendi
         onChange(image);
         setTweak("");
       }
-    } catch {
-      setError("Could not tweak the portrait. Check your image model or try a simpler change.");
+    } catch (failure) {
+      setError(failure instanceof Error && failure.message === COARENA_TEXT_ONLY ? failure.message : "Could not tweak the portrait. Check your image model or try a simpler change.");
     } finally {
       setPending(null);
     }

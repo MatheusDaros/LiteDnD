@@ -19,7 +19,7 @@ export default function TermsOfService() {
     </LegalSection>
 
     <LegalSection title="Your Google key, costs, and third-party terms">
-      <p>You must provide your own Google AI Studio API key for AI features. You are responsible for that key, for complying with Google’s terms, and for all usage, quota, billing, content, and security consequences of requests made with it through LiteDnD.</p>
+      <p>You must provide your own Google AI Studio or CoArena API key for AI features. You are responsible for that key, for complying with the provider’s terms, and for all usage, quota, billing, content, and security consequences of requests made with it through LiteDnD.</p>
       <p>Google Drive backup, Google sign-in, Google generative AI APIs, Vercel hosting, and Vercel Connect are third-party services. Their terms and privacy policies apply in addition to these Terms. LiteDnD is not responsible for third-party service availability, model output, retention, errors, suspensions, quota limits, or pricing changes.</p>
     </LegalSection>
 

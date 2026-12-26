@@ -355,7 +355,7 @@ export function GmChatPanel({ session, hasKey, onClose, onAsk, onRemoveTweaks, o
           {pending && <p role="status" className="text-sm text-stone-400">The GM is replying…</p>}
         </div>
         <form className="shrink-0 space-y-2 border-t border-stone-800 p-4 sm:px-5" onSubmit={(event) => { event.preventDefault(); void ask(Date.now()); }}>
-          {!hasKey && <p className="text-xs text-stone-400">Add a Google AI Studio key in Settings to chat with the GM.</p>}
+          {!hasKey && <p className="text-xs text-stone-400">Add an API key in Settings to chat with the GM.</p>}
           {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900/90 transition focus-within:border-amber-500/50 focus-within:ring-2 focus-within:ring-amber-500/15">
             <textarea className="block w-full resize-none bg-transparent px-3.5 pb-1 pt-3 text-sm leading-relaxed placeholder:text-stone-400 focus-visible:outline-none! disabled:opacity-60" rows={2} aria-label="Ask the GM" placeholder="Ask the GM a question…" disabled={pending}

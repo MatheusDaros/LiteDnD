@@ -71,7 +71,7 @@ export function MainMenu({ sessions, locked, cloudBackup, apiKeyNeeded, onOpenSe
           <button type="button" className="button" onClick={() => setConfirmNew(false)}>Cancel</button>
         </div>}
         {apiKeyNeeded && <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-amber-300/25 bg-amber-950/20 px-3 py-2 text-sm text-amber-100">
-          <span>LiteDnD runs in this browser, but needs your Google AI Studio key for narration.</span>
+          <span>LiteDnD runs in this browser, but needs your Google AI Studio or CoArena key for narration.</span>
           {onOpenSettings && <button type="button" className="button border-amber-300/40! text-amber-200" onClick={onOpenSettings}>Add key</button>}
         </div>}
       </section>

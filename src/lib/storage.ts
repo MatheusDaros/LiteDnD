@@ -21,6 +21,8 @@ function migrateModelId(model: string): string {
 const keys = {
   apiKey: "litednd:apiKey",
   apiKeyUpdatedAt: "litednd:apiKeyUpdatedAt",
+  aiProvider: "litednd:aiProvider",
+  coArenaKey: "litednd:coArenaKey",
   models: "litednd:models",
   ui: "litednd:ui",
   sessions: "litednd:sessions",
@@ -69,6 +71,24 @@ export function saveApiKey(apiKey: string | null, updatedAt?: string): void {
   const nextUpdatedAt = updatedAt ?? (unchanged ? previousUpdatedAt : null) ?? nextLocalApiKeyTimestamp(previousUpdatedAt);
   write(keys.apiKey, apiKey);
   write(keys.apiKeyUpdatedAt, nextUpdatedAt);
+}
+
+export type AiProvider = "google" | "coarena";
+
+export function loadAiProvider(): AiProvider {
+  return read(keys.aiProvider) === "coarena" ? "coarena" : "google";
+}
+
+export function saveAiProvider(provider: AiProvider): void {
+  write(keys.aiProvider, provider === "google" ? null : provider);
+}
+
+export function loadCoArenaKey(): string | null {
+  return read(keys.coArenaKey);
+}
+
+export function saveCoArenaKey(apiKey: string | null): void {
+  write(keys.coArenaKey, apiKey);
 }
 
 export function loadModelConfig(): ModelConfig {

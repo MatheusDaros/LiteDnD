@@ -4,6 +4,8 @@ import { Bell, Brain, Check, ChevronDown, Coins, Cpu, Crown, Eye, EyeOff, GitBra
 import { setTurnAlerts, turnAlertsEnabled, turnAlertsSupported } from "@/lib/turnAlert";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { IMAGE_STYLE_CONTRACT, validateApiKey } from "@/lib/geminiClient";
+import { isCoArenaKey } from "@/lib/coArena";
+import type { AiProvider } from "@/lib/storage";
 import { estimatePresetTurnCost } from "@/lib/generationCosts";
 import { reconcileApiKeyDraft, resolveSavedApiKey } from "@/lib/apiKeyDraft";
 import { CONFIGURATION_PRESETS, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, MODEL_CATALOG, type ConfigurationPreset, type ModelConfig, type ThinkingPreference, type UiConfig } from "@/lib/types";
@@ -128,12 +130,14 @@ const modelGroups: {
   },
 ];
 
-export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose }: {
+export function SettingsModal({ apiKey, coArenaKey, provider, models, ui, driveBackup, onSave, onClose }: {
   apiKey: string;
+  coArenaKey: string;
+  provider: AiProvider;
   models: ModelConfig;
   ui: UiConfig;
   driveBackup?: ReactNode;
-  onSave: (key: string, models: ModelConfig, ui: UiConfig) => void;
+  onSave: (access: { googleKey: string; coArenaKey: string; provider: AiProvider }, models: ModelConfig, ui: UiConfig) => void;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -142,6 +146,8 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
   const [turnAlerts, setTurnAlertsOn] = useState(turnAlertsEnabled);
   const [turnAlertsBlocked, setTurnAlertsBlocked] = useState(false);
   const [keyDraft, setKeyDraft] = useState({ saved: apiKey, value: apiKey, edited: false });
+  const [draftProvider, setDraftProvider] = useState(provider);
+  const [coArenaDraft, setCoArenaDraft] = useState(coArenaKey);
   const [draft, setDraft] = useState(models);
   const [draftUi, setDraftUi] = useState(ui);
   const [error, setError] = useState("");
@@ -150,8 +156,10 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
   const [validatedKey, setValidatedKey] = useState<string | null>(null);
 
   const { value: key, edited: keyEdited } = reconcileApiKeyDraft(keyDraft, apiKey);
-  const visibleKey = keyEdited ? key : apiKey;
-  const dirty = visibleKey !== apiKey || !sameSettingsObject(draft, models) || !sameSettingsObject(draftUi, ui);
+  const usesCoArena = draftProvider === "coarena";
+  const googleKey = keyEdited ? key : apiKey;
+  const visibleKey = usesCoArena ? coArenaDraft : googleKey;
+  const dirty = googleKey !== apiKey || coArenaDraft !== coArenaKey || draftProvider !== provider || !sameSettingsObject(draft, models) || !sameSettingsObject(draftUi, ui);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   useEffect(() => {
@@ -181,12 +189,23 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
     setValidatedKey(null);
   }
 
+  function changeKey(value: string) {
+    if (usesCoArena || isCoArenaKey(value)) {
+      setDraftProvider("coarena");
+      setCoArenaDraft(value);
+    } else {
+      setKeyDraft({ saved: apiKey, value, edited: true });
+    }
+    resetKeyCheck();
+  }
+
   async function testKey(value = visibleKey.trim()): Promise<boolean> {
     if (!value || keyCheck === "checking") return false;
     const run = ++keyTestRun.current;
     setKeyCheck("checking");
     setError("");
     try {
+      if (isCoArenaKey(value) !== usesCoArena) throw new Error("The key belongs to the other provider.");
       await validateApiKey({ apiKey: value, model: draft.mechanicsModel.trim() });
       if (keyTestRun.current === run) {
         setKeyCheck("valid");
@@ -211,7 +230,8 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
         return;
       }
     }
-    const nextKey = resolveSavedApiKey(key, apiKey, keyEdited);
+    const googleKeyToSave = resolveSavedApiKey(key, apiKey, keyEdited);
+    const nextKey = usesCoArena ? coArenaDraft.trim() : googleKeyToSave;
     if (nextKey && validatedKey !== nextKey && !await testKey(nextKey)) return;
     const styleOverride = draftUi.imageStyleContract?.trim();
     const nextUi = {
@@ -220,7 +240,7 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
       imageStyleContract: styleOverride && styleOverride !== IMAGE_STYLE_CONTRACT ? styleOverride : undefined,
     };
     try {
-      onSave(nextKey, next, nextUi);
+      onSave({ googleKey: googleKeyToSave, coArenaKey: coArenaDraft.trim(), provider: draftProvider }, next, nextUi);
       setDraftUi(nextUi);
     } catch {
       setError("Settings could not be saved in this browser.");
@@ -267,11 +287,16 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
               <label htmlFor="settings-api-key" className="flex items-center gap-2 text-sm font-semibold">
                 <KeyRound size={15} strokeWidth={1.8} className="accent" aria-hidden="true" /> API Key
               </label>
-              <span className="rounded-full border border-stone-700 px-2 py-0.5 text-xs text-stone-400">Optional Drive sync</span>
+              {!usesCoArena && <span className="rounded-full border border-stone-700 px-2 py-0.5 text-xs text-stone-400">Optional Drive sync</span>}
+            </div>
+            <div role="group" aria-label="AI provider" className="mb-2 grid grid-cols-2 gap-2">
+              {([["google", "Google"], ["coarena", "CoArena"]] as const).map(([id, label]) => <button key={id} type="button" aria-pressed={draftProvider === id}
+                className="button justify-center! aria-pressed:border-amber-400/50! aria-pressed:text-amber-200!"
+                onClick={() => { setDraftProvider(id); resetKeyCheck(); }}>{label}</button>)}
             </div>
             <div className="relative">
               <input ref={keyInput} id="settings-api-key" className="field w-full min-w-0 pr-11 text-sm" type={keyVisible ? "text" : "password"}
-                value={visibleKey} onChange={(event) => { setKeyDraft({ saved: apiKey, value: event.target.value, edited: true }); resetKeyCheck(); }} placeholder="Paste your Google AI Studio API key" autoComplete="off" spellCheck={false}
+                value={visibleKey} onChange={(event) => changeKey(event.target.value)} placeholder={usesCoArena ? "Paste your CoArena API key" : "Paste your Google AI Studio API key"} autoComplete="off" spellCheck={false}
                 onPaste={() => window.setTimeout(() => void testKey(keyInput.current?.value.trim() ?? visibleKey.trim()), 0)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") {
@@ -285,21 +310,25 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
               </button>
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs" aria-live="polite">
-              <button type="button" className="subtle-button inline-flex items-center gap-1 px-1.5 py-0.5" disabled={!key.trim() || keyCheck === "checking"} onClick={() => void testKey()}>
+              <button type="button" className="subtle-button inline-flex items-center gap-1 px-1.5 py-0.5" disabled={!visibleKey.trim() || keyCheck === "checking"} onClick={() => void testKey()}>
                 <ShieldCheck size={12} aria-hidden="true" /> {keyCheck === "checking" ? "Testing key…" : "Test key"}
               </button>
               {keyCheck === "valid" && <span className="text-emerald-300">Key verified</span>}
               {keyCheck === "failed" && <>
-                <span role="alert" className="text-rose-300">Google AI could not verify this key.</span>
+                <span role="alert" className="text-rose-300">{usesCoArena ? "CoArena could not verify this key. It may be wrong, out of free usage for today, or CoArena may be down." : "Google AI could not verify this key."}</span>
                 <button type="button" className="subtle-button inline-flex items-center gap-1 px-1.5 py-0.5 text-amber-200" onClick={() => void testKey()}>
                   <RefreshCw size={12} aria-hidden="true" /> Retry
                 </button>
               </>}
             </div>
-            <p className="mt-2 text-xs leading-relaxed text-stone-400">
+            {usesCoArena ? <p className="mt-2 text-xs leading-relaxed text-stone-400">
+              Get a key in <a className="accent underline underline-offset-4" href="https://coarena.ai/account/api" target="_blank" rel="noreferrer">CoArena</a>.
+              {" "}Your browser sends it directly to CoArena. The story, conversations and dice work, on models that may differ from the ones chosen below. Art, voice and music stay off until you switch back to Google.
+              <span className="mt-2 block text-amber-200">CoArena keeps everything you send and may license it to others. You cannot take it back, so leave out anything private.</span>
+            </p> : <p className="mt-2 text-xs leading-relaxed text-stone-400">
               Get a key in <a className="accent underline underline-offset-4" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a>.
               {" "}Your browser sends it directly to Google. Higher-quality image and music models may require a paid-tier key.
-            </p>
+            </p>}
           </section>
 
           <section aria-label="Configuration presets" className="border-t border-stone-800 pt-4">

@@ -6,8 +6,9 @@ import { createCharacterMatcher } from "@/lib/characterLinks";
 import { mergeRefreshedCampaigns } from "@/lib/campaignRefresh";
 import { parseDialogue } from "@/lib/dialogue";
 import {
-  deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
-  clearSessionDeleted, deleteAudioAssets, loadActionDeckOpen, loadActionDraft, loadUiConfig, retireSession, saveActionDeckOpen, saveActionDraft, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSession, saveSessions, saveUiConfig, subscribeCampaignChanges, loadPlayerProfile, savePlayerProfile } from "@/lib/storage";
+  deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadAiProvider, loadApiKey, loadModelConfig, loadCoArenaKey, loadSessions,
+  clearSessionDeleted, deleteAudioAssets, loadActionDeckOpen, loadActionDraft, loadUiConfig, retireSession, saveActionDeckOpen, saveActionDraft, saveActiveSessionId, saveAiProvider, saveApiKey, saveAudioAsset, saveModelConfig, saveCoArenaKey, saveSceneImage, saveSession, saveSessions, saveUiConfig, subscribeCampaignChanges, loadPlayerProfile, savePlayerProfile, type AiProvider } from "@/lib/storage";
+import { COARENA_TEXT_ONLY } from "@/lib/coArena";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type ConversationShift, type GameSession, type MusicMood, type StoryBlock } from "@/lib/types";
 import type { GenerationCostReporter } from "@/lib/generationCosts";
 import { flushQueuedGenerationCosts, queuedGenerationCostSessionIds, sessionGenerationCostReporter } from "@/lib/generationCostQueue";
@@ -135,13 +136,25 @@ function refreshCampaignsFromStorage(): Promise<void> {
 }
 
 function readSettings() {
-  let apiKey = "";
+  const access = { googleKey: "", coArenaKey: "", provider: "google" as AiProvider };
   try {
-    apiKey = loadApiKey() ?? "";
-    return { apiKey, models: loadModelConfig(), ui: loadUiConfig(), unavailable: false };
+    access.googleKey = loadApiKey() ?? "";
+    access.coArenaKey = loadCoArenaKey() ?? "";
+    access.provider = loadAiProvider();
+    return withActiveKey({ ...access, models: loadModelConfig(), ui: loadUiConfig(), unavailable: false });
   } catch {
-    return { apiKey, models: { ...DEFAULT_MODEL_CONFIG }, ui: { ...DEFAULT_UI_CONFIG }, unavailable: true };
+    return withActiveKey({ ...access, models: { ...DEFAULT_MODEL_CONFIG }, ui: { ...DEFAULT_UI_CONFIG }, unavailable: true });
   }
+}
+
+/** Resolves the key in use. CoArena covers text only, so automatic art and voice pause there without changing the saved preferences. */
+function withActiveKey<T extends { googleKey: string; coArenaKey: string; provider: AiProvider; ui: ReturnType<typeof loadUiConfig> }>(settings: T) {
+  const textOnly = settings.provider === "coarena";
+  return {
+    ...settings, textOnly,
+    apiKey: textOnly ? settings.coArenaKey : settings.googleKey,
+    activeUi: textOnly ? { ...settings.ui, autoCharacterPortraits: false, autoSceneImages: false, autoNarrationSpeech: false } : settings.ui,
+  };
 }
 
 type CharacterLinks = {
@@ -716,7 +729,7 @@ export default function GameView() {
 
   function saveSyncedApiKey(apiKey: string | null, updatedAt: string) {
     saveApiKey(apiKey, updatedAt);
-    setSettings((current) => ({ ...current, apiKey: apiKey ?? "", unavailable: false }));
+    setSettings((current) => withActiveKey({ ...current, googleKey: apiKey ?? "", unavailable: false }));
   }
 
   function driveSyncBlockReason(): string | null {
@@ -905,7 +918,7 @@ export default function GameView() {
     try {
       const scene = await regenerateTurn({
         session: target, messageId: message.id, editedPlayerText, apiKey: settings.apiKey, models: settings.models,
-        autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
+        autoCharacterPortraits: () => settingsRef.current.activeUi.autoCharacterPortraits,
         read: () => read(target.id), update: update(target.id),
         onProgress: advanceStreamPhase,
         onProse: (prose) => {
@@ -917,7 +930,7 @@ export default function GameView() {
           : "Some campaign memory updates could not be validated — see the turn's details for what was rejected. The turn was regenerated."),
         onPipelineWarning: handlePipelineWarning,
         onMessage: (regenerated, narratedSession) => {
-          if (settingsRef.current.ui.autoNarrationSpeech) listen(regenerated, narratedSession);
+          if (settingsRef.current.activeUi.autoNarrationSpeech) listen(regenerated, narratedSession);
         },
       });
       if (!scene || typeof scene === "string") {
@@ -928,7 +941,7 @@ export default function GameView() {
             : "The turn could not be regenerated — it is no longer the latest narration.";
         if (editedPlayerText !== undefined) throw new Error(reason);
         showError(reason);
-      } else if (scene.sceneChanged && settingsRef.current.ui.autoSceneImages) {
+      } else if (scene.sceneChanged && settingsRef.current.activeUi.autoSceneImages) {
         void paint(scene.session, scene.message, true);
       }
     } catch (error) {
@@ -1098,6 +1111,10 @@ export default function GameView() {
       setShowSettings(true);
       return;
     }
+    if (settings.textOnly) {
+      showError(COARENA_TEXT_ONLY);
+      return;
+    }
     const player = voiceSession.characterFacts.find(({ isPlayer }) => isPlayer);
     const savedGender = voiceSession.playerProperties?.gender;
     const playerGender = savedGender === "Male" || savedGender === "Female" || savedGender === "None" ? savedGender : undefined;
@@ -1116,7 +1133,7 @@ export default function GameView() {
   }
 
   function speakReply(message: ChatMessage, source: GameSession) {
-    if (settingsRef.current.ui.autoNarrationSpeech) listen(message, source);
+    if (settingsRef.current.activeUi.autoNarrationSpeech) listen(message, source);
   }
 
   function updateMusicStatus(sessionId: string, transform: (current: NonNullable<typeof musicStatus>) => NonNullable<typeof musicStatus>) {
@@ -1128,6 +1145,10 @@ export default function GameView() {
     if (!target || driveSyncBusyStore.read()) return;
     if (!settings.apiKey) {
       setShowSettings(true);
+      return;
+    }
+    if (settings.textOnly) {
+      updateMusicStatus(target.id, (current) => ({ ...current, error: COARENA_TEXT_ONLY }));
       return;
     }
     if (sharedOperationState.musicClaims.current.has(target.id)) return;
@@ -1192,14 +1213,18 @@ export default function GameView() {
 
   async function paint(context: GameSession, message: ChatMessage, automatic = false) {
     if (!settings.apiKey || sharedOperationState.paintClaims.current.has(message.id)) return;
+    if (settings.textOnly) {
+      if (!automatic) showError(COARENA_TEXT_ONLY);
+      return;
+    }
     sharedOperationState.paintClaims.current.add(message.id);
     setPainting((state) => ({ ...state, [message.id]: "pending" }));
     let failed = false;
     try {
       await paintScene({
         session: context, message, apiKey: settings.apiKey, models: settings.models,
-        autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
-        autoSceneImages: automatic ? () => settingsRef.current.ui.autoSceneImages : true,
+        autoCharacterPortraits: () => settingsRef.current.activeUi.autoCharacterPortraits,
+        autoSceneImages: automatic ? () => settingsRef.current.activeUi.autoSceneImages : true,
         read: () => read(context.id), update: update(context.id),
       });
     } catch {
@@ -1224,6 +1249,7 @@ export default function GameView() {
     const scene = read(campaignId)?.activeMessages.findLast(({ role }) => role === "gm")?.prose.trim();
     if (!file && !anchor && !scene) throw new Error("Add a visual anchor or upload a portrait instead.");
     if (!file && !settings.apiKey) throw new Error("Add a Google AI Studio key in Settings to generate a portrait.");
+    if (!file && settings.textOnly) throw new Error(COARENA_TEXT_ONLY);
     const claim = JSON.stringify([campaignId, characterId]);
     if (sharedOperationState.portraitClaims.current.has(claim)) throw new Error("A portrait for this character is already being saved.");
     sharedOperationState.portraitClaims.current.add(claim);
@@ -1249,6 +1275,7 @@ export default function GameView() {
     const character = target?.characterFacts.find(({ id }) => id === characterId);
     if (!campaignId || !target || !character) throw new Error("This character is not available right now.");
     if (!settings.apiKey) throw new Error("Add a Google AI Studio key in Settings to generate reference views.");
+    if (settings.textOnly) throw new Error(COARENA_TEXT_ONLY);
     if (!character.referenceImageId) throw new Error("Generate or upload a portrait first — reference views build on it.");
     const generated = await generateCharacterTurnarounds({
       read: () => read(campaignId), update: update(campaignId),
@@ -1380,7 +1407,7 @@ export default function GameView() {
       } else {
         const played = await runTurn({
           session: scene, input: bakedAction, typedInput: action, opening, apiKey: settings.apiKey, models: settings.models,
-          autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
+          autoCharacterPortraits: () => settingsRef.current.activeUi.autoCharacterPortraits,
           read: () => read(target.id), update: recordTurn,
           dice,
           onProgress: advanceStreamPhase,
@@ -1393,10 +1420,10 @@ export default function GameView() {
             : "Some campaign memory updates could not be validated — see this turn's details for what was rejected. Your story was saved."),
           onPipelineWarning: handlePipelineWarning,
           onMessage: (message, narratedSession) => {
-            if (settingsRef.current.ui.autoNarrationSpeech) listen(message, narratedSession);
+            if (settingsRef.current.activeUi.autoNarrationSpeech) listen(message, narratedSession);
           },
         });
-        if (played && settingsRef.current.ui.autoSceneImages) void paint(played.session, played.message, true);
+        if (played && settingsRef.current.activeUi.autoSceneImages) void paint(played.session, played.message, true);
       }
     } catch {
       const turnSaved = read(target.id)?.turnCount !== target.turnCount;
@@ -1451,7 +1478,7 @@ export default function GameView() {
         const scene = await runTurn({
           session: read(target.id) ?? target, input: committed.plan.playerInput, typedInput: committed.typedInput, opening: false,
           apiKey: settings.apiKey, models: settings.models,
-          autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
+          autoCharacterPortraits: () => settingsRef.current.activeUi.autoCharacterPortraits,
           read: () => read(target.id), update: update(target.id),
           dice: committed,
           onProgress: advanceStreamPhase,
@@ -1464,10 +1491,10 @@ export default function GameView() {
             : "Some campaign memory updates could not be validated — see this turn's details for what was rejected. Your story was saved."),
           onPipelineWarning: handlePipelineWarning,
           onMessage: (message, narratedSession) => {
-            if (settingsRef.current.ui.autoNarrationSpeech) listen(message, narratedSession);
+            if (settingsRef.current.activeUi.autoNarrationSpeech) listen(message, narratedSession);
           },
         });
-        if (scene && settingsRef.current.ui.autoSceneImages) void paint(scene.session, scene.message, true);
+        if (scene && settingsRef.current.activeUi.autoSceneImages) void paint(scene.session, scene.message, true);
       }
     } catch {
       showError("The story could not continue. The dice result is committed — you can retry without rolling again.");
@@ -1586,7 +1613,7 @@ export default function GameView() {
       // inventory-aware, since they become the canonical reference for scene generation.
       // gated on the same automatic-media setting as character portraits: manual-media presets
       // (cheapest) promise no image charges the player did not ask for
-      if (portrait && referenceImageId && settings.ui.autoCharacterPortraits) {
+      if (portrait && referenceImageId && settings.activeUi.autoCharacterPortraits) {
         const access = { read: () => read(next.id), update: update(next.id) };
         void generateCharacterTurnarounds({
           ...access,
@@ -1612,7 +1639,7 @@ export default function GameView() {
     currentSheet?: unknown;
     tweakRequest?: string;
   }): Promise<CharacterSheetProposal & { adjustments: string[] }> {
-    if (!settings.apiKey) throw new Error("A Google AI Studio key is required.");
+    if (!settings.apiKey) throw new Error("An API key is required.");
     return deriveCharacterSheet({
       apiKey: settings.apiKey, model: settings.models.mechanicsModel,
       thinkingLevel: settings.models.mechanicsThinking,
@@ -1812,7 +1839,7 @@ export default function GameView() {
         Saved campaigns could not be read. Check this browser’s storage before starting another story.
       </main> : !session ? <>
         {notice && <p role="alert" className="mx-auto mt-5 px-5 text-sm text-rose-300">{notice}</p>}
-        {showSetup ? <SetupFlow initialDraft={setupDraft ?? undefined} hasKey={Boolean(settings.apiKey)} locked={mutationLocked} onSettings={() => setShowSettings(true)} onBegin={begin} onDeriveSheet={deriveSheet} onImport={restoreSave}
+        {showSetup ? <SetupFlow initialDraft={setupDraft ?? undefined} hasKey={Boolean(settings.apiKey)} canPaint={Boolean(settings.apiKey) && !settings.textOnly} locked={mutationLocked} onSettings={() => setShowSettings(true)} onBegin={begin} onDeriveSheet={deriveSheet} onImport={restoreSave}
           onGeneratePortrait={(world, visualAnchor, physicalProperties) => generateReferencePortrait({
             apiKey: settings.apiKey, model: settings.models.imageModel,
             subject: { world, visualAnchor, physicalProperties, role: "Player character" },
@@ -1831,7 +1858,7 @@ export default function GameView() {
             apiKey: settings.apiKey, model: settings.models.imageModel,
             subject: { world: worldPrompt, visualAnchor: summary, physicalProperties: {}, role: "a person of this world", name },
           })}
-          autoPaintBriefCast={settings.ui.autoCharacterPortraits}
+          autoPaintBriefCast={settings.activeUi.autoCharacterPortraits}
           onAssistant={(kind, input) => reviseSetupWithAssistant({
             apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking, kind, ...input,
           })}
@@ -2013,14 +2040,16 @@ export default function GameView() {
         return playerMessage ? <EditInputDialog key={playerMessage.id} message={playerMessage}
           onClose={() => setEditInputMessageId(null)} onSave={(text) => saveInputEdit(playerMessage, text)} /> : null;
       })()}
-      {showSettings && <SettingsModal apiKey={settings.apiKey} models={settings.models} ui={settings.ui} onClose={() => setShowSettings(false)}
-        driveBackup={campaigns.unavailable ? undefined : <DriveBackupPanel readSessions={loadSessions} apiKey={settings.apiKey} disabled={mutationLocked || campaigns.unavailable}
+      {showSettings && <SettingsModal apiKey={settings.googleKey} coArenaKey={settings.coArenaKey} provider={settings.provider} models={settings.models} ui={settings.ui} onClose={() => setShowSettings(false)}
+        driveBackup={campaigns.unavailable ? undefined : <DriveBackupPanel readSessions={loadSessions} apiKey={settings.googleKey} disabled={mutationLocked || campaigns.unavailable}
           onSynced={applySyncedSessions} onApiKey={saveSyncedApiKey} onSyncBusyChange={(busy) => driveSyncBusyStore.write(busy)} syncBlockReason={driveSyncBlockReason} />}
-        onSave={(apiKey, models, ui) => {
+        onSave={(access, models, ui) => {
           saveModelConfig(models);
           saveUiConfig(ui);
-          saveApiKey(apiKey || null);
-          setSettings({ apiKey, models, ui, unavailable: false });
+          saveApiKey(access.googleKey || null);
+          saveCoArenaKey(access.coArenaKey || null);
+          saveAiProvider(access.provider);
+          setSettings(withActiveKey({ ...access, models, ui, unavailable: false }));
           setShowSettings(false);
         }} />}
       {settings.unavailable && !showSettings && <p role="status" className="px-5 pb-2 text-center text-xs text-stone-400">

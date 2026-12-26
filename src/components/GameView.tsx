@@ -1777,7 +1777,7 @@ export default function GameView() {
               : <div key={message.id} className={message.dialogue ? "player-line max-w-2xl !py-2.5 border-emerald-900/30!" : "player-line max-w-2xl"}>
                   <p className="eyebrow">{message.role === "player" ? "You" : "Story note"}</p>
                   {message.dialogue
-                    ? <div className="mt-2 whitespace-pre-wrap break-words"><DialogueProse text={message.prose} {...characterLinks} /></div>
+                    ? <div className="mt-2 break-words"><DialogueProse text={message.prose} {...characterLinks} /></div>
                     : <p className="mt-2 whitespace-pre-wrap break-words">{message.prose}</p>}
                   {gmMode && message.role === "player" && message.typedInput && <p className="mt-2 border-t border-stone-700/60 pt-1.5 text-xs text-stone-500">Typed: <span className="whitespace-pre-wrap">{message.typedInput}</span></p>}
                   {gmMode && message.role === "player" && editableLatestGm && latestGm && message.turnNumber === latestGm.turnNumber && !message.dialogue && <button type="button" className="subtle-button mt-1.5 text-xs text-amber-300!" disabled={mutationLocked}
@@ -1988,8 +1988,9 @@ export default function GameView() {
                     }}
                     onError={showError} onMissingKey={() => setShowSettings(true)} onGenerationCost={generationCostReporter(session.id)} />
                   {isQueued
-                    ? <button type="button" className="button min-h-10 shrink-0 rounded-xl!" onClick={() => queuedActionStore.write(null)}>Don&apos;t send</button>
-                    : <button type="submit" className="button button-primary min-h-10 shrink-0 rounded-xl!" disabled={composerLocked || session.turnCount === 0 || !input.trim() || Boolean(session.pendingDiceCheck)}>
+                    // the keys stop this press from landing on the Send button that replaces it
+                    ? <button key="cancel" type="button" className="button min-h-10 shrink-0 rounded-xl!" onClick={() => queuedActionStore.write(null)}>Don&apos;t send</button>
+                    : <button key="send" type="submit" className="button button-primary min-h-10 shrink-0 rounded-xl!" disabled={composerLocked || session.turnCount === 0 || !input.trim() || Boolean(session.pendingDiceCheck)}>
                     <ArrowUp size={16} aria-hidden="true" /> Send
                   </button>}
                 </div>

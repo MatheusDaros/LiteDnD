@@ -706,7 +706,7 @@ export async function regenerateTurn({
       || current.pendingCompression || current.activeDialogue || current.pendingDiceCheck
       || current.activeMessages.slice(currentIndex + 1).some(({ dialogue }) => dialogue)) return null;
     beforeCommit = current;
-    if (editedPlayerText === undefined && (currentLatest.variants !== undefined || currentLatest.ledgerPatch !== undefined)) {
+    if (!changedInput && (currentLatest.variants !== undefined || currentLatest.ledgerPatch !== undefined)) {
       const priorCanon: TurnVariant = {
         rawText: currentLatest.rawText, prose: currentLatest.prose, gmTick: currentLatest.gmTick, vectors: currentLatest.vectors,
         ledgerPatch: currentLatest.ledgerPatch, createdAt: currentLatest.createdAt,

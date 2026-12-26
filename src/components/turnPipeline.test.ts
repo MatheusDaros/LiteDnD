@@ -1166,11 +1166,19 @@ describe("turn branching", () => {
     expect(io.streamNarration.mock.lastCall?.[0].prompt).not.toContain("Committed Dice Result");
   });
 
-  it("preserves committed dice and baked input for whitespace-only edits", async () => {
+  it.each(["I pick the lock", "  I pick the lock  "])("preserves committed dice, baked input, and branches for unchanged edit %j", async (editedPlayerText) => {
     const args = branchedDiceTurn();
-    await regenerateTurn({ ...args, editedPlayerText: "  I pick the lock  " });
+    const original = args.session.activeMessages[1];
+    Object.assign(original, { sceneImageId: "original-art", scenePrompt: "The door" });
+    await regenerateTurn({ ...args, editedPlayerText });
     expect(args.read().activeMessages[0]).toBe(args.session.activeMessages[0]);
-    expect(args.read().activeMessages[1].diceCheck).toBe(args.session.activeMessages[1].diceCheck);
+    const gm = args.read().activeMessages[1];
+    expect(gm.diceCheck).toBe(original.diceCheck);
+    expect(gm.variants).toHaveLength(3);
+    expect(gm.variants?.[1]).toMatchObject({ sceneImageId: "original-art", scenePrompt: "The door" });
+    expect(gm.canonIndex).toBe(2);
+    expect(ownedImageIds(args.read())).toContain("original-art");
+    expect(io.deleteSceneImages).not.toHaveBeenCalled();
     expect(io.assessDiceGate).not.toHaveBeenCalled();
     expect(io.bakePlayerAction).not.toHaveBeenCalled();
     expect(io.streamNarration.mock.lastCall?.[0].prompt).toContain("pick the lock with picks");

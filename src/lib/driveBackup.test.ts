@@ -198,8 +198,8 @@ describe("applying a Google Drive backup", () => {
     const game = {
       ...session("batched", "2026-12-17T11:00:00.000Z"),
       recentSceneImageIds: ["local-image", "remote-image", "another-image"],
-      musicThemes: ["local-audio", "remote-audio", "another-audio"].map((assetId) => ({
-        id: assetId, mood: "calm" as const, assetId, prompt: "Theme", createdAt: "2026-12-17T11:00:00.000Z",
+      musicThemes: ([["local-audio", "calm"], ["remote-audio", "tension"]] as const).map(([assetId, mood]) => ({
+        id: assetId, mood, assetId, prompt: "Theme", createdAt: "2026-12-17T11:00:00.000Z",
       })),
     };
     const image = "data:image/png;base64,AA==";
@@ -222,12 +222,12 @@ describe("applying a Google Drive backup", () => {
 
     const cloud = backup([entry(game,
       { "local-image": image, "remote-image": image, "another-image": image },
-      { "local-audio": audio, "remote-audio": audio, "another-audio": audio },
+      { "local-audio": audio, "remote-audio": audio },
     )]);
     await applyDriveBackup(cloud, [game], local);
     expect([opens("litednd-images"), opens("litednd-audio")]).toEqual([2, 2]);
     expect(await loadSceneImage("another-image")).toBe(image);
-    expect(await loadAudioAsset("another-audio")).toBe(audio);
+    expect(await loadAudioAsset("remote-audio")).toBe(audio);
 
     const reconciled = await createLocalBackup([game], "device", {});
     open.mockClear();

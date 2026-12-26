@@ -139,18 +139,28 @@ export function replaceTurnMemorySnapshots(session: GameSession, messageId: stri
   };
 }
 
+export function turnRollbackBlockReason(session: GameSession, messageId?: string): string | undefined {
+  if (session.pendingCompression) return "Choose whether to end the chapter before changing this turn.";
+  if (session.activeDialogue) return "Finish the conversation before changing this turn.";
+  if (session.pendingDiceCheck) return "Finish the pending dice check before changing this turn.";
+  const index = session.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
+  const latest = session.activeMessages[index];
+  if (messageId && latest?.id !== messageId) return "This is no longer the latest narration.";
+  // a conversation that followed this narration extracted its outcomes at exit — rewinding
+  // would erase them from the ledger while the transcript still shows the dialogue
+  if (session.activeMessages.slice(index + 1).some(({ dialogue }) => dialogue)) return "A conversation has followed this narration, so the turn can no longer be changed.";
+  return undefined;
+}
+
 export function buildEditedTurnSession(
   current: GameSession,
   messageId: string,
   replacement: Pick<ChatMessage, "prose" | "rawText"> & { gmTick?: string; vectors?: string[] },
 ): { session: GameSession; playerInput: string; assetCharacters: CharacterFacts[] } | null {
+  if (turnRollbackBlockReason(current, messageId)) return null;
   const index = current.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
   const latest = current.activeMessages[index];
   if (!latest || latest.id !== messageId) return null;
-  // a conversation that followed this narration extracted its outcomes at exit — editing
-  // would rewind the ledger past them while the transcript still shows the dialogue.
-  // editing stays available after a silent exit, where nothing was extracted.
-  if (current.activeMessages.slice(index + 1).some(({ dialogue }) => dialogue)) return null;
   const memoryBefore = latest.memoryBefore ?? { characterFacts: current.characterFacts, ledger: current.ledger };
   const rolledBackFacts = withCurrentReferenceImages(memoryBefore.characterFacts, current.characterFacts);
   const edited: ChatMessage = { ...latest, ...replacement, memoryBefore };
@@ -271,7 +281,7 @@ export async function rewriteEditedTurnMemory({
   const current = read();
   if (!current) throw new Error("This campaign is no longer available.");
   const candidate = buildEditedTurnSession(current, messageId, replacement);
-  if (!candidate) throw new Error("This is no longer the latest GM turn.");
+  if (!candidate) throw new Error(turnRollbackBlockReason(current, messageId) ?? "This is no longer the latest GM turn.");
   const turnNumber = candidate.session.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue)?.turnNumber;
   const onGenerationCost = costReporter(current.id, update, turnNumber);
   const before = { ...candidate.session, activeMessages: candidate.session.activeMessages.slice(0, candidate.session.activeMessages.findIndex(({ id }) => id === messageId)) };
@@ -539,13 +549,12 @@ export function switchTurnVariant({ session, messageId, canonIndex }: {
   messageId: string;
   canonIndex: number;
 }): GameSession | null {
-  if (session.pendingCompression || session.activeDialogue || session.pendingDiceCheck) return null;
+  if (turnRollbackBlockReason(session, messageId)) return null;
   const index = session.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
   const latest = session.activeMessages[index];
   if (!latest || latest.id !== messageId) return null;
   if (!latest.memoryBefore || !latest.variants?.length || latest.canonIndex === undefined) return null;
   if (canonIndex < 0 || canonIndex >= latest.variants.length || canonIndex === latest.canonIndex) return null;
-  if (session.activeMessages.slice(index + 1).some(({ dialogue }) => dialogue)) return null;
 
   const target = latest.variants[canonIndex];
   const memoryBefore = latest.memoryBefore;
@@ -630,11 +639,10 @@ export async function regenerateTurn({
   onMessage?: (message: ChatMessage, session: GameSession) => void;
   autoCharacterPortraits?: GenerationToggle;
 }): Promise<(Scene & { sceneChanged: boolean }) | null | "dice-unavailable" | "snapshot-unavailable"> {
-  if (session.pendingCompression || session.activeDialogue || session.pendingDiceCheck) return null;
+  if (turnRollbackBlockReason(session, messageId)) return null;
   const index = session.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
   const latest = session.activeMessages[index];
   if (!latest || latest.id !== messageId) return null;
-  if (session.activeMessages.slice(index + 1).some(({ dialogue }) => dialogue)) return null;
 
   // regeneration rewinds to the exact pre-turn snapshot. without it there is no faithful
   // rollback — re-extracting onto post-turn memory would duplicate every consequence the
@@ -1101,12 +1109,17 @@ export async function exitDialogue({ read, update, apiKey, models, onRetry, clos
   const session = read();
   if (!session?.activeDialogue) return { exited: false, memoriesPreserved: true };
   const blockId = session.activeDialogue.blockId;
+  const brokeIn = interrupted || session.activeDialogue.interrupted;
+  if (interrupted) {
+    update((current) => current.activeDialogue ? { ...current, activeDialogue: { ...current.activeDialogue, interrupted: true } } : null);
+  }
   const spoken = session.activeMessages.filter((message) => blockId && message.blockId === blockId);
   const summarizing = spoken.length ? summarizeConversation({
     apiKey, model: models.dialogueModel, onGenerationCost: costReporter(session.id, update, session.turnCount),
     transcript: spoken.map((message) => `${message.role}: ${stripDialogueMarkup(message.prose)}`).join("\n").slice(-60_000),
   }).catch(() => undefined) : undefined;
   const memoriesPreserved = await extractDialogueBatch({ read, update, apiKey, models, onRetry }).catch(() => false);
+  if (!memoriesPreserved) return { exited: false, memoriesPreserved: false };
 
   // closing beat: the narrator compresses the conversation into the scene's timeflow so
   // narration mode resumes from a coherent present instead of the last compact exchange
@@ -1127,7 +1140,7 @@ export async function exitDialogue({ read, update, apiKey, models, onRetry, clos
     }
   }
 
-  const [summary, danger] = await Promise.all([summarizing, preExit && interrupted && closingProse ? readDanger({
+  const [summary, danger] = await Promise.all([summarizing, preExit && brokeIn && closingProse ? readDanger({
     session: preExit, input: preExit.activeMessages.findLast(({ role }) => role === "player")?.prose ?? "",
     prose: `${preExit.activeMessages.findLast(({ role }) => role === "gm")?.prose ?? ""}\n\n${closingProse}`,
     apiKey, models, onGenerationCost: costReporter(preExit.id, update, preExit.turnCount),

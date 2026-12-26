@@ -44,7 +44,7 @@ import { TurnDetails } from "./TurnDetails";
 import { ZoomableSceneImage } from "./ZoomableSceneImage";
 import { DiceRollReveal, type DiceReveal } from "./DiceRollReveal";
 import { Embers } from "./Embers";
-import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, asksToEndChapter, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, startNarrationRecall, switchTurnVariant, generateCharacterTurnarounds, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
+import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, asksToEndChapter, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, startNarrationRecall, switchTurnVariant, turnRollbackBlockReason, generateCharacterTurnarounds, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
 import { ConversationShiftDialog } from "./ConversationShiftDialog";
 import { StoryBlockFrame } from "./StoryBlockFrame";
 import { activeDanger, closingReading, dangerBlocks, inEncounter } from "@/lib/danger";
@@ -72,12 +72,16 @@ type CampaignsState = {
   activeId: string | null;
   unavailable: boolean;
   loading: boolean;
+  /** Saved campaigns that failed validation and are not shown. */
+  unreadable?: number;
 };
 
 async function readInitialCampaigns(): Promise<CampaignsState> {
-  const sessions = await loadSessions();
+  let unreadable = 0;
+  const sessions = await loadSessions((count) => { unreadable = count; });
   const savedId = loadActiveSessionId();
   return {
+    unreadable,
     sessions,
     activeId: sessions.find(({ id }) => id === savedId)?.id ?? null,
     unavailable: false,
@@ -119,11 +123,12 @@ function refreshCampaignsFromStorage(): Promise<void> {
       campaignRefreshAgain = false;
       try {
         const refreshBaseline = new Map(campaignStore.read().sessions.map((session) => [session.id, session]));
-        const storedSessions = await loadSessions();
+        let unreadable = 0;
+        const storedSessions = await loadSessions((count) => { unreadable = count; });
         const current = campaignStore.read();
         const sessions = mergeRefreshedCampaigns(storedSessions, current.sessions, refreshBaseline);
         const activeId = current.activeId && sessions.some(({ id }) => id === current.activeId) ? current.activeId : null;
-        campaignStore.write({ ...current, sessions, activeId, unavailable: false, loading: false });
+        campaignStore.write({ ...current, sessions, activeId, unreadable, unavailable: false, loading: false });
       } catch {
         const current = campaignStore.read();
         campaignStore.write({ ...current, unavailable: true, loading: false });
@@ -560,6 +565,7 @@ function diceRecallContext(session: GameSession) {
   });
 }
 
+const CONVERSATION_KEPT = "The conversation could not be saved to memory, so it is still open and nothing said was discarded.";
 const MEMORY_LOST = "Your story is saved, but the GM may forget this turn. To fix that, regenerate the turn from GM Tools.";
 /** An action written while the last turn finishes saving. The text itself stays in the action box until it plays. */
 type QueuedAction = { sessionId: string; text: string; afterMessageId?: string } | null;
@@ -740,11 +746,7 @@ export default function GameView() {
   // belong to the last real narration — editing it rewinds past everything that followed
   const latestGm = session?.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
   const suggestions = session?.activeMessages.findLast(({ role }) => role === "gm")?.vectors ?? [];
-  // editing is blocked once a conversation followed the narration — rewriting it would erase
-  // the dialogue's extracted outcomes while the transcript still shows them (mirrors the pipeline)
-  const editableLatestGm = !session?.activeMessages.slice(
-    session.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue) + 1,
-  ).some(({ dialogue }) => dialogue);
+  const editableLatestGm = Boolean(session && !turnRollbackBlockReason(session));
   const gmMode = Boolean(session && gmModeId === session.id);
   const illustrated = session?.activeMessages.some(({ sceneImageId }) => Boolean(sceneImageId));
   const activeMusicStatus = session && musicStatus?.sessionId === session.id ? musicStatus : null;
@@ -1043,6 +1045,11 @@ export default function GameView() {
   function navigateVariant(message: ChatMessage, canonIndex: number) {
     narrationSpeech.stop();
     if (!session || campaignMutationBusy()) return;
+    const reason = turnRollbackBlockReason(read(session.id) ?? session, message.id);
+    if (reason) {
+      showError(reason);
+      return;
+    }
     // deterministic replay: rollback to the pre-turn snapshot and re-apply the target
     // variant's committed extraction — no model calls, instant and free
     update(session.id)((current) => switchTurnVariant({ session: current, messageId: message.id, canonIndex }));
@@ -1060,8 +1067,11 @@ export default function GameView() {
       return;
     }
     const target = read(session.id) ?? session;
-    if (editedPlayerText !== undefined && target.pendingCompression) {
-      throw new Error("Choose whether to end the chapter before editing input.");
+    const blockReason = turnRollbackBlockReason(target, message.id);
+    if (blockReason) {
+      if (editedPlayerText !== undefined) throw new Error(blockReason);
+      showError(blockReason);
+      return;
     }
     operationStore.write("turn");
     setNotice("");
@@ -1086,7 +1096,7 @@ export default function GameView() {
           ? "This turn's dice outcome predates regeneration support — it cannot be re-narrated faithfully."
           : scene === "snapshot-unavailable"
             ? "This turn predates memory snapshots — regenerating it would duplicate its consequences, so it is not eligible."
-            : "The turn could not be regenerated — it is no longer the latest narration.";
+            : turnRollbackBlockReason(read(target.id) ?? target, message.id) ?? "The turn could not be regenerated — it is no longer the latest narration.";
         if (editedPlayerText !== undefined) throw new Error(reason);
         showError(reason);
       } else if (scene.sceneChanged && settingsRef.current.ui.autoSceneImages) {
@@ -1428,9 +1438,11 @@ export default function GameView() {
     if (!generated) throw new Error("The reference views could not be generated right now — one may already be in progress.");
   }
 
+  /** False when a conversation had to stay open, so the action that would end it must not play. */
   async function openConversation(id: string, shift?: ConversationShift | null) {
-    if (!shift) return;
-    await openConversationShift({ read: () => read(id), update: update(id), apiKey: settings.apiKey, models: settings.models, onRetry: markStreamSlow, shift });
+    if (!shift) return true;
+    const { memoriesPreserved } = await openConversationShift({ read: () => read(id), update: update(id), apiKey: settings.apiKey, models: settings.models, onRetry: markStreamSlow, shift });
+    return memoriesPreserved;
   }
 
   /** Whether everyone who was leaving has left. */
@@ -1537,7 +1549,16 @@ export default function GameView() {
         if (preparation.kind === "resolved") dice = { plan: preparation.plan, roll: preparation.roll };
       }
       // the conversation changes only once the action really plays, so canceling a roll leaves it untouched
-      await openConversation(target.id, decided?.shift);
+      if (!await openConversation(target.id, decided?.shift)) {
+        settled = false;
+        if (read(target.id)?.pendingDiceCheck) {
+          showError(`${CONVERSATION_KEPT} Your roll is saved, so trying again will not roll again.`);
+        } else {
+          updateInput(action, target.id);
+          showError(`${CONVERSATION_KEPT} Your action is still in the box below.`);
+        }
+        return;
+      }
       const scene = read(target.id) ?? target;
       if (!opening && scene.activeDialogue) {
         const outcome = await runDialogueExchange({
@@ -1552,7 +1573,7 @@ export default function GameView() {
         if (outcome.interrupted) {
           const result = await exitDialogue({ interrupted: true, read: () => read(target.id), update: recordTurn, apiKey: settings.apiKey, models: settings.models, onRetry: markStreamSlow });
           settled = result.memoriesPreserved;
-          setNotice("The scene interrupts — the conversation is cut short.");
+          setNotice(result.memoriesPreserved ? "The scene interrupts — the conversation is cut short." : `The scene interrupts. ${CONVERSATION_KEPT} Leave it to try again.`);
         } else settled = await closeConversation(target.id, decided?.shift, dice?.roll);
       } else {
         const played = await runTurn({
@@ -1615,7 +1636,11 @@ export default function GameView() {
       pendingDiceRecall.current = null;
       if (!target.pendingDiceCheck.roll) setDiceReveal({ sessionId: target.id, plan: committed.plan, roll: committed.roll });
       beginTurnStream(target, committed.plan.playerInput, "remembering");
-      await openConversation(target.id, target.pendingDiceCheck.conversationShift);
+      if (!await openConversation(target.id, target.pendingDiceCheck.conversationShift)) {
+        settled = false;
+        showError(`${CONVERSATION_KEPT} Your roll is saved, so trying again will not roll again.`);
+        return;
+      }
       const current = read(target.id) ?? target;
       const recall = pendingRecall && pendingRecall.planId === committed.plan.id
         && pendingRecall.input === committed.plan.playerInput && pendingRecall.model === settings.models.decisionModel
@@ -1634,7 +1659,7 @@ export default function GameView() {
         if (outcome.interrupted) {
           const result = await exitDialogue({ interrupted: true, read: () => read(target.id), update: update(target.id), apiKey: settings.apiKey, models: settings.models, onRetry: markStreamSlow });
           settled = result.memoriesPreserved;
-          setNotice("The scene interrupts — the conversation is cut short.");
+          setNotice(result.memoriesPreserved ? "The scene interrupts — the conversation is cut short." : `The scene interrupts. ${CONVERSATION_KEPT} Leave it to try again.`);
         } else settled = await closeConversation(target.id, target.pendingDiceCheck.conversationShift, committed.roll);
       } else {
         const scene = await runTurn({
@@ -1682,11 +1707,16 @@ export default function GameView() {
     const target = session;
     if (!target?.activeDialogue || campaignMutationBusy()) return;
     operationStore.write("turn");
+    setNotice("");
     try {
-      await exitDialogue({
+      const { memoriesPreserved } = await exitDialogue({
         read: () => read(target.id), update: update(target.id),
         apiKey: settings.apiKey, models: settings.models,
       });
+      if (!memoriesPreserved) showError(`${CONVERSATION_KEPT} Try leaving again.`);
+    } catch (error) {
+      console.error("The conversation could not be closed", error);
+      showError("The conversation could not be closed. Try leaving again.");
     } finally {
       operationStore.write(null);
     }
@@ -2005,6 +2035,9 @@ export default function GameView() {
         Saved campaigns could not be read. Check this browser’s storage before starting another story.
       </main> : !session ? <>
         {notice && <p role="alert" className="mx-auto mt-5 px-5 text-sm text-rose-300">{notice}</p>}
+        {campaigns.unreadable ? <p role="alert" className="mx-auto mt-5 max-w-2xl px-5 text-sm text-rose-300">
+          {campaigns.unreadable === 1 ? "A saved campaign is damaged and is not shown. It has" : `${campaigns.unreadable} saved campaigns are damaged and are not shown. They have`} not been deleted from this browser.
+        </p> : null}
         {showSetup ? <SetupFlow initialDraft={setupDraft ?? undefined} hasKey={Boolean(settings.apiKey)} locked={mutationLocked} onSettings={() => setShowSettings(true)} onBegin={begin} onDeriveSheet={deriveSheet} onImport={restoreSave}
           onGeneratePortrait={(world, visualAnchor, physicalProperties) => generateReferencePortrait({
             apiKey: settings.apiKey, model: settings.models.imageModel,

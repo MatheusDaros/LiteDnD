@@ -21,11 +21,15 @@ const sessionKey = `${"a".repeat(64)}.${"b".repeat(64)}`;
 const session = `litednd_drive_key=${sessionKey}`;
 const subject = createHash("sha256").update(sessionKey).digest("hex");
 
+let clients = 0;
+
 function request(path = "http://localhost:3000/api/drive/connect?mode=authorize", cookie?: string): NextRequest {
   return new NextRequest(path, {
     method: "POST",
     headers: {
       "x-litednd-drive-api": "1",
+      // each request is its own client, so the per-address limit does not carry across tests
+      "x-real-ip": `test-${++clients}`,
       ...(cookie ? { cookie } : {}),
     },
   });

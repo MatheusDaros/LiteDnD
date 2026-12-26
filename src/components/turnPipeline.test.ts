@@ -1339,6 +1339,29 @@ describe("changing who is in a conversation", () => {
     expect(context).toMatch(/Line heard\n\([^)]*leaves[^)]*\)\n4\. gm: Line missed\n\([^)]*joins now/);
   });
 
+  it("still knows what someone missed when a new conversation starts", async () => {
+    const access = talk();
+    io.summarizeConversation.mockResolvedValue("They agreed.");
+    access.update((session) => ({
+      ...session, storyBlocks: [{ id: "b1", kind: "talk", people: ["serah", "orsin"] }],
+      activeDialogue: { ...session.activeDialogue!, blockId: "b1", participantIds: ["serah", "orsin"] },
+      activeMessages: session.activeMessages.map((message) => ({ ...message, blockId: "b1" })),
+    }));
+    await changeDialogueParticipants({ ...access, ...settings, joining: [], leaving: ["orsin"] });
+    access.update((session) => ({
+      ...session, activeMessages: [...session.activeMessages, { id: "price", role: "gm", turnNumber: 2, rawText: "Ninety gold.", prose: "Ninety gold.", dialogue: true, blockId: "b1", createdAt: "" }],
+    }));
+    await exitDialogue({ ...access, ...settings, closingBeat: false });
+    await enterDialogue({ ...access, ...settings, participantIds: ["serah"] });
+    expect(access.read().activeDialogue?.absences).toEqual({ orsin: [{ after: "m2" }] });
+    await changeDialogueParticipants({ ...access, ...settings, joining: ["orsin"], leaving: ["serah"] });
+    await exitDialogue({ ...access, ...settings, closingBeat: false });
+    await enterDialogue({ ...access, ...settings, participantIds: ["orsin"] });
+    const session = access.read();
+    expect(session.activeDialogue?.absences?.orsin).toEqual([{ after: "m2", until: "price" }]);
+    expect(buildDialogueContext(session, "What did we agree?", session.activeDialogue!)).toContain('"didNotHear":"messages 3 to 3"');
+  });
+
   it("lets people leave only once the action has played, and repeats safely", async () => {
     const access = talk();
     const shift = { joining: ["orsin"], leaving: ["serah"], ends: false };
@@ -1416,7 +1439,7 @@ describe("the block a conversation plays out in", () => {
     io.streamNarration.mockResolvedValueOnce("The lamp gutters.");
     await exitDialogue({ ...settings, ...access });
     const { storyBlocks, activeMessages } = access.read();
-    expect(storyBlocks).toEqual([{ id: expect.any(String), kind: "talk", people: ["serah", "orsin"], ended: true, summary: "The patrols have doubled." }]);
+    expect(storyBlocks).toEqual([{ id: expect.any(String), kind: "talk", people: ["serah", "orsin"], ended: true, absences: { orsin: [{ until: expect.any(String) }] }, summary: "The patrols have doubled." }]);
     expect(activeMessages.map(({ blockId }) => blockId)).toEqual(Array(3).fill(storyBlocks?.[0].id));
   });
 

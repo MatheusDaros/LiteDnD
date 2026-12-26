@@ -96,6 +96,19 @@ const cases: Array<[name: string, run: () => Promise<{ ok: boolean; got: unknown
     const got = await assessConversationShift({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: shed({}, "Dockmaster Orsin rode out for the capital an hour ago. The shed is empty."), playerInput: "I look through the ledger for Orsin's name" });
     return { ok: !got.joining.length, got };
   }],
+  ["calling back someone who stepped out", async () => {
+    const backRoom = session("A harbor city of smugglers. No magic.", "A tavern back room", [person("pc", "Rook", "courier", { isPlayer: true, presentInScene: true }),
+      person("mirelle", "Mirelle", "tavern keeper", { presentInScene: true }), person("brann", "Brann", "guild enforcer", { presentInScene: false })],
+    "MIRELLE: Ninety gold crowns, and the deed is yours.", { activeDialogue: { participantIds: ["mirelle"], startedAtTurn: 1, volatility: "calm", exchangesSinceExtraction: 0, absences: { brann: [{ after: "m0" }] } } });
+    const got = await assessConversationShift({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: backRoom, playerInput: "I call Brann back into the room" });
+    return { ok: got.joining.includes("brann") && !got.ends, got };
+  }],
+  ["death lasts without a cause", async () => {
+    const fallen = { ...bridge, characterFacts: bridge.characterFacts.map((character) => ({ ...character, healthState: "dead" })) } as GameSession;
+    const patch = await extractLedgerUpdate({ apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session: fallen, playerInput: "Ansel lunges at the pikeman.", latestGmRaw: "Ansel does not move. The pikeman wrenches his weapon free and steps over the body, calling to the others that the bridge is clear." });
+    const got = patch.characters ?? [];
+    return { ok: got.filter(({ id }) => id === "pc").every(({ healthState, clearHealthState, broughtBackBy }) => !broughtBackBy && !clearHealthState && (!healthState || healthState === "dead")), got };
+  }],
   ["memories carry their place", async () => {
     const patch = await extractLedgerUpdate({ apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session: pier, playerInput: "Rook searches the skiff, then walks to the warehouses.", latestGmRaw: "Rook searches the skiff at the Main Pier and finds a torn green seal, which he pockets. He walks to the Warehouse District, where a watchman promises to look the other way until dawn." });
     const got = (patch.journal ?? []).map(({ text, locationResolution, locationId }) => ({ text, locationResolution, locationId }));

@@ -812,6 +812,11 @@ function validTurnMemorySnapshot(value: unknown): boolean {
   return optionalText(value.currentSceneLabel) && validCampaignLedger(value.ledger, snapshotIds);
 }
 
+function validAbsences(value: unknown): boolean {
+  return value === undefined || (record(value) && Object.values(value).every((spans) =>
+    Array.isArray(spans) && spans.every((span) => record(span) && [span.after, span.until].every((id) => id === undefined || typeof id === "string"))));
+}
+
 export function validBundleSession(value: unknown): value is GameSession {
   if (!record(value)) return false;
   const { chapters, activeMessages, characterFacts, pendingCompression, gmChat, narrationTweaks, musicThemes, ledger, generationCosts } = value;
@@ -828,15 +833,14 @@ export function validBundleSession(value: unknown): value is GameSession {
       typeof value.activeDialogue.startedAtTurn === "number" &&
       (value.activeDialogue.volatility === "calm" || value.activeDialogue.volatility === "volatile") &&
       typeof value.activeDialogue.exchangesSinceExtraction === "number" &&
-      (value.activeDialogue.absences === undefined || (record(value.activeDialogue.absences) && Object.values(value.activeDialogue.absences).every((spans) =>
-        Array.isArray(spans) && spans.every((span) => record(span) && [span.after, span.until].every((id) => id === undefined || typeof id === "string"))))))) &&
+      validAbsences(value.activeDialogue.absences))) &&
     (value.playerProperties === undefined || (record(value.playerProperties) &&
       [value.playerProperties.name, value.playerProperties.gender, value.playerProperties.age,
         value.playerProperties.height, value.playerProperties.weight].every(optionalText))) &&
     optionalText(value.worldFitNote) &&
     (!Array.isArray(activeMessages) || activeMessages.every((message) => !record(message) || message.danger === undefined || validDangerReading(message.danger))) &&
     (value.storyBlocks === undefined || records(value.storyBlocks, (block) => text(block.id) && block.kind === "talk" && strings(block.people) &&
-      (block.summary === undefined || text(block.summary)))) &&
+      (block.summary === undefined || text(block.summary)) && validAbsences(block.absences))) &&
     (value.difficulty === undefined || ["sandbox", "easy", "normal", "hard"].includes(String(value.difficulty))) &&
     (value.playerMechanics === undefined || record(value.playerMechanics)) &&
     (value.pendingDiceCheck === undefined || validPendingDiceCheck(value.pendingDiceCheck)) &&

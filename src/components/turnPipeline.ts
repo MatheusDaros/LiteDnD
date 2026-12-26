@@ -35,7 +35,7 @@ import type { TurnProgressPhase } from "../lib/turnProgress";
 import { messageSceneImageIds, ownedImageIds } from "../lib/sessionImages";
 import { deleteSceneImages, loadSceneImage, saveSceneImage } from "../lib/storage";
 import { activeDanger, endedElsewhere, inEncounter } from "../lib/danger";
-import type { CharacterFacts, ChatMessage, ConversationShift, DangerReading, GameSession, ModelConfig, PendingCompression, StoryBlock, TurnMemorySnapshot, TurnVariant } from "../lib/types";
+import type { ActiveDialogue, CharacterFacts, ChatMessage, ConversationShift, DangerReading, GameSession, ModelConfig, PendingCompression, StoryBlock, TurnMemorySnapshot, TurnVariant } from "../lib/types";
 
 type Settings = { apiKey: string; models: ModelConfig; /** Called when a background step is tried again, so the turn takes longer. */ onRetry?: () => void };
 type GenerationToggle = boolean | (() => boolean);
@@ -831,6 +831,14 @@ export async function regenerateTurn({
 }
 
 
+type Absences = NonNullable<ActiveDialogue["absences"]>;
+
+/** Ends each person's time away at the last thing said without them. */
+function endAbsences(absences: Absences, ids: string[], lastSpoken: string): Absences {
+  return { ...absences, ...Object.fromEntries(ids.flatMap((id) => absences[id]
+    ? [[id, absences[id].map((away) => away.until ? away : { ...away, until: lastSpoken })]] : [])) };
+}
+
 export async function enterDialogue({
   read, update, apiKey, models, participantIds,
 }: Settings & SessionAccess & { participantIds: string[] }): Promise<boolean> {
@@ -845,13 +853,19 @@ export async function enterDialogue({
     onGenerationCost: costReporter(session.id, update, session.turnCount),
   }).catch(() => false);
   const blockId = crypto.randomUUID();
-  const saved = update((current) => current.activeDialogue || current.pendingDiceCheck?.status === "awaiting-confirmation" ? null : {
-    ...current,
-    storyBlocks: [...(current.storyBlocks ?? []), { id: blockId, kind: "talk", people: valid }],
-    // presence in conversation is canonical fact: participants are in the scene while the dialogue lasts
-    characterFacts: current.characterFacts.map((character) =>
-      valid.includes(character.id) && character.presentInScene !== true ? { ...character, presentInScene: true } : character),
-    activeDialogue: { blockId, participantIds: valid, startedAtTurn: current.turnCount, volatility: volatile ? "volatile" : "calm", exchangesSinceExtraction: 0 },
+  const saved = update((current) => {
+    if (current.activeDialogue || current.pendingDiceCheck?.status === "awaiting-confirmation") return null;
+    const missed = current.storyBlocks?.findLast(({ kind }) => kind === "talk")?.absences;
+    const lastSpoken = current.activeMessages.findLast((message) => message.dialogue)?.id;
+    const absences = missed && lastSpoken ? endAbsences(missed, valid, lastSpoken) : undefined;
+    return {
+      ...current,
+      storyBlocks: [...(current.storyBlocks ?? []), { id: blockId, kind: "talk", people: valid }],
+      // presence in conversation is canonical fact: participants are in the scene while the dialogue lasts
+      characterFacts: current.characterFacts.map((character) =>
+        valid.includes(character.id) && character.presentInScene !== true ? { ...character, presentInScene: true } : character),
+      activeDialogue: { blockId, participantIds: valid, startedAtTurn: current.turnCount, volatility: volatile ? "volatile" : "calm", exchangesSinceExtraction: 0, ...(absences ? { absences } : {}) },
+    };
   });
   return Boolean(saved);
 }
@@ -870,13 +884,16 @@ export async function changeDialogueParticipants({
     const participantIds = [...dialogue.participantIds.filter((id) => !leaving.includes(id)), ...arriving];
     if (!participantIds.length) return null;
     const lastSpoken = current.activeMessages.findLast((message) => message.dialogue && message.turnNumber > dialogue.startedAtTurn)?.id;
-    const absences = { ...dialogue.absences };
+    let absences = { ...dialogue.absences };
     if (lastSpoken) {
       for (const id of departing) absences[id] = [...(absences[id] ?? []), { after: lastSpoken }];
-      for (const id of arriving) absences[id] = [...(absences[id] ?? [{}])].map((away) => away.until ? away : { ...away, until: lastSpoken });
+      for (const id of arriving) absences[id] ??= [{}];
+      absences = endAbsences(absences, arriving, lastSpoken);
     }
     return {
       ...current, activeDialogue: { ...dialogue, participantIds, absences },
+      characterFacts: current.characterFacts.map((character) =>
+        arriving.includes(character.id) && character.presentInScene !== true ? { ...character, presentInScene: true } : character),
       storyBlocks: current.storyBlocks?.map((block) => block.id === dialogue.blockId ? { ...block, people: [...new Set([...block.people, ...arriving])] } : block),
     };
   }));
@@ -1110,7 +1127,7 @@ export async function exitDialogue({ read, update, apiKey, models, onRetry, clos
     delete next.activeDialogue;
     // a conversation that never got a word in leaves nothing to fold
     next.storyBlocks = current.storyBlocks?.flatMap((block): StoryBlock[] => block.id !== blockId ? [block]
-      : spoken.length || closingProse ? [{ ...block, ended: true, ...(summary ? { summary } : {}) }] : []);
+      : spoken.length || closingProse ? [{ ...block, ended: true, ...(current.activeDialogue?.absences ? { absences: current.activeDialogue.absences } : {}), ...(summary ? { summary } : {}) }] : []);
     if (closingProse) {
       next.activeMessages = [...next.activeMessages, {
         id: crypto.randomUUID(), role: "gm" as const, turnNumber: current.turnCount,

@@ -36,6 +36,8 @@ export interface CharacterLedgerPatch {
   /** Durable agenda evolution: partial updates merge into the character's existing agenda; progress moves forward, never sideways. */
   agenda?: { want?: string; scheme?: string; leverage?: string; progress?: string };
   healthState?: string;
+  /** What in the story returned someone who was dead. The GM decides; without it a death stands. */
+  broughtBackBy?: string;
   clearHealthState?: boolean;
   addConditions?: string[];
   removeConditions?: string[];
@@ -220,6 +222,11 @@ function sameStack(item: InventoryItem, name: string, state: string | undefined,
 
 function cloneState(characterFacts: CharacterFacts[], ledger: CampaignLedger): { characterFacts: CharacterFacts[]; ledger: CampaignLedger } {
   return structuredClone({ characterFacts, ledger });
+}
+
+/** Extraction is told to record a death as exactly "dead". */
+export function isDead(healthState: string | undefined): boolean {
+  return healthState?.trim().toLowerCase() === "dead";
 }
 
 function rejectionsPush(rejected: LedgerRejection[], section: LedgerRejection["section"], index: number, reason: string) {
@@ -420,7 +427,10 @@ export function applyLedgerPatch(
     }
     // a named state replaces the old one, so a clear sent beside it has nothing left to say
     const health = clean(characterPatch.healthState);
-    if (health) target.healthState = health;
+    const unexplainedReturn = isDead(target.healthState) && !clean(characterPatch.broughtBackBy)
+      && (health ? !isDead(health) : characterPatch.clearHealthState);
+    if (unexplainedReturn) rejectionsPush(rejected, "characters", index, `${target.name} is dead, and nothing in the story was named as bringing them back`);
+    else if (health) target.healthState = health;
     else if (characterPatch.clearHealthState) delete target.healthState;
     target.conditions = removeStrings(target.conditions ?? [], characterPatch.removeConditions);
     const mergedConditions = mergeFacts(target.conditions, characterPatch.addConditions);
@@ -939,6 +949,7 @@ export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
         clearLocation: optionalBoolean(character.clearLocation, `characters.${index}.clearLocation`),
         presence: presence as PresencePatch | undefined,
         healthState: optionalString(character.healthState, `characters.${index}.healthState`),
+        broughtBackBy: optionalString(character.broughtBackBy, `characters.${index}.broughtBackBy`),
         clearHealthState: optionalBoolean(character.clearHealthState, `characters.${index}.clearHealthState`),
         addConditions: optionalStringArray(character.addConditions, `characters.${index}.addConditions`),
         removeConditions: optionalStringArray(character.removeConditions, `characters.${index}.removeConditions`),

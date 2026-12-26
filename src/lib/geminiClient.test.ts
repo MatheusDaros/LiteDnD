@@ -1118,6 +1118,28 @@ describe("who assessConversationShift asks about", () => {
   });
 });
 
+describe("calling someone back into a conversation", () => {
+  const read = (absences: object | undefined, answers: object) => {
+    sdk.decide.mockReset();
+    sdk.decide.mockResolvedValue({ answers });
+    return assessConversationShift({ apiKey: "key", model: "decision", playerInput: "I call Brann back into the room", session: {
+      currentSceneLabel: "Back room",
+      characterFacts: [{ id: "mirelle", name: "Mirelle", role: "keeper", presentInScene: true }, { id: "brann", name: "Brann", role: "enforcer", presentInScene: false }],
+      activeMessages: [], activeDialogue: { participantIds: ["mirelle"], startedAtTurn: 1, volatility: "calm", exchangesSinceExtraction: 0, absences },
+    } as unknown as GameSession });
+  };
+  const yes = { type: "noul", noul: 0.95 };
+  it("brings back whoever stepped out, even when the action also reads as an ending", async () => {
+    expect(await read({ brann: [{ after: "m1" }] }, { person_1: yes, ends: yes })).toEqual({ joining: ["brann"], leaving: [], ends: false });
+  });
+  it("does not offer someone who never took part, or who has already returned", async () => {
+    for (const absences of [undefined, { brann: [{ after: "m1", until: "m2" }] }]) {
+      await read(absences, {});
+      expect(Object.keys(sdk.decide.mock.calls[0][0].questions)).not.toContain("person_1");
+    }
+  });
+});
+
 describe("dice checks", () => {
   const plan = async (check: object, separateGoals: object[] = []) => {
     const outcome = { publicSummary: "It ends.", narrationDetails: "It ends." };

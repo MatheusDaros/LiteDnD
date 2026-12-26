@@ -1505,6 +1505,7 @@ export const ledgerPatchJsonSchema = {
           clearLocation: { type: "boolean" },
           presence: { ...stringSchema, enum: ["present", "absent", "unknown"] },
           healthState: stringSchema,
+          broughtBackBy: stringSchema,
           clearHealthState: { type: "boolean" },
           addConditions: stringArraySchema,
           removeConditions: stringArraySchema,
@@ -1704,6 +1705,11 @@ async function describeChosenDanger(request: ModelRequest & { session: GameSessi
   return result.danger.replace(/\s+/g, " ").trim().slice(0, 160);
 }
 
+/** Left the conversation that is still going, so the player can call them back. */
+function steppedAway(session: GameSession, id: string): boolean {
+  return Boolean(session.activeDialogue?.absences?.[id]?.some(({ until }) => !until));
+}
+
 /** Reads whether the player's own words start, change or end a conversation. Never guesses: a failed call changes nothing. */
 /** Unknown presence is asked about, not read as absence, for anyone the recent story or the player names. */
 function conversationCandidates(session: GameSession, playerInput: string): GameSession["characterFacts"] {
@@ -1712,7 +1718,7 @@ function conversationCandidates(session: GameSession, playerInput: string): Game
   const named = new Set(createCharacterMatcher(session.characterFacts)(recent).flatMap(({ characterId }) => characterId ? [characterId] : []));
   const others = session.characterFacts.filter(({ isPlayer }) => !isPlayer);
   const certain = others.filter(({ id, presentInScene }) => presentInScene === true || current.includes(id));
-  const uncertain = others.filter(({ id, presentInScene }) => presentInScene === undefined && !current.includes(id) && named.has(id));
+  const uncertain = others.filter(({ id, presentInScene }) => (presentInScene === undefined || steppedAway(session, id)) && !current.includes(id) && named.has(id));
   return [...certain, ...uncertain].slice(0, 12);
 }
 
@@ -1729,10 +1735,11 @@ export async function assessConversationShift(request: ModelRequest & { session:
       : current.length
         ? `true ONLY if this action brings ${name} into the ongoing conversation: the player calls them over, addresses them directly or asks them something. false if ${name} is merely mentioned or looked at`
         : `true ONLY if this action opens a back-and-forth talk with ${name}: the player approaches them to talk, or addresses them expecting an answer. false for a passing remark, a shouted order in a fight, talking ABOUT them, watching them, or any action whose main point is not talking` };
-    if (person.presentInScene !== true && !current.includes(person.id)) questions[`person_${index}`].instructions += `. ${name} is only possibly present: true also requires that recentTranscript leaves them within speaking distance`;
+    if (steppedAway(session, person.id)) questions[`person_${index}`].instructions += `. ${name} left this conversation earlier: calling or fetching them back brings them in, whatever their distance`;
+    else if (person.presentInScene !== true && !current.includes(person.id)) questions[`person_${index}`].instructions += `. ${name} is only possibly present: true also requires that recentTranscript leaves them within speaking distance`;
   }
   questions.danger = { type: "noul", instructions: "true ONLY if the player character knowingly steps into immediate danger with this action: attacking or provoking someone able to fight back, charging into a fight, entering an obvious deadly hazard, or giving chase to somebody dangerous. The danger must be plain to the character and follow even if the action goes well. false when it is only dangerous if something goes wrong (stealing, sneaking, climbing, lying), when the character has no reason to expect danger, for threats and arguments, and for harmless actions" };
-  if (current.length) questions.ends = { type: "noul", instructions: "true ONLY if this action ends the whole conversation: the player says goodbye and goes, walks away, or turns to a different activity. false for pauses, silence, gestures, threats or a change of subject" };
+  if (current.length) questions.ends = { type: "noul", instructions: "true ONLY if this action ends the whole conversation: the player says goodbye and goes, walks away, or turns to a different activity. false for pauses, silence, gestures, threats, a change of subject, or bringing another person into it" };
   try {
     const response = await createClient(apiKey).decisions.create({
       api_version: "v1beta",
@@ -1756,6 +1763,8 @@ export async function assessConversationShift(request: ModelRequest & { session:
       const danger = await describeChosenDanger(request).catch(() => "This will not end quietly.");
       return { joining: [], leaving: [], ends: current.length > 0, danger };
     }
+    // calling back someone who stepped out continues the same talk
+    if (joining.some((id) => steppedAway(session, id))) return { joining, leaving, ends: false };
     if (everyoneLeaves || votedYes(response.answers?.ends)) return { joining: [], leaving: [], ends: true };
     return { joining, leaving, ends: false };
   } catch {

@@ -107,7 +107,8 @@ it("keeps extraction input compact instead of resending the whole chapter transc
   // state/new-money/coinage rules — each sentence there pins a failure observed in live play
   // → 12100 for contextual magnitude judgment guidance + socialImpact visibility in the
   // journal slice — the model cannot judge repetition against history it cannot see
-  expect(prompt.length).toBeLessThan(12100);
+  // → 12250 so a recorded death lasts until its cause of return is named
+  expect(prompt.length).toBeLessThan(12250);
 });
 
 

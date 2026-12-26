@@ -310,6 +310,19 @@ describe("location and presence consistency", () => {
     expect(result.characterFacts[0]).toMatchObject({ healthState: "dead", conditions: ["severed spine"], presentInScene: true });
   });
 
+  it("keeps a death until the story names what brought them back, and keeps the rest of the entry", () => {
+    const player: CharacterFacts = { id: "pc", name: "Ansel", isPlayer: true, knownFacts: [], ignorantOf: [], healthState: "dead", presentInScene: true };
+    const apply = (entry: object) => applyLedgerPatch({ characterFacts: [player], ledger: createEmptyCampaignLedger() }, { characters: [{ id: "pc", ...entry }] }, 5);
+    for (const entry of [{ healthState: "critically wounded" }, { clearHealthState: true }]) {
+      const result = apply({ ...entry, addConditions: ["mud-caked"] });
+      expect(result.rejected).toHaveLength(1);
+      expect(result.characterFacts[0]).toMatchObject({ healthState: "dead", conditions: ["mud-caked"] });
+    }
+    expect(apply({ healthState: "Dead" }).rejected).toEqual([]);
+    expect(apply({ healthState: "weak", broughtBackBy: "the healer's rite" })).toMatchObject({ rejected: [], characterFacts: [{ healthState: "weak" }] });
+    expect(apply({ clearHealthState: true, broughtBackBy: "the healer's rite" }).characterFacts[0].healthState).toBeUndefined();
+  });
+
   it("still clears health when no new state is named", () => {
     const player: CharacterFacts = { id: "pc", name: "Ansel", isPlayer: true, knownFacts: [], ignorantOf: [], healthState: "wounded" };
     const result = applyLedgerPatch({ characterFacts: [player], ledger: createEmptyCampaignLedger() }, { characters: [{ id: "pc", clearHealthState: true }] }, 5);

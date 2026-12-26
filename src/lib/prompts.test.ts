@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DIALOGUE_SYSTEM_PROMPT, WORLD_SIMULATION_SYSTEM_PROMPT, buildDialogueContext, buildNarrationContext, chapterDecisionContext } from "./prompts";
+import { DIALOGUE_SYSTEM_PROMPT, WORLD_SIMULATION_SYSTEM_PROMPT, buildDialogueContext, buildNarrationContext, chapterDecisionContext, withPlayerWords } from "./prompts";
 import { createEmptyCampaignLedger, type GameSession, type JournalEntry } from "./types";
 
 function journal(partial: Partial<JournalEntry> & Pick<JournalEntry, "id" | "text" | "turnNumber" | "importance">): JournalEntry {
@@ -283,5 +283,24 @@ describe("world mechanics in play", () => {
     const without = buildNarrationContext(fixture(), "I feed in the alley.", false);
     expect(without).not.toContain("World Mechanics In Play");
     expect(without).not.toContain("Masquerade");
+  });
+});
+
+describe("facts the GM must not lose", () => {
+  it("keeps what the player typed beside its rewrite, and adds nothing when they match", () => {
+    expect(withPlayerWords("Rook whispers to her.", 'I offer ninety crowns, password "marigold"')).toContain('ninety crowns, password "marigold"');
+    expect(withPlayerWords("I wave.", " I wave. ")).toBe("I wave.");
+    expect(withPlayerWords("I wave.")).toBe("I wave.");
+  });
+
+  it("repeats the wounds of those present beside the action, never of those elsewhere or in an opening", () => {
+    const session = fixture();
+    session.characterFacts[1].conditions = ["dead"];
+    session.characterFacts[2].conditions = ["broken leg"];
+    const bodies = buildNarrationContext(session, "I kneel", false).split("## Bodies Right Now")[1];
+    expect(bodies).toContain("Mara Vale");
+    expect(bodies).not.toContain("broken leg");
+    expect(buildNarrationContext(session, "I kneel", true)).not.toContain("## Bodies Right Now");
+    expect(buildNarrationContext(fixture(), "I kneel", false)).not.toContain("## Bodies Right Now");
   });
 });

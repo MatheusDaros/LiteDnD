@@ -258,9 +258,40 @@ export function diffInventory(before: InventoryItem[], after: InventoryItem[]): 
   return lines;
 }
 
+const placeKey = (value: string) => normalized(value).replace(/^new:/, "").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
+
+/**
+ * Points every place reference in a patch at a known location. Models name the same place with and without
+ * its `new:` prefix, or by its label. A `new:` place nobody defined is still a place the story named, so it is added.
+ */
+function resolvePlaces(patch: CampaignLedgerPatch, ledger: CampaignLedger, turnNumber: number): CampaignLedgerPatch {
+  const resolve = (reference: string): string => {
+    const id = clean(reference);
+    if (!id || ledger.locations.some((location) => location.id === id)) return id;
+    const key = placeKey(id);
+    const matches = ledger.locations.filter((location) => placeKey(location.id) === key || placeKey(location.label) === key);
+    if (key && matches.length === 1) return matches[0].id;
+    if (matches.length || !/^new:[a-z0-9]/.test(id)) return id;
+    const words = key.replace(/-/g, " ");
+    ledger.locations.push({ id, label: words[0].toUpperCase() + words.slice(1), firstTurn: turnNumber, updatedTurn: turnNumber });
+    return id;
+  };
+  const holder = (value: InventoryHolder | undefined): InventoryHolder | undefined =>
+    value?.type === "location" ? { ...value, locationId: resolve(value.locationId) } : value;
+  return {
+    ...patch,
+    ...(patch.playerLocationId ? { playerLocationId: resolve(patch.playerLocationId) } : {}),
+    ...(patch.characters ? { characters: patch.characters.map((entry) => entry.locationId ? { ...entry, locationId: resolve(entry.locationId) } : entry) } : {}),
+    ...(patch.inventory ? { inventory: patch.inventory.map((entry) => ({
+      ...entry, ...(entry.holder ? { holder: holder(entry.holder) } : {}), ...(entry.to ? { to: holder(entry.to) } : {}),
+    })) } : {}),
+    ...(patch.journal ? { journal: patch.journal.map((entry) => entry.locationId ? { ...entry, locationId: resolve(entry.locationId) } : entry) } : {}),
+  };
+}
+
 export function applyLedgerPatch(
   state: { characterFacts: CharacterFacts[]; ledger: CampaignLedger },
-  patch: CampaignLedgerPatch,
+  proposed: CampaignLedgerPatch,
   turnNumber: number,
   createdAt = new Date().toISOString(),
 ): ApplyLedgerPatchResult {
@@ -274,7 +305,7 @@ export function applyLedgerPatch(
     ignoranceRemovals: KnowledgePatch[];
   }> = [];
 
-  for (const [index, locationPatch] of (patch.locations ?? []).entries()) {
+  for (const [index, locationPatch] of (proposed.locations ?? []).entries()) {
     const id = clean(locationPatch.id);
     const label = clean(locationPatch.label);
     if (!id || !label) {
@@ -294,6 +325,7 @@ export function applyLedgerPatch(
     }
   }
 
+  const patch = resolvePlaces(proposed, ledger, turnNumber);
   const locationIds = () => new Set(ledger.locations.map(({ id }) => id));
   let playerLocationChanged = false;
   if (patch.clearPlayerLocation && patch.playerLocationId) {

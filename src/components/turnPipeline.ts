@@ -28,7 +28,7 @@ import { parseGmResponse, splitVoicedIntent } from "../lib/parser";
 import { canFileRecommendation, normalizeRecommendationFingerprint } from "../lib/narrator";
 import { narratorPromptOptions, resolveActiveNarrator } from "../lib/playerNarrator";
 import { loadPlayerProfile, loadUiConfig, savePlayerProfile } from "../lib/storage";
-import { buildDialogueContext, buildNarrationContext, chapterDecisionContext, diceBindingBlock, DIALOGUE_SYSTEM_PROMPT, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
+import { buildDialogueContext, buildNarrationContext, chapterDecisionContext, diceBindingBlock, DIALOGUE_SYSTEM_PROMPT, withPlayerWords, WORLD_SIMULATION_SYSTEM_PROMPT } from "../lib/prompts";
 import { sessionGenerationCostReporter } from "../lib/generationCostQueue";
 import type { GenerationCostReporter } from "../lib/generationCosts";
 import type { TurnProgressPhase } from "../lib/turnProgress";
@@ -313,7 +313,7 @@ export async function runTurn({
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
-    prompt: buildNarrationContext(session, input, opening, { ...narratorPromptOptions(), journalMemories, mayStartDanger: startsDanger || rollMayStartDanger(dice), ...(recall.pressures?.length ? { systemPressures: recall.pressures } : {}), ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
+    prompt: buildNarrationContext(session, withPlayerWords(input, typedInput), opening, { ...narratorPromptOptions(), journalMemories, mayStartDanger: startsDanger || rollMayStartDanger(dice), ...(recall.pressures?.length ? { systemPressures: recall.pressures } : {}), ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
     onGenerationCost,
     onChunk: (chunk) => {
       streamed += chunk;
@@ -368,7 +368,7 @@ export async function runTurn({
       chapterTurnCount: narrated.turnCount - (narrated.chapters.at(-1)?.turnRange[1] ?? 0),
     }),
     extractLedgerWithRetry({
-      apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: narrated, latestGmRaw: raw, playerInput: input,
+      apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: narrated, latestGmRaw: raw, playerInput: withPlayerWords(input, typedInput),
       onGenerationCost,
     }, { characterFacts: narrated.characterFacts, ledger: narrated.ledger }, turnNumber).catch((error) => {
       console.warn("Ledger extraction failed entirely", error);
@@ -622,7 +622,7 @@ export async function regenerateTurn({
       if (gate.requiresCheck) {
         const plan = await planDiceCheck({
           apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
-          session: preTurn, playerInput, turnNumber, gate, onGenerationCost,
+          session: preTurn, playerInput, typedInput: editedPlayerText.trim(), turnNumber, gate, onGenerationCost,
         });
         dice = { plan, roll: rollDiceCheck(plan, playerMechanics(preTurn)) };
       }
@@ -659,7 +659,7 @@ export async function regenerateTurn({
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
-    prompt: buildNarrationContext(rollbackBase, playerInput, false, { ...narratorPromptOptions(), journalMemories: recall.memories, mayStartDanger: (!changedInput && Boolean(latest.danger)) || rollMayStartDanger(dice), ...(recall.pressures?.length ? { systemPressures: recall.pressures } : {}), ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
+    prompt: buildNarrationContext(rollbackBase, withPlayerWords(playerInput, replacementPlayer.typedInput), false, { ...narratorPromptOptions(), journalMemories: recall.memories, mayStartDanger: (!changedInput && Boolean(latest.danger)) || rollMayStartDanger(dice), ...(recall.pressures?.length ? { systemPressures: recall.pressures } : {}), ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
     onGenerationCost,
     onChunk: (chunk) => {
       streamed += chunk;
@@ -705,7 +705,7 @@ export async function regenerateTurn({
       latestProse: parsed.prose, isFirstTurn: false, onGenerationCost,
     }),
     extractLedgerWithRetry({
-      apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: probeSession, latestGmRaw: raw, playerInput,
+      apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: probeSession, latestGmRaw: raw, playerInput: withPlayerWords(playerInput, replacementPlayer.typedInput),
       onGenerationCost, assetCharacters,
     }, { characterFacts: rolledBackFacts, ledger: memoryBefore.ledger }, turnNumber).catch((error) => {
       if (editedPlayerText !== undefined) throw error;
@@ -934,7 +934,7 @@ export async function runDialogueExchange({
     model: models.dialogueModel,
     thinkingLevel: "low",
     systemInstruction: DIALOGUE_SYSTEM_PROMPT,
-    prompt: buildDialogueContext(session, input, dialogue, {
+    prompt: buildDialogueContext(session, withPlayerWords(input, typedInput), dialogue, {
       journalMemories,
       interrupt,
       ...(recall.pressures?.length ? { systemPressures: recall.pressures } : {}),
@@ -1139,7 +1139,7 @@ export async function prepareDiceForTurn({
   if (!gate.requiresCheck) return { kind: "no-check" };
   const plan = await planDiceCheck({
     apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
-    session, playerInput: input, turnNumber, gate, onGenerationCost,
+    session, playerInput: input, typedInput, turnNumber, gate, onGenerationCost,
   });
   if (gate.passive) {
     const roll = rollDiceCheck(plan, playerMechanics(session));

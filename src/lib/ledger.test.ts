@@ -328,6 +328,19 @@ describe("parseCampaignLedgerPatch", () => {
     });
   });
 
+  it("finds a place under its new: id, its bare id or its label, and adds one the story only named", () => {
+    const place = (reference: string, locations: { id: string; label: string }[] = []) =>
+      applyLedgerPatch({ characterFacts: characters(), ledger: ledger() }, parseCampaignLedgerPatch({ locations, playerLocationId: reference }), 3);
+    const street = [{ id: "street", label: "Rope Street" }];
+    for (const reference of ["street", "new:street", "Rope Street"]) expect(place(reference, street).ledger.playerLocationId).toBe("street");
+    // the same place defined twice resolves to the one already known
+    expect(place("new:market", [{ id: "new:market", label: "Market" }]).ledger.playerLocationId).toBe("loc_market");
+    const coined = place("new:tide-gate");
+    expect(coined.rejected).toEqual([]);
+    expect(coined.ledger.locations.at(-1)).toMatchObject({ id: "new:tide-gate", label: "Tide gate" });
+    expect(place("tide-gate").rejected).toMatchObject([{ reason: "Player location does not exist." }]);
+  });
+
   it("loses only the item whose holder it cannot place, and reports it", () => {
     const patch = parseCampaignLedgerPatch({
       inventory: [{ op: "move", itemId: "item_key", to: { type: "environment" } }, { op: "move", itemId: "item_coins", to: { type: "character", characterId: "mara" } }],

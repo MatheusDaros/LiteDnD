@@ -1313,6 +1313,7 @@ describe("changing who is in a conversation", () => {
     const context = buildDialogueContext(session, "Hello again", session.activeDialogue!);
     expect(context).toContain('"didNotHear":"messages 1 to 2, messages 4 to 4"');
     expect(context).toContain("3. gm: Line heard");
+    expect(context).toMatch(/Line heard\n\([^)]*leaves[^)]*\)\n4\. gm: Line missed\n\([^)]*joins now/);
   });
 
   it("lets people leave only once the action has played, and repeats safely", async () => {

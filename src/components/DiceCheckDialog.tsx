@@ -3,7 +3,7 @@
 import { Dices, EyeOff, Flame, Loader2, MessageCircle, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
-  ABILITY_LABELS, DICE_OUTCOME_TIERS, abilityScoreModifier, calculateDiceOdds, findSkill, formatRollForDisplay, playerMechanics, totalCheckModifier,
+  ABILITY_LABELS, DICE_OUTCOME_TIERS, abilityScoreModifier, calculateDiceOdds, findSkill, formatOdds, formatRollForDisplay, playerMechanics, totalCheckModifier,
   type DiceOutcomeBrief, type DiceOutcomeTier, type PendingDiceCheck,
 } from "@/lib/dice";
 import type { GameSession, UiConfig } from "@/lib/types";
@@ -168,6 +168,7 @@ export function DiceCheckDialog({ session, streaming, ui, busy, compact = false,
               the player weighs "what happens" and "how likely" as one decision */}
           <div className="space-y-2 border-t border-stone-800 pt-3" aria-label="What could happen">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500">What could happen</h3>
+            {plan.components.length > 1 && <p className="text-xs leading-snug text-stone-400">This takes {plan.components.length} rolls. Success needs all of them; mixed means only some work.</p>}
             <ul className="space-y-2">
               {visibleTiers.map((tier) => (
                 <li key={tier} className="rounded-lg border border-stone-800 bg-stone-900/50 px-3 py-2.5">
@@ -178,7 +179,7 @@ export function DiceCheckDialog({ session, streaming, ui, busy, compact = false,
                     <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-stone-800">
                       <div className={`odds-bar h-full rounded-full ${TIER_COLORS[tier]}`} style={{ width: `${Math.max(odds[tier], odds[tier] > 0 ? 2 : 0)}%` }} />
                     </div>
-                    <span className="w-10 shrink-0 text-right tabular-nums text-stone-300">{odds[tier].toFixed(0)}%</span>
+                    <span className="w-10 shrink-0 text-right tabular-nums text-stone-300">{formatOdds(odds[tier])}</span>
                   </div>
                   <p className="mt-1.5 text-sm leading-snug text-stone-300">{plan.outcomes[tier].publicSummary}</p>
                 </li>

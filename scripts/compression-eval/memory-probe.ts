@@ -344,7 +344,7 @@ async function runArtifact(runDir: string, runIndex: number) {
     postCompressionSetup: session.activeMessages[0]?.prose,
     bakedInput: turnRecord.bakedInput,
     dice: turnRecord.dice ? { outcome: turnRecord.dice.roll.outcome, actionSummary: turnRecord.dice.plan.actionSummary, visibility: turnRecord.dice.plan.visibility } : null,
-    warnings: turnRecord.warnings,
+    retries: turnRecord.retries,
     canonicalAudience: audience,
     compressedChapter,
     relevantJournal,

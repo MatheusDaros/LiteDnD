@@ -2,25 +2,14 @@ import { describe, expect, it } from "vitest";
 import { advanceTurnProgress, createTurnProgress, formatProgressDuration } from "./turnProgress";
 
 describe("turn progress", () => {
-  it("records the completed phase duration when advancing", () => {
-    const started = createTurnProgress("reading", 1_000);
-    const remembering = advanceTurnProgress(started, "remembering", 2_400);
-    const writing = advanceTurnProgress(remembering, "writing", 4_900);
-
-    expect(writing).toMatchObject({
-      phase: "writing",
-      startedAt: 1_000,
-      phaseStartedAt: 4_900,
-      completedPhases: [
-        { phase: "reading", durationMs: 1_400 },
-        { phase: "remembering", durationMs: 2_500 },
-      ],
-    });
+  it("keeps one running clock while the phase changes", () => {
+    const writing = advanceTurnProgress(createTurnProgress("reading", 1_000), "writing");
+    expect(writing).toEqual({ phase: "writing", startedAt: 1_000 });
   });
 
   it("keeps the same state object when the phase has not changed", () => {
     const progress = createTurnProgress("planning", 500);
-    expect(advanceTurnProgress(progress, "planning", 900)).toBe(progress);
+    expect(advanceTurnProgress(progress, "planning")).toBe(progress);
   });
 
   it("formats compact elapsed durations", () => {

@@ -337,6 +337,13 @@ export function calculateDiceOdds(plan: Pick<DiceCheckPlan, "components">, mecha
   return Object.fromEntries(DICE_OUTCOME_TIERS.map((tier) => [tier, totals[tier] * 100])) as Record<DiceOutcomeTier, number>;
 }
 
+/** Keeps a rare outcome from reading as impossible, and a likely one from reading as certain. */
+export function formatOdds(percent: number): string {
+  if (percent > 0 && percent < 1) return "<1%";
+  if (percent > 99 && percent < 100) return ">99%";
+  return `${Math.round(percent)}%`;
+}
+
 export interface PowerBudget {
   maxScore: number;
   maxProficiencyBonus: number;

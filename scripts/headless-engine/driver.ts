@@ -13,7 +13,6 @@ import {
   confirmChapter,
   prepareDiceForTurn,
   runTurn,
-  type PipelineWarningKind,
   type SessionUpdate,
 } from "../../src/components/turnPipeline";
 import { generationCostTotal, type GenerationCostMeasurement } from "../../src/lib/generationCosts";
@@ -52,7 +51,7 @@ export interface HeadlessTurnRecord {
   dice?: { plan: DiceCheckPlan; roll: DiceRollResult };
   compressedBeforeTurn: boolean;
   turnCount: number;
-  warnings: PipelineWarningKind[];
+  retries: number;
 }
 
 export interface HeadlessTurnOptions {
@@ -244,7 +243,7 @@ export async function playHeadlessTurn(context: HeadlessContext, input: string, 
     }
   }
 
-  const warnings: PipelineWarningKind[] = [];
+  let retries = 0;
   await runTurn({
     session: context.read(),
     input: bakedInput,
@@ -259,7 +258,7 @@ export async function playHeadlessTurn(context: HeadlessContext, input: string, 
     dice,
     onProse: options.onProse ?? noop,
     onFactsError: options.onFactsError ?? noop,
-    onPipelineWarning: (kind) => warnings.push(kind),
+    onRetry: () => { retries += 1; },
   });
   return {
     input,
@@ -267,7 +266,7 @@ export async function playHeadlessTurn(context: HeadlessContext, input: string, 
     dice,
     compressedBeforeTurn,
     turnCount: context.read().turnCount,
-    warnings,
+    retries,
   };
 }
 

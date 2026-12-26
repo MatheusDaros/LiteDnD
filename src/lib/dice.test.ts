@@ -5,6 +5,7 @@ import {
   aggregateOutcome,
   applyChapterGrowth,
   calculateDiceOdds,
+  formatOdds,
   hashFingerprint,
   normalizeGrowthTarget,
   normalizePlayerMechanics,
@@ -291,4 +292,8 @@ describe("chapter growth", () => {
     expect(second.mechanics.progress[0]).toMatchObject({ kind: "skill", target: "ember spark spellcasting" });
     expect(second.mechanics.progress[0]?.amount).toBeCloseTo(0.8);
   });
+});
+
+it("never shows a possible outcome as 0% or an uncertain one as 100%", () => {
+  expect([0, 0.25, 1, 49.5, 99.75, 100].map(formatOdds)).toEqual(["0%", "<1%", "1%", "50%", ">99%", "100%"]);
 });

@@ -353,7 +353,8 @@ button, a, textarea, input, select {
   white-space: pre-wrap;
 }
 
-.narrative p + p {
+.narrative p + p,
+.narrative > div + div {
   margin-top: 1.15em;
 }
 
@@ -643,25 +644,23 @@ button, a, textarea, input, select {
   }
 }
 
-/* phones: an idle, empty action box is one line so the story keeps the screen */
-@media (max-width: 639px) {
-  .composer-form[data-compact] {
-    display: flex;
-    align-items: center;
-  }
+/* an idle, empty action box is one line so the story keeps the screen */
+.composer-form[data-compact] {
+  display: flex;
+  align-items: center;
+}
 
-  .composer-form[data-compact] > textarea {
-    flex: 1;
-    min-width: 0;
-    min-height: 0;
-    height: 2.75rem !important;
-    padding-block: 0.6rem;
-    overflow: hidden;
-  }
+.composer-form[data-compact] > textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 2.75rem !important;
+  padding-block: 0.6rem;
+  overflow: hidden;
+}
 
-  .composer-form[data-compact] > div {
-    padding: 0.35rem 0.4rem;
-  }
+.composer-form[data-compact] > div {
+  padding: 0.35rem 0.4rem;
 }
 
 .jump-latest {

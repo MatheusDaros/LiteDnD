@@ -285,7 +285,7 @@ export function SideDrawer({ session, onClose, savePortrait, generateTurnarounds
             <h3 className="my-2 font-serif text-2xl">{chapter.title}</h3>
             <p className="whitespace-pre-wrap text-sm leading-relaxed text-stone-300">{chapter.summary}</p>
           </section>
-        )) : <p className="journal-card text-sm text-stone-400">Compressed chapters will be kept here.</p>)}
+        )) : <p className="journal-card text-sm text-stone-400">Finished chapters will be kept here.</p>)}
       </div>
     </dialog>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { describeTurnFailure } from "@/lib/turnFailure";
 import { ChevronLeft, ChevronRight, ArrowDown, ArrowUp, Bookmark, BookOpen, Bug, Check, ChevronDown, Download, FastForward, House, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, RefreshCw, Rewind, Settings, Volume2, X , Dices } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
@@ -633,7 +634,9 @@ export default function GameView() {
     element.style.height = "auto";
     const maxHeight = Math.max(88, Math.min(176, window.innerHeight * 0.24));
     element.style.height = `${Math.min(element.scrollHeight, maxHeight)}px`;
-  }, [input, session?.id]);
+    // keep the newest lines in view when the growing box takes their space
+    if (atBottom.current && thread.current) thread.current.scrollTop = thread.current.scrollHeight;
+  }, [input, session?.id, composerExpanded]);
 
   useWakeLock(operation === "turn" || narrationSpeech.playback?.status === "playing");
   useTurnReadyTitle(operation === "turn", session?.title ?? "LiteDnD", session?.pendingDiceCheck ? "A dice check is waiting" : "Your story is waiting");
@@ -896,7 +899,7 @@ export default function GameView() {
     }
     const target = read(session.id) ?? session;
     if (editedPlayerText !== undefined && target.pendingCompression) {
-      throw new Error("Resolve the pending chapter compression before editing input.");
+      throw new Error("Choose whether to end the chapter before editing input.");
     }
     operationStore.write("turn");
     setNotice("");
@@ -933,7 +936,7 @@ export default function GameView() {
       }
     } catch (error) {
       if (editedPlayerText !== undefined) throw error;
-      showError("The turn could not be regenerated. The original narration is unchanged.");
+      showError(`${describeTurnFailure(error)} The original narration is unchanged.`);
     } finally {
       operationStore.write(null);
       streamStore.write(null);
@@ -1294,7 +1297,7 @@ export default function GameView() {
       return;
     }
     if (localRequest && target.activeMessages.length === 0) {
-      showError("There are no turns in this chapter to compress yet.");
+      showError("This chapter has no turns yet, so there is nothing to end.");
       return;
     }
 
@@ -1398,14 +1401,18 @@ export default function GameView() {
         });
         if (played && settingsRef.current.ui.autoSceneImages) void paint(played.session, played.message, true);
       }
-    } catch {
+    } catch (error) {
       const turnSaved = read(target.id)?.turnCount !== target.turnCount;
-      if (!turnSaved && !localRequest) updateInput(action, target.id);
+      if (!turnSaved && !localRequest) {
+        updateInput(action, target.id);
+        // these describe a turn that never happened
+        setPipelineWarnings({});
+      }
       showError(localRequest
         ? "The chapter request could not be saved."
         : turnSaved
           ? "Your turn was saved, but its follow-up work could not finish."
-          : "The story could not continue. Check your API key or model, then try again.");
+          : `${describeTurnFailure(error)} Your action is still in the box below.`);
     } finally {
       operationStore.write(null);
       streamStore.write(null);
@@ -1469,8 +1476,8 @@ export default function GameView() {
         });
         if (scene && settingsRef.current.ui.autoSceneImages) void paint(scene.session, scene.message, true);
       }
-    } catch {
-      showError("The story could not continue. The dice result is committed — you can retry without rolling again.");
+    } catch (error) {
+      showError(`${describeTurnFailure(error)} Your roll is saved, so trying again will not roll again.`);
     } finally {
       operationStore.write(null);
       streamStore.write(null);
@@ -1647,7 +1654,7 @@ export default function GameView() {
       await confirmChapter({ read: () => read(id), update: update(id), apiKey: settings.apiKey, models: settings.models });
       if (read(id)?.activeMessages.length === 0) clearArchivedPaintStatuses(session.activeMessages);
     } catch {
-      showError("The chapter could not be compressed. Your original turns are still saved.");
+      showError("The chapter could not be ended. Your turns are still saved.");
     } finally {
       operationStore.write(null);
     }
@@ -1892,13 +1899,13 @@ export default function GameView() {
               </button>}
             </div>}
             {notice && <p role="status" className="mb-3 text-sm text-rose-300">{notice}</p>}
-            {pipelineWarnings["memory-recall"] && <p role="status" className="mb-3 text-sm text-amber-300">Memory recall degraded: this turn used only exact story references. Recall retries automatically next turn.</p>}
+            {pipelineWarnings["memory-recall"] && <p role="status" className="mb-3 text-sm text-amber-300">The GM may have missed an older memory this turn. It will look again next turn.</p>}
             {pipelineWarnings["turn-decisions"] && <p role="status" className="mb-3 text-sm text-amber-300">Scene and chapter checks degraded: conservative defaults were used for this turn. They retry automatically next turn.</p>}
-            {session.pendingCompression && <section className="compression-banner mb-3" aria-label="Chapter compression">
-              <p className="text-sm"><strong>{session.pendingCompression.reason}</strong> — Compress Chapter {chapter} into permanent memory?</p>
+            {session.pendingCompression && <section className="compression-banner my-3" aria-label="End of chapter">
+              <p className="text-sm"><strong>{session.pendingCompression.reason}</strong> — End Chapter {chapter} here? Its story is summed up in your journal, and the next chapter begins.</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" className="button button-primary" disabled={mutationLocked} onClick={() => void compress()}>
-                  {operation === "chapter" ? "Compressing…" : "Compress Chapter"}
+                  {operation === "chapter" ? "Ending chapter…" : "End Chapter"}
                 </button>
                 <button type="button" className="button" disabled={mutationLocked} onClick={() => setCompression(false)}>Keep Playing</button>
               </div>
@@ -1916,7 +1923,7 @@ export default function GameView() {
                 }}
                 disabled={blocked || session.turnCount === 0 || Boolean(session.pendingDiceCheck)} />
               <div className="flex items-center justify-between gap-3 pb-2 pl-4 pr-2">
-                <p id="composer-shortcuts" className="text-xs leading-snug text-stone-400 max-sm:sr-only">Enter adds a new line · Ctrl/⌘ + Enter sends</p>
+                <p id="composer-shortcuts" className="text-xs leading-snug text-stone-400 max-sm:sr-only [[data-compact]_&]:sr-only">Enter adds a new line · Ctrl/⌘ + Enter sends</p>
                 <div className="ml-auto flex shrink-0 items-center gap-2">
                   <DictationButton key={session.id} apiKey={settings.apiKey} model={settings.models.sttModel}
                     vocabulary={[...new Set([session.playerProperties?.name, ...session.characterFacts.map(({ name }) => name)].filter((name): name is string => Boolean(name?.trim())))]}
@@ -1935,7 +1942,7 @@ export default function GameView() {
             </form>
             <div id="action-drawer" className="pb-4" hidden={!actionsOpen || !hasActionDeck}>
             {!activeStream && !session.pendingCompression && suggestions.length > 0 && <section className="mb-3" aria-label="Possible vectors">
-              <p className="mb-1.5 text-xs font-medium text-stone-400 max-sm:sr-only">{session.activeDialogue ? "Ways to answer" : "Suggested actions"}</p>
+              <p className="sr-only">{session.activeDialogue ? "Ways to answer" : "Suggested actions"}</p>
               <div className="suggestion-strip">
                 {suggestions.map((vector, index) => {
                   const text = stripStoryMarkup(vector);

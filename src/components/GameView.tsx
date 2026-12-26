@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, ArrowDown, ArrowUp, Bookmark, BookOpen, Bug, Check, ChevronDown, Download, FastForward, House, ImagePlus, Info, LoaderCircle, MessageCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, RefreshCw, Rewind, Settings, Volume2, X , Dices } from "lucide-react";
+import { ChevronLeft, ChevronRight, ArrowDown, ArrowUp, Bookmark, BookOpen, Bug, Check, ChevronDown, Download, FastForward, House, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, RefreshCw, Rewind, Settings, Volume2, X , Dices } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
 import { mergeRefreshedCampaigns } from "@/lib/campaignRefresh";
@@ -12,7 +12,7 @@ import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, typ
 import type { GenerationCostReporter } from "@/lib/generationCosts";
 import { flushQueuedGenerationCosts, queuedGenerationCostSessionIds, sessionGenerationCostReporter } from "@/lib/generationCostQueue";
 import { ownedImageIds } from "@/lib/sessionImages";
-import { askGmChat, assessCharacterWorldFit, bakePlayerAction, deriveCharacterSheet, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, generateWorldBrief, reviseWorldBrief, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
+import { askGmChat, assessCharacterWorldFit, assessConversationShift, bakePlayerAction, type ConversationShift, deriveCharacterSheet, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, generateWorldBrief, reviseWorldBrief, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
 import { formatRollForDisplay, type CharacterSheetProposal, type GameDifficulty } from "@/lib/dice";
 import { DiceCheckDialog } from "./DiceCheckDialog";
 import { ownedAudioIds } from "@/lib/sessionAudio";
@@ -43,7 +43,8 @@ import { TurnDetails } from "./TurnDetails";
 import { ZoomableSceneImage } from "./ZoomableSceneImage";
 import { DiceRollReveal, type DiceReveal } from "./DiceRollReveal";
 import { Embers } from "./Embers";
-import { cancelDiceCheck, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, oocCompression, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, switchTurnVariant, generateCharacterTurnarounds, setCharacterPortrait, type PipelineWarningKind, type SessionUpdate } from "./turnPipeline";
+import { cancelDiceCheck, changeDialogueParticipants, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, oocCompression, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, switchTurnVariant, generateCharacterTurnarounds, setCharacterPortrait, type PipelineWarningKind, type SessionUpdate } from "./turnPipeline";
+import { ConversationShiftDialog } from "./ConversationShiftDialog";
 import { useStoredImage } from "./useStoredImage";
 import { useTurnReadyTitle } from "./useTurnReadyTitle";
 import { useWakeLock } from "./useWakeLock";
@@ -503,8 +504,7 @@ export default function GameView() {
     setActionsOpenState(open);
     saveActionDeckOpen(open);
   }, []);
-  const [dialoguePickerOpen, setDialoguePickerOpen] = useState(false);
-  const [dialogueSelection, setDialogueSelection] = useState<string[]>([]);
+  const [shiftPrompt, setShiftPrompt] = useState<{ sessionId: string; action: string; baked: string; shift: ConversationShift } | null>(null);
   const [journal, setJournal] = useState<JournalTarget | null>(null);
   const [showGmChat, setShowGmChat] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
@@ -1270,7 +1270,16 @@ export default function GameView() {
     if (!generated) throw new Error("The reference views could not be generated right now — one may already be in progress.");
   }
 
-  async function send(value: string, opening = false, id = campaignStore.read().activeId) {
+  async function applyConversationShift(target: GameSession, shift: ConversationShift) {
+    const access = { read: () => read(target.id), update: update(target.id), apiKey: settings.apiKey, models: settings.models };
+    const applied = !target.activeDialogue ? await enterDialogue({ ...access, participantIds: shift.joining })
+      // the player's own action is the way out, so no closing beat is written before it
+      : shift.ends ? (await exitDialogue({ ...access, closingBeat: false })).exited
+        : await changeDialogueParticipants({ ...access, joining: shift.joining, leaving: shift.leaving });
+    if (!applied) throw new Error("The conversation could not be changed.");
+  }
+
+  async function send(value: string, opening = false, id = campaignStore.read().activeId, decided?: { baked: string; shift: ConversationShift | null }) {
     const target = id ? read(id) : null;
     const action = value.trim();
     if (campaignMutationBusy() || !target || target.pendingCompression || (!opening && !action) || (!opening && target.pendingDiceCheck)) return;
@@ -1306,10 +1315,14 @@ export default function GameView() {
     }
     // bake the typed input into in-fiction action text before anything downstream reads it —
     // thoughts and meta-commentary must never enter the transcript as if they were the action
-    let bakedAction = action;
-    if (!opening && !localRequest) {
+    let bakedAction = decided?.baked ?? action;
+    if (!opening && !localRequest && !decided) {
       const pc = target.characterFacts.find((character) => character.isPlayer);
       const lastGmProse = target.activeMessages.findLast((message) => message.role === "gm")?.prose;
+      const reading = assessConversationShift({
+        apiKey: settings.apiKey, model: settings.models.decisionModel, session: target, playerInput: action,
+        onGenerationCost: generationCostReporter(target.id, target.turnCount + 1),
+      });
       bakedAction = await bakePlayerAction({
         apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking,
         input: action, characterName: pc?.name ?? "the player character",
@@ -1317,12 +1330,24 @@ export default function GameView() {
         suggestedActions: target.activeMessages.findLast((message) => message.role === "gm" && !message.closingBeat && !message.dialogue)?.vectors,
         onGenerationCost: generationCostReporter(target.id, target.turnCount + 1),
       }).catch(() => action);
+      const shift = await reading;
+      if (shift.ends || shift.joining.length || shift.leaving.length) {
+        setShiftPrompt({ sessionId: target.id, action, baked: bakedAction, shift });
+        operationStore.write(null);
+        streamStore.write(null);
+        return;
+      }
     }
+    let scene = target;
     try {
+      if (decided?.shift) {
+        await applyConversationShift(target, decided.shift);
+        scene = read(target.id) ?? target;
+      }
       let dice;
       if (!opening && !localRequest && !target.pendingDiceCheck) {
         const preparation = await prepareDiceForTurn({
-          session: target, input: bakedAction, typedInput: action, apiKey: settings.apiKey, models: settings.models, update: recordTurn, onProgress: advanceStreamPhase,
+          session: scene, input: bakedAction, typedInput: action, apiKey: settings.apiKey, models: settings.models, update: recordTurn, onProgress: advanceStreamPhase,
         });
         if (preparation.kind === "pending") {
           updateInput("", target.id);
@@ -1330,7 +1355,7 @@ export default function GameView() {
         }
         if (preparation.kind === "resolved") dice = { plan: preparation.plan, roll: preparation.roll };
       }
-      if (!opening && target.activeDialogue) {
+      if (!opening && scene.activeDialogue) {
         const outcome = await runDialogueExchange({
           session: read(target.id) ?? target, input: bakedAction, typedInput: action, apiKey: settings.apiKey, models: settings.models,
           read: () => read(target.id), update: recordTurn,
@@ -1349,8 +1374,8 @@ export default function GameView() {
             : "The scene interrupts — the conversation is cut short. Some of its memories could not be saved.");
         }
       } else {
-        const scene = await runTurn({
-          session: target, input: bakedAction, typedInput: action, opening, apiKey: settings.apiKey, models: settings.models,
+        const played = await runTurn({
+          session: scene, input: bakedAction, typedInput: action, opening, apiKey: settings.apiKey, models: settings.models,
           autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
           read: () => read(target.id), update: recordTurn,
           dice,
@@ -1367,7 +1392,7 @@ export default function GameView() {
             if (settingsRef.current.ui.autoNarrationSpeech) listen(message, narratedSession);
           },
         });
-        if (scene && settingsRef.current.ui.autoSceneImages) void paint(scene.session, scene.message, true);
+        if (played && settingsRef.current.ui.autoSceneImages) void paint(played.session, played.message, true);
       }
     } catch {
       const turnSaved = read(target.id)?.turnCount !== target.turnCount;
@@ -1452,27 +1477,6 @@ export default function GameView() {
     const playerInput = target.pendingDiceCheck.plan.playerInput;
     cancelDiceCheck(update(target.id));
     updateInput(playerInput, target.id);
-  }
-
-  const presentNpcs = session?.characterFacts.filter((character) => !character.isPlayer && character.presentInScene === true) ?? [];
-
-  async function startDialogue() {
-    const target = session;
-    if (!target || !dialogueSelection.length || !settings.apiKey || campaignMutationBusy()) return;
-    operationStore.write("turn");
-    try {
-      const entered = await enterDialogue({
-        read: () => read(target.id), update: update(target.id),
-        apiKey: settings.apiKey, models: settings.models, participantIds: dialogueSelection,
-      });
-      if (!entered) showError("The conversation could not start — they may no longer be present.");
-      else {
-        setDialoguePickerOpen(false);
-        setDialogueSelection([]);
-      }
-    } finally {
-      operationStore.write(null);
-    }
   }
 
   async function leaveDialogue() {
@@ -1680,11 +1684,9 @@ export default function GameView() {
   const blocked = Boolean(operation || driveSyncing || session?.pendingCompression);
   const mutationLocked = Boolean(operation) || driveSyncing || campaigns.loading || campaigns.unavailable;
   const chapter = (session?.chapters.length ?? 0) + 1;
-  const canStartDialogue = Boolean(session && !session.activeDialogue && presentNpcs.length > 0 && session.turnCount > 0 && !session.pendingCompression);
   const hasActionDeck = Boolean(session && (
     (!activeStream && !session.pendingCompression && Boolean(latestGm?.vectors?.length))
     || session.activeDialogue
-    || (canStartDialogue && dialoguePickerOpen)
   ));
   const characterLinks = { match: matchCharacters, characters: session?.characterFacts ?? [], onCharacter: (characterId: string) => setJournal({ characterId }) };
 
@@ -1864,11 +1866,7 @@ export default function GameView() {
             <ArrowDown size={14} aria-hidden="true" /> Jump to latest
           </button>}
           <div className={`mx-auto flex max-h-[62dvh] flex-col overflow-y-auto px-5 sm:px-9 ${illustrated ? "max-w-[82rem]" : "max-w-5xl"}`}>
-            {(hasActionDeck || canStartDialogue) && <div className="flex shrink-0 items-center justify-between gap-3 py-1.5">
-              {canStartDialogue && !dialoguePickerOpen && <button type="button" className="subtle-button rounded-full px-3 py-1.5 sm:-ml-3" disabled={mutationLocked || Boolean(session.pendingDiceCheck)}
-                onClick={() => { setActionsOpenState(true); setDialoguePickerOpen(true); setDialogueSelection([]); }}>
-                <MessageCircle size={14} aria-hidden="true" /> Talk to someone…
-              </button>}
+            {hasActionDeck && <div className="flex shrink-0 items-center justify-between gap-3 py-1.5">
               {hasActionDeck && <button type="button" className="subtle-button ml-auto rounded-full px-3 py-1.5" aria-expanded={actionsOpen} aria-controls="action-drawer"
                 onClick={() => setActionsOpen(!actionsOpen)}>
                 <ChevronDown className={actionsOpen ? "" : "rotate-180"} size={15} aria-hidden="true" />
@@ -1946,27 +1944,6 @@ export default function GameView() {
                 Leave conversation
               </button>
             </section>}
-            {canStartDialogue && dialoguePickerOpen && <section className="mb-3" aria-label="Start a conversation">
-              <div className="rounded-xl border border-stone-700/80 bg-[#201c18] px-4 py-3">
-                <p className="text-xs font-medium text-stone-400">Talk with whom? Quick back-and-forth conversation, seconds per exchange.</p>
-                <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  {presentNpcs.map((npc) => {
-                    const selected = dialogueSelection.includes(npc.id);
-                    return <button key={npc.id} type="button" aria-pressed={selected}
-                      className={`max-w-full rounded-full border px-3 py-1.5 text-xs transition [overflow-wrap:anywhere] ${selected ? "border-emerald-500/70 bg-emerald-900/40 text-emerald-100" : "border-stone-700 bg-stone-800/60 text-stone-300 hover:border-stone-500"}`}
-                      onClick={() => setDialogueSelection((current) => selected ? current.filter((id) => id !== npc.id) : [...current, npc.id])}>
-                      {npc.name}
-                    </button>;
-                  })}
-                </div>
-                <div className="mt-3 flex gap-2">
-                  <button type="button" className="button button-primary rounded-xl! px-3! py-1.5! text-xs!" disabled={!dialogueSelection.length || mutationLocked} onClick={() => void startDialogue()}>
-                    Start conversation
-                  </button>
-                  <button type="button" className="button rounded-xl! px-3! py-1.5! text-xs!" onClick={() => setDialoguePickerOpen(false)}>Cancel</button>
-                </div>
-              </div>
-            </section>}
             </div>
           </div>
         </footer>
@@ -1978,6 +1955,10 @@ export default function GameView() {
         onClose={() => setShowMusic(false)} />}
       {journal && <SideDrawer session={session} focusCharacterId={journal.characterId} initialTab={journal.tab} locked={mutationLocked || campaigns.unavailable} showHiddenTruth={gmMode}
         onClose={() => setJournal(null)} savePortrait={savePortrait} generateTurnarounds={generateTurnarounds} />}
+      {session && shiftPrompt?.sessionId === session.id && <ConversationShiftDialog session={session} action={shiftPrompt.action} shift={shiftPrompt.shift}
+        onConfirm={() => { setShiftPrompt(null); void send(shiftPrompt.action, false, session.id, shiftPrompt); }}
+        onDecline={() => { setShiftPrompt(null); void send(shiftPrompt.action, false, session.id, { baked: shiftPrompt.baked, shift: null }); }}
+        onCancel={() => { setShiftPrompt(null); updateInput(shiftPrompt.action, session.id); composerInput.current?.focus(); }} />}
       {deletedCampaign && <div role="status" className="undo-toast">
         <span className="min-w-0 truncate">Deleted {deletedCampaign.title}</span>
         <button type="button" className="subtle-button shrink-0 text-amber-200!" onClick={() => setDeletedCampaign(null)}>Undo</button>

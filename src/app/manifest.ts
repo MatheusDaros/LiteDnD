@@ -4,10 +4,15 @@ import type { MetadataRoute } from "next";
 // from here — name, colors, icons. display standalone is what makes it an app, not a tab.
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    // pin app identity: without an explicit id Chromium derives it from start_url,
+    // and the move to /play would read as a different app — duplicate installs,
+    // orphaned shortcuts. identity must survive launch-target changes
+    id: "/",
     name: "LiteDnD",
     short_name: "LiteDnD",
     description: "A text-first AI world simulation and RPG.",
-    start_url: "/",
+    // installed users are players, not visitors: open straight into the game
+    start_url: "/play",
     scope: "/",
     display: "standalone",
     orientation: "portrait",

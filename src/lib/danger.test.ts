@@ -11,8 +11,8 @@ describe("danger", () => {
   it("lasts from the narration that begins it to the one that ends it", () => {
     const messages = [message("p1", "player"), message("g1", "gm", wolves), message("p2", "player"), message("g2", "gm", won), message("p3", "player"), message("g3", "gm")];
     expect([...dangerBlocks(messages)]).toEqual([["g1", "g1"], ["p2", "g1"], ["g2", "g1"]]);
-    expect(activeDanger({ activeMessages: messages.slice(0, 3) })).toBe(wolves);
-    expect(activeDanger({ activeMessages: messages.slice(0, 4) })).toBeUndefined();
+    expect(activeDanger({ chapters: [], activeMessages: messages.slice(0, 3) })).toBe(wolves);
+    expect(activeDanger({ chapters: [], activeMessages: messages.slice(0, 4) })).toBeUndefined();
   });
 
   it("starts a new stretch when danger returns after ending", () => {

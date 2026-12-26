@@ -843,7 +843,8 @@ export function validBundleSession(value: unknown): value is GameSession {
     count(value.turnCount) && strings(value.recentSceneImageIds) &&
     (pendingCompression === null || (record(pendingCompression) && text(pendingCompression.reason) && text(pendingCompression.suggestedTitle))) &&
     records(chapters, (chapter) => [chapter.id, chapter.title, chapter.summary, chapter.compressedAt].every(text) &&
-      count(chapter.chapterNumber) && Array.isArray(chapter.turnRange) && chapter.turnRange.length === 2 && chapter.turnRange.every(count)) &&
+      count(chapter.chapterNumber) && Array.isArray(chapter.turnRange) && chapter.turnRange.length === 2 && chapter.turnRange.every(count) &&
+      (chapter.danger === undefined || validDangerReading(chapter.danger))) &&
     records(activeMessages, (message) => [message.id, message.rawText, message.prose, message.createdAt].every(text) &&
       count(message.turnNumber) && (message.role === "player" || message.role === "gm" || message.role === "system") &&
       [message.gmTick, message.sceneImageId, message.scenePrompt, message.typedInput].every(optionalText) &&

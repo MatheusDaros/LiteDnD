@@ -1,7 +1,7 @@
 "use client";
 
 import { describeTurnFailure } from "@/lib/turnFailure";
-import { ChevronLeft, ChevronRight, ArrowDown, ArrowUp, Bookmark, BookOpen, Bug, Check, ChevronDown, Download, FastForward, House, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, RefreshCw, Rewind, Settings, Volume2, X , Dices } from "lucide-react";
+import { ChevronLeft, ChevronRight, ArrowDown, ArrowUp, Bookmark, BookOpen, Bug, ChevronDown, Download, FastForward, House, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, RefreshCw, Rewind, Settings, Volume2, X , Dices } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
 import { mergeRefreshedCampaigns } from "@/lib/campaignRefresh";
@@ -20,7 +20,7 @@ import { ownedAudioIds } from "@/lib/sessionAudio";
 import { updateDriveSyncState } from "@/lib/driveSyncState";
 import { driveSyncBusyStore } from "@/lib/driveSyncBusy";
 import { createSharedStore } from "@/lib/sharedStore";
-import { advanceTurnProgress, createTurnProgress, formatProgressDuration, TURN_PROGRESS_COPY, type TurnProgressPhase, type TurnProgressState } from "@/lib/turnProgress";
+import { advanceTurnProgress, createTurnProgress, formatProgressDuration, TURN_PROGRESS_LABELS, type TurnProgressPhase, type TurnProgressState } from "@/lib/turnProgress";
 import { readPortraitUpload } from "./CharacterPortrait";
 import { DictationButton } from "./DictationButton";
 import { DriveBackupPanel } from "./DriveBackupPanel";
@@ -492,7 +492,7 @@ function advanceStreamPhase(phase: TurnProgressPhase) {
   streamStore.write({ ...current, progress: advanceTurnProgress(current.progress, phase) });
 }
 
-function TurnProgressCard({ progress }: { progress: TurnProgressState }) {
+function TurnProgressLine({ progress }: { progress: TurnProgressState }) {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -500,32 +500,11 @@ function TurnProgressCard({ progress }: { progress: TurnProgressState }) {
     return () => window.clearInterval(timer);
   }, []);
 
-  const copy = TURN_PROGRESS_COPY[progress.phase];
-  return <section className="turn-enter max-w-2xl rounded-xl border border-amber-900/35 bg-stone-950/70 px-4 py-3 shadow-lg shadow-black/10" aria-label="Turn generation progress">
-    <div className="flex items-start justify-between gap-3">
-      <div className="min-w-0">
-        <p role="status" aria-live="polite" className="flex items-center gap-2 text-sm font-medium text-amber-100">
-          <LoaderCircle className="motion-safe:animate-spin" size={15} aria-hidden="true" />
-          <span className="[overflow-wrap:anywhere]">{copy.label}</span>
-        </p>
-        <p className="mt-1 text-xs leading-relaxed text-stone-500">{copy.hint}</p>
-      </div>
-      <span aria-hidden="true" className="shrink-0 rounded-full border border-stone-800 bg-stone-900/80 px-2 py-0.5 text-xs tabular-nums text-stone-400">
-        {formatProgressDuration(now - progress.startedAt)}
-      </span>
-    </div>
-    <div className="turn-progress-track mt-3" aria-hidden="true"><div className="turn-progress-indicator" /></div>
-    <ol className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-stone-500" aria-label="Generation steps">
-      {progress.completedPhases.map((entry, index) => <li key={`${entry.phase}-${index}`} className="flex items-center gap-1">
-        <Check size={11} aria-hidden="true" className="text-emerald-400/80" />
-        <span>{TURN_PROGRESS_COPY[entry.phase].shortLabel} · {formatProgressDuration(entry.durationMs)}</span>
-      </li>)}
-      <li className="flex items-center gap-1.5 text-amber-200/90">
-        <span className="size-1.5 rounded-full bg-amber-300 motion-safe:animate-pulse" aria-hidden="true" />
-        <span>{copy.shortLabel} · {formatProgressDuration(now - progress.phaseStartedAt)}</span>
-      </li>
-    </ol>
-  </section>;
+  return <div className="turn-enter flex w-fit max-w-full items-center gap-2 py-1 text-sm text-stone-400">
+    <LoaderCircle className="shrink-0 text-amber-200 motion-safe:animate-spin" size={15} aria-hidden="true" />
+    <p role="status" aria-live="polite" className="min-w-0">{TURN_PROGRESS_LABELS[progress.phase]}</p>
+    <span aria-hidden="true" className="shrink-0 text-xs tabular-nums text-stone-500">{formatProgressDuration(now - progress.startedAt)}</span>
+  </div>;
 }
 
 const sharedOperationState = {
@@ -575,7 +554,6 @@ export default function GameView() {
   const deletedCampaigns = useSyncExternalStore(deletedCampaignsStore.subscribe, deletedCampaignsStore.read, deletedCampaignsStore.read);
   const [setupDraft, setSetupDraft] = useState<SetupDraft | null>();
   const [notice, setNotice] = useState("");
-  const [pipelineWarnings, setPipelineWarnings] = useState<Partial<Record<PipelineWarningKind, boolean>>>({});
   const operation = useSyncExternalStore(operationStore.subscribe, operationStore.read, operationStore.read);
   const [download, setDownload] = useState<"saving" | "saved" | null>(null);
   const stream = useSyncExternalStore(streamStore.subscribe, streamStore.read, streamStore.read);
@@ -780,7 +758,6 @@ export default function GameView() {
     setupOpen.current = false;
     setShowSetup(false);
     setNotice("");
-    setPipelineWarnings({});
     setJournal(null);
     setShowGmChat(false);
     setGmModeId(null);
@@ -839,7 +816,8 @@ export default function GameView() {
   });
 
   function handlePipelineWarning(kind: PipelineWarningKind) {
-    setPipelineWarnings((current) => current[kind] ? current : { ...current, [kind]: true });
+    // the turn still played on a simpler check, and the player has nothing to do about it
+    console.warn(`Turn check fell back: ${kind}`);
   }
 
   function renameCampaignById(id: string, title: string) {
@@ -937,7 +915,6 @@ export default function GameView() {
     }
     operationStore.write("turn");
     setNotice("");
-    setPipelineWarnings({});
     beginTurnStream(target, "", editedPlayerText === undefined ? "remembering" : "reading");
     try {
       const scene = await regenerateTurn({
@@ -1339,7 +1316,6 @@ export default function GameView() {
 
     operationStore.write("turn");
     setNotice("");
-    setPipelineWarnings({});
     setInput("");
     saveActionDraft(target.id, localRequest ? "" : action);
     let recorded = false;
@@ -1447,7 +1423,6 @@ export default function GameView() {
       if (!turnSaved && !localRequest) {
         updateInput(action, target.id);
         // these describe a turn that never happened
-        setPipelineWarnings({});
       }
       showError(localRequest
         ? "The chapter request could not be saved."
@@ -1474,7 +1449,6 @@ export default function GameView() {
     }
     operationStore.write("turn");
     setNotice("");
-    setPipelineWarnings({});
     let settled = true;
     try {
       const committed = commitDiceRoll(target, update(target.id));
@@ -1800,7 +1774,7 @@ export default function GameView() {
               {streamDraftVisible && activeStream?.input && <div className="player-line turn-enter max-w-2xl"><p className="eyebrow">You</p><p className="mt-2 whitespace-pre-wrap break-words">{activeStream.input}</p></div>}
               {streamDraftVisible && activeStream?.prose && <div className="prose-stream max-w-2xl">{session.activeDialogue ? <DialogueProse text={activeStream.prose} {...characterLinks} /> : <Prose text={activeStream.prose} {...characterLinks} />}</div>}
               {activeStream
-                ? <TurnProgressCard progress={activeStream.progress} />
+                ? <TurnProgressLine progress={activeStream.progress} />
                 : <p className="subtle-button" role="status"><LoaderCircle className="motion-safe:animate-spin" size={14} /> Updating…</p>}
             </>}
   </>;
@@ -1962,8 +1936,6 @@ export default function GameView() {
             </div>}
             {isQueued && <p role="status" className="mb-3 text-sm text-stone-300">Your action plays as soon as the last turn is saved.</p>}
             {notice && <p role="status" className="mb-3 text-sm text-rose-300">{notice}</p>}
-            {pipelineWarnings["memory-recall"] && <p role="status" className="mb-3 text-sm text-amber-300">The GM may have missed an older memory this turn. It will look again next turn.</p>}
-            {pipelineWarnings["turn-decisions"] && <p role="status" className="mb-3 text-sm text-amber-300">The game could not check for a new scene or chapter this turn. It will check again next turn.</p>}
             {session.pendingCompression && <section className="compression-banner my-3" aria-label="End of chapter">
               <p className="text-sm"><strong>{session.pendingCompression.reason}</strong> — End Chapter {chapter} here? Its story is summed up in your journal, and the next chapter begins.</p>
               <div className="mt-3 flex flex-wrap gap-2">

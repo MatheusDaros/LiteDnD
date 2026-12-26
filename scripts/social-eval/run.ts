@@ -665,7 +665,7 @@ async function runArc(arcFixture: ArcFixture, difficulty: GameDifficulty) {
             skill: typeof component.skill === "string" ? component.skill : undefined,
             difficultyClass: Math.max(5, Math.min(22, typeof component.difficultyClass === "number" ? Math.round(component.difficultyClass) : 12)),
             situationalModifier: typeof component.situationalModifier === "number" ? Math.max(-2, Math.min(2, Math.round(component.situationalModifier))) : 0,
-            advantage: component.advantage === "advantage" || component.advantage === "disadvantage" ? component.advantage : "normal",
+            advantage: component.footing === "favored" ? "advantage" : component.footing === "impaired" ? "disadvantage" : "normal",
           })),
           visibility: gate.answers.secret_check.probability >= 0.5 ? "secret" : "public",
           reason: String(pv.reason ?? ""), id: `arc-${index}`, turnNumber, playerInput: beat.input,

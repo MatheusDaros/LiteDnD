@@ -301,10 +301,28 @@ describe("location and presence consistency", () => {
     expect(result.characterFacts.find(({ id }) => id === "pc")?.presentInScene).toBe(true);
   });
 
-  it("rejects marking the player absent from their own scene", () => {
-    const result = apply({ characters: [{ id: "pc", presence: "absent" }] });
-    expect(result.characterFacts.find(({ id }) => id === "pc")?.presentInScene).not.toBe(false);
-    expect(result.rejected[0].reason).toMatch(/player character/i);
+  it("keeps the player's death when the same entry calls them absent and clears the old health", () => {
+    const player: CharacterFacts = { id: "pc", name: "Ansel", isPlayer: true, knownFacts: [], ignorantOf: [], healthState: "critically wounded", presentInScene: true };
+    const result = applyLedgerPatch({ characterFacts: [player], ledger: createEmptyCampaignLedger() }, {
+      characters: [{ id: "pc", healthState: "dead", clearHealthState: true, addConditions: ["severed spine"], presence: "absent" }],
+    }, 5);
+    expect(result.rejected).toEqual([]);
+    expect(result.characterFacts[0]).toMatchObject({ healthState: "dead", conditions: ["severed spine"], presentInScene: true });
+  });
+
+  it("still clears health when no new state is named", () => {
+    const player: CharacterFacts = { id: "pc", name: "Ansel", isPlayer: true, knownFacts: [], ignorantOf: [], healthState: "wounded" };
+    const result = applyLedgerPatch({ characterFacts: [player], ledger: createEmptyCampaignLedger() }, { characters: [{ id: "pc", clearHealthState: true }] }, 5);
+    expect(result.characterFacts[0].healthState).toBeUndefined();
+  });
+
+  it("moves an item to its holder when the model names no other destination", () => {
+    const ledger = { ...createEmptyCampaignLedger(), playerLocationId: "bridge", locations: [{ id: "bridge", label: "Bridge", firstTurn: 1, updatedTurn: 1 }],
+      inventory: [{ id: "pike", name: "pike", quantity: 1, holder: { type: "character" as const, characterId: "pc" }, firstTurn: 1, updatedTurn: 1 }] };
+    const player: CharacterFacts = { id: "pc", name: "Ansel", isPlayer: true, knownFacts: [], ignorantOf: [] };
+    const result = applyLedgerPatch({ characterFacts: [player], ledger }, { inventory: [{ op: "move", itemId: "pike", holder: { type: "location", locationId: "bridge" } }] } as never, 5);
+    expect(result.rejected).toEqual([]);
+    expect(result.ledger.inventory[0].holder).toEqual({ type: "location", locationId: "bridge" });
   });
 
   it("does not overwrite the player-chosen canonical name with an alias", () => {

@@ -177,7 +177,7 @@ async function planOnce(s: GameSession, input: string, gate: { secret: boolean; 
   const v = r.value as Record<string, unknown>;
   const first = (Array.isArray(v.components) ? v.components : [])[0] as Record<string, unknown> | undefined;
   return {
-    dc: (first?.difficultyClass ?? 0) as number, ability: (first?.ability ?? "") as string, advantage: (first?.advantage ?? "normal") as string,
+    dc: (first?.difficultyClass ?? 0) as number, ability: (first?.ability ?? "") as string, advantage: ({ favored: "advantage", impaired: "disadvantage" }[String(first?.footing)] ?? "normal") as string,
     situationalModifier: typeof first?.situationalModifier === "number" ? first.situationalModifier : 0,
     fingerprint: "", outcomes: v.outcomes as PlanResult["outcomes"],
     costUsd: r.costUsd, canonicalIntent: v.canonicalIntent as string,

@@ -8,6 +8,7 @@ import {
   evaluateTurnDecisions,
   extractLedgerUpdate,
   generateCampaignTitle,
+  planDiceCheck,
   generateCharacterSuggestions,
   generateMusicTheme,
   generateSceneImage,
@@ -1114,5 +1115,27 @@ describe("who assessConversationShift asks about", () => {
   it("leaves out people known to be absent and unknown people the story has not named", async () => {
     expect(await ask(false, "Orsin left.")).not.toContain("person_0");
     expect(await ask(undefined, "The shed is quiet.")).not.toContain("person_0");
+  });
+});
+
+describe("dice footing", () => {
+  const plan = async (component: object) => {
+    const outcome = { publicSummary: "It ends.", narrationDetails: "It ends." };
+    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({
+      actionSummary: "strike", canonicalIntent: "strike the guard", reason: "a fight",
+      components: [{ label: "strike", ability: "str", difficultyClass: 13, situationalModifier: 0, ...component }],
+      outcomes: Object.fromEntries(["criticalSuccess", "success", "mixed", "failure", "criticalFailure"].map((tier) => [tier, outcome])),
+    }) });
+    const session = { id: "s", difficulty: "normal", currentSceneLabel: "", narrationTweaks: [], worldPrompt: "", characterPrompt: "", characterFacts: [], activeMessages: [], chapters: [], ledger: createEmptyCampaignLedger() } as unknown as GameSession;
+    return (await planDiceCheck({ apiKey: "key", model: "", session, playerInput: "I strike", turnNumber: 1, gate: { secret: false, savingThrow: false, passive: false } })).components[0];
+  };
+  it("ignores an impaired footing with no cause named, and keeps its small penalty", async () => {
+    expect(await plan({ footing: "impaired", footingCause: " ", situationalModifier: -1 })).toMatchObject({ advantage: "normal", situationalModifier: -1 });
+  });
+  it("counts a named impairment once", async () => {
+    expect(await plan({ footing: "impaired", footingCause: "his arm is broken", situationalModifier: -2 })).toMatchObject({ advantage: "disadvantage", situationalModifier: 0 });
+  });
+  it("gives advantage for a named opening", async () => {
+    expect(await plan({ footing: "favored", footingCause: "the guard is asleep" })).toMatchObject({ advantage: "advantage" });
   });
 });

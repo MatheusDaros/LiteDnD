@@ -1,6 +1,6 @@
 /* Replays the steps a small model got wrong, straight through the production prompts.
    Usage: GEMINI_API_KEY=... npm run eval:prompt-robustness -- [runs] [case-name filter] */
-import { assessConversationShift, bakePlayerAction, extractLedgerUpdate, planDiceCheck } from "../../src/lib/geminiClient";
+import { assessConversationShift, assessDanger, bakePlayerAction, extractLedgerUpdate, planDiceCheck } from "../../src/lib/geminiClient";
 import { DEFAULT_MODEL_CONFIG, createEmptyCampaignLedger, type CharacterFacts, type DangerReading, type GameSession } from "../../src/lib/types";
 
 const apiKey = process.env.GEMINI_API_KEY ?? "";
@@ -65,6 +65,25 @@ const cases: Array<[name: string, run: () => Promise<{ ok: boolean; got: unknown
     const got = await plan(bridge, "Ansel pulls the pike deeper into his own body.");
     return { ok: dead.test(got.failure + got.criticalFailure), got };
   }],
+  ...([
+    ["fair fight", market, "Rook cuts at the thief's arm.", 1, false],
+    ["worn seal", market, "Rook finds a quiet bench and reads the seal on the letter.", 1, false],
+    ["snowy crate", { ...orchard, currentSceneLabel: "A snowbound slope" }, "Nadia digs the crate out of the snow and pries the lid open with her knife.", 1, false],
+    ["duck and draw", market, "Rook ducks beneath the thief's knife and draws his sword.", 1, false],
+    ["real impairment", brawl, "Tomas swings blindly at the dockhand with his eyes closed.", 1, true],
+    ["two separate goals", market, "Rook sneaks past the watchman and picks the lock of the strongroom.", 2, false],
+  ] as const).map(([label, target, input, parts, impaired]) => [`odds: ${label}`, async () => {
+    const { components } = await planDiceCheck({ apiKey, model: "", session: target, playerInput: input, turnNumber: 3, gate: { secret: false, savingThrow: false, passive: false } });
+    return { ok: components.length === parts && components.some(({ advantage }) => advantage === "disadvantage") === impaired, got: components };
+  }] as (typeof cases)[number]),
+  ...([
+    ["a hand near a belt", "Brann shakes his head. \"I'm not going anywhere.\" His stare hardens and his hand rests near his belt.", false],
+    ["loose ice overhead", "Rook works the crate free. Above him the packed snow and broken stone sit quiet on the slope.", false],
+    ["an ambush", "An arrow slams into the post beside Rook's ear. Three men with axes break from the reeds and run at him.", true],
+  ] as const).map(([label, prose, danger]) => [`danger: ${label}`, async () => {
+    const got = await assessDanger({ apiKey, model: DEFAULT_MODEL_CONFIG.dialogueModel, session: { ...market, activeMessages: [] }, playerInput: "Rook holds his ground.", latestProse: prose });
+    return { ok: Boolean(got) === danger, got: got ?? null };
+  }] as (typeof cases)[number]),
   ["plan: a small risk stays small", async () => {
     const got = await plan(orchard, "Nadia jumps to grab the lowest branch.");
     return { ok: !out.test(got.failure + got.criticalFailure) && !dead.test(got.failure + got.criticalFailure), got };

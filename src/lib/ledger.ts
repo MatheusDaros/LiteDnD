@@ -385,10 +385,6 @@ export function applyLedgerPatch(
       rejectionsPush(rejected, "characters", index, "Use playerLocationId for player movement; character location patches cannot move the player.");
       continue;
     }
-    if (existing?.isPlayer && characterPatch.presence === "absent") {
-      rejectionsPush(rejected, "characters", index, "The player character cannot be absent from their own scene.");
-      continue;
-    }
 
     const target = existing ?? {
       id,
@@ -422,13 +418,10 @@ export function applyLedgerPatch(
       };
       if (merged.want) target.agenda = merged;
     }
-    if (characterPatch.clearHealthState && characterPatch.healthState !== undefined) {
-      rejectionsPush(rejected, "characters", index, "Health state cannot be set and cleared together.");
-    } else if (characterPatch.clearHealthState) delete target.healthState;
-    else if (characterPatch.healthState !== undefined) {
-      const health = clean(characterPatch.healthState);
-      if (health) target.healthState = health;
-    }
+    // a named state replaces the old one, so a clear sent beside it has nothing left to say
+    const health = clean(characterPatch.healthState);
+    if (health) target.healthState = health;
+    else if (characterPatch.clearHealthState) delete target.healthState;
     target.conditions = removeStrings(target.conditions ?? [], characterPatch.removeConditions);
     const mergedConditions = mergeFacts(target.conditions, characterPatch.addConditions);
     if (mergedConditions.length) target.conditions = mergedConditions;
@@ -438,6 +431,8 @@ export function applyLedgerPatch(
     if (characterPatch.clearLocation) delete target.locationId;
     else if (characterPatch.locationId) target.locationId = clean(characterPatch.locationId);
     if (characterLocationChanged && characterPatch.presence === undefined) delete target.presentInScene;
+    // the scene is wherever the player character is, dead or not; losing their whole entry over this once lost a death
+    if (target.isPlayer && characterPatch.presence === "absent") continue;
     if (characterPatch.presence === "present") target.presentInScene = true;
     else if (characterPatch.presence === "absent") target.presentInScene = false;
     else if (characterPatch.presence === "unknown") delete target.presentInScene;
@@ -520,7 +515,7 @@ export function applyLedgerPatch(
       reject("Inventory quantity must be a positive integer.");
       continue;
     }
-    const rawTargetHolder = operation.op === "add" ? operation.holder : operation.to;
+    const rawTargetHolder = operation.op === "add" ? operation.holder : operation.to ?? (operation.op === "move" ? operation.holder : undefined);
     const targetHolder = rawTargetHolder ? normalizeHolder(rawTargetHolder) : undefined;
     if ((operation.op === "add" || operation.op === "move") && (!targetHolder || !holderValid(targetHolder, characterIds(), locationIds()))) {
       reject("Inventory holder does not exist.");

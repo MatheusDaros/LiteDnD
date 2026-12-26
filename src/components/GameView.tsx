@@ -57,6 +57,7 @@ import { TurnChanges } from "./TurnChanges";
 import { ExpandablePortrait } from "./ExpandablePortrait";
 import { BrandMark } from "./BrandMark";
 import { narratorPromptOptions, resolveActiveNarrator } from "../lib/playerNarrator";
+import { fileChatPreferences } from "../lib/narrator";
 import { useActiveNarrator } from "./usePlayerProfile";
 
 function nextTimestampAfter(previous: string): string {
@@ -1019,20 +1020,8 @@ export default function GameView() {
       });
       if (playerPreferences.length) {
         const profile = loadPlayerProfile();
-        const personaId = narratorOptions.narrator.id;
-        const existing = new Set((profile.notesByNarrator[personaId] ?? []).map((note: { text: string }) => note.text.toLowerCase()));
-        const fresh = playerPreferences.filter((note: string) => !existing.has(note.toLowerCase()));
-        if (fresh.length) {
-          savePlayerProfile({
-            ...profile,
-            notesByNarrator: {
-              ...profile.notesByNarrator,
-              [personaId]: [...(profile.notesByNarrator[personaId] ?? []), ...fresh.map((text: string) => ({
-                id: crypto.randomUUID(), text, source: "chat" as const, createdAt: new Date().toISOString(),
-              }))],
-            },
-          });
-        }
+        const filed = fileChatPreferences(profile, narratorOptions.narrator.id, playerPreferences);
+        if (filed !== profile) savePlayerProfile(filed);
       }
       const saved = update(target.id)((current) => {
         const appliedTweaks = permanentTweaks.filter((tweak) => !current.narrationTweaks.includes(tweak));

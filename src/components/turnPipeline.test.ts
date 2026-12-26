@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
-import { buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, confirmChapter, ensureCharacterPortrait, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, type SessionUpdate } from "./turnPipeline";
+import { buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, type SessionUpdate } from "./turnPipeline";
 import { buildDialogueContext } from "../lib/prompts";
 import { normalizePlayerMechanics, type DiceCheckPlan } from "../lib/dice";
 
 const io = vi.hoisted(() => ({
   streamNarration: vi.fn(),
+  summarizeConversation: vi.fn(),
+  assessSceneVolatility: vi.fn(async () => false),
   recallNarrationJournalMemories: vi.fn(),
   evaluateTurnDecisions: vi.fn(),
   extractLedgerUpdate: vi.fn(),
@@ -1155,5 +1157,49 @@ describe("replies in a conversation", () => {
     expect(reply?.rawText).not.toContain("VECTORS");
     expect(onProse.mock.lastCall?.[0]).not.toContain("VECTORS");
     expect(onMessage).toHaveBeenCalledWith(reply, read());
+  });
+});
+
+describe("the block a conversation plays out in", () => {
+  const start = async () => {
+    const access = fixture();
+    access.update((session) => ({
+      ...session, turnCount: 1,
+      characterFacts: ["serah", "orsin"].map((id) => ({ id, name: id, role: "local", isPlayer: false, knownFacts: [], ignorantOf: [], locationId: "", presentInScene: true })),
+    }));
+    io.assessDialogueInterruption.mockResolvedValue(false);
+    await enterDialogue({ ...settings, ...access, participantIds: ["serah"] });
+    return access;
+  };
+  const talk = (access: Awaited<ReturnType<typeof start>>) => {
+    io.streamNarration.mockResolvedValueOnce("SERAH: The patrols doubled.");
+    return runDialogueExchange({ ...settings, ...access, session: access.read(), input: "I ask about the bell", onProse: vi.fn() });
+  };
+
+  it("holds every exchange and closes with what came of it", async () => {
+    const access = await start();
+    await talk(access);
+    await changeDialogueParticipants({ ...settings, ...access, joining: ["orsin"], leaving: [] });
+    io.summarizeConversation.mockResolvedValue("The patrols have doubled.");
+    io.streamNarration.mockResolvedValueOnce("The lamp gutters.");
+    await exitDialogue({ ...settings, ...access });
+    const { storyBlocks, activeMessages } = access.read();
+    expect(storyBlocks).toEqual([{ id: expect.any(String), kind: "talk", people: ["serah", "orsin"], ended: true, summary: "The patrols have doubled." }]);
+    expect(activeMessages.map(({ blockId }) => blockId)).toEqual(Array(3).fill(storyBlocks?.[0].id));
+  });
+
+  it("still closes when the summary cannot be written", async () => {
+    const access = await start();
+    await talk(access);
+    io.summarizeConversation.mockRejectedValue(new Error("offline"));
+    await exitDialogue({ ...settings, ...access, closingBeat: false });
+    expect(access.read().activeDialogue).toBeUndefined();
+    expect(access.read().storyBlocks).toEqual([{ id: expect.any(String), kind: "talk", people: ["serah"], ended: true }]);
+  });
+
+  it("leaves no block behind when nobody spoke", async () => {
+    const access = await start();
+    await exitDialogue({ ...settings, ...access, closingBeat: false });
+    expect(access.read().storyBlocks).toEqual([]);
   });
 });

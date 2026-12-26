@@ -383,6 +383,8 @@ export interface ChatMessage {
   dialogue?: boolean;
   /** Narrator-generated transition out of dialogue mode — not a player-turn outcome, never editable as one. */
   closingBeat?: boolean;
+  /** The story block this message belongs to. */
+  blockId?: string;
   /** Canonical memory immediately before this turn's extraction; retained only while this is the latest editable turn. */
   memoryBefore?: TurnMemorySnapshot;
   /** Inventory changes this message's extraction committed, captured at commit time — immune to later mutations. */
@@ -412,7 +414,19 @@ export interface PendingCompression {
   suggestedTitle: string;
 }
 
+/** A stretch of the story played out in one framed block, folded to its summary once it is over. */
+export interface StoryBlock {
+  id: string;
+  kind: "talk";
+  /** Everyone who took part at any point. */
+  people: string[];
+  /** What came of it, in one line; absent while it is open or when it could not be written. */
+  summary?: string;
+  ended?: true;
+}
+
 export interface ActiveDialogue {
+  blockId?: string;
   /** Character ids of NPC participants; never includes the player. */
   participantIds: string[];
   /** Turn the dialogue was entered on, for batching extraction on exit. */
@@ -469,6 +483,7 @@ export type GenerationCostKind =
   | "music-theme"
   | "transcription"
   | "campaign-title"
+  | "conversation-summary"
   | "other";
 
 export interface GenerationCostEntry {
@@ -510,6 +525,7 @@ export interface GameSession {
   currentSceneLabel: string;
   pendingCompression: PendingCompression | null;
   activeDialogue?: ActiveDialogue;
+  storyBlocks?: StoryBlock[];
   turnCount: number;
   recentSceneImageIds: string[];
   gmChat: GmChatMessage[];

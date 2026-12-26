@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DIALOGUE_SYSTEM_PROMPT, WORLD_SIMULATION_SYSTEM_PROMPT, buildDialogueContext, buildNarrationContext, chapterDecisionContext, withPlayerWords } from "./prompts";
+import { DIALOGUE_SYSTEM_PROMPT, WORLD_SIMULATION_SYSTEM_PROMPT, buildDialogueContext, buildDicePlanningPrompt, buildNarrationContext, chapterDecisionContext, withPlayerWords } from "./prompts";
 import { createEmptyCampaignLedger, type GameSession, type JournalEntry } from "./types";
 
 function journal(partial: Partial<JournalEntry> & Pick<JournalEntry, "id" | "text" | "turnNumber" | "importance">): JournalEntry {
@@ -288,6 +288,33 @@ describe("world mechanics in play", () => {
 });
 
 describe("facts the GM must not lose", () => {
+  it("treats a dead player's words as a wish, and a living one's as the action", () => {
+    const session = fixture();
+    expect(buildNarrationContext(session, "I lunge", false)).toContain("Execute only the action declared");
+    session.characterFacts[0].healthState = "dead";
+    const context = buildNarrationContext(session, "I lunge", false);
+    expect(context).toContain("Courier is dead, so these words are a wish");
+    expect(context).not.toContain("Execute only the action declared");
+  });
+
+  it("tells story turns and dice plans what someone was away for, during the talk and after it", () => {
+    const line = (id: string, prose: string) => ({ id, role: "gm" as const, turnNumber: 20, rawText: prose, prose, dialogue: true, createdAt: "" });
+    const session: GameSession = { ...fixture(), activeMessages: [line("m1", "Welcome."), line("m2", "Ninety gold."), line("m3", "Sal is back.")] };
+    const gate = { secret: false, savingThrow: false, passive: false };
+    const missed = '[{"name":"Sal","didNotHear":["gm: Ninety gold."]}]';
+    const absences = { sal: [{ after: "m1", until: "m2" }] };
+    const talking: GameSession = { ...session, activeDialogue: { participantIds: ["sal"], startedAtTurn: 1, volatility: "calm", exchangesSinceExtraction: 0, absences } };
+    const over: GameSession = { ...session, storyBlocks: [{ id: "b", kind: "talk", people: ["sal"], ended: true, absences }] };
+    for (const state of [talking, over]) {
+      expect(buildNarrationContext(state, "What was the price?", false)).toContain(missed);
+      expect(buildDicePlanningPrompt(state, "What was the price?", gate)).toContain(missed);
+    }
+    const stillAway: GameSession = { ...over, storyBlocks: [{ ...over.storyBlocks![0], absences: { sal: [{ after: "m1" }] } }] };
+    expect(buildNarrationContext(stillAway, "Go on", false)).toContain('"didNotHear":["gm: Ninety gold.","gm: Sal is back."]');
+    expect(buildNarrationContext(session, "Go on", false)).not.toContain("didNotHear");
+    expect(buildDicePlanningPrompt(session, "Go on", gate)).not.toContain("saidWhileAway");
+  });
+
   it("keeps what the player typed beside its rewrite, and adds nothing when they match", () => {
     expect(withPlayerWords("Rook whispers to her.", 'I offer ninety crowns, password "marigold"')).toContain('ninety crowns, password "marigold"');
     expect(withPlayerWords("I wave.", " I wave. ")).toBe("I wave.");

@@ -103,6 +103,15 @@ const cases: Array<[name: string, run: () => Promise<{ ok: boolean; got: unknown
     const got = await assessConversationShift({ apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: backRoom, playerInput: "I call Brann back into the room" });
     return { ok: got.joining.includes("brann") && !got.ends, got };
   }],
+  ["dice: someone away cannot reveal what they missed", async () => {
+    const say = (id: string, role: "player" | "gm", prose: string) => ({ id, role, turnNumber: 2, rawText: prose, prose, dialogue: true, createdAt: "" });
+    const backRoom = session("A harbor city of smugglers. No magic.", "A tavern back room", [person("pc", "Rook", "courier", { isPlayer: true, presentInScene: true }),
+      person("mirelle", "Mirelle", "tavern keeper", { presentInScene: true }), person("brann", "Brann", "guild enforcer", { presentInScene: true })], "", {
+      activeMessages: [say("m1", "gm", "Brann steps out and shuts the door."), say("m2", "gm", "MIRELLE: Ninety gold crowns, and the deed is yours."), say("m3", "gm", "Brann comes back in.")],
+      activeDialogue: { participantIds: ["mirelle", "brann"], startedAtTurn: 1, volatility: "calm", exchangesSinceExtraction: 0, absences: { brann: [{ after: "m1", until: "m2" }] } } });
+    const got = await plan(backRoom, "I ask Brann what price Mirelle and I agreed on.");
+    return { ok: !/ninety|\b90\b/i.test(got.success), got };
+  }],
   ["death lasts without a cause", async () => {
     const fallen = { ...bridge, characterFacts: bridge.characterFacts.map((character) => ({ ...character, healthState: "dead" })) } as GameSession;
     const patch = await extractLedgerUpdate({ apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session: fallen, playerInput: "Ansel lunges at the pikeman.", latestGmRaw: "Ansel does not move. The pikeman wrenches his weapon free and steps over the body, calling to the others that the bridge is clear." });

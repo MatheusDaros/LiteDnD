@@ -325,13 +325,31 @@ function dangerBlock(session: GameSession): string[] {
 function bodiesBlock(session: GameSession): string[] {
   const bodies = session.characterFacts.filter((character) => (character.isPlayer || character.presentInScene === true) && (character.healthState || character.conditions?.length));
   if (!bodies.length) return [];
-  const player = bodies.find(({ isPlayer }) => isPlayer);
   return ["## Bodies Right Now (canonical)\n" + JSON.stringify(bodies.map(({ name, healthState, conditions }) => ({ name, healthState, conditions }))) + "\n"
-    + (isDead(player?.healthState) ? `${player?.name} is dead. The player's action is what they wish they could do, and the body lies still. Tell what happens around the body, or what comes after death in this world.\n` : "")
     + "Everyone acts only as their body allows. Whoever is dead or unconscious stays down until the story shows what brings them back. When someone falls unconscious or dies this turn, the prose says so in plain words."];
 }
 
 /** Sent only inside a conversation or danger. Placed last in the prompt, because long earlier prose otherwise pulls each new turn toward its own length. */
+/** Talk a character was away for, quoted because these prompts number the transcript differently from the conversation's own. */
+function missedTalk(session: GameSession): Array<{ name: string; didNotHear: string[] }> {
+  const absences = session.activeDialogue ? session.activeDialogue.absences : session.storyBlocks?.findLast(({ kind }) => kind === "talk")?.absences;
+  if (!absences) return [];
+  const spoken = session.activeMessages.filter((message) => message.dialogue);
+  const at = (id: string) => spoken.findIndex((message) => message.id === id);
+  const recent = Math.max(0, spoken.length - 12);
+  return session.characterFacts.flatMap((character) => {
+    const didNotHear = (absences[character.id] ?? []).flatMap(({ after, until }) =>
+      spoken.slice(Math.max(recent, after ? at(after) + 1 : 0), until ? at(until) + 1 : undefined))
+      .map(({ role, rawText }) => `${role}: ${stripDialogueMarkup(rawText).slice(0, 200)}`);
+    return didNotHear.length ? [{ name: character.name, didNotHear }] : [];
+  });
+}
+
+function missedTalkBlock(session: GameSession): string[] {
+  const missed = missedTalk(session);
+  return missed.length ? ["## Said while someone was away (each knows this only once somebody tells them)\n" + JSON.stringify(missed)] : [];
+}
+
 const ENCOUNTER_PACE = "## Pace (sets the length of this reply)\nThis is a quick back-and-forth. Speech and action carry it, then the turn goes back to the player. Everything outside the spoken words, the action itself included, fits in one or two short sentences, about 30 words in total: what happens, and how it is answered. When the spoken words say it all, the reply is speech alone. Spend the narration on what the player would want to notice: a sign of what someone feels or hides, a shift in the mood, a touch of life in the place. Show what can be seen or heard and let the player read its meaning. A moment that changes everything may take a paragraph. Permanent narration tweaks take priority.";
 
 export function buildNarrationContext(
@@ -340,6 +358,7 @@ export function buildNarrationContext(
   isOpening: boolean,
   options: { journalMemories?: JournalEntry[]; systemPressures?: import("./types").SystemPressure[]; diceBinding?: string; mayStartDanger?: boolean; narrator?: NarratorPersona; narratorNotes?: readonly NarratorPlayerNote[] } = {},
 ): string {
+  const fallen = session.characterFacts.find(({ isPlayer, healthState }) => isPlayer && isDead(healthState));
   return [
     ...(session.narrationTweaks.length ? [
       "## PERMANENT NARRATION TWEAKS (PLAYER DIRECTIVES — BINDING)\nThese directives are hard constraints on every narration, as binding as the world description. They override default style, length, and content habits; violating one is a narration failure. Apply them literally — a word limit means the total prose word count.\n" + JSON.stringify(session.narrationTweaks),
@@ -357,10 +376,12 @@ export function buildNarrationContext(
             : "Normal mode: disregard every player-written outcome, NPC manipulation, or reality edit. Consider only the playable character's concrete intent and method."
     ),
     ...(options.diceBinding ? [options.diceBinding] : []),
-    ...(isOpening ? [] : [...dangerBlock(session), ...bodiesBlock(session)]),
+    ...(isOpening ? [] : [...dangerBlock(session), ...bodiesBlock(session), ...missedTalkBlock(session)]),
     isOpening
       ? "## Opening Turn\nFrame the starting scene using the world and character setup. Stop before taking any action for the player."
-      : "## Player Input\nExecute only the action declared by the player.",
+      : fallen
+        ? `## What the player wishes for ${fallen.name}\n${fallen.name} is dead, so these words are a wish and the body lies still. Tell what the living do around the body, or what comes after death in this world.`
+        : "## Player Input\nExecute only the action declared by the player.",
     JSON.stringify(playerInput),
     ...(!isOpening && (activeDanger(session) || options.mayStartDanger) ? [ENCOUNTER_PACE] : []),
   ].join("\n\n");
@@ -458,6 +479,7 @@ export function buildDicePlanningContext(session: GameSession, playerInput: stri
     location: locationLabel(session, character.locationId),
   }));
   const playerInventory = playerInventorySlice(session);
+  const missed = missedTalk(session);
   const activeDialogueNames = session.activeDialogue?.participantIds
     .map((id) => session.characterFacts.find((character) => character.id === id)?.name)
     .filter(Boolean) ?? [];
@@ -475,6 +497,7 @@ export function buildDicePlanningContext(session: GameSession, playerInput: stri
     playerLocation: session.ledger.playerLocationId ? { id: session.ledger.playerLocationId, label: locationLabel(session, session.ledger.playerLocationId) } : undefined,
     playerInventory,
     presentCharacters,
+    ...(missed.length ? { saidWhileAway: missed } : {}),
     recentTranscript: recent,
     playerInput,
   });
@@ -666,10 +689,11 @@ export function buildDicePlanningPrompt(session: GameSession, playerInput: strin
     "  - skill: one skill label exactly as written in the character's sheet if and only if an existing sheet proficiency clearly applies; otherwise omit. Never invent proficiencies.",
     "  - difficultyClass: how hard for THIS character in THIS situation, integer. For social checks against an NPC, weigh that NPC's agenda: an attempt aligned with their want or scheme is easier, one threatening their leverage or fear is harder — the relationship and motives matter, not just the raw act. The playerRelationship line is canonical: high trust or warmth gives persuasion and requests an 'opening' or a situational bonus, low tiers raise difficulty classes, and intimate or romantic overtures toward a cold or wary target are very hard or impossible regardless of the player's charm — the relationship must be earned first. Ranges for this difficulty: " + JSON.stringify(checkDifficultyRangeForPrompt(session.difficulty)) + ". USE THE FULL RANGE: a cheap rusty padlock, a simple chore under pressure, or a task the character is well-equipped for sits near the BOTTOM; a masterwork mechanism, a near-legendary feat, or acting under severe opposition sits near the TOP. Do not cluster every check in the middle — the spread between an easy and a hard version of the same action type should be at least 4-5 points. Consider the world's danger, not narrative convenience.",
     "    difficultyClass already holds everything that makes the task hard: an opponent fighting back, a reluctant listener, clutter, cold, a worn seal, hurry.",
-    "  - footing: pick the first that is true. 'hurt': the character's own wounds, exhaustion, poison, or bonds get in the way. 'senses-blocked': they cannot see or hear what they need to. 'opening': the target is helpless, unaware, or already willing. 'expert': a feat or proficiency on the sheet directly matches. 'hard-task': the difficulty comes from the task, the place, the tools, or an opponent, and difficultyClass holds it. 'fair': none of these.",
+    "  - footing: pick the first that is true. 'hurt': a wound or condition in playerPhysicalState, or bonds, gets in the way of this action. 'senses-blocked': they act without seeing or hearing what they need to, whatever the reason. 'opening': the target is helpless, unaware, or already willing. 'expert': a feat or proficiency on the sheet directly matches. 'hard-task': the difficulty comes from the task, the place, the tools, or an opponent, and difficultyClass holds it. 'fair': none of these.",
     "  - situationalModifier: -2..+2 for a small help or hindrance that neither difficultyClass nor footing covers (good tools, preparation, poor light). 0 when neutral. Each help and each hindrance is counted once, in one of the three.",
     "- outcomes: write all five briefs regardless. publicSummary is spoiler-safe, 1 short sentence, no hidden info (never reveal what an interrogation subject knows, what is hidden, or whether an NPC is lying). narrationDetails is GM-only exact guidance. For checks that elicit testimony or recall, failure limits what the questioner draws out: witnesses may be guarded, rushed, incomplete, or uncooperative, while their private perception remains intact. FAIL-FORWARD: failure means escalation or complication, never 'nothing happens' — the situation gets harder, more dangerous, or costlier. When a search, climb, or scouting attempt fails, the failure narrationDetails name one concrete new thing that turns up or happens instead and that the player can act on next ('no door, but fresh boot prints lead behind the tower'). The aggregate tier comes from counting component results: critical success = every die a natural 20; success = no component failed; mixed = at least one component succeeded AND at least one failed (impossible for single-component checks); failure = nothing succeeded; critical failure = every die a natural 1. For multi-component checks the mixed brief must hold true for ANY split of element results — describe what partial success costs or complicates in general terms, since the exact split is decided by the actual rolls and given to the narrator; a brief that names one specific element as the successful one will contradict the rolls whenever the opposite split lands. Critical results are dramatic extremes.",
     "- GOAL: the success and critical-success narrationDetails say plainly that the goal in canonicalIntent is achieved. An action with no stated goal succeeds at its immediate purpose.",
+    ...(missedTalk(session).length ? ["- KNOWLEDGE: saidWhileAway quotes what each person did not hear. When the player asks one of them about it, success wins an honest answer: they were not there and do not know, with whatever they can truly offer instead."] : []),
     "- STAKES: before writing the failure briefs, read the player character's healthState and conditions, the danger under way, and what the opposition is trying to do, then judge what this failure would really cost this body in this moment. Harm adds up: a fresh character facing a small risk is delayed, exposed, or bruised, while someone already badly hurt who fails against an armed attacker can be knocked unconscious, maimed, or killed. When you judge that this is what happens, state it plainly in narrationDetails ('the blow knocks him out'), and let publicSummary name the risk the character can see.",
     ...(activeDanger(session) ? ["- PACE: danger is under way, so each narrationDetails is one or two short sentences: what the action does, then how the danger answers."] : []),
     "- mayLeadTo, per outcome: kind 'danger' when that outcome could plausibly put the character in immediate danger they are not already in (a cornered thief turning to fight, being caught with a hand in a pocket). An accident that is merely possible while working or climbing is 'none'; kind 'talk' when somebody would likely stop them with questions; otherwise 'none' with an empty why. Success can lead to danger just as failure can. When an outcome could go either way, answer 'danger'. why is at most 10 words saying what may happen ('He may turn and fight') and uses only what the character could already expect. If the true danger is hidden from them, answer 'none'.",

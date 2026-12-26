@@ -1738,7 +1738,7 @@ export async function assessConversationShift(request: ModelRequest & { session:
     if (steppedAway(session, person.id)) questions[`person_${index}`].instructions += `. ${name} left this conversation earlier: calling or fetching them back brings them in, whatever their distance`;
     else if (person.presentInScene !== true && !current.includes(person.id)) questions[`person_${index}`].instructions += `. ${name} is only possibly present: true also requires that recentTranscript leaves them within speaking distance`;
   }
-  questions.danger = { type: "noul", instructions: "true ONLY if the player character knowingly steps into immediate danger with this action: attacking or provoking someone able to fight back, charging into a fight, entering an obvious deadly hazard, or giving chase to somebody dangerous. The danger must be plain to the character and follow even if the action goes well. false when it is only dangerous if something goes wrong (stealing, sneaking, climbing, lying), when the character has no reason to expect danger, for threats and arguments, and for harmless actions" };
+  questions.danger = { type: "noul", instructions: "true ONLY if the player character knowingly steps into immediate danger with this action: attacking or provoking someone able to fight back, charging into a fight, entering an obvious deadly hazard, or giving chase to somebody dangerous. The danger must be plain to the character and follow even if the action goes well. false when it is only dangerous if something goes wrong (stealing, sneaking, climbing, lying), when the character has no reason to expect danger, for threats and arguments, for harmless actions, and when playerHealthState says the character is dead or unconscious" };
   if (current.length) questions.ends = { type: "noul", instructions: "true ONLY if this action ends the whole conversation: the player says goodbye and goes, walks away, or turns to a different activity. false for pauses, silence, gestures, threats, a change of subject, or bringing another person into it" };
   try {
     const response = await createClient(apiKey).decisions.create({
@@ -1746,6 +1746,7 @@ export async function assessConversationShift(request: ModelRequest & { session:
       model,
       input: JSON.stringify({
         scene: session.currentSceneLabel.slice(0, 600),
+        playerHealthState: session.characterFacts.find(({ isPlayer }) => isPlayer)?.healthState,
         peoplePresent: people.filter(({ id, presentInScene }) => presentInScene === true || current.includes(id)).map(({ name, role }) => ({ name, role })),
         peoplePossiblyPresent: people.filter(({ id, presentInScene }) => presentInScene !== true && !current.includes(id)).map(({ name, role }) => ({ name, role })),
         inConversationWith: people.filter(({ id }) => current.includes(id)).map(({ name }) => name),

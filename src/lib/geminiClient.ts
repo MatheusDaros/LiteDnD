@@ -70,6 +70,9 @@ function reportFixedCost(request: ModelRequest, kind: GenerationCostKind, detail
   }
 }
 
+/** For calls that normally answer in a second or two. */
+const QUICK_CALL_MS = 20_000;
+
 /** Google sometimes never answers. Without a limit the turn would wait forever instead of trying again. */
 function createClient(apiKey: string, timeout = 120_000): GoogleGenAI {
   if (!apiKey.trim()) throw new Error("A Google AI Studio API key is required.");
@@ -185,7 +188,7 @@ export async function evaluateTurnDecisions(request: ModelRequest & {
 }): Promise<TurnDecisionResult> {
   const { apiKey, model, playerInput, previousScene, latestProse, isFirstTurn, chapterContext, chapterTurnCount, includeScores } = request;
   try {
-    const response = await createClient(apiKey).decisions.create({
+    const response = await createClient(apiKey, QUICK_CALL_MS).decisions.create({
       api_version: "v1beta",
       model,
       input: JSON.stringify({ playerInput, previousScene, latestProse, isFirstTurn, ...(chapterContext ? { chapterContext } : {}), ...(chapterTurnCount ? { chapterTurnCount } : {}) }),
@@ -332,7 +335,7 @@ export async function recallNarrationJournalMemories(request: ModelRequest & { s
 
   let response: Decisions.CreateDecisionResponse;
   try {
-    response = await createClient(apiKey).decisions.create({
+    response = await createClient(apiKey, QUICK_CALL_MS).decisions.create({
       api_version: "v1beta",
       model,
       input: JSON.stringify({
@@ -435,9 +438,10 @@ async function generateJson(
   contents: string,
   responseJsonSchema: object,
   automaticThinkingLevel: ThinkingDepth = "LOW",
+  timeout?: number,
 ): Promise<unknown> {
   const thinking = resolveThinkingLevel(thinkingLevel, automaticThinkingLevel);
-  const response = await createClient(apiKey, thinking === "MINIMAL" || thinking === "LOW" ? 60_000 : undefined).models.generateContent({
+  const response = await createClient(apiKey, timeout ?? (thinking === "MINIMAL" || thinking === "LOW" ? 60_000 : undefined)).models.generateContent({
     model,
     contents,
     config: { responseMimeType: "application/json", responseJsonSchema, ...generateThinking(model, thinking) },
@@ -572,7 +576,7 @@ export interface DiceGateResult {
 export async function assessDiceGate(request: ModelRequest & { session: GameSession; playerInput: string }): Promise<DiceGateResult> {
   const { apiKey, model, session, playerInput } = request;
   try {
-    const response = await createClient(apiKey).decisions.create({
+    const response = await createClient(apiKey, QUICK_CALL_MS).decisions.create({
       api_version: "v1beta",
       model,
       input: buildDiceGateInput(session, playerInput),
@@ -746,7 +750,7 @@ export async function bakePlayerAction(request: ModelRequest & {
   sceneExcerpt?: string;
   suggestedActions?: readonly string[];
 }): Promise<string> {
-  const result = await generateJson({ ...request, costKind: "other" }, [
+  const bake = () => generateJson({ ...request, costKind: "other" }, [
     [
       "You translate tabletop RPG player input into canonical in-fiction action text. Rewrite whatever the player typed into third-person narrative action describing ONLY what is externally visible and audible: the character's movements, demeanor, and spoken words.",
       "Rules:",
@@ -768,7 +772,9 @@ export async function bakePlayerAction(request: ModelRequest & {
     type: "object",
     required: ["action"],
     properties: { action: stringSchema },
-  }, "LOW");
+  }, "LOW", QUICK_CALL_MS);
+  // without a translation the player's private thoughts would enter the story as typed, so a failure is worth another try
+  const result = await bake().catch(bake);
   if (!object(result) || !nonblank(result.action)) throw new Error("Google AI returned no baked action.");
   return String(result.action).trim();
 }
@@ -1708,7 +1714,7 @@ ${sceneSnippet.slice(0, 800)}`,
 export async function assessDialogueInterruption(request: ModelRequest & { session: GameSession; playerInput: string; systemPressures?: import("./types").SystemPressure[] }): Promise<boolean> {
   const { apiKey, model, session, playerInput } = request;
   try {
-    const response = await createClient(apiKey).decisions.create({
+    const response = await createClient(apiKey, QUICK_CALL_MS).decisions.create({
       api_version: "v1beta",
       model,
       input: JSON.stringify({
@@ -1775,7 +1781,7 @@ export async function assessConversationShift(request: ModelRequest & { session:
   questions.danger = { type: "noul", instructions: "true ONLY if the player character knowingly steps into immediate danger with this action: attacking or provoking someone able to fight back, charging into a fight, entering an obvious deadly hazard, or giving chase to somebody dangerous. The danger must be plain to the character and follow even if the action goes well. false when it is only dangerous if something goes wrong (stealing, sneaking, climbing, lying), when the character has no reason to expect danger, for threats and arguments, for harmless actions, and when playerHealthState says the character is dead or unconscious" };
   if (current.length) questions.ends = { type: "noul", instructions: "true ONLY if this action ends the whole conversation: the player says goodbye and goes, walks away, or turns to a different activity. false for pauses, silence, gestures, threats, a change of subject, or bringing another person into it" };
   try {
-    const response = await createClient(apiKey).decisions.create({
+    const response = await createClient(apiKey, QUICK_CALL_MS).decisions.create({
       api_version: "v1beta",
       model,
       input: JSON.stringify({
@@ -1810,7 +1816,7 @@ export async function assessConversationShift(request: ModelRequest & { session:
 export async function assessSceneVolatility(request: ModelRequest & { session: GameSession }): Promise<boolean> {
   const { apiKey, model, session } = request;
   try {
-    const response = await createClient(apiKey).decisions.create({
+    const response = await createClient(apiKey, QUICK_CALL_MS).decisions.create({
       api_version: "v1beta",
       model,
       input: JSON.stringify({

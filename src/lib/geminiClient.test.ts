@@ -25,6 +25,7 @@ import {
   streamNarration,
   validateApiKey,
   IMAGE_STYLE_CONTRACT,
+  bakePlayerAction,
 } from "./geminiClient";
 import { buildNarrationContext, IMAGE_DIRECTION_SYSTEM_PROMPT } from "./prompts";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "./types";
@@ -1168,4 +1169,12 @@ describe("dice checks", () => {
     const labels = (await plan({ label: "get past the guard" }, ["one", "two", "three", "four"].map((label) => ({ label })))).map(({ label }) => label);
     expect(labels).toEqual(["get past the guard", "one", "two", "three"]);
   });
+});
+
+it("translates the player's action on a second try when the first call times out", async () => {
+  sdk.generateContent.mockReset();
+  sdk.generateContent.mockRejectedValueOnce(new DOMException("This operation was aborted", "AbortError"))
+    .mockResolvedValueOnce({ text: JSON.stringify({ action: "Ari studies the clerk warily." }) });
+  await expect(bakePlayerAction({ apiKey, model: "gemini-helium", input: "I bet he's lying", characterName: "Ari" })).resolves.toBe("Ari studies the clerk warily.");
+  expect(sdk.generateContent).toHaveBeenCalledTimes(2);
 });

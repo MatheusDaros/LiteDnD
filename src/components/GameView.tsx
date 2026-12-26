@@ -44,6 +44,7 @@ import { ZoomableSceneImage } from "./ZoomableSceneImage";
 import { DiceRollReveal, type DiceReveal } from "./DiceRollReveal";
 import { Embers } from "./Embers";
 import { cancelDiceCheck, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, oocCompression, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, switchTurnVariant, generateCharacterTurnarounds, setCharacterPortrait, type PipelineWarningKind, type SessionUpdate } from "./turnPipeline";
+import { UndoDeleteToast } from "./UndoDeleteToast";
 import { useStoredImage } from "./useStoredImage";
 import { useTurnReadyTitle } from "./useTurnReadyTitle";
 import { useWakeLock } from "./useWakeLock";
@@ -379,7 +380,6 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
   );
 }
 
-const UNDO_DELETE_MS = 7000;
 
 type JournalTarget = { characterId?: string; tab?: "Characters" | "World" | "Chapters" };
 
@@ -423,6 +423,8 @@ type SharedStream = { id: string; previousTurn: number; input: string; prose: st
 
 const operationStore = createSharedStore<SharedOperation>(() => null);
 const streamStore = createSharedStore<SharedStream>(() => null);
+// Outlives the page, so visiting Privacy or Terms and coming back still offers Undo.
+const deletedCampaignsStore = createSharedStore<Array<{ id: string; title: string }>>(() => []);
 
 function beginTurnStream(session: GameSession, input: string, initialPhase: TurnProgressPhase = "reading") {
   streamStore.write({
@@ -519,7 +521,7 @@ export default function GameView() {
   const [composerExpanded, setComposerExpanded] = useState(false);
   const composerCollapse = useRef<number | undefined>(undefined);
   const [awayFromLatest, setAwayFromLatest] = useState(false);
-  const [deletedCampaign, setDeletedCampaign] = useState<{ id: string; title: string } | null>(null);
+  const deletedCampaigns = useSyncExternalStore(deletedCampaignsStore.subscribe, deletedCampaignsStore.read, deletedCampaignsStore.read);
   const [setupDraft, setSetupDraft] = useState<SetupDraft | null>();
   const [notice, setNotice] = useState("");
   const [pipelineWarnings, setPipelineWarnings] = useState<Partial<Record<PipelineWarningKind, boolean>>>({});
@@ -791,7 +793,7 @@ export default function GameView() {
     operationStore.write("import");
     try {
       const restored = await importSessionBundle(await file.text());
-      setDeletedCampaign((current) => current?.id === restored.id ? null : current);
+      forgetDeletedCampaign(restored.id);
       try {
         updateDriveSyncState((current) => {
           const tombstones = { ...current.tombstones };
@@ -1034,29 +1036,12 @@ export default function GameView() {
 
   function deleteWithUndo(id: string) {
     const target = read(id);
-    if (!target) return;
-    if (deletedCampaign) removeSession(deletedCampaign.id);
-    setDeletedCampaign({ id, title: target.title });
+    if (target) deletedCampaignsStore.write([...deletedCampaignsStore.read().filter((deleted) => deleted.id !== id), { id, title: target.title }]);
   }
 
-  const removeSessionRef = useRef(removeSession);
-  const deletedCampaignRef = useRef(deletedCampaign);
-  useEffect(() => {
-    removeSessionRef.current = removeSession;
-    deletedCampaignRef.current = deletedCampaign;
-  });
-  useEffect(() => () => {
-    if (deletedCampaignRef.current) removeSessionRef.current(deletedCampaignRef.current.id);
-  }, []);
-  // Nothing is deleted until the undo window closes, so closing the tab in time keeps the campaign.
-  useEffect(() => {
-    if (!deletedCampaign) return;
-    let timer = window.setTimeout(function remove() {
-      if (removeSessionRef.current(deletedCampaign.id)) setDeletedCampaign(null);
-      else timer = window.setTimeout(remove, 1000);
-    }, UNDO_DELETE_MS);
-    return () => window.clearTimeout(timer);
-  }, [deletedCampaign]);
+  function forgetDeletedCampaign(id: string) {
+    deletedCampaignsStore.write(deletedCampaignsStore.read().filter((deleted) => deleted.id !== id));
+  }
 
   function discardSetupDraft() {
     setSetupDraft(null);
@@ -1792,7 +1777,7 @@ export default function GameView() {
           onAssessWorldFit={(worldPrompt, characterProperties) => assessCharacterWorldFit({
             apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking, worldPrompt, characterProperties,
           })} />
-          : <MainMenu sessions={campaigns.sessions.filter(({ id }) => id !== deletedCampaign?.id)} locked={Boolean(operation) || driveSyncing} onNew={() => newStory(false)}
+          : <MainMenu sessions={campaigns.sessions.filter(({ id }) => !deletedCampaigns.some((deleted) => deleted.id === id))} locked={Boolean(operation) || driveSyncing} onNew={() => newStory(false)}
               setupDraft={setupDraft} onContinueSetup={() => newStory(true)} onDiscardSetup={discardSetupDraft}
               apiKeyNeeded={!settings.apiKey} onOpenSettings={() => setShowSettings(true)}
               cloudBackup={<DriveBackupSuggestion onOpenSettings={() => setShowSettings(true)} />}
@@ -1978,9 +1963,13 @@ export default function GameView() {
         onClose={() => setShowMusic(false)} />}
       {journal && <SideDrawer session={session} focusCharacterId={journal.characterId} initialTab={journal.tab} locked={mutationLocked || campaigns.unavailable} showHiddenTruth={gmMode}
         onClose={() => setJournal(null)} savePortrait={savePortrait} generateTurnarounds={generateTurnarounds} />}
-      {deletedCampaign && <div role="status" className="undo-toast">
-        <span className="min-w-0 truncate">Deleted {deletedCampaign.title}</span>
-        <button type="button" className="subtle-button shrink-0 text-amber-200!" onClick={() => setDeletedCampaign(null)}>Undo</button>
+      {deletedCampaigns.length > 0 && <div className="undo-toasts">
+        {deletedCampaigns.map(({ id, title }) => <UndoDeleteToast key={id} title={title} onUndo={() => forgetDeletedCampaign(id)}
+          onExpire={() => {
+            if (!removeSession(id)) return false;
+            forgetDeletedCampaign(id);
+            return true;
+          }} />)}
       </div>}
       {showFeedback && <FeedbackPanel session={session} onClose={() => setShowFeedback(false)} />}
       {session && showGmChat && <GmChatPanel key={`${session.id}-gm-chat`} session={session} hasKey={Boolean(settings.apiKey)}

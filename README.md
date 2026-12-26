@@ -71,7 +71,7 @@ Do not add new systems in these areas without explicitly reopening the product d
 
 LiteDnD is a Next.js app, but it is not a server-backed game service. Its only gameplay-adjacent server route is `/api/drive/connect`, a narrow Drive authorization and token broker. No LiteDnD server route is the authority for campaigns, and no LiteDnD-operated database stores player saves or Google AI Studio keys.
 
-The Drive flow uses Vercel Connect to obtain short-lived Google tokens for the hidden Drive application-data folder. Vercel Connect holds the Google authorization grant; LiteDnD keeps only an anonymous HttpOnly browser subject cookie. Sync writes hidden per-device backup files in the player's own Drive and merges them locally when signing in or pressing **Sync now**.
+The Drive flow uses Vercel Connect to obtain short-lived Google tokens for the hidden Drive application-data folder. Vercel Connect holds the Google authorization grant; LiteDnD keeps only anonymous HttpOnly cookies, and a token is released only after the sign-in's return address has been matched with the cookie of the browser that started it. The route rate-limits Connect calls per network address within each server instance. Sync writes hidden per-device backup files in the player's own Drive and merges them locally when signing in or pressing **Sync now**.
 
 For another Vercel deployment, create and attach a Google connector, enable the Drive API on its Google Cloud OAuth client, register `https://connect.vercel.com/callback` as an authorized redirect URI, then set `VERCEL_CONNECT_GOOGLE_CONNECTOR` to the connector UID. Players never paste OAuth client IDs.
 

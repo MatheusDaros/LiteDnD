@@ -1,8 +1,16 @@
 import { ConnectError, NoValidTokenError, UserAuthorizationRequiredError, getTokenResponse, revokeToken, startAuthorization, type ConnectTokenParams } from "@vercel/connect";
 import { NextRequest, NextResponse } from "next/server";
+import { createHash, randomBytes } from "node:crypto";
+import { createRateLimiter } from "../../../../lib/rateLimit";
 
 const connector = process.env.VERCEL_CONNECT_GOOGLE_CONNECTOR ?? "google/litednd-google";
-const subjectCookie = "litednd_drive_subject";
+// The Connect subject is a hash of two secrets: one only ever held by the browser that started
+// the sign-in, one only ever sent to the browser that finished it. A token needs both.
+const sessionCookie = "litednd_drive_key";
+const pendingCookie = "litednd_drive_pending";
+const authorizationMs = 10 * 60 * 1000;
+const allowAuthorizationCall = createRateLimiter(6);
+const allowTokenCall = createRateLimiter(30);
 const apiHeader = "x-litednd-drive-api";
 const scopes = [
   "openid",
@@ -21,9 +29,34 @@ function authorizedRequest(request: NextRequest): boolean {
   return request.headers.get(apiHeader) === "1";
 }
 
-function storedSubjectId(request: NextRequest): string | null {
-  const value = request.cookies.get(subjectCookie)?.value;
-  return value && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value) ? value : null;
+const secretPattern = /^[0-9a-f]{64}$/;
+
+function newSecret(): string {
+  return randomBytes(32).toString("hex");
+}
+
+function subjectFor(sessionKey: string): string {
+  return createHash("sha256").update(sessionKey).digest("hex");
+}
+
+function cookieParts(request: NextRequest, name: string): [string, string] | null {
+  const [first, second, ...rest] = request.cookies.get(name)?.value.split(".") ?? [];
+  return rest.length === 0 && secretPattern.test(first ?? "") && secretPattern.test(second ?? "") ? [first, second] : null;
+}
+
+function storedSessionKey(request: NextRequest): string | null {
+  return cookieParts(request, sessionCookie)?.join(".") ?? null;
+}
+
+function clientAddress(request: NextRequest): string {
+  return request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
+}
+
+function tooManyRequests(): NextResponse {
+  return NextResponse.json(
+    { status: "error", error: "Too many Google Drive requests. Wait a minute, then retry." },
+    { status: 429, headers: { "Retry-After": "60" } },
+  );
 }
 
 function tokenParams(subjectId: string): TokenParams {
@@ -33,15 +66,19 @@ function tokenParams(subjectId: string): TokenParams {
   };
 }
 
-function withSubjectCookie(response: NextResponse, subjectId: string): NextResponse {
-  response.cookies.set(subjectCookie, subjectId, {
+function setDriveCookie(response: NextResponse, name: string, value: string, maxAgeSeconds: number): NextResponse {
+  response.cookies.set(name, value, {
     httpOnly: true,
     sameSite: "strict",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: 60 * 60 * 24 * 365,
+    maxAge: maxAgeSeconds,
   });
   return response;
+}
+
+function withSessionCookie(response: NextResponse, sessionKey: string): NextResponse {
+  return setDriveCookie(response, sessionCookie, sessionKey, 60 * 60 * 24 * 365);
 }
 
 function unexpectedConnectError(error: unknown): NextResponse {
@@ -57,39 +94,82 @@ function needsAuthorization(error: unknown): boolean {
   return error instanceof UserAuthorizationRequiredError || error instanceof NoValidTokenError;
 }
 
+async function confirmAuthorization(request: NextRequest): Promise<NextResponse> {
+  const body: { key?: unknown; grant?: unknown } | null = await request.json().catch(() => null);
+  const callbackKey = typeof body?.key === "string" && secretPattern.test(body.key) ? body.key : null;
+  const subject = typeof body?.grant === "string" && secretPattern.test(body.grant) ? body.grant : null;
+  if (!callbackKey || !subject) {
+    return NextResponse.json({ status: "error", error: "This Google sign-in link is incomplete." }, { status: 400 });
+  }
+
+  if (cookieParts(request, sessionCookie)?.[1] === callbackKey) return NextResponse.json({ status: "confirmed" });
+
+  const pending = cookieParts(request, pendingCookie);
+  if (pending) {
+    const sessionKey = `${pending[0]}.${callbackKey}`;
+    if (subjectFor(sessionKey) === subject && pending[1] === subject) {
+      const response = withSessionCookie(NextResponse.json({ status: "confirmed" }), sessionKey);
+      response.cookies.delete(pendingCookie);
+      return response;
+    }
+  }
+
+  // drop the grant the approver just gave to someone else's sign-in
+  if (allowAuthorizationCall(clientAddress(request))) {
+    await revokeToken(connector, { subject: { type: "user", id: subject } }).catch(() => undefined);
+  }
+  return NextResponse.json({
+    status: "error",
+    error: "This sign-in was started in a different browser, so nothing was connected here. If someone sent you the link, remove LiteDnD from your Google Account permissions.",
+  }, { status: 403 });
+}
+
 export async function POST(request: NextRequest) {
   if (!authorizedRequest(request)) {
     return NextResponse.json({ status: "error", error: "Unauthorized request." }, { status: 401 });
   }
 
-  const mode = request.nextUrl.searchParams.get("mode") === "poll" ? "poll" : "authorize";
+  const requestedMode = request.nextUrl.searchParams.get("mode");
+  if (requestedMode === "confirm") return confirmAuthorization(request);
+  const mode = requestedMode === "poll" ? "poll" : "authorize";
   const refresh = request.nextUrl.searchParams.get("refresh") === "1";
-  const subjectId = storedSubjectId(request) ?? crypto.randomUUID();
-  const params = tokenParams(subjectId);
+  const client = clientAddress(request);
+  const sessionKey = storedSessionKey(request);
 
-  try {
-    const token = await getTokenResponse(connector, params, mode === "authorize" || refresh ? { forceRefresh: true } : undefined);
-    return withSubjectCookie(NextResponse.json({
-      status: "connected",
-      accessToken: token.token,
-      expiresAt: token.expiresAt,
-    }), subjectId);
-  } catch (error) {
-    if (!needsAuthorization(error)) return unexpectedConnectError(error);
+  if (sessionKey) {
+    if (!allowTokenCall(client)) return tooManyRequests();
+    try {
+      const token = await getTokenResponse(connector, tokenParams(subjectFor(sessionKey)), mode === "authorize" || refresh ? { forceRefresh: true } : undefined);
+      return withSessionCookie(NextResponse.json({
+        status: "connected",
+        accessToken: token.token,
+        expiresAt: token.expiresAt,
+      }), sessionKey);
+    } catch (error) {
+      if (!needsAuthorization(error)) return unexpectedConnectError(error);
+    }
   }
 
-  if (mode === "poll") {
-    return withSubjectCookie(NextResponse.json({ status: "authorization_required" }), subjectId);
-  }
+  if (mode === "poll") return NextResponse.json({ status: "authorization_required" });
+  if (!allowAuthorizationCall(client)) return tooManyRequests();
+
+  const browserKey = newSecret();
+  const callbackKey = newSecret();
+  const subject = subjectFor(`${browserKey}.${callbackKey}`);
+  const callbackUrl = new URL("/drive/callback", request.nextUrl.origin);
+  callbackUrl.searchParams.set("key", callbackKey);
+  callbackUrl.searchParams.set("grant", subject);
 
   try {
-    const authorization = await startAuthorization(connector, params, {
-      callbackUrl: new URL("/drive/callback", request.nextUrl.origin).toString(),
+    const authorization = await startAuthorization(connector, tokenParams(subject), {
+      callbackUrl: callbackUrl.toString(),
+      prompt: "consent",
+      expiresInMs: authorizationMs,
     });
-    return withSubjectCookie(NextResponse.json({
+    return setDriveCookie(NextResponse.json({
       status: "authorization_required",
       authorizationUrl: authorization.url,
-    }), subjectId);
+    }), pendingCookie, `${browserKey}.${subject}`, authorizationMs / 1000);
   } catch (error) {
     return unexpectedConnectError(error);
   }
@@ -100,10 +180,11 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ status: "error", error: "Unauthorized request." }, { status: 401 });
   }
 
-  const subjectId = storedSubjectId(request);
-  if (subjectId) {
+  const sessionKey = storedSessionKey(request);
+  if (sessionKey) {
+    if (!allowAuthorizationCall(clientAddress(request))) return tooManyRequests();
     try {
-      await revokeToken(connector, { subject: { type: "user", id: subjectId } });
+      await revokeToken(connector, { subject: { type: "user", id: subjectFor(sessionKey) } });
     } catch (error) {
       const alreadyDisconnected = error instanceof ConnectError && error.status === 404;
       if (!alreadyDisconnected) return unexpectedConnectError(error);
@@ -111,6 +192,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   const response = NextResponse.json({ status: "disconnected" });
-  response.cookies.delete(subjectCookie);
+  response.cookies.delete(sessionCookie);
+  response.cookies.delete(pendingCookie);
   return response;
 }

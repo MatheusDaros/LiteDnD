@@ -9,6 +9,9 @@ import { heatmaps, timeline } from "./timeline";
 
 const out = path.resolve("eval-results/playtests");
 
+/** Recorded ids come from a browser, and some systems refuse colons, so only plain characters reach a path. */
+const fileName = (text: string) => text.replace(/[^\w.-]/g, "-");
+
 async function readAll<T>(names: string[], read: (name: string) => Promise<T>): Promise<T[]> {
   const results: T[] = [];
   for (let start = 0; start < names.length; start += 16) results.push(...await Promise.all(names.slice(start, start + 16).map(read)));
@@ -31,7 +34,7 @@ async function review(visit: string, names: string[]) {
   });
   const events = batches.flatMap((batch) => batch.split("\n").filter(Boolean).map((line) => JSON.parse(line) as PlaytestEvent)).sort((a, b) => a.at - b.at);
   const calls = await readAll(names.filter((name) => name.includes("/ai/")), async (name) => {
-    const file = `ai/${path.basename(name)}`;
+    const file = `ai/${fileName(path.basename(name))}`;
     const text = (await getBytes(name)).toString();
     await writeFile(path.join(folder, file), text);
     return { ...JSON.parse(text) as AiCall, file };
@@ -40,7 +43,7 @@ async function review(visit: string, names: string[]) {
   for (const { name, svg } of heatmaps(events)) await writeFile(path.join(folder, `heatmap-${name}.svg`), svg);
   const last = new Map<string, GameSession>();
   for (const event of events) if (event.kind === "save") last.set((event.session as GameSession).id, event.session as GameSession);
-  for (const [id, session] of last) await writeFile(path.join(folder, `save-${id}.json`), JSON.stringify(session, null, 2));
+  for (const [id, session] of last) await writeFile(path.join(folder, `save-${fileName(id)}.json`), JSON.stringify(session, null, 2));
   const replay = events.filter(({ kind }) => kind === "replay").map(({ event }) => event);
   if (replay.length > 1) {
     const [script, style] = await Promise.all(["rrweb.umd.min.cjs", "style.css"].map((file) => readFile(path.resolve("node_modules/rrweb/dist", file), "utf8")));

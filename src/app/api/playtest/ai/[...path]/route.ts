@@ -41,7 +41,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pat
     return new Response(null, { status: response.status, headers });
   }
   const [toPlayer, toLog] = response.body.tee();
-  // read as it arrives: after() alone starts only once the player has the whole reply, which hides the time to the first words
+  // read as it arrives: after() alone starts only once the player has the whole reply, which hides when the first data came
   const logged = (async () => {
     const reader = toLog.pipeThrough(new TextDecoderStream()).getReader();
     let reply = "", firstMs: number | undefined, cutShort = false;

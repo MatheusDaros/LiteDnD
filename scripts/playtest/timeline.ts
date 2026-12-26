@@ -53,6 +53,7 @@ export function timeline(visit: string, events: PlaytestEvent[], calls: Call[]):
     if (event.kind === "error") add(`ERROR ${oneLine(event.message, 400)}`);
     if (event.kind === "flag") add(`FLAG ${event.text || "(no note)"} [turn ${event.turn ?? "-"}, replay.html?at=${event.flaggedAt}]`);
     if (event.kind === "save") for (const message of (event.session as GameSession).activeMessages) {
+      if (!seen.has(message.id) && Date.parse(message.createdAt) < events[0].at) seen.set(message.id, message.prose);
       const before = seen.get(message.id);
       if (before === message.prose) continue;
       seen.set(message.id, message.prose);
@@ -60,7 +61,7 @@ export function timeline(visit: string, events: PlaytestEvent[], calls: Call[]):
     }
   }
   for (const call of calls) {
-    rows.push({ at: Date.parse(call.at), text: `AI ${call.status === 200 ? "" : `FAILED ${call.status} `}${call.cutShort ? "CUT SHORT " : ""}${call.model} ${seconds(call.ms)}${call.firstMs === undefined ? "" : ` (first words ${seconds(call.firstMs)})`}, ${call.costUsd === undefined ? "cost unknown" : `$${call.costUsd.toFixed(4)}`}: ${promptStart(call.prompt)} [${call.file}]` });
+    rows.push({ at: Date.parse(call.at), text: `AI ${call.status === 200 ? "" : `FAILED ${call.status} `}${call.cutShort ? "CUT SHORT " : ""}${call.model} ${seconds(call.ms)}${call.firstMs === undefined ? "" : ` (first data ${seconds(call.firstMs)})`}, ${call.costUsd === undefined ? "cost unknown" : `$${call.costUsd.toFixed(4)}`}: ${promptStart(call.prompt)} [${call.file}]` });
   }
   rows.sort((a, b) => a.at - b.at);
 

@@ -2,12 +2,19 @@ import { expect, it } from "vitest";
 import type { PlaytestEvent } from "../../src/lib/playtestRecorder";
 import { heatmaps, promptStart, timeline } from "./timeline";
 
-const save = (at: number, prose: string): PlaytestEvent => ({ at, kind: "save", view: "story", session: { id: "c", activeMessages: [{ id: "m", role: "gm", turnNumber: 1, prose }] } });
+const save = (at: number, prose: string): PlaytestEvent => ({ at, kind: "save", view: "story", session: { id: "c", activeMessages: [{ id: "m", role: "gm", turnNumber: 1, prose, createdAt: new Date(at).toISOString() }] } });
 
 it("prints a message once however often it is saved, and again when it is rewritten", () => {
   const text = timeline("v", [save(1000, "The bell rings."), save(2000, "The bell rings."), save(3000, "The bell cracks.")], []);
   expect(text.match(/The bell rings\./g)).toHaveLength(1);
   expect(text).toContain("00:00:03 GM turn 1 (rewritten): The bell cracks.");
+});
+
+it("leaves out turns played before the visit, unless they are rewritten in it", () => {
+  const old = (at: number, prose: string): PlaytestEvent => ({ at, kind: "save", session: { id: "c", activeMessages: [{ id: "m", role: "gm", turnNumber: 1, prose, createdAt: new Date(10).toISOString() }] } });
+  const text = timeline("v", [{ at: 500, kind: "start" }, old(1000, "The bell rings."), old(2000, "The bell cracks.")], []);
+  expect(text).not.toContain("The bell rings.");
+  expect(text).toContain("GM turn 1 (rewritten): The bell cracks.");
 });
 
 it("puts AI calls among the events by time and lists failures apart", () => {

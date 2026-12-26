@@ -156,7 +156,7 @@ function analyzeMeasurementSegments(kind: MeasurementKind, segments: string[], f
 }
 
 export function parseMeasurement(kind: MeasurementKind, value: string, fallbackSystem: MeasurementSystem): number | undefined {
-  const measurementText = value.replace(/\(([^()]*\d[^()]*)\)/g, " / $1");
+  const measurementText = value.replace(/\(([^()\d]*\d[^()]*)\)/g, " / $1");
   const baseSplits: number[] = [];
   const ambiguousSplits: number[] = [];
   for (let index = 0; index < measurementText.length; index += 1) {

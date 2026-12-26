@@ -43,7 +43,7 @@ function lastSpeaker(text: string, match: Matcher): string | undefined {
 function speechAttributes(markup: string | undefined): Record<string, string> {
   const attributes: Record<string, string> = {};
   if (!markup) return attributes;
-  for (const attribute of markup.matchAll(/([\w-]+)\s*=\s*"([^"]*)"/g)) {
+  for (const attribute of markup.matchAll(/(?<![\w-])([\w-]+)\s*=\s*"([^"]*)"/g)) {
     attributes[attribute[1].toLowerCase()] = attribute[2].trim();
   }
   return attributes;
@@ -117,10 +117,13 @@ function taggedQuoteMatches(paragraph: string, blanked: string, tags: SpeechTag[
   }
 
   const explicitCloses = new Map<number, string>();
+  let lastVisible = -1;
+  let scanned = 0;
   for (const closeTag of closes) {
-    let close = closeTag.start - 1;
-    while (close >= 0 && /\s/u.test(blanked[close])) close -= 1;
-    if (blanked[close] === '"' || blanked[close] === "”") explicitCloses.set(close, blanked[close]);
+    for (; scanned < closeTag.start; scanned += 1) {
+      if (!/\s/u.test(blanked[scanned])) lastVisible = scanned;
+    }
+    if (blanked[lastVisible] === '"' || blanked[lastVisible] === "”") explicitCloses.set(lastVisible, blanked[lastVisible]);
   }
 
   const completed: QuoteMatch[] = [];
@@ -138,42 +141,38 @@ function taggedQuoteMatches(paragraph: string, blanked: string, tags: SpeechTag[
   };
 
   const anchorPositions = [...anchors.keys()].sort((a, b) => a - b);
-  const anchored = anchorPositions.map((position) => anchors.get(position)).filter((anchor) => anchor !== undefined);
-  const explicitClosePositions = [...explicitCloses.entries()].map(([position, closer]) => ({ position, closer }));
-  const canRemainOpen = (index: number, closer: string, openCount: number) => {
-    const futureCloses = explicitClosePositions.filter((close) => close.position > index && close.closer === closer);
-    const used = new Set<number>();
-    let reserved = 0;
-    for (const anchor of anchored.filter((item) => item.start > index && item.closer === closer)) {
-      const closeIndex = futureCloses.findIndex((close, closeIndex) => !used.has(closeIndex) && close.position > anchor.start);
-      if (closeIndex === -1) continue;
-      used.add(closeIndex);
-      reserved += 1;
+  // at each position, how many later explicit closes are not claimed by a later anchor
+  const unclaimedCloses = (closer: string) => {
+    const counts = new Int32Array(blanked.length);
+    let count = 0;
+    for (let index = blanked.length - 1; index >= 0; index -= 1) {
+      counts[index] = count;
+      if (anchors.get(index)?.closer === closer && count > 0) count -= 1;
+      if (explicitCloses.get(index) === closer) count += 1;
     }
-    return futureCloses.length - reserved >= openCount;
+    return counts;
+  };
+  const stacks: Record<string, { anchors: Anchor[]; unclaimed: Int32Array }> = {
+    '"': { anchors: [], unclaimed: unclaimedCloses('"') },
+    "”": { anchors: [], unclaimed: unclaimedCloses("”") },
   };
 
-  const open: Anchor[] = [];
   for (let index = 0; index < blanked.length; index += 1) {
     const anchor = anchors.get(index);
     if (anchor) {
-      open.push(anchor);
+      stacks[anchor.closer].anchors.push(anchor);
       continue;
     }
-    const character = blanked[index];
-    if (character !== '"' && character !== "”") continue;
-    const matchIndex = open.findLastIndex(({ closer }) => closer === character);
-    if (matchIndex === -1) continue;
-    if (!explicitCloses.has(index)) {
-      const openCount = open.filter(({ closer }) => closer === character).length;
-      if (canRemainOpen(index, character, openCount)) continue;
-    }
-    const [matched] = open.splice(matchIndex, 1);
-    complete(matched, index);
+    const stack = stacks[blanked[index]];
+    if (!stack?.anchors.length) continue;
+    if (!explicitCloses.has(index) && stack.unclaimed[index] >= stack.anchors.length) continue;
+    complete(stack.anchors.pop()!, index);
   }
 
+  const open = Object.values(stacks).flatMap((stack) => stack.anchors);
+  const nextAnchor = new Map(anchorPositions.map((position, index) => [position, anchorPositions[index + 1]]));
   for (const anchor of open) {
-    const limit = anchorPositions.find((position) => position > anchor.start) ?? blanked.length;
+    const limit = nextAnchor.get(anchor.start) ?? blanked.length;
     let close = -1;
     for (let index = limit - 1; index > anchor.start; index -= 1) {
       if (blanked[index] === anchor.closer) {
@@ -190,13 +189,20 @@ function taggedQuoteMatches(paragraph: string, blanked: string, tags: SpeechTag[
     if (last && quote.start <= last.end) last.end = Math.max(last.end, quote.end);
     else ranges.push({ start: quote.start, end: quote.end });
   }
-  let masked = blanked;
+  let masked = "";
+  let unmasked = 0;
   for (const range of ranges) {
-    masked = masked.slice(0, range.start) + " ".repeat(range.end - range.start) + masked.slice(range.end);
+    masked += blanked.slice(unmasked, range.start) + " ".repeat(range.end - range.start);
+    unmasked = range.end;
   }
-  const outermost = completed.filter((quote) => !completed.some((other) => other !== quote
-    && other.start <= quote.start && other.end >= quote.end
-    && (other.start !== quote.start || other.end !== quote.end)));
+  masked += blanked.slice(unmasked);
+  // starts are unique and sorted, so a quote is nested when an earlier one reaches its end
+  let reach = 0;
+  const outermost = completed.filter((quote) => {
+    const nested = quote.end <= reach;
+    reach = Math.max(reach, quote.end);
+    return !nested;
+  });
   return { quotes: outermost, masked, ranges };
 }
 

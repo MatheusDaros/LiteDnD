@@ -21,7 +21,7 @@ import { createCharacterMatcher } from "../lib/characterLinks";
 import { stripDialogueMarkup } from "../lib/dialogue";
 import { applyLedgerPatch, diffInventory, type CampaignLedgerPatch, type LedgerRejection } from "../lib/ledger";
 import { retrievePreciseJournal } from "../lib/ledgerRetrieval";
-import { parseGmResponse } from "../lib/parser";
+import { parseGmResponse, splitVoicedIntent } from "../lib/parser";
 import { canFileRecommendation, normalizeRecommendationFingerprint } from "../lib/narrator";
 import { narratorPromptOptions, resolveActiveNarrator } from "../lib/playerNarrator";
 import { loadPlayerProfile, loadUiConfig, savePlayerProfile } from "../lib/storage";
@@ -790,12 +790,8 @@ export async function runDialogueExchange({
   });
   let text = stripDialogueMarkup(raw).trim() || raw.trim();
   // the narrator voices the player's intent as a YOU: line — surface it as the player's rendered line
-  let voicedIntent: string | undefined;
-  const youMatch = text.match(/^YOU:\s*([\s\S]+?)(?=\n\s*[A-Z][A-Z ]{1,40}:|$)/i);
-  if (youMatch) {
-    voicedIntent = youMatch[1].trim();
-    text = text.slice(youMatch[0].length).trim();
-  }
+  const { voicedIntent, rest } = splitVoicedIntent(text);
+  text = rest;
   const playerMessage: ChatMessage = {
     id: crypto.randomUUID(), role: "player", turnNumber, rawText: input, prose: voicedIntent || input, dialogue: true, createdAt: new Date().toISOString(),
     ...(typedInput && typedInput !== input ? { typedInput } : {}),

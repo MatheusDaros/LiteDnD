@@ -31,7 +31,7 @@ export default function PrivacyPolicy() {
     <LegalSection title="Optional Google Drive backup">
       <p>If you connect Google Drive, LiteDnD uses Google sign-in through Vercel Connect. The requested access is limited to basic Google identity information and the hidden app-data folder used by this application. Backups may contain campaign content, settings metadata, and deletion tombstones. The API-key sync preference stays on each device. They contain your Google AI Studio key only after you explicitly enable plaintext API-key sync.</p>
       <p>API-key sync is a convenience feature: the key is stored as readable plaintext in the hidden app-data area so your other devices can restore it, after you confirm, following Google sign-in. It is not encrypted by LiteDnD. Protect your Google account and Drive app data, rotate the key if access is exposed, and configure usage or spending limits in Google AI Studio.</p>
-      <p>Google access tokens are returned to your browser for the backup operation and are not written into campaign storage. A random subject identifier is stored in a first-party cookie so Vercel Connect can recognize the authorization session. Vercel Connect may retain the Google grant needed to refresh that authorization until you disconnect.</p>
+      <p>Google access tokens are returned to your browser for the backup operation and are not written into campaign storage. Random secrets are stored in first-party cookies so Vercel Connect can recognize the authorization session and so a finished sign-in can be matched to the browser that started it. Your network address is counted briefly in server memory to limit abuse. Vercel Connect may retain the Google grant needed to refresh that authorization until you disconnect.</p>
     </LegalSection>
 
     <LegalSection title="What LiteDnD does not intentionally collect">
@@ -39,7 +39,7 @@ export default function PrivacyPolicy() {
     </LegalSection>
 
     <LegalSection title="Cookies and browser storage">
-      <p>LiteDnD uses browser storage for gameplay and settings. When Google Drive authorization is used, a first-party cookie stores a random opaque subject identifier. Google and Vercel may set or use their own cookies during sign-in, authorization, hosting, security, and abuse prevention.</p>
+      <p>LiteDnD uses browser storage for gameplay and settings. When Google Drive authorization is used, first-party cookies store random opaque secrets. Google and Vercel may set or use their own cookies during sign-in, authorization, hosting, security, and abuse prevention.</p>
     </LegalSection>
 
     <LegalSection title="Your choices and deletion">

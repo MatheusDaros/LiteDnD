@@ -154,6 +154,20 @@ export async function authorizeGoogleDriveVercel(): Promise<GoogleDriveConnectio
   }
 }
 
+export async function confirmDriveAuthorization(callbackQuery: string): Promise<void> {
+  const params = new URLSearchParams(callbackQuery);
+  const response = await fetch(`${endpoint}?mode=confirm`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { [header]: "1", "Content-Type": "application/json" },
+    body: JSON.stringify({ key: params.get("key"), grant: params.get("grant") }),
+  });
+  const value: ConnectResponse = await response.json().catch(() => ({}));
+  if (!response.ok || value.status !== "confirmed") {
+    throw new Error(typeof value.error === "string" ? value.error : "Google Drive authorization could not be completed.");
+  }
+}
+
 export async function disconnectGoogleDriveVercel(): Promise<void> {
   const response = await fetch(endpoint, {
     method: "DELETE",

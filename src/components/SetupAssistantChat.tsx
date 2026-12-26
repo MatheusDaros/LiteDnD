@@ -155,35 +155,24 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
   }
 
   return (
-    <section className="journal-card flex h-[28rem] flex-col overflow-hidden p-0 lg:h-[34rem]" aria-label={kind === "world" ? "World setup assistant" : "Character setup assistant"}>
-      <div className="border-b border-stone-700 px-4 py-3">
+    <section className="journal-card flex flex-col self-start overflow-hidden p-0! lg:max-h-[38rem]" aria-label={kind === "world" ? "World setup assistant" : "Character setup assistant"}>
+      <div className="px-4 pt-4">
         <p className="eyebrow"><Sparkles size={13} aria-hidden="true" /> Setup assistant</p>
-        <p className="mt-1 text-xs leading-relaxed text-stone-400">
-          Chat with the AI to build or revise this {kind}. It searches the web only when a reference needs checking.
-        </p>
+        <h2 className="mt-2 font-serif text-2xl">{messages.length ? "What should change?" : kind === "world" ? "What world do you want?" : "Who do you want to play?"}</h2>
+        {!hasKey && <p className="mt-2 text-sm leading-relaxed text-stone-400">
+          The assistant needs a Google AI Studio key. <button type="button" className="accent underline underline-offset-4" onClick={onSettings}>Add key</button>, or write the draft yourself.
+        </p>}
       </div>
-      <div ref={logRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
-        {!messages.length && <div className="space-y-3 text-sm text-stone-300">
-          <div className="flex gap-3">
-            <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border border-stone-700 bg-[#2b241c] text-amber-200"><Bot size={14} /></span>
-            <p className="rounded-lg border border-stone-700 bg-[#29231d] px-3 py-2 leading-relaxed">
-              Describe what you want, or ask for a change. You can also edit the draft directly at any time.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-1.5 pl-10">
-            {exampleState.choices[kind].map((example) => <button key={example} type="button" className="vector rounded-full! px-2.5! py-1! text-xs!" onClick={() => setInput(example)}>{example}</button>)}
-            <button type="button" className="subtle-button inline-flex items-center gap-1 px-1.5 py-1 text-xs" onClick={recycleExamples}>
-              <RotateCw size={12} aria-hidden="true" /> More examples
-            </button>
-          </div>
-        </div>}
+      {(messages.length > 0 || pending) && <div ref={logRef} className="mt-3 max-h-72 min-h-0 space-y-4 overflow-y-auto border-t border-stone-700 px-4 py-4 lg:max-h-none lg:flex-1">
         {messages.map((message) => <div key={message.id} className={`flex gap-3 ${message.role === "user" ? "justify-end" : ""}`}>
           {message.role === "assistant" && <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border border-stone-700 bg-[#2b241c] text-amber-200"><Bot size={14} /></span>}
           <div className={`max-w-[85%] rounded-lg border px-3 py-2 text-sm leading-relaxed ${message.role === "user" ? "border-[#5d4931] bg-[#342818] text-amber-100" : "border-stone-700 bg-[#29231d] text-stone-200"}`}>
             <p className="whitespace-pre-wrap">{message.text}</p>
             {message.role === "assistant" && <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-stone-400">
               {message.usedWebSearch ? <span className="inline-flex items-center gap-1 rounded-full border border-amber-200/20 px-2 py-0.5 text-amber-200"><Search size={11} /> Web search{message.searchQuery ? `: ${message.searchQuery}` : ""}</span>
-                : <span className="inline-flex items-center gap-1 rounded-full border border-stone-700 px-2 py-0.5"><Sparkles size={11} /> {message.draftChanged ? "Edited directly" : "No draft change"}</span>}
+                : !message.draftChanged && <span className="inline-flex items-center gap-1 rounded-full border border-stone-700 px-2 py-0.5"><Sparkles size={11} /> No draft change</span>}
+              {message.draftChanged && <button type="button" className="subtle-button inline-flex items-center gap-1 text-amber-200!"
+                onClick={() => document.getElementById("setup-draft")?.scrollIntoView({ block: "center" })}><Sparkles size={11} aria-hidden="true" /> Draft updated · View</button>}
             </div>}
             {message.sources?.length ? <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
               {message.sources.map(({ title, url }) => <li key={url}><a className="text-amber-200 underline underline-offset-2" href={url} target="_blank" rel="noreferrer">{title}</a></li>)}
@@ -198,27 +187,33 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
             {progress?.detail && <p className="mt-1 text-xs leading-relaxed text-stone-500">{progress.detail}</p>}
           </div>
         </div>}
-      </div>
+      </div>}
       {(canUndo || error) && <div className="flex flex-wrap items-center gap-2 border-t border-stone-700 px-4 py-2 text-xs">
         {canUndo && <button type="button" className="subtle-button inline-flex items-center gap-1" disabled={busy} onClick={undo}><RotateCcw size={12} /> Undo last AI edit</button>}
         {error && <p role="alert" className="text-rose-300">{error}</p>}
       </div>}
-      <form onSubmit={(event) => void send(event)} className="border-t border-stone-700 p-3">
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/90 transition focus-within:border-amber-500/50 focus-within:ring-2 focus-within:ring-amber-500/15">
-          <textarea aria-label={`Ask the ${kind} assistant`} rows={2} value={input} disabled={busy} onChange={(event) => setInput(event.target.value)}
-            placeholder={kind === "world" ? "Ask for a world, a reference, or a change…" : "Ask for a character concept or a change…"}
+      <form onSubmit={(event) => void send(event)} className={messages.length || pending ? "border-t border-stone-700 p-3" : "p-3"}>
+        <div className="rounded-2xl border border-stone-700/80 bg-[#1b1815] transition focus-within:border-amber-500/50 focus-within:ring-2 focus-within:ring-amber-500/15">
+          <textarea aria-label={`Ask the ${kind} assistant`} rows={messages.length ? 2 : 4} value={input} disabled={busy} onChange={(event) => setInput(event.target.value)}
+            placeholder={kind === "world" ? messages.length ? "Make it darker, add a rival city…" : "A harbor city built over a drowned one, where magic comes with the tide…" : messages.length ? "Make her older, give her a secret…" : "A smuggler who can’t swim and owes the harbor queen a favor…"}
             className="block min-h-11 w-full resize-none bg-transparent px-3.5 pb-1 pt-3 text-sm leading-relaxed placeholder:text-stone-400 focus-visible:outline-none! disabled:opacity-60" />
           <div className="flex items-center justify-between gap-3 pb-2 pl-3.5 pr-2">
-            <p className="text-xs leading-snug text-stone-500">
+            <p className="text-xs leading-snug text-stone-500 max-sm:sr-only">
               Enter adds a new line · Send submits
             </p>
-            <button type="submit" className="button button-primary shrink-0 rounded-xl!" disabled={!input.trim() || busy} aria-label="Send setup message">
+            <button type="submit" className="button button-primary ml-auto shrink-0 rounded-xl!" disabled={!input.trim() || busy}>
               {pending ? <LoaderCircle className="motion-safe:animate-spin" size={16} /> : <ArrowUp size={16} aria-hidden="true" />}
-              <span>Send</span>
+              <span>{messages.length ? "Send" : "Write it"}</span>
             </button>
           </div>
         </div>
       </form>
+      {!messages.length && !pending && <div className="flex flex-wrap gap-1.5 px-3 pb-4">
+        {exampleState.choices[kind].map((example) => <button key={example} type="button" className="vector rounded-xl! px-2.5! py-1.5! text-xs!" disabled={busy} onClick={() => setInput(example)}>{example}</button>)}
+        <button type="button" className="subtle-button inline-flex items-center gap-1 px-1.5 py-1 text-xs" onClick={recycleExamples}>
+          <RotateCw size={12} aria-hidden="true" /> More examples
+        </button>
+      </div>}
     </section>
   );
 }

@@ -602,8 +602,8 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
           <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">{isWorld ? "World Settings" : "Character Setup"}</h1>
           <p id="setup-prompt" className="mt-4 max-w-2xl leading-relaxed text-stone-300">
             {isWorld
-              ? "Write the setting yourself, or chat with the assistant to shape it through references, tone, genre, and lore."
-              : "Write the character yourself, or chat with the assistant to revise their concept, nature, personality, body, and ties to the world."}
+              ? "Tell the assistant what you want and it writes the setting for you. Edit the draft by hand whenever you like."
+              : "Tell the assistant who you want to play and it fills in the character for you. Edit anything by hand whenever you like."}
           </p>
         </div>
 
@@ -656,7 +656,22 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
           </div>
         </section>}
 
-        {(isWorld || !playingAs) && <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)]">
+        {(isWorld || !playingAs) && <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(22rem,28rem)_minmax(0,1fr)]">
+          <SetupAssistantChat kind={kind} draft={draft} properties={isCharacter ? profile : {}} hasKey={hasKey} disabled={busy} onSettings={onSettings}
+            onBusyChange={setAssistantBusy} onApply={applyAssistantResult} onRestore={restoreSnapshot}
+            onSubmit={async (instruction, history, onProgress) => {
+              const result = await onAssistant(kind, {
+                instruction,
+                history,
+                draft,
+                world: isCharacter ? fullWorldPrompt : undefined,
+                characterProperties: isCharacter ? profile : undefined,
+                onProgress,
+              });
+              if (!isCharacter || !result.characterProperties) return result;
+              return { ...result, characterProperties: normalizeAssistantProperties(result.characterProperties, measurementSystems) };
+            }} />
+
           <section className="journal-card flex h-full flex-col space-y-4" aria-label={isWorld ? "World draft" : "Character draft"}>
             {isCharacter && <div className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
@@ -707,13 +722,10 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
               <span>The world-fit check could not complete.</span>
               <button type="button" className="subtle-button text-amber-200" disabled={busy} onClick={() => void advance()}>Proceed without it</button>
             </div>}
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <label htmlFor="setup-draft" className="block text-sm font-medium text-stone-300">{isWorld ? "World description" : "Character description"}</label>
-              <span className="text-xs text-stone-500">Editable manually; AI changes appear here</span>
-            </div>
+            <label htmlFor="setup-draft" className="block text-sm font-medium text-stone-300">{isWorld ? "World description" : "Character description"}</label>
             <textarea key={step} id="setup-draft" aria-describedby="setup-prompt" rows={isCharacter ? 8 : 9}
-              className="field block min-h-44 w-full flex-1 resize-none leading-relaxed placeholder:text-stone-500 disabled:opacity-70 sm:min-h-56"
-              placeholder={isWorld ? "A harbor city where the bells ring only at low tide…" : "A courier returning home with a letter they never opened…"}
+              className="field block field-sizing-content min-h-28 w-full flex-1 resize-none leading-relaxed placeholder:text-stone-500 disabled:opacity-70 sm:min-h-56"
+              placeholder={"The assistant writes here. You can also write it yourself."}
               value={draft} disabled={busy} onChange={(event) => setDraft(event.target.value)} />
             <SetupPromptTools key={kind + String(step)} kind={kind} draft={draft} setDraft={setDraft} disabled={busy}
               customSuggestions={isCharacter ? currentSuggestions?.pills : undefined}
@@ -730,28 +742,14 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
                 return onTweakPortrait(fullWorldPrompt, characterPrompt, physicalProperties, portrait, instruction);
               }} />}
           </section>
-
-          <SetupAssistantChat kind={kind} draft={draft} properties={isCharacter ? profile : {}} hasKey={hasKey} disabled={busy} onSettings={onSettings}
-            onBusyChange={setAssistantBusy} onApply={applyAssistantResult} onRestore={restoreSnapshot}
-            onSubmit={async (instruction, history, onProgress) => {
-              const result = await onAssistant(kind, {
-                instruction,
-                history,
-                draft,
-                world: isCharacter ? fullWorldPrompt : undefined,
-                characterProperties: isCharacter ? profile : undefined,
-                onProgress,
-              });
-              if (!isCharacter || !result.characterProperties) return result;
-              return { ...result, characterProperties: normalizeAssistantProperties(result.characterProperties, measurementSystems) };
-            }} />
           </div>}
 
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8" style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}>
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
-            {isWorld && <p className="mr-auto hidden text-xs leading-relaxed text-stone-500 sm:block">Review the world draft or refine it with the assistant, then continue to the world details.</p>}
+            {isWorld && draft.trim() && <p className="mr-auto hidden text-xs leading-relaxed text-stone-500 sm:block">Review the world draft or refine it with the assistant, then continue to the world details.</p>}
             {isCharacter && <button className="button" type="button" disabled={busy} onClick={() => setStep(2)}><ArrowLeft size={16} /> Back</button>}
-            {missingRequiredGender && <span className="ml-auto text-sm text-stone-400">Choose a gender to continue.</span>}
+            {!(isWorld ? worldPrompt : characterPrompt) && <span className="min-w-0 flex-1 text-right text-xs text-stone-400 sm:text-sm">Send a prompt or write a draft to continue.</span>}
+            {characterPrompt && missingRequiredGender && <span className="ml-auto text-sm text-stone-400">Choose a gender to continue.</span>}
             <button type="button" className="button button-primary ml-auto" disabled={actionBusy || !canAdvance} onClick={() => void advance()}>
               {isWorld ? "Next" : checkingFit ? "Checking world fit…" : fitWarning ? "Proceed Anyway" : fitCheckFailed ? "Proceed without fit check" : locked ? "Please wait…" : "Next"} <ArrowRight size={16} />
             </button>

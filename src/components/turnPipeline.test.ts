@@ -153,21 +153,42 @@ describe("turn pipeline", () => {
     expect(io.recallNarrationJournalMemories).not.toHaveBeenCalled();
   });
 
-  it("surfaces degraded memory recall and turn decisions while still saving the turn", async () => {
+  it("tries failed recall and turn decisions once more, then saves the turn either way", async () => {
     const { read, update } = fixture();
     update((session) => ({ ...session, turnCount: 1, activeMessages: [{ id: "gm", role: "gm", turnNumber: 1, rawText: "A door", prose: "A door", createdAt: "" }] }));
-    io.recallNarrationJournalMemories.mockRejectedValueOnce(new Error("recall unavailable"));
+    io.recallNarrationJournalMemories.mockRejectedValueOnce(new Error("recall unavailable")).mockRejectedValueOnce(new Error("recall unavailable"));
     io.evaluateTurnDecisions.mockResolvedValueOnce({ sceneChanged: false, chapterBoundary: false, isOocCompress: false, degraded: true });
-    const onPipelineWarning = vi.fn();
+    const onRetry = vi.fn();
     const onProgress = vi.fn();
     const scene = await runTurn({
       ...settings, session: read(), read, update, input: "I wait", opening: false,
-      onProse: vi.fn(), onFactsError: vi.fn(), onPipelineWarning, onProgress,
+      onProse: vi.fn(), onFactsError: vi.fn(), onRetry, onProgress,
     });
     expect(scene).toBeNull();
     expect(read().turnCount).toBe(2);
     expect(onProgress.mock.calls).toEqual([["remembering"], ["planning"], ["writing"], ["saving"]]);
-    expect(onPipelineWarning.mock.calls.map(([kind]) => kind)).toEqual(["memory-recall", "turn-decisions"]);
+    expect(onRetry).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the turn's memories when a second try succeeds", async () => {
+    const { read, update } = fixture();
+    const onFactsError = vi.fn(), onRetry = vi.fn();
+    io.extractLedgerUpdate.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ characters: [{ id: "mara", name: "Mara" }] });
+    await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError, onRetry });
+    expect(read().characterFacts.map(({ id }) => id)).toContain("mara");
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(onFactsError).not.toHaveBeenCalled();
+  });
+
+  it("asks for memories again when the first answer only reuses an earlier ranking", async () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, turnCount: 1, activeMessages: [{ id: "gm", role: "gm", turnNumber: 1, rawText: "A door", prose: "A door", createdAt: "" }] }));
+    const onRetry = vi.fn();
+    io.recallNarrationJournalMemories.mockClear();
+    io.recallNarrationJournalMemories.mockResolvedValueOnce({ memories: [], failureStage: "memory-rank" });
+    await runTurn({ ...settings, session: read(), read, update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError: vi.fn(), onRetry });
+    expect(io.recallNarrationJournalMemories).toHaveBeenCalledTimes(2);
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
   it("retries NPC identity card generation after a failure instead of caching it permanently", async () => {
@@ -229,7 +250,7 @@ describe("turn pipeline", () => {
     const { read, update } = fixture();
     const onFactsError = vi.fn();
     io.evaluateTurnDecisions.mockResolvedValueOnce({ sceneChanged: false, chapterBoundary: true, isOocCompress: false });
-    io.extractLedgerUpdate.mockRejectedValueOnce(new Error("mechanics failed"));
+    io.extractLedgerUpdate.mockRejectedValueOnce(new Error("mechanics failed")).mockRejectedValueOnce(new Error("mechanics failed"));
     await runTurn({ ...settings, session: read(), read, update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError });
     expect(read().activeMessages.map(({ role }) => role)).toEqual(["player", "gm"]);
     expect(read().pendingCompression?.reason).toMatch(/boundary/i);
@@ -462,12 +483,14 @@ describe("turn edit memory rewriting", () => {
     }));
     io.extractLedgerUpdate.mockResolvedValueOnce({
       inventory: [{ op: "add", id: "item_shard", name: "iron shard", quantity: 1, holder: { type: "player" } }],
+      playerLocationId: "nowhere",
     });
     const result = await rewriteEditedTurnMemory({
       ...settings, read, update, messageId: "gm",
       replacement: { prose: "The key crumbles into a shard", rawText: "The key crumbles into a shard", vectors: [] },
     });
-    expect(result.rejected).toEqual([]);
+    expect(result.rejected).toHaveLength(1);
+    expect(read().activeMessages[1].memoryRejections).toEqual(["playerLocation[0]: Player location does not exist."]);
     expect(io.extractLedgerUpdate.mock.lastCall?.[0].playerInput).toBe("I take the key");
     expect(io.extractLedgerUpdate.mock.lastCall?.[0].session.ledger.inventory).toEqual([]);
     expect(read().activeMessages[1].prose).toBe("The key crumbles into a shard");
@@ -1081,7 +1104,7 @@ describe("turn branching", () => {
   it.each(["semantic", "fallback"])("recalls only pre-turn state with %s recall", async (recallMode) => {
     const access = fixture();
     const { read } = access;
-    const handlers = { onProse: vi.fn(), onFactsError: vi.fn(), onPipelineWarning: vi.fn() };
+    const handlers = { onProse: vi.fn(), onFactsError: vi.fn(), onRetry: vi.fn() };
     const args = { ...settings, ...access, ...handlers };
     const remembered = { kind: "event", provenance: "observed", locationResolution: "unknown", importance: 3, tags: ["brass key"] };
     io.extractLedgerUpdate.mockResolvedValueOnce({ journal: [{ ...remembered, id: "kept", text: "The brass key came from the locksmith." }] });
@@ -1097,10 +1120,9 @@ describe("turn branching", () => {
     expect(read().ledger.journal.map(({ id }) => id)).toEqual(["kept", "discarded"]);
     expect(read().characterFacts.map(({ id }) => id)).toContain("discarded-witness");
     expect(read().currentSceneLabel).toBe("Discarded scene by the brass vault.");
-    io.recallNarrationJournalMemories.mockImplementationOnce(async ({ session }) => {
-      if (recallMode === "fallback") throw new Error("Recall offline");
-      return { memories: session.ledger.journal };
-    });
+    if (recallMode === "fallback") {
+      io.recallNarrationJournalMemories.mockRejectedValueOnce(new Error("Recall offline")).mockRejectedValueOnce(new Error("Recall offline"));
+    } else io.recallNarrationJournalMemories.mockImplementationOnce(async ({ session }) => ({ memories: session.ledger.journal }));
     const original = read().activeMessages.at(-1)!;
 
     await regenerateTurn({ ...args, session: read(), messageId: original.id });
@@ -1115,7 +1137,7 @@ describe("turn branching", () => {
     expect(prompt).not.toMatch(/Discarded outcome|Discarded scene|Discarded witness/);
     expect(read().currentSceneLabel).toBe(before.currentSceneLabel);
     expect(io.evaluateTurnDecisions.mock.lastCall?.[0].previousScene).toBe(before.currentSceneLabel);
-    if (recallMode === "fallback") expect(handlers.onPipelineWarning).toHaveBeenCalledWith("memory-recall");
+    if (recallMode === "fallback") expect(handlers.onRetry).toHaveBeenCalled();
     expect(read().turnCount).toBe(2);
   });
 
@@ -1133,7 +1155,8 @@ describe("turn branching", () => {
   it.each(["narration", "extraction"])("keeps the original input, branches, replay patch and dice when edited regeneration fails in %s", async (stage) => {
     const args = branchedDiceTurn();
     io.assessDiceGate.mockResolvedValue({ requiresCheck: false });
-    (stage === "narration" ? io.streamNarration : io.extractLedgerUpdate).mockRejectedValueOnce(new Error("offline"));
+    if (stage === "narration") io.streamNarration.mockRejectedValueOnce(new Error("offline"));
+    else io.extractLedgerUpdate.mockRejectedValueOnce(new Error("offline")).mockRejectedValueOnce(new Error("offline"));
 
     await expect(regenerateTurn({ ...args, editedPlayerText: "I knock instead" })).rejects.toThrow("offline");
 

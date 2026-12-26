@@ -37,13 +37,11 @@ import { deleteSceneImages, loadSceneImage, saveSceneImage } from "../lib/storag
 import { activeDanger, endedElsewhere, inEncounter } from "../lib/danger";
 import type { CharacterFacts, ChatMessage, ConversationShift, DangerReading, GameSession, ModelConfig, PendingCompression, StoryBlock, TurnMemorySnapshot, TurnVariant } from "../lib/types";
 
-type Settings = { apiKey: string; models: ModelConfig };
+type Settings = { apiKey: string; models: ModelConfig; /** Called when a background step is tried again, so the turn takes longer. */ onRetry?: () => void };
 type GenerationToggle = boolean | (() => boolean);
 export type SessionUpdate = (transform: (current: GameSession) => GameSession | null, options?: { touchUpdatedAt?: boolean }) => GameSession | null;
 type SessionAccess = { read: () => GameSession | null; update: SessionUpdate };
 type Scene = { session: GameSession; message: ChatMessage };
-export type PipelineWarningKind = "memory-recall" | "turn-decisions";
-export type PipelineWarningHandler = (kind: PipelineWarningKind) => void;
 export type TurnProgressHandler = (phase: TurnProgressPhase) => void;
 
 function costReporter(sessionId: string, update: SessionUpdate, turnNumber?: number): GenerationCostReporter {
@@ -163,7 +161,23 @@ function patchOperationCount(patch: CampaignLedgerPatch, ledger?: GameSession["l
     + (patch.playerLocationId ? 1 : 0) + (patch.clearPlayerLocation ? 1 : 0) + timeChange;
 }
 
-async function extractLedgerWithRetry(args: Parameters<typeof extractLedgerUpdate>[0], probeState: { characterFacts: CharacterFacts[]; ledger: GameSession["ledger"] }, turnNumber: number): Promise<CampaignLedgerPatch> {
+const RETRY_DELAY_MS = 700;
+/** A failed ranking can still answer from earlier evidence, but a fresh one is worth another try. */
+const freshRecall = ({ degraded, failureStage }: { degraded?: boolean; failureStage?: string }) => !degraded && !failureStage;
+
+/** Tries a background step once more when it throws or settles for a fallback. The second result stands, whatever it is. */
+async function onceMore<T>(step: () => Promise<T>, onRetry?: () => void, usable: (result: T) => boolean = () => true): Promise<T> {
+  const first = await step().catch((error) => {
+    console.warn("Background step failed; trying again", error);
+    return null;
+  });
+  if (first !== null && usable(first)) return first;
+  onRetry?.();
+  await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+  return step();
+}
+
+async function extractLedgerWithRetry(args: Parameters<typeof extractLedgerUpdate>[0], probeState: { characterFacts: CharacterFacts[]; ledger: GameSession["ledger"] }, turnNumber: number, onRetry?: () => void): Promise<CampaignLedgerPatch> {
   const complete = (patch: CampaignLedgerPatch) => completeAssetCharacterPatches(patch, args.assetCharacters ?? []);
   const probeRejections = (patch: CampaignLedgerPatch): LedgerRejection[] => {
     try {
@@ -178,7 +192,7 @@ async function extractLedgerWithRetry(args: Parameters<typeof extractLedgerUpdat
   // callers apply the returned patch verbatim, so the completion must be part of the
   // return value — an id-only reference to an asset character validates fine once the
   // name is filled in, but applying the raw patch drops the character entirely
-  const first = await extractLedgerUpdate(args);
+  const first = await onceMore(() => extractLedgerUpdate(args), onRetry);
   const firstRejections = probeRejections(first);
   if (!firstRejections.length) return complete(first);
   let corrected: CampaignLedgerPatch;
@@ -235,6 +249,7 @@ export async function rewriteEditedTurnMemory({
       activeMessages: rebuilt.session.activeMessages.map((entry) =>
         entry.id === latest.id ? {
           ...entry, danger, inventoryDelta: inventoryDelta.length ? inventoryDelta : undefined,
+          memoryRejections: rejected.length ? rejected.map((rejection) => `${rejection.section}[${rejection.index}]: ${rejection.reason}`) : undefined,
           // the edit rewrote this turn's words and memory: any branched variants are answers to
           // the pre-edit fiction and must never be restorable — canon is the edit, solidified
           variants: undefined, canonIndex: undefined, ledgerPatch: undefined,
@@ -265,7 +280,7 @@ async function readDanger({ session, input, prose, apiKey, models, onGenerationC
 }
 
 export async function runTurn({
-  session, input, typedInput, opening, apiKey, models, read, update, onProse, onFactsError, onPipelineWarning, onProgress, onMessage, autoCharacterPortraits = true, dice,
+  session, input, typedInput, opening, apiKey, models, read, update, onProse, onFactsError, onRetry, onProgress, onMessage, autoCharacterPortraits = true, dice,
 }: Settings & {
   session: GameSession;
   input: string;
@@ -275,7 +290,6 @@ export async function runTurn({
   update: SessionUpdate;
   onProse: (text: string) => void;
   onFactsError: (kind: "extraction-failed" | "validation-rejected") => void;
-  onPipelineWarning?: PipelineWarningHandler;
   onProgress?: TurnProgressHandler;
   onMessage?: (message: ChatMessage, session: GameSession) => void;
   autoCharacterPortraits?: GenerationToggle;
@@ -292,13 +306,12 @@ export async function runTurn({
   const turnNumber = session.turnCount + 1;
   const onGenerationCost = costReporter(session.id, update, turnNumber);
   if (!opening) onProgress?.("remembering");
-  const recall = opening ? { memories: [] } : await recallNarrationJournalMemories({
+  const recall = opening ? { memories: [] } : await onceMore(() => recallNarrationJournalMemories({
     apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
-  }).catch((error) => {
+  }), onRetry, freshRecall).catch((error) => {
     console.warn("Journal memory recall failed; using precise deterministic recall", error);
     return { memories: retrievePreciseJournal(session, input, 12), degraded: true as const, pressures: undefined as undefined | import('../lib/types').SystemPressure[] };
   });
-  if (recall.degraded) onPipelineWarning?.("memory-recall");
   const journalMemories = recall.memories;
   let streamed = "";
   let writingAnnounced = false;
@@ -356,23 +369,22 @@ export async function runTurn({
   onProgress?.("saving");
   const [reading, decisions, ledgerPatch] = await Promise.all([
     readDanger({ session, input, prose: parsed.prose, apiKey, models, onGenerationCost }),
-    evaluateTurnDecisions({
+    onceMore(() => evaluateTurnDecisions({
       apiKey, model: models.decisionModel, playerInput: input, previousScene: session.currentSceneLabel,
       latestProse: parsed.prose, isFirstTurn: opening, onGenerationCost,
       chapterContext: chapterDecisionContext(narrated),
       chapterTurnCount: narrated.turnCount - (narrated.chapters.at(-1)?.turnRange[1] ?? 0),
-    }),
+    }), onRetry, ({ degraded }) => !degraded),
     extractLedgerWithRetry({
       apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: narrated, latestGmRaw: raw, playerInput: input,
       onGenerationCost,
-    }, { characterFacts: narrated.characterFacts, ledger: narrated.ledger }, turnNumber).catch((error) => {
+    }, { characterFacts: narrated.characterFacts, ledger: narrated.ledger }, turnNumber, onRetry).catch((error) => {
       console.warn("Ledger extraction failed entirely", error);
       onFactsError("extraction-failed");
       return null;
     }),
   ]);
 
-  if (decisions.degraded) onPipelineWarning?.("turn-decisions");
   const sceneChanged = opening || decisions.sceneChanged;
   const danger = endedElsewhere(reading, sceneChanged);
   const reason = danger && !danger.ended ? null
@@ -560,7 +572,7 @@ function preTurnSceneLabel(session: GameSession, latest: ChatMessage): string {
  * preserved unless an edited player input changes the action.
  */
 export async function regenerateTurn({
-  session, messageId, editedPlayerText, apiKey, models, read, update, onProse, onFactsError, onPipelineWarning, onProgress, onMessage, autoCharacterPortraits = true,
+  session, messageId, editedPlayerText, apiKey, models, read, update, onProse, onFactsError, onRetry, onProgress, onMessage, autoCharacterPortraits = true,
 }: Settings & {
   session: GameSession;
   messageId: string;
@@ -569,7 +581,6 @@ export async function regenerateTurn({
   update: SessionUpdate;
   onProse: (text: string) => void;
   onFactsError: (kind: "extraction-failed" | "validation-rejected") => void;
-  onPipelineWarning?: PipelineWarningHandler;
   onProgress?: TurnProgressHandler;
   onMessage?: (message: ChatMessage, session: GameSession) => void;
   autoCharacterPortraits?: GenerationToggle;
@@ -638,13 +649,12 @@ export async function regenerateTurn({
   };
 
   onProgress?.("remembering");
-  const recall = await recallNarrationJournalMemories({
+  const recall = await onceMore(() => recallNarrationJournalMemories({
     apiKey, model: models.decisionModel, session: rollbackBase, playerInput, onGenerationCost,
-  }).catch((error) => {
+  }), onRetry, freshRecall).catch((error) => {
     console.warn("Journal memory recall failed; using precise deterministic recall", error);
     return { memories: retrievePreciseJournal(rollbackBase, playerInput, 12), degraded: true as const, pressures: undefined as undefined | import('../lib/types').SystemPressure[] };
   });
-  if (recall.degraded) onPipelineWarning?.("memory-recall");
 
   let streamed = "";
   let writingAnnounced = false;
@@ -695,21 +705,20 @@ export async function regenerateTurn({
   };
   const [reading, decisions, ledgerPatch] = await Promise.all([
     readDanger({ session: rollbackBase, input: playerInput, prose: parsed.prose, apiKey, models, onGenerationCost }),
-    evaluateTurnDecisions({
+    onceMore(() => evaluateTurnDecisions({
       apiKey, model: models.decisionModel, playerInput, previousScene: rollbackBase.currentSceneLabel,
       latestProse: parsed.prose, isFirstTurn: false, onGenerationCost,
-    }),
+    }), onRetry, ({ degraded }) => !degraded),
     extractLedgerWithRetry({
       apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: probeSession, latestGmRaw: raw, playerInput,
       onGenerationCost, assetCharacters,
-    }, { characterFacts: rolledBackFacts, ledger: memoryBefore.ledger }, turnNumber).catch((error) => {
+    }, { characterFacts: rolledBackFacts, ledger: memoryBefore.ledger }, turnNumber, onRetry).catch((error) => {
       if (editedPlayerText !== undefined) throw error;
       console.warn("Ledger extraction failed entirely", error);
       onFactsError("extraction-failed");
       return null;
     }),
   ]);
-  if (decisions.degraded) onPipelineWarning?.("turn-decisions");
 
   const ledgerUpdate = ledgerPatch ? applyLedgerPatch({ characterFacts: rolledBackFacts, ledger: memoryBefore.ledger }, ledgerPatch, turnNumber) : null;
   if (ledgerUpdate?.rejected.length) {
@@ -843,9 +852,9 @@ export async function enterDialogue({
 
 /** Changes who is in the conversation. What was said so far is remembered first, so it is credited only to the people who heard it. */
 export async function changeDialogueParticipants({
-  read, update, apiKey, models, joining, leaving,
+  read, update, apiKey, models, onRetry, joining, leaving,
 }: Settings & SessionAccess & { joining: string[]; leaving: string[] }): Promise<boolean> {
-  if (!read()?.activeDialogue || !await extractDialogueBatch({ read, update, apiKey, models })) return false;
+  if (!read()?.activeDialogue || !await extractDialogueBatch({ read, update, apiKey, models, onRetry })) return false;
   return Boolean(update((current) => {
     const dialogue = current.activeDialogue;
     if (!dialogue) return null;
@@ -890,14 +899,13 @@ export async function closeConversationShift({ shift, ...access }: ConversationA
 }
 
 export async function runDialogueExchange({
-  session, input, typedInput, apiKey, models, read, update, onProse, onMessage, onPipelineWarning, onProgress, dice,
+  session, input, typedInput, apiKey, models, read, update, onProse, onMessage, onRetry, onProgress, dice,
 }: Settings & SessionAccess & {
   session: GameSession;
   input: string;
   typedInput?: string;
   onProse: (prose: string) => void;
   onMessage?: (message: ChatMessage, session: GameSession) => void;
-  onPipelineWarning?: PipelineWarningHandler;
   onProgress?: TurnProgressHandler;
   dice?: { plan: DiceCheckPlan; roll: DiceRollResult };
 }): Promise<{ interrupted: boolean }> {
@@ -906,13 +914,12 @@ export async function runDialogueExchange({
   const turnNumber = session.turnCount + 1;
   const onGenerationCost = costReporter(session.id, update, turnNumber);
   onProgress?.("remembering");
-  const recall = await recallNarrationJournalMemories({
+  const recall = await onceMore(() => recallNarrationJournalMemories({
     apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
-  }).catch((error) => {
+  }), onRetry, freshRecall).catch((error) => {
     console.warn("Dialogue journal memory recall failed", error);
     return { memories: retrievePreciseJournal(session, input, 12), degraded: true as const, pressures: undefined as undefined | import('../lib/types').SystemPressure[] };
   });
-  if (recall.degraded) onPipelineWarning?.("memory-recall");
   const journalMemories = recall.memories;
   onProgress?.("planning");
   // volatile scenes: does the world interrupt this exchange?
@@ -985,12 +992,12 @@ export async function runDialogueExchange({
   // long conversations batch-extract every 10 exchanges without leaving dialogue mode
   if (next.activeDialogue && next.activeDialogue.exchangesSinceExtraction >= 10) {
     onProgress?.("saving");
-    await extractDialogueBatch({ read, update, apiKey, models }).catch(() => {});
+    await extractDialogueBatch({ read, update, apiKey, models, onRetry }).catch(() => {});
   }
   return { interrupted: interrupt };
 }
 
-export async function extractDialogueBatch({ read, update, apiKey, models }: Settings & SessionAccess): Promise<boolean> {
+export async function extractDialogueBatch({ read, update, apiKey, models, onRetry }: Settings & SessionAccess): Promise<boolean> {
   const session = read();
   const dialogue = session?.activeDialogue;
   if (!session || !dialogue) return true;
@@ -1007,7 +1014,7 @@ export async function extractDialogueBatch({ read, update, apiKey, models }: Set
       session, latestGmRaw: `A conversation takes place entirely in the current scene. Present throughout the whole conversation: the player and ${participantNames}. The conversation transcript follows:\n${transcript}`,
       playerInput: `an extended conversation with ${participantNames}`,
       onGenerationCost: costReporter(session.id, update, turnNumber),
-    }, { characterFacts: session.characterFacts, ledger: session.ledger }, turnNumber);
+    }, { characterFacts: session.characterFacts, ledger: session.ledger }, turnNumber, onRetry);
     const written = update((current) => {
       const ledgerUpdate = applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, ledgerPatch, turnNumber);
       if (ledgerUpdate.rejected.length) console.warn("Rejected invalid ledger operations", ledgerUpdate.rejected);
@@ -1052,7 +1059,7 @@ export async function extractDialogueBatch({ read, update, apiKey, models }: Set
   }
 }
 
-export async function exitDialogue({ read, update, apiKey, models, closingBeat = true, interrupted = false }: Settings & SessionAccess & {
+export async function exitDialogue({ read, update, apiKey, models, onRetry, closingBeat = true, interrupted = false }: Settings & SessionAccess & {
   closingBeat?: boolean;
   /** The scene broke in, so what follows may already be danger. */
   interrupted?: boolean;
@@ -1065,7 +1072,7 @@ export async function exitDialogue({ read, update, apiKey, models, closingBeat =
     apiKey, model: models.dialogueModel, onGenerationCost: costReporter(session.id, update, session.turnCount),
     transcript: spoken.map((message) => `${message.role}: ${stripDialogueMarkup(message.prose)}`).join("\n").slice(-60_000),
   }).catch(() => undefined) : undefined;
-  const memoriesPreserved = await extractDialogueBatch({ read, update, apiKey, models }).catch(() => false);
+  const memoriesPreserved = await extractDialogueBatch({ read, update, apiKey, models, onRetry }).catch(() => false);
 
   // closing beat: the narrator compresses the conversation into the scene's timeflow so
   // narration mode resumes from a coherent present instead of the last compact exchange

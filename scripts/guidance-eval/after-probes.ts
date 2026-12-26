@@ -338,7 +338,7 @@ async function executeBranch(definition: BranchDefinition, runIndex: number) {
         bakedInput: record.bakedInput,
         turnCount: record.turnCount,
         compressedBeforeTurn: record.compressedBeforeTurn,
-        warnings: record.warnings,
+        retries: record.retries,
         dice: record.dice ? {
           outcome: record.dice.roll.outcome,
           visibility: record.dice.plan.visibility,

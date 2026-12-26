@@ -1111,7 +1111,9 @@ export default function GameView() {
       setShowSettings(true);
       return;
     }
-    if (settings.textOnly) {
+    const playback = narrationSpeech.playback;
+    const loaded = playback?.messageId === message.id && playback.status !== "failed";
+    if (settings.textOnly && !loaded) {
       showError(COARENA_TEXT_ONLY);
       return;
     }

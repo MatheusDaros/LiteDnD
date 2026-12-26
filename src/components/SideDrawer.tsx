@@ -3,6 +3,7 @@
 import { BookOpen, Clock3, MapPin, Package, Search, Users, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { RelationshipCard } from "./RelationshipCard";
+import { stripStoryMarkup } from "@/lib/dialogue";
 import type { CharacterFacts, GameSession } from "@/lib/types";
 import { derivePlayerKnowledge } from "@/lib/ledger";
 import { CharacterPortrait, type SavePortrait } from "./CharacterPortrait";
@@ -39,8 +40,8 @@ function FactsList({ title, facts }: { title: string; facts: string[] }) {
   );
 }
 
-function sceneExcerpt(text: string, max = 220): string {
-  const clean = text.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\s+/g, " ").trim();
+export function sceneExcerpt(text: string, max = 220): string {
+  const clean = stripStoryMarkup(text).replace(/\s+/g, " ");
   return clean.length <= max ? clean : clean.slice(0, max).trimEnd() + "…";
 }
 

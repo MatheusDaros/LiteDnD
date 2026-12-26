@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
 import { drainQueuedGenerationCosts, flushQueuedGenerationCosts } from "../lib/generationCostQueue";
-import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, type SessionUpdate } from "./turnPipeline";
+import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, turnRollbackBlockReason, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, type SessionUpdate } from "./turnPipeline";
 import type { DangerReading } from "../lib/types";
 import { buildDialogueContext } from "../lib/prompts";
 import { normalizePlayerMechanics, playerMechanics, rollDiceCheck, type DiceCheckPlan } from "../lib/dice";
@@ -74,6 +74,23 @@ beforeEach(() => {
     agenda: { want: "protect the gate", scheme: "stall strangers", leverage: "the keys", progress: "watching" },
   });
   io.deleteSceneImages.mockResolvedValue(undefined);
+});
+
+describe("turn rollback eligibility", () => {
+  const message = { id: "g", role: "gm" as const, turnNumber: 1, rawText: "Rain.", prose: "Rain.", createdAt: "" };
+  const replacement = { prose: "Sun.", rawText: "Sun." };
+
+  it.each([
+    ["a pending chapter", { pendingCompression: { reason: "asked", suggestedTitle: "Bells" } }, /chapter/],
+    ["an active conversation", { activeDialogue: { participantIds: [], startedAtTurn: 1, volatility: "calm" as const, exchangesSinceExtraction: 0 } }, /conversation/],
+    ["a pending dice check", { pendingDiceCheck: {} as never }, /dice/],
+  ])("refuses every rollback during %s", async (_name, state, reason) => {
+    const session = { ...fixture().read(), activeMessages: [message], ...state };
+    expect(turnRollbackBlockReason(session, "g")).toMatch(reason);
+    expect(buildEditedTurnSession(session, "g", replacement)).toBeNull();
+    expect(switchTurnVariant({ session, messageId: "g", canonIndex: 0 })).toBeNull();
+    await expect(rewriteEditedTurnMemory({ ...settings, read: () => session, update: vi.fn(), messageId: "g", replacement })).rejects.toThrow(reason);
+  });
 });
 
 describe("turn pipeline", () => {
@@ -1409,11 +1426,11 @@ describe("changing who is in a conversation", () => {
     expect(access.read().activeDialogue?.participantIds).toEqual(["orsin"]);
   });
 
-  it("reports memories lost when an action ends the conversation", async () => {
+  it("keeps the conversation open when an action ends it but its memories cannot be saved", async () => {
     const access = talk();
     io.extractLedgerUpdate.mockRejectedValue(new Error("offline"));
     expect(await openConversationShift({ ...access, ...settings, shift: { joining: [], leaving: [], ends: true } })).toMatchObject({ memoriesPreserved: false });
-    expect(access.read().activeDialogue).toBeUndefined();
+    expect(access.read().activeDialogue).toMatchObject({ exchangesSinceExtraction: 1 });
   });
 });
 
@@ -1500,6 +1517,39 @@ describe("the block a conversation plays out in", () => {
     await exitDialogue({ ...settings, ...access, closingBeat: false });
     expect(access.read().activeDialogue).toBeUndefined();
     expect(access.read().storyBlocks).toEqual([{ id: expect.any(String), kind: "talk", people: ["serah"], ended: true }]);
+  });
+
+  it("keeps the pending exchanges when the final extraction throws, then saves them on retry", async () => {
+    const access = await start();
+    await talk(access);
+    const before = access.read();
+    io.summarizeConversation.mockResolvedValue("The patrols have doubled.");
+    io.extractLedgerUpdate.mockRejectedValue(new Error("offline"));
+    expect(await exitDialogue({ ...settings, ...access })).toEqual({ exited: false, memoriesPreserved: false });
+    expect(access.read().activeDialogue).toEqual(before.activeDialogue);
+    expect(access.read().activeMessages).toEqual(before.activeMessages);
+    expect(access.read().storyBlocks).toEqual(before.storyBlocks);
+
+    io.extractLedgerUpdate.mockReset().mockResolvedValue({});
+    expect(await exitDialogue({ ...settings, ...access, closingBeat: false })).toEqual({ exited: true, memoriesPreserved: true });
+    expect(io.extractLedgerUpdate).toHaveBeenCalledOnce();
+    expect(access.read().activeDialogue).toBeUndefined();
+  });
+
+  it("still reads the danger when leaving is retried after an interrupted exit failed", async () => {
+    const access = await start();
+    await talk(access);
+    io.summarizeConversation.mockResolvedValue("She drew a knife.");
+    io.extractLedgerUpdate.mockRejectedValue(new Error("offline"));
+    expect(await exitDialogue({ ...settings, ...access, interrupted: true })).toEqual({ exited: false, memoriesPreserved: false });
+    expect(access.read().activeDialogue).toMatchObject({ interrupted: true });
+
+    const knife: DangerReading = { title: "Serah's knife", status: "At your throat" };
+    io.extractLedgerUpdate.mockReset().mockResolvedValue({});
+    io.assessDanger.mockResolvedValueOnce(knife);
+    io.streamNarration.mockResolvedValueOnce("The blade stays where it is.");
+    expect(await exitDialogue({ ...settings, ...access })).toEqual({ exited: true, memoriesPreserved: true });
+    expect(access.read().activeMessages.at(-1)).toMatchObject({ closingBeat: true, danger: knife });
   });
 
   it("leaves no block behind when nobody spoke", async () => {

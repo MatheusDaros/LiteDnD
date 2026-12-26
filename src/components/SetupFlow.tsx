@@ -135,12 +135,23 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
   const [draftWriter] = useState(openSetupDraftWriter);
   const unsavedDraft = useRef<SetupDraftText | undefined>(undefined);
 
+  const [unsavedParts, setUnsavedParts] = useState({ text: false, art: false });
+  const trackDraftSave = useCallback((part: "text" | "art", saving: Promise<void>) => {
+    void saving.then(
+      () => setUnsavedParts((current) => current[part] ? { ...current, [part]: false } : current),
+      (error) => {
+        console.error(part === "text" ? "Story setup could not be saved" : "Story setup portraits could not be saved", error);
+        setUnsavedParts((current) => ({ ...current, [part]: true }));
+      },
+    );
+  }, []);
+
   const flushDraft = useCallback(() => {
     const text = unsavedDraft.current;
     if (!text) return;
     unsavedDraft.current = undefined;
-    void draftWriter.saveText(text).catch((error) => console.error("Story setup could not be saved", error));
-  }, [draftWriter]);
+    trackDraftSave("text", draftWriter.saveText(text));
+  }, [draftWriter, trackDraftSave]);
 
   useEffect(() => {
     unsavedDraft.current = {
@@ -154,9 +165,8 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
     character, properties, measurementSystems, measurementCanonicals, fitCheck, chats, assistantInputs, briefInstruction, sheetInstruction]);
 
   useEffect(() => {
-    void draftWriter.saveArt({ briefPortraits, portrait, lastAdopted: lastAdopted.current })
-      .catch((error) => console.error("Story setup portraits could not be saved", error));
-  }, [draftWriter, briefPortraits, portrait, playingAs]);
+    trackDraftSave("art", draftWriter.saveArt({ briefPortraits, portrait, lastAdopted: lastAdopted.current }));
+  }, [draftWriter, trackDraftSave, briefPortraits, portrait, playingAs]);
 
   useEffect(() => {
     const saveWhenHidden = () => {
@@ -444,7 +454,10 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
   }
 
   async function deriveSheet(tweakRequest?: string) {
-    if (!hasKey) return;
+    if (!hasKey) {
+      if (tweakRequest) throw new Error("A key is required to revise the sheet.");
+      return;
+    }
     // A sheet being replaced is out of date: it must not be saved with the draft.
     if (!tweakRequest) setSheet(undefined);
     setSheetDeriving(true);
@@ -460,8 +473,9 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
       setSheetDifficulty(difficulty);
       setSheetError("");
       setSheetInputKey(sheetInputKeyFor(fullWorldPrompt, characterPrompt, properties));
-    } catch {
-      if (!tweakRequest) setSheetError("The sheet could not be drafted. Check your key or model, then try again.");
+    } catch (error) {
+      if (tweakRequest) throw error;
+      setSheetError("The sheet could not be drafted. Check your key or model, then try again.");
     } finally {
       setSheetDeriving(false);
     }
@@ -569,9 +583,14 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
     }
   }
 
+  const draftNotice = (unsavedParts.text || unsavedParts.art) && <p role="status" className="fixed inset-x-0 top-16 z-40 mx-auto w-fit max-w-[90vw] rounded-full border border-rose-400/40 bg-stone-950/95 px-4 py-1.5 text-sm text-rose-300">
+    Draft not saved in this browser. Keep this tab open.
+  </p>;
+
   if (step === 4 || step === 5) {
     return (
       <main className="mx-auto flex w-full max-w-5xl flex-1 items-start px-5 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-8 sm:px-8 lg:pt-12">
+        {draftNotice}
         <div className="w-full">
           <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>
           <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">{step === 4 ? "Difficulty" : "Character Sheet"}</h1>
@@ -614,6 +633,7 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
   if (isDetails) {
     return (
       <main className="mx-auto flex w-full max-w-4xl flex-1 items-start px-5 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-8 sm:px-8 lg:pt-12">
+        {draftNotice}
         <div className="w-full">
           <div className="max-w-3xl">
             <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>
@@ -647,6 +667,7 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
 
   return (
     <main className="mx-auto flex w-full max-w-7xl flex-1 items-start px-5 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-8 sm:px-8 lg:pt-12">
+      {draftNotice}
       <div className="w-full">
         <div className="max-w-3xl">
           <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>

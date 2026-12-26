@@ -1,7 +1,8 @@
 import { validDangerReading } from "./danger";
 import { validPendingDiceCheck } from "./dice";
+import { parseCampaignLedgerPatch } from "./ledger";
 import { defaultPlayerProfile, validPlayerProfile, type PlayerProfile } from "./narrator";
-import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CampaignLedger, type CharacterFacts, type GameSession, type GenerationCostEntry, type InventoryHolder, type ModelConfig, type MusicTheme, type UiConfig } from "./types";
+import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type ActiveDialogue, type CampaignLedger, type CharacterFacts, type GameSession, type GenerationCostEntry, type InventoryHolder, type ModelConfig, type MusicTheme, type UiConfig } from "./types";
 import { ownedImageIds } from "./sessionImages";
 import { ownedAudioIds } from "./sessionAudio";
 
@@ -23,7 +24,6 @@ const keys = {
   apiKeyUpdatedAt: "litednd:apiKeyUpdatedAt",
   models: "litednd:models",
   ui: "litednd:ui",
-  sessions: "litednd:sessions",
   deletedSessions: "litednd:deleted-sessions",
   activeSessionId: "litednd:activeSessionId",
   campaignSync: "litednd:campaign-sync",
@@ -234,7 +234,6 @@ const browserTabId = typeof crypto !== "undefined" && typeof crypto.randomUUID =
   ? crypto.randomUUID()
   : `${Date.now()}-${Math.random()}`;
 
-let campaignMigration: Promise<void> | null = null;
 let campaignWriteQueue: Promise<void> = Promise.resolve();
 const activeCampaignWrites = new Set<Promise<void>>();
 const queuedCampaignSaves = new Map<string, { session: GameSession; result: Promise<void> }>();
@@ -297,57 +296,7 @@ function mergeCampaignRecord(store: IDBObjectStore, incoming: GameSession, exist
   if (!existingIsNewer) store.put(incoming);
 }
 
-async function migrateLegacySessions(initialRaw: string): Promise<void> {
-  let raw = initialRaw;
-  for (;;) {
-    const value: unknown = JSON.parse(raw);
-    if (!Array.isArray(value)) throw new Error("Invalid saved sessions");
-    const legacySessions = value as GameSession[];
-    const tombstones = readTombstones();
-    await campaignTransaction("readwrite", (store) => {
-      for (const session of legacySessions) {
-        if (!session || typeof session.id !== "string" || !session.id) continue;
-        const request = store.get(session.id);
-        request.onsuccess = () => {
-          mergeCampaignRecord(store, session, request.result as GameSession | undefined, tombstones);
-        };
-      }
-    });
-
-    // An older tab can keep writing the legacy array while IndexedDB work is in flight.
-    // Only remove the key when it is byte-for-byte the snapshot just migrated.
-    const current = read(keys.sessions);
-    if (current === raw) {
-      write(keys.sessions, null);
-      return;
-    }
-    if (current === null) return;
-    raw = current;
-  }
-}
-
-function ensureCampaignMigration(): Promise<void> {
-  if (typeof window === "undefined") return Promise.resolve();
-  if (typeof indexedDB === "undefined") return Promise.reject(new Error("IndexedDB is required to store campaigns"));
-  if (!campaignMigration) {
-    const initialRaw = read(keys.sessions);
-    if (initialRaw === null) return Promise.resolve();
-    const migrating = migrateLegacySessions(initialRaw);
-    campaignMigration = migrating;
-    void migrating.then(
-      () => {
-        if (campaignMigration === migrating) campaignMigration = null;
-      },
-      () => {
-        if (campaignMigration === migrating) campaignMigration = null;
-      },
-    );
-  }
-  return campaignMigration;
-}
-
 async function writeCampaignRecords(sessions: readonly GameSession[], enforceTombstones = false): Promise<void> {
-  await ensureCampaignMigration();
   const tombstones = readTombstones();
   await campaignTransaction("readwrite", (store) => {
     const validSessions = sessions.filter((session) => session && typeof session.id === "string" && session.id);
@@ -418,7 +367,7 @@ export function subscribeCampaignChanges(listener: () => void): () => void {
   const onMessage = () => listener();
   channel?.addEventListener("message", onMessage);
   const onStorage = (event: StorageEvent) => {
-    if (event.key !== null && event.key !== keys.campaignSync && event.key !== keys.deletedSessions && event.key !== keys.sessions) return;
+    if (event.key !== null && event.key !== keys.campaignSync && event.key !== keys.deletedSessions) return;
     listener();
   };
   window.addEventListener("storage", onStorage);
@@ -476,7 +425,6 @@ export function saveSessions(sessions: GameSession[]): Promise<void> {
 function deleteStoredSession(id: string): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
   return enqueueCampaignWrite(async () => {
-    await ensureCampaignMigration();
     await campaignTransaction("readwrite", (store) => {
       store.delete(id);
     });
@@ -491,20 +439,24 @@ function compareSessions(first: GameSession, second: GameSession): number {
   return first.id.localeCompare(second.id);
 }
 
-export async function loadSessions(): Promise<GameSession[]> {
+/** Records that fail validation stay untouched in IndexedDB; they are only withheld from the app. */
+export async function loadSessions(onUnreadable?: (count: number) => void): Promise<GameSession[]> {
   if (typeof window === "undefined") return [];
   await campaignWriteQueue;
-  await ensureCampaignMigration();
-  let stored: GameSession[] = [];
+  let stored: unknown[] = [];
   await campaignTransaction("readonly", (store) => {
     const request = store.getAll();
     request.onsuccess = () => {
-      stored = Array.isArray(request.result) ? request.result as GameSession[] : [];
+      stored = request.result;
     };
   });
   const tombstones = readTombstones();
-  return stored
-    .filter((session) => session && typeof session.id === "string" && !tombstoneDrops(session, tombstones))
+  const readable = stored.filter(validBundleSession);
+  const unreadable = stored.filter((record) => !validBundleSession(record) && !tombstoneDrops(record as GameSession, tombstones));
+  if (unreadable.length) console.warn("Saved campaigns failed validation and were set aside", unreadable.map((record) => (record as GameSession).id));
+  onUnreadable?.(unreadable.length);
+  return readable
+    .filter((session) => !tombstoneDrops(session, tombstones))
     .map(withGmTools)
     .sort(compareSessions);
 }
@@ -781,6 +733,14 @@ const validInventoryDeltaLine = (line: unknown): boolean => {
 
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 const text = (value: unknown): value is string => typeof value === "string";
+const validLedgerPatch = (value: unknown) => {
+  try {
+    parseCampaignLedgerPatch(value);
+    return true;
+  } catch {
+    return false;
+  }
+};
 const count = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(text);
 const optionalText = (value: unknown) => value === undefined || text(value);
@@ -906,6 +866,7 @@ export function validBundleSession(value: unknown): value is GameSession {
       typeof value.activeDialogue.startedAtTurn === "number" &&
       (value.activeDialogue.volatility === "calm" || value.activeDialogue.volatility === "volatile") &&
       typeof value.activeDialogue.exchangesSinceExtraction === "number" &&
+      (value.activeDialogue.interrupted === undefined || value.activeDialogue.interrupted === true) &&
       (value.activeDialogue.absences === undefined || (record(value.activeDialogue.absences) && Object.values(value.activeDialogue.absences).every((spans) =>
         Array.isArray(spans) && spans.every((span) => record(span) && [span.after, span.until].every((id) => id === undefined || typeof id === "string"))))))) &&
     (value.playerProperties === undefined || (record(value.playerProperties) &&
@@ -937,10 +898,11 @@ export function validBundleSession(value: unknown): value is GameSession {
           [variant.gmTick, variant.sceneImageId, variant.scenePrompt].every(optionalText) &&
           (variant.sceneChanged === undefined || typeof variant.sceneChanged === "boolean") &&
           (variant.vectors === undefined || strings(variant.vectors)) &&
-          (variant.ledgerPatch === undefined || record(variant.ledgerPatch));
+          (variant.ledgerPatch === undefined || validLedgerPatch(variant.ledgerPatch)) &&
+          (variant.danger === undefined || validDangerReading(variant.danger));
       }))) &&
       (message.canonIndex === undefined || count(message.canonIndex)) &&
-      (message.ledgerPatch === undefined || record(message.ledgerPatch))) &&
+      (message.ledgerPatch === undefined || validLedgerPatch(message.ledgerPatch))) &&
     validFacts &&
     (ledger === undefined || validCampaignLedger(ledger, characterIds)) &&
     (gmChat === undefined || records(gmChat, (message) => text(message.id) && text(message.text) &&
@@ -1005,8 +967,19 @@ export async function importSessionBundle(jsonText: string): Promise<GameSession
   const remap = (id: string | undefined) => id ? images.get(id)?.id : undefined;
   const remapAudio = (id: string) => audioAssets.get(id)?.id;
   const restoredId = crypto.randomUUID();
+  const messageIds = new Map(session.activeMessages.map(({ id }) => [id, crypto.randomUUID()]));
+  const remapAbsences = (absences: NonNullable<ActiveDialogue["absences"]>) => Object.fromEntries(Object.entries(absences).map(([characterId, spans]) => [
+    characterId,
+    // a span with an unresolvable end is dropped: blanking the id would widen what was missed
+    spans.filter(({ after, until }) => [after, until].every((id) => id === undefined || messageIds.has(id)))
+      .map(({ after, until }) => ({
+        ...(after === undefined ? {} : { after: messageIds.get(after) }),
+        ...(until === undefined ? {} : { until: messageIds.get(until) }),
+      })),
+  ]));
   const restored: GameSession = {
     ...session,
+    ...(session.activeDialogue?.absences ? { activeDialogue: { ...session.activeDialogue, absences: remapAbsences(session.activeDialogue.absences) } } : {}),
     id: restoredId,
     ...(session.pendingDiceCheck ? {
       pendingDiceCheck: {
@@ -1017,7 +990,7 @@ export async function importSessionBundle(jsonText: string): Promise<GameSession
     chapters: session.chapters.map((chapter) => ({ ...chapter, id: crypto.randomUUID() })),
     activeMessages: session.activeMessages.map((message) => ({
       ...message,
-      id: crypto.randomUUID(),
+      id: messageIds.get(message.id)!,
       sceneImageId: remap(message.sceneImageId),
       variants: message.variants?.map((variant) => ({ ...variant, sceneImageId: remap(variant.sceneImageId) })),
       memoryBefore: message.memoryBefore ? {

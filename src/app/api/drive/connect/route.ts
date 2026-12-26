@@ -8,6 +8,8 @@ const connector = process.env.VERCEL_CONNECT_GOOGLE_CONNECTOR ?? "google/litednd
 // the sign-in, one only ever sent to the browser that finished it. A token needs both.
 const sessionCookie = "litednd_drive_key";
 const pendingCookie = "litednd_drive_pending";
+// random subject IDs issued before sessions were bound to a browser; only ever revoked
+const legacySubjectCookie = "litednd_drive_subject";
 const authorizationMs = 10 * 60 * 1000;
 const allowAuthorizationCall = createRateLimiter(6);
 const allowTokenCall = createRateLimiter(30);
@@ -46,6 +48,11 @@ function cookieParts(request: NextRequest, name: string): [string, string] | nul
 
 function storedSessionKey(request: NextRequest): string | null {
   return cookieParts(request, sessionCookie)?.join(".") ?? null;
+}
+
+function legacySubject(request: NextRequest): string | null {
+  const value = request.cookies.get(legacySubjectCookie)?.value;
+  return value && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value) ? value : null;
 }
 
 function clientAddress(request: NextRequest): string {
@@ -177,10 +184,11 @@ export async function DELETE(request: NextRequest) {
   }
 
   const sessionKey = storedSessionKey(request);
-  if (sessionKey) {
-    if (!allowAuthorizationCall(clientAddress(request))) return tooManyRequests();
+  const subjects = [sessionKey && subjectFor(sessionKey), legacySubject(request)].filter((id): id is string => Boolean(id));
+  if (subjects.length > 0 && !allowAuthorizationCall(clientAddress(request))) return tooManyRequests();
+  for (const id of subjects) {
     try {
-      await revokeToken(connector, { subject: { type: "user", id: subjectFor(sessionKey) } });
+      await revokeToken(connector, { subject: { type: "user", id } });
     } catch (error) {
       const alreadyDisconnected = error instanceof ConnectError && error.status === 404;
       if (!alreadyDisconnected) return unexpectedConnectError(error);
@@ -190,5 +198,6 @@ export async function DELETE(request: NextRequest) {
   const response = NextResponse.json({ status: "disconnected" });
   response.cookies.delete(sessionCookie);
   response.cookies.delete(pendingCookie);
+  response.cookies.delete(legacySubjectCookie);
   return response;
 }

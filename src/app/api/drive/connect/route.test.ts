@@ -129,6 +129,27 @@ describe("Drive Connect route", () => {
     expect(response.headers.get("set-cookie")).toContain("litednd_drive_key=");
   });
 
+  const legacyId = "0f8fad5b-d9cb-469f-a165-70867728950e";
+  const legacy = `litednd_drive_subject=${legacyId}`;
+
+  it.each([
+    ["only the pre-upgrade cookie", legacy, [legacyId]],
+    ["both cookies", `${session}; ${legacy}`, [subject, legacyId]],
+  ])("revokes every grant on disconnect with %s", async (_label, cookie, ids) => {
+    revokeMock.mockRejectedValueOnce(new ConnectError("missing", { status: 404 })).mockResolvedValue(undefined);
+    const response = await DELETE(request("http://localhost:3000/api/drive/connect", cookie));
+    expect(response.status).toBe(200);
+    expect(revokeMock.mock.calls.map(([, params]) => (params.subject as { id: string }).id)).toEqual(ids);
+    expect(response.headers.get("set-cookie")).toContain("litednd_drive_subject=;");
+  });
+
+  it("keeps the pre-upgrade cookie when its grant cannot be revoked", async () => {
+    revokeMock.mockRejectedValue(new ConnectError("unavailable", { status: 503 }));
+    const response = await DELETE(request("http://localhost:3000/api/drive/connect", legacy));
+    expect(response.status).toBe(503);
+    expect(response.headers.get("set-cookie")).toBeNull();
+  });
+
   it("clears a malformed disconnect cookie without sending it to Connect", async () => {
     const response = await DELETE(request("http://localhost:3000/api/drive/connect", "litednd_drive_key=not-a-key"));
     expect(response.status).toBe(200);

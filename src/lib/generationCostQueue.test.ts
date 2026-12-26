@@ -18,7 +18,7 @@ function measurement(model = "gemini-helium") {
 
 describe("generation cost queue", () => {
   beforeEach(() => clearQueuedGenerationCosts());
-  afterEach(() => { clearQueuedGenerationCosts(); vi.useRealTimers(); });
+  afterEach(() => { clearQueuedGenerationCosts(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
   it("batches three reports into one update in arrival order", () => {
     vi.useFakeTimers();
@@ -103,5 +103,38 @@ describe("generation cost queue", () => {
     expect(queuedGenerationCostSessionIds()).toEqual(["s"]);
     flushQueuedGenerationCosts("s", () => null, false);
     expect(queuedGenerationCostSessionIds()).toEqual([]);
+  });
+
+  it("flushes each pending session on pagehide or when the document becomes hidden", () => {
+    vi.useFakeTimers();
+    const browser = new EventTarget();
+    const page = Object.assign(new EventTarget(), { visibilityState: "visible" });
+    vi.stubGlobal("window", browser);
+    vi.stubGlobal("document", page);
+    const add = vi.spyOn(browser, "addEventListener");
+    const remove = vi.spyOn(browser, "removeEventListener");
+    const update = vi.fn((transform: (current: GameSession) => GameSession | null) => transform(session));
+    const other = vi.fn((transform: (current: GameSession) => GameSession | null) => transform({ ...session, id: "other" }));
+    const report = sessionGenerationCostReporter("s", update);
+    report(measurement("first"));
+    report(measurement("second"));
+    sessionGenerationCostReporter("other", other)(measurement());
+    expect(add).toHaveBeenCalledTimes(1);
+    page.dispatchEvent(new Event("visibilitychange"));
+    expect(update).not.toHaveBeenCalled();
+    browser.dispatchEvent(new Event("pagehide"));
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(other).toHaveBeenCalledTimes(1);
+    expect(queuedGenerationCostSessionIds()).toEqual([]);
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+
+    report(measurement());
+    page.visibilityState = "hidden";
+    page.dispatchEvent(new Event("visibilitychange"));
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(other).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

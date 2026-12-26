@@ -508,8 +508,7 @@ export function switchTurnVariant({ session, messageId, canonIndex }: {
     ledger: finalLedger,
     activeMessages,
     recentSceneImageIds: recentImages(session, activeMessages),
-    currentSceneLabel: (target.sceneChanged ?? (session.currentSceneLabel === latest.prose))
-      ? target.prose : preTurnSceneLabel(session, latest),
+    currentSceneLabel: target.sceneChanged ? target.prose : preTurnSceneLabel(session, latest),
   };
 }
 

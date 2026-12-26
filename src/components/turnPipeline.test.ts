@@ -1004,6 +1004,17 @@ describe("turn branching", () => {
     expect(restored!.characterFacts[0].turnaroundImageIds).toEqual(["ta-1", "ta-2", "ta-3"]);
   });
 
+  it.each([undefined, "On the pier"])("does not infer a legacy variant's scene from outgoing canon (snapshot %j)", (preTurnScene) => {
+    const session = branchedSession();
+    const original = session.activeMessages[1];
+    original.memoryBefore = { ...original.memoryBefore!, currentSceneLabel: preTurnScene };
+
+    const switched = switchTurnVariant({ session, messageId: "g1", canonIndex: 0 });
+
+    expect(switched?.currentSceneLabel).toBe(preTurnScene ?? "");
+    expect(switched?.activeMessages[1].prose).toBe("The door opens quietly.");
+  });
+
   it("rejects invalid navigation targets", () => {
     const session = branchedSession();
     expect(switchTurnVariant({ session, messageId: "g1", canonIndex: 1 })).toBeNull(); // already canon

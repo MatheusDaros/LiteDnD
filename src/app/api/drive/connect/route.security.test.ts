@@ -185,16 +185,15 @@ describe("Drive Connect route abuse control", () => {
     expect(alice.cookies.get("litednd_drive_key")).toBe(session);
   });
 
-  it("charges one authorization slot for every grant a disconnect revokes", async () => {
+  it("charges an authorization slot for each disconnect revocation", async () => {
     const attacker = new Browser();
     const statuses: number[] = [];
     for (let attempt = 0; attempt < 10; attempt += 1) {
       attacker.cookies.set("litednd_drive_key", `${"a".repeat(64)}.${"b".repeat(64)}`);
-      attacker.cookies.set("litednd_drive_subject", "0f8fad5b-d9cb-469f-a165-70867728950e");
       statuses.push((await attacker.send("", "DELETE")).http);
     }
     expect(revokeToken).toHaveBeenCalledTimes(6);
-    expect(statuses).toEqual([200, 200, 200, 429, 429, 429, 429, 429, 429, 429]);
+    expect(statuses).toEqual([200, 200, 200, 200, 200, 200, 429, 429, 429, 429]);
   });
 
   it.each([

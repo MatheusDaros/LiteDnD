@@ -41,7 +41,6 @@ export interface DriveBackup {
   sessions: SessionBackup[];
   tombstones: Record<string, string>;
   syncedApiKey?: SyncedApiKey;
-  keyVault?: Record<string, unknown>;
   playerProfile?: PlayerProfile;
   narratorPortraits?: Record<string, string>;
 }
@@ -81,15 +80,13 @@ export function validDriveBackup(value: unknown): value is DriveBackup {
     typeof value.revision === "number" && Number.isSafeInteger(value.revision) && value.revision >= 0 &&
     Object.values(value.tombstones).every(text) &&
     (value.syncedApiKey === undefined || validSyncedApiKey(value.syncedApiKey)) &&
-    (value.keyVault === undefined || record(value.keyVault)) &&
     (value.playerProfile === undefined || validPlayerProfile(value.playerProfile)) &&
     (value.narratorPortraits === undefined || assetMap(value.narratorPortraits));
 }
 
-export function parseDriveBackupDetails(jsonText: string): { backup: DriveBackup; hasLegacyKeyVault: boolean } {
+export function parseDriveBackupDetails(jsonText: string): { backup: DriveBackup } {
   let value: unknown;
   try { value = JSON.parse(jsonText); } catch { throw new Error("The Google Drive backup is not valid JSON."); }
-  const hasLegacyKeyVault = record(value) && value.keyVault !== undefined;
   if (!validDriveBackup(value)) throw new Error("The Google Drive backup is damaged or uses an unsupported format.");
   return {
     backup: {
@@ -101,11 +98,9 @@ export function parseDriveBackupDetails(jsonText: string): { backup: DriveBackup
       sessions: value.sessions,
       tombstones: { ...value.tombstones },
       ...(value.syncedApiKey ? { syncedApiKey: { ...value.syncedApiKey } } : {}),
-      ...(record(value.keyVault) ? { keyVault: value.keyVault } : {}),
       ...(validPlayerProfile(value.playerProfile) ? { playerProfile: value.playerProfile } : {}),
       ...(assetMap(value.narratorPortraits) ? { narratorPortraits: value.narratorPortraits } : {}),
     },
-    hasLegacyKeyVault,
   };
 }
 
@@ -184,14 +179,12 @@ export function sameDriveBackupContent(first: DriveBackup, second: DriveBackup):
     sessions: first.sessions,
     tombstones: first.tombstones,
     syncedApiKey: first.syncedApiKey,
-    keyVault: first.keyVault,
     playerProfile: first.playerProfile,
     narratorPortraits: first.narratorPortraits,
   })) === JSON.stringify(canonicalValue({
     sessions: second.sessions,
     tombstones: second.tombstones,
     syncedApiKey: second.syncedApiKey,
-    keyVault: second.keyVault,
     playerProfile: second.playerProfile,
     narratorPortraits: second.narratorPortraits,
   }));
@@ -205,22 +198,6 @@ export function mergeSyncedApiKeys(first: SyncedApiKey | undefined, second: Sync
   if (first.value === null) return first;
   if (second.value === null) return second;
   return first.value >= second.value ? first : second;
-}
-
-function legacyKeyVaultSecretUpdatedAt(value: Record<string, unknown> | undefined): string {
-  if (!value) return "";
-  if (text(value.secretUpdatedAt)) return value.secretUpdatedAt;
-  if (text(value.updatedAt)) return value.updatedAt;
-  return text(value.createdAt) ? value.createdAt : "";
-}
-
-function mergeLegacyKeyVaults(
-  first: Record<string, unknown> | undefined,
-  second: Record<string, unknown> | undefined,
-): Record<string, unknown> | undefined {
-  if (!first) return second;
-  if (!second) return first;
-  return legacyKeyVaultSecretUpdatedAt(second) > legacyKeyVaultSecretUpdatedAt(first) ? second : first;
 }
 
 // keys never travel between backups: a remote key is only ever offered to the player,
@@ -262,7 +239,6 @@ export function mergeDriveBackups(local: DriveBackup, remote: DriveBackup | null
   }
   const sessions = [...merged.values()].filter(({ session }) => !deleted(tombstones, session));
   const { syncedApiKey } = local;
-  const keyVault = syncedApiKey ? undefined : mergeLegacyKeyVaults(local.keyVault, remote?.keyVault);
   const playerProfile = mergePlayerProfiles(local.playerProfile, remote?.playerProfile);
   const narratorPortraits = { ...remote?.narratorPortraits, ...local.narratorPortraits };
   return {
@@ -274,7 +250,6 @@ export function mergeDriveBackups(local: DriveBackup, remote: DriveBackup | null
     sessions,
     tombstones,
     ...(syncedApiKey ? { syncedApiKey } : {}),
-    ...(keyVault ? { keyVault } : {}),
     ...(playerProfile ? { playerProfile } : {}),
     ...(Object.keys(narratorPortraits).length ? { narratorPortraits } : {}),
   };

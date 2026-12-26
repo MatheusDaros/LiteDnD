@@ -18,15 +18,11 @@ describe("local API key sync state", () => {
     });
   });
 
-  it("migrates a legacy browser key once with a stable timestamp", () => {
-    items.set("litednd:apiKey", " legacy-key ");
+  it("does not sync a stored key that has no update time", () => {
+    items.set("litednd:apiKey", "untimed-key");
 
-    const first = readLocalApiKeyForSync();
-    expect(first?.value).toBe("legacy-key");
-    expect(first?.updatedAt).toBe("1970-01-01T00:00:00.000Z");
-
-    const second = readLocalApiKeyForSync();
-    expect(second).toEqual(first);
+    expect(readLocalApiKeyForSync()).toBeUndefined();
+    expect(items.has("litednd:apiKeyUpdatedAt")).toBe(false);
   });
 
   it("preserves remote timestamps and represents cleared keys explicitly", () => {

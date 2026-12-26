@@ -1,4 +1,3 @@
-export const legacyDriveBackupFileName = "litednd-backup.json";
 export const driveBackupFilePrefix = "litednd-backup-";
 export const driveAppDataScope = "https://www.googleapis.com/auth/drive.appdata";
 
@@ -84,8 +83,7 @@ function backupMetadata(value: unknown): DriveFileMetadata | null {
 }
 
 function isDriveBackupName(name: string): boolean {
-  return name === legacyDriveBackupFileName ||
-    (name.startsWith(driveBackupFilePrefix) && name.endsWith(".json"));
+  return name.startsWith(driveBackupFilePrefix) && name.endsWith(".json");
 }
 
 export async function findDriveBackups(token: string): Promise<DriveFileMetadata[]> {
@@ -163,8 +161,4 @@ export async function uploadDriveBackup(
     ...(typeof metadataValue.size === "string" ? { size: metadataValue.size } : {}),
     ...(typeof metadataValue.headRevisionId === "string" ? { headRevisionId: metadataValue.headRevisionId } : {}),
   };
-}
-
-export async function deleteDriveBackup(token: string, fileId: string): Promise<void> {
-  await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}`, { method: "DELETE" });
 }

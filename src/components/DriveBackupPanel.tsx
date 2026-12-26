@@ -84,15 +84,7 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
       }
     }
 
-    const warnings = [
-      next.apiKeyUpload && result.hasLegacyKeyVault && !result.offeredKey && !beforeKey?.value
-        ? "This Drive backup still uses the older encrypted key format. Open LiteDnD on the device that created it and sync once, then this device can restore the plaintext key."
-        : "",
-      localKeyChangedDuringSync
-        ? "The API key changed while Drive sync was running."
-        : "",
-    ].filter(Boolean).join(" ");
-    setWarning(warnings);
+    setWarning(localKeyChangedDuringSync ? "The API key changed while Drive sync was running." : "");
     setMessage(`${prefix}Synced ${result.sessions.length} ${result.sessions.length === 1 ? "campaign" : "campaigns"} with Google Drive.${keyNote}`);
   }
 

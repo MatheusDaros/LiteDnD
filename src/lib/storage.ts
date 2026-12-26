@@ -237,6 +237,7 @@ const browserTabId = typeof crypto !== "undefined" && typeof crypto.randomUUID =
 let campaignMigration: Promise<void> | null = null;
 let campaignWriteQueue: Promise<void> = Promise.resolve();
 const activeCampaignWrites = new Set<Promise<void>>();
+const queuedCampaignSaves = new Map<string, { session: GameSession; result: Promise<void> }>();
 let campaignBroadcastChannel: BroadcastChannel | null | undefined;
 let campaignNotificationSequence = 0;
 
@@ -429,7 +430,27 @@ export function subscribeCampaignChanges(listener: () => void): () => void {
 
 // Writes are serialized so every mutation merges against the newest stored record while
 // the synchronous turn pipeline can keep updating memory optimistically.
-function enqueueCampaignWrite(operation: () => Promise<void>): Promise<void> {
+function enqueueCampaignWrite(operation: (() => Promise<void>) | GameSession): Promise<void> {
+  if (typeof operation === "function") {
+    queuedCampaignSaves.clear();
+    return scheduleCampaignWrite(operation);
+  }
+  const { id } = operation;
+  const existing = queuedCampaignSaves.get(id);
+  if (existing) {
+    if (campaignTimestamp(operation) >= campaignTimestamp(existing.session)) existing.session = operation;
+    return existing.result;
+  }
+  const result = scheduleCampaignWrite(async () => {
+    if (queuedCampaignSaves.get(id) === pending) queuedCampaignSaves.delete(id);
+    await writeCampaignRecords([pending.session]);
+  });
+  const pending = { session: operation, result };
+  queuedCampaignSaves.set(id, pending);
+  return result;
+}
+
+function scheduleCampaignWrite(operation: () => Promise<void>): Promise<void> {
   const run = async () => {
     await operation();
     notifyCampaignsChanged();
@@ -444,7 +465,7 @@ function enqueueCampaignWrite(operation: () => Promise<void>): Promise<void> {
 
 export function saveSession(session: GameSession): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
-  return enqueueCampaignWrite(() => writeCampaignRecords([session]));
+  return enqueueCampaignWrite(session);
 }
 
 export function saveSessions(sessions: GameSession[]): Promise<void> {
@@ -532,6 +553,17 @@ export function subscribePlayerProfile(listener: () => void): () => void {
 
 const imageStore = "images";
 const memoryImages = new Map<string, string>();
+const imageReadCaches = new WeakMap<IDBFactory, Map<string, Promise<string | null>>>();
+const imageReadCacheLimit = 128;
+
+function imageReadCache() {
+  let cache = imageReadCaches.get(indexedDB);
+  if (!cache) {
+    cache = new Map();
+    imageReadCaches.set(indexedDB, cache);
+  }
+  return cache;
+}
 
 function openImageDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -565,25 +597,63 @@ async function imageTransaction<T>(
 }
 
 export async function saveSceneImage(id: string, dataUrl: string): Promise<void> {
-  if (typeof window === "undefined") return;
+  return saveSceneImages(new Map([[id, dataUrl]]));
+}
+
+export async function saveSceneImages(entries: ReadonlyMap<string, string>): Promise<void> {
+  if (typeof window === "undefined" || !entries.size) return;
   if (typeof indexedDB === "undefined") {
-    memoryImages.set(id, dataUrl);
+    for (const [id, data] of entries) memoryImages.set(id, data);
     return;
   }
+  const cache = imageReadCache();
   await imageTransaction("readwrite", (store) => {
-    store.put(dataUrl, id);
+    for (const [id, data] of entries) store.put(data, id);
     return () => undefined;
   });
+  for (const id of entries.keys()) cache.delete(id);
+}
+
+function readAssetBatch(store: IDBObjectStore, ids: ReadonlySet<string>) {
+  const requests = [...ids].map((id) => [id, store.get(id)] as const);
+  return () => new Map(requests.map(([id, request]) => [id, typeof request.result === "string" ? request.result : null]));
+}
+
+export async function loadSceneImages(ids: Iterable<string>): Promise<Map<string, string | null>> {
+  const distinct = new Set(ids);
+  if (typeof window === "undefined" || !distinct.size) return new Map();
+  if (typeof indexedDB === "undefined") return new Map([...distinct].map((id) => [id, memoryImages.get(id) ?? null]));
+  return imageTransaction("readonly", (store) => readAssetBatch(store, distinct));
 }
 
 export async function loadSceneImage(id: string): Promise<string | null> {
   if (typeof window === "undefined") return null;
   if (typeof indexedDB === "undefined") return memoryImages.get(id) ?? null;
 
-  return imageTransaction("readonly", (store) => {
+  const cache = imageReadCache();
+  const cached = cache.get(id);
+  if (cached) {
+    cache.delete(id);
+    cache.set(id, cached);
+    return cached;
+  }
+  const forget = () => {
+    if (cache.get(id) === pending) cache.delete(id);
+  };
+  const pending = imageTransaction("readonly", (store) => {
     const request = store.get(id);
     return () => (typeof request.result === "string" ? request.result : null);
+  }).then((image) => {
+    if (image === null) forget();
+    return image;
+  }, (error: unknown) => {
+    forget();
+    throw error;
   });
+  cache.set(id, pending);
+  const oldest = cache.keys().next();
+  if (cache.size > imageReadCacheLimit && !oldest.done) cache.delete(oldest.value);
+  return pending;
 }
 
 export async function deleteSceneImages(ids: readonly string[]): Promise<void> {
@@ -601,10 +671,12 @@ export async function deleteSceneImages(ids: readonly string[]): Promise<void> {
     for (const id of ids) memoryImages.delete(id);
     return;
   }
+  const cache = imageReadCache();
   await imageTransaction("readwrite", (store) => {
     for (const id of ids) store.delete(id);
     return () => undefined;
   });
+  for (const id of ids) cache.delete(id);
 }
 
 const audioStore = "audio";
@@ -642,24 +714,30 @@ async function audioTransaction<T>(
 }
 
 export async function saveAudioAsset(id: string, dataUrl: string): Promise<void> {
-  if (typeof window === "undefined") return;
+  return saveAudioAssets(new Map([[id, dataUrl]]));
+}
+
+export async function saveAudioAssets(entries: ReadonlyMap<string, string>): Promise<void> {
+  if (typeof window === "undefined" || !entries.size) return;
   if (typeof indexedDB === "undefined") {
-    memoryAudio.set(id, dataUrl);
+    for (const [id, data] of entries) memoryAudio.set(id, data);
     return;
   }
   await audioTransaction("readwrite", (store) => {
-    store.put(dataUrl, id);
+    for (const [id, data] of entries) store.put(data, id);
     return () => undefined;
   });
 }
 
 export async function loadAudioAsset(id: string): Promise<string | null> {
-  if (typeof window === "undefined") return null;
-  if (typeof indexedDB === "undefined") return memoryAudio.get(id) ?? null;
-  return audioTransaction("readonly", (store) => {
-    const request = store.get(id);
-    return () => (typeof request.result === "string" ? request.result : null);
-  });
+  return (await loadAudioAssets([id])).get(id) ?? null;
+}
+
+export async function loadAudioAssets(ids: Iterable<string>): Promise<Map<string, string | null>> {
+  const distinct = new Set(ids);
+  if (typeof window === "undefined" || !distinct.size) return new Map();
+  if (typeof indexedDB === "undefined") return new Map([...distinct].map((id) => [id, memoryAudio.get(id) ?? null]));
+  return audioTransaction("readonly", (store) => readAssetBatch(store, distinct));
 }
 
 export async function deleteAudioAssets(ids: readonly string[]): Promise<void> {
@@ -877,18 +955,29 @@ export function validBundleSession(value: unknown): value is GameSession {
     (musicThemes === undefined || validMusicThemes(musicThemes));
 }
 
+export type SessionBundleAssets = {
+  images: ReadonlyMap<string, string | null>;
+  audio: ReadonlyMap<string, string | null>;
+};
+
+export async function buildSessionBundle(session: GameSession, prefetched?: SessionBundleAssets) {
+  const imageIds = ownedImageIds(session);
+  const audioIds = ownedAudioIds(session);
+  const [images, audio] = prefetched ? [prefetched.images, prefetched.audio]
+    : await Promise.all([loadSceneImages(imageIds), loadAudioAssets(audioIds)]);
+  function bundleAssets(ids: string[], assets: ReadonlyMap<string, string | null>): Record<string, string> {
+    const output: Record<string, string> = Object.create(null);
+    for (const id of ids) {
+      const data = assets.get(id);
+      if (data) output[id] = data;
+    }
+    return output;
+  }
+  return { format: "litednd", version: 1, session: withGmTools(session), images: bundleAssets(imageIds, images), audio: bundleAssets(audioIds, audio) };
+}
+
 export async function exportSessionBundle(session: GameSession): Promise<string> {
-  const images: Record<string, string> = Object.create(null);
-  for (const id of ownedImageIds(session)) {
-    const image = await loadSceneImage(id);
-    if (image) images[id] = image;
-  }
-  const audio: Record<string, string> = Object.create(null);
-  for (const id of ownedAudioIds(session)) {
-    const asset = await loadAudioAsset(id);
-    if (asset) audio[id] = asset;
-  }
-  return JSON.stringify({ format: "litednd", version: 1, session: withGmTools(session), images, audio });
+  return JSON.stringify(await buildSessionBundle(session));
 }
 
 const bundleImage = /^data:image\/[\w.+-]+;base64,[a-z0-9+/]+={0,2}$/i;

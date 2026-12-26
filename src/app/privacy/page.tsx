@@ -29,8 +29,8 @@ export default function PrivacyPolicy() {
     </LegalSection>
 
     <LegalSection title="Optional Google Drive backup">
-      <p>If you connect Google Drive, LiteDnD uses Google sign-in through Vercel Connect. The requested access is limited to basic Google identity information and the hidden app-data folder used by this application. Backups may contain campaign content, settings metadata, the API-key sync preference, and deletion tombstones. They contain your Google AI Studio key only after you explicitly enable plaintext API-key sync.</p>
-      <p>API-key sync is a convenience feature: the key is stored as readable plaintext in the hidden app-data area so your other devices can restore it after Google sign-in. It is not encrypted by LiteDnD. Protect your Google account and Drive app data, rotate the key if access is exposed, and configure usage or spending limits in Google AI Studio.</p>
+      <p>If you connect Google Drive, LiteDnD uses Google sign-in through Vercel Connect. The requested access is limited to basic Google identity information and the hidden app-data folder used by this application. Backups may contain campaign content, settings metadata, and deletion tombstones. The API-key sync preference stays on each device. They contain your Google AI Studio key only after you explicitly enable plaintext API-key sync.</p>
+      <p>API-key sync is a convenience feature: the key is stored as readable plaintext in the hidden app-data area so your other devices can restore it, after you confirm, following Google sign-in. It is not encrypted by LiteDnD. Protect your Google account and Drive app data, rotate the key if access is exposed, and configure usage or spending limits in Google AI Studio.</p>
       <p>Google access tokens are returned to your browser for the backup operation and are not written into campaign storage. A random subject identifier is stored in a first-party cookie so Vercel Connect can recognize the authorization session. Vercel Connect may retain the Google grant needed to refresh that authorization until you disconnect.</p>
     </LegalSection>
 

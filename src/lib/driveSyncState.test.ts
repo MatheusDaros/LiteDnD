@@ -37,14 +37,18 @@ describe("drive sync state", () => {
   });
 
   it("persists the explicit API key sync choice and rejects malformed values", () => {
-    const consent = { enabled: true, updatedAt: "2026-12-20T10:00:00.000Z" };
-    browserWith(JSON.stringify({ deviceId: "device-1", tombstones: {}, apiKeySyncConsent: consent }));
-    expect(loadDriveSyncState()?.apiKeySyncConsent).toEqual(consent);
+    browserWith(JSON.stringify({ deviceId: "device-1", tombstones: {}, apiKeyUpload: true }));
+    expect(loadDriveSyncState()?.apiKeyUpload).toBe(true);
 
-    browserWith(JSON.stringify({ deviceId: "device-1", tombstones: {}, apiKeySyncConsent: { enabled: "yes", updatedAt: consent.updatedAt } }));
+    browserWith(JSON.stringify({ deviceId: "device-1", tombstones: {}, apiKeyUpload: "yes" }));
     expect(loadDriveSyncState()).toBeNull();
+  });
 
-    browserWith(JSON.stringify({ deviceId: "device-1", tombstones: {}, apiKeySyncConsent: { enabled: true, updatedAt: "not-a-date" } }));
+  it("persists a declined Drive key and rejects malformed values", () => {
+    browserWith(JSON.stringify({ deviceId: "device-1", tombstones: {}, declinedApiKeyAt: "2026-12-18T00:00:00.000Z" }));
+    expect(loadDriveSyncState()?.declinedApiKeyAt).toBe("2026-12-18T00:00:00.000Z");
+
+    browserWith(JSON.stringify({ deviceId: "device-1", tombstones: {}, declinedApiKeyAt: 1 }));
     expect(loadDriveSyncState()).toBeNull();
   });
 

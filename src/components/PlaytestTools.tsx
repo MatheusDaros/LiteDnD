@@ -39,7 +39,7 @@ export function PlaytestTools({ view, session }: { view: string; session: GameSe
       <form onSubmit={(event) => { event.preventDefault(); void send(); }}>
         <h2 id="flag-title" className="font-serif text-xl">Flag this moment</h2>
         <label htmlFor="flag-text" className="mt-2 block text-sm text-stone-300">What felt wrong, or right?</label>
-        <textarea id="flag-text" className="field mt-2 min-h-28 w-full" value={text} disabled={status === "saving" || status === "failed"} onChange={(event) => setText(event.target.value)} autoFocus />
+        <textarea id="flag-text" maxLength={5000} className="field mt-2 min-h-28 w-full" value={text} disabled={status === "saving" || status === "failed"} onChange={(event) => setText(event.target.value)} autoFocus />
         <p role="status" className="mt-2 min-h-5 text-sm text-stone-300">{status === "saved" ? "Saved." : status === "failed" ? "Couldn’t save it yet. Check your connection and try again." : ""}</p>
         <div className="mt-2 flex justify-end gap-2">
           <button type="button" className="button" onClick={() => dialog.current?.close()}>Close</button>

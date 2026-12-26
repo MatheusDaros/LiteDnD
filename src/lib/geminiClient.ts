@@ -16,7 +16,7 @@ import {
   SETUP_ASSISTANT_SYSTEM_PROMPT,
   narrationLedgerQueryText,
 } from "./prompts";
-import { CHARACTER_GENDERS, type CharacterGender, type CharacterSetupProperties, type GameSession, type GenerationCostKind, type JournalEntry, type MusicMood, type ThinkingPreference, type WorldBrief, type WorldBriefEntity } from "./types";
+import { CHARACTER_GENDERS, type CharacterGender, type CharacterSetupProperties, type ConversationShift, type GameSession, type GenerationCostKind, type JournalEntry, type MusicMood, type ThinkingPreference, type WorldBrief, type WorldBriefEntity } from "./types";
 import { parseCampaignLedgerPatch, type CampaignLedgerPatch } from "./ledger";
 import { loadUiConfig } from "./storage";
 import {
@@ -1596,6 +1596,48 @@ export async function assessDialogueInterruption(request: ModelRequest & { sessi
     return votedYes(response.answers?.interrupt);
   } catch {
     return false;
+  }
+}
+
+/** Reads whether the player's own words start, change or end a conversation. Never guesses: a failed call changes nothing. */
+export async function assessConversationShift(request: ModelRequest & { session: GameSession; playerInput: string }): Promise<ConversationShift> {
+  const { apiKey, model, session, playerInput } = request;
+  const current = session.activeDialogue?.participantIds ?? [];
+  const people = session.characterFacts.filter((character) => !character.isPlayer && (character.presentInScene === true || current.includes(character.id))).slice(0, 12);
+  const none = { joining: [], leaving: [], ends: false };
+  if (!people.length) return none;
+  const questions: Record<string, { type: "noul"; instructions: string }> = {};
+  for (const [index, person] of people.entries()) {
+    const name = JSON.stringify(person.name);
+    questions[`person_${index}`] = { type: "noul", instructions: current.includes(person.id)
+      ? `true ONLY if this action removes ${name} from the ongoing conversation while it continues with someone else: the player sends them away or draws the others aside from them. false if the player merely speaks to someone else`
+      : current.length
+        ? `true ONLY if this action brings ${name} into the ongoing conversation: the player calls them over, addresses them directly or asks them something. false if ${name} is merely mentioned or looked at`
+        : `true ONLY if this action opens a back-and-forth talk with ${name}: the player approaches them to talk, or addresses them expecting an answer. false for a passing remark, a shouted order in a fight, talking ABOUT them, watching them, or any action whose main point is not talking` };
+  }
+  if (current.length) questions.ends = { type: "noul", instructions: "true ONLY if this action ends the whole conversation: the player says goodbye and goes, walks away, or turns to a different activity. false for pauses, silence, gestures, threats or a change of subject" };
+  try {
+    const response = await createClient(apiKey).decisions.create({
+      api_version: "v1beta",
+      model,
+      input: JSON.stringify({
+        scene: session.currentSceneLabel.slice(0, 600),
+        peoplePresent: people.map(({ name, role }) => ({ name, role })),
+        inConversationWith: people.filter(({ id }) => current.includes(id)).map(({ name }) => name),
+        recentTranscript: session.activeMessages.slice(-3).map((message) => `${message.role}: ${message.rawText.slice(-400)}`),
+        playerInput,
+      }),
+      questions,
+    });
+    reportMeasuredCost(request, "turn-decisions", generationUsageFromInteraction(response.usage));
+    const chosen = people.filter((_, index) => votedYes(response.answers?.[`person_${index}`])).map(({ id }) => id);
+    const leaving = chosen.filter((id) => current.includes(id));
+    const joining = chosen.filter((id) => !current.includes(id));
+    const everyoneLeaves = current.length > 0 && !joining.length && leaving.length === current.length;
+    if (everyoneLeaves || votedYes(response.answers?.ends)) return { joining: [], leaving: [], ends: true };
+    return { joining, leaving, ends: false };
+  } catch {
+    return none;
   }
 }
 

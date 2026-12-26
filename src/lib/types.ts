@@ -421,6 +421,14 @@ export interface ActiveDialogue {
   volatility: "calm" | "volatile";
   /** Number of exchanges since the last batched extraction. */
   exchangesSinceExtraction: number;
+  /** What each person was away for: everything after one message (or from the start) until another. Still away while `until` is missing. */
+  absences?: Record<string, Array<{ after?: string; until?: string }>>;
+}
+
+export interface ConversationShift {
+  joining: string[];
+  leaving: string[];
+  ends: boolean;
 }
 
 export interface GmChatMessage {

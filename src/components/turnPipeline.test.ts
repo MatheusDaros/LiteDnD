@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
-import { buildEditedTurnSession, cancelDiceCheck, commitDiceRoll, ensureIdentityCard, prepareDiceForTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runTurn, confirmChapter, ensureCharacterPortrait, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, type SessionUpdate } from "./turnPipeline";
+import { buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, confirmChapter, ensureCharacterPortrait, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, type SessionUpdate } from "./turnPipeline";
+import { buildDialogueContext } from "../lib/prompts";
 import { normalizePlayerMechanics, type DiceCheckPlan } from "../lib/dice";
 
 const io = vi.hoisted(() => ({
@@ -16,6 +17,7 @@ const io = vi.hoisted(() => ({
   generateTurnaroundReferences: vi.fn(),
   compressChapter: vi.fn(),
   assessDiceGate: vi.fn(),
+  assessDialogueInterruption: vi.fn(),
   planDiceCheck: vi.fn(),
   assessChapterGrowth: vi.fn(),
   saveSceneImage: vi.fn(),
@@ -1057,5 +1059,101 @@ describe("turn branching", () => {
     expect(regenerated.variants?.length).toBe(2);
     expect(regenerated.canonIndex).toBe(1);
     expect(regenerated.variants?.[0].prose).toBe("The door creaks open.");
+  });
+});
+
+describe("changing who is in a conversation", () => {
+  const talk = () => {
+    const access = fixture();
+    const person = (id: string, name: string, isPlayer = false) => ({ id, name, role: "local", isPlayer, knownFacts: [], ignorantOf: [], locationId: "", presentInScene: true });
+    const line = (id: string, role: "player" | "gm", rawText: string) => ({ id, role, rawText, prose: rawText, turnNumber: 2, createdAt: "", dialogue: true });
+    access.update((session) => ({
+      ...session, turnCount: 2,
+      characterFacts: [person("pc", "Rook", true), person("serah", "Serah"), person("orsin", "Orsin")],
+      activeMessages: [line("m1", "player", "Keep this from Orsin."), line("m2", "gm", "Serah nods.")],
+      activeDialogue: { participantIds: ["serah"], startedAtTurn: 1, volatility: "calm", exchangesSinceExtraction: 1 },
+    }));
+    return access;
+  };
+
+  it("remembers what was said with the people who heard it before someone joins", async () => {
+    const access = talk();
+    expect(await changeDialogueParticipants({ ...access, ...settings, joining: ["orsin"], leaving: [] })).toBe(true);
+    expect(io.extractLedgerUpdate.mock.calls[0][0].latestGmRaw).toContain("the player and Serah.");
+    expect(access.read().activeDialogue).toMatchObject({ participantIds: ["serah", "orsin"], absences: { orsin: [{ until: "m2" }] }, exchangesSinceExtraction: 0 });
+  });
+
+  it("changes nobody when the talk so far cannot be remembered", async () => {
+    const access = talk();
+    io.extractLedgerUpdate.mockRejectedValue(new Error("offline"));
+    expect(await changeDialogueParticipants({ ...access, ...settings, joining: ["orsin"], leaving: [] })).toBe(false);
+    expect(access.read().activeDialogue?.participantIds).toEqual(["serah"]);
+  });
+
+  it("never leaves a conversation with nobody in it", async () => {
+    const access = talk();
+    expect(await changeDialogueParticipants({ ...access, ...settings, joining: [], leaving: ["serah"] })).toBe(false);
+    expect(access.read().activeDialogue?.participantIds).toEqual(["serah"]);
+  });
+
+  it("remembers only the stretch a returning person was away for", async () => {
+    const access = talk();
+    const say = (id: string) => access.update((session) => ({
+      ...session, activeMessages: [...session.activeMessages, { id, role: "gm", turnNumber: session.turnCount, rawText: `Line ${id}`, prose: `Line ${id}`, dialogue: true, createdAt: "" }],
+    }));
+    const change = (joining: string[], leaving: string[]) => changeDialogueParticipants({ ...access, ...settings, joining, leaving });
+    await change(["orsin"], []);
+    say("heard");
+    await change([], ["orsin"]);
+    say("missed");
+    await change(["orsin"], []);
+    const session = access.read();
+    expect(session.activeDialogue?.absences).toEqual({ orsin: [{ until: "m2" }, { after: "heard", until: "missed" }] });
+    const context = buildDialogueContext(session, "Hello again", session.activeDialogue!);
+    expect(context).toContain('"didNotHear":"messages 1 to 2, messages 4 to 4"');
+    expect(context).toContain("3. gm: Line heard");
+  });
+
+  it("lets people leave only once the action has played, and repeats safely", async () => {
+    const access = talk();
+    const shift = { joining: ["orsin"], leaving: ["serah"], ends: false };
+    await openConversationShift({ ...access, ...settings, shift });
+    await openConversationShift({ ...access, ...settings, shift });
+    expect(access.read().activeDialogue?.participantIds).toEqual(["serah", "orsin"]);
+    expect(await closeConversationShift({ ...access, ...settings, shift })).toBe(true);
+    expect(await closeConversationShift({ ...access, ...settings, shift })).toBe(true);
+    expect(access.read().activeDialogue?.participantIds).toEqual(["orsin"]);
+  });
+
+  it("reports memories lost when an action ends the conversation", async () => {
+    const access = talk();
+    io.extractLedgerUpdate.mockRejectedValue(new Error("offline"));
+    expect(await openConversationShift({ ...access, ...settings, shift: { joining: [], leaving: [], ends: true } })).toMatchObject({ memoriesPreserved: false });
+    expect(access.read().activeDialogue).toBeUndefined();
+  });
+});
+
+describe("replies in a conversation", () => {
+  it("offers ways to answer without letting them into the spoken transcript", async () => {
+    const { read, update } = fixture();
+    update((session) => ({
+      ...session, turnCount: 1,
+      characterFacts: [{ id: "serah", name: "Serah", role: "local", isPlayer: false, knownFacts: [], ignorantOf: [], locationId: "", presentInScene: true }],
+      activeDialogue: { participantIds: ["serah"], startedAtTurn: 1, volatility: "calm", exchangesSinceExtraction: 0 },
+    }));
+    io.assessDialogueInterruption.mockResolvedValue(false);
+    io.streamNarration.mockImplementation(async ({ onChunk }) => {
+      const reply = "YOU: Who rang it?\nSERAH: Not me.\n\n---\nPOSSIBLE VECTORS:\n1. I press her about the bell\n2. I offer her coin";
+      onChunk(reply);
+      return reply;
+    });
+    const onProse = vi.fn();
+    const onMessage = vi.fn();
+    await runDialogueExchange({ ...settings, session: read(), read, update, input: "I ask who rang it", onProse, onMessage });
+    const reply = read().activeMessages.at(-1);
+    expect(reply).toMatchObject({ prose: "SERAH: Not me.", vectors: ["I press her about the bell", "I offer her coin"] });
+    expect(reply?.rawText).not.toContain("VECTORS");
+    expect(onProse.mock.lastCall?.[0]).not.toContain("VECTORS");
+    expect(onMessage).toHaveBeenCalledWith(reply, read());
   });
 });

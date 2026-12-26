@@ -15,6 +15,7 @@
     "eval:genre": "tsx scripts/genre-eval/run.ts",
     "eval:situation": "tsx scripts/situation-eval/run.ts",
     "eval:social": "tsx scripts/social-eval/run.ts",
+    "eval:conversation-shift": "tsx scripts/conversation-eval/run.ts",
     "eval:dialogue": "tsx scripts/social-eval/dialogue-matrix.ts",
     "eval:turn-latency": "tsx scripts/turn-latency/run.ts",
     "replay:record": "tsx scripts/replays/record.ts",

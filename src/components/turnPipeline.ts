@@ -31,7 +31,7 @@ import type { GenerationCostReporter } from "../lib/generationCosts";
 import type { TurnProgressPhase } from "../lib/turnProgress";
 import { ownedImageIds } from "../lib/sessionImages";
 import { deleteSceneImages, loadSceneImage, saveSceneImage } from "../lib/storage";
-import type { CharacterFacts, ChatMessage, GameSession, ModelConfig, PendingCompression, TurnMemorySnapshot } from "../lib/types";
+import type { CharacterFacts, ChatMessage, ConversationShift, GameSession, ModelConfig, PendingCompression, TurnMemorySnapshot } from "../lib/types";
 
 type Settings = { apiKey: string; models: ModelConfig };
 type GenerationToggle = boolean | (() => boolean);
@@ -714,7 +714,7 @@ export async function enterDialogue({
   read, update, apiKey, models, participantIds,
 }: Settings & SessionAccess & { participantIds: string[] }): Promise<boolean> {
   const session = read();
-  if (!session || session.activeDialogue || session.pendingDiceCheck) return false;
+  if (!session || session.activeDialogue || session.pendingDiceCheck?.status === "awaiting-confirmation") return false;
   const present = new Set(session.characterFacts.filter((character) => character.presentInScene === true && !character.isPlayer).map(({ id }) => id));
   const valid = participantIds.filter((id) => present.has(id));
   if (!valid.length) return false;
@@ -723,7 +723,7 @@ export async function enterDialogue({
     apiKey, model: models.decisionModel, session,
     onGenerationCost: costReporter(session.id, update, session.turnCount),
   }).catch(() => false);
-  const saved = update((current) => current.activeDialogue || current.pendingDiceCheck ? null : {
+  const saved = update((current) => current.activeDialogue || current.pendingDiceCheck?.status === "awaiting-confirmation" ? null : {
     ...current,
     // presence in conversation is canonical fact: participants are in the scene while the dialogue lasts
     characterFacts: current.characterFacts.map((character) =>
@@ -733,13 +733,59 @@ export async function enterDialogue({
   return Boolean(saved);
 }
 
+/** Changes who is in the conversation. What was said so far is remembered first, so it is credited only to the people who heard it. */
+export async function changeDialogueParticipants({
+  read, update, apiKey, models, joining, leaving,
+}: Settings & SessionAccess & { joining: string[]; leaving: string[] }): Promise<boolean> {
+  if (!read()?.activeDialogue || !await extractDialogueBatch({ read, update, apiKey, models })) return false;
+  return Boolean(update((current) => {
+    const dialogue = current.activeDialogue;
+    if (!dialogue) return null;
+    const known = new Set(current.characterFacts.filter((character) => !character.isPlayer).map(({ id }) => id));
+    const arriving = joining.filter((id) => known.has(id) && !dialogue.participantIds.includes(id));
+    const departing = dialogue.participantIds.filter((id) => leaving.includes(id));
+    const participantIds = [...dialogue.participantIds.filter((id) => !leaving.includes(id)), ...arriving];
+    if (!participantIds.length) return null;
+    const lastSpoken = current.activeMessages.findLast((message) => message.dialogue && message.turnNumber > dialogue.startedAtTurn)?.id;
+    const absences = { ...dialogue.absences };
+    if (lastSpoken) {
+      for (const id of departing) absences[id] = [...(absences[id] ?? []), { after: lastSpoken }];
+      for (const id of arriving) absences[id] = [...(absences[id] ?? [{}])].map((away) => away.until ? away : { ...away, until: lastSpoken });
+    }
+    return { ...current, activeDialogue: { ...dialogue, participantIds, absences } };
+  }));
+}
+
+type ConversationAccess = Settings & SessionAccess & { shift: ConversationShift };
+
+/** Applied before the action plays: people arrive, or the conversation ends. Safe to repeat when a failed turn is retried. */
+export async function openConversationShift({ shift, ...access }: ConversationAccess): Promise<{ memoriesPreserved: boolean }> {
+  const dialogue = access.read()?.activeDialogue;
+  if (shift.ends) {
+    // the player's own action is the way out, so no closing beat is written before it
+    return dialogue ? exitDialogue({ ...access, closingBeat: false }) : { memoriesPreserved: true };
+  }
+  const joining = shift.joining.filter((id) => !dialogue?.participantIds.includes(id));
+  if (joining.length && !(dialogue ? await changeDialogueParticipants({ ...access, joining, leaving: [] })
+    : await enterDialogue({ ...access, participantIds: joining }))) throw new Error("The conversation could not be changed.");
+  return { memoriesPreserved: true };
+}
+
+/** Applied after the action plays, so whoever is sent away still hears it and can answer. */
+export async function closeConversationShift({ shift, ...access }: ConversationAccess): Promise<boolean> {
+  const present = access.read()?.activeDialogue?.participantIds ?? [];
+  const leaving = shift.leaving.filter((id) => present.includes(id));
+  return !leaving.length || changeDialogueParticipants({ ...access, joining: [], leaving });
+}
+
 export async function runDialogueExchange({
-  session, input, typedInput, apiKey, models, read, update, onProse, onPipelineWarning, onProgress, dice,
+  session, input, typedInput, apiKey, models, read, update, onProse, onMessage, onPipelineWarning, onProgress, dice,
 }: Settings & SessionAccess & {
   session: GameSession;
   input: string;
   typedInput?: string;
   onProse: (prose: string) => void;
+  onMessage?: (message: ChatMessage, session: GameSession) => void;
   onPipelineWarning?: PipelineWarningHandler;
   onProgress?: TurnProgressHandler;
   dice?: { plan: DiceCheckPlan; roll: DiceRollResult };
@@ -785,10 +831,11 @@ export async function runDialogueExchange({
         writingAnnounced = true;
         onProgress?.("writing");
       }
-      onProse(streamed);
+      onProse(parseGmResponse(streamed).prose);
     },
   });
-  let text = stripDialogueMarkup(raw).trim() || raw.trim();
+  const reply = parseGmResponse(raw);
+  let text = stripDialogueMarkup(reply.prose).trim() || reply.prose;
   // the narrator voices the player's intent as a YOU: line — surface it as the player's rendered line
   const { voicedIntent, rest } = splitVoicedIntent(text);
   text = rest;
@@ -797,7 +844,8 @@ export async function runDialogueExchange({
     ...(typedInput && typedInput !== input ? { typedInput } : {}),
   };
   const gmMessage: ChatMessage = {
-    id: crypto.randomUUID(), role: "gm", turnNumber, rawText: raw, prose: text, dialogue: true, createdAt: new Date().toISOString(),
+    id: crypto.randomUUID(), role: "gm", turnNumber, rawText: reply.prose, prose: text, dialogue: true, createdAt: new Date().toISOString(),
+    ...(reply.vectors.length && !interrupt ? { vectors: reply.vectors } : {}),
     ...(dice ? { diceCheck: {
       actionSummary: dice.plan.actionSummary, visibility: dice.plan.visibility,
       ...(dice.plan.visibility === "public" ? { outcome: dice.roll.outcome } : {}),
@@ -817,6 +865,7 @@ export async function runDialogueExchange({
     return updated;
   });
   if (!next) throw new Error("Dialogue was interrupted.");
+  onMessage?.(gmMessage, next);
   // long conversations batch-extract every 10 exchanges without leaving dialogue mode
   if (next.activeDialogue && next.activeDialogue.exchangesSinceExtraction >= 10) {
     onProgress?.("saving");
@@ -887,7 +936,7 @@ export async function extractDialogueBatch({ read, update, apiKey, models }: Set
   }
 }
 
-export async function exitDialogue({ read, update, apiKey, models }: Settings & SessionAccess): Promise<{ exited: boolean; memoriesPreserved: boolean }> {
+export async function exitDialogue({ read, update, apiKey, models, closingBeat = true }: Settings & SessionAccess & { closingBeat?: boolean }): Promise<{ exited: boolean; memoriesPreserved: boolean }> {
   const session = read();
   if (!session?.activeDialogue) return { exited: false, memoriesPreserved: true };
   const memoriesPreserved = await extractDialogueBatch({ read, update, apiKey, models }).catch(() => false);
@@ -896,7 +945,7 @@ export async function exitDialogue({ read, update, apiKey, models }: Settings & 
   // narration mode resumes from a coherent present instead of the last compact exchange
   const preExit = read();
   let closingProse = "";
-  if (preExit) {
+  if (preExit && closingBeat) {
     const transcript = preExit.activeMessages.filter((message) => message.dialogue).slice(-12).map((message) => message.prose).join("\n");
     try {
       closingProse = (await streamNarration({
@@ -932,11 +981,12 @@ export type DicePreparation =
   | { kind: "resolved"; plan: DiceCheckPlan; roll: DiceRollResult };
 
 export async function prepareDiceForTurn({
-  session, input, typedInput, apiKey, models, update, onProgress,
+  session, input, typedInput, conversationShift, apiKey, models, update, onProgress,
 }: Settings & {
   session: GameSession;
   input: string;
   typedInput?: string;
+  conversationShift?: ConversationShift;
   update: SessionUpdate;
   onProgress?: TurnProgressHandler;
 }): Promise<DicePreparation> {
@@ -956,7 +1006,7 @@ export async function prepareDiceForTurn({
     const roll = rollDiceCheck(plan, playerMechanics(session));
     return { kind: "resolved", plan, roll };
   }
-  const pending: PendingDiceCheck = { plan, status: "awaiting-confirmation", ...(typedInput && typedInput !== input ? { typedInput } : {}) };
+  const pending: PendingDiceCheck = { plan, status: "awaiting-confirmation", ...(typedInput && typedInput !== input ? { typedInput } : {}), ...(conversationShift ? { conversationShift } : {}) };
   const saved = update((current) => current.pendingDiceCheck ? null : { ...current, pendingDiceCheck: pending });
   if (!saved) throw new Error("A dice check is already pending.");
   return { kind: "pending", pending };

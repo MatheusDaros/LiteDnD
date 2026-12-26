@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildLedgerExtractionPrompt, buildNarrationContext } from "./prompts";
-import { activeJournalAccessibleTo, retrieveRelevantJournal } from "./ledgerRetrieval";
+import { retrieveRelevantJournal } from "./ledgerRetrieval";
 import { stressSession } from "./ledgerStressFixture";
 
 const exactQuery = "I ask Mara whether she remembers the very small ladle joke, then whisper the cellar password.";
@@ -15,7 +15,6 @@ describe("ledger retrieval stress scenarios", () => {
     const retrieved = retrieveRelevantJournal(session, exactQuery, 12);
     expect(retrieved.map(({ id }) => id)).toContain("j_spoon");
     expect(retrieved.map(({ id }) => id)).toContain("j_password");
-    expect(activeJournalAccessibleTo(session, "sal").map(({ id }) => id)).not.toContain("j_password");
 
     const prompt = buildNarrationContext(session, exactQuery, false);
     expect(prompt).toContain("iron key");

@@ -85,8 +85,3 @@ export function drainQueuedGenerationCosts(sessionId: string, current: GameSessi
   pendingBySession.delete(sessionId);
   return next;
 }
-
-export function clearQueuedGenerationCosts(): void {
-  for (const id of timers.keys()) cancelFlush(id);
-  pendingBySession.clear();
-}

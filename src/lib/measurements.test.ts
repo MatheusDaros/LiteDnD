@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { canonicalMeasurementKey, canonicalNumericMeasurementKey, convertMeasurementValue, formatMeasurement, normalizeMeasurementValue, parseMeasurement } from "./measurements";
+import { canonicalMeasurementKey, canonicalNumericMeasurementKey, formatMeasurement, normalizeMeasurementValue, parseMeasurement, type MeasurementKind, type MeasurementSystem } from "./measurements";
+
+const convert = (kind: MeasurementKind, value: string, from: MeasurementSystem, to: MeasurementSystem) =>
+  formatMeasurement(kind, parseMeasurement(kind, value, from)!, to);
 
 describe("measurement units", () => {
   it("parses metric and imperial height formats including dual-unit AI output", () => {
@@ -23,10 +26,10 @@ describe("measurement units", () => {
   });
 
   it("converts measurements between metric and imperial display units", () => {
-    expect(convertMeasurementValue("height", "178 cm", "metric", "imperial")).toBe("5 ft 10.1 in");
-    expect(convertMeasurementValue("height", "5 ft 10 in", "imperial", "metric")).toBe("177.8 cm");
-    expect(convertMeasurementValue("weight", "73 kg", "metric", "imperial")).toBe("160.9 lb");
-    expect(convertMeasurementValue("weight", "160 lb", "imperial", "metric")).toBe("72.6 kg");
+    expect(convert("height", "178 cm", "metric", "imperial")).toBe("5 ft 10.1 in");
+    expect(convert("height", "5 ft 10 in", "imperial", "metric")).toBe("177.8 cm");
+    expect(convert("weight", "73 kg", "metric", "imperial")).toBe("160.9 lb");
+    expect(convert("weight", "160 lb", "imperial", "metric")).toBe("72.6 kg");
   });
 
   it("normalizes AI-provided dual units into the selected system", () => {
@@ -46,9 +49,9 @@ describe("measurement units", () => {
   });
 
   it("uses the current system for bare numbers and preserves unrecognized text", () => {
-    expect(convertMeasurementValue("height", "70", "imperial", "metric")).toBe("177.8 cm");
-    expect(convertMeasurementValue("weight", "70", "metric", "imperial")).toBe("154.3 lb");
-    expect(convertMeasurementValue("height", "towering", "metric", "imperial")).toBe("towering");
+    expect(convert("height", "70", "imperial", "metric")).toBe("177.8 cm");
+    expect(convert("weight", "70", "metric", "imperial")).toBe("154.3 lb");
+    expect(normalizeMeasurementValue("height", "towering", "metric")).toBe("towering");
     expect(formatMeasurement("height", 182.88, "imperial")).toBe("6 ft");
   });
 
@@ -56,8 +59,8 @@ describe("measurement units", () => {
     expect(parseMeasurement("height", "3/4 in", "imperial")).toBeCloseTo(1.905);
     expect(parseMeasurement("height", "5 ft 3/4 in", "imperial")).toBeCloseTo(154.305);
     expect(normalizeMeasurementValue("height", "5' 7/8\"", "imperial")).toBe("5 ft 0.9 in");
-    expect(convertMeasurementValue("height", "3/4 in", "imperial", "metric")).toBe("1.9 cm");
-    expect(convertMeasurementValue("height", "1 cm", "metric", "imperial")).toBe("0.4 in");
+    expect(convert("height", "3/4 in", "imperial", "metric")).toBe("1.9 cm");
+    expect(convert("height", "1 cm", "metric", "imperial")).toBe("0.4 in");
     expect(parseMeasurement("height", "5 ft 3/4 in / 178 cm", "imperial")).toBeCloseTo(154.305);
   });
 

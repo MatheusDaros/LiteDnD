@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeJournalAccessibleTo, journalRecallCandidates, retrievePreciseJournal, retrieveRelevantJournal, scoreJournalEntry } from "./ledgerRetrieval";
+import { journalRecallCandidates, retrievePreciseJournal, retrieveRelevantJournal, scoreJournalEntry } from "./ledgerRetrieval";
 import { createEmptyCampaignLedger, type GameSession, type JournalEntry } from "./types";
 
 function entry(partial: Partial<JournalEntry> & Pick<JournalEntry, "id" | "text" | "turnNumber" | "importance">): JournalEntry {
@@ -75,19 +75,10 @@ describe("journal retrieval", () => {
     expect(journalRecallCandidates(session, 100, "I ask Mara about the tide").map(({ id }) => id)).toContain("entry_100");
   });
 
-  it("excludes superseded memories and does not treat acting alone as memory access", () => {
+  it("excludes superseded memories", () => {
     const old = entry({ id: "old", text: "The key was brass.", turnNumber: 1, importance: 5, status: "superseded", witnessIds: ["pc"] });
     const correction = entry({ id: "new", text: "The key was iron.", turnNumber: 2, importance: 3, actorIds: ["mara"], aboutEntryIds: ["old"] });
     const session = { ...base, ledger: { ...base.ledger, journal: [old, correction] } };
     expect(retrieveRelevantJournal(session, "iron key", 5).map(({ id }) => id)).toEqual(["new"]);
-    expect(activeJournalAccessibleTo(session, "mara")).toEqual([]);
-    expect(activeJournalAccessibleTo(session, "sal")).toEqual([]);
   });
-});
-
-it("does not leak a linked private memory through testimony about it", () => {
-  const privateOrigin = entry({ id: "origin", text: "Mara secretly stole the key.", turnNumber: 1, importance: 4, witnessIds: ["mara"] });
-  const testimony = entry({ id: "testimony", text: "Mara told Courier that the key had been stolen.", turnNumber: 2, importance: 3, provenance: "testimony", actorIds: ["mara"], witnessIds: ["pc", "mara"], aboutEntryIds: ["origin"] });
-  const session = { ...base, ledger: { ...base.ledger, journal: [privateOrigin, testimony] } };
-  expect(activeJournalAccessibleTo(session, "pc").map(({ id }) => id)).toEqual(["testimony"]);
 });

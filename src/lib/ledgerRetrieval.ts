@@ -11,10 +11,6 @@ function memoryText(entry: JournalEntry): string {
   return `${entry.text} ${entry.tags.join(" ")}`;
 }
 
-export function journalEntryAccessibleTo(entry: JournalEntry, characterId: string): boolean {
-  return entry.witnessIds.includes(characterId) || entry.informedIds.includes(characterId);
-}
-
 function mentionedCharacterIds(session: GameSession, queryText: string): Set<string> {
   return new Set(createCharacterMatcher(session.characterFacts)(queryText).flatMap((part) => part.characterId ? [part.characterId] : []));
 }
@@ -71,10 +67,6 @@ export function retrievePreciseJournal(session: GameSession, queryText: string, 
 // events decay, commitments do not
 const SALIENT_KINDS = new Set(["promise", "secret", "joke"]);
 
-export function recallMentionedCharacterIds(session: GameSession, queryText: string): Set<string> {
-  return mentionedCharacterIds(session, queryText);
-}
-
 export function journalRecallCandidates(session: GameSession, cap = 254, queryText?: string): JournalEntry[] {
   const active = session.ledger.journal
     .filter(({ status }) => status === "active")
@@ -104,10 +96,4 @@ export function journalRecallCandidates(session: GameSession, cap = 254, queryTe
     selected.set(entry.id, entry);
   }
   return [...selected.values()].sort((a, b) => a.turnNumber - b.turnNumber);
-}
-
-export function activeJournalAccessibleTo(session: GameSession, characterId: string): JournalEntry[] {
-  return session.ledger.journal
-    .filter((entry) => entry.status === "active" && journalEntryAccessibleTo(entry, characterId))
-    .sort((a, b) => a.turnNumber - b.turnNumber);
 }

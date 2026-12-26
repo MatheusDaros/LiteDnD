@@ -360,10 +360,6 @@ export function powerBudget(difficulty: GameDifficulty): PowerBudget {
   return { maxScore: 18, maxProficiencyBonus: 4, maxSkills: 5, maxFeats: 3 };
 }
 
-export function totalPositiveModifiers(scores: Record<AbilityId, number>): number {
-  return ABILITIES.reduce((sum, ability) => sum + Math.max(0, abilityModifier(scores[ability])), 0);
-}
-
 export function normalizePlayerMechanics(value: unknown): { mechanics: PlayerMechanics; adjustments: string[] } {
   const input = value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
   const adjustments: string[] = [];
@@ -528,10 +524,6 @@ export function applyChapterGrowth(
   }
   next.growthLog.push(...completed);
   return { mechanics: next, completed, rejected };
-}
-
-export function difficultyUsesDice(difficulty: GameDifficulty): boolean {
-  return difficulty !== "sandbox";
 }
 
 export function checkDifficultyRange(difficulty: GameDifficulty): [number, number] {

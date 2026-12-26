@@ -1,6 +1,6 @@
 import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it, vi, afterEach } from "vitest";
-import { applyDriveBackup, createLocalBackup, mergeDriveBackups, mergeRemoteDriveBackups, offeredApiKey, parseDriveBackup, parseDriveBackupDetails, type DriveBackup } from "./driveBackup";
+import { applyDriveBackup, createLocalBackup, mergeDriveBackups, mergeRemoteDriveBackups, offeredApiKey, parseDriveBackup, type DriveBackup } from "./driveBackup";
 import { loadAudioAsset, loadSceneImage, loadSessions, saveAudioAsset, saveSceneImage, saveSessions } from "./storage";
 import { createEmptyCampaignLedger, type GameSession } from "./types";
 

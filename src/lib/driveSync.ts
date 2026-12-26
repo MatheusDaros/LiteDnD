@@ -1,4 +1,4 @@
-import { applyDriveBackup, createLocalBackup, mergeDriveBackups, mergeRemoteDriveBackups, offeredApiKey, parseDriveBackupDetails, sameDriveBackupContent, type DriveBackup, type SyncedApiKey } from "./driveBackup";
+import { applyDriveBackup, createLocalBackup, mergeDriveBackups, mergeRemoteDriveBackups, offeredApiKey, parseDriveBackup, sameDriveBackupContent, type DriveBackup, type SyncedApiKey } from "./driveBackup";
 import type { DriveSyncState } from "./driveSyncState";
 import { mergePlayerProfiles } from "./driveBackup";
 import { downloadDriveBackup, driveBackupFileName, findDriveBackups, uploadDriveBackup, type DriveFileMetadata } from "./googleDrive";
@@ -26,19 +26,19 @@ export async function synchronizeDrive(
   apiKeySync: DriveSyncApiKeyOptions = {},
 ): Promise<DriveSyncResult> {
   const files = await findDriveBackups(accessToken);
-  const parsedRemotes = await Promise.all(files.map(async (file) => parseDriveBackupDetails(await downloadDriveBackup(accessToken, file.id))));
-  const remote = mergeRemoteDriveBackups(parsedRemotes.map(({ backup }) => backup));
+  const parsedRemotes = await Promise.all(files.map(async (file) => parseDriveBackup(await downloadDriveBackup(accessToken, file.id))));
+  const remote = mergeRemoteDriveBackups(parsedRemotes);
   const uploadKey = state.apiKeyUpload ? apiKeySync.localKey : undefined;
   const localProfile = loadPlayerProfile();
   const local = await createLocalBackup(localSessions, state.deviceId, state.tombstones, uploadKey, localProfile);
   const merged = mergeDriveBackups(local, remote);
   const fileName = driveBackupFileName(state.deviceId);
   const ownFile = files.find((file) => file.name === fileName) ?? null;
-  const ownKey = parsedRemotes[ownFile ? files.indexOf(ownFile) : -1]?.backup.syncedApiKey;
+  const ownKey = parsedRemotes[ownFile ? files.indexOf(ownFile) : -1]?.syncedApiKey;
   const needsUpload = !remote || !sameDriveBackupContent(merged, { ...remote, syncedApiKey: ownKey });
   const file = needsUpload ? await uploadDriveBackup(accessToken, ownFile?.id ?? null, merged, fileName) : ownFile ?? files[0] ?? null;
   const sessions = await applyDriveBackup(merged, localSessions, local);
-  const offeredKey = state.apiKeyUpload ? offeredApiKey(parsedRemotes.map(({ backup }) => backup), apiKeySync.localKey, state.declinedApiKeyAt) : undefined;
+  const offeredKey = state.apiKeyUpload ? offeredApiKey(parsedRemotes, apiKeySync.localKey, state.declinedApiKeyAt) : undefined;
   return {
     sessions,
     playerProfile: mergePlayerProfiles(localProfile, merged.playerProfile),

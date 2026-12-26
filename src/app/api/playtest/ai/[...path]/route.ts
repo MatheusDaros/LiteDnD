@@ -41,7 +41,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ pat
     return new Response(null, { status: response.status, headers });
   }
   const [toPlayer, toLog] = response.body.tee();
-  after(async () => {
+  // read as it arrives: after() alone starts only once the player has the whole reply, which hides when the first data came
+  const logged = (async () => {
     const reader = toLog.pipeThrough(new TextDecoderStream()).getReader();
     let reply = "", firstMs: number | undefined, cutShort = false;
     try {
@@ -50,10 +51,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ pat
         reply += chunk.value;
       }
     } catch { cutShort = true; }
-    await recordAiCall({
+    return {
       ...entry, ms: Date.now() - startedAt.getTime(), firstMs, reply, ...(cutShort ? { cutShort } : {}),
       ...(response.ok ? { costUsd: replyCostUsd(target.model, reply) } : { costUsd: 0 }),
-    });
-  });
+    };
+  })();
+  after(async () => recordAiCall(await logged));
   return new Response(toPlayer, { status: response.status, headers });
 }

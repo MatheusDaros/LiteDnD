@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "playtest": "tsx scripts/playtest/review.ts",
     "eval:models": "tsx scripts/model-eval/run.ts",
     "eval:dice": "tsx scripts/dice-eval/run.ts",
     "eval:growth": "tsx scripts/growth-eval/run.ts",

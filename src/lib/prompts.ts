@@ -431,8 +431,8 @@ export function buildDialogueContext(
   const exchanges = spoken.map((message) => ({
     role: message.role, text: stripDialogueMarkup(message.rawText).slice(0, 600),
   }));
-  const memories = (options.journalMemories ?? []).map(({ kind, text, provenance, actorIds, witnessIds, informedIds }) => ({
-    kind, text, provenance, knownBy: [...new Set([...actorIds, ...witnessIds, ...informedIds])].flatMap((id) => names.get(id) ?? []),
+  const memories = (options.journalMemories ?? []).map(({ kind, text, provenance, witnessIds, informedIds }) => ({
+    kind, text, provenance, knownBy: [...new Set([...witnessIds, ...informedIds])].flatMap((id) => names.get(id) ?? []),
   }));
   const pressuresBlock = options.systemPressures?.length
     ? ["## World Mechanics In Play (binding — their costs and consequences apply now)\n" + JSON.stringify(options.systemPressures.map(({ name, trigger, mechanics }) => ({ name, trigger, mechanics })))]

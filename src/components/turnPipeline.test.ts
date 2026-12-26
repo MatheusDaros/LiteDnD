@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
 import { buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, type SessionUpdate } from "./turnPipeline";
+import type { DangerReading } from "../lib/types";
 import { buildDialogueContext } from "../lib/prompts";
 import { normalizePlayerMechanics, type DiceCheckPlan } from "../lib/dice";
 
@@ -18,6 +19,8 @@ const io = vi.hoisted(() => ({
   generateReferencePortrait: vi.fn(),
   generateTurnaroundReferences: vi.fn(),
   compressChapter: vi.fn(),
+  assessDanger: vi.fn<() => Promise<DangerReading | undefined>>(async () => undefined),
+  settleDeathRule: vi.fn(async () => ({ kind: "final", rule: "Death is the end." })),
   assessDiceGate: vi.fn(),
   assessDialogueInterruption: vi.fn(),
   planDiceCheck: vi.fn(),
@@ -1212,5 +1215,59 @@ describe("the block a conversation plays out in", () => {
     const access = await start();
     await exitDialogue({ ...settings, ...access, closingBeat: false });
     expect(access.read().storyBlocks).toEqual([]);
+  });
+});
+
+describe("danger through a turn", () => {
+  const wolves: DangerReading = { title: "Pack of wolves", status: "Three circling you" };
+  const callbacks = { onProse: vi.fn(), onFactsError: vi.fn() };
+  const turn = (access: ReturnType<typeof fixture>, input = "I raise the torch") =>
+    runTurn({ ...settings, ...access, ...callbacks, session: access.read(), input, opening: false });
+  const latest = (access: ReturnType<typeof fixture>) => access.read().activeMessages.at(-1);
+
+  it("begins with one narration and tells the next one about it", async () => {
+    const access = fixture();
+    io.assessDanger.mockResolvedValueOnce(wolves);
+    await turn(access);
+    expect(latest(access)?.danger).toEqual(wolves);
+    expect(io.streamNarration.mock.calls[0][0].prompt).not.toContain("Danger Under Way");
+    await vi.waitFor(() => expect(access.read().deathRule).toEqual({ kind: "final", rule: "Death is the end." }));
+
+    io.assessDanger.mockResolvedValueOnce({ ...wolves, status: "", ended: true, outcome: "Driven off" });
+    await turn(access);
+    const { prompt } = io.streamNarration.mock.calls[1][0];
+    expect(prompt).toContain("Pack of wolves");
+    expect(prompt).toContain("Death is the end.");
+    expect(latest(access)?.danger).toMatchObject({ ended: true, outcome: "Driven off" });
+  });
+
+  it("neither begins nor ends danger when the reading fails", async () => {
+    const access = fixture();
+    io.assessDanger.mockRejectedValueOnce(new Error("offline"));
+    await turn(access);
+    expect(latest(access)?.danger).toBeUndefined();
+    io.assessDanger.mockResolvedValueOnce(wolves).mockRejectedValueOnce(new Error("offline"));
+    await turn(access);
+    await turn(access);
+    expect(latest(access)?.danger).toEqual(wolves);
+  });
+
+  it("does not close a chapter while the danger lasts", async () => {
+    const access = fixture();
+    io.evaluateTurnDecisions.mockResolvedValue({ sceneChanged: false, chapterBoundary: true, isOocCompress: false });
+    io.assessDanger.mockResolvedValueOnce(wolves);
+    await turn(access);
+    expect(access.read().pendingCompression).toBeNull();
+    await turn(access);
+    expect(access.read().pendingCompression).not.toBeNull();
+  });
+
+  it("settles no death rule in sandbox", async () => {
+    const access = fixture();
+    access.update((session) => ({ ...session, difficulty: "sandbox" }));
+    io.settleDeathRule.mockClear();
+    io.assessDanger.mockResolvedValueOnce(wolves);
+    await turn(access);
+    expect(io.settleDeathRule).not.toHaveBeenCalled();
   });
 });

@@ -1,12 +1,13 @@
 "use client";
 
-import { Dices, EyeOff, Loader2, X } from "lucide-react";
+import { Dices, EyeOff, Flame, Loader2, MessageCircle, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   ABILITY_LABELS, DICE_OUTCOME_TIERS, abilityScoreModifier, calculateDiceOdds, findSkill, formatRollForDisplay, playerMechanics, totalCheckModifier,
-  type DiceOutcomeTier, type PendingDiceCheck,
+  type DiceOutcomeBrief, type DiceOutcomeTier, type PendingDiceCheck,
 } from "@/lib/dice";
 import type { GameSession, UiConfig } from "@/lib/types";
+import { InfoTip } from "./InfoTip";
 
 const TIER_LABELS: Record<DiceOutcomeTier, string> = {
   criticalSuccess: "Critical success",
@@ -50,6 +51,16 @@ function ModifierBreakdown({ session, pending }: { session: GameSession; pending
       {plan.components.length === 1 && plan.components[0].advantage !== "normal" ? <p className="text-xs text-amber-200/90">Rolled with {plan.components[0].advantage}.</p> : null}
     </div>
   );
+}
+
+const RISKS = {
+  danger: { icon: Flame, label: "May lead to danger", tone: "text-red-300" },
+  talk: { icon: MessageCircle, label: "May lead to a conversation", tone: "text-emerald-300" },
+};
+
+function OutcomeRisk({ kind, why }: NonNullable<DiceOutcomeBrief["mayLeadTo"]>) {
+  const { icon: Icon, label, tone } = RISKS[kind];
+  return <InfoTip label={label} text={`${label}: ${why}`} icon={<Icon size={14} className={tone} aria-hidden="true" />} />;
 }
 
 export function DiceCheckDialog({ session, streaming, ui, busy, compact = false, onConfirm, onCancel }: {
@@ -160,6 +171,7 @@ export function DiceCheckDialog({ session, streaming, ui, busy, compact = false,
                   <div className="flex items-center gap-2 text-xs">
                     <span className={`h-2 w-2 shrink-0 rounded-full ${TIER_COLORS[tier]}`} aria-hidden="true" />
                     <span className="shrink-0 font-medium text-stone-300">{TIER_LABELS[tier]}</span>
+                    {!secret && plan.outcomes[tier].mayLeadTo && <OutcomeRisk {...plan.outcomes[tier].mayLeadTo} />}
                     <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-stone-800">
                       <div className={`odds-bar h-full rounded-full ${TIER_COLORS[tier]}`} style={{ width: `${Math.max(odds[tier], odds[tier] > 0 ? 2 : 0)}%` }} />
                     </div>

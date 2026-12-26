@@ -128,6 +128,45 @@ button, a, textarea, input, select {
   display: none;
 }
 
+.story-block[data-kind="danger"] {
+  border-color: #7f1d1d99;
+  background: #2a10108c;
+}
+
+.story-block[data-kind="danger"] > .story-block-header {
+  border-bottom-color: #7f1d1d99;
+  background: #331414;
+}
+
+.story-block[data-kind="danger"] > .story-block-summary:hover {
+  background: #3f1a1a;
+}
+
+.danger-status {
+  margin-top: 0.15rem;
+  color: #f0c4bc;
+  font-size: 0.8rem;
+  animation: mood-change 1.4s ease both;
+}
+
+.danger-flame {
+  animation: danger-breathe 2.4s ease-in-out infinite;
+}
+
+@keyframes danger-breathe {
+  50% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+}
+
+.story-end {
+  border-block: 1px solid #57534e80;
+  padding: 2rem 1rem;
+  text-align: center;
+  animation: fade-in 1.2s ease both;
+}
+
 .story-block-changes {
   padding: 0 0.9rem 0.75rem;
 }
@@ -792,8 +831,12 @@ button, a, textarea, input, select {
   transition: opacity 900ms ease;
 }
 
-[data-dialogue] > .scene-backdrop::after {
+[data-dialogue] > .scene-backdrop::after, [data-danger] > .scene-backdrop::after {
   opacity: 1;
+}
+
+[data-danger] > .scene-backdrop::after {
+  background: radial-gradient(ellipse at 50% 100%, #b91c1c59, transparent 65%), radial-gradient(ellipse at 50% 40%, transparent 45%, #45050580);
 }
 
 .embers {
@@ -1098,6 +1141,7 @@ button, a, textarea, input, select {
     display: none;
   }
 
+  .danger-flame, .danger-status, .conversation-mood, .story-block, .story-block-body, .story-end,
   .turn-enter, .prose-stream .narrative > div, .suggestion, .scene-reveal, .scene-backdrop-art, .menu-pop, .modal[open], .music-dialog[open],
   .modal[open]::backdrop, .music-dialog[open]::backdrop, .dice-prompt, .dice-prompt > *, .odds-bar, .dice-reveal, .dice-reveal *,
   .dice-reveal[data-effect] .dice-reveal-content, .dice-reveal:not([data-stage="rolling"]) .dice-reveal-outcome {

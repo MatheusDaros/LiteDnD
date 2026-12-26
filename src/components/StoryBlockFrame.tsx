@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, MessageCircle } from "lucide-react";
+import { ChevronDown, Flame, MessageCircle } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { deriveRelationship } from "@/lib/relationships";
 import type { CharacterFacts, ChatMessage, GameSession, StoryBlock } from "@/lib/types";
@@ -42,8 +42,20 @@ export function StoryBlockFrame({ session, block, messages, movedOn, leaveDisabl
   const present = active ? session.activeDialogue?.participantIds ?? [] : block.people;
   const people = present.flatMap((id) => session.characterFacts.find((character) => character.id === id) ?? []);
   const names = people.map(({ name }) => name);
-  return <section className="story-block" data-kind={block.kind} data-open={open} aria-label={active ? "Active conversation" : "Past conversation"}>
-    {active ? <header className="story-block-header">
+  const { reading } = block;
+  const danger = block.kind === "danger";
+  const Icon = danger ? Flame : MessageCircle;
+  const summary = danger ? [reading?.outcome, reading?.elapsed].filter(Boolean).join(" · ") : block.summary;
+  return <section className="story-block" data-kind={block.kind} data-open={open}
+    aria-label={`${active ? "Active" : "Past"} ${danger ? "danger" : "conversation"}`}>
+    {active && danger ? <header className="story-block-header justify-start!" role="status">
+      <Flame size={20} className="danger-flame shrink-0 text-red-300" aria-hidden="true" />
+      <div className="min-w-0 leading-tight">
+        <p className="font-serif text-lg text-red-50">{reading?.title}</p>
+        {/* the key replays the pulse whenever the threat moves */}
+        {reading?.status && <p key={reading.status} className="danger-status">{reading.status}{reading.lethal && <span className="text-red-300"> · This could kill you</span>}</p>}
+      </div>
+    </header> : active ? <header className="story-block-header">
       <div className="flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none]">
         {people.map((character) => <Participant key={character.id} session={session} character={character} onOpen={() => onOpen({ characterId: character.id })} />)}
       </div>
@@ -51,10 +63,10 @@ export function StoryBlockFrame({ session, block, messages, movedOn, leaveDisabl
         Leave<span className="max-sm:sr-only"> conversation</span>
       </button>
     </header> : <button type="button" className="story-block-header story-block-summary" aria-expanded={open} aria-controls={contentId} onClick={() => setChosen(!open)}>
-      <MessageCircle size={16} className="mt-0.5 shrink-0 text-emerald-300/80" aria-hidden="true" />
+      <Icon size={16} className={`mt-0.5 shrink-0 ${danger ? "text-red-300/80" : "text-emerald-300/80"}`} aria-hidden="true" />
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium text-emerald-50">Spoke with {names.length ? new Intl.ListFormat("en").format(names) : "someone"}</span>
-        {block.summary && <span className="mt-0.5 block text-sm leading-snug text-stone-300">{block.summary}</span>}
+        <span className="block text-sm font-medium text-stone-50">{danger ? reading?.title : `Spoke with ${names.length ? new Intl.ListFormat("en").format(names) : "someone"}`}</span>
+        {summary && <span className="mt-0.5 block text-sm leading-snug text-stone-300">{summary}</span>}
       </span>
       <ChevronDown size={16} className={`mt-0.5 shrink-0 text-stone-400 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
     </button>}

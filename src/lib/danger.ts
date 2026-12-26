@@ -28,6 +28,13 @@ export function dangerBlocks(messages: ChatMessage[]): Map<string, string> {
   return blocks;
 }
 
+/** The player says the story goes on after all; the danger stays over. */
+export function continueAfterEnd(session: GameSession): GameSession {
+  const last = session.activeMessages.findLast(({ role }) => role === "gm");
+  return { ...session, activeMessages: session.activeMessages.map((message) => message === last && message.danger
+    ? { ...message, danger: { ...message.danger, storyOver: undefined } } : message) };
+}
+
 const nonblank = (value: unknown): value is string => typeof value === "string" && Boolean(value.trim());
 
 export function validDangerReading(value: unknown): value is DangerReading {

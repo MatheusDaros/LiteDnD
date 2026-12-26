@@ -441,11 +441,13 @@ export interface PendingCompression {
 /** A stretch of the story played out in one framed block, folded to its summary once it is over. */
 export interface StoryBlock {
   id: string;
-  kind: "talk";
+  kind: "talk" | "danger";
   /** Everyone who took part at any point. */
   people: string[];
   /** What came of it, in one line; absent while it is open or when it could not be written. */
   summary?: string;
+  /** For danger, which is read from the messages and never stored as a block. */
+  reading?: DangerReading;
   ended?: true;
 }
 

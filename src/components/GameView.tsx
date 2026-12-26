@@ -46,7 +46,9 @@ import { Embers } from "./Embers";
 import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, oocCompression, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, switchTurnVariant, generateCharacterTurnarounds, setCharacterPortrait, type PipelineWarningKind, type SessionUpdate } from "./turnPipeline";
 import { ConversationShiftDialog } from "./ConversationShiftDialog";
 import { StoryBlockFrame } from "./StoryBlockFrame";
+import { activeDanger, continueAfterEnd, dangerBlocks, storyIsOver } from "@/lib/danger";
 import { speakerOf } from "@/lib/speaker";
+import { StoryEnd } from "./StoryEnd";
 import { UndoDeleteToast } from "./UndoDeleteToast";
 import { useStoredImage } from "./useStoredImage";
 import { useTurnReadyTitle } from "./useTurnReadyTitle";
@@ -237,15 +239,21 @@ function fallbackCampaignTitle(worldPrompt: string): string {
 /** Groups the messages of each story block, keeping an open block visible before anyone has spoken in it. */
 function storySegments(session: GameSession): Array<{ block?: StoryBlock; messages: ChatMessage[] }> {
   const segments: Array<{ block?: StoryBlock; messages: ChatMessage[] }> = [];
+  const danger = dangerBlocks(session.activeMessages);
   for (const message of session.activeMessages) {
-    const block = session.storyBlocks?.find(({ id }) => id === message.blockId);
+    const dangerId = danger.get(message.id);
+    const block = dangerId ? { id: dangerId, kind: "danger" as const, people: [] } : session.storyBlocks?.find(({ id }) => id === message.blockId);
     const last = segments.at(-1);
     if (last && last.block?.id === block?.id) last.messages.push(message);
     else segments.push({ block, messages: [message] });
   }
   const open = session.storyBlocks?.find(({ ended }) => !ended);
   if (open && !segments.some(({ block }) => block?.id === open.id)) segments.push({ block: open, messages: [] });
-  return segments;
+  return segments.map((segment) => {
+    if (segment.block?.kind !== "danger") return segment;
+    const reading = segment.messages.findLast(({ role }) => role === "gm")?.danger;
+    return { ...segment, block: { ...segment.block, reading, ...(reading?.ended ? { ended: true as const } : {}) } };
+  });
 }
 
 function voiceLabel(speech?: NarrationPlayback): string {
@@ -1342,7 +1350,8 @@ export default function GameView() {
     if (!opening && !localRequest && !decided) {
       const pc = target.characterFacts.find((character) => character.isPlayer);
       const lastGmProse = target.activeMessages.findLast((message) => message.role === "gm")?.prose;
-      const reading = assessConversationShift({
+      // in danger, shouting or bargaining is just another action, and nobody needs warning twice
+      const reading = activeDanger(target) ? Promise.resolve<ConversationShift>({ joining: [], leaving: [], ends: false }) : assessConversationShift({
         apiKey: settings.apiKey, model: settings.models.decisionModel, session: target, playerInput: action,
         onGenerationCost: generationCostReporter(target.id, target.turnCount + 1),
       });
@@ -1354,7 +1363,7 @@ export default function GameView() {
         onGenerationCost: generationCostReporter(target.id, target.turnCount + 1),
       }).catch(() => action);
       const shift = await reading;
-      if (shift.ends || shift.joining.length || shift.leaving.length) {
+      if (shift.danger || shift.ends || shift.joining.length || shift.leaving.length) {
         setShiftPrompt({ sessionId: target.id, action, baked: bakedAction, shift });
         operationStore.write(null);
         streamStore.write(null);
@@ -1390,7 +1399,7 @@ export default function GameView() {
           },
         });
         if (outcome.interrupted) {
-          const result = await exitDialogue({ read: () => read(target.id), update: recordTurn, apiKey: settings.apiKey, models: settings.models });
+          const result = await exitDialogue({ interrupted: true, read: () => read(target.id), update: recordTurn, apiKey: settings.apiKey, models: settings.models });
           setNotice(result.memoriesPreserved
             ? "The scene interrupts — the conversation is cut short."
             : "The scene interrupts — the conversation is cut short. Some of its memories could not be saved.");
@@ -1460,7 +1469,7 @@ export default function GameView() {
           },
         });
         if (outcome.interrupted) {
-          const result = await exitDialogue({ read: () => read(target.id), update: update(target.id), apiKey: settings.apiKey, models: settings.models });
+          const result = await exitDialogue({ interrupted: true, read: () => read(target.id), update: update(target.id), apiKey: settings.apiKey, models: settings.models });
           setNotice(result.memoriesPreserved
             ? "The scene interrupts — the conversation is cut short."
             : "The scene interrupts — the conversation is cut short. Some of its memories could not be saved.");
@@ -1711,6 +1720,7 @@ export default function GameView() {
   const hasActionDeck = Boolean(session && !activeStream && !session.pendingCompression && suggestions.length);
   const characterLinks = { match: matchCharacters, characters: session?.characterFacts ?? [], onCharacter: (characterId: string) => setJournal({ characterId }) };
 
+  const over = Boolean(session && storyIsOver(session));
   const renderMessage = (message: ChatMessage) => session && (message.role === "gm"
               ? message.dialogue
                 ? <div key={message.id} className={message.blockId ? "max-w-2xl px-1" : "max-w-2xl rounded-xl border border-emerald-900/40 bg-emerald-950/15 px-4 py-2.5"} data-dialogue>
@@ -1754,7 +1764,7 @@ export default function GameView() {
   </>;
 
   return (
-    <div className="game-shell" data-dialogue={session?.activeDialogue ? "" : undefined}>
+    <div className="game-shell" data-dialogue={session?.activeDialogue ? "" : undefined} data-danger={session && activeDanger(session) ? "" : undefined}>
       {session && <SceneBackdrop imageId={session.activeMessages.findLast(({ sceneImageId }) => sceneImageId)?.sceneImageId} />}
       <header className="top-bar">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -1888,14 +1898,15 @@ export default function GameView() {
                   {!segment.block.ended && liveTurn}
                 </StoryBlockFrame>
               : segment.messages.map(renderMessage))}
-            {!session.storyBlocks?.some(({ ended }) => !ended) && liveTurn}
+            {!session.storyBlocks?.some(({ ended }) => !ended) && !activeDanger(session) && liveTurn}
+            {over && !activeStream && <StoryEnd session={session} onMenu={() => changeSession(null)} onContinue={() => update(session.id)(continueAfterEnd)} />}
             <PreviouslyCard key={session.id} session={session} onOpenChapters={() => setJournal({ tab: "Chapters" })} />
             {!activeStream && operation !== "turn" && session.turnCount === 0 && <button type="button" className="button button-primary" disabled={blocked} onClick={() => void send("", true)}>Begin Story</button>}
             {!activeStream && !session.activeMessages.length && session.turnCount > 0 && <p className="text-stone-400">The previous chapter is safe in your journal. What do you do next?</p>}
           </div>
         </main>
 
-        <footer className="composer relative">
+        {!over && <footer className="composer relative">
           {awayFromLatest && <button type="button" className="button jump-latest" onClick={jumpToLatest}>
             <ArrowDown size={14} aria-hidden="true" /> Jump to latest
           </button>}
@@ -1970,7 +1981,7 @@ export default function GameView() {
             </section>}
             </div>
           </div>
-        </footer>
+        </footer>}
       </>}
 
       {session && <WorldMusicPanel key={`${session.id}-music`} session={session} open={showMusic}

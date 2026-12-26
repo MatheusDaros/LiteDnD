@@ -331,6 +331,7 @@ export const DIALOGUE_SYSTEM_PROMPT = [
   "INTENT VOICING: the player states intent, not exact words. Begin every response with one 'YOU:' line voicing the player's intent in the player character's manner — their actual spoken words or brief action, faithfully translated. NEVER expand it into commitments, revelations, or emotions beyond what was stated: 'I refuse' means a refusal, nothing more. The NPC lines follow after the YOU line.",
   "MEMORY VERBATIM: when a participant recalls a memory preserved with exact wording (oaths, jokes, passwords) and has access to it, reproduce that exact wording at least once.",
   "TIME: each exchange advances only seconds. Do not skip time or summarize days; end the conversation only when the player clearly signals leaving or the Interruption section declares the scene interrupting — otherwise the conversation continues.",
+  "SUGGESTIONS: after the last spoken line, close with exactly this footer, in the player's language except for the heading:\n---\nPOSSIBLE VECTORS:\n1. ...\n2. ...\n3. ...\nEach is one short first-person sentence narrating how the player character could respond right now, combining manner with what they say, ask or offer ('I lower my voice and ask who paid her'). Make the three pull in different directions, built only from what the player character knows.",
 ].join("\n");
 
 export function buildDialogueContext(

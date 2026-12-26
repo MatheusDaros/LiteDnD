@@ -77,6 +77,47 @@ button, a, textarea, input, select {
   scrollbar-color: #4b4035 transparent;
 }
 
+.conversation-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-bottom: 1px solid #06543f99;
+  padding: 0.4rem 1rem;
+  background: #0b2019e6;
+  animation: fade-in 220ms ease both;
+}
+
+.conversation-person {
+  display: flex;
+  min-width: 0;
+  max-width: 14rem;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.6rem;
+  border-radius: 0.75rem;
+  padding: 0.25rem 0.6rem 0.25rem 0.25rem;
+  transition: background-color 150ms ease;
+}
+
+.conversation-person:hover {
+  background: #ffffff0d;
+}
+
+.conversation-mood {
+  display: block;
+  color: #a7d8c0b3;
+  font-size: 0.7rem;
+  animation: mood-change 1.4s ease both;
+}
+
+@keyframes mood-change {
+  from {
+    color: #fde68a;
+  }
+}
+
 .brand-mark {
   display: grid;
   place-items: center;

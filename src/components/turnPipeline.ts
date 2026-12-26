@@ -753,12 +753,13 @@ export async function changeDialogueParticipants({
 }
 
 export async function runDialogueExchange({
-  session, input, typedInput, apiKey, models, read, update, onProse, onPipelineWarning, onProgress, dice,
+  session, input, typedInput, apiKey, models, read, update, onProse, onMessage, onPipelineWarning, onProgress, dice,
 }: Settings & SessionAccess & {
   session: GameSession;
   input: string;
   typedInput?: string;
   onProse: (prose: string) => void;
+  onMessage?: (message: ChatMessage, session: GameSession) => void;
   onPipelineWarning?: PipelineWarningHandler;
   onProgress?: TurnProgressHandler;
   dice?: { plan: DiceCheckPlan; roll: DiceRollResult };
@@ -804,10 +805,11 @@ export async function runDialogueExchange({
         writingAnnounced = true;
         onProgress?.("writing");
       }
-      onProse(streamed);
+      onProse(parseGmResponse(streamed).prose);
     },
   });
-  let text = stripDialogueMarkup(raw).trim() || raw.trim();
+  const reply = parseGmResponse(raw);
+  let text = stripDialogueMarkup(reply.prose).trim() || reply.prose;
   // the narrator voices the player's intent as a YOU: line — surface it as the player's rendered line
   let voicedIntent: string | undefined;
   const youMatch = text.match(/^YOU:\s*([\s\S]+?)(?=\n\s*[A-Z][A-Z ]{1,40}:|$)/i);
@@ -820,7 +822,8 @@ export async function runDialogueExchange({
     ...(typedInput && typedInput !== input ? { typedInput } : {}),
   };
   const gmMessage: ChatMessage = {
-    id: crypto.randomUUID(), role: "gm", turnNumber, rawText: raw, prose: text, dialogue: true, createdAt: new Date().toISOString(),
+    id: crypto.randomUUID(), role: "gm", turnNumber, rawText: reply.prose, prose: text, dialogue: true, createdAt: new Date().toISOString(),
+    ...(reply.vectors.length && !interrupt ? { vectors: reply.vectors } : {}),
     ...(dice ? { diceCheck: {
       actionSummary: dice.plan.actionSummary, visibility: dice.plan.visibility,
       ...(dice.plan.visibility === "public" ? { outcome: dice.roll.outcome } : {}),
@@ -840,6 +843,7 @@ export async function runDialogueExchange({
     return updated;
   });
   if (!next) throw new Error("Dialogue was interrupted.");
+  onMessage?.(gmMessage, next);
   // long conversations batch-extract every 10 exchanges without leaving dialogue mode
   if (next.activeDialogue && next.activeDialogue.exchangesSinceExtraction >= 10) {
     onProgress?.("saving");

@@ -44,6 +44,7 @@ import { ZoomableSceneImage } from "./ZoomableSceneImage";
 import { DiceRollReveal, type DiceReveal } from "./DiceRollReveal";
 import { Embers } from "./Embers";
 import { cancelDiceCheck, changeDialogueParticipants, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, oocCompression, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, switchTurnVariant, generateCharacterTurnarounds, setCharacterPortrait, type PipelineWarningKind, type SessionUpdate } from "./turnPipeline";
+import { ConversationHeader } from "./ConversationHeader";
 import { ConversationShiftDialog } from "./ConversationShiftDialog";
 import { UndoDeleteToast } from "./UndoDeleteToast";
 import { useStoredImage } from "./useStoredImage";
@@ -232,6 +233,22 @@ function fallbackCampaignTitle(worldPrompt: string): string {
   return (cut.slice(0, cut.lastIndexOf(" ") + 1) || cut).trim() || "Untitled campaign";
 }
 
+function voiceLabel(speech?: NarrationPlayback): string {
+  return speech?.status === "generating" ? "Cancel voice" : speech?.status === "playing" ? "Pause voice"
+    : speech?.status === "paused" ? "Resume voice" : speech?.status === "failed" ? "Retry voice" : "Read aloud";
+}
+
+function ReplyVoiceButton({ speech, onListen }: { speech?: NarrationPlayback; onListen: () => void }) {
+  return <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+    <button className="subtle-button text-amber-100!" type="button" onClick={onListen} aria-pressed={speech?.status === "playing"}>
+      {speech?.status === "generating" ? <LoaderCircle className="motion-safe:animate-spin" size={14} aria-hidden="true" />
+        : speech?.status === "playing" ? <Pause size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+      {voiceLabel(speech)}
+    </button>
+    {speech?.status === "failed" && speech.error && <span role="status" className="text-stone-300">{speech.error}</span>}
+  </div>;
+}
+
 function GmMessage({ message, session, painting, imageError, onPaint, onEdit, onRegenerate, onNavigateVariant, locked, speech, speechControls, onListen, gmMode, match, characters, onCharacter, onJournal }: {
   onJournal: (target: JournalTarget) => void;
   message: ChatMessage;
@@ -259,8 +276,7 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
   }
 
   const speechActive = speech?.status === "playing" || speech?.status === "paused";
-  const speechLabel = speech?.status === "generating" ? "Cancel voice" : speech?.status === "playing" ? "Pause voice"
-    : speech?.status === "paused" ? "Resume voice" : speech?.status === "failed" ? "Retry voice" : "Read aloud";
+  const speechLabel = voiceLabel(speech);
 
   const diceCard = message.diceCheck ? <div className="dice-chip mb-3 flex max-w-2xl items-center gap-2.5 rounded-xl border border-stone-700/80 bg-stone-900/50 px-3 py-2 text-xs" aria-label="Dice check result">
     <Dices size={15} aria-hidden="true" className={message.diceCheck.outcome === "criticalSuccess" ? "text-emerald-300" : message.diceCheck.outcome === "criticalFailure" ? "text-red-400" : "text-amber-300"} />
@@ -556,6 +572,7 @@ export default function GameView() {
   // closing beats and dialogue exchanges are not narration turns: vectors and turn editing
   // belong to the last real narration — editing it rewinds past everything that followed
   const latestGm = session?.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
+  const suggestions = session?.activeMessages.findLast(({ role }) => role === "gm")?.vectors ?? [];
   // editing is blocked once a conversation followed the narration — rewriting it would erase
   // the dialogue's extracted outcomes while the transcript still shows them (mirrors the pipeline)
   const editableLatestGm = !session?.activeMessages.slice(
@@ -619,7 +636,7 @@ export default function GameView() {
     const element = composerInput.current;
     if (!element) return;
     const typed = input.trim();
-    const replaces = !typed || latestGm?.vectors?.some((vector) => stripStoryMarkup(vector) === typed);
+    const replaces = !typed || suggestions.some((vector) => stripStoryMarkup(vector) === typed);
     updateInput(replaces ? suggestion : `${input.trimEnd()}\n${suggestion}`);
     element.focus();
     requestAnimationFrame(() => {
@@ -1106,6 +1123,10 @@ export default function GameView() {
     });
   }
 
+  function speakReply(message: ChatMessage, source: GameSession) {
+    if (settingsRef.current.ui.autoNarrationSpeech) listen(message, source);
+  }
+
   function updateMusicStatus(sessionId: string, transform: (current: NonNullable<typeof musicStatus>) => NonNullable<typeof musicStatus>) {
     setMusicStatus((current) => transform(current?.sessionId === sessionId ? current : { sessionId, generating: {}, error: "" }));
   }
@@ -1312,7 +1333,7 @@ export default function GameView() {
         apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking,
         input: action, characterName: pc?.name ?? "the player character",
         sceneExcerpt: lastGmProse?.slice(-600),
-        suggestedActions: target.activeMessages.findLast((message) => message.role === "gm" && !message.closingBeat && !message.dialogue)?.vectors,
+        suggestedActions: target.activeMessages.findLast((message) => message.role === "gm")?.vectors,
         onGenerationCost: generationCostReporter(target.id, target.turnCount + 1),
       }).catch(() => action);
       const shift = await reading;
@@ -1345,6 +1366,7 @@ export default function GameView() {
           session: read(target.id) ?? target, input: bakedAction, typedInput: action, apiKey: settings.apiKey, models: settings.models,
           read: () => read(target.id), update: recordTurn,
           dice,
+          onMessage: speakReply,
           onPipelineWarning: handlePipelineWarning,
           onProgress: advanceStreamPhase,
           onProse: (prose) => {
@@ -1413,6 +1435,7 @@ export default function GameView() {
           session: read(target.id) ?? target, input: committed.plan.playerInput, typedInput: committed.typedInput, apiKey: settings.apiKey, models: settings.models,
           read: () => read(target.id), update: update(target.id),
           dice: committed,
+          onMessage: speakReply,
           onPipelineWarning: handlePipelineWarning,
           onProgress: advanceStreamPhase,
           onProse: (prose) => {
@@ -1669,10 +1692,7 @@ export default function GameView() {
   const blocked = Boolean(operation || driveSyncing || session?.pendingCompression);
   const mutationLocked = Boolean(operation) || driveSyncing || campaigns.loading || campaigns.unavailable;
   const chapter = (session?.chapters.length ?? 0) + 1;
-  const hasActionDeck = Boolean(session && (
-    (!activeStream && !session.pendingCompression && Boolean(latestGm?.vectors?.length))
-    || session.activeDialogue
-  ));
+  const hasActionDeck = Boolean(session && !activeStream && !session.pendingCompression && suggestions.length);
   const characterLinks = { match: matchCharacters, characters: session?.characterFacts ?? [], onCharacter: (characterId: string) => setJournal({ characterId }) };
 
   return (
@@ -1785,6 +1805,8 @@ export default function GameView() {
               cloudBackup={<DriveBackupSuggestion onOpenSettings={() => setShowSettings(true)} />}
               onResume={changeSession} onDelete={deleteWithUndo} onImport={restoreSave} onRename={renameCampaignById} />}
       </> : <>
+        {session.activeDialogue && <ConversationHeader session={session} leaveDisabled={mutationLocked || Boolean(session.pendingDiceCheck)}
+          onOpen={(characterId) => setJournal({ characterId })} onLeave={() => void leaveDialogue()} />}
         <main ref={thread} className="story-thread focus-visible:outline-none!" tabIndex={-1} aria-label="Story" style={{ fontSize: `${settings.ui.storyFontScale}%` }} onScroll={(event) => {
           const el = event.currentTarget;
           const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
@@ -1811,6 +1833,7 @@ export default function GameView() {
                         ? <span>A hidden evaluation was made</span>
                         : <span>{message.diceCheck.actionSummary}{message.diceCheck.plan && message.diceCheck.roll ? ` — ${formatRollForDisplay(message.diceCheck.plan, message.diceCheck.roll)}` : ""}: <span className="capitalize">{message.diceCheck.outcome?.replace(/([A-Z])/g, " $1").trim()}</span></span>}
                     </div>}
+                    <ReplyVoiceButton speech={narrationSpeech.playback?.messageId === message.id ? narrationSpeech.playback : undefined} onListen={() => listen(message)} />
                     <TurnChanges session={session} message={message} onOpen={setJournal} />
                     <TurnDetails session={session} message={message} showRaw={gmMode} />
                   </div>
@@ -1901,10 +1924,10 @@ export default function GameView() {
               </div>
             </form>
             <div id="action-drawer" className="pb-4" hidden={!actionsOpen || !hasActionDeck}>
-            {!activeStream && !session.pendingCompression && Boolean(latestGm?.vectors?.length) && <section className="mb-3" aria-label="Possible vectors">
-              <p className="mb-1.5 text-xs font-medium text-stone-400 max-sm:sr-only">Suggested actions</p>
+            {!activeStream && !session.pendingCompression && suggestions.length > 0 && <section className="mb-3" aria-label="Possible vectors">
+              <p className="mb-1.5 text-xs font-medium text-stone-400 max-sm:sr-only">{session.activeDialogue ? "Ways to answer" : "Suggested actions"}</p>
               <div className="suggestion-strip">
-                {latestGm?.vectors?.map((vector, index) => {
+                {suggestions.map((vector, index) => {
                   const text = stripStoryMarkup(vector);
                   return <div key={index} style={{ "--order": index } as CSSProperties} className="suggestion relative flex">
                     <button type="button" className="vector flex w-full max-w-full items-start gap-2.5 rounded-xl! py-2.5! pl-3! pr-12! text-left text-xs! leading-snug [overflow-wrap:anywhere] focus-visible:outline-offset-[-2px]!" disabled={blocked} onClick={() => void send(vector)}>
@@ -1918,16 +1941,6 @@ export default function GameView() {
                   </div>;
                 })}
               </div>
-            </section>}
-            {session.activeDialogue && <section className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-emerald-800/60 bg-emerald-950/40 px-4 py-2.5" aria-label="Active conversation">
-              <p className="min-w-0 text-sm text-emerald-100/90">
-                <span className="font-medium">In conversation</span>
-                <span className="text-emerald-200/70"> with </span>
-                <span className="[overflow-wrap:anywhere]">{session.activeDialogue.participantIds.map((id) => session.characterFacts.find((character) => character.id === id)?.name ?? id).join(", ")}</span>
-              </p>
-              <button type="button" className="button shrink-0 rounded-xl! px-3! py-1.5! text-xs!" disabled={mutationLocked || Boolean(session.pendingDiceCheck)} onClick={() => void leaveDialogue()}>
-                Leave conversation
-              </button>
             </section>}
             </div>
           </div>

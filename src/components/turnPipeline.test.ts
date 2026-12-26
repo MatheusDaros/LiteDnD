@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
-import { buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, commitDiceRoll, ensureIdentityCard, prepareDiceForTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runTurn, confirmChapter, ensureCharacterPortrait, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, type SessionUpdate } from "./turnPipeline";
+import { buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, commitDiceRoll, ensureIdentityCard, prepareDiceForTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, confirmChapter, ensureCharacterPortrait, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, type SessionUpdate } from "./turnPipeline";
 import { normalizePlayerMechanics, type DiceCheckPlan } from "../lib/dice";
 
 const io = vi.hoisted(() => ({
@@ -16,6 +16,7 @@ const io = vi.hoisted(() => ({
   generateTurnaroundReferences: vi.fn(),
   compressChapter: vi.fn(),
   assessDiceGate: vi.fn(),
+  assessDialogueInterruption: vi.fn(),
   planDiceCheck: vi.fn(),
   assessChapterGrowth: vi.fn(),
   saveSceneImage: vi.fn(),
@@ -1092,5 +1093,30 @@ describe("changing who is in a conversation", () => {
     const access = talk();
     expect(await changeDialogueParticipants({ ...access, ...settings, joining: [], leaving: ["serah"] })).toBe(false);
     expect(access.read().activeDialogue?.participantIds).toEqual(["serah"]);
+  });
+});
+
+describe("replies in a conversation", () => {
+  it("offers ways to answer without letting them into the spoken transcript", async () => {
+    const { read, update } = fixture();
+    update((session) => ({
+      ...session, turnCount: 1,
+      characterFacts: [{ id: "serah", name: "Serah", role: "local", isPlayer: false, knownFacts: [], ignorantOf: [], locationId: "", presentInScene: true }],
+      activeDialogue: { participantIds: ["serah"], startedAtTurn: 1, volatility: "calm", exchangesSinceExtraction: 0 },
+    }));
+    io.assessDialogueInterruption.mockResolvedValue(false);
+    io.streamNarration.mockImplementation(async ({ onChunk }) => {
+      const reply = "YOU: Who rang it?\nSERAH: Not me.\n\n---\nPOSSIBLE VECTORS:\n1. I press her about the bell\n2. I offer her coin";
+      onChunk(reply);
+      return reply;
+    });
+    const onProse = vi.fn();
+    const onMessage = vi.fn();
+    await runDialogueExchange({ ...settings, session: read(), read, update, input: "I ask who rang it", onProse, onMessage });
+    const reply = read().activeMessages.at(-1);
+    expect(reply).toMatchObject({ prose: "SERAH: Not me.", vectors: ["I press her about the bell", "I offer her coin"] });
+    expect(reply?.rawText).not.toContain("VECTORS");
+    expect(onProse.mock.lastCall?.[0]).not.toContain("VECTORS");
+    expect(onMessage).toHaveBeenCalledWith(reply, read());
   });
 });

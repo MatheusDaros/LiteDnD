@@ -31,12 +31,19 @@ async function gzip(text: string): Promise<Blob> {
   return new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).blob();
 }
 
+const embeddedMedia = /data:([\w.+-]+\/[\w.+-]+);base64,[A-Za-z0-9+/=]{1000,}/g;
+
+/** One line per event. Pictures and audio become a short label: one save full of them is over the request limit, and the AI log already holds what was generated. */
+function toLine(event: PlaytestEvent): string {
+  return JSON.stringify(event).replace(embeddedMedia, (media, type) => `[${type}, ${media.length} characters]`);
+}
+
 /** The next batch, cut so its compressed form stays under Vercel's request limit. */
 export function takeBatch(events: PlaytestEvent[], limit = batchCharacters): { lines: string; rest: PlaytestEvent[] } {
   let size = 0, count = 0;
   const lines: string[] = [];
   for (const event of events) {
-    const line = JSON.stringify(event);
+    const line = toLine(event);
     if (count && size + line.length > limit) break;
     lines.push(line);
     size += line.length;

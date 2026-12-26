@@ -162,6 +162,8 @@ function patchOperationCount(patch: CampaignLedgerPatch, ledger?: GameSession["l
 }
 
 const RETRY_DELAY_MS = 700;
+/** A failed ranking can still answer from earlier evidence, but a fresh one is worth another try. */
+const freshRecall = ({ degraded, failureStage }: { degraded?: boolean; failureStage?: string }) => !degraded && !failureStage;
 
 /** Tries a background step once more when it throws or settles for a fallback. The second result stands, whatever it is. */
 async function onceMore<T>(step: () => Promise<T>, onRetry?: () => void, usable: (result: T) => boolean = () => true): Promise<T> {
@@ -305,7 +307,7 @@ export async function runTurn({
   if (!opening) onProgress?.("remembering");
   const recall = opening ? { memories: [] } : await onceMore(() => recallNarrationJournalMemories({
     apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
-  }), onRetry, ({ degraded }) => !degraded).catch((error) => {
+  }), onRetry, freshRecall).catch((error) => {
     console.warn("Journal memory recall failed; using precise deterministic recall", error);
     return { memories: retrievePreciseJournal(session, input, 12), degraded: true as const, pressures: undefined as undefined | import('../lib/types').SystemPressure[] };
   });
@@ -648,7 +650,7 @@ export async function regenerateTurn({
   onProgress?.("remembering");
   const recall = await onceMore(() => recallNarrationJournalMemories({
     apiKey, model: models.decisionModel, session: rollbackBase, playerInput, onGenerationCost,
-  }), onRetry, ({ degraded }) => !degraded).catch((error) => {
+  }), onRetry, freshRecall).catch((error) => {
     console.warn("Journal memory recall failed; using precise deterministic recall", error);
     return { memories: retrievePreciseJournal(rollbackBase, playerInput, 12), degraded: true as const, pressures: undefined as undefined | import('../lib/types').SystemPressure[] };
   });
@@ -913,7 +915,7 @@ export async function runDialogueExchange({
   onProgress?.("remembering");
   const recall = await onceMore(() => recallNarrationJournalMemories({
     apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
-  }), onRetry, ({ degraded }) => !degraded).catch((error) => {
+  }), onRetry, freshRecall).catch((error) => {
     console.warn("Dialogue journal memory recall failed", error);
     return { memories: retrievePreciseJournal(session, input, 12), degraded: true as const, pressures: undefined as undefined | import('../lib/types').SystemPressure[] };
   });

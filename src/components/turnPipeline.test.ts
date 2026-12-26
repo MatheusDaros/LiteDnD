@@ -180,6 +180,17 @@ describe("turn pipeline", () => {
     expect(onFactsError).not.toHaveBeenCalled();
   });
 
+  it("asks for memories again when the first answer only reuses an earlier ranking", async () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, turnCount: 1, activeMessages: [{ id: "gm", role: "gm", turnNumber: 1, rawText: "A door", prose: "A door", createdAt: "" }] }));
+    const onRetry = vi.fn();
+    io.recallNarrationJournalMemories.mockClear();
+    io.recallNarrationJournalMemories.mockResolvedValueOnce({ memories: [], failureStage: "memory-rank" });
+    await runTurn({ ...settings, session: read(), read, update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError: vi.fn(), onRetry });
+    expect(io.recallNarrationJournalMemories).toHaveBeenCalledTimes(2);
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
   it("retries NPC identity card generation after a failure instead of caching it permanently", async () => {
     const { read, update } = fixture();
     const mara = { id: "mara", name: "Mara", knownFacts: [], ignorantOf: [] };

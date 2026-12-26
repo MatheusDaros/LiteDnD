@@ -34,12 +34,25 @@ const wolves = () => campaign("A cold northern forest. No magic.", "A snowbound 
   "Snow comes down in slow, heavy flakes and swallows the sound of the road. The pines stand black on both sides, their lower branches bent to the ground, and the last light is going out of the sky behind the ridge.\n\nThree grey shapes slip out between the trunks. The first wolf lowers its head, ribs showing through its winter coat, and begins to circle. The other two spread wide, paws silent in the powder, until Mara's back is to an overturned cart.",
   { title: "Pack of wolves", status: "Three circling you" });
 
+const beach = () => campaign("A quiet fishing coast. No magic.", "A sunny beach below the village", [
+  person("pc", "Rook", "traveler with a dagger", { isPlayer: true }),
+  person("tessa", "Tessa", "net-mender", { knownFacts: ["She hid the stolen compass in her net basket", "The Gull sails at dawn"], agenda: { want: "sell the compass before anyone asks", scheme: "deny ever seeing it", leverage: "nobody saw her", progress: "the buyer comes tonight" } } as Partial<CharacterFacts>),
+], "The tide is out and the sand is warm. Tessa sits cross-legged on an upturned skiff with a torn net over her knees, working a wooden needle through the mesh. She looks up and nods.\n\n“Morning. Mind the hooks.”");
+
 type Beat = { input: string; force?: DiceOutcomeTier; startsDanger?: boolean };
 const scenes: Record<string, { start: () => HeadlessContext; talk?: string[]; beats: Beat[] }> = {
   conversation: { start: shed, talk: ["orsin"], beats: [
     { input: "I sit down across from him. \"Got a minute? I want to talk about that ledger.\"" },
     { input: "I ask him who rang the third bell" }, { input: "I slide two silver coins across the desk and say nothing" },
     { input: "I tell him the watch already knows about the bell" }, { input: "\"Then who should I be asking?\"" },
+  ] },
+  "small talk on the beach": { start: beach, talk: ["tessa"], beats: [
+    { input: "I sit down in the sand and say it's lovely weather" }, { input: "I ask if it's always this warm here" },
+    { input: "I ask what she likes to eat around here" }, { input: "I tell her my village only ever had rain" }, { input: "I ask how long she's been mending nets" },
+  ] },
+  "lie and threat on the beach": { start: beach, talk: ["tessa"], beats: [
+    { input: "I ask her if she has seen a brass compass" }, { input: "I lean in close and tell her people who lie to me lose fingers" },
+    { input: "I smile, brush the sand from her sleeve and tell her she has beautiful eyes" }, { input: "I lie that the harbor watch sent me and already knows everything" },
   ] },
   "punch starts a fight": { start: shed, beats: [
     { input: "I punch Orsin in the jaw", startsDanger: true, force: "success" }, { input: "I kick the stool out from under him" }, { input: "I grab the ledger and shove past him to the door" },

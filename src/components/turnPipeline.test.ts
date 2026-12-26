@@ -1203,15 +1203,14 @@ describe("the block a conversation plays out in", () => {
     expect(access.read().activeMessages.at(-1)?.danger).toEqual(knife);
   });
 
-  it("carries on into a new chapter", async () => {
+  it("never closes a chapter in the middle of it", async () => {
     const access = await start();
     await talk(access);
     access.update((session) => ({ ...session, pendingCompression: { reason: "asked", suggestedTitle: "Bells" } }));
-    io.compressChapter.mockResolvedValue("They spoke of bells.");
     await confirmChapter({ ...settings, ...access });
-    const { storyBlocks, activeDialogue, activeMessages } = access.read();
-    expect(activeMessages).toEqual([]);
-    expect(storyBlocks?.map(({ id }) => id)).toEqual([activeDialogue?.blockId]);
+    expect(io.compressChapter).not.toHaveBeenCalled();
+    expect(access.read()).toMatchObject({ chapters: [], pendingCompression: null, activeDialogue: { participantIds: ["serah"] } });
+    expect(access.read().activeMessages.length).toBeGreaterThan(0);
   });
 
   it("still closes when the summary cannot be written", async () => {
@@ -1271,12 +1270,18 @@ describe("danger through a turn", () => {
     expect(latest(access)).toMatchObject({ prose: "The woods are empty.", danger: undefined });
   });
 
-  it("does not close a chapter while the danger lasts", async () => {
+  it.each([{ chapterBoundary: true, isOocCompress: false }, { chapterBoundary: false, isOocCompress: true }])("never closes a chapter while the danger lasts: %j", async (decision) => {
     const access = fixture();
-    io.evaluateTurnDecisions.mockResolvedValue({ sceneChanged: false, chapterBoundary: true, isOocCompress: false });
+    io.evaluateTurnDecisions.mockResolvedValue({ sceneChanged: false, ...decision });
     io.assessDanger.mockResolvedValueOnce(wolves);
     await turn(access);
     expect(access.read().pendingCompression).toBeNull();
+    await turn(access, "/end-chapter");
+    expect(access.read().pendingCompression).toBeNull();
+    access.update((session) => ({ ...session, pendingCompression: { reason: "asked", suggestedTitle: "Wolves" } }));
+    await confirmChapter({ ...settings, ...access });
+    expect(io.compressChapter).not.toHaveBeenCalled();
+    expect(access.read()).toMatchObject({ chapters: [], pendingCompression: null });
     await turn(access);
     expect(access.read().pendingCompression).not.toBeNull();
   });

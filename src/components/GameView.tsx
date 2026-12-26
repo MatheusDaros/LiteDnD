@@ -46,7 +46,7 @@ import { Embers } from "./Embers";
 import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, oocCompression, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, switchTurnVariant, generateCharacterTurnarounds, setCharacterPortrait, type PipelineWarningKind, type SessionUpdate } from "./turnPipeline";
 import { ConversationShiftDialog } from "./ConversationShiftDialog";
 import { StoryBlockFrame } from "./StoryBlockFrame";
-import { activeDanger, dangerBlocks } from "@/lib/danger";
+import { activeDanger, dangerBlocks, inEncounter } from "@/lib/danger";
 import { speakerOf } from "@/lib/speaker";
 import { UndoDeleteToast } from "./UndoDeleteToast";
 import { useStoredImage } from "./useStoredImage";
@@ -234,6 +234,10 @@ function fallbackCampaignTitle(worldPrompt: string): string {
   if (first.length <= 48) return first || "Untitled campaign";
   const cut = first.slice(0, 48);
   return (cut.slice(0, cut.lastIndexOf(" ") + 1) || cut).trim() || "Untitled campaign";
+}
+
+function chapterWait(session: GameSession): string {
+  return activeDanger(session) ? "The chapter can end once the danger is over." : "The chapter can end once the conversation is over.";
 }
 
 /** Groups the messages of each story block, keeping an open block visible before anyone has spoken in it. */
@@ -1304,6 +1308,10 @@ export default function GameView() {
     if (campaignMutationBusy() || !target || target.pendingCompression || (!opening && !action) || (!opening && target.pendingDiceCheck)) return;
     if (opening && target.turnCount !== 0) return;
     const localRequest = !opening && oocCompression.test(action);
+    if (localRequest && inEncounter(target)) {
+      setNotice(chapterWait(target));
+      return;
+    }
     if (!localRequest && !settings.apiKey) {
       setShowSettings(true);
       return;
@@ -1637,7 +1645,7 @@ export default function GameView() {
   }
 
   function setCompression(wanted: boolean) {
-    if (campaignMutationBusy() || !session?.activeMessages.length) return;
+    if (campaignMutationBusy() || !session?.activeMessages.length || (wanted && inEncounter(session))) return;
     try {
       update(session.id)((current) => ({
         ...current, pendingCompression: wanted ? compressionProposal(current, "End Chapter requested") : null,
@@ -1808,8 +1816,9 @@ export default function GameView() {
                 {session && <button type="button" className="button justify-start! lg:hidden!" onClick={() => { closeTopbarMenu(); setShowGmChat(true); }}><Info size={14} aria-hidden="true" /> GM Tools
                   {pendingNarratorNotices > 0 && <span className="ml-auto grid size-4.5 place-items-center rounded-full bg-amber-400 text-[10px] font-bold text-stone-950">{pendingNarratorNotices}</span>}
                 </button>}
-                {session && <button type="button" className="button justify-start!" disabled={blocked || !session.activeMessages.length}
+                {session && <button type="button" className="button justify-start!" disabled={blocked || !session.activeMessages.length || inEncounter(session)} aria-describedby={inEncounter(session) ? "end-chapter-wait" : undefined}
                   onClick={() => { closeTopbarMenu(); setCompression(true); }}><Bookmark size={14} aria-hidden="true" /> End Chapter</button>}
+                {session && inEncounter(session) && <p id="end-chapter-wait" className="px-3 text-xs text-stone-400">{chapterWait(session)}</p>}
                 <button type="button" className="button justify-start!" onClick={() => { closeTopbarMenu(); setShowFeedback(true); }}><Bug size={14} aria-hidden="true" /> Feedback</button>
                 <button type="button" className="button justify-start! lg:hidden!" disabled={Boolean(operation)}
                   onClick={() => { closeTopbarMenu(); changeSession(null); }}><House size={14} aria-hidden="true" /> Main Menu</button>

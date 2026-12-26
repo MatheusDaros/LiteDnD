@@ -6,6 +6,11 @@ export function activeDanger(session: Pick<GameSession, "activeMessages">): Dang
   return danger?.ended ? undefined : danger;
 }
 
+/** Whether a danger or conversation is still playing out. A chapter never ends in the middle of one. */
+export function inEncounter(session: Pick<GameSession, "activeMessages" | "activeDialogue">): boolean {
+  return Boolean(session.activeDialogue || activeDanger(session));
+}
+
 /** Splits messages into stretches of danger, each identified by the message that began it. */
 export function dangerBlocks(messages: ChatMessage[]): Map<string, string> {
   const blocks = new Map<string, string>();

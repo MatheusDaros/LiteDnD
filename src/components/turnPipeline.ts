@@ -33,7 +33,7 @@ import type { GenerationCostReporter } from "../lib/generationCosts";
 import type { TurnProgressPhase } from "../lib/turnProgress";
 import { ownedImageIds } from "../lib/sessionImages";
 import { deleteSceneImages, loadSceneImage, saveSceneImage } from "../lib/storage";
-import { activeDanger } from "../lib/danger";
+import { activeDanger, inEncounter } from "../lib/danger";
 import type { CharacterFacts, ChatMessage, ConversationShift, DangerReading, GameSession, ModelConfig, PendingCompression, StoryBlock, TurnMemorySnapshot } from "../lib/types";
 
 type Settings = { apiKey: string; models: ModelConfig };
@@ -269,9 +269,9 @@ export async function runTurn({
 }): Promise<Scene | null> {
   if (session.pendingCompression) return null;
   if (!opening && oocCompression.test(input)) {
-    if (session.activeMessages.length) update((current) => ({
+    if (session.activeMessages.length) update((current) => inEncounter(current) ? null : {
       ...current, pendingCompression: compressionProposal(current, "Chapter compression requested"),
-    }));
+    });
     return null;
   }
 
@@ -360,9 +360,9 @@ export async function runTurn({
 
   if (decisions.degraded) onPipelineWarning?.("turn-decisions");
   const sceneChanged = opening || decisions.sceneChanged;
-  const reason = decisions.isOocCompress
-    ? "Chapter compression requested"
-    : decisions.chapterBoundary && (!danger || danger.ended) ? "Chapter/Day boundary detected" : null;
+  const reason = danger && !danger.ended ? null
+    : decisions.isOocCompress ? "Chapter compression requested"
+    : decisions.chapterBoundary ? "Chapter/Day boundary detected" : null;
   const next = update((current) => {
     const ledgerUpdate = ledgerPatch ? applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, ledgerPatch, turnNumber) : null;
     if (ledgerUpdate?.rejected.length) {
@@ -1191,9 +1191,9 @@ export async function confirmChapter({ read, update, apiKey, models }: Settings 
   if (!session?.pendingCompression || session.activeMessages.length === 0) return;
   // captured before any async work: if the player cancels or the proposal changes mid-flush, the archive guard must abort
   const pending = session.pendingCompression;
-  // an open conversation's unextracted exchanges must reach the ledger before compression clears the transcript
-  if (session.activeDialogue) {
-    await extractDialogueBatch({ read, update, apiKey, models }).catch(() => false);
+  if (inEncounter(session)) {
+    update((current) => ({ ...current, pendingCompression: null }));
+    return;
   }
   const compressible = read() ?? session;
   const { title, summary } = await compressChapter({ apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: compressible, onGenerationCost: costReporter(compressible.id, update, compressible.turnCount) });
@@ -1213,7 +1213,7 @@ export async function confirmChapter({ read, update, apiKey, models }: Settings 
   }
   const before = read();
   const next = update((current) => {
-    if (current.pendingCompression !== pending || current.turnCount !== session.turnCount) return null;
+    if (current.pendingCompression !== pending || current.turnCount !== session.turnCount || inEncounter(current)) return null;
     let playerMechanicsNext = current.playerMechanics;
     let growthCompleted: import("../lib/dice").GrowthEntry[] = [];
     if (awards.length && current.playerMechanics) {
@@ -1236,8 +1236,7 @@ export async function confirmChapter({ read, update, apiKey, models }: Settings 
         turnRange: [current.activeMessages[0].turnNumber, current.turnCount],
       }],
       activeMessages: growthNote,
-      // a conversation still under way carries on into the new chapter
-      storyBlocks: current.storyBlocks?.filter(({ ended }) => !ended),
+      storyBlocks: [],
       pendingCompression: null,
       ...(playerMechanicsNext ? { playerMechanics: playerMechanicsNext } : {}),
     };

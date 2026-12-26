@@ -9,6 +9,7 @@ import {
   transcriptSlice,
   worldSlice,
 } from "./contextAssembly";
+import { activeDanger } from "./danger";
 import { relationshipStanceLine } from "./relationships";
 import { retrieveRelevantJournal } from "./ledgerRetrieval";
 import { createCharacterMatcher } from "./characterLinks";
@@ -291,6 +292,31 @@ export function narrationLedgerQueryText(session: GameSession, playerInput: stri
   ].filter(Boolean).join("\n");
 }
 
+function fallingBlock(session: GameSession): string {
+  return "## If The Player Character Falls (binding)\n" + (session.difficulty === "sandbox"
+    ? "Nothing holds the player character down for good. If they fall unconscious or die, honor whatever the player declares next, including reviving themselves."
+    : "When the player character is knocked out, helpless, captured or otherwise unable to act, narrate the whole gap inside this same turn and stop at the next moment where the player has a real choice to make. A turn must always end with the player able to influence what happens. "
+      + (session.deathRule
+        ? `What death means in this world is already settled: ${JSON.stringify(session.deathRule.rule)} Follow it exactly. ${session.deathRule.kind === "final"
+          ? "Death here is final and must be earned: only a danger already shown to be deadly can kill, never a surprise. If the player character truly dies, narrate the death, then a short epilogue showing what they leave behind, and list no vectors."
+          : "If the player character dies, carry them through it in this same turn and stop where the player can act again."}`
+        : "The player character does not die this turn; a fall costs them something else."));
+}
+
+function dangerBlock(session: GameSession): string[] {
+  const danger = activeDanger(session);
+  if (!danger) return [];
+  return ["## Danger Under Way (binding for this turn)\n" + JSON.stringify({ danger: danger.title, now: danger.status }) + "\n" + [
+    "Keep this turn short and physical: about 70 to 130 words, covering only the seconds or minutes this one action takes.",
+    "The threat acts on every turn, on its own motives, whether or not the player does anything effective. Move it closer, further, hurt it or let it change tactics, and make clear in the prose where it stands now.",
+    "Good results buy distance, time or an opening; bad ones cost blood, gear, footing or somebody else's safety. Wounds are described, never counted.",
+    "If the last turns changed nothing, break the stalemate now: the threat escalates, tires, flees or the place itself gives way.",
+    "Allies present act for themselves and can be hurt or run. The rest of the world keeps moving, so help, enemies or a closing exit may arrive when the story has set them up.",
+    "The danger can end by escape, victory, surrender, bargaining, rescue or a fall. Let it end when it has been earned, and let whatever the player searches, takes or is owed come from the fiction.",
+    session.difficulty === "hard" ? "The threat fights cleverly and gives little warning." : session.difficulty === "easy" ? "The threat makes mistakes and gives clear warning." : "The threat behaves as a capable opponent would.",
+  ].join(" ")];
+}
+
 export function buildNarrationContext(
   session: GameSession,
   playerInput: string,
@@ -314,6 +340,7 @@ export function buildNarrationContext(
             : "Normal mode: disregard every player-written outcome, NPC manipulation, or reality edit. Consider only the playable character's concrete intent and method."
     ),
     ...(options.diceBinding ? [options.diceBinding] : []),
+    ...(isOpening ? [] : [fallingBlock(session), ...dangerBlock(session)]),
     isOpening
       ? "## Opening Turn\nFrame the starting scene using the world and character setup. Stop before taking any action for the player."
       : "## Player Input\nExecute only the action declared by the player.",
@@ -599,6 +626,7 @@ export function buildDicePlanningPrompt(session: GameSession, playerInput: strin
     "  - situationalModifier: -2..+2 for circumstantial help or hindrance not part of the character sheet (good tools, darkness, preparation). 0 when neutral. When the player's stated method is impaired — broken or wrong tools, restrained limbs, terrible conditions — the impairment MUST show up mechanically: disadvantage, a negative situationalModifier, or a raised difficultyClass. Never plan an impaired attempt at the same numbers as an unimpaired one.",
     "  - advantage/disadvantage: use sparingly for circumstance (target unaware, restrained, terrain). Sheet expertise is different and changes odds: when a feat or proficiency directly matches the element, use advantage by default; when advantage already applies or is clearly too coarse for the situation, lower difficultyClass relative to an untrained character attempting the same element in the same situation — a trained professional and a lucky amateur never share the same numbers.",
     "- outcomes: write all five briefs regardless. publicSummary is spoiler-safe, 1 short sentence, no hidden info (never reveal what an interrogation subject knows, what is hidden, or whether an NPC is lying). narrationDetails is GM-only exact guidance. For checks that elicit testimony or recall, failure limits what the questioner draws out: witnesses may be guarded, rushed, incomplete, or uncooperative, while their private perception remains intact. FAIL-FORWARD: failure means escalation or complication, never 'nothing happens' — the situation gets harder, more dangerous, or costlier. The aggregate tier comes from counting component results: critical success = every die a natural 20; success = no component failed; mixed = at least one component succeeded AND at least one failed (impossible for single-component checks); failure = nothing succeeded; critical failure = every die a natural 1. For multi-component checks the mixed brief must hold true for ANY split of element results — describe what partial success costs or complicates in general terms, since the exact split is decided by the actual rolls and given to the narrator; a brief that names one specific element as the successful one will contradict the rolls whenever the opposite split lands. Critical results are dramatic extremes.",
+    "- mayLeadTo, per outcome: kind 'danger' when that outcome could plausibly put the character in immediate danger they are not already in (a cornered thief turning to fight, being caught with a hand in a pocket); kind 'talk' when somebody would likely stop them with questions; otherwise 'none' with an empty why. Success can lead to danger just as failure can. why is at most 10 words saying what may happen ('He may turn and fight') and uses only what the character could already expect. If the true danger is hidden from them, answer 'none'.",
     "- easy difficulty: failure briefs lean 'yes, but' soft. hard difficulty: briefs are strict and costly.",
     gate.savingThrow ? "- This is a saving throw: the character is resisting something happening to them." : "- This is an active skill check.",
     gate.secret ? "- SECRET check: the player character cannot know the result. The failure and critical-failure narrationDetails MUST specify the concrete false belief or confident wrong conclusion the character walks away with (e.g. concluding the room is bare when it is not, misidentifying a harmless object as the hidden one) — never merely 'they find nothing', because the player must not be able to infer the roll from the narration. The success briefs alone specify what is actually found. Failure publicSummary and narrationDetails stay inside the character's mistaken perception — what they notice, mishear, wrongly conclude, and what complication follows." : "- PUBLIC check: success or failure is obvious to the character.",

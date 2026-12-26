@@ -359,7 +359,29 @@ export interface DiceCheckTranscript {
 
 /** One generation of a regeneratable turn: its words plus the extraction patch it committed,
  *  so replaying the patch over memoryBefore restores exactly this generation's consequences. */
+/** Where the player stands in a danger after a turn, in words only the player character could use. */
+export interface DangerReading {
+  /** What the danger is, as far as the player character knows. */
+  title: string;
+  status: string;
+  /** This could kill the player character. */
+  lethal?: true;
+  ended?: true;
+  /** How it ended, in one line. */
+  outcome?: string;
+  elapsed?: string;
+  /** The player character is permanently gone, with no way back in this world. */
+  storyOver?: true;
+}
+
+/** What death means in this world, settled before it ever happens so it cannot be bent in the moment. */
+export interface DeathRule {
+  kind: "return" | "afterlife" | "final";
+  rule: string;
+}
+
 export interface TurnVariant {
+  danger?: DangerReading;
   rawText: string;
   prose: string;
   gmTick?: string;
@@ -383,6 +405,8 @@ export interface ChatMessage {
   dialogue?: boolean;
   /** Narrator-generated transition out of dialogue mode — not a player-turn outcome, never editable as one. */
   closingBeat?: boolean;
+  /** Set on narration that leaves the player in danger, or that ends one. */
+  danger?: DangerReading;
   /** The story block this message belongs to. */
   blockId?: string;
   /** Canonical memory immediately before this turn's extraction; retained only while this is the latest editable turn. */
@@ -443,6 +467,8 @@ export interface ConversationShift {
   joining: string[];
   leaving: string[];
   ends: boolean;
+  /** Why the action knowingly puts the player character in danger. */
+  danger?: string;
 }
 
 export interface GmChatMessage {
@@ -484,6 +510,7 @@ export type GenerationCostKind =
   | "transcription"
   | "campaign-title"
   | "conversation-summary"
+  | "danger-reading"
   | "other";
 
 export interface GenerationCostEntry {
@@ -526,6 +553,7 @@ export interface GameSession {
   pendingCompression: PendingCompression | null;
   activeDialogue?: ActiveDialogue;
   storyBlocks?: StoryBlock[];
+  deathRule?: DeathRule;
   turnCount: number;
   recentSceneImageIds: string[];
   gmChat: GmChatMessage[];

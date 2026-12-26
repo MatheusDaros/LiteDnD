@@ -15,6 +15,8 @@ import {
   streamNarration,
   observePlayerPreference,
   summarizeConversation,
+  assessDanger,
+  settleDeathRule,
 } from "../lib/geminiClient";
 import { applyChapterGrowth, playerMechanics, rollDiceCheck, type DiceCheckPlan, type DiceRollResult, type PendingDiceCheck } from "../lib/dice";
 import { assessChapterGrowth } from "../lib/geminiClient";
@@ -32,7 +34,8 @@ import type { GenerationCostReporter } from "../lib/generationCosts";
 import type { TurnProgressPhase } from "../lib/turnProgress";
 import { ownedImageIds } from "../lib/sessionImages";
 import { deleteSceneImages, loadSceneImage, saveSceneImage } from "../lib/storage";
-import type { CharacterFacts, ChatMessage, ConversationShift, GameSession, ModelConfig, PendingCompression, StoryBlock, TurnMemorySnapshot } from "../lib/types";
+import { activeDanger } from "../lib/danger";
+import type { CharacterFacts, ChatMessage, ConversationShift, DangerReading, GameSession, ModelConfig, PendingCompression, StoryBlock, TurnMemorySnapshot } from "../lib/types";
 
 type Settings = { apiKey: string; models: ModelConfig };
 type GenerationToggle = boolean | (() => boolean);
@@ -229,6 +232,37 @@ export async function rewriteEditedTurnMemory({
   return { rejected };
 }
 
+/** Danger survives a failed reading: only a narration that was understood can begin or end it. */
+async function readDanger({ session, input, prose, apiKey, models, onGenerationCost }: Settings & {
+  /** The story as it stood before the narration being read. */
+  session: GameSession;
+  input: string;
+  prose: string;
+  onGenerationCost?: GenerationCostReporter;
+}): Promise<DangerReading | undefined> {
+  const current = activeDanger(session);
+  return assessDanger({ apiKey, model: models.dialogueModel, session, playerInput: input, latestProse: prose, current, onGenerationCost }).catch((error) => {
+    console.warn("Danger reading failed", error);
+    return current;
+  });
+}
+
+const deathRulesInFlight = new Set<string>();
+
+async function ensureDeathRule({ read, update, apiKey, models }: Settings & SessionAccess): Promise<void> {
+  const session = read();
+  if (!session || session.deathRule || session.difficulty === "sandbox" || deathRulesInFlight.has(session.id)) return;
+  deathRulesInFlight.add(session.id);
+  try {
+    const deathRule = await settleDeathRule({ apiKey, model: models.mechanicsModel, session, onGenerationCost: costReporter(session.id, update, session.turnCount) });
+    update((current) => current.deathRule ? null : { ...current, deathRule });
+  } catch (error) {
+    console.warn("The world's death rule could not be settled", error);
+  } finally {
+    deathRulesInFlight.delete(session.id);
+  }
+}
+
 export async function runTurn({
   session, input, typedInput, opening, apiKey, models, read, update, onProse, onFactsError, onPipelineWarning, onProgress, onMessage, autoCharacterPortraits = true, dice,
 }: Settings & {
@@ -301,6 +335,9 @@ export async function runTurn({
     roll: dice.roll,
   } : undefined;
   if (diceTranscript) message.diceCheck = diceTranscript;
+  const dangerBefore = activeDanger(session);
+  // until this narration has been read, the danger stands where it was
+  if (dangerBefore) message.danger = dangerBefore;
   const messages: ChatMessage[] = opening ? [] : [{
     id: crypto.randomUUID(), role: "player", turnNumber, rawText: input, prose: input, createdAt,
     ...(typedInput && typedInput !== input ? { typedInput } : {}),
@@ -316,7 +353,8 @@ export async function runTurn({
   if (!narrated) return null;
 
   onProgress?.("saving");
-  const [decisions, ledgerPatch] = await Promise.all([
+  const [danger, decisions, ledgerPatch] = await Promise.all([
+    readDanger({ session, input, prose: parsed.prose, apiKey, models, onGenerationCost }),
     evaluateTurnDecisions({
       apiKey, model: models.decisionModel, playerInput: input, previousScene: session.currentSceneLabel,
       latestProse: parsed.prose, isFirstTurn: opening, onGenerationCost,
@@ -337,7 +375,7 @@ export async function runTurn({
   const sceneChanged = opening || decisions.sceneChanged;
   const reason = decisions.isOocCompress
     ? "Chapter compression requested"
-    : decisions.chapterBoundary ? "Chapter/Day boundary detected" : null;
+    : decisions.chapterBoundary && (!danger || danger.ended) ? "Chapter/Day boundary detected" : null;
   const next = update((current) => {
     const ledgerUpdate = ledgerPatch ? applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, ledgerPatch, turnNumber) : null;
     if (ledgerUpdate?.rejected.length) {
@@ -355,6 +393,7 @@ export async function runTurn({
     withMemorySnapshot.activeMessages = withMemorySnapshot.activeMessages.map((entry) =>
       entry.id === message.id ? {
         ...entry,
+        danger,
         ...(inventoryDelta.length ? { inventoryDelta } : {}),
         ...(memoryRejections ? { memoryRejections } : {}),
         // canon consequences captured at commit time: replaying this patch over memoryBefore
@@ -370,6 +409,7 @@ export async function runTurn({
     };
   });
   if (next) {
+    if (danger) void ensureDeathRule({ read, update, apiKey, models });
     await pruneImages(narrated, next);
     onMessage?.(message, next);
     const match = createCharacterMatcher(next.characterFacts);
@@ -487,6 +527,7 @@ export function switchTurnVariant({ session, messageId, canonIndex }: {
     gmTick: target.gmTick, vectors: target.vectors,
     canonIndex,
     ledgerPatch: target.ledgerPatch,
+    danger: target.danger,
     inventoryDelta: inventoryDelta.length ? inventoryDelta : undefined,
     memoryRejections: ledgerUpdate?.rejected.length
       ? ledgerUpdate.rejected.map((rejection) => `${rejection.section}[${rejection.index}]: ${rejection.reason}`)
@@ -604,7 +645,8 @@ export async function regenerateTurn({
     ...rollbackBase,
     activeMessages: [...rollbackBase.activeMessages, message],
   };
-  const [decisions, ledgerPatch] = await Promise.all([
+  const [danger, decisions, ledgerPatch] = await Promise.all([
+    readDanger({ session: rollbackBase, input: playerInput, prose: parsed.prose, apiKey, models, onGenerationCost }),
     evaluateTurnDecisions({
       apiKey, model: models.decisionModel, playerInput, previousScene: session.currentSceneLabel,
       latestProse: parsed.prose, isFirstTurn: false, onGenerationCost,
@@ -631,6 +673,7 @@ export async function regenerateTurn({
   // of the fields — recompute both from the regenerated extraction so details never report the
   // discarded outcome (and stale rejections drop when the regenerated extraction is clean)
   message.inventoryDelta = inventoryDelta.length ? inventoryDelta : undefined;
+  message.danger = danger;
   message.memoryRejections = ledgerUpdate?.rejected.length
     ? ledgerUpdate.rejected.map((rejection) => `${rejection.section}[${rejection.index}]: ${rejection.reason}`)
     : undefined;
@@ -644,11 +687,11 @@ export async function regenerateTurn({
   if (canBranch) {
     const priorVariants = latest.variants ?? [{
       rawText: latest.rawText, prose: latest.prose, gmTick: latest.gmTick, vectors: latest.vectors,
-      ledgerPatch: latest.ledgerPatch, createdAt: latest.createdAt,
+      ledgerPatch: latest.ledgerPatch, danger: latest.danger, createdAt: latest.createdAt,
     }];
     const variants = [...priorVariants, {
       rawText: raw, prose: parsed.prose, gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors,
-      ledgerPatch: ledgerPatch ?? undefined, createdAt,
+      ledgerPatch: ledgerPatch ?? undefined, danger, createdAt,
     }].slice(-8);
     message.variants = variants;
     message.canonIndex = variants.length - 1;
@@ -942,7 +985,11 @@ export async function extractDialogueBatch({ read, update, apiKey, models }: Set
   }
 }
 
-export async function exitDialogue({ read, update, apiKey, models, closingBeat = true }: Settings & SessionAccess & { closingBeat?: boolean }): Promise<{ exited: boolean; memoriesPreserved: boolean }> {
+export async function exitDialogue({ read, update, apiKey, models, closingBeat = true, interrupted = false }: Settings & SessionAccess & {
+  closingBeat?: boolean;
+  /** The scene broke in, so what follows may already be danger. */
+  interrupted?: boolean;
+}): Promise<{ exited: boolean; memoriesPreserved: boolean }> {
   const session = read();
   if (!session?.activeDialogue) return { exited: false, memoriesPreserved: true };
   const blockId = session.activeDialogue.blockId;
@@ -972,7 +1019,11 @@ export async function exitDialogue({ read, update, apiKey, models, closingBeat =
     }
   }
 
-  const summary = await summarizing;
+  const [summary, danger] = await Promise.all([summarizing, preExit && interrupted && closingProse ? readDanger({
+    session: preExit, input: preExit.activeMessages.findLast(({ role }) => role === "player")?.prose ?? "",
+    prose: `${preExit.activeMessages.findLast(({ role }) => role === "gm")?.prose ?? ""}\n\n${closingProse}`,
+    apiKey, models, onGenerationCost: costReporter(preExit.id, update, preExit.turnCount),
+  }) : undefined]);
   const saved = update((current) => {
     if (!current.activeDialogue) return null;
     const next = { ...current };
@@ -983,11 +1034,12 @@ export async function exitDialogue({ read, update, apiKey, models, closingBeat =
     if (closingProse) {
       next.activeMessages = [...next.activeMessages, {
         id: crypto.randomUUID(), role: "gm" as const, turnNumber: current.turnCount,
-        rawText: closingProse, prose: closingProse, closingBeat: true, blockId, createdAt: new Date().toISOString(),
+        rawText: closingProse, prose: closingProse, closingBeat: true, ...(danger ? { danger } : { blockId }), createdAt: new Date().toISOString(),
       }];
     }
     return next;
   });
+  if (saved && danger) void ensureDeathRule({ read, update, apiKey, models });
   return { exited: Boolean(saved), memoriesPreserved };
 }
 

@@ -996,7 +996,7 @@ export async function exitDialogue({ read, update, apiKey, models, closingBeat =
   const spoken = session.activeMessages.filter((message) => blockId && message.blockId === blockId);
   const summarizing = spoken.length ? summarizeConversation({
     apiKey, model: models.dialogueModel, onGenerationCost: costReporter(session.id, update, session.turnCount),
-    transcript: spoken.map((message) => `${message.role}: ${stripDialogueMarkup(message.prose)}`).join("\n").slice(-6000),
+    transcript: spoken.map((message) => `${message.role}: ${stripDialogueMarkup(message.prose)}`).join("\n").slice(-60_000),
   }).catch(() => undefined) : undefined;
   const memoriesPreserved = await extractDialogueBatch({ read, update, apiKey, models }).catch(() => false);
 
@@ -1246,7 +1246,8 @@ export async function confirmChapter({ read, update, apiKey, models }: Settings 
         turnRange: [current.activeMessages[0].turnNumber, current.turnCount],
       }],
       activeMessages: growthNote,
-      storyBlocks: undefined,
+      // a conversation still under way carries on into the new chapter
+      storyBlocks: current.storyBlocks?.filter(({ ended }) => !ended),
       pendingCompression: null,
       ...(playerMechanicsNext ? { playerMechanics: playerMechanicsNext } : {}),
     };

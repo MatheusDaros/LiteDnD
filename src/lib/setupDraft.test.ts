@@ -5,7 +5,7 @@ import { clearSetupDraft, loadSetupDraft, openSetupDraftWriter, type SetupDraftT
 const text = (overrides: Partial<SetupDraftText> = {}): SetupDraftText => ({
   version: 1, step: 1, difficulty: "normal", sheetInputKey: "", world: "A drowned city", briefReplies: [], playingAsSeed: "", customDraft: "", customGender: "",
   character: "", properties: {}, measurementSystems: { height: "metric", weight: "metric" }, measurementCanonicals: { height: undefined, weight: undefined },
-  chats: { world: [], character: [] }, inputs: { world: "", character: "" }, ...overrides,
+  chats: { world: [], character: [] }, inputs: { world: "", character: "" }, briefInstruction: "", sheetInstruction: "", ...overrides,
 });
 
 describe("unfinished story draft", () => {

@@ -35,6 +35,8 @@ export interface SetupDraftText {
   fitCheck?: { key: string; assessment: CharacterWorldFitAssessment | null };
   chats: SetupChats;
   inputs: SetupInputs;
+  briefInstruction: string;
+  sheetInstruction: string;
 }
 
 // Portraits are megabytes of data URLs, so they are stored apart from the text that changes on every keystroke.

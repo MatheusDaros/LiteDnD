@@ -63,15 +63,16 @@ export function SheetDisplay({ proposal, compact = false, inventoryTitle = "Star
   );
 }
 
-export function SheetStep({ proposal, explanation, adjustments, deriving, difficulty, onTweak }: {
+export function SheetStep({ proposal, explanation, adjustments, deriving, difficulty, instruction, onInstructionChange: setInstruction, onTweak }: {
   proposal: (CharacterSheetProposal & { adjustments: string[] }) | undefined;
   explanation: string;
   adjustments: string[];
   deriving: boolean;
   difficulty: GameDifficulty;
+  instruction: string;
+  onInstructionChange: (instruction: string) => void;
   onTweak: (instruction: string) => Promise<void>;
 }) {
-  const [instruction, setInstruction] = useState("");
   const [tweakError, setTweakError] = useState("");
 
   async function submit() {

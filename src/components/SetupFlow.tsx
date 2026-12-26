@@ -130,6 +130,8 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
   const [measurementCanonicals, setMeasurementCanonicals] = useState<MeasurementCanonicals>(saved?.measurementCanonicals ?? { height: undefined, weight: undefined });
   const [chats, setChats] = useState<SetupChats>(saved?.chats ?? { world: [], character: [] });
   const [assistantInputs, setAssistantInputs] = useState<SetupInputs>(saved?.inputs ?? { world: "", character: "" });
+  const [briefInstruction, setBriefInstruction] = useState(saved?.briefInstruction ?? "");
+  const [sheetInstruction, setSheetInstruction] = useState(saved?.sheetInstruction ?? "");
   const [draftWriter] = useState(openSetupDraftWriter);
   const unsavedDraft = useRef<SetupDraftText | undefined>(undefined);
 
@@ -144,12 +146,12 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
     unsavedDraft.current = {
       version: 1, step, difficulty, sheet, sheetDifficulty, sheetInputKey, world, briefState, briefReplies,
       playingAs, playingAsSeed: playingAsSeed.current, customDraft: customDraftStash.current, customGender: customGenderStash.current,
-      character, properties, measurementSystems, measurementCanonicals, fitCheck, chats, inputs: assistantInputs,
+      character, properties, measurementSystems, measurementCanonicals, fitCheck, chats, inputs: assistantInputs, briefInstruction, sheetInstruction,
     };
     const timeout = window.setTimeout(flushDraft, 400);
     return () => window.clearTimeout(timeout);
   }, [flushDraft, step, difficulty, sheet, sheetDifficulty, sheetInputKey, world, briefState, briefReplies, playingAs,
-    character, properties, measurementSystems, measurementCanonicals, fitCheck, chats, assistantInputs]);
+    character, properties, measurementSystems, measurementCanonicals, fitCheck, chats, assistantInputs, briefInstruction, sheetInstruction]);
 
   useEffect(() => {
     void draftWriter.saveArt({ briefPortraits, portrait, lastAdopted: lastAdopted.current })
@@ -420,6 +422,7 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
         previousInstructions: briefReplies.map(({ instruction: past }) => past),
       });
       setBriefState({ brief: result.brief, seed: worldPrompt });
+      setBriefInstruction("");
       setBriefReplies((current) => [...current, { instruction, reply: result.reply }]);
       const previousSummaries = new Map([...worldBrief.startingCharacters, ...worldBrief.publicFigures].map((entity) => [entity.name, entity.summary]));
       const rewrittenNames = new Set([...result.brief.startingCharacters, ...result.brief.publicFigures]
@@ -591,6 +594,7 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
                     </div>
                   </div> : <SheetStep proposal={sheetDifficulty === difficulty ? sheet : undefined} explanation={sheetDifficulty === difficulty && sheet ? sheet.explanation : ""}
                     adjustments={sheetDifficulty === difficulty && sheet ? sheet.adjustments : []} deriving={sheetDeriving} difficulty={difficulty}
+                    instruction={sheetInstruction} onInstructionChange={setSheetInstruction}
                     onTweak={async (instruction) => { await deriveSheet(instruction); }} />}
                 </>}
           </div>
@@ -622,7 +626,7 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
             <WorldBriefStep brief={worldBrief} status={detailsStatus} stale={briefIsStale}
               iterating={briefIterating} replies={briefReplies} iterationError={briefIterationError}
               portraits={briefPortraits} portraitBusy={briefPortraitBusy}
-              hasKey={hasKey} busy={busy}
+              hasKey={hasKey} busy={busy} instruction={briefInstruction} onInstructionChange={setBriefInstruction}
               onIterate={iterateBrief} onRegenerate={() => void generateBrief()} onPaint={paintBriefEntity} />
           </div>
           <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8" style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}>

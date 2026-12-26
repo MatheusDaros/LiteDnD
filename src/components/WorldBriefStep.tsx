@@ -2,7 +2,6 @@
 
 import { Zap, Brush, Coins, Hourglass, Landmark, Loader2, MapPin, RefreshCw, ScrollText, Send, Sparkles, Users, VenetianMask, Wand2 } from "lucide-react";
 import { ExpandablePortrait } from "./ExpandablePortrait";
-import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import type { WorldBrief, WorldBriefEntity } from "@/lib/types";
 
@@ -69,7 +68,7 @@ function EntitySection({ title, icon: Icon, entries, portraits, portraitBusy, pa
   );
 }
 
-export function WorldBriefStep({ brief, status, stale, iterating, replies, iterationError, portraits, portraitBusy, hasKey, busy, onIterate, onRegenerate, onPaint }: {
+export function WorldBriefStep({ brief, status, stale, iterating, replies, iterationError, portraits, portraitBusy, hasKey, busy, instruction, onInstructionChange: setInstruction, onIterate, onRegenerate, onPaint }: {
   brief: WorldBrief | undefined;
   status: "idle" | "loading" | "ready" | "failed";
   stale: boolean;
@@ -80,16 +79,16 @@ export function WorldBriefStep({ brief, status, stale, iterating, replies, itera
   portraitBusy: Record<string, boolean>;
   hasKey: boolean;
   busy: boolean;
+  instruction: string;
+  onInstructionChange: (instruction: string) => void;
   onIterate: (instruction: string) => Promise<void>;
   onRegenerate: () => void;
   onPaint: (entity: WorldBriefEntity) => void;
 }) {
-  const [instruction, setInstruction] = useState("");
 
   async function submit() {
     const text = instruction.trim();
     if (!text || iterating || busy) return;
-    setInstruction("");
     await onIterate(text);
   }
 

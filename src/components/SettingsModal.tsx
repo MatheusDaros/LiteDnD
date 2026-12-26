@@ -3,6 +3,7 @@
 import { Bell, Brain, Check, ChevronDown, Coins, Cpu, Crown, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Sparkles, Type, UserRound, Volume2, X, type LucideIcon } from "lucide-react";
 import { setTurnAlerts, turnAlertsEnabled, turnAlertsSupported } from "@/lib/turnAlert";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { PLAYTEST } from "@/lib/playtest";
 import { IMAGE_STYLE_CONTRACT, validateApiKey } from "@/lib/geminiClient";
 import { estimatePresetTurnCost } from "@/lib/generationCosts";
 import { reconcileApiKeyDraft, resolveSavedApiKey } from "@/lib/apiKeyDraft";
@@ -212,7 +213,7 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
       }
     }
     const nextKey = resolveSavedApiKey(key, apiKey, keyEdited);
-    if (nextKey && validatedKey !== nextKey && !await testKey(nextKey)) return;
+    if (!PLAYTEST && nextKey && validatedKey !== nextKey && !await testKey(nextKey)) return;
     const styleOverride = draftUi.imageStyleContract?.trim();
     const nextUi = {
       ...draftUi,
@@ -262,7 +263,7 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
         </header>
 
         <div data-settings-scroll className="min-h-0 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
-          <section className="journal-card">
+          {!PLAYTEST && <section className="journal-card">
             <div className="mb-2 flex items-center justify-between gap-2">
               <label htmlFor="settings-api-key" className="flex items-center gap-2 text-sm font-semibold">
                 <KeyRound size={15} strokeWidth={1.8} className="accent" aria-hidden="true" /> API Key
@@ -300,7 +301,7 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
               Get a key in <a className="accent underline underline-offset-4" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a>.
               {" "}Your browser sends it directly to Google. Higher-quality image and music models may require a paid-tier key.
             </p>
-          </section>
+          </section>}
 
           <section aria-label="Configuration presets" className="border-t border-stone-800 pt-4">
             <h3 className="font-serif text-xl leading-tight">Configuration presets</h3>

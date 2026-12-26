@@ -1,3 +1,4 @@
+import { PLAYTEST, playtestHttpOptions, playtestReferences } from "./playtest";
 import { GoogleGenAI, ThinkingLevel, type Decisions, type GenerateContentResponse, type ImageContent } from "@google/genai";
 import { parseImageDirectionResponse, stripJsonFence, stripTitleQuotes } from "./parser";
 import { stripDialogueMarkup } from "./dialogue";
@@ -71,12 +72,12 @@ function reportFixedCost(request: ModelRequest, kind: GenerationCostKind, detail
 
 function createClient(apiKey: string): GoogleGenAI {
   if (!apiKey.trim()) throw new Error("A Google AI Studio API key is required.");
-  return new GoogleGenAI({ apiKey });
+  return new GoogleGenAI({ apiKey, httpOptions: playtestHttpOptions() });
 }
 
 function createInteractionClient(apiKey: string, timeout?: number): GoogleGenAI {
   if (!apiKey.trim()) throw new Error("A Google AI Studio API key is required.");
-  return new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1beta", ...(timeout ? { timeout } : {}) } });
+  return new GoogleGenAI({ apiKey, httpOptions: { ...playtestHttpOptions(), apiVersion: "v1beta", ...(timeout ? { timeout } : {}) } });
 }
 
 type ThinkingDepth = keyof Pick<typeof ThinkingLevel, "MINIMAL" | "LOW" | "MEDIUM" | "HIGH">;
@@ -1154,27 +1155,32 @@ export async function synthesizeSpeech(request: ModelRequest & {
   }));
 }
 
+async function blobBase64(blob: Blob): Promise<string> {
+  let binary = "";
+  for (const byte of new Uint8Array(await blob.arrayBuffer())) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
 export async function transcribeAudio(request: ModelRequest & { audio: Blob; vocabulary?: string[] }): Promise<string> {
   const { apiKey, model, audio, vocabulary = [] } = request;
   if (!audio.size) throw new Error("Record speech before transcribing.");
   const client = createInteractionClient(apiKey);
   const mimeType = audio.type || "audio/webm";
   const customVocabulary = [...new Set(vocabulary.map((term) => term.trim()).filter((term) => term.length > 0))].slice(0, 1000);
-  const uploaded = await client.files.upload({ file: audio, config: { mimeType } });
+  // Vertex has no file uploads
+  const inline = PLAYTEST ? { type: "audio" as const, data: await blobBase64(audio), mime_type: mimeType } : undefined;
+  const uploaded = inline ? undefined : await client.files.upload({ file: audio, config: { mimeType } });
   try {
-    if (!uploaded.uri) throw new Error("Google AI did not accept the recorded audio.");
+    if (uploaded && !uploaded.uri) throw new Error("Google AI did not accept the recorded audio.");
+    const spoken = inline ?? { type: "audio" as const, uri: uploaded?.uri, mime_type: uploaded?.mimeType || mimeType };
     const dedicated = /transcribe/i.test(model);
     const fallbackThinking = interactionThinking(model, "low");
     const interaction = await client.interactions.create({
       store: false,
       model,
-      input: dedicated ? [{
-        type: "audio",
-        uri: uploaded.uri,
-        mime_type: uploaded.mimeType || mimeType,
-      }] : [
+      input: dedicated ? [spoken] : [
         { type: "text", text: "Transcribe the attached audio exactly as a tabletop RPG player action. Return only the transcript, without quotation marks or commentary." + (customVocabulary.length ? " Proper nouns that may appear: " + JSON.stringify(customVocabulary) : "") },
-        { type: "audio", uri: uploaded.uri, mime_type: uploaded.mimeType || mimeType },
+        spoken,
       ],
       ...(dedicated ? {
         generation_config: {
@@ -1191,7 +1197,7 @@ export async function transcribeAudio(request: ModelRequest & { audio: Blob; voc
     if (!transcript) throw new Error("Google AI returned no transcript.");
     return transcript;
   } finally {
-    if (uploaded.name) await client.files.delete({ name: uploaded.name }).catch(() => {});
+    if (uploaded?.name) await client.files.delete({ name: uploaded.name }).catch(() => {});
   }
 }
 
@@ -1831,7 +1837,7 @@ export async function generateSceneImage(request: ModelRequest & { primaryPrompt
   // taste, not truth — the player owns what their game looks like
   const override = loadUiConfig().imageStyleContract?.trim();
   const styledPrompt = (override || IMAGE_STYLE_CONTRACT) + " " + primaryPrompt;
-  const references = referenceImages.slice(0, 14).map(imageReference);
+  const references = (await playtestReferences(referenceImages.slice(0, 14))).map(imageReference);
   const interaction = await createClient(apiKey).interactions.create({
     api_version: "v1beta",
     model,

@@ -1,3 +1,5 @@
+import { PLAYTEST, PLAYTEST_KEY } from "./playtest";
+import { record as recordPlaytest, recordSave } from "./playtestRecorder";
 import { validDangerReading } from "./danger";
 import { validDiceCheckPlan, validDiceRoll, validPendingDiceCheck } from "./dice";
 import { parseCampaignLedgerPatch } from "./ledger";
@@ -37,7 +39,7 @@ export interface StoredApiKeyState {
 }
 
 export function loadApiKey(): string | null {
-  return read(keys.apiKey);
+  return PLAYTEST ? PLAYTEST_KEY : read(keys.apiKey);
 }
 
 export function loadApiKeyState(): StoredApiKeyState | null {
@@ -384,6 +386,7 @@ function enqueueCampaignWrite(operation: (() => Promise<void>) | GameSession): P
   const result = scheduleCampaignWrite(async () => {
     if (queuedCampaignSaves.get(id) === pending) queuedCampaignSaves.delete(id);
     await writeCampaignRecords([pending.session]);
+    recordSave(pending.session);
   });
   const pending = { session: operation, result };
   queuedCampaignSaves.set(id, pending);
@@ -419,6 +422,7 @@ function deleteStoredSession(id: string): Promise<void> {
     await campaignTransaction("readwrite", (store) => {
       store.delete(id);
     });
+    recordPlaytest("delete", { campaignId: id });
   });
 }
 

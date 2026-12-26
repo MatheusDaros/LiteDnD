@@ -47,7 +47,7 @@ import { Embers } from "./Embers";
 import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, asksToEndChapter, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, switchTurnVariant, generateCharacterTurnarounds, setCharacterPortrait, type PipelineWarningKind, type SessionUpdate } from "./turnPipeline";
 import { ConversationShiftDialog } from "./ConversationShiftDialog";
 import { StoryBlockFrame } from "./StoryBlockFrame";
-import { activeDanger, dangerBlocks, inEncounter } from "@/lib/danger";
+import { activeDanger, closingReading, dangerBlocks, inEncounter } from "@/lib/danger";
 import { speakerOf } from "@/lib/speaker";
 import { UndoDeleteToast } from "./UndoDeleteToast";
 import { useStoredImage } from "./useStoredImage";
@@ -254,9 +254,9 @@ function storySegments(session: GameSession): Array<{ block?: StoryBlock; messag
   }
   const open = session.storyBlocks?.find(({ ended }) => !ended);
   if (open && !segments.some(({ block }) => block?.id === open.id)) segments.push({ block: open, messages: [] });
-  return segments.map((segment) => {
+  return segments.map((segment, index) => {
     if (segment.block?.kind !== "danger") return segment;
-    const reading = segment.messages.findLast(({ role }) => role === "gm")?.danger;
+    const reading = closingReading(segment.messages, segments[index + 1]?.messages[0]);
     return { ...segment, block: { ...segment.block, reading, ...(reading?.ended ? { ended: true as const } : {}) } };
   });
 }
@@ -466,6 +466,11 @@ function VisualPromptDialog({ prompt, onClose }: { prompt: string; onClose: () =
 type SharedOperation = "turn" | "chapter" | "import" | "setup" | null;
 type SharedStream = { id: string; previousTurn: number; input: string; prose: string; progress: TurnProgressState } | null;
 
+const MEMORY_LOST = "Your story was saved, but the GM could not note down this turn, so it may forget what happened in it.";
+/** An action written while the last turn finishes saving. The text itself stays in the action box until it plays. */
+type QueuedAction = { sessionId: string; text: string; afterMessageId?: string } | null;
+
+const queuedActionStore = createSharedStore<QueuedAction>(() => null);
 const operationStore = createSharedStore<SharedOperation>(() => null);
 const streamStore = createSharedStore<SharedStream>(() => null);
 // Outlives the page, so visiting Privacy or Terms and coming back still offers Undo.
@@ -543,6 +548,8 @@ export default function GameView() {
   const campaigns = useSyncExternalStore(campaignStore.subscribe, campaignStore.read, readServerCampaigns);
   const [settings, setSettings] = useState(readSettings);
   const settingsRef = useRef(settings);
+  // a waiting action plays with the settings of that moment, not those of the turn it waited for
+  const sendRef = useRef<((value: string, opening: boolean, id: string) => Promise<void>) | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
   const [actionsOpen, setActionsOpenState] = useState(() => loadActionDeckOpen());
@@ -572,6 +579,7 @@ export default function GameView() {
   const operation = useSyncExternalStore(operationStore.subscribe, operationStore.read, operationStore.read);
   const [download, setDownload] = useState<"saving" | "saved" | null>(null);
   const stream = useSyncExternalStore(streamStore.subscribe, streamStore.read, streamStore.read);
+  const queuedAction = useSyncExternalStore(queuedActionStore.subscribe, queuedActionStore.read, queuedActionStore.read);
   const [painting, setPainting] = useState<Record<string, "pending" | "failed">>({});
   const [showMusic, setShowMusic] = useState(false);
   const driveSyncing = useSyncExternalStore(driveSyncBusyStore.subscribe, driveSyncBusyStore.read, driveSyncBusyStore.read);
@@ -592,8 +600,9 @@ export default function GameView() {
   const session = campaigns.sessions.find(({ id }) => id === campaigns.activeId) ?? null;
   if (inputSessionId !== (session?.id ?? null)) {
     setInputSessionId(session?.id ?? null);
-    // During a turn the draft is only a backup of the action already being played.
-    setInput(session && operation !== "turn" ? loadActionDraft(session.id) : "");
+    // Until its turn is saved, the draft is only a backup of the action already being played.
+    const playing = operation === "turn" && stream?.id === session?.id && stream?.previousTurn === session?.turnCount;
+    setInput(session && !playing ? loadActionDraft(session.id) : "");
     setAwayFromLatest(false);
   }
   const matchCharacters = createCharacterMatcher(session?.characterFacts ?? []);
@@ -657,7 +666,10 @@ export default function GameView() {
     };
   }, [atMenu]);
 
+  useEffect(() => () => queuedActionStore.write(null), []);
+
   function updateInput(text: string, sessionId = session?.id) {
+    queuedActionStore.write(null);
     setInput(text);
     if (sessionId) saveActionDraft(sessionId, text);
   }
@@ -673,6 +685,27 @@ export default function GameView() {
       element.setSelectionRange(element.value.length, element.value.length);
       element.scrollTop = element.scrollHeight;
     });
+  }
+
+  function queueAction(value: string) {
+    const text = value.trim();
+    if (!session || !text) return;
+    updateInput(text);
+    queuedActionStore.write({ sessionId: session.id, text, afterMessageId: session.activeMessages.at(-1)?.id });
+  }
+
+  /** Plays the waiting action, unless the story moved on in a way the player has not answered yet. */
+  function playQueuedAction(id: string, settled: boolean) {
+    const waiting = queuedActionStore.read();
+    if (waiting?.sessionId !== id) return;
+    queuedActionStore.write(null);
+    const target = read(id);
+    if (!settled || !target || campaignStore.read().activeId !== id) return;
+    if (target.pendingCompression || target.activeMessages.at(-1)?.id !== waiting.afterMessageId) {
+      setNotice("The story moved on first. Your action is still in the box below.");
+      return;
+    }
+    void sendRef.current?.(waiting.text, false, id);
   }
 
   function jumpToLatest() {
@@ -739,6 +772,7 @@ export default function GameView() {
   }
 
   function selectSession(id: string | null) {
+    queuedActionStore.write(null);
     saveActiveSessionId(id);
     const next = { ...campaignStore.read(), activeId: id };
     campaignStore.write(next);
@@ -915,9 +949,9 @@ export default function GameView() {
           const current = streamStore.read();
           if (current) streamStore.write({ ...current, prose });
         },
-        onFactsError: (kind) => showError(kind === "extraction-failed"
-          ? "Memory extraction failed — a transient model error. The turn was regenerated; the ledger may be missing this turn's memories."
-          : "Some campaign memory updates could not be validated — see the turn's details for what was rejected. The turn was regenerated."),
+        onFactsError: (kind) => {
+          if (kind === "extraction-failed") showError(MEMORY_LOST);
+        },
         onPipelineWarning: handlePipelineWarning,
         onMessage: (regenerated, narratedSession) => {
           if (settingsRef.current.ui.autoNarrationSpeech) listen(regenerated, narratedSession);
@@ -965,7 +999,7 @@ export default function GameView() {
       });
       if (rejected.length) {
         console.warn("Rejected invalid ledger operations while rebuilding memory", rejected);
-        showError("The turn was edited, but some rebuilt campaign memories could not be validated.");
+        showError("The turn was edited, but the GM could not note down all of its changes.");
       }
       setEditTurnId(null);
     } finally {
@@ -1277,9 +1311,11 @@ export default function GameView() {
     if (!memoriesPreserved) showError("The conversation ended, but some of its memories could not be saved.");
   }
 
+  /** Whether everyone who was leaving has left. */
   async function closeConversation(id: string, shift?: ConversationShift | null) {
-    if (!shift || await closeConversationShift({ read: () => read(id), update: update(id), apiKey: settings.apiKey, models: settings.models, shift })) return;
+    if (!shift || await closeConversationShift({ read: () => read(id), update: update(id), apiKey: settings.apiKey, models: settings.models, shift })) return true;
     showError("Nobody has left the conversation yet, because its memories could not be saved. Your turn was saved.");
+    return false;
   }
 
   async function send(value: string, opening = false, id = campaignStore.read().activeId, decided?: { baked: string; shift: ConversationShift | null }) {
@@ -1307,6 +1343,7 @@ export default function GameView() {
     setInput("");
     saveActionDraft(target.id, localRequest ? "" : action);
     let recorded = false;
+    let settled = true;
     const recordTurn: SessionUpdate = (transform, options) => {
       const next = update(target.id)(transform, options);
       if (!recorded && next && (next.pendingDiceCheck || next.turnCount !== target.turnCount || next.activeMessages.length !== target.activeMessages.length)) {
@@ -1376,10 +1413,11 @@ export default function GameView() {
         });
         if (outcome.interrupted) {
           const result = await exitDialogue({ interrupted: true, read: () => read(target.id), update: recordTurn, apiKey: settings.apiKey, models: settings.models });
+          settled = result.memoriesPreserved;
           setNotice(result.memoriesPreserved
             ? "The scene interrupts — the conversation is cut short."
             : "The scene interrupts — the conversation is cut short. Some of its memories could not be saved.");
-        } else await closeConversation(target.id, decided?.shift);
+        } else settled = await closeConversation(target.id, decided?.shift);
       } else {
         const played = await runTurn({
           session: scene, input: bakedAction, typedInput: action, opening, startsDanger: Boolean(decided?.shift?.danger), apiKey: settings.apiKey, models: settings.models,
@@ -1391,9 +1429,11 @@ export default function GameView() {
             const current = streamStore.read();
             if (current) streamStore.write({ ...current, prose });
           },
-          onFactsError: (kind) => showError(kind === "extraction-failed"
-            ? "Memory extraction failed for this turn — a transient model error. Your story was saved; the ledger may be missing this turn's memories."
-            : "Some campaign memory updates could not be validated — see this turn's details for what was rejected. Your story was saved."),
+          onFactsError: (kind) => {
+            if (kind !== "extraction-failed") return;
+            settled = false;
+            showError(MEMORY_LOST);
+          },
           onPipelineWarning: handlePipelineWarning,
           onMessage: (message, narratedSession) => {
             if (settingsRef.current.ui.autoNarrationSpeech) listen(message, narratedSession);
@@ -1402,6 +1442,7 @@ export default function GameView() {
         if (played && settingsRef.current.ui.autoSceneImages) void paint(played.session, played.message, true);
       }
     } catch (error) {
+      settled = false;
       const turnSaved = read(target.id)?.turnCount !== target.turnCount;
       if (!turnSaved && !localRequest) {
         updateInput(action, target.id);
@@ -1416,8 +1457,13 @@ export default function GameView() {
     } finally {
       operationStore.write(null);
       streamStore.write(null);
+      playQueuedAction(target.id, settled);
     }
   }
+
+  useEffect(() => {
+    sendRef.current = send;
+  });
 
   async function confirmDice() {
     const target = session;
@@ -1429,6 +1475,7 @@ export default function GameView() {
     operationStore.write("turn");
     setNotice("");
     setPipelineWarnings({});
+    let settled = true;
     try {
       const committed = commitDiceRoll(target, update(target.id));
       if (!committed) throw new Error("The dice check could not be committed.");
@@ -1450,10 +1497,11 @@ export default function GameView() {
         });
         if (outcome.interrupted) {
           const result = await exitDialogue({ interrupted: true, read: () => read(target.id), update: update(target.id), apiKey: settings.apiKey, models: settings.models });
+          settled = result.memoriesPreserved;
           setNotice(result.memoriesPreserved
             ? "The scene interrupts — the conversation is cut short."
             : "The scene interrupts — the conversation is cut short. Some of its memories could not be saved.");
-        } else await closeConversation(target.id, target.pendingDiceCheck.conversationShift);
+        } else settled = await closeConversation(target.id, target.pendingDiceCheck.conversationShift);
       } else {
         const scene = await runTurn({
           session: read(target.id) ?? target, input: committed.plan.playerInput, typedInput: committed.typedInput, opening: false, startsDanger: Boolean(target.pendingDiceCheck.conversationShift?.danger),
@@ -1466,9 +1514,11 @@ export default function GameView() {
             const current = streamStore.read();
             if (current) streamStore.write({ ...current, prose });
           },
-          onFactsError: (kind) => showError(kind === "extraction-failed"
-            ? "Memory extraction failed for this turn — a transient model error. Your story was saved; the ledger may be missing this turn's memories."
-            : "Some campaign memory updates could not be validated — see this turn's details for what was rejected. Your story was saved."),
+          onFactsError: (kind) => {
+            if (kind !== "extraction-failed") return;
+            settled = false;
+            showError(MEMORY_LOST);
+          },
           onPipelineWarning: handlePipelineWarning,
           onMessage: (message, narratedSession) => {
             if (settingsRef.current.ui.autoNarrationSpeech) listen(message, narratedSession);
@@ -1477,12 +1527,14 @@ export default function GameView() {
         if (scene && settingsRef.current.ui.autoSceneImages) void paint(scene.session, scene.message, true);
       }
     } catch (error) {
+      settled = false;
       showError(read(target.id)?.turnCount !== target.turnCount
         ? "Your turn was saved, but its follow-up work could not finish."
         : `${describeTurnFailure(error)} Your roll is saved, so trying again will not roll again.`);
     } finally {
       operationStore.write(null);
       streamStore.write(null);
+      playQueuedAction(target.id, settled);
     }
   }
 
@@ -1664,7 +1716,9 @@ export default function GameView() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void send(input);
+    if (isQueued) return;
+    if (catchingUp) queueAction(input);
+    else void send(input);
   }
 
   function closeTopbarMenu() {
@@ -1700,7 +1754,11 @@ export default function GameView() {
   const blocked = Boolean(operation || driveSyncing || session?.pendingCompression);
   const mutationLocked = Boolean(operation) || driveSyncing || campaigns.loading || campaigns.unavailable;
   const chapter = (session?.chapters.length ?? 0) + 1;
-  const hasActionDeck = Boolean(session && !activeStream && !session.pendingCompression && suggestions.length);
+  // the narration is saved and readable, and only its follow-up work is still running
+  const catchingUp = Boolean(operation === "turn" && activeStream && !streamDraftVisible && !driveSyncing && !session?.pendingCompression && !session?.pendingDiceCheck);
+  const composerLocked = blocked && !catchingUp;
+  const isQueued = Boolean(queuedAction && queuedAction.sessionId === session?.id);
+  const hasActionDeck = Boolean(session && (!activeStream || catchingUp) && !session.pendingCompression && suggestions.length);
   const characterLinks = { match: matchCharacters, characters: session?.characterFacts ?? [], onCharacter: (characterId: string) => setJournal({ characterId }) };
 
   const renderMessage = (message: ChatMessage) => session && (message.role === "gm"
@@ -1728,7 +1786,9 @@ export default function GameView() {
                   onPaint={() => settings.apiKey ? void paint(session, message) : setShowSettings(true)} />
               : <div key={message.id} className={message.dialogue ? "player-line max-w-2xl !py-2.5 border-emerald-900/30!" : "player-line max-w-2xl"}>
                   <p className="eyebrow">{message.role === "player" ? "You" : "Story note"}</p>
-                  <p className="mt-2 whitespace-pre-wrap break-words">{message.prose}</p>
+                  {message.dialogue
+                    ? <div className="mt-2 break-words"><DialogueProse text={message.prose} {...characterLinks} /></div>
+                    : <p className="mt-2 whitespace-pre-wrap break-words">{message.prose}</p>}
                   {gmMode && message.role === "player" && message.typedInput && <p className="mt-2 border-t border-stone-700/60 pt-1.5 text-xs text-stone-500">Typed: <span className="whitespace-pre-wrap">{message.typedInput}</span></p>}
                   {gmMode && message.role === "player" && editableLatestGm && latestGm && message.turnNumber === latestGm.turnNumber && !message.dialogue && <button type="button" className="subtle-button mt-1.5 text-xs text-amber-300!" disabled={mutationLocked}
                     onClick={() => setEditInputMessageId(message.id)}><Pencil size={12} aria-hidden="true" /> Edit input</button>}
@@ -1738,7 +1798,7 @@ export default function GameView() {
               busy={operation === "turn"} compact failure={notice} onConfirm={() => void confirmDice()} onCancel={cancelDice} />}
             {(activeStream || operation === "turn") && <>
               {streamDraftVisible && activeStream?.input && <div className="player-line turn-enter max-w-2xl"><p className="eyebrow">You</p><p className="mt-2 whitespace-pre-wrap break-words">{activeStream.input}</p></div>}
-              {streamDraftVisible && activeStream?.prose && <div className="prose-stream max-w-2xl"><Prose text={activeStream.prose} {...characterLinks} /></div>}
+              {streamDraftVisible && activeStream?.prose && <div className="prose-stream max-w-2xl">{session.activeDialogue ? <DialogueProse text={activeStream.prose} {...characterLinks} /> : <Prose text={activeStream.prose} {...characterLinks} />}</div>}
               {activeStream
                 ? <TurnProgressCard progress={activeStream.progress} />
                 : <p className="subtle-button" role="status"><LoaderCircle className="motion-safe:animate-spin" size={14} /> Updating…</p>}
@@ -1900,9 +1960,10 @@ export default function GameView() {
                 {actionsOpen ? "Hide suggestions" : "Show suggestions"}
               </button>}
             </div>}
+            {isQueued && <p role="status" className="mb-3 text-sm text-stone-300">Your action plays as soon as the last turn is saved.</p>}
             {notice && <p role="status" className="mb-3 text-sm text-rose-300">{notice}</p>}
             {pipelineWarnings["memory-recall"] && <p role="status" className="mb-3 text-sm text-amber-300">The GM may have missed an older memory this turn. It will look again next turn.</p>}
-            {pipelineWarnings["turn-decisions"] && <p role="status" className="mb-3 text-sm text-amber-300">Scene and chapter checks degraded: conservative defaults were used for this turn. They retry automatically next turn.</p>}
+            {pipelineWarnings["turn-decisions"] && <p role="status" className="mb-3 text-sm text-amber-300">The game could not check for a new scene or chapter this turn. It will check again next turn.</p>}
             {session.pendingCompression && <section className="compression-banner my-3" aria-label="End of chapter">
               <p className="text-sm"><strong>{session.pendingCompression.reason}</strong> — End Chapter {chapter} here? Its story is summed up in your journal, and the next chapter begins.</p>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -1923,37 +1984,40 @@ export default function GameView() {
                   event.preventDefault();
                   if (input.trim()) event.currentTarget.form?.requestSubmit();
                 }}
-                disabled={blocked || session.turnCount === 0 || Boolean(session.pendingDiceCheck)} />
+                disabled={composerLocked || session.turnCount === 0 || Boolean(session.pendingDiceCheck)} />
               <div className="flex items-center justify-between gap-3 pb-2 pl-4 pr-2">
                 <p id="composer-shortcuts" className="text-xs leading-snug text-stone-400 max-sm:sr-only [[data-compact]_&]:sr-only">Enter adds a new line · Ctrl/⌘ + Enter sends</p>
                 <div className="ml-auto flex shrink-0 items-center gap-2">
                   <DictationButton key={session.id} apiKey={settings.apiKey} model={settings.models.sttModel}
                     vocabulary={[...new Set([session.playerProperties?.name, ...session.characterFacts.map(({ name }) => name)].filter((name): name is string => Boolean(name?.trim())))]}
-                    disabled={blocked || session.turnCount === 0}
+                    disabled={composerLocked || session.turnCount === 0}
                     onText={(text) => {
                       const current = composerInput.current?.value ?? "";
                       updateInput(current.trim() ? current.trimEnd() + " " + text : text);
                       showError("");
                     }}
                     onError={showError} onMissingKey={() => setShowSettings(true)} onGenerationCost={generationCostReporter(session.id)} />
-                  <button type="submit" className="button button-primary min-h-10 shrink-0 rounded-xl!" disabled={blocked || session.turnCount === 0 || !input.trim() || Boolean(session.pendingDiceCheck)}>
+                  {isQueued
+                    // the keys stop this press from landing on the Send button that replaces it
+                    ? <button key="cancel" type="button" className="button min-h-10 shrink-0 rounded-xl!" onClick={() => queuedActionStore.write(null)}>Don&apos;t send</button>
+                    : <button key="send" type="submit" className="button button-primary min-h-10 shrink-0 rounded-xl!" disabled={composerLocked || session.turnCount === 0 || !input.trim() || Boolean(session.pendingDiceCheck)}>
                     <ArrowUp size={16} aria-hidden="true" /> Send
-                  </button>
+                  </button>}
                 </div>
               </div>
             </form>
             <div id="action-drawer" className="pb-4" hidden={!actionsOpen || !hasActionDeck}>
-            {!activeStream && !session.pendingCompression && suggestions.length > 0 && <section className="mb-3" aria-label="Possible vectors">
+            {hasActionDeck && <section className="mb-3" aria-label="Possible vectors">
               <p className="sr-only">{session.activeDialogue ? "Ways to answer" : "Suggested actions"}</p>
               <div className="suggestion-strip">
                 {suggestions.map((vector, index) => {
                   const text = stripStoryMarkup(vector);
                   return <div key={index} style={{ "--order": index } as CSSProperties} className="suggestion relative flex">
-                    <button type="button" className="vector flex w-full max-w-full items-start gap-2.5 rounded-xl! py-2.5! pl-3! pr-12! text-left text-xs! leading-snug [overflow-wrap:anywhere] focus-visible:outline-offset-[-2px]!" disabled={blocked} onClick={() => void send(vector)}>
+                    <button type="button" className="vector flex w-full max-w-full items-start gap-2.5 rounded-xl! py-2.5! pl-3! pr-12! text-left text-xs! leading-snug [overflow-wrap:anywhere] focus-visible:outline-offset-[-2px]!" disabled={composerLocked} onClick={() => catchingUp ? queueAction(text) : void send(vector)}>
                       <span className="mt-px grid size-5 shrink-0 place-items-center rounded-full border border-amber-200/30 bg-amber-200/10 text-[11px] font-semibold tabular-nums text-amber-200/90" aria-hidden="true">{index + 1}</span>
                       <span className="min-w-0">{text}</span>
                     </button>
-                    <button type="button" className="subtle-button absolute inset-y-0 right-0 w-11 rounded-r-xl text-amber-200/70! hover:text-amber-100! focus-visible:outline-offset-[-2px]!" disabled={blocked || Boolean(session.pendingDiceCheck)}
+                    <button type="button" className="subtle-button absolute inset-y-0 right-0 w-11 rounded-r-xl text-amber-200/70! hover:text-amber-100! focus-visible:outline-offset-[-2px]!" disabled={composerLocked || Boolean(session.pendingDiceCheck)}
                       aria-label={`Edit before sending: ${text}`} title="Edit before sending" onClick={() => editSuggestion(text)}>
                       <Pencil size={14} aria-hidden="true" />
                     </button>

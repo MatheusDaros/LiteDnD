@@ -62,6 +62,11 @@ describe("worst-case untrusted text", () => {
 describe("linear replacements for backtracking cleanups", () => {
   it("splits a voiced intent from the narration without rescanning blank lines", () => {
     expect(splitVoicedIntent("YOU: I wave.\n\n  GUARD: Halt.")).toEqual({ voicedIntent: "I wave.", rest: "GUARD: Halt." });
+    expect(splitVoicedIntent('YOU: *I sit.* "An ale."\n\n*He grunts.*\n\nGUARD: Aye.')).toEqual({ voicedIntent: '*I sit.* "An ale."', rest: "*He grunts.*\n\nGUARD: Aye." });
+    expect(splitVoicedIntent('YOU: "An ale."\n\n"And quickly."\n\nHe grunts.')).toEqual({ voicedIntent: '"An ale."\n\n"And quickly."', rest: "He grunts." });
+    for (const more of ["„Und schnell.“", "「早く」", "« Vite. »", "— Rápido."]) {
+      expect(splitVoicedIntent(`YOU: "An ale."\n\n${more}\n\nHe grunts.`)).toEqual({ voicedIntent: `"An ale."\n\n${more}`, rest: "He grunts." });
+    }
     expect(splitVoicedIntent("YOU: I wave.")).toEqual({ voicedIntent: "I wave.", rest: "" });
     expect(splitVoicedIntent("The gate opens.")).toEqual({ rest: "The gate opens." });
     expect(splitVoicedIntent("YOU:")).toEqual({ rest: "YOU:" });

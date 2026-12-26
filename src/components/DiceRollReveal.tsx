@@ -62,7 +62,7 @@ export function DiceRollReveal({ reveal, onDone }: { reveal: DiceReveal; onDone:
   const settled = stage !== "rolling";
   const outcome = OUTCOMES[roll.outcome];
   const diceCount = roll.componentRolls.reduce((sum, { naturalRolls }) => sum + naturalRolls.length, 0);
-  const size = diceCount === 1 ? 184 : diceCount <= 2 ? 136 : 92;
+  const size = diceCount === 1 ? 184 : diceCount <= 2 ? 136 : diceCount <= 4 ? 92 : 66;
   const effect = secret || !settled ? undefined : roll.outcome;
 
   return <dialog ref={dialog} className="dice-reveal" aria-label="Dice roll" data-stage={stage} data-effect={effect}
@@ -76,7 +76,7 @@ export function DiceRollReveal({ reveal, onDone }: { reveal: DiceReveal; onDone:
       onClick={() => setStage(settled ? "leaving" : "landed")}>
       <span className="dice-reveal-content">
         <span className="font-serif text-xl text-stone-100 sm:text-2xl">{plan.actionSummary}</span>
-        <span className="dice-reveal-dice">
+        <span className="dice-reveal-dice" data-paired={componentCount > 2 || undefined}>
           {settled && <span className="dice-reveal-glow" aria-hidden="true" />}
           {effect === "criticalSuccess" && <span className="dice-reveal-sparks" aria-hidden="true">
             {Array.from({ length: 18 }, (_, index) => <i key={index} style={{ "--angle": `${index * 20}deg`, "--reach": `${7 + (index % 3) * 2.2}rem` } as CSSProperties} />)}

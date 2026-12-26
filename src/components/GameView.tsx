@@ -374,7 +374,8 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
 function SceneBackdrop({ imageId }: { imageId?: string }) {
   const image = useStoredImage(imageId);
   return <div className="scene-backdrop" aria-hidden="true">
-    {image && <div key={imageId} className="scene-backdrop-art" style={{ backgroundImage: `url(${JSON.stringify(image)})` }} />}
+    {/* eslint-disable-next-line @next/next/no-img-element -- scene art is a local data URL */}
+    {image && <img key={imageId} src={image} alt="" className="scene-backdrop-art" />}
     <Embers />
   </div>;
 }

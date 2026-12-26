@@ -573,8 +573,10 @@ button, a, textarea, input, select {
 .scene-backdrop-art {
   position: absolute;
   inset: -4rem;
-  background-position: center;
-  background-size: cover;
+  width: calc(100% + 8rem);
+  max-width: none;
+  height: calc(100% + 8rem);
+  object-fit: cover;
   filter: blur(36px) saturate(1.2);
   opacity: 0.16;
   mask-image: linear-gradient(#000, transparent 85%);
@@ -798,6 +800,12 @@ button, a, textarea, input, select {
 
 .dice-reveal-dice > * {
   position: relative;
+}
+
+.dice-reveal-dice[data-paired] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.9rem 1rem;
 }
 
 .dice-reveal-dice > .dice-reveal-glow, .dice-reveal-dice > .dice-reveal-sparks {

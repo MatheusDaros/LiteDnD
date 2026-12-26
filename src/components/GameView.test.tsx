@@ -30,6 +30,7 @@ vi.mock("@/lib/geminiClient", async (importOriginal) => ({
 }));
 vi.mock("@/lib/dialogue", { spy: true });
 vi.mock("@/lib/characterLinks", { spy: true });
+vi.mock("./DiceRollReveal", () => ({ DiceRollReveal: () => null }));
 vi.mock("@/lib/storage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/storage")>()),
   loadSessions: vi.fn(),
@@ -115,6 +116,7 @@ it("starts recall before dice preparation resolves, binds the roll, and handles 
   const gate = Promise.withResolvers<Awaited<ReturnType<typeof gemini.assessDiceGate>>>();
   const planning = Promise.withResolvers<DiceCheckPlan>();
   const rejectedRecall = Promise.withResolvers<Awaited<ReturnType<typeof gemini.recallNarrationJournalMemories>>>();
+  const pendingRecall = Promise.withResolvers<Awaited<ReturnType<typeof gemini.recallNarrationJournalMemories>>>();
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
@@ -159,9 +161,40 @@ it("starts recall before dice preparation resolves, binds the roll, and handles 
       expect(container.querySelector('[aria-label="Dice check"]')).not.toBeNull();
       await act(async () => { rejectedRecall.reject(new Error("Unused recall failed")); });
       expect(gemini.streamNarration).not.toHaveBeenCalled();
+      await act(async () => {
+        Array.from(container.querySelectorAll<HTMLButtonElement>('[aria-label="Dice check"] button'))
+          .find((button) => button.textContent === "Cancel")?.click();
+      });
+      expect(container.querySelector('[aria-label="Dice check"]')).toBeNull();
     } finally {
       recall.mockRestore();
     }
+
+    vi.mocked(gemini.recallNarrationJournalMemories).mockClear().mockReturnValueOnce(pendingRecall.promise);
+    vi.mocked(gemini.assessDiceGate).mockResolvedValueOnce({ ...rollGate, passive: false });
+    vi.mocked(gemini.planDiceCheck).mockResolvedValueOnce({ ...plan, id: "confirmed", turnNumber: 3 });
+    await act(async () => { await automation.send("Cross the pier again"); });
+    const rollButton = Array.from(container.querySelectorAll<HTMLButtonElement>('[aria-label="Dice check"] button'))
+      .find((button) => button.textContent?.includes("Roll the dice"));
+    expect(rollButton).toBeDefined();
+    await act(async () => { rollButton?.click(); });
+    expect(gemini.recallNarrationJournalMemories).toHaveBeenCalledTimes(1);
+    expect(gemini.streamNarration).not.toHaveBeenCalled();
+    await act(async () => { pendingRecall.resolve({ memories: [] }); });
+    expect(gemini.recallNarrationJournalMemories).toHaveBeenCalledTimes(1);
+    expect(gemini.streamNarration).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      prompt: expect.stringMatching(/Committed Dice Result[\s\S]*Cross the slippery boards/),
+    }));
+    vi.mocked(gemini.recallNarrationJournalMemories).mockClear();
+    vi.mocked(gemini.assessDiceGate).mockResolvedValueOnce({ ...rollGate, passive: false });
+    vi.mocked(gemini.planDiceCheck).mockResolvedValueOnce({ ...plan, id: "changed", turnNumber: 4, playerInput: "Climb off the pier." });
+    await act(async () => { await automation.send("Try another way"); });
+    await act(async () => {
+      Array.from(container.querySelectorAll<HTMLButtonElement>('[aria-label="Dice check"] button'))
+        .find((button) => button.textContent?.includes("Roll the dice"))?.click();
+    });
+    expect(vi.mocked(gemini.recallNarrationJournalMemories).mock.calls.map(([request]) => request.playerInput))
+      .toEqual(["Walk down the pier.", "Climb off the pier."]);
   } finally {
     await act(async () => { root.unmount(); });
     container.remove();

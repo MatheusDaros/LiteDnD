@@ -542,6 +542,23 @@ function VisualPromptDialog({ prompt, onClose }: { prompt: string; onClose: () =
 // Async campaign writes can outlive a route instance; their state must survive client-side remounts too.
 type SharedOperation = "turn" | "chapter" | "import" | "setup" | null;
 type SharedStream = { id: string; previousTurn: number; input: string; prose: string; progress: TurnProgressState } | null;
+type PendingDiceRecall = {
+  planId: string;
+  input: string;
+  session: GameSession;
+  model: string;
+  result: ReturnType<typeof startNarrationRecall>;
+};
+
+function diceRecallContext(session: GameSession) {
+  return JSON.stringify({
+    scene: session.currentSceneLabel,
+    journal: session.ledger.journal,
+    pressures: session.systemPressures ?? [],
+    roster: session.characterFacts.map(({ id, name }) => [id, name]),
+    transcript: session.activeMessages.slice(-4).map(({ role, rawText, prose }) => [role, rawText.slice(0, 500), prose]),
+  });
+}
 
 const MEMORY_LOST = "Your story is saved, but the GM may forget this turn. To fix that, regenerate the turn from GM Tools.";
 /** An action written while the last turn finishes saving. The text itself stays in the action box until it plays. */
@@ -695,6 +712,7 @@ export default function GameView() {
   const narrationSpeech = useNarrationSpeech();
   const coarsePointer = useCoarsePointer();
   const setupOpen = useRef(false);
+  const pendingDiceRecall = useRef<PendingDiceRecall | null>(null);
   const thread = useRef<HTMLDivElement>(null);
   const composerInput = useRef<HTMLTextAreaElement>(null);
   const topbarMenu = useRef<HTMLDetailsElement>(null);
@@ -1427,6 +1445,7 @@ export default function GameView() {
     const action = value.trim();
     if (campaignMutationBusy() || !target || target.pendingCompression || (!opening && !action) || (!opening && target.pendingDiceCheck)) return;
     if (opening && target.turnCount !== 0) return;
+    pendingDiceRecall.current = null;
     const localRequest = !opening && asksToEndChapter(target, action);
     if (localRequest && inEncounter(target)) {
       setNotice(chapterWait(target));
@@ -1508,6 +1527,10 @@ export default function GameView() {
           session: target, input: bakedAction, typedInput: action, conversationShift: decided?.shift ?? undefined, apiKey: settings.apiKey, models: settings.models, update: recordTurn, onProgress: advanceStreamPhase,
         });
         if (preparation.kind === "pending") {
+          if (recall) pendingDiceRecall.current = {
+            planId: preparation.pending.plan.id, input: bakedAction, session: target,
+            model: settings.models.decisionModel, result: recall,
+          };
           updateInput("", target.id);
           return;
         }
@@ -1588,14 +1611,21 @@ export default function GameView() {
     try {
       const committed = commitDiceRoll(target, update(target.id));
       if (!committed) throw new Error("The dice check could not be committed.");
+      const pendingRecall = pendingDiceRecall.current;
+      pendingDiceRecall.current = null;
       if (!target.pendingDiceCheck.roll) setDiceReveal({ sessionId: target.id, plan: committed.plan, roll: committed.roll });
       beginTurnStream(target, committed.plan.playerInput, "remembering");
       await openConversation(target.id, target.pendingDiceCheck.conversationShift);
-      if (read(target.id)?.activeDialogue) {
+      const current = read(target.id) ?? target;
+      const recall = pendingRecall && pendingRecall.planId === committed.plan.id
+        && pendingRecall.input === committed.plan.playerInput && pendingRecall.model === settings.models.decisionModel
+        && pendingRecall.session.id === current.id && pendingRecall.session.turnCount === current.turnCount
+        && diceRecallContext(pendingRecall.session) === diceRecallContext(current) ? pendingRecall.result : undefined;
+      if (current.activeDialogue) {
         const outcome = await runDialogueExchange({
-          session: read(target.id) ?? target, input: committed.plan.playerInput, typedInput: committed.typedInput, apiKey: settings.apiKey, models: settings.models,
+          session: current, input: committed.plan.playerInput, typedInput: committed.typedInput, apiKey: settings.apiKey, models: settings.models,
           read: () => read(target.id), update: update(target.id),
-          dice: committed,
+          dice: committed, recall,
           onMessage: speakReply,
           onRetry: markStreamSlow,
           onProgress: advanceStreamPhase,
@@ -1608,11 +1638,11 @@ export default function GameView() {
         } else settled = await closeConversation(target.id, target.pendingDiceCheck.conversationShift);
       } else {
         const scene = await runTurn({
-          session: read(target.id) ?? target, input: committed.plan.playerInput, typedInput: committed.typedInput, opening: false,
+          session: current, input: committed.plan.playerInput, typedInput: committed.typedInput, opening: false,
           apiKey: settings.apiKey, models: settings.models,
           autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
           read: () => read(target.id), update: update(target.id),
-          dice: committed,
+          dice: committed, recall,
           onProgress: advanceStreamPhase,
           onProse: publishStreamProse,
           onFactsError: (kind) => {
@@ -1642,6 +1672,7 @@ export default function GameView() {
   function cancelDice() {
     const target = session;
     if (!target?.pendingDiceCheck || target.pendingDiceCheck.status !== "awaiting-confirmation") return;
+    pendingDiceRecall.current = null;
     const playerInput = target.pendingDiceCheck.typedInput ?? target.pendingDiceCheck.plan.playerInput;
     cancelDiceCheck(update(target.id));
     updateInput(playerInput, target.id);

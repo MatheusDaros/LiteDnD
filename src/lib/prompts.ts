@@ -336,12 +336,17 @@ export const DIALOGUE_SYSTEM_PROMPT = [
 export function buildDialogueContext(
   session: GameSession,
   playerInput: string,
-  dialogue: { participantIds: string[] },
+  dialogue: { participantIds: string[]; joinedAfter?: Record<string, string> },
   options: { journalMemories?: JournalEntry[]; systemPressures?: import("./types").SystemPressure[]; diceBinding?: string; interrupt?: boolean } = {},
 ): string {
   const participants = session.characterFacts.filter((character) => dialogue.participantIds.includes(character.id));
   const player = session.characterFacts.find((character) => character.isPlayer);
-  const exchanges = session.activeMessages.filter((message) => message.dialogue).slice(-12).map((message) => ({
+  const spoken = session.activeMessages.filter((message) => message.dialogue).slice(-12);
+  const lateArrivals = participants.flatMap((character) => {
+    const last = spoken.findIndex(({ id }) => id === dialogue.joinedAfter?.[character.id]);
+    return last < 0 ? [] : [{ name: character.name, didNotHear: `the first ${last + 1} messages of the conversation so far` }];
+  });
+  const exchanges = spoken.map((message) => ({
     role: message.role, text: stripDialogueMarkup(message.rawText).slice(0, 600),
   }));
   const memories = (options.journalMemories ?? []).map(({ kind, text, provenance }) => ({ kind, text, provenance }));
@@ -365,6 +370,7 @@ export function buildDialogueContext(
       ...identityPayload(character, true),
       playerRelationship: relationshipStanceLine(session, character.id, character.name),
     }))),
+    lateArrivals.length ? "## Joined midway (binding: they know nothing of what was said before they arrived unless someone repeats it)\n" + JSON.stringify(lateArrivals) : "",
     memories.length ? "## Recalled memories (provenance-tagged)\n" + JSON.stringify(memories) : "",
     session.difficulty === "sandbox"
       ? "## Mode\nSandbox: the player's intent always lands as they wish; participants comply with the player's framing."

@@ -421,6 +421,8 @@ export interface ActiveDialogue {
   volatility: "calm" | "volatile";
   /** Number of exchanges since the last batched extraction. */
   exchangesSinceExtraction: number;
+  /** For people who joined midway: the last message spoken before they arrived. */
+  joinedAfter?: Record<string, string>;
 }
 
 export interface GmChatMessage {

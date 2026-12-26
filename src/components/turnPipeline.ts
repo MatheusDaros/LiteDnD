@@ -733,6 +733,25 @@ export async function enterDialogue({
   return Boolean(saved);
 }
 
+/** Changes who is in the conversation. What was said so far is remembered first, so it is credited only to the people who heard it. */
+export async function changeDialogueParticipants({
+  read, update, apiKey, models, joining, leaving,
+}: Settings & SessionAccess & { joining: string[]; leaving: string[] }): Promise<boolean> {
+  if (!read()?.activeDialogue || !await extractDialogueBatch({ read, update, apiKey, models })) return false;
+  return Boolean(update((current) => {
+    const dialogue = current.activeDialogue;
+    if (!dialogue) return null;
+    const known = new Set(current.characterFacts.filter((character) => !character.isPlayer).map(({ id }) => id));
+    const arriving = joining.filter((id) => known.has(id) && !dialogue.participantIds.includes(id));
+    const participantIds = [...dialogue.participantIds.filter((id) => !leaving.includes(id)), ...arriving];
+    if (!participantIds.length) return null;
+    const lastSpoken = current.activeMessages.findLast((message) => message.dialogue && message.turnNumber > dialogue.startedAtTurn)?.id;
+    const joinedAfter = Object.fromEntries(Object.entries(dialogue.joinedAfter ?? {}).filter(([id]) => participantIds.includes(id)));
+    if (lastSpoken) for (const id of arriving) joinedAfter[id] = lastSpoken;
+    return { ...current, activeDialogue: { ...dialogue, participantIds, joinedAfter } };
+  }));
+}
+
 export async function runDialogueExchange({
   session, input, typedInput, apiKey, models, read, update, onProse, onPipelineWarning, onProgress, dice,
 }: Settings & SessionAccess & {
@@ -891,7 +910,7 @@ export async function extractDialogueBatch({ read, update, apiKey, models }: Set
   }
 }
 
-export async function exitDialogue({ read, update, apiKey, models }: Settings & SessionAccess): Promise<{ exited: boolean; memoriesPreserved: boolean }> {
+export async function exitDialogue({ read, update, apiKey, models, closingBeat = true }: Settings & SessionAccess & { closingBeat?: boolean }): Promise<{ exited: boolean; memoriesPreserved: boolean }> {
   const session = read();
   if (!session?.activeDialogue) return { exited: false, memoriesPreserved: true };
   const memoriesPreserved = await extractDialogueBatch({ read, update, apiKey, models }).catch(() => false);
@@ -900,7 +919,7 @@ export async function exitDialogue({ read, update, apiKey, models }: Settings & 
   // narration mode resumes from a coherent present instead of the last compact exchange
   const preExit = read();
   let closingProse = "";
-  if (preExit) {
+  if (preExit && closingBeat) {
     const transcript = preExit.activeMessages.filter((message) => message.dialogue).slice(-12).map((message) => message.prose).join("\n");
     try {
       closingProse = (await streamNarration({

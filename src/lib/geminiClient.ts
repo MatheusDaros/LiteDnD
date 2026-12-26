@@ -432,21 +432,18 @@ const stringSchema = { type: "string" };
 const stringArraySchema = { type: "array", items: stringSchema };
 
 async function generateJson(
-  { apiKey, model, thinkingLevel, costKind, onGenerationCost }: ModelRequest,
+  request: ModelRequest,
   contents: string,
   responseJsonSchema: object,
   automaticThinkingLevel: ThinkingDepth = "LOW",
 ): Promise<unknown> {
+  const { apiKey, model, thinkingLevel, costKind } = request;
   const response = await createClient(apiKey).models.generateContent({
     model,
     contents,
     config: { responseMimeType: "application/json", responseJsonSchema, ...generateThinking(model, resolveThinkingLevel(thinkingLevel, automaticThinkingLevel)) },
   });
-  try {
-    onGenerationCost?.(measuredGenerationCost(costKind ?? "other", model, generationUsageFromMetadata(response.usageMetadata)));
-  } catch (error) {
-    console.warn("Generation cost could not be recorded", error);
-  }
+  reportMeasuredCost(request, costKind ?? "other", generationUsageFromMetadata(response.usageMetadata));
   if (!response.text?.trim()) throw new Error("Google AI returned no structured text.");
   try {
     return JSON.parse(response.text);

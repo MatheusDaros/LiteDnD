@@ -249,6 +249,7 @@ export async function rewriteEditedTurnMemory({
       activeMessages: rebuilt.session.activeMessages.map((entry) =>
         entry.id === latest.id ? {
           ...entry, danger, inventoryDelta: inventoryDelta.length ? inventoryDelta : undefined,
+          memoryRejections: rejected.length ? rejected.map((rejection) => `${rejection.section}[${rejection.index}]: ${rejection.reason}`) : undefined,
           // the edit rewrote this turn's words and memory: any branched variants are answers to
           // the pre-edit fiction and must never be restorable — canon is the edit, solidified
           variants: undefined, canonIndex: undefined, ledgerPatch: undefined,

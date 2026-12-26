@@ -1,18 +1,11 @@
 "use client";
 
 import { ArrowUp, Bot, LoaderCircle, RotateCcw, RotateCw, Search, Sparkles, User } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
 import type { SetupAssistantChatMessage, SetupAssistantProgress, SetupAssistantResult, SetupPromptKind } from "@/lib/geminiClient";
 import { sampleSetupExamples } from "@/lib/setupExamples";
+import type { AssistantMessage, SetupChats, SetupInputs } from "@/lib/setupDraft";
 import type { CharacterSetupProperties } from "@/lib/types";
-
-type AssistantMessage = SetupAssistantChatMessage & {
-  id: string;
-  usedWebSearch?: boolean;
-  draftChanged?: boolean;
-  searchQuery?: string;
-  sources?: { title: string; url: string }[];
-};
 
 export type SetupSnapshot = {
   draft: string;
@@ -31,21 +24,23 @@ function sameProperties(left: CharacterSetupProperties, right: CharacterSetupPro
   });
 }
 
-export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, onSettings, onSubmit, onApply, onRestore, onBusyChange }: {
+export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, chats, onChatsChange: setChats, inputs, onInputsChange: setInputs, onSettings, onSubmit, onApply, onRestore, onBusyChange }: {
   kind: SetupPromptKind;
   draft: string;
   properties: CharacterSetupProperties;
   hasKey: boolean;
   disabled: boolean;
+  chats: SetupChats;
+  onChatsChange: Dispatch<SetStateAction<SetupChats>>;
+  inputs: SetupInputs;
+  onInputsChange: Dispatch<SetStateAction<SetupInputs>>;
   onSettings: () => void;
   onSubmit: (instruction: string, history: SetupAssistantChatMessage[], onProgress: (progress: SetupAssistantProgress) => void) => Promise<SetupAssistantResult>;
   onApply: (result: SetupAssistantResult) => void;
   onRestore: (snapshot: SetupSnapshot) => void;
   onBusyChange: (busy: boolean) => void;
 }) {
-  const [chats, setChats] = useState<Record<SetupPromptKind, AssistantMessage[]>>({ world: [], character: [] });
   const [undoSnapshots, setUndoSnapshots] = useState<Partial<Record<SetupPromptKind, UndoRecord>>>({});
-  const [inputs, setInputs] = useState<Record<SetupPromptKind, string>>({ world: "", character: "" });
   const [exampleState, setExampleState] = useState(() => ({
     kind,
     choices: {

@@ -231,17 +231,18 @@ export function diffInventory(before: InventoryItem[], after: InventoryItem[]): 
   const lines: InventoryDeltaLine[] = [];
   const prior = new Map(before.map((item) => [item.id, item]));
   const current = new Map(after.map((item) => [item.id, item]));
+  const heldByPlayer = (item: InventoryItem) => item.holder.type === "player" ? { fromPlayer: true as const } : {};
   for (const [id, item] of current) {
     const beforeItem = prior.get(id);
     if (!beforeItem) {
       lines.push({ kind: "added", name: item.name, quantity: item.quantity, holder: item.holder });
       continue;
     }
-    if (beforeItem.quantity !== item.quantity) lines.push({ kind: "quantity", name: item.name, before: beforeItem.quantity, after: item.quantity });
-    if (JSON.stringify(beforeItem.holder) !== JSON.stringify(item.holder)) lines.push({ kind: "moved", name: item.name, holder: item.holder });
+    if (beforeItem.quantity !== item.quantity) lines.push({ kind: "quantity", name: item.name, before: beforeItem.quantity, after: item.quantity, ...heldByPlayer(beforeItem) });
+    if (JSON.stringify(beforeItem.holder) !== JSON.stringify(item.holder)) lines.push({ kind: "moved", name: item.name, holder: item.holder, ...heldByPlayer(beforeItem) });
   }
   for (const [id, item] of prior) {
-    if (!current.has(id)) lines.push({ kind: "removed", name: item.name, quantity: item.quantity });
+    if (!current.has(id)) lines.push({ kind: "removed", name: item.name, quantity: item.quantity, ...heldByPlayer(item) });
   }
   return lines;
 }

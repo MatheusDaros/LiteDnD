@@ -2,10 +2,10 @@
 
 import { Cloud, KeyRound, LoaderCircle, LogOut, RefreshCw, TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { advanceLocalApiKeyPastSynced, readLocalApiKeyForSync, resolveSyncedApiKey } from "@/lib/apiKeySync";
+import { readLocalApiKeyForSync, sameSyncedApiKey } from "@/lib/apiKeySync";
 import { synchronizeDrive } from "@/lib/driveSync";
 import { loadPlayerProfile, savePlayerProfile } from "@/lib/storage";
-import { mergePlayerProfiles } from "@/lib/driveBackup";
+import { mergePlayerProfiles, type SyncedApiKey } from "@/lib/driveBackup";
 import { ensureDriveSyncState, loadDriveSyncState, saveDriveSyncState, type DriveSyncState } from "@/lib/driveSyncState";
 import type { GoogleDriveConnection } from "@/lib/googleDrive";
 import { authorizeGoogleDriveVercel, disconnectGoogleDriveVercel } from "@/lib/vercelDriveAuth";
@@ -30,6 +30,7 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
   const [message, setMessage] = useState("");
   const [warning, setWarning] = useState("");
   const [error, setError] = useState("");
+  const [offeredKey, setOfferedKey] = useState<SyncedApiKey | null>(null);
 
   const working = disabled || busy !== null;
 
@@ -46,59 +47,49 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
   }
 
   async function runSync(state: DriveSyncState, auth: GoogleDriveConnection, prefix = "", retryLocalKeyChange = true) {
+    setOfferedKey(null);
     const beforeKey = readLocalApiKeyForSync();
-    const result = await synchronizeDrive(auth.accessToken, state, await readSessions(), { consent: state.apiKeySyncConsent, localKey: beforeKey });
+    const result = await synchronizeDrive(auth.accessToken, state, await readSessions(), { localKey: beforeKey });
     // reconcile against the latest local profile: narrators saved while sync was in flight
     // must survive — the merge is a union, so re-merging preserves both sides
     if (result.playerProfile) {
       const reconciled = mergePlayerProfiles(result.playerProfile, loadPlayerProfile());
       if (reconciled) savePlayerProfile(reconciled);
     }
-    const apiKeySyncEnabled = result.backup.apiKeySyncConsent?.enabled === true;
+    // consent may have changed in another tab while syncing, so it is never written back from the snapshot
     const next: DriveSyncState = {
-      ...state,
+      ...(loadDriveSyncState() ?? state),
       accountEmail: auth.email ?? state.accountEmail,
       tombstones: result.backup.tombstones,
       lastSyncAt: new Date().toISOString(),
     };
-    if (result.backup.apiKeySyncConsent) next.apiKeySyncConsent = result.backup.apiKeySyncConsent;
-    else delete next.apiKeySyncConsent;
     saveState(next);
     onSynced(result.sessions);
 
     let keyNote = "";
     let localKeyChangedDuringSync = false;
-    const syncedKey = apiKeySyncEnabled ? result.backup.syncedApiKey : undefined;
-    if (apiKeySyncEnabled) {
-      const currentKey = readLocalApiKeyForSync();
-      const resolution = resolveSyncedApiKey(beforeKey, currentKey, syncedKey);
-      if (resolution === "local-changed") {
-        advanceLocalApiKeyPastSynced(currentKey, syncedKey);
+    if (next.apiKeyUpload) {
+      if (!sameSyncedApiKey(readLocalApiKeyForSync(), beforeKey)) {
         if (retryLocalKeyChange) {
           await runSync(next, auth, prefix, false);
           return;
         }
-      }
-
-      localKeyChangedDuringSync = resolution === "local-changed" && retryLocalKeyChange === false;
-      if (resolution === "local-changed") {
+        localKeyChangedDuringSync = true;
         keyNote = " API key changed during sync; sync again to finish reconciling it.";
-      } else if (resolution === "apply-remote" && syncedKey) {
-        onApiKey(syncedKey.value, syncedKey.updatedAt);
-        if (syncedKey.value !== (beforeKey?.value ?? null)) {
-          keyNote = syncedKey.value ? " API key restored in this browser." : " API key removal synced.";
-        }
-      } else if (resolution === "up-to-date") {
+      } else if (result.offeredKey) {
+        setOfferedKey(result.offeredKey);
+        keyNote = " Drive holds a different API key choice; review it below.";
+      } else if (beforeKey?.value) {
         keyNote = " API key sync is up to date.";
       }
     }
 
     const warnings = [
-      apiKeySyncEnabled && result.hasLegacyKeyVault && !syncedKey?.value
+      next.apiKeyUpload && result.hasLegacyKeyVault && !result.offeredKey && !beforeKey?.value
         ? "This Drive backup still uses the older encrypted key format. Open LiteDnD on the device that created it and sync once, then this device can restore the plaintext key."
         : "",
       localKeyChangedDuringSync
-        ? "The API key changed while Drive sync was running, so the browser key was not overwritten."
+        ? "The API key changed while Drive sync was running."
         : "",
     ].filter(Boolean).join(" ");
     setWarning(warnings);
@@ -166,6 +157,7 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
     try {
       await disconnectGoogleDriveVercel();
       setConnection(null);
+      setOfferedKey(null);
       const current = ensureDriveSyncState();
       saveState({ ...current, accountEmail: undefined });
       setMessage("Google Drive disconnected on this device.");
@@ -177,14 +169,13 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
   }
 
   const account = connection?.email ?? syncState?.accountEmail;
-  const apiKeySyncEnabled = syncState?.apiKeySyncConsent?.enabled === true;
+  const apiKeySyncEnabled = syncState?.apiKeyUpload === true;
 
   function changeApiKeySync(enabled: boolean) {
-    const next = {
-      ...ensureDriveSyncState(),
-      apiKeySyncConsent: { enabled, updatedAt: new Date().toISOString() },
-    };
+    // switching sync off and on again offers a declined Drive key once more
+    const next = { ...ensureDriveSyncState(), apiKeyUpload: enabled, declinedApiKeyAt: undefined };
     saveState(next);
+    setOfferedKey(null);
     setError("");
     setWarning("");
     if (connection || account) {
@@ -192,8 +183,20 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
       return;
     }
     setMessage(enabled
-      ? "API key sync enabled. Sign in with Google to store or restore a key."
-      : "API key sync is off. Existing Drive backup copies are not erased.");
+      ? "API key sync enabled on this device. Sign in with Google to store or restore a key."
+      : "API key sync is off on this device. Existing Drive backup copies are not erased.");
+  }
+
+  function resolveOfferedKey(useDriveKey: boolean) {
+    if (!offeredKey) return;
+    if (useDriveKey) {
+      const now = new Date().toISOString();
+      onApiKey(offeredKey.value, offeredKey.updatedAt < now ? offeredKey.updatedAt : now);
+    } else {
+      saveState({ ...ensureDriveSyncState(), declinedApiKeyAt: offeredKey.updatedAt });
+    }
+    setOfferedKey(null);
+    setMessage(useDriveKey ? "API key updated from Google Drive." : "Kept this browser's API key setting.");
   }
 
   return <section className="journal-card" aria-labelledby="drive-backup-title">
@@ -203,7 +206,7 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
           <Cloud size={15} strokeWidth={1.8} className="accent" aria-hidden="true" /> Google Drive backup
         </h2>
         <p className="mt-1 text-xs leading-relaxed text-stone-400">
-          Sign in once with Google to sync campaigns through Drive’s hidden app-data area. Plaintext API key sync stays off until you explicitly enable it below.
+          Sign in once with Google to sync campaigns through Drive’s hidden app-data area. Plaintext API key sync stays off until you explicitly enable it below, separately on each device.
         </p>
       </div>
       {account && <span className="max-w-full truncate rounded-full border border-emerald-700/60 px-2 py-0.5 text-xs text-emerald-200">{account}</span>}
@@ -228,7 +231,7 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
             <KeyRound size={14} className="accent" aria-hidden="true" /> Plaintext API key sync
           </h3>
           <p className="mt-1 text-xs leading-relaxed text-stone-400">
-            Off by default. Enable once; after sync, your other devices can restore the key after Google sign-in. Campaign sync works either way.
+            Off by default and chosen per device. When enabled, sync offers to restore a key another device stored, and nothing replaces this browser’s key until you confirm. Campaign sync works either way.
           </p>
         </div>
         <input type="checkbox" className="toggle-switch mt-0.5" checked={apiKeySyncEnabled} disabled={working}
@@ -244,10 +247,20 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
       <p className="mt-2 text-xs leading-relaxed text-stone-400">
         {apiKeySyncEnabled
           ? apiKey.trim()
-            ? "On. This browser's saved API key will be copied into the Drive backup when sync runs; a newer key from another device can replace it here."
-            : "On. If Drive already has a synced key, signing in or running sync will restore it in this browser."
-          : "Off. This browser will not copy your API key into Drive or restore a synced key. Turning sync off does not erase copies already stored in Drive; rotate the key to fully invalidate them."}
+            ? "On. This browser's saved API key will be copied into the Drive backup when sync runs; a newer key from another device is offered here for you to confirm."
+            : "On. If Drive already has a synced key, signing in or running sync will offer to restore it in this browser."
+          : "Off. This browser will not copy your API key into Drive or restore a synced key. Turning sync off removes the key from this browser's backup at the next sync, but not from your other devices' backups; turn it off there too, or rotate the key to fully invalidate copies."}
       </p>
+
+      {offeredKey && apiKeySyncEnabled && <div role="group" aria-label="API key from Google Drive" className="mt-2 rounded-lg border border-amber-700/40 px-3 py-2 text-xs leading-relaxed">
+        <p>{offeredKey.value
+          ? `Google Drive has a different API key ending in “${offeredKey.value.slice(-4)}”. Use it only if you saved it from one of your own devices.`
+          : "Google Drive records that the API key was removed on another device."}</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button type="button" className="button" disabled={working} onClick={() => resolveOfferedKey(true)}>{offeredKey.value ? "Use Drive key" : "Remove key here"}</button>
+          <button type="button" className="button" disabled={working} onClick={() => resolveOfferedKey(false)}>Keep this browser’s setting</button>
+        </div>
+      </div>}
     </div>
 
     <div aria-live="polite" className="mt-3 space-y-1">

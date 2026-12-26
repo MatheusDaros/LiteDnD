@@ -1,10 +1,11 @@
 "use client";
 
-import { Brain, Check, ChevronDown, Coins, Cpu, Crown, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Sparkles, Type, UserRound, Volume2, X, type LucideIcon } from "lucide-react";
+import { Bell, Brain, Check, ChevronDown, Coins, Cpu, Crown, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Sparkles, Type, UserRound, Volume2, X, type LucideIcon } from "lucide-react";
+import { setTurnAlerts, turnAlertsEnabled, turnAlertsSupported } from "@/lib/turnAlert";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { IMAGE_STYLE_CONTRACT, validateApiKey } from "@/lib/geminiClient";
 import { estimatePresetTurnCost } from "@/lib/generationCosts";
-import { resolveSavedApiKey } from "@/lib/apiKeyDraft";
+import { reconcileApiKeyDraft, resolveSavedApiKey } from "@/lib/apiKeyDraft";
 import { CONFIGURATION_PRESETS, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, MODEL_CATALOG, type ConfigurationPreset, type ModelConfig, type ThinkingPreference, type UiConfig } from "@/lib/types";
 import { ModelPicker } from "./ModelPicker";
 import { NarratorSection } from "./NarratorSection";
@@ -138,8 +139,9 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
   const dialog = useRef<HTMLDialogElement>(null);
   const keyInput = useRef<HTMLInputElement>(null);
   const keyTestRun = useRef(0);
-  const [key, setKey] = useState(apiKey);
-  const [keyEdited, setKeyEdited] = useState(false);
+  const [turnAlerts, setTurnAlertsOn] = useState(turnAlertsEnabled);
+  const [turnAlertsBlocked, setTurnAlertsBlocked] = useState(false);
+  const [keyDraft, setKeyDraft] = useState({ saved: apiKey, value: apiKey, edited: false });
   const [draft, setDraft] = useState(models);
   const [draftUi, setDraftUi] = useState(ui);
   const [error, setError] = useState("");
@@ -147,6 +149,7 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
   const [keyCheck, setKeyCheck] = useState<"idle" | "checking" | "valid" | "failed">("idle");
   const [validatedKey, setValidatedKey] = useState<string | null>(null);
 
+  const { value: key, edited: keyEdited } = reconcileApiKeyDraft(keyDraft, apiKey);
   const visibleKey = keyEdited ? key : apiKey;
   const dirty = visibleKey !== apiKey || !sameSettingsObject(draft, models) || !sameSettingsObject(draftUi, ui);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -159,6 +162,18 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
       element?.close();
     };
   }, []);
+
+  // the saved key can be replaced while the dialog is open, for example from a Drive backup
+  if (keyDraft.saved !== apiKey) {
+    setKeyDraft(reconcileApiKeyDraft(keyDraft, apiKey));
+    setKeyCheck("idle");
+    setValidatedKey(null);
+  }
+
+  // a check still running for the replaced key must not save it afterwards
+  useEffect(() => () => {
+    keyTestRun.current += 1;
+  }, [apiKey]);
 
   function resetKeyCheck() {
     keyTestRun.current += 1;
@@ -256,7 +271,7 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
             </div>
             <div className="relative">
               <input ref={keyInput} id="settings-api-key" className="field w-full min-w-0 pr-11 text-sm" type={keyVisible ? "text" : "password"}
-                value={visibleKey} onChange={(event) => { setKey(event.target.value); setKeyEdited(true); resetKeyCheck(); }} placeholder="Paste your Google AI Studio API key" autoComplete="off" spellCheck={false}
+                value={visibleKey} onChange={(event) => { setKeyDraft({ saved: apiKey, value: event.target.value, edited: true }); resetKeyCheck(); }} placeholder="Paste your Google AI Studio API key" autoComplete="off" spellCheck={false}
                 onPaste={() => window.setTimeout(() => void testKey(keyInput.current?.value.trim() ?? visibleKey.trim()), 0)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") {
@@ -334,6 +349,19 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
                 onChange={(enabled) => setDraftUi((current) => ({ ...current, autoNarrationSpeech: enabled }))} />
             </div>
           </section>
+
+          {turnAlertsSupported() && <section aria-label="Alerts" className="border-t border-stone-800 pt-4">
+            <h3 className="mb-3 font-serif text-xl leading-tight">Alerts</h3>
+            <GenerationToggle label="Tell me when it’s my turn" description="Show a notification on this device when the story is ready and LiteDnD is in the background." icon={Bell}
+              checked={turnAlerts} onChange={(enabled) => {
+                setTurnAlertsBlocked(false);
+                void setTurnAlerts(enabled).then((on) => {
+                  setTurnAlertsOn(on);
+                  setTurnAlertsBlocked(enabled && !on);
+                });
+              }} />
+            {turnAlertsBlocked && <p role="status" className="mt-2 text-xs text-amber-200">Your browser is blocking notifications. Allow them for this site, then try again.</p>}
+          </section>}
 
           <section aria-label="Image style" className="border-t border-stone-800 pt-4">
             <h3 className="font-serif text-xl leading-tight">Image style</h3>

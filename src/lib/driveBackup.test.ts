@@ -1,6 +1,6 @@
 import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it, vi, afterEach } from "vitest";
-import { applyDriveBackup, createLocalBackup, mergeDriveBackups, parseDriveBackup, parseDriveBackupDetails, type DriveBackup } from "./driveBackup";
+import { applyDriveBackup, createLocalBackup, mergeDriveBackups, mergeRemoteDriveBackups, offeredApiKey, parseDriveBackup, parseDriveBackupDetails, type DriveBackup } from "./driveBackup";
 import { loadAudioAsset, loadSceneImage, loadSessions, saveAudioAsset, saveSceneImage, saveSessions } from "./storage";
 import { createEmptyCampaignLedger, type GameSession } from "./types";
 
@@ -30,15 +30,10 @@ function syncedKey(value: string | null, updatedAt: string) {
   return { value, updatedAt };
 }
 
-function syncConsent(enabled: boolean, updatedAt = "2026-12-17T09:00:00.000Z") {
-  return { enabled, updatedAt };
-}
-
 function backup(
   entries: DriveBackup["sessions"],
   tombstones: Record<string, string> = {},
   syncedApiKey?: DriveBackup["syncedApiKey"],
-  apiKeySyncConsent?: DriveBackup["apiKeySyncConsent"],
 ): DriveBackup {
   return {
     format: "litednd-drive-backup",
@@ -49,7 +44,6 @@ function backup(
     sessions: entries,
     tombstones,
     ...(syncedApiKey ? { syncedApiKey } : {}),
-    ...(apiKeySyncConsent ? { apiKeySyncConsent } : {}),
   };
 }
 
@@ -65,49 +59,41 @@ describe("Google Drive backup merge", () => {
     const remoteGame = { ...session("shared", "2026-12-17T11:00:00.000Z"), title: "Remote newer" };
     const localOnly = session("local", "2026-12-17T10:00:00.000Z");
     const remoteOnly = session("remote", "2026-12-17T10:30:00.000Z");
-    const local = await createLocalBackup([localGame, localOnly], "local-device", {}, syncedKey("local-key", "2026-12-17T10:00:00.000Z"), syncConsent(true));
-    const remote = backup([entry(remoteGame), entry(remoteOnly)], {}, syncedKey("remote-key", "2026-12-17T11:00:00.000Z"), syncConsent(true));
+    const local = await createLocalBackup([localGame, localOnly], "local-device", {}, syncedKey("local-key", "2026-12-17T10:00:00.000Z"));
+    const remote = backup([entry(remoteGame), entry(remoteOnly)], {}, syncedKey("remote-key", "2026-12-17T11:00:00.000Z"));
 
     const merged = mergeDriveBackups(local, remote);
     expect(merged.sessions.find(({ session: game }) => game.id === "shared")?.session.title).toBe("Remote newer");
     expect(merged.sessions.map(({ session: game }) => game.id).sort()).toEqual(["local", "remote", "shared"]);
-    expect(merged.syncedApiKey).toEqual(syncedKey("remote-key", "2026-12-17T11:00:00.000Z"));
+    expect(merged.syncedApiKey).toEqual(syncedKey("local-key", "2026-12-17T10:00:00.000Z"));
     expect(merged.revision).toBe(2);
   });
 
-  it("uses the newest API key write and propagates key removal while sync is enabled", () => {
-    const older = backup([], {}, syncedKey("old-key", "2026-12-17T10:00:00.000Z"), syncConsent(true));
-    const newer = backup([], {}, syncedKey("new-key", "2026-12-17T11:00:00.000Z"), syncConsent(true));
-    expect(mergeDriveBackups(older, newer).syncedApiKey?.value).toBe("new-key");
-    expect(mergeDriveBackups(newer, older).syncedApiKey?.value).toBe("new-key");
+  it("offers the newest Drive key write, including removal, only when it is newer than the local one", () => {
+    const older = backup([], {}, syncedKey("old-key", "2026-12-17T10:00:00.000Z"));
+    const newer = backup([], {}, syncedKey("new-key", "2026-12-17T11:00:00.000Z"));
+    expect(offeredApiKey([older, newer], undefined)?.value).toBe("new-key");
+    expect(offeredApiKey([newer, older], undefined)?.value).toBe("new-key");
+    expect(offeredApiKey([older], syncedKey("local-key", "2026-12-17T10:30:00.000Z"))).toBeUndefined();
 
-    const removed = backup([], {}, syncedKey(null, "2026-12-17T12:00:00.000Z"), syncConsent(true));
-    expect(mergeDriveBackups(newer, removed).syncedApiKey?.value).toBeNull();
+    const removed = backup([], {}, syncedKey(null, "2026-12-17T12:00:00.000Z"));
+    expect(offeredApiKey([newer, removed], syncedKey("local-key", "2026-12-17T10:30:00.000Z"))?.value).toBeNull();
+    expect(offeredApiKey([removed], undefined)).toBeUndefined();
   });
 
-  it("requires explicit consent before merging plaintext keys", () => {
-    const local = backup([], {}, syncedKey("local-key", "2026-12-17T10:00:00.000Z"));
+  it("ignores future-dated Drive keys", () => {
+    const real = backup([], {}, syncedKey("real-key", "2026-12-17T11:00:00.000Z"));
+    const future = backup([], {}, syncedKey("future-key", "2099-01-01T00:00:00.000Z"));
+    expect(offeredApiKey([real, future], undefined)?.value).toBe("real-key");
+  });
+
+  it("never takes a key from another backup", () => {
+    const local = backup([]);
     const remote = backup([], {}, syncedKey("remote-key", "2026-12-17T11:00:00.000Z"));
 
     expect(mergeDriveBackups(local, remote).syncedApiKey).toBeUndefined();
-  });
-
-  it("uses the newest sync consent and strips keys when consent is withdrawn", () => {
-    const enabledKey = syncedKey("synced-key", "2026-12-17T11:00:00.000Z");
-    const enabled = backup([], {}, enabledKey, syncConsent(true, "2026-12-17T11:00:00.000Z"));
-    const disabled = backup([], {}, undefined, syncConsent(false, "2026-12-17T12:00:00.000Z"));
-
-    const withdrawn = mergeDriveBackups(enabled, disabled);
-    expect(withdrawn.apiKeySyncConsent).toEqual(syncConsent(false, "2026-12-17T12:00:00.000Z"));
-    expect(withdrawn.syncedApiKey).toBeUndefined();
-
-    const reenabled = backup([], {}, undefined, syncConsent(true, "2026-12-17T13:00:00.000Z"));
-    expect(mergeDriveBackups(withdrawn, reenabled).apiKeySyncConsent?.enabled).toBe(true);
-
-    const tiedEnabled = backup([], {}, undefined, syncConsent(true, "2026-12-17T14:00:00.000Z"));
-    const tiedDisabled = backup([], {}, undefined, syncConsent(false, "2026-12-17T14:00:00.000Z"));
-    expect(mergeDriveBackups(tiedEnabled, tiedDisabled).apiKeySyncConsent?.enabled).toBe(false);
-    expect(mergeDriveBackups(tiedDisabled, tiedEnabled).apiKeySyncConsent?.enabled).toBe(false);
+    expect(mergeRemoteDriveBackups([remote, local])?.syncedApiKey).toBeUndefined();
+    expect(mergeRemoteDriveBackups([remote])?.syncedApiKey).toBeUndefined();
   });
 
   it("uses deletion tombstones unless the campaign was recreated later", async () => {
@@ -128,12 +114,10 @@ describe("Google Drive backup merge", () => {
       [entry(session("one", "2026-12-17T10:00:00.000Z"))],
       {},
       syncedKey("synced-key", "2026-12-17T10:30:00.000Z"),
-      syncConsent(true),
     );
     const parsed = parseDriveBackup(JSON.stringify(valid));
     expect(parsed.sessions).toHaveLength(1);
     expect(parsed.syncedApiKey?.value).toBe("synced-key");
-    expect(parsed.apiKeySyncConsent?.enabled).toBe(true);
     expect(() => parseDriveBackup("not json")).toThrow("not valid JSON");
     const duplicate = backup([entry(session("one", "2026-12-17T10:00:00.000Z")), entry(session("one", "2026-12-17T11:00:00.000Z"))]);
     expect(() => parseDriveBackup(JSON.stringify(duplicate))).toThrow("damaged");
@@ -145,14 +129,7 @@ describe("Google Drive backup merge", () => {
       ...valid,
       syncedApiKey: { value: "synced-key", updatedAt: "not-a-date" },
     }))).toThrow("damaged");
-    expect(() => parseDriveBackup(JSON.stringify({
-      ...valid,
-      apiKeySyncConsent: { enabled: "yes", updatedAt: "2026-12-17T10:30:00.000Z" },
-    }))).toThrow("damaged");
-    expect(() => parseDriveBackup(JSON.stringify({
-      ...valid,
-      apiKeySyncConsent: { enabled: true, updatedAt: "not-a-date" },
-    }))).toThrow("damaged");
+    expect(parseDriveBackup(JSON.stringify({ ...valid, apiKeySyncConsent: { enabled: true } }))).not.toHaveProperty("apiKeySyncConsent");
   });
 
   it("accepts and preserves legacy encrypted key vault fields for migration", () => {
@@ -192,7 +169,7 @@ describe("Google Drive backup merge", () => {
     expect(mergeDriveBackups(newerSecretBackup, olderSecretBackup).keyVault).toEqual(newerSecret);
 
     const withPlaintextKey = mergeDriveBackups(
-      backup([], {}, syncedKey("synced-key", "2026-12-17T12:00:00.000Z"), syncConsent(true)),
+      backup([], {}, syncedKey("synced-key", "2026-12-17T12:00:00.000Z")),
       newer,
     );
     expect(withPlaintextKey.syncedApiKey?.value).toBe("synced-key");

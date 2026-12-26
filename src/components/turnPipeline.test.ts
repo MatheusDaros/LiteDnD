@@ -1396,7 +1396,7 @@ describe("changing who is in a conversation", () => {
     const context = buildDialogueContext(session, "Hello again", session.activeDialogue!);
     expect(context).toContain('"didNotHear":"messages 1 to 2, messages 4 to 4"');
     expect(context).toContain("3. gm: Line heard");
-    expect(context).toMatch(/Line heard\n\([^)]*leaves[^)]*\)\n4\. gm: Line missed\n\([^)]*joins now/);
+    expect(context).toMatch(/Line heard\n\([^)]*is away[^)]*\)\n4\. gm: Line missed\n\([^)]*joins now/);
   });
 
   it("still knows what someone missed when a new conversation starts", async () => {
@@ -1420,6 +1420,21 @@ describe("changing who is in a conversation", () => {
     const session = access.read();
     expect(session.activeDialogue?.absences?.orsin).toEqual([{ after: "m2", until: "price" }]);
     expect(buildDialogueContext(session, "What did we agree?", session.activeDialogue!)).toContain('"didNotHear":"messages 3 to 3"');
+  });
+
+  it("counts only this conversation as missed by someone who joins it late, every time", async () => {
+    const access = talk();
+    const line = (id: string, turnNumber: number) => ({ id, role: "gm" as const, rawText: id, prose: id, turnNumber, createdAt: "", dialogue: true });
+    access.update((session) => ({ ...session, activeMessages: [line("old", 1), ...session.activeMessages],
+      storyBlocks: [{ id: "talk", kind: "talk", people: ["serah"] }], activeDialogue: { ...session.activeDialogue!, blockId: "talk" } }));
+    await changeDialogueParticipants({ ...access, ...settings, joining: ["orsin"], leaving: [] });
+    expect(access.read().activeDialogue?.absences?.orsin).toEqual([{ after: "old", until: "m2" }]);
+    await exitDialogue({ ...access, ...settings, closingBeat: false });
+    access.update((session) => ({ ...session, turnCount: 5 }));
+    await enterDialogue({ ...access, ...settings, participantIds: ["serah"] });
+    access.update((session) => ({ ...session, turnCount: 6, activeMessages: [...session.activeMessages, line("new", 6)] }));
+    await changeDialogueParticipants({ ...access, ...settings, joining: ["orsin"], leaving: [] });
+    expect(access.read().activeDialogue?.absences?.orsin).toEqual([{ after: "old", until: "m2" }, { after: "m2", until: "new" }]);
   });
 
   it("keeps someone in the conversation when the roll to send them away failed", async () => {

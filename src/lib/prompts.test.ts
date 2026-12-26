@@ -297,6 +297,15 @@ describe("facts the GM must not lose", () => {
     expect(context).not.toContain("Execute only the action declared");
   });
 
+  it("keeps a dead player character silent in a conversation", () => {
+    const session = fixture();
+    expect(buildDialogueContext(session, "I greet her", { participantIds: [] })).toContain("## Player intent");
+    session.characterFacts[0].healthState = "dead";
+    const context = buildDialogueContext(session, "I greet her", { participantIds: [] });
+    expect(context).toContain("Courier is dead, so these words are a wish");
+    expect(context).not.toContain("## Player intent");
+  });
+
   it("tells story turns and dice plans what someone was away for, during the talk and after it", () => {
     const line = (id: string, prose: string) => ({ id, role: "gm" as const, turnNumber: 20, rawText: prose, prose, dialogue: true, createdAt: "" });
     const session: GameSession = { ...fixture(), activeMessages: [line("m1", "Welcome."), line("m2", "Ninety gold."), line("m3", "Sal is back.")] };

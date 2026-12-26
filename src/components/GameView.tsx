@@ -548,6 +548,8 @@ export default function GameView() {
   const campaigns = useSyncExternalStore(campaignStore.subscribe, campaignStore.read, readServerCampaigns);
   const [settings, setSettings] = useState(readSettings);
   const settingsRef = useRef(settings);
+  // a waiting action plays with the settings of that moment, not those of the turn it waited for
+  const sendRef = useRef(send);
   const [showSettings, setShowSettings] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
   const [actionsOpen, setActionsOpenState] = useState(() => loadActionDeckOpen());
@@ -622,6 +624,7 @@ export default function GameView() {
   useEffect(() => {
     installErrorLog();
     settingsRef.current = settings;
+    sendRef.current = send;
   }, [settings]);
 
   useEffect(() => {
@@ -703,7 +706,7 @@ export default function GameView() {
       setNotice("The story moved on first. Your action is still in the box below.");
       return;
     }
-    void send(waiting.text, false, id);
+    void sendRef.current(waiting.text, false, id);
   }
 
   function jumpToLatest() {

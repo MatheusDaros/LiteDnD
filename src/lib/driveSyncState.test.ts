@@ -44,6 +44,14 @@ describe("drive sync state", () => {
     expect(loadDriveSyncState()).toBeNull();
   });
 
+  it("persists a declined Drive key and rejects malformed values", () => {
+    browserWith(JSON.stringify({ deviceId: "device-1", tombstones: {}, declinedApiKeyAt: "2026-12-18T00:00:00.000Z" }));
+    expect(loadDriveSyncState()?.declinedApiKeyAt).toBe("2026-12-18T00:00:00.000Z");
+
+    browserWith(JSON.stringify({ deviceId: "device-1", tombstones: {}, declinedApiKeyAt: 1 }));
+    expect(loadDriveSyncState()).toBeNull();
+  });
+
   it("creates a stable device ID only when no valid state exists", () => {
     const storage = browserWith(null);
     const first = ensureDriveSyncState();

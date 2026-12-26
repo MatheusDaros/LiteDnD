@@ -39,7 +39,7 @@ export async function synchronizeDrive(
   const needsUpload = !remote || !sameDriveBackupContent(merged, { ...remote, syncedApiKey: ownKey });
   const file = needsUpload ? await uploadDriveBackup(accessToken, ownFile?.id ?? null, merged, fileName) : ownFile ?? files[0] ?? null;
   const sessions = await applyDriveBackup(merged, localSessions);
-  const offeredKey = state.apiKeyUpload ? offeredApiKey(parsedRemotes.map(({ backup }) => backup), apiKeySync.localKey) : undefined;
+  const offeredKey = state.apiKeyUpload ? offeredApiKey(parsedRemotes.map(({ backup }) => backup), apiKeySync.localKey, state.declinedApiKeyAt) : undefined;
   return {
     sessions,
     playerProfile: mergePlayerProfiles(localProfile, merged.playerProfile),

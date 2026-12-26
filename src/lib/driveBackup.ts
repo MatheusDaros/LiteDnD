@@ -243,13 +243,13 @@ export function mergeRemoteDriveBackups(backups: readonly DriveBackup[]): DriveB
 
 const clockSkewMs = 5 * 60 * 1000;
 
-export function offeredApiKey(backups: readonly DriveBackup[], local: SyncedApiKey | undefined): SyncedApiKey | undefined {
+export function offeredApiKey(backups: readonly DriveBackup[], local: SyncedApiKey | undefined, declinedAt?: string): SyncedApiKey | undefined {
   const latestAllowed = new Date(Date.now() + clockSkewMs).toISOString();
   const newest = backups
     .map(({ syncedApiKey }) => syncedApiKey)
     .filter((key) => key && key.updatedAt <= latestAllowed)
     .reduce(mergeSyncedApiKeys, undefined);
-  if (!newest || newest.value === (local?.value ?? null)) return undefined;
+  if (!newest || newest.updatedAt === declinedAt || newest.value === (local?.value ?? null)) return undefined;
   return !local || newest.updatedAt > local.updatedAt ? newest : undefined;
 }
 

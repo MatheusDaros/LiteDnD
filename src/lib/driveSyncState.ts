@@ -7,6 +7,8 @@ export interface DriveSyncState {
   lastSyncAt?: string;
   // per-device consent: never read from or written to a Drive backup
   apiKeyUpload?: boolean;
+  // timestamp of the Drive key choice the player turned down on this device
+  declinedApiKeyAt?: string;
 }
 
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -21,7 +23,8 @@ function validState(value: unknown): value is DriveSyncState {
   return text(value.deviceId) && validTombstones(value.tombstones) &&
     (value.accountEmail === undefined || text(value.accountEmail)) &&
     (value.lastSyncAt === undefined || text(value.lastSyncAt)) &&
-    (value.apiKeyUpload === undefined || typeof value.apiKeyUpload === "boolean");
+    (value.apiKeyUpload === undefined || typeof value.apiKeyUpload === "boolean") &&
+    (value.declinedApiKeyAt === undefined || text(value.declinedApiKeyAt));
 }
 
 export function loadDriveSyncState(): DriveSyncState | null {
@@ -37,6 +40,7 @@ export function loadDriveSyncState(): DriveSyncState | null {
       ...(typeof value.accountEmail === "string" ? { accountEmail: value.accountEmail } : {}),
       ...(typeof value.lastSyncAt === "string" ? { lastSyncAt: value.lastSyncAt } : {}),
       ...(typeof value.apiKeyUpload === "boolean" ? { apiKeyUpload: value.apiKeyUpload } : {}),
+      ...(typeof value.declinedApiKeyAt === "string" ? { declinedApiKeyAt: value.declinedApiKeyAt } : {}),
     };
   } catch {
     return null;

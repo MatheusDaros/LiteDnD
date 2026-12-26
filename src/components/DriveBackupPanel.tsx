@@ -172,7 +172,8 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
   const apiKeySyncEnabled = syncState?.apiKeyUpload === true;
 
   function changeApiKeySync(enabled: boolean) {
-    const next = { ...ensureDriveSyncState(), apiKeyUpload: enabled };
+    // switching sync off and on again offers a declined Drive key once more
+    const next = { ...ensureDriveSyncState(), apiKeyUpload: enabled, declinedApiKeyAt: undefined };
     saveState(next);
     setOfferedKey(null);
     setError("");
@@ -188,13 +189,11 @@ export function DriveBackupPanel({ readSessions, apiKey, disabled, onSynced, onA
 
   function resolveOfferedKey(useDriveKey: boolean) {
     if (!offeredKey) return;
-    const now = new Date().toISOString();
-    const current = readLocalApiKeyForSync();
     if (useDriveKey) {
+      const now = new Date().toISOString();
       onApiKey(offeredKey.value, offeredKey.updatedAt < now ? offeredKey.updatedAt : now);
-    } else if (current?.value) {
-      // restamping makes this browser's key the newer one, so the same offer does not return
-      onApiKey(current.value, now);
+    } else {
+      saveState({ ...ensureDriveSyncState(), declinedApiKeyAt: offeredKey.updatedAt });
     }
     setOfferedKey(null);
     setMessage(useDriveKey ? "API key updated from Google Drive." : "Kept this browser's API key setting.");

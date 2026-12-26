@@ -71,6 +71,22 @@ describe("hostile Drive backup", () => {
     expect(result.backup.syncedApiKey).toEqual(localKey);
   });
 
+  it.each([
+    ["no saved key", undefined],
+    ["a saved key older than a Drive timestamp ahead of this clock", localKey],
+  ])("does not offer a declined key again with %s", async (_label, saved) => {
+    const ahead = { value: "other-device-key", updatedAt: new Date(Date.now() + 4 * 60_000).toISOString() };
+    fakeDrive(plantedBackup(ahead));
+    const state = { deviceId: "device", tombstones: {}, apiKeyUpload: true };
+    expect((await synchronizeDrive("token", state, [], { localKey: saved })).offeredKey).toEqual(ahead);
+    const declined = { ...state, declinedApiKeyAt: ahead.updatedAt };
+    expect((await synchronizeDrive("token", declined, [], { localKey: saved })).offeredKey).toBeUndefined();
+
+    const later = { value: "rotated-key", updatedAt: new Date(Date.parse(ahead.updatedAt) + 1000).toISOString() };
+    fakeDrive(plantedBackup(later));
+    expect((await synchronizeDrive("token", declined, [], { localKey: saved })).offeredKey).toEqual(later);
+  });
+
   it("strips this device's own uploaded key after opting out", async () => {
     const own = plantedBackup(localKey);
     const uploads = fakeDrive(own);

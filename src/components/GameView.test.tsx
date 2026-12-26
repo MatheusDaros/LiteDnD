@@ -1,0 +1,170 @@
+// @vitest-environment jsdom
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { expect, it, vi } from "vitest";
+import * as dialogue from "@/lib/dialogue";
+import * as characterLinks from "@/lib/characterLinks";
+import * as gemini from "@/lib/geminiClient";
+import { loadSessions, saveActiveSessionId, saveApiKey } from "@/lib/storage";
+import { createEmptyCampaignLedger, type GameSession } from "@/lib/types";
+import type { DiceCheckPlan } from "@/lib/dice";
+import GameView from "./GameView";
+import { prepareDiceForTurn, runTurn } from "./turnPipeline";
+
+vi.mock("./turnPipeline", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./turnPipeline")>()),
+  prepareDiceForTurn: vi.fn().mockResolvedValue({ kind: "none" }),
+  runTurn: vi.fn(),
+}));
+vi.mock("@/lib/geminiClient", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/geminiClient")>()),
+  assessConversationShift: vi.fn().mockResolvedValue({ joining: [], leaving: [], ends: false }),
+  bakePlayerAction: vi.fn().mockResolvedValue("Walk down the pier."),
+  recallNarrationJournalMemories: vi.fn().mockResolvedValue({ memories: [] }),
+  assessDiceGate: vi.fn(),
+  planDiceCheck: vi.fn(),
+  streamNarration: vi.fn(),
+  assessDanger: vi.fn().mockResolvedValue(undefined),
+  evaluateTurnDecisions: vi.fn().mockResolvedValue({ sceneChanged: false, chapterBoundary: false, isOocCompress: false }),
+  extractLedgerUpdate: vi.fn().mockResolvedValue({}),
+}));
+vi.mock("@/lib/dialogue", { spy: true });
+vi.mock("@/lib/characterLinks", { spy: true });
+vi.mock("@/lib/storage", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/storage")>()),
+  loadSessions: vi.fn(),
+  saveSession: vi.fn().mockResolvedValue(undefined),
+}));
+
+it("does not reparse the committed transcript or rebuild its matcher for 50 streamed chunks", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const stamp = "2026-12-01T00:00:00Z";
+  const session: GameSession = {
+    id: "performance-campaign", title: "At the pier", createdAt: stamp, updatedAt: stamp,
+    worldPrompt: "A coastal city.", characterPrompt: "A courier.", difficulty: "sandbox",
+    chapters: [], characterFacts: [], ledger: createEmptyCampaignLedger(), visualContinuityLedger: "",
+    currentSceneLabel: "", pendingCompression: null, turnCount: 50, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    activeMessages: Array.from({ length: 50 }, (_, index) => {
+      const prose = Array.from({ length: 4 }, (_, paragraph) =>
+        `Lantern ${index + 1}.${paragraph + 1} flickers in the salt wind. The courier looks out over the dark water as footsteps echo behind her.`).join("\n\n");
+      return { id: `gm-${index}`, role: "gm", prose, rawText: prose, turnNumber: index + 1, createdAt: stamp };
+    }),
+  };
+  let push: ((prose: string) => void) | undefined;
+  let finish: () => void = () => {};
+  let turn: Promise<void> | undefined;
+  vi.mocked(runTurn).mockImplementation(({ onProse }) => {
+    push = onProse;
+    return new Promise((resolve) => { finish = () => resolve(null); });
+  });
+  try {
+    saveApiKey("test-key");
+    vi.mocked(loadSessions).mockResolvedValue([session]);
+    saveActiveSessionId(session.id);
+    await act(async () => { root.render(createElement(GameView)); });
+    expect(container.querySelectorAll(".narrative")).toHaveLength(50);
+    const automation = (window as unknown as { litednd: { send: (value: string) => Promise<void> } }).litednd;
+    await act(async () => { turn = automation.send("Walk down the pier."); });
+    expect(push).toBeTypeOf("function");
+    vi.mocked(dialogue.parseDialogue).mockClear();
+    vi.mocked(characterLinks.createCharacterMatcher).mockClear();
+    const started = performance.now();
+    for (let chunk = 1; chunk <= 50; chunk += 1) {
+      await act(async () => { push?.(`The fog gathers over the pier: ${chunk}.`); });
+    }
+    const elapsed = performance.now() - started;
+    const calls = vi.mocked(dialogue.parseDialogue).mock.calls;
+    const committed = calls.filter(([paragraph]) => paragraph.startsWith("Lantern ")).length;
+    const matchers = vi.mocked(characterLinks.createCharacterMatcher).mock.calls.length;
+    console.info(`50 chunks: ${committed} committed parses, ${calls.length - committed} draft parses, ${matchers} matcher calls; ${elapsed.toFixed(1)} ms`);
+    expect(container.querySelector(".prose-stream")?.textContent).toBe("The fog gathers over the pier: 50.");
+    expect(committed).toBe(0);
+    expect(calls.length - committed).toBe(50);
+    expect(matchers).toBe(0);
+  } finally {
+    await act(async () => { finish(); await turn; root.unmount(); });
+    container.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("starts recall before dice preparation resolves, binds the roll, and handles rejected unused recall", async () => {
+  vi.resetModules();
+  const { default: GameView } = await import("./GameView");
+  const pipeline = await vi.importActual<typeof import("./turnPipeline")>("./turnPipeline");
+  const stamp = "2026-12-01T00:00:00Z";
+  const session: GameSession = {
+    id: "parallel-recall", title: "At the pier", createdAt: stamp, updatedAt: stamp,
+    worldPrompt: "A coastal city.", characterPrompt: "A courier.", difficulty: "normal",
+    chapters: [], characterFacts: [], ledger: createEmptyCampaignLedger(), visualContinuityLedger: "",
+    currentSceneLabel: "", pendingCompression: null, turnCount: 1, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    activeMessages: [{ id: "opening", role: "gm", rawText: "The pier is slick.", prose: "The pier is slick.", turnNumber: 1, createdAt: stamp }],
+  };
+  const brief = { publicSummary: "Cross the pier", narrationDetails: "Show the slippery boards" };
+  const plan: DiceCheckPlan = {
+    id: "cross-pier", campaignId: session.id, turnNumber: 2, playerInput: "Walk down the pier.",
+    actionSummary: "Cross the pier", canonicalIntent: "Cross the slippery boards", checkType: "skill",
+    components: [{ label: "Balance", ability: "dex", difficultyClass: 13, situationalModifier: 0, advantage: "normal" }],
+    visibility: "public", reason: "The pier is slick",
+    outcomes: { criticalSuccess: brief, success: brief, mixed: brief, failure: brief, criticalFailure: brief }, createdAt: stamp,
+  };
+  const gate = Promise.withResolvers<Awaited<ReturnType<typeof gemini.assessDiceGate>>>();
+  const planning = Promise.withResolvers<DiceCheckPlan>();
+  const rejectedRecall = Promise.withResolvers<Awaited<ReturnType<typeof gemini.recallNarrationJournalMemories>>>();
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  vi.mocked(prepareDiceForTurn).mockImplementation(pipeline.prepareDiceForTurn);
+  vi.mocked(runTurn).mockImplementation(pipeline.runTurn);
+  vi.mocked(gemini.recallNarrationJournalMemories).mockClear();
+  vi.mocked(gemini.assessDiceGate).mockReturnValueOnce(gate.promise);
+  vi.mocked(gemini.planDiceCheck).mockReturnValueOnce(planning.promise);
+  vi.mocked(gemini.streamNarration).mockResolvedValue("You make it down the pier.");
+  try {
+    saveApiKey("test-key");
+    vi.mocked(loadSessions).mockResolvedValue([session]);
+    saveActiveSessionId(session.id);
+    await act(async () => { root.render(createElement(GameView)); });
+    const automation = (window as unknown as { litednd: { send: (value: string) => Promise<void> } }).litednd;
+    let turn: Promise<void> | undefined;
+    await act(async () => { turn = automation.send("Cross the pier"); });
+    expect(gemini.recallNarrationJournalMemories).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ playerInput: "Walk down the pier." }));
+    expect(gemini.assessDiceGate).toHaveBeenCalledTimes(1);
+    expect(gemini.streamNarration).not.toHaveBeenCalled();
+    const rollGate = { requiresCheck: true, secret: false, savingThrow: false, passive: true };
+    await act(async () => { gate.resolve(rollGate); });
+    expect(gemini.planDiceCheck).toHaveBeenCalledTimes(1);
+    expect(gemini.streamNarration).not.toHaveBeenCalled();
+    await act(async () => { planning.resolve(plan); await turn; });
+    expect(gemini.recallNarrationJournalMemories).toHaveBeenCalledTimes(1);
+    expect(gemini.streamNarration).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      prompt: expect.stringMatching(/Committed Dice Result[\s\S]*Cross the slippery boards/),
+    }));
+
+    // Exercise GameView with a genuinely rejected unused promise, even if fallback itself fails.
+    const start = await import("./turnPipeline");
+    const recall = vi.spyOn(start, "startNarrationRecall").mockReturnValueOnce(rejectedRecall.promise);
+    vi.mocked(gemini.assessDiceGate).mockResolvedValueOnce({ ...rollGate, passive: false });
+    vi.mocked(gemini.planDiceCheck).mockResolvedValueOnce({ ...plan, turnNumber: 3 });
+    vi.mocked(gemini.streamNarration).mockClear();
+    try {
+      await act(async () => { await automation.send("Cross the pier again"); });
+      expect(recall).toHaveBeenCalledTimes(1);
+      expect(container.querySelector('[aria-label="Dice check"]')).not.toBeNull();
+      await act(async () => { rejectedRecall.reject(new Error("Unused recall failed")); });
+      expect(gemini.streamNarration).not.toHaveBeenCalled();
+    } finally {
+      recall.mockRestore();
+    }
+  } finally {
+    await act(async () => { root.unmount(); });
+    container.remove();
+    vi.unstubAllGlobals();
+  }
+});

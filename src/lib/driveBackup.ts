@@ -4,14 +4,15 @@ import {
   loadSessions,
   deleteAudioAssets,
   deleteSceneImages,
-  exportSessionBundle,
-  loadAudioAsset,
-  loadSceneImage,
-  saveAudioAsset,
-  saveSceneImage,
+  buildSessionBundle,
+  loadAudioAssets,
+  loadSceneImages,
+  saveAudioAssets,
+  saveSceneImages,
   markSessionDeleted,
   saveSessions,
   validBundleSession,
+  type SessionBundleAssets,
 } from "./storage";
 import type { GameSession } from "./types";
 
@@ -112,13 +113,9 @@ export function parseDriveBackup(jsonText: string): DriveBackup {
   return parseDriveBackupDetails(jsonText).backup;
 }
 
-async function backupSession(session: GameSession): Promise<SessionBackup> {
-  const bundle = JSON.parse(await exportSessionBundle(session)) as {
-    session: GameSession;
-    images: Record<string, string>;
-    audio?: Record<string, string>;
-  };
-  return { session: bundle.session, images: bundle.images, audio: bundle.audio ?? {} };
+async function backupSession(session: GameSession, assets: SessionBundleAssets): Promise<SessionBackup> {
+  const { session: bundledSession, images, audio } = await buildSessionBundle(session, assets);
+  return { session: bundledSession, images, audio };
 }
 
 export async function createLocalBackup(
@@ -139,13 +136,15 @@ export async function createLocalBackup(
   }
   // narrator portraits live in the shared image store outside any session — they travel
   // with the profile they belong to so a restored narrator keeps their face
-  const narratorPortraits: Record<string, string> = {};
-  if (playerProfile) {
-    const ids = new Set([...DEFAULT_NARRATORS.map(({ id }) => id), ...playerProfile.customNarrators.map(({ id }) => id)]);
-    for (const id of ids) {
-      const data = await loadSceneImage(`narrator-portrait-${id}`);
-      if (data) narratorPortraits[id] = data;
-    }
+  const narratorIds = playerProfile ? [...DEFAULT_NARRATORS, ...playerProfile.customNarrators].map(({ id }) => id) : [];
+  const [images, audio] = await Promise.all([
+    loadSceneImages([...sessions.flatMap(ownedImageIds), ...narratorIds.map((id) => `narrator-portrait-${id}`)]),
+    loadAudioAssets(sessions.flatMap(ownedAudioIds)),
+  ]);
+  const narratorPortraits: Record<string, string> = Object.create(null);
+  for (const id of narratorIds) {
+    const data = images.get(`narrator-portrait-${id}`);
+    if (data) narratorPortraits[id] = data;
   }
   return {
     format: backupFormat,
@@ -153,7 +152,7 @@ export async function createLocalBackup(
     exportedAt: new Date().toISOString(),
     deviceId,
     revision: 0,
-    sessions: await Promise.all(sessions.map(backupSession)),
+    sessions: await Promise.all(sessions.map((session) => backupSession(session, { images, audio }))),
     tombstones: { ...tombstones },
     ...(syncedApiKey ? { syncedApiKey } : {}),
     ...(playerProfile ? { playerProfile } : {}),
@@ -347,33 +346,50 @@ function collectAssets(entries: readonly SessionBackup[], kind: "images" | "audi
 }
 
 async function rollbackAssets(
-  images: Map<string, string | null>,
-  audio: Map<string, string | null>,
+  previous: Map<string, string | null>,
+  save: (assets: ReadonlyMap<string, string>) => Promise<void>,
+  remove: (ids: readonly string[]) => Promise<void>,
 ): Promise<void> {
-  await Promise.all([
-    ...[...images].map(async ([id, previous]) => previous === null ? deleteSceneImages([id]) : saveSceneImage(id, previous)),
-    ...[...audio].map(async ([id, previous]) => previous === null ? deleteAudioAssets([id]) : saveAudioAsset(id, previous)),
-  ]).catch(() => {});
+  const restored = new Map<string, string>();
+  const removed: string[] = [];
+  for (const [id, data] of previous) {
+    if (data === null) removed.push(id);
+    else restored.set(id, data);
+  }
+  await Promise.allSettled([save(restored), remove(removed)]);
 }
 
-export async function applyDriveBackup(backup: DriveBackup, localSessions: readonly GameSession[]): Promise<GameSession[]> {
-  const sessions = backup.sessions.map(({ session }) => session);
+function backupImages(backup: DriveBackup): Map<string, string> {
   const images = collectAssets(backup.sessions, "images");
+  for (const [id, data] of Object.entries(backup.narratorPortraits ?? {})) {
+    const key = `narrator-portrait-${id}`;
+    if (!images.has(key)) images.set(key, data);
+  }
+  return images;
+}
+
+function omitMatchingAssets(assets: Map<string, string>, known: ReadonlyMap<string, string | null>): void {
+  for (const [id, data] of assets) if (known.get(id) === data) assets.delete(id);
+}
+
+export async function applyDriveBackup(backup: DriveBackup, localSessions: readonly GameSession[], localBackup?: DriveBackup): Promise<GameSession[]> {
+  const sessions = backup.sessions.map(({ session }) => session);
+  const images = backupImages(backup);
   const audio = collectAssets(backup.sessions, "audio");
-  const previousImages = new Map<string, string | null>();
-  const previousAudio = new Map<string, string | null>();
+  if (localBackup) {
+    omitMatchingAssets(images, backupImages(localBackup));
+    omitMatchingAssets(audio, collectAssets(localBackup.sessions, "audio"));
+  }
+  // Take a fresh rollback snapshot for assets we may overwrite, not unchanged local assets.
+  const [previousImages, previousAudio] = await Promise.all([loadSceneImages(images.keys()), loadAudioAssets(audio.keys())]);
+  omitMatchingAssets(images, previousImages);
+  omitMatchingAssets(audio, previousAudio);
+  for (const id of previousImages.keys()) if (!images.has(id)) previousImages.delete(id);
+  for (const id of previousAudio.keys()) if (!audio.has(id)) previousAudio.delete(id);
+  const [imageWrite, audioWrite] = await Promise.allSettled([saveSceneImages(images), saveAudioAssets(audio)]);
   try {
-    for (const id of images.keys()) previousImages.set(id, await loadSceneImage(id));
-    for (const [narratorId, data] of Object.entries(backup.narratorPortraits ?? {})) {
-      await saveSceneImage(`narrator-portrait-${narratorId}`, data);
-    }
-    for (const id of audio.keys()) previousAudio.set(id, await loadAudioAsset(id));
-    for (const [id, data] of images) {
-      if (previousImages.get(id) !== data) await saveSceneImage(id, data);
-    }
-    for (const [id, data] of audio) {
-      if (previousAudio.get(id) !== data) await saveAudioAsset(id, data);
-    }
+    if (imageWrite.status === "rejected") throw imageWrite.reason;
+    if (audioWrite.status === "rejected") throw audioWrite.reason;
     const backupIds = new Set(sessions.map(({ id }) => id));
     for (const local of localSessions) {
       if (backupIds.has(local.id)) continue;
@@ -382,7 +398,10 @@ export async function applyDriveBackup(backup: DriveBackup, localSessions: reado
     }
     await saveSessions(sessions);
   } catch (error) {
-    await rollbackAssets(previousImages, previousAudio);
+    await Promise.all([
+      imageWrite.status === "fulfilled" && rollbackAssets(previousImages, saveSceneImages, deleteSceneImages),
+      audioWrite.status === "fulfilled" && rollbackAssets(previousAudio, saveAudioAssets, deleteAudioAssets),
+    ]);
     throw error;
   }
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
+import { drainQueuedGenerationCosts, flushQueuedGenerationCosts } from "../lib/generationCostQueue";
 import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, type SessionUpdate } from "./turnPipeline";
 import type { DangerReading } from "../lib/types";
 import { buildDialogueContext } from "../lib/prompts";
@@ -90,7 +91,7 @@ describe("turn pipeline", () => {
       return "<gm_tick>private</gm_tick>Fog rolls in.";
     });
     const scene = await runTurn({ ...settings, models: thinkingModels, session: read(), read, update, input: "", opening: true, onProse, onFactsError: vi.fn(), onProgress });
-    expect(onProse.mock.calls).toEqual([[""], ["Fog rolls in."]]);
+    expect(onProse.mock.calls).toEqual([["Fog rolls in."]]);
     expect(onProgress.mock.calls).toEqual([["planning"], ["writing"], ["saving"]]);
     expect(io.streamNarration.mock.lastCall?.[0].thinkingLevel).toBe("high");
     expect(io.extractLedgerUpdate.mock.lastCall?.[0].thinkingLevel).toBe("low");
@@ -102,10 +103,68 @@ describe("turn pipeline", () => {
     expect(scene?.message.id).toBe(read().activeMessages[0].id);
   });
 
+  it("coalesces stream parsing and prose updates by frame, skips invisible chunks, and flushes the final prose", async () => {
+    const { read, update } = fixture();
+    const onProse = vi.fn();
+    const frames = new Map<number, FrameRequestCallback>();
+    let nextFrame = 0;
+    const request = vi.fn((callback: FrameRequestCallback) => {
+      frames.set(++nextFrame, callback);
+      return nextFrame;
+    });
+    const cancel = vi.fn((id: number) => frames.delete(id));
+    function frame() {
+      const callbacks = [...frames.values()];
+      frames.clear();
+      callbacks.forEach((callback) => callback(0));
+    }
+    vi.stubGlobal("requestAnimationFrame", request);
+    vi.stubGlobal("cancelAnimationFrame", cancel);
+    try {
+      io.streamNarration.mockImplementationOnce(async ({ onChunk }) => {
+        onChunk("<gm_tick>");
+        onChunk("private plan");
+        expect(request).toHaveBeenCalledTimes(1);
+        frame();
+        expect(onProse).not.toHaveBeenCalled();
+        onChunk("</gm_tick>Fog");
+        onChunk(" rolls");
+        expect(request).toHaveBeenCalledTimes(2);
+        frame();
+        expect(onProse.mock.calls).toEqual([["Fog rolls"]]);
+        onChunk(" ");
+        frame();
+        expect(onProse.mock.calls).toEqual([["Fog rolls"]]);
+        onChunk("in.");
+        return "<gm_tick>private plan</gm_tick>Fog rolls in.";
+      });
+      const turn = { ...settings, session: read(), read, update, input: "", opening: true, onProse, onFactsError: vi.fn() };
+      await runTurn(turn);
+      expect(onProse.mock.calls).toEqual([["Fog rolls"], ["Fog rolls in."]]);
+      expect(cancel).toHaveBeenCalledWith(4);
+      frame();
+      expect(onProse).toHaveBeenCalledTimes(2);
+
+      io.streamNarration.mockImplementationOnce(async ({ onChunk }) => {
+        onChunk("Unsent prose");
+        throw new Error("stream failed");
+      });
+      await expect(runTurn(turn)).rejects.toThrow("stream failed");
+      expect(cancel).toHaveBeenCalledWith(5);
+      frame();
+      expect(onProse).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
 
   it("appends metered generation costs to the active turn and keeps billable costs when narration fails", async () => {
-    const { read, update } = fixture();
+    const { read, update: write } = fixture();
+    const update: SessionUpdate = (transform, options) => write((current) => {
+      const next = transform(current);
+      return next && options?.touchUpdatedAt !== false ? drainQueuedGenerationCosts(current.id, next) : next;
+    });
     const measurement = {
       kind: "narration" as const,
       model: "gemini-helium",
@@ -131,6 +190,7 @@ describe("turn pipeline", () => {
     });
     await expect(runTurn({ ...settings, session: read(), read, update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError: vi.fn() }))
       .rejects.toThrow("stream interrupted");
+    flushQueuedGenerationCosts(read().id, update);
     expect(read().generationCosts).toHaveLength(2);
     expect(read().generationCosts?.[1]).toMatchObject({ turnNumber: 2, detail: "partial stream" });
     expect(read().turnCount).toBe(1);

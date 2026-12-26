@@ -1295,7 +1295,8 @@ export default function GameView() {
       const next = update(target.id)(transform, options);
       if (!recorded && next && (next.pendingDiceCheck || next.turnCount !== target.turnCount || next.activeMessages.length !== target.activeMessages.length)) {
         recorded = true;
-        saveActionDraft(target.id, "");
+        // Another tab may already hold the next action.
+        if (loadActionDraft(target.id).trim() === action) saveActionDraft(target.id, "");
       }
       return next;
     };

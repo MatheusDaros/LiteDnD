@@ -63,7 +63,7 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
   const [progress, setProgress] = useState<SetupAssistantProgress>();
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState("");
-  const endRef = useRef<HTMLDivElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
   const messages = chats[kind];
   const input = inputs[kind];
   const undoRecord = undoSnapshots[kind] ?? null;
@@ -79,7 +79,9 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
   }
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
+    // Scroll only the chat itself: scrollIntoView would also drag the page past the step heading.
+    const log = logRef.current;
+    if (log && (messages.length || pending)) log.scrollTop = log.scrollHeight;
   }, [messages, pending]);
 
   useEffect(() => {
@@ -160,7 +162,7 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
           Chat with the AI to build or revise this {kind}. It searches the web only when a reference needs checking.
         </p>
       </div>
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
+      <div ref={logRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
         {!messages.length && <div className="space-y-3 text-sm text-stone-300">
           <div className="flex gap-3">
             <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border border-stone-700 bg-[#2b241c] text-amber-200"><Bot size={14} /></span>
@@ -196,7 +198,6 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
             {progress?.detail && <p className="mt-1 text-xs leading-relaxed text-stone-500">{progress.detail}</p>}
           </div>
         </div>}
-        <div ref={endRef} />
       </div>
       {(canUndo || error) && <div className="flex flex-wrap items-center gap-2 border-t border-stone-700 px-4 py-2 text-xs">
         {canUndo && <button type="button" className="subtle-button inline-flex items-center gap-1" disabled={busy} onClick={undo}><RotateCcw size={12} /> Undo last AI edit</button>}

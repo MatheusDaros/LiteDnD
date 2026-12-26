@@ -19,6 +19,7 @@ html {
      a streaming turn. y-only: horizontal overscroll must stay free or trackpad
      and edge-swipe history navigation breaks */
   overscroll-behavior-y: none;
+  scrollbar-color: #4b4035 transparent;
 }
 
 body {
@@ -42,6 +43,8 @@ button, a, textarea, input, select {
 }
 
 .game-shell {
+  position: relative;
+  isolation: isolate;
   display: flex;
   min-height: 100dvh;
   flex-direction: column;
@@ -126,6 +129,7 @@ button, a, textarea, input, select {
   padding: 0.48rem 0.72rem;
   font-size: 0.83rem;
   font-weight: 550;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 120ms ease;
 }
 
 .icon-button {
@@ -346,6 +350,7 @@ button, a, textarea, input, select {
 }
 
 .vector {
+  justify-content: flex-start;
   text-align: left;
   background: #262017;
   color: #e5c99f;
@@ -482,6 +487,401 @@ button, a, textarea, input, select {
 
 @media (prefers-reduced-motion: reduce) {
   .toggle-switch, .toggle-switch::before {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button:active:not(:disabled), .icon-button:active:not(:disabled), .vector:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+
+/* suggestions: a swipeable strip on phones so the story keeps the screen, a grid when there is room */
+.suggestion-strip {
+  display: grid;
+  gap: 0.5rem;
+}
+
+@media (min-width: 640px) {
+  .suggestion-strip {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 639px) {
+  .suggestion-strip {
+    grid-auto-flow: column;
+    grid-auto-columns: min(78%, 19rem);
+    margin-inline: -1.25rem;
+    padding-inline: 1.25rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 1.25rem;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .suggestion {
+    scroll-snap-align: start;
+  }
+}
+
+/* chapter opening */
+.chapter-heading {
+  position: relative;
+  padding-bottom: 1.35rem;
+}
+
+.chapter-heading::before, .chapter-heading::after {
+  content: "";
+  position: absolute;
+  bottom: 0.3rem;
+}
+
+.chapter-heading::before {
+  inset-inline: 0;
+  height: 1px;
+  background: linear-gradient(90deg, #8a6a3d, #57452f 40%, transparent);
+}
+
+.chapter-heading::after {
+  bottom: 0.05rem;
+  left: 1.5rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  transform: rotate(45deg);
+  border: 1px solid #b58d4f;
+  background: #1d1915;
+}
+
+.chapter-heading + article .narrative > div:first-child > p:first-child::first-letter {
+  color: var(--accent);
+  font-size: 2.3em;
+  line-height: 0.8;
+}
+
+/* scene atmosphere */
+.scene-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.scene-backdrop-art {
+  position: absolute;
+  inset: -4rem;
+  background-position: center;
+  background-size: cover;
+  filter: blur(36px) saturate(1.2);
+  opacity: 0.16;
+  mask-image: linear-gradient(#000, transparent 85%);
+  animation: fade-in 1.6s ease;
+}
+
+.scene-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 100%, #0d6b4a40, transparent 60%);
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+
+[data-dialogue] > .scene-backdrop::after {
+  opacity: 1;
+}
+
+.embers {
+  container-type: size;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.embers i {
+  position: absolute;
+  bottom: -0.5rem;
+  left: var(--x);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 999px;
+  background: #ffc978;
+  box-shadow: 0 0 8px 1px #e7913f80;
+  opacity: 0;
+  animation: ember-rise var(--time) linear var(--delay) infinite;
+}
+
+@keyframes ember-rise {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+
+  12% {
+    opacity: 0.55;
+  }
+
+  70% {
+    opacity: 0.25;
+  }
+
+  100% {
+    transform: translate(var(--drift), -100cqh);
+    opacity: 0;
+  }
+}
+
+.menu-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #211912;
+}
+
+.menu-hero-art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #211912 12%, #211912cc 48%, #21191259), url("/art/cta-vista.webp") center 30% / cover;
+}
+
+.menu-hero > .embers {
+  z-index: -1;
+}
+
+@media (max-width: 639px) {
+  .menu-hero-art {
+    background: linear-gradient(#211912b3, #211912e6), url("/art/cta-vista.webp") 70% 30% / cover;
+  }
+}
+
+/* arrivals */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    transform: translateY(0.6rem);
+    opacity: 0;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(2.5rem);
+    opacity: 0;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    transform: translateY(-0.35rem) scale(0.97);
+    opacity: 0;
+  }
+}
+
+@keyframes develop {
+  from {
+    filter: blur(16px) brightness(1.4) sepia(0.6);
+    opacity: 0;
+  }
+}
+
+@keyframes grow-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.turn-enter, .prose-stream .narrative > div {
+  animation: rise-in 420ms ease-out;
+}
+
+.suggestion {
+  animation: rise-in 360ms ease-out calc(var(--order) * 60ms) backwards;
+}
+
+.scene-reveal {
+  animation: develop 1.1s ease-out;
+}
+
+.menu-pop {
+  transform-origin: top right;
+  animation: pop-in 150ms ease-out;
+}
+
+.modal[open], .music-dialog[open], .dice-prompt > * {
+  animation: rise-in 240ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.drawer[open] {
+  animation-name: slide-in;
+}
+
+.modal[open]::backdrop, .music-dialog[open]::backdrop, .dice-prompt {
+  animation: fade-in 200ms ease-out;
+}
+
+.odds-bar {
+  transform-origin: left;
+  animation: grow-in 600ms cubic-bezier(0.2, 0.8, 0.3, 1) 120ms backwards;
+}
+
+[data-outcome="criticalSuccess"] > .dice-chip {
+  border-color: #34d39966;
+  box-shadow: 0 0 1.4rem #34d39924;
+}
+
+[data-outcome="criticalFailure"] > .dice-chip {
+  border-color: #f8717166;
+  box-shadow: 0 0 1.4rem #f8717124;
+}
+
+/* dice roll */
+.dice-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 1.25rem;
+  cursor: pointer;
+  background: radial-gradient(circle, #0c0a08e0, #0c0a08b3);
+  animation: fade-in 180ms ease-out;
+  transition: opacity 240ms ease;
+}
+
+.dice-reveal:focus-visible {
+  outline: none;
+}
+
+.dice-reveal[data-stage="leaving"] {
+  opacity: 0;
+}
+
+.dice-reveal-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  max-width: 40rem;
+  text-align: center;
+}
+
+.dice-reveal-dice {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem 1.5rem;
+}
+
+.dice-reveal-dice > * {
+  position: relative;
+}
+
+.dice-reveal-dice > .dice-reveal-glow, .dice-reveal-dice > .dice-reveal-sparks {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+}
+
+.dice-reveal-glow {
+  width: 20rem;
+  height: 20rem;
+  margin: -10rem;
+  border-radius: 999px;
+  background: radial-gradient(circle, var(--outcome), transparent 65%);
+  opacity: 0.24;
+  animation: glow-burst 700ms ease-out;
+}
+
+.dice-reveal-detail {
+  color: #cfc4b4;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dice-reveal-outcome {
+  color: var(--outcome);
+  font-family: var(--font-serif);
+  font-size: clamp(1.9rem, 7vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.dice-reveal:not([data-stage="rolling"]) .dice-reveal-outcome {
+  animation: outcome-land 420ms cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+.dice-reveal[data-effect="criticalFailure"] .dice-reveal-content {
+  animation: dice-shake 420ms linear;
+}
+
+.dice-reveal-sparks i {
+  position: absolute;
+  width: 0.3rem;
+  height: 0.3rem;
+  border-radius: 999px;
+  background: #ffe2a0;
+  box-shadow: 0 0 10px var(--outcome);
+  opacity: 0;
+  animation: spark-fly 900ms ease-out;
+}
+
+@keyframes glow-burst {
+  from {
+    transform: scale(0.3);
+    opacity: 0.8;
+  }
+}
+
+@keyframes outcome-land {
+  from {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+@keyframes spark-fly {
+  from {
+    transform: rotate(var(--angle)) translateX(3rem);
+    opacity: 1;
+  }
+
+  to {
+    transform: rotate(var(--angle)) translateX(var(--reach)) scale(0.3);
+    opacity: 0;
+  }
+}
+
+@keyframes dice-shake {
+  20%, 60% {
+    transform: translateX(-0.5rem);
+  }
+
+  40%, 80% {
+    transform: translateX(0.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .embers, .dice-reveal-sparks {
+    display: none;
+  }
+
+  .turn-enter, .prose-stream .narrative > div, .suggestion, .scene-reveal, .scene-backdrop-art, .menu-pop, .modal[open], .music-dialog[open],
+  .modal[open]::backdrop, .music-dialog[open]::backdrop, .dice-prompt, .dice-prompt > *, .odds-bar, .dice-reveal, .dice-reveal *,
+  .dice-reveal[data-effect] .dice-reveal-content, .dice-reveal:not([data-stage="rolling"]) .dice-reveal-outcome {
+    animation: none;
     transition: none;
   }
 }

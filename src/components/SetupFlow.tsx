@@ -125,6 +125,9 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   const autoFitKeys = useRef(new Set<string>());
   const [measurementCanonicals, setMeasurementCanonicals] = useState<MeasurementCanonicals>({ height: undefined, weight: undefined });
   const isWorld = step === 1;
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [step]);
   const isDetails = step === 2;
   const isCharacter = step === 3;
   const kind: SetupPromptKind = isCharacter ? "character" : "world";

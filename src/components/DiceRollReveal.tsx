@@ -59,6 +59,13 @@ export function DiceRollReveal({ reveal, onDone }: { reveal: DiceReveal; onDone:
     return () => window.clearTimeout(timer);
   }, [stage, secret, componentCount]);
 
+  useEffect(() => {
+    if (stage !== "landed" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // A hidden roll always buzzes the same way, so it gives nothing away.
+    const pattern = secret ? 20 : roll.outcome === "criticalSuccess" ? [30, 50, 30, 50, 90] : roll.outcome === "criticalFailure" ? [180] : 30;
+    navigator.vibrate?.(pattern);
+  }, [stage, secret, roll.outcome]);
+
   const settled = stage !== "rolling";
   const outcome = OUTCOMES[roll.outcome];
   const diceCount = roll.componentRolls.reduce((sum, { naturalRolls }) => sum + naturalRolls.length, 0);

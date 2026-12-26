@@ -1,6 +1,7 @@
 "use client";
 
-import { Brain, Check, ChevronDown, Coins, Cpu, Crown, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Sparkles, Type, UserRound, Volume2, X, type LucideIcon } from "lucide-react";
+import { Bell, Brain, Check, ChevronDown, Coins, Cpu, Crown, Eye, EyeOff, GitBranch, Image as ImageIcon, KeyRound, Mic, Music, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Sparkles, Type, UserRound, Volume2, X, type LucideIcon } from "lucide-react";
+import { setTurnAlerts, turnAlertsEnabled, turnAlertsSupported } from "@/lib/turnAlert";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { IMAGE_STYLE_CONTRACT, validateApiKey } from "@/lib/geminiClient";
 import { estimatePresetTurnCost } from "@/lib/generationCosts";
@@ -138,6 +139,8 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
   const dialog = useRef<HTMLDialogElement>(null);
   const keyInput = useRef<HTMLInputElement>(null);
   const keyTestRun = useRef(0);
+  const [turnAlerts, setTurnAlertsOn] = useState(turnAlertsEnabled);
+  const [turnAlertsBlocked, setTurnAlertsBlocked] = useState(false);
   const [key, setKey] = useState(apiKey);
   const [keyEdited, setKeyEdited] = useState(false);
   const [draft, setDraft] = useState(models);
@@ -334,6 +337,19 @@ export function SettingsModal({ apiKey, models, ui, driveBackup, onSave, onClose
                 onChange={(enabled) => setDraftUi((current) => ({ ...current, autoNarrationSpeech: enabled }))} />
             </div>
           </section>
+
+          {turnAlertsSupported() && <section aria-label="Alerts" className="border-t border-stone-800 pt-4">
+            <h3 className="mb-3 font-serif text-xl leading-tight">Alerts</h3>
+            <GenerationToggle label="Tell me when it’s my turn" description="Show a notification on this device when the story is ready and LiteDnD is in the background." icon={Bell}
+              checked={turnAlerts} onChange={(enabled) => {
+                setTurnAlertsBlocked(false);
+                void setTurnAlerts(enabled).then((on) => {
+                  setTurnAlertsOn(on);
+                  setTurnAlertsBlocked(enabled && !on);
+                });
+              }} />
+            {turnAlertsBlocked && <p role="status" className="mt-2 text-xs text-amber-200">Your browser is blocking notifications. Allow them for this site, then try again.</p>}
+          </section>}
 
           <section aria-label="Image style" className="border-t border-stone-800 pt-4">
             <h3 className="font-serif text-xl leading-tight">Image style</h3>

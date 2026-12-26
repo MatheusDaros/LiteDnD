@@ -5,3 +5,12 @@
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", () => {});
+
+// tapping a turn alert returns to the open game, or opens it
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+    const game = windows.find((client) => new URL(client.url).pathname.startsWith("/play"));
+    return game ? game.focus() : self.clients.openWindow("/play");
+  }));
+});

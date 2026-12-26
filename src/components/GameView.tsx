@@ -45,6 +45,10 @@ import { DiceRollReveal, type DiceReveal } from "./DiceRollReveal";
 import { Embers } from "./Embers";
 import { cancelDiceCheck, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, oocCompression, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, switchTurnVariant, generateCharacterTurnarounds, setCharacterPortrait, type PipelineWarningKind, type SessionUpdate } from "./turnPipeline";
 import { useStoredImage } from "./useStoredImage";
+import { useTurnReadyTitle } from "./useTurnReadyTitle";
+import { useWakeLock } from "./useWakeLock";
+import { PreviouslyCard } from "./PreviouslyCard";
+import { TurnChanges } from "./TurnChanges";
 import { ExpandablePortrait } from "./ExpandablePortrait";
 import { BrandMark } from "./BrandMark";
 import { narratorPromptOptions, resolveActiveNarrator } from "../lib/playerNarrator";
@@ -226,7 +230,8 @@ function fallbackCampaignTitle(worldPrompt: string): string {
   return (cut.slice(0, cut.lastIndexOf(" ") + 1) || cut).trim() || "Untitled campaign";
 }
 
-function GmMessage({ message, session, painting, imageError, onPaint, onEdit, onRegenerate, onNavigateVariant, locked, speech, speechControls, onListen, gmMode, match, characters, onCharacter }: {
+function GmMessage({ message, session, painting, imageError, onPaint, onEdit, onRegenerate, onNavigateVariant, locked, speech, speechControls, onListen, gmMode, match, characters, onCharacter, onJournal }: {
+  onJournal: (target: JournalTarget) => void;
   message: ChatMessage;
   session: GameSession;
   painting: boolean;
@@ -368,10 +373,15 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
           setShowPrompt(false);
           imageMenuButton.current?.focus({ preventScroll: true });
         }} />}
+      <TurnChanges session={session} message={message} onOpen={onJournal} />
       <div className="mt-4"><TurnDetails tick={message.gmTick} session={session} message={message} showRaw={gmMode} /></div>
     </article>
   );
 }
+
+const UNDO_DELETE_MS = 7000;
+
+type JournalTarget = { characterId?: string; tab?: "Characters" | "World" | "Chapters" };
 
 function SceneBackdrop({ imageId }: { imageId?: string }) {
   const image = useStoredImage(imageId);
@@ -495,7 +505,7 @@ export default function GameView() {
   }, []);
   const [dialoguePickerOpen, setDialoguePickerOpen] = useState(false);
   const [dialogueSelection, setDialogueSelection] = useState<string[]>([]);
-  const [journal, setJournal] = useState<{ characterId?: string } | null>(null);
+  const [journal, setJournal] = useState<JournalTarget | null>(null);
   const [showGmChat, setShowGmChat] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const { persona: activePersona, profile: playerProfile } = useActiveNarrator();
@@ -509,6 +519,7 @@ export default function GameView() {
   const [composerExpanded, setComposerExpanded] = useState(false);
   const composerCollapse = useRef<number | undefined>(undefined);
   const [awayFromLatest, setAwayFromLatest] = useState(false);
+  const [deletedCampaign, setDeletedCampaign] = useState<{ id: string; title: string } | null>(null);
   const [setupDraft, setSetupDraft] = useState<SetupDraft | null>();
   const [notice, setNotice] = useState("");
   const [pipelineWarnings, setPipelineWarnings] = useState<Partial<Record<PipelineWarningKind, boolean>>>({});
@@ -577,6 +588,9 @@ export default function GameView() {
     const maxHeight = Math.max(88, Math.min(176, window.innerHeight * 0.24));
     element.style.height = `${Math.min(element.scrollHeight, maxHeight)}px`;
   }, [input, session?.id]);
+
+  useWakeLock(operation === "turn" || narrationSpeech.playback?.status === "playing");
+  useTurnReadyTitle(operation === "turn", session?.title ?? "LiteDnD", session?.pendingDiceCheck ? "A dice check is waiting" : "Your story is waiting");
 
   const atMenu = !session && !showSetup;
   useEffect(() => {
@@ -777,6 +791,7 @@ export default function GameView() {
     operationStore.write("import");
     try {
       const restored = await importSessionBundle(await file.text());
+      setDeletedCampaign((current) => current?.id === restored.id ? null : current);
       try {
         updateDriveSyncState((current) => {
           const tombstones = { ...current.tombstones };
@@ -1017,15 +1032,41 @@ export default function GameView() {
     }
   }
 
+  function deleteWithUndo(id: string) {
+    const target = read(id);
+    if (!target) return;
+    if (deletedCampaign) removeSession(deletedCampaign.id);
+    setDeletedCampaign({ id, title: target.title });
+  }
+
+  const removeSessionRef = useRef(removeSession);
+  const deletedCampaignRef = useRef(deletedCampaign);
+  useEffect(() => {
+    removeSessionRef.current = removeSession;
+    deletedCampaignRef.current = deletedCampaign;
+  });
+  useEffect(() => () => {
+    if (deletedCampaignRef.current) removeSessionRef.current(deletedCampaignRef.current.id);
+  }, []);
+  // Nothing is deleted until the undo window closes, so closing the tab in time keeps the campaign.
+  useEffect(() => {
+    if (!deletedCampaign) return;
+    let timer = window.setTimeout(function remove() {
+      if (removeSessionRef.current(deletedCampaign.id)) setDeletedCampaign(null);
+      else timer = window.setTimeout(remove, 1000);
+    }, UNDO_DELETE_MS);
+    return () => window.clearTimeout(timer);
+  }, [deletedCampaign]);
+
   function discardSetupDraft() {
     setSetupDraft(null);
     void clearSetupDraft().catch((error) => console.error("The unfinished story could not be removed", error));
   }
 
-  function removeSession(id: string) {
-    if (campaignMutationBusy()) return;
+  function removeSession(id: string): boolean {
+    if (campaignMutationBusy()) return false;
     const target = read(id);
-    if (!target) return;
+    if (!target) return true;
     setJournal(null);
     try {
       retireSession(id, target.updatedAt);
@@ -1035,7 +1076,7 @@ export default function GameView() {
       saveActionDraft(id, "");
     } catch {
       showError("The campaign could not be deleted.");
-      return;
+      return true;
     }
     clearArchivedPaintStatuses(target.activeMessages);
     try {
@@ -1053,6 +1094,7 @@ export default function GameView() {
     void deleteAudioAssets(ownedAudioIds(target)).catch(() => {
       showError("The campaign was deleted, but this browser could not remove its saved music.");
     });
+    return true;
   }
 
   function listen(message: ChatMessage, source: GameSession | null = session) {
@@ -1749,11 +1791,11 @@ export default function GameView() {
           onAssessWorldFit={(worldPrompt, characterProperties) => assessCharacterWorldFit({
             apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking, worldPrompt, characterProperties,
           })} />
-          : <MainMenu sessions={campaigns.sessions} locked={Boolean(operation) || driveSyncing} onNew={() => newStory(false)}
+          : <MainMenu sessions={campaigns.sessions.filter(({ id }) => id !== deletedCampaign?.id)} locked={Boolean(operation) || driveSyncing} onNew={() => newStory(false)}
               setupDraft={setupDraft} onContinueSetup={() => newStory(true)} onDiscardSetup={discardSetupDraft}
               apiKeyNeeded={!settings.apiKey} onOpenSettings={() => setShowSettings(true)}
               cloudBackup={<DriveBackupSuggestion onOpenSettings={() => setShowSettings(true)} />}
-              onResume={changeSession} onDelete={removeSession} onImport={restoreSave} onRename={renameCampaignById} />}
+              onResume={changeSession} onDelete={deleteWithUndo} onImport={restoreSave} onRename={renameCampaignById} />}
       </> : <>
         <main ref={thread} className="story-thread focus-visible:outline-none!" tabIndex={-1} aria-label="Story" style={{ fontSize: `${settings.ui.storyFontScale}%` }} onScroll={(event) => {
           const el = event.currentTarget;
@@ -1781,12 +1823,14 @@ export default function GameView() {
                         ? <span>A hidden evaluation was made</span>
                         : <span>{message.diceCheck.actionSummary}{message.diceCheck.plan && message.diceCheck.roll ? ` — ${formatRollForDisplay(message.diceCheck.plan, message.diceCheck.roll)}` : ""}: <span className="capitalize">{message.diceCheck.outcome?.replace(/([A-Z])/g, " $1").trim()}</span></span>}
                     </div>}
+                    <TurnChanges session={session} message={message} onOpen={setJournal} />
                     <TurnDetails session={session} message={message} showRaw={gmMode} />
                   </div>
                 : <GmMessage key={message.id} message={message} session={session} painting={painting[message.id] === "pending"} locked={mutationLocked} gmMode={gmMode} {...characterLinks}
                   imageError={painting[message.id] === "failed" ? "Scene art unavailable. You can try painting again." : undefined}
                   speech={narrationSpeech.playback?.messageId === message.id ? narrationSpeech.playback : undefined}
                   speechControls={narrationSpeech}
+                  onJournal={setJournal}
                   onListen={() => listen(message)}
                   onEdit={gmMode && !message.closingBeat && latestGm?.id === message.id && editableLatestGm ? () => setEditTurnId(message.id) : undefined}
                   onRegenerate={gmMode && !message.closingBeat && latestGm?.id === message.id && editableLatestGm ? () => void regenerateGmTurn(message) : undefined}
@@ -1808,6 +1852,7 @@ export default function GameView() {
                 ? <TurnProgressCard progress={activeStream.progress} />
                 : <p className="subtle-button" role="status"><LoaderCircle className="motion-safe:animate-spin" size={14} /> Updating…</p>}
             </>}
+            <PreviouslyCard key={session.id} session={session} onOpenChapters={() => setJournal({ tab: "Chapters" })} />
             {!activeStream && operation !== "turn" && session.turnCount === 0 && <button type="button" className="button button-primary" disabled={blocked} onClick={() => void send("", true)}>Begin Story</button>}
             {!activeStream && !session.activeMessages.length && session.turnCount > 0 && <p className="text-stone-400">The previous chapter is safe in your journal. What do you do next?</p>}
           </div>
@@ -1930,8 +1975,12 @@ export default function GameView() {
         generating={activeMusicStatus?.generating ?? {}} error={activeMusicStatus?.error} musicModel={settings.models.musicModel}
         onGenerate={() => void generateWorldThemes()} onMissingAsset={removeMissingMusicTheme}
         onClose={() => setShowMusic(false)} />}
-      {journal && <SideDrawer session={session} focusCharacterId={journal.characterId} locked={mutationLocked || campaigns.unavailable} showHiddenTruth={gmMode}
+      {journal && <SideDrawer session={session} focusCharacterId={journal.characterId} initialTab={journal.tab} locked={mutationLocked || campaigns.unavailable} showHiddenTruth={gmMode}
         onClose={() => setJournal(null)} savePortrait={savePortrait} generateTurnarounds={generateTurnarounds} />}
+      {deletedCampaign && <div role="status" className="undo-toast">
+        <span className="min-w-0 truncate">Deleted {deletedCampaign.title}</span>
+        <button type="button" className="subtle-button shrink-0 text-amber-200!" onClick={() => setDeletedCampaign(null)}>Undo</button>
+      </div>}
       {showFeedback && <FeedbackPanel session={session} onClose={() => setShowFeedback(false)} />}
       {session && showGmChat && <GmChatPanel key={`${session.id}-gm-chat`} session={session} hasKey={Boolean(settings.apiKey)}
         onClose={() => setShowGmChat(false)} onAsk={sendGmQuestion} onRemoveTweaks={removeGameTweaks}

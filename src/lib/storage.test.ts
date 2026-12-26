@@ -307,16 +307,19 @@ describe("browser storage", () => {
     }
   });
 
-  it("fills an empty campaign ledger into legacy local and imported saves", async () => {
-    const legacy = { ...session } as Partial<GameSession>;
-    delete legacy.ledger;
-    await saveSessions([legacy as GameSession]);
-    expect((await loadSessions())[0].ledger).toEqual(createEmptyCampaignLedger());
-
+  it.each(["ledger", "gmChat", "narrationTweaks", "difficulty"] as const)("rejects a save without %s", async (field) => {
     const bundle = JSON.parse(await exportSessionBundle(session));
-    delete bundle.session.ledger;
-    const restored = await importSessionBundle(JSON.stringify(bundle));
-    expect(restored.ledger).toEqual(createEmptyCampaignLedger());
+    delete bundle.session[field];
+    await expect(importSessionBundle(JSON.stringify(bundle))).rejects.toThrow("Invalid LiteDnD save");
+  });
+
+  it("rejects a dice transcript without its committed plan and roll", async () => {
+    const bundle = JSON.parse(await exportSessionBundle(session));
+    bundle.session.activeMessages = [{
+      id: "gm", role: "gm", turnNumber: 1, rawText: "The door holds.", prose: "The door holds.", createdAt: "2026-12-17T10:00:00.000Z",
+      diceCheck: { actionSummary: "Force the door", visibility: "public", outcome: "failure" },
+    }];
+    await expect(importSessionBundle(JSON.stringify(bundle))).rejects.toThrow("Invalid LiteDnD save");
   });
 
   it("rejects an imported ledger with dangling state references", async () => {
@@ -524,32 +527,6 @@ describe("browser storage", () => {
     vi.stubGlobal("indexedDB", undefined);
     await expect(saveSessions([session])).rejects.toThrow();
     await expect(loadSessions()).rejects.toThrow();
-  });
-
-  it("upgrades saved Hydrogen model IDs to Helium without touching custom IDs", () => {
-    items.set("litednd:models", JSON.stringify({
-      ...DEFAULT_MODEL_CONFIG,
-      mechanicsModel: "models/gemini-4-hydrogen",
-      narrationModel: "custom-narrator",
-    }));
-    expect(loadModelConfig()).toEqual({
-      ...DEFAULT_MODEL_CONFIG,
-      mechanicsModel: "gemini-helium",
-      narrationModel: "custom-narrator",
-    });
-    items.set("litednd:models", JSON.stringify({ mechanicsModel: "gemini-4-hydrogen" }));
-    expect(loadModelConfig().mechanicsModel).toBe("gemini-helium");
-  });
-
-  it("replaces previously offered preview TTS models and ignores dead voice settings", () => {
-    items.set("litednd:models", JSON.stringify({
-      ...DEFAULT_MODEL_CONFIG,
-      ttsModel: "gemini-2.5-pro-preview-tts",
-      voiceModel: "gemini-live-1",
-    }));
-    expect(loadModelConfig()).toEqual(DEFAULT_MODEL_CONFIG);
-    items.set("litednd:models", JSON.stringify({ ttsModel: "models/gemini-2.5-flash-preview-tts" }));
-    expect(loadModelConfig().ttsModel).toBe(DEFAULT_MODEL_CONFIG.ttsModel);
   });
 
   it("fills new defaults into legacy and partial model settings without discarding custom IDs", () => {

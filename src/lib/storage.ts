@@ -1,23 +1,14 @@
 import { validDangerReading } from "./danger";
-import { validPendingDiceCheck } from "./dice";
+import { validDiceCheckPlan, validDiceRoll, validPendingDiceCheck } from "./dice";
 import { parseCampaignLedgerPatch } from "./ledger";
 import { defaultPlayerProfile, validPlayerProfile, type PlayerProfile } from "./narrator";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type ActiveDialogue, type CampaignLedger, type CharacterFacts, type GameSession, type GenerationCostEntry, type InventoryHolder, type ModelConfig, type MusicTheme, type UiConfig } from "./types";
 import { ownedImageIds } from "./sessionImages";
 import { ownedAudioIds } from "./sessionAudio";
 
-const legacyHydrogenModels = new Set(["gemini-4-hydrogen"]);
-const unsupportedPreviewTtsModels = new Set(["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"]);
 const modelKeys = ["narrationModel", "mechanicsModel", "dialogueModel", "decisionModel", "imageModel", "ttsModel", "sttModel", "musicModel"] as const;
 const thinkingKeys = ["narrationThinking", "mechanicsThinking"] as const;
 const thinkingPreferences = new Set(["auto", "low", "medium", "high"]);
-
-function migrateModelId(model: string): string {
-  const id = model.trim().replace(/^models\//, "");
-  if (legacyHydrogenModels.has(id)) return "gemini-helium";
-  if (unsupportedPreviewTtsModels.has(id)) return DEFAULT_MODEL_CONFIG.ttsModel;
-  return id;
-}
 
 const keys = {
   apiKey: "litednd:apiKey",
@@ -85,7 +76,7 @@ export function loadModelConfig(): ModelConfig {
     if (typeof model !== "string" || !model.trim()) {
       throw new Error("Invalid saved model configuration");
     }
-    models[key] = migrateModelId(model);
+    models[key] = model.trim().replace(/^models\//, "");
   }
   for (const key of thinkingKeys) {
     if (!Object.hasOwn(value, key)) continue;
@@ -457,7 +448,6 @@ export async function loadSessions(onUnreadable?: (count: number) => void): Prom
   onUnreadable?.(unreadable.length);
   return readable
     .filter((session) => !tombstoneDrops(session, tombstones))
-    .map(withGmTools)
     .sort(compareSessions);
 }
 
@@ -704,16 +694,6 @@ export async function deleteAudioAssets(ids: readonly string[]): Promise<void> {
   });
 }
 
-function withGmTools(session: GameSession): GameSession {
-  return {
-    ...session,
-    gmChat: session.gmChat ?? [],
-    narrationTweaks: session.narrationTweaks ?? [],
-    ledger: session.ledger ?? createEmptyCampaignLedger(),
-    difficulty: session.difficulty ?? "normal",
-  };
-}
-
 const validInventoryDeltaHolder = (holder: unknown): boolean => {
   if (!record(holder)) return false;
   if (holder.type === "player") return true;
@@ -876,7 +856,7 @@ export function validBundleSession(value: unknown): value is GameSession {
     (!Array.isArray(activeMessages) || activeMessages.every((message) => !record(message) || message.danger === undefined || validDangerReading(message.danger))) &&
     (value.storyBlocks === undefined || records(value.storyBlocks, (block) => text(block.id) && block.kind === "talk" && strings(block.people) &&
       (block.summary === undefined || text(block.summary)))) &&
-    (value.difficulty === undefined || ["sandbox", "easy", "normal", "hard"].includes(String(value.difficulty))) &&
+    ["sandbox", "easy", "normal", "hard"].includes(String(value.difficulty)) &&
     (value.playerMechanics === undefined || record(value.playerMechanics)) &&
     (value.pendingDiceCheck === undefined || validPendingDiceCheck(value.pendingDiceCheck)) &&
     count(value.turnCount) && strings(value.recentSceneImageIds) &&
@@ -888,7 +868,8 @@ export function validBundleSession(value: unknown): value is GameSession {
       [message.gmTick, message.sceneImageId, message.scenePrompt, message.typedInput].every(optionalText) &&
       (message.vectors === undefined || strings(message.vectors)) &&
       (message.memoryRejections === undefined || strings(message.memoryRejections)) &&
-      (message.diceCheck === undefined || (record(message.diceCheck) && text(message.diceCheck.actionSummary) && ["public", "secret"].includes(String(message.diceCheck.visibility)))) &&
+      (message.diceCheck === undefined || (record(message.diceCheck) && text(message.diceCheck.actionSummary) && ["public", "secret"].includes(String(message.diceCheck.visibility)) &&
+        validDiceCheckPlan(message.diceCheck.plan) && validDiceRoll(message.diceCheck.roll))) &&
       (message.memoryBefore === undefined || validTurnMemorySnapshot(message.memoryBefore)) &&
       (message.inventoryDelta === undefined || (Array.isArray(message.inventoryDelta) && message.inventoryDelta.every(validInventoryDeltaLine))) &&
       // branched variants carry replay data — malformed saves must be rejected, never replayed
@@ -904,11 +885,11 @@ export function validBundleSession(value: unknown): value is GameSession {
       (message.canonIndex === undefined || count(message.canonIndex)) &&
       (message.ledgerPatch === undefined || validLedgerPatch(message.ledgerPatch))) &&
     validFacts &&
-    (ledger === undefined || validCampaignLedger(ledger, characterIds)) &&
-    (gmChat === undefined || records(gmChat, (message) => text(message.id) && text(message.text) &&
+    validCampaignLedger(ledger, characterIds) &&
+    records(gmChat, (message) => text(message.id) && text(message.text) &&
       count(message.createdAt) && (message.role === "user" || message.role === "gm") && optionalText(message.appliedTweak) &&
-      (message.appliedTweaks === undefined || strings(message.appliedTweaks)))) &&
-    (narrationTweaks === undefined || strings(narrationTweaks)) &&
+      (message.appliedTweaks === undefined || strings(message.appliedTweaks))) &&
+    strings(narrationTweaks) &&
     (generationCosts === undefined || validGenerationCosts(generationCosts)) &&
     (musicThemes === undefined || validMusicThemes(musicThemes));
 }
@@ -931,7 +912,7 @@ export async function buildSessionBundle(session: GameSession, prefetched?: Sess
     }
     return output;
   }
-  return { format: "litednd", version: 1, session: withGmTools(session), images: bundleAssets(imageIds, images), audio: bundleAssets(audioIds, audio) };
+  return { format: "litednd", version: 1, session, images: bundleAssets(imageIds, images), audio: bundleAssets(audioIds, audio) };
 }
 
 export async function exportSessionBundle(session: GameSession): Promise<string> {
@@ -948,7 +929,7 @@ export async function importSessionBundle(jsonText: string): Promise<GameSession
   if (!record(bundle) || bundle.format !== "litednd" || bundle.version !== 1 ||
       !validBundleSession(bundle.session) || !record(bundle.images) ||
       (bundle.audio !== undefined && !record(bundle.audio))) throw new Error("Invalid LiteDnD save or unsupported version.");
-  const session = withGmTools(bundle.session);
+  const session = bundle.session;
   const bundledAudio = record(bundle.audio) ? bundle.audio : {};
   const images = new Map<string, { id: string; data: string }>();
   for (const key of ownedImageIds(session)) {

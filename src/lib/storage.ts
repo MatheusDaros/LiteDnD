@@ -160,6 +160,33 @@ export function saveActionDeckOpen(open: boolean): void {
   write(actionDeckKey, open ? "true" : "false");
 }
 
+const actionDraftsKey = "litednd:action-drafts";
+
+function readActionDrafts(): Record<string, string> {
+  try {
+    const value: unknown = JSON.parse(read(actionDraftsKey) ?? "{}");
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, string> : {};
+  } catch {
+    return {};
+  }
+}
+
+export function loadActionDraft(sessionId: string): string {
+  const draft: unknown = readActionDrafts()[sessionId];
+  return typeof draft === "string" ? draft : "";
+}
+
+export function saveActionDraft(sessionId: string, text: string): void {
+  const drafts = readActionDrafts();
+  if (text.trim()) drafts[sessionId] = text;
+  else delete drafts[sessionId];
+  try {
+    write(actionDraftsKey, Object.keys(drafts).length ? JSON.stringify(drafts) : null);
+  } catch (error) {
+    console.error("The typed action could not be saved", error);
+  }
+}
+
 export function saveUiConfig(config: UiConfig | null): void {
   write(keys.ui, config === null ? null : JSON.stringify({
     storyFontScale: clampStoryFontScale(config.storyFontScale),

@@ -1,9 +1,9 @@
 "use client";
 
-import { BookOpen, Clock3, MapPin, Package, Users, X } from "lucide-react";
+import { BookOpen, Clock3, MapPin, Package, Search, Users, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { RelationshipCard } from "./RelationshipCard";
-import type { GameSession } from "@/lib/types";
+import type { CharacterFacts, GameSession } from "@/lib/types";
 import { derivePlayerKnowledge } from "@/lib/ledger";
 import { CharacterPortrait, type SavePortrait } from "./CharacterPortrait";
 const tabs = ["Characters", "World", "Chapters"] as const;
@@ -92,6 +92,10 @@ function CurrentStateCard({ session }: { session: GameSession }) {
   );
 }
 
+function rank(character: CharacterFacts): number {
+  return character.isPlayer ? 0 : character.presentInScene ? 1 : 2;
+}
+
 export function SideDrawer({ session, onClose, savePortrait, generateTurnarounds, locked, focusCharacterId, showHiddenTruth = false }: {
   session: GameSession | null;
   onClose: () => void;
@@ -107,10 +111,23 @@ export function SideDrawer({ session, onClose, savePortrait, generateTurnarounds
   const onCloseRef = useRef(onClose);
   const [tab, setTab] = useState<Tab>("Characters");
   const [highlightId, setHighlightId] = useState(focusCharacterId);
+  const [query, setQuery] = useState("");
   const playerId = session?.characterFacts.find((character) => character.isPlayer)?.id;
   const visibleJournal = (session?.ledger.journal ?? []).filter((memory) => showHiddenTruth || Boolean(playerId && (
     memory.witnessIds.includes(playerId) || memory.informedIds.includes(playerId)
   )));
+  const search = query.trim().toLowerCase();
+  const matches = (...values: (string | undefined)[]) => !search || values.some((value) => value?.toLowerCase().includes(search));
+  const locationLabel = (id?: string) => session?.ledger.locations.find((location) => location.id === id)?.label;
+  // Only text the player can already see is searched, so a match never hints at hidden knowledge.
+  const characters = (session?.characterFacts ?? [])
+    .filter((character) => matches(character.name, character.role, locationLabel(character.locationId)))
+    .toSorted((a, b) => rank(a) - rank(b));
+  const inventory = (session?.ledger.inventory ?? []).filter((item) => matches(item.name, item.state, session ? holderLabel(session, item.holder) : undefined));
+  const locations = (session?.ledger.locations ?? []).filter((location) => matches(location.label));
+  const memories = visibleJournal.filter((memory) => matches(memory.text, locationLabel(memory.locationId)));
+  const chapters = (session?.chapters ?? []).filter((chapter) => matches(chapter.title, chapter.summary));
+  const nothingFound = Boolean(search) && !characters.length && !inventory.length && !locations.length && !memories.length && !chapters.length;
   const hiddenMemoryCount = (session?.ledger.journal.length ?? 0) - visibleJournal.length;
 
   useEffect(() => {
@@ -160,14 +177,20 @@ export function SideDrawer({ session, onClose, savePortrait, generateTurnarounds
           <button type="button" onClick={onClose} className="icon-button" aria-label="Close story journal"><X size={18} aria-hidden="true" /></button>
         </div>
         <nav aria-label="Journal sections" className="grid grid-cols-3 gap-1 rounded-xl border border-stone-800 bg-stone-950/30 p-1">
-          {tabs.map((item) => <button key={item} type="button" aria-pressed={tab === item}
+          {tabs.map((item) => <button key={item} type="button" aria-pressed={!search && tab === item}
             className="whitespace-nowrap rounded-lg border border-transparent px-1 py-2 text-xs font-medium text-stone-300 hover:bg-stone-800 aria-pressed:border-amber-300/25 aria-pressed:bg-amber-300/10 aria-pressed:text-amber-200 sm:text-sm"
-            onClick={() => setTab(item)}>{item}</button>)}
+            onClick={() => { setTab(item); setQuery(""); }}>{item}</button>)}
         </nav>
+        <label className="field mt-3 flex items-center gap-2 py-1.5! focus-within:border-amber-500/50">
+          <Search size={15} className="shrink-0 text-stone-400" aria-hidden="true" />
+          <input type="search" className="min-w-0 flex-1 bg-transparent outline-none!" aria-label="Search the journal" placeholder="Search the journal…"
+            value={query} onChange={(event) => setQuery(event.target.value)} />
+        </label>
       </div>
       <div className="space-y-4 px-5 py-5">
-        {session && <CurrentStateCard session={session} />}
-        {tab === "Characters" && (session?.characterFacts.length ? session.characterFacts.map((character) => (
+        {nothingFound && <p role="status" className="journal-card text-sm text-stone-400">Nothing in your journal matches “{query.trim()}”.</p>}
+        {session && !search && <CurrentStateCard session={session} />}
+        {session && (search ? characters.length > 0 : tab === "Characters") && (characters.length ? characters.map((character) => (
           <section key={character.id} ref={character.id === focusCharacterId ? targetCard : undefined}
             tabIndex={character.id === focusCharacterId ? -1 : undefined}
             aria-label={character.name}
@@ -196,11 +219,11 @@ export function SideDrawer({ session, onClose, savePortrait, generateTurnarounds
             {showHiddenTruth && <FactsList title="Visual anchor" facts={character.visualAnchor ? [character.visualAnchor] : []} />}
           </section>
         )) : <p className="journal-card text-sm text-stone-400">No character facts recorded yet.</p>)}
-        {tab === "World" && (session ? <>
-          <section className="journal-card" aria-labelledby="ledger-inventory-title">
+        {(search ? inventory.length + locations.length + memories.length > 0 : tab === "World") && (session ? <>
+          {(!search || inventory.length > 0) && <section className="journal-card" aria-labelledby="ledger-inventory-title">
             <p className="eyebrow" id="ledger-inventory-title">Inventory</p>
-            {session.ledger.inventory.length ? <ul className="mt-3 divide-y divide-stone-800/80">
-              {session.ledger.inventory.map((item) => <li key={item.id} className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+            {inventory.length ? <ul className="mt-3 divide-y divide-stone-800/80">
+              {inventory.map((item) => <li key={item.id} className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                 <div className="min-w-0">
                   <p className="break-words text-sm font-medium text-stone-200">{item.name}{item.quantity > 1 ? ` × ${item.quantity}` : ""}</p>
                   {item.state && <p className="mt-0.5 text-xs text-stone-400">{item.state}</p>}
@@ -208,12 +231,12 @@ export function SideDrawer({ session, onClose, savePortrait, generateTurnarounds
                 <span className="shrink-0 rounded-full border border-stone-700 px-2 py-1 text-xs text-stone-400">{holderLabel(session, item.holder)}</span>
               </li>)}
             </ul> : <p className="mt-2 text-sm text-stone-400">No tracked items yet.</p>}
-          </section>
+          </section>}
 
-          <section className="journal-card" aria-labelledby="ledger-locations-title">
+          {(!search || locations.length > 0) && <section className="journal-card" aria-labelledby="ledger-locations-title">
             <p className="eyebrow" id="ledger-locations-title">Locations</p>
-            {session.ledger.locations.length ? <ul className="mt-3 space-y-3">
-              {session.ledger.locations.map((location) => {
+            {locations.length ? <ul className="mt-3 space-y-3">
+              {locations.map((location) => {
                 const occupants = session.characterFacts.filter((character) => character.locationId === location.id);
                 return <li key={location.id} className="rounded-xl border border-stone-800 bg-stone-950/25 p-3">
                   <div className="flex flex-wrap items-center gap-2">
@@ -224,12 +247,12 @@ export function SideDrawer({ session, onClose, savePortrait, generateTurnarounds
                 </li>;
               })}
             </ul> : <p className="mt-2 text-sm text-stone-400">No tracked locations yet.</p>}
-          </section>
+          </section>}
 
-          <section className="journal-card" aria-labelledby="ledger-memories-title">
+          {(!search || memories.length > 0) && <section className="journal-card" aria-labelledby="ledger-memories-title">
             <p className="eyebrow" id="ledger-memories-title">Memories</p>
-            {visibleJournal.length ? <ol className="mt-3 space-y-3">
-              {[...visibleJournal].sort((a, b) => b.turnNumber - a.turnNumber).map((memory) => <li key={memory.id} className="rounded-xl border border-stone-800 bg-stone-950/25 p-3">
+            {memories.length ? <ol className="mt-3 space-y-3">
+              {[...memories].sort((a, b) => b.turnNumber - a.turnNumber).map((memory) => <li key={memory.id} className="rounded-xl border border-stone-800 bg-stone-950/25 p-3">
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
                   <span className="rounded-full border border-stone-700 px-2 py-0.5 capitalize text-stone-300">{memory.kind}</span>
                   {playerId && memory.actorIds.includes(playerId) && <span className="rounded-full border border-sky-300/20 bg-sky-300/10 px-2 py-0.5 text-sky-200">You were part of this</span>}
@@ -250,12 +273,12 @@ export function SideDrawer({ session, onClose, savePortrait, generateTurnarounds
                 </div>
               </li>)}
             </ol> : <p className="mt-2 text-sm text-stone-400">Events you witnessed or heard about will appear here.</p>}
-            {!showHiddenTruth && hiddenMemoryCount > 0 && <p className="mt-3 border-t border-stone-800 pt-3 text-xs text-stone-500">
+            {!search && !showHiddenTruth && hiddenMemoryCount > 0 && <p className="mt-3 border-t border-stone-800 pt-3 text-xs text-stone-500">
               {hiddenMemoryCount} hidden {hiddenMemoryCount === 1 ? "truth" : "truths"} remain out of the player journal. Turn on GM Mode to inspect them.
             </p>}
-          </section>
+          </section>}
         </> : <p className="journal-card text-sm text-stone-400">Open a campaign to inspect its world.</p>)}
-        {tab === "Chapters" && (session?.chapters.length ? session.chapters.map((chapter) => (
+        {(search ? chapters.length > 0 : tab === "Chapters") && (chapters.length ? chapters.map((chapter) => (
           <section key={chapter.id} className="journal-card">
             <p className="eyebrow">Chapter {chapter.chapterNumber}</p>
             <h3 className="my-2 font-serif text-2xl">{chapter.title}</h3>

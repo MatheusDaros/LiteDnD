@@ -22,6 +22,7 @@ import { DifficultyStep } from "./DifficultyStep";
 import { WorldBriefStep } from "./WorldBriefStep";
 import { renderWorldBrief } from "@/lib/geminiClient";
 import { SheetStep } from "./SheetStep";
+import { openSetupDraftWriter, type SetupChats, type SetupDraft, type SetupDraftText, type SetupInputs } from "@/lib/setupDraft";
 
 const characterFields = [
   ["name", "Name", "Ari Vance"],
@@ -48,7 +49,8 @@ function sheetInputKeyFor(worldPrompt: string, characterPrompt: string, properti
   return JSON.stringify([clean(worldPrompt), clean(characterPrompt), Object.keys(properties).sort().map((key) => [key, clean(properties[key] ?? "")])]);
 }
 
-export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, onImport, onAssistant, onGeneratePortrait, onTweakPortrait, onGenerateWorldBrief, onReviseWorldBrief, onPaintBriefEntity, autoPaintBriefCast, onCharacterSuggestions, onAssessWorldFit }: {
+export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, onDeriveSheet, onImport, onAssistant, onGeneratePortrait, onTweakPortrait, onGenerateWorldBrief, onReviseWorldBrief, onPaintBriefEntity, autoPaintBriefCast, onCharacterSuggestions, onAssessWorldFit }: {
+  initialDraft?: SetupDraft;
   hasKey: boolean;
   locked: boolean;
   onSettings: () => void;
@@ -79,40 +81,42 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   onCharacterSuggestions: (world: string, previousLabels?: string[]) => Promise<CharacterSuggestion[]>;
   onAssessWorldFit: (world: string, properties: CharacterSetupProperties) => Promise<CharacterWorldFitAssessment>;
 }) {
-  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
-  const [difficulty, setDifficulty] = useState<GameDifficulty>("normal");
-  const [sheet, setSheet] = useState<(CharacterSheetProposal & { adjustments: string[] }) | undefined>();
-  const [sheetDifficulty, setSheetDifficulty] = useState<GameDifficulty>();
+  const saved = initialDraft?.text;
+  const savedArt = initialDraft?.art;
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(saved?.step ?? 1);
+  const [difficulty, setDifficulty] = useState<GameDifficulty>(saved?.difficulty ?? "normal");
+  const [sheet, setSheet] = useState<(CharacterSheetProposal & { adjustments: string[] }) | undefined>(saved?.sheet);
+  const [sheetDifficulty, setSheetDifficulty] = useState<GameDifficulty | undefined>(saved?.sheetDifficulty);
   const [sheetDeriving, setSheetDeriving] = useState(false);
   const [sheetError, setSheetError] = useState("");
-  const [sheetInputKey, setSheetInputKey] = useState("");
-  const [world, setWorld] = useState("");
-  const [briefState, setBriefState] = useState<{ brief: WorldBrief; seed: string }>();
+  const [sheetInputKey, setSheetInputKey] = useState(saved?.sheetInputKey ?? "");
+  const [world, setWorld] = useState(saved?.world ?? "");
+  const [briefState, setBriefState] = useState<{ brief: WorldBrief; seed: string } | undefined>(saved?.briefState);
   const worldBrief = briefState?.brief;
-  const [detailsStatus, setDetailsStatus] = useState<"idle" | "loading" | "ready" | "failed">("idle");
-  const [briefReplies, setBriefReplies] = useState<{ instruction: string; reply: string }[]>([]);
+  const [detailsStatus, setDetailsStatus] = useState<"idle" | "loading" | "ready" | "failed">(saved?.briefState ? "ready" : "idle");
+  const [briefReplies, setBriefReplies] = useState<{ instruction: string; reply: string }[]>(saved?.briefReplies ?? []);
   const [briefIterating, setBriefIterating] = useState(false);
   const [briefIterationError, setBriefIterationError] = useState("");
-  const [briefPortraits, setBriefPortraits] = useState<Record<string, string>>({});
+  const [briefPortraits, setBriefPortraits] = useState<Record<string, string>>(savedArt?.briefPortraits ?? {});
   const [briefPortraitBusy, setBriefPortraitBusy] = useState<Record<string, boolean>>({});
-  const [playingAs, setPlayingAsState] = useState<string>();
-  const playingAsRef = useRef<string | undefined>(undefined);
+  const [playingAs, setPlayingAsState] = useState<string | undefined>(saved?.playingAs);
+  const playingAsRef = useRef<string | undefined>(saved?.playingAs);
   const setPlayingAs = (next: string | undefined) => { playingAsRef.current = next; setPlayingAsState(next); };
-  const playingAsSeed = useRef("");
-  const customDraftStash = useRef("");
-  const customGenderStash = useRef("");
-  const lastAdopted = useRef<{ name: string; portrait?: string } | undefined>(undefined);
-  const briefPainted = useRef(new Set<string>());
+  const playingAsSeed = useRef(saved?.playingAsSeed ?? "");
+  const customDraftStash = useRef(saved?.customDraft ?? "");
+  const customGenderStash = useRef(saved?.customGender ?? "");
+  const lastAdopted = useRef<{ name: string; portrait?: string } | undefined>(savedArt?.lastAdopted);
+  const briefPainted = useRef(new Set<string>(Object.keys(savedArt?.briefPortraits ?? {})));
   const detailsSeed = useRef("");
-  const [character, setCharacter] = useState("");
-  const [properties, setProperties] = useState<CharacterSetupProperties>({});
-  const [measurementSystems, setMeasurementSystems] = useState<Record<MeasurementKind, MeasurementSystem>>({ height: "metric", weight: "metric" });
-  const [portrait, setPortrait] = useState<string>();
+  const [character, setCharacter] = useState(saved?.character ?? "");
+  const [properties, setProperties] = useState<CharacterSetupProperties>(saved?.properties ?? {});
+  const [measurementSystems, setMeasurementSystems] = useState<Record<MeasurementKind, MeasurementSystem>>(saved?.measurementSystems ?? { height: "metric", weight: "metric" });
+  const [portrait, setPortrait] = useState<string | undefined>(savedArt?.portrait);
   const [assistantBusy, setAssistantBusy] = useState(false);
   const [portraitBusy, setPortraitBusy] = useState(false);
   const [checkingFit, setCheckingFit] = useState(false);
   const [advanceChecking, setAdvanceChecking] = useState(false);
-  const [fitCheck, setFitCheck] = useState<{ key: string; assessment: CharacterWorldFitAssessment | null }>();
+  const [fitCheck, setFitCheck] = useState<{ key: string; assessment: CharacterWorldFitAssessment | null } | undefined>(saved?.fitCheck);
   const [suggestions, setSuggestions] = useState<{
     world: string;
     status: "loading" | "ready" | "failed";
@@ -123,7 +127,50 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
   const fitKeyRef = useRef("");
   const fitInflight = useRef<{ key: string; promise: Promise<CharacterWorldFitAssessment | undefined> } | undefined>(undefined);
   const autoFitKeys = useRef(new Set<string>());
-  const [measurementCanonicals, setMeasurementCanonicals] = useState<MeasurementCanonicals>({ height: undefined, weight: undefined });
+  const [measurementCanonicals, setMeasurementCanonicals] = useState<MeasurementCanonicals>(saved?.measurementCanonicals ?? { height: undefined, weight: undefined });
+  const [chats, setChats] = useState<SetupChats>(saved?.chats ?? { world: [], character: [] });
+  const [assistantInputs, setAssistantInputs] = useState<SetupInputs>(saved?.inputs ?? { world: "", character: "" });
+  const [briefInstruction, setBriefInstruction] = useState(saved?.briefInstruction ?? "");
+  const [sheetInstruction, setSheetInstruction] = useState(saved?.sheetInstruction ?? "");
+  const [draftWriter] = useState(openSetupDraftWriter);
+  const unsavedDraft = useRef<SetupDraftText | undefined>(undefined);
+
+  const flushDraft = useCallback(() => {
+    const text = unsavedDraft.current;
+    if (!text) return;
+    unsavedDraft.current = undefined;
+    void draftWriter.saveText(text).catch((error) => console.error("Story setup could not be saved", error));
+  }, [draftWriter]);
+
+  useEffect(() => {
+    unsavedDraft.current = {
+      version: 1, step, difficulty, sheet, sheetDifficulty, sheetInputKey, world, briefState, briefReplies,
+      playingAs, playingAsSeed: playingAsSeed.current, customDraft: customDraftStash.current, customGender: customGenderStash.current,
+      character, properties, measurementSystems, measurementCanonicals, fitCheck, chats, inputs: assistantInputs, briefInstruction, sheetInstruction,
+    };
+    const timeout = window.setTimeout(flushDraft, 400);
+    return () => window.clearTimeout(timeout);
+  }, [flushDraft, step, difficulty, sheet, sheetDifficulty, sheetInputKey, world, briefState, briefReplies, playingAs,
+    character, properties, measurementSystems, measurementCanonicals, fitCheck, chats, assistantInputs, briefInstruction, sheetInstruction]);
+
+  useEffect(() => {
+    void draftWriter.saveArt({ briefPortraits, portrait, lastAdopted: lastAdopted.current })
+      .catch((error) => console.error("Story setup portraits could not be saved", error));
+  }, [draftWriter, briefPortraits, portrait, playingAs]);
+
+  useEffect(() => {
+    const saveWhenHidden = () => {
+      if (document.visibilityState === "hidden") flushDraft();
+    };
+    document.addEventListener("visibilitychange", saveWhenHidden);
+    window.addEventListener("pagehide", flushDraft);
+    return () => {
+      document.removeEventListener("visibilitychange", saveWhenHidden);
+      window.removeEventListener("pagehide", flushDraft);
+      flushDraft();
+    };
+  }, [flushDraft]);
+
   const isWorld = step === 1;
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -375,6 +422,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
         previousInstructions: briefReplies.map(({ instruction: past }) => past),
       });
       setBriefState({ brief: result.brief, seed: worldPrompt });
+      setBriefInstruction("");
       setBriefReplies((current) => [...current, { instruction, reply: result.reply }]);
       const previousSummaries = new Map([...worldBrief.startingCharacters, ...worldBrief.publicFigures].map((entity) => [entity.name, entity.summary]));
       const rewrittenNames = new Set([...result.brief.startingCharacters, ...result.brief.publicFigures]
@@ -397,6 +445,8 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
 
   async function deriveSheet(tweakRequest?: string) {
     if (!hasKey) return;
+    // A sheet being replaced is out of date: it must not be saved with the draft.
+    if (!tweakRequest) setSheet(undefined);
     setSheetDeriving(true);
     try {
       const proposal = await onDeriveSheet({
@@ -544,6 +594,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
                     </div>
                   </div> : <SheetStep proposal={sheetDifficulty === difficulty ? sheet : undefined} explanation={sheetDifficulty === difficulty && sheet ? sheet.explanation : ""}
                     adjustments={sheetDifficulty === difficulty && sheet ? sheet.adjustments : []} deriving={sheetDeriving} difficulty={difficulty}
+                    instruction={sheetInstruction} onInstructionChange={setSheetInstruction}
                     onTweak={async (instruction) => { await deriveSheet(instruction); }} />}
                 </>}
           </div>
@@ -575,7 +626,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
             <WorldBriefStep brief={worldBrief} status={detailsStatus} stale={briefIsStale}
               iterating={briefIterating} replies={briefReplies} iterationError={briefIterationError}
               portraits={briefPortraits} portraitBusy={briefPortraitBusy}
-              hasKey={hasKey} busy={busy}
+              hasKey={hasKey} busy={busy} instruction={briefInstruction} onInstructionChange={setBriefInstruction}
               onIterate={iterateBrief} onRegenerate={() => void generateBrief()} onPaint={paintBriefEntity} />
           </div>
           <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-[#14110f]/95 px-5 py-3 backdrop-blur sm:px-8" style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}>
@@ -658,6 +709,7 @@ export function SetupFlow({ hasKey, locked, onSettings, onBegin, onDeriveSheet, 
 
         {(isWorld || !playingAs) && <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(22rem,28rem)_minmax(0,1fr)]">
           <SetupAssistantChat kind={kind} draft={draft} properties={isCharacter ? profile : {}} hasKey={hasKey} disabled={busy} onSettings={onSettings}
+            chats={chats} onChatsChange={setChats} inputs={assistantInputs} onInputsChange={setAssistantInputs}
             onBusyChange={setAssistantBusy} onApply={applyAssistantResult} onRestore={restoreSnapshot}
             onSubmit={async (instruction, history, onProgress) => {
               const result = await onAssistant(kind, {

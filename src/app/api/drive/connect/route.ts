@@ -169,10 +169,13 @@ export async function POST(request: NextRequest) {
       prompt: "consent",
       expiresInMs: authorizationMs,
     });
-    return setDriveCookie(NextResponse.json({
+    const response = setDriveCookie(NextResponse.json({
       status: "authorization_required",
       authorizationUrl: authorization.url,
     }), pendingCookie, `${browserKey}.${subject}`, authorizationMs / 1000);
+    // a session that needs a new sign-in would otherwise be looked up again by every popup poll
+    if (sessionKey) response.cookies.delete(sessionCookie);
+    return response;
   } catch (error) {
     return unexpectedConnectError(error);
   }

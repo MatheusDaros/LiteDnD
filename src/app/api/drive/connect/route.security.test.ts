@@ -158,6 +158,33 @@ describe("Drive Connect route abuse control", () => {
     expect(connectCalls()).toBe(0);
   });
 
+  it("does not spend the token quota on a stale session while the player signs in again", async () => {
+    const alice = new Browser();
+    const first = await alice.authorize();
+    await alice.visitCallback(approve(first.authorizationUrl!, "alice"));
+    grants.clear();
+
+    const { authorizationUrl } = await alice.authorize();
+    vi.mocked(getTokenResponse).mockClear();
+    for (let attempt = 0; attempt < 100; attempt += 1) expect((await alice.poll()).http).toBe(200);
+    expect(getTokenResponse).not.toHaveBeenCalled();
+
+    await alice.visitCallback(approve(authorizationUrl!, "alice"));
+    expect(await alice.poll()).toMatchObject({ status: "connected", accessToken: "alice-token" });
+  });
+
+  it("keeps the session when a new sign-in cannot be started", async () => {
+    const alice = new Browser();
+    const first = await alice.authorize();
+    await alice.visitCallback(approve(first.authorizationUrl!, "alice"));
+    grants.clear();
+    const session = alice.cookies.get("litednd_drive_key");
+
+    vi.mocked(startAuthorization).mockRejectedValueOnce(new Error("unavailable"));
+    expect((await alice.authorize()).http).toBe(503);
+    expect(alice.cookies.get("litednd_drive_key")).toBe(session);
+  });
+
   it.each([
     ["forged session polls", (browser: Browser) => browser.poll()],
     ["forged disconnects", (browser: Browser) => browser.send("", "DELETE")],

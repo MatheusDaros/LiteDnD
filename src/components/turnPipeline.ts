@@ -214,8 +214,9 @@ export async function rewriteEditedTurnMemory({
     session: candidate.session, latestGmRaw: replacement.rawText, playerInput: candidate.playerInput, assetCharacters: candidate.assetCharacters,
     onGenerationCost,
   }, { characterFacts: candidate.session.characterFacts, ledger: candidate.session.ledger }, turnNumber ?? candidate.session.turnCount)]);
+  const original = current.activeMessages.find(({ id }) => id === messageId);
   // an edit rewords the turn without moving it to another scene
-  const danger = endedElsewhere(reading, current.activeMessages.find(({ id }) => id === messageId)?.prose === current.currentSceneLabel);
+  const danger = endedElsewhere(reading, original?.prose === current.currentSceneLabel || Boolean(original?.danger?.newScene));
   let rejected: LedgerRejection[] = [];
   const saved = update((latestCurrent) => {
     const rebuilt = buildEditedTurnSession(latestCurrent, messageId, replacement);

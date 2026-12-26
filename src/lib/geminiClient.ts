@@ -1342,9 +1342,10 @@ export async function reviseSetupWithAssistant({ apiKey, model, thinkingLevel, k
     onProgress?.({ stage, message, ...(detail ? { detail } : {}) });
   }
   report("planning", "Understanding the request and deciding whether references are needed…");
-  const plan = await planSetupRevision({
+  const planned = await planSetupRevision({
     apiKey, model, thinkingLevel, kind, draft, world, instruction: playerRequest, characterProperties, history,
   });
+  const plan = isCoArenaKey(apiKey) ? { ...planned, needsWebSearch: false } : planned;
   if (plan.needsWebSearch) report("searching", "Checking outside references with Google Search, then weaving them into the draft…", plan.searchQuery);
   const completeInitialCharacter = kind === "character" && !draft.trim() && plan.updatesDraft;
   const contents = JSON.stringify({

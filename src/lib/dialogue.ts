@@ -61,6 +61,10 @@ function pushText(pieces: DialoguePiece[], text: string) {
   if (visible) pieces.push({ kind: "text", text: visible });
 }
 
+export function stripStoryMarkup(text: string): string {
+  return stripDialogueMarkup(text).replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\*([^*]+)\*/g, "$1").trim();
+}
+
 export function stripDialogueMarkup(text: string): string {
   return text.replace(orphanSpeechTagPattern, "");
 }

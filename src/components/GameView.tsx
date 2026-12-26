@@ -1379,7 +1379,7 @@ export default function GameView() {
         } else await closeConversation(target.id, decided?.shift);
       } else {
         const played = await runTurn({
-          session: scene, input: bakedAction, typedInput: action, opening, apiKey: settings.apiKey, models: settings.models,
+          session: scene, input: bakedAction, typedInput: action, opening, startsDanger: Boolean(decided?.shift?.danger), apiKey: settings.apiKey, models: settings.models,
           autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
           read: () => read(target.id), update: recordTurn,
           dice,
@@ -1449,7 +1449,7 @@ export default function GameView() {
         } else await closeConversation(target.id, target.pendingDiceCheck.conversationShift);
       } else {
         const scene = await runTurn({
-          session: read(target.id) ?? target, input: committed.plan.playerInput, typedInput: committed.typedInput, opening: false,
+          session: read(target.id) ?? target, input: committed.plan.playerInput, typedInput: committed.typedInput, opening: false, startsDanger: Boolean(target.pendingDiceCheck.conversationShift?.danger),
           apiKey: settings.apiKey, models: settings.models,
           autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
           read: () => read(target.id), update: update(target.id),

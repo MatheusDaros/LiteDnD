@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   askGmChat,
   assessCharacterWorldFit,
+  assessConversationShift,
   compressChapter,
   directSceneImagePrompt,
   evaluateTurnDecisions,
@@ -1094,5 +1095,24 @@ describe("generation cost metering", () => {
     expect(onGenerationCost).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       kind: "music-theme", model: "lyria-4", costUsd: 0.10, costBasis: "fixed-rate", detail: "calm theme",
     }));
+  });
+});
+
+describe("who assessConversationShift asks about", () => {
+  const ask = async (presentInScene: boolean | undefined, prose: string) => {
+    sdk.decide.mockReset();
+    sdk.decide.mockResolvedValue({ answers: {} });
+    await assessConversationShift({ apiKey: "key", model: "decision", playerInput: "I sit down to talk", session: {
+      currentSceneLabel: "Shed", characterFacts: [{ id: "orsin", name: "Orsin", role: "dockmaster", presentInScene }],
+      activeMessages: [{ role: "gm", rawText: prose, prose }],
+    } as unknown as GameSession });
+    return Object.keys(sdk.decide.mock.calls[0][0].questions);
+  };
+  it("includes someone whose presence is unknown when the story just named them", async () => {
+    expect(await ask(undefined, "Orsin looks up.")).toContain("person_0");
+  });
+  it("leaves out people known to be absent and unknown people the story has not named", async () => {
+    expect(await ask(false, "Orsin left.")).not.toContain("person_0");
+    expect(await ask(undefined, "The shed is quiet.")).not.toContain("person_0");
   });
 });

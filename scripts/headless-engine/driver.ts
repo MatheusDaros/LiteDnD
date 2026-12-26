@@ -59,6 +59,7 @@ export interface HeadlessTurnOptions {
   onProse?: (prose: string) => void;
   onFactsError?: (kind: "extraction-failed" | "validation-rejected") => void;
   forceOutcome?: DiceOutcomeTier;
+  startsDanger?: boolean;
 }
 
 const noop = () => undefined;
@@ -249,6 +250,7 @@ export async function playHeadlessTurn(context: HeadlessContext, input: string, 
     input: bakedInput,
     typedInput: input,
     opening: false,
+    startsDanger: options.startsDanger,
     apiKey: context.apiKey,
     models: context.models,
     autoCharacterPortraits: false,

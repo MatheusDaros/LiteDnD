@@ -1359,6 +1359,15 @@ describe("replies in a conversation", () => {
   });
 });
 
+describe("who can join a conversation", () => {
+  it.each([[undefined, true], [false, false]])("treats presence %s as reachable: %s", async (presentInScene, opens) => {
+    const access = fixture();
+    access.update((session) => ({ ...session, characterFacts: [{ id: "orsin", name: "Orsin", role: "local", isPlayer: false, knownFacts: [], ignorantOf: [], locationId: "", presentInScene }] }));
+    expect(await enterDialogue({ ...settings, ...access, participantIds: ["orsin"] })).toBe(opens);
+    expect(access.read().characterFacts[0].presentInScene).toBe(opens);
+  });
+});
+
 describe("the block a conversation plays out in", () => {
   const start = async () => {
     const access = fixture();
@@ -1432,6 +1441,21 @@ describe("danger through a turn", () => {
   const turn = (access: ReturnType<typeof fixture>, input = "I raise the torch") =>
     runTurn({ ...settings, ...access, ...callbacks, session: access.read(), input, opening: false });
   const latest = (access: ReturnType<typeof fixture>) => access.read().activeMessages.at(-1);
+
+  it("keeps the turn that starts danger, and every turn inside it, short", async () => {
+    const access = fixture();
+    const paced = (call: number) => io.streamNarration.mock.calls[call][0].prompt.includes("## Pace");
+    await turn(access);
+    expect(paced(0)).toBe(false);
+    io.assessDanger.mockResolvedValueOnce(wolves);
+    await runTurn({ ...settings, ...access, ...callbacks, session: access.read(), input: "I punch him", opening: false, startsDanger: true });
+    expect(paced(1)).toBe(true);
+    io.assessDanger.mockResolvedValueOnce({ ...wolves, status: "", ended: true, outcome: "Driven off" });
+    await turn(access);
+    expect(paced(2)).toBe(true);
+    await turn(access);
+    expect(paced(3)).toBe(false);
+  });
 
   it("begins with one narration and tells the next one about it", async () => {
     const access = fixture();

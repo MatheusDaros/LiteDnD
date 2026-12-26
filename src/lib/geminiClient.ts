@@ -16,6 +16,7 @@ import {
   SETUP_ASSISTANT_SYSTEM_PROMPT,
   narrationLedgerQueryText,
 } from "./prompts";
+import { createCharacterMatcher } from "./characterLinks";
 import { activeDanger } from "./danger";
 import { CHARACTER_GENDERS, DEFAULT_MODEL_CONFIG, type CharacterGender, type CharacterSetupProperties, type ConversationShift, type DangerReading, type GameSession, type GenerationCostKind, type JournalEntry, type MusicMood, type ThinkingPreference, type WorldBrief, type WorldBriefEntity } from "./types";
 import { parseCampaignLedgerPatch, type CampaignLedgerPatch } from "./ledger";
@@ -733,6 +734,7 @@ export async function bakePlayerAction(request: ModelRequest & {
       "Rules:",
       "- Inner thoughts, suspicions, emotions and intent become visible physical demeanor, never stated facts: 'this moron is trying to fool me' becomes visible wariness or annoyance, not knowledge of deception.",
       "- Declared speech becomes direct dialogue in the character's own words, faithful to the intent and register ('I tell him to fuck off' becomes an actual spoken line of dismissal).",
+      "- A goal the player attaches to an action stays in the text as what the character is visibly trying to do, with its success left open: 'I chase her until I have her trapped' becomes 'Rook chases the courier, trying to trap her'.",
       "- Unacted desires stay unacted: 'I want to punch him' is restrained aggression in the body language, not a punch.",
       "- Resolve pronouns and references using the scene so the text stands alone ('him' becomes the person's name when known). Only when the input explicitly refers to the visible suggested actions ('all of these', 'the first one', 'option 2', 'do everything') does the reference expand into the actual referenced actions as an ordered sequence in the character's movements, compressed into one coherent declaration rather than a mechanical list. Inputs that describe their own actions directly are never rewritten into the suggestions, and the suggestions never supply details the player did not declare or refer to. The scene context is reference for resolving references only — objects in other characters' hands, environmental details, and atmosphere stay in the scene and enter the declaration only when the player's own words put them there.",
       "- Use the character's name in third person. Keep it brief — one to four sentences.",
@@ -1579,6 +1581,13 @@ export function buildLedgerPatchSchema(session: GameSession, assetCharacters: Ga
     actorIds: characterRefs, witnessIds: characterRefs, informedIds: characterRefs, locationId: locationRef,
   });
   Object.assign(journal.items.properties.socialImpact.properties.targets.items.properties, { id: characterRef });
+  // an exact memory without its place, or an unplaced one with a place, is rejected later, so neither can be generated
+  const { locationId, locationResolution, ...shared } = journal.items.properties;
+  const variant = (resolutions: string[], place: Record<string, unknown>, required: string[]) => ({
+    type: "object", required: [...journal.items.required, ...required],
+    properties: { ...shared, locationResolution: { ...locationResolution, enum: resolutions }, ...place },
+  });
+  Object.assign(journal, { items: { anyOf: [variant(["exact"], { locationId }, ["locationId"]), variant(["final-scene", "unknown"], {}, [])] } });
   return schema;
 }
 
@@ -1677,10 +1686,21 @@ async function describeChosenDanger(request: ModelRequest & { session: GameSessi
 }
 
 /** Reads whether the player's own words start, change or end a conversation. Never guesses: a failed call changes nothing. */
+/** Unknown presence is asked about, not read as absence, for anyone the recent story or the player names. */
+function conversationCandidates(session: GameSession, playerInput: string): GameSession["characterFacts"] {
+  const current = session.activeDialogue?.participantIds ?? [];
+  const recent = [...session.activeMessages.slice(-3).map(({ prose }) => prose), playerInput].join("\n");
+  const named = new Set(createCharacterMatcher(session.characterFacts)(recent).flatMap(({ characterId }) => characterId ? [characterId] : []));
+  const others = session.characterFacts.filter(({ isPlayer }) => !isPlayer);
+  const certain = others.filter(({ id, presentInScene }) => presentInScene === true || current.includes(id));
+  const uncertain = others.filter(({ id, presentInScene }) => presentInScene === undefined && !current.includes(id) && named.has(id));
+  return [...certain, ...uncertain].slice(0, 12);
+}
+
 export async function assessConversationShift(request: ModelRequest & { session: GameSession; playerInput: string }): Promise<ConversationShift> {
   const { apiKey, model, session, playerInput } = request;
   const current = session.activeDialogue?.participantIds ?? [];
-  const people = session.characterFacts.filter((character) => !character.isPlayer && (character.presentInScene === true || current.includes(character.id))).slice(0, 12);
+  const people = conversationCandidates(session, playerInput);
   const none = { joining: [], leaving: [], ends: false };
   const questions: Record<string, { type: "noul"; instructions: string }> = {};
   for (const [index, person] of people.entries()) {
@@ -1690,6 +1710,7 @@ export async function assessConversationShift(request: ModelRequest & { session:
       : current.length
         ? `true ONLY if this action brings ${name} into the ongoing conversation: the player calls them over, addresses them directly or asks them something. false if ${name} is merely mentioned or looked at`
         : `true ONLY if this action opens a back-and-forth talk with ${name}: the player approaches them to talk, or addresses them expecting an answer. false for a passing remark, a shouted order in a fight, talking ABOUT them, watching them, or any action whose main point is not talking` };
+    if (person.presentInScene !== true && !current.includes(person.id)) questions[`person_${index}`].instructions += `. ${name} is only possibly present: true also requires that recentTranscript leaves them within speaking distance`;
   }
   questions.danger = { type: "noul", instructions: "true ONLY if the player character knowingly steps into immediate danger with this action: attacking or provoking someone able to fight back, charging into a fight, entering an obvious deadly hazard, or giving chase to somebody dangerous. The danger must be plain to the character and follow even if the action goes well. false when it is only dangerous if something goes wrong (stealing, sneaking, climbing, lying), when the character has no reason to expect danger, for threats and arguments, and for harmless actions" };
   if (current.length) questions.ends = { type: "noul", instructions: "true ONLY if this action ends the whole conversation: the player says goodbye and goes, walks away, or turns to a different activity. false for pauses, silence, gestures, threats or a change of subject" };
@@ -1699,7 +1720,8 @@ export async function assessConversationShift(request: ModelRequest & { session:
       model,
       input: JSON.stringify({
         scene: session.currentSceneLabel.slice(0, 600),
-        peoplePresent: people.map(({ name, role }) => ({ name, role })),
+        peoplePresent: people.filter(({ id, presentInScene }) => presentInScene === true || current.includes(id)).map(({ name, role }) => ({ name, role })),
+        peoplePossiblyPresent: people.filter(({ id, presentInScene }) => presentInScene !== true && !current.includes(id)).map(({ name, role }) => ({ name, role })),
         inConversationWith: people.filter(({ id }) => current.includes(id)).map(({ name }) => name),
         recentTranscript: session.activeMessages.slice(-3).map((message) => `${message.role}: ${message.rawText.slice(-400)}`),
         playerInput,

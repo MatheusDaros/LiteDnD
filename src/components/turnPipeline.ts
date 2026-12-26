@@ -261,13 +261,19 @@ async function readDanger({ session, input, prose, apiKey, models, onGenerationC
   });
 }
 
+function rollMayStartDanger(dice?: { plan: DiceCheckPlan; roll: DiceRollResult }): boolean {
+  return dice?.plan.outcomes[dice.roll.outcome].mayLeadTo?.kind === "danger";
+}
+
 export async function runTurn({
-  session, input, typedInput, opening, apiKey, models, read, update, onProse, onFactsError, onPipelineWarning, onProgress, onMessage, autoCharacterPortraits = true, dice,
+  session, input, typedInput, opening, apiKey, models, read, update, onProse, onFactsError, onPipelineWarning, onProgress, onMessage, autoCharacterPortraits = true, dice, startsDanger = false,
 }: Settings & {
   session: GameSession;
   input: string;
   typedInput?: string;
   opening: boolean;
+  /** The player confirmed an action that leads into danger. */
+  startsDanger?: boolean;
   read: () => GameSession | null;
   update: SessionUpdate;
   onProse: (text: string) => void;
@@ -305,7 +311,7 @@ export async function runTurn({
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
-    prompt: buildNarrationContext(session, input, opening, { ...narratorPromptOptions(), journalMemories, ...(recall.pressures?.length ? { systemPressures: recall.pressures } : {}), ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
+    prompt: buildNarrationContext(session, input, opening, { ...narratorPromptOptions(), journalMemories, mayStartDanger: startsDanger || rollMayStartDanger(dice), ...(recall.pressures?.length ? { systemPressures: recall.pressures } : {}), ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
     onGenerationCost,
     onChunk: (chunk) => {
       streamed += chunk;
@@ -650,7 +656,7 @@ export async function regenerateTurn({
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
-    prompt: buildNarrationContext(rollbackBase, playerInput, false, { ...narratorPromptOptions(), journalMemories: recall.memories, ...(recall.pressures?.length ? { systemPressures: recall.pressures } : {}), ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
+    prompt: buildNarrationContext(rollbackBase, playerInput, false, { ...narratorPromptOptions(), journalMemories: recall.memories, mayStartDanger: (!changedInput && Boolean(latest.danger)) || rollMayStartDanger(dice), ...(recall.pressures?.length ? { systemPressures: recall.pressures } : {}), ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
     onGenerationCost,
     onChunk: (chunk) => {
       streamed += chunk;
@@ -816,8 +822,8 @@ export async function enterDialogue({
 }: Settings & SessionAccess & { participantIds: string[] }): Promise<boolean> {
   const session = read();
   if (!session || session.activeDialogue || session.pendingDiceCheck?.status === "awaiting-confirmation") return false;
-  const present = new Set(session.characterFacts.filter((character) => character.presentInScene === true && !character.isPlayer).map(({ id }) => id));
-  const valid = participantIds.filter((id) => present.has(id));
+  const reachable = new Set(session.characterFacts.filter((character) => character.presentInScene !== false && !character.isPlayer).map(({ id }) => id));
+  const valid = participantIds.filter((id) => reachable.has(id));
   if (!valid.length) return false;
   // volatility: calm scenes can run for hours, volatile ones can interrupt
   const volatile = await assessSceneVolatility({
@@ -1071,7 +1077,7 @@ export async function exitDialogue({ read, update, apiKey, models, closingBeat =
     try {
       closingProse = (await streamNarration({
         apiKey, model: models.narrationModel, thinkingLevel: models.narrationThinking,
-        systemInstruction: "You write the brief closing beat when a conversation ends inside a larger scene. Two or three sentences of narrative prose, past tense: how the exchange winds down, the small movements of the room resuming around the characters, time rejoining its normal flow. Never summarize what was said — render the moment of parting, and end in the present tension of the scene. No lists, no headers, no meta text.",
+        systemInstruction: "You write the brief closing beat when a conversation ends inside a larger scene. One or two short sentences of narrative prose, past tense, 30 words at most: the moment of parting, or what breaks in, ending on the present tension of the scene. What was said is already on the page. No lists, no headers, no meta text.",
         prompt: `Scene: ${preExit.currentSceneLabel}\nDifficulty: ${preExit.difficulty}\nThe conversation just ended. Recent exchanges:\n${transcript.slice(-1800)}`,
         onChunk: () => {},
         onGenerationCost: costReporter(preExit.id, update, preExit.turnCount),

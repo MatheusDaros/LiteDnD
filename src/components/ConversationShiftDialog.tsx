@@ -29,7 +29,7 @@ export function ConversationShiftDialog({ session, action, shift, onConfirm, onD
     return () => element?.close();
   }, []);
   const { title, confirm, decline } = describe(session, shift);
-  return <dialog ref={dialog} className="modal w-[calc(100%-1.5rem)]! max-w-md" aria-labelledby="conversation-shift-title"
+  return <dialog ref={dialog} className="modal w-[calc(100%-1.5rem)]! max-w-md p-5!" aria-labelledby="conversation-shift-title"
     onCancel={(event) => { event.preventDefault(); onCancel(); }}>
     <h2 id="conversation-shift-title" className="font-serif text-2xl leading-tight">{title}</h2>
     <p className="player-line mt-3 line-clamp-4 whitespace-pre-wrap text-sm">{action}</p>

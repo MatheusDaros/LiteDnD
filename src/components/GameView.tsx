@@ -1894,7 +1894,7 @@ export default function GameView() {
               </div>
             </section>}
             <form onSubmit={submit} data-compact={!composerExpanded && !input.trim() ? "" : undefined} className="composer-form mb-3 shrink-0 rounded-2xl border border-stone-700/80 bg-[#201c18] transition focus-within:border-amber-500/50 focus-within:ring-2 focus-within:ring-amber-500/15">
-              <textarea ref={composerInput} className="block max-h-44 min-h-[3.4rem] w-full resize-none overflow-y-auto bg-transparent px-4 pb-1 pt-3 leading-relaxed placeholder:text-stone-400 focus-visible:outline-none! disabled:opacity-60 sm:min-h-[4.15rem] sm:pt-3.5" rows={2} aria-label="Your action" aria-describedby="composer-shortcuts" placeholder={session.activeDialogue ? "What do you say or do?" : "What do you do?"}
+              <textarea ref={composerInput} className="block max-h-44 min-h-[3.4rem] w-full resize-none overflow-y-auto bg-transparent px-4 pb-1 pt-3 leading-relaxed placeholder:text-stone-400 focus-visible:outline-none! disabled:opacity-60 sm:min-h-[4.15rem] sm:pt-3.5" rows={2} aria-label="Your action" aria-describedby="composer-shortcuts" placeholder={"What do you do?"}
                 value={input} onChange={(event) => updateInput(event.target.value)}
                 onFocus={() => { window.clearTimeout(composerCollapse.current); setComposerExpanded(true); }}
                 // Collapsing on the same press would move the button being pressed.

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { measuredGenerationCost } from "./generationCosts";
-import { clearQueuedGenerationCosts, drainQueuedGenerationCosts, flushQueuedGenerationCosts, queuedGenerationCostSessionIds, sessionGenerationCostReporter } from "./generationCostQueue";
+import { drainQueuedGenerationCosts, flushQueuedGenerationCosts, queuedGenerationCostSessionIds, sessionGenerationCostReporter } from "./generationCostQueue";
 import { createEmptyCampaignLedger, type GameSession } from "./types";
 
 const session: GameSession = {
@@ -17,8 +17,9 @@ function measurement(model = "gemini-helium") {
 }
 
 describe("generation cost queue", () => {
-  beforeEach(() => clearQueuedGenerationCosts());
-  afterEach(() => { clearQueuedGenerationCosts(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+  const emptyQueue = () => queuedGenerationCostSessionIds().forEach((id) => drainQueuedGenerationCosts(id, session));
+  beforeEach(emptyQueue);
+  afterEach(() => { emptyQueue(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
   it("batches three reports into one update in arrival order", () => {
     vi.useFakeTimers();

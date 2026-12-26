@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildFeedbackReport } from "./feedbackReport";
-import { clearErrorLog, installErrorLog, recentErrors, recordError } from "./errorLog";
+import { installErrorLog, recentErrors, recordError } from "./errorLog";
 import { benchmarkSession } from "../../scripts/model-eval/fixtures";
 
 describe("errorLog", () => {

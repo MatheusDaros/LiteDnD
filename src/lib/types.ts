@@ -358,8 +358,6 @@ export interface DiceCheckTranscript {
   roll: DiceRollResult;
 }
 
-/** One generation of a regeneratable turn: its words plus the extraction patch it committed,
- *  so replaying the patch over memoryBefore restores exactly this generation's consequences. */
 /** Where the player stands in a danger after a turn, in words only the player character could use. */
 export interface DangerReading {
   /** What the danger is, as far as the player character knows. */
@@ -375,6 +373,8 @@ export interface DangerReading {
   elapsed?: string;
 }
 
+/** One generation of a regeneratable turn: its words plus the extraction patch it committed,
+ *  so replaying the patch over memoryBefore restores exactly this generation's consequences. */
 export interface TurnVariant {
   danger?: DangerReading;
   rawText: string;
@@ -494,28 +494,30 @@ export interface MusicTheme {
   createdAt: string;
 }
 
-export type GenerationCostKind =
-  | "narration"
-  | "memory-gate"
-  | "memory-rank"
-  | "turn-decisions"
-  | "dice-check-assessment"
-  | "dice-check-plan"
-  | "ledger-extraction"
-  | "chapter-compression"
-  | "identity-card"
-  | "gm-chat"
-  | "speech-script"
-  | "speech-audio"
-  | "image-direction"
-  | "scene-image"
-  | "portrait-image"
-  | "music-theme"
-  | "transcription"
-  | "campaign-title"
-  | "conversation-summary"
-  | "danger-reading"
-  | "other";
+export const GENERATION_COST_KINDS = [
+  "narration",
+  "memory-gate",
+  "memory-rank",
+  "turn-decisions",
+  "dice-check-assessment",
+  "dice-check-plan",
+  "ledger-extraction",
+  "chapter-compression",
+  "identity-card",
+  "gm-chat",
+  "speech-script",
+  "speech-audio",
+  "image-direction",
+  "scene-image",
+  "portrait-image",
+  "music-theme",
+  "transcription",
+  "campaign-title",
+  "conversation-summary",
+  "danger-reading",
+  "other",
+] as const;
+export type GenerationCostKind = typeof GENERATION_COST_KINDS[number];
 
 export interface GenerationCostEntry {
   id: string;

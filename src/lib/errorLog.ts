@@ -49,10 +49,6 @@ export function recentErrors(limit = 15): ErrorLogEntry[] {
   return read().slice(-limit);
 }
 
-export function clearErrorLog(): void {
-  write([]);
-}
-
 /** Install global handlers once. Captures window errors, unhandled rejections,
  *  and console.error output so feedback reports carry what actually broke. */
 export function installErrorLog(): void {

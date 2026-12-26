@@ -2,7 +2,7 @@ import { validDangerReading } from "./danger";
 import { validDiceCheckPlan, validDiceRoll, validPendingDiceCheck } from "./dice";
 import { parseCampaignLedgerPatch } from "./ledger";
 import { defaultPlayerProfile, validPlayerProfile, type PlayerProfile } from "./narrator";
-import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type ActiveDialogue, type CampaignLedger, type CharacterFacts, type GameSession, type GenerationCostEntry, type InventoryHolder, type ModelConfig, type MusicTheme, type UiConfig } from "./types";
+import { DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, GENERATION_COST_KINDS, type ActiveDialogue, type CampaignLedger, type CharacterFacts, type GameSession, type GenerationCostEntry, type InventoryHolder, type ModelConfig, type MusicTheme, type UiConfig } from "./types";
 import { ownedImageIds } from "./sessionImages";
 import { ownedAudioIds } from "./sessionAudio";
 
@@ -734,11 +734,7 @@ const validMusicThemes = (value: unknown): value is MusicTheme[] =>
   new Set(value.map((theme) => theme.mood)).size === value.length;
 
 
-const generationCostKinds = new Set([
-  "narration", "memory-gate", "memory-rank", "turn-decisions", "ledger-extraction", "chapter-compression",
-  "gm-chat", "speech-script", "speech-audio", "image-direction", "scene-image", "portrait-image", "music-theme",
-  "transcription", "campaign-title", "conversation-summary", "danger-reading", "dice-check-assessment", "dice-check-plan", "dice-outcome-validation", "identity-card", "other",
-]);
+const generationCostKinds = new Set<string>(GENERATION_COST_KINDS);
 
 function validGenerationCosts(value: unknown): value is GenerationCostEntry[] {
   if (!Array.isArray(value) || value.length > 300) return false;

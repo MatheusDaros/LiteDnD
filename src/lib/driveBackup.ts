@@ -84,28 +84,22 @@ export function validDriveBackup(value: unknown): value is DriveBackup {
     (value.narratorPortraits === undefined || assetMap(value.narratorPortraits));
 }
 
-export function parseDriveBackupDetails(jsonText: string): { backup: DriveBackup } {
+export function parseDriveBackup(jsonText: string): DriveBackup {
   let value: unknown;
   try { value = JSON.parse(jsonText); } catch { throw new Error("The Google Drive backup is not valid JSON."); }
   if (!validDriveBackup(value)) throw new Error("The Google Drive backup is damaged or uses an unsupported format.");
   return {
-    backup: {
-      format: value.format,
-      version: value.version,
-      exportedAt: value.exportedAt,
-      deviceId: value.deviceId,
-      revision: value.revision,
-      sessions: value.sessions,
-      tombstones: { ...value.tombstones },
-      ...(value.syncedApiKey ? { syncedApiKey: { ...value.syncedApiKey } } : {}),
-      ...(validPlayerProfile(value.playerProfile) ? { playerProfile: value.playerProfile } : {}),
-      ...(assetMap(value.narratorPortraits) ? { narratorPortraits: value.narratorPortraits } : {}),
-    },
+    format: value.format,
+    version: value.version,
+    exportedAt: value.exportedAt,
+    deviceId: value.deviceId,
+    revision: value.revision,
+    sessions: value.sessions,
+    tombstones: { ...value.tombstones },
+    ...(value.syncedApiKey ? { syncedApiKey: { ...value.syncedApiKey } } : {}),
+    ...(validPlayerProfile(value.playerProfile) ? { playerProfile: value.playerProfile } : {}),
+    ...(assetMap(value.narratorPortraits) ? { narratorPortraits: value.narratorPortraits } : {}),
   };
-}
-
-export function parseDriveBackup(jsonText: string): DriveBackup {
-  return parseDriveBackupDetails(jsonText).backup;
 }
 
 async function backupSession(session: GameSession, assets: SessionBundleAssets): Promise<SessionBackup> {

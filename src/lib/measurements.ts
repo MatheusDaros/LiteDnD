@@ -205,13 +205,6 @@ export function formatMeasurement(kind: MeasurementKind, canonicalValue: number,
   return `${formatAmount(canonicalValue / 0.45359237)} lb`;
 }
 
-export function convertMeasurementValue(kind: MeasurementKind, value: string, fromSystem: MeasurementSystem, toSystem: MeasurementSystem): string {
-  const trimmed = value.trim();
-  if (!trimmed || fromSystem === toSystem) return value;
-  const parsed = parseMeasurement(kind, trimmed, fromSystem);
-  return parsed === undefined ? value : formatMeasurement(kind, parsed, toSystem);
-}
-
 export function normalizeMeasurementValue(kind: MeasurementKind, value: string, system: MeasurementSystem): string {
   const trimmed = value.trim();
   if (!trimmed) return "";

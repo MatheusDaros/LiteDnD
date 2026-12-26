@@ -1,6 +1,4 @@
-export const TURN_PROGRESS_PHASES = ["reading", "remembering", "planning", "writing", "saving"] as const;
-
-export type TurnProgressPhase = (typeof TURN_PROGRESS_PHASES)[number];
+export type TurnProgressPhase = "reading" | "remembering" | "planning" | "writing" | "saving";
 
 export interface TurnProgressState {
   phase: TurnProgressPhase;

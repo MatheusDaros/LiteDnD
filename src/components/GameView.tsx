@@ -535,7 +535,8 @@ export default function GameView() {
   const session = campaigns.sessions.find(({ id }) => id === campaigns.activeId) ?? null;
   if (inputSessionId !== (session?.id ?? null)) {
     setInputSessionId(session?.id ?? null);
-    setInput(session ? loadActionDraft(session.id) : "");
+    // During a turn the draft is only a backup of the action already being played.
+    setInput(session && operation !== "turn" ? loadActionDraft(session.id) : "");
     setAwayFromLatest(false);
   }
   const matchCharacters = createCharacterMatcher(session?.characterFacts ?? []);
@@ -1245,7 +1246,17 @@ export default function GameView() {
     operationStore.write("turn");
     setNotice("");
     setPipelineWarnings({});
-    updateInput("", target.id);
+    setInput("");
+    saveActionDraft(target.id, localRequest ? "" : action);
+    let recorded = false;
+    const recordTurn: SessionUpdate = (transform, options) => {
+      const next = update(target.id)(transform, options);
+      if (!recorded && next && (next.pendingDiceCheck || next.turnCount !== target.turnCount || next.activeMessages.length !== target.activeMessages.length)) {
+        recorded = true;
+        saveActionDraft(target.id, "");
+      }
+      return next;
+    };
     if (!localRequest) {
       atBottom.current = true;
       beginTurnStream(target, action, opening ? "planning" : target.difficulty === "sandbox" ? "remembering" : "reading");
@@ -1268,7 +1279,7 @@ export default function GameView() {
       let dice;
       if (!opening && !localRequest && !target.pendingDiceCheck) {
         const preparation = await prepareDiceForTurn({
-          session: target, input: bakedAction, typedInput: action, apiKey: settings.apiKey, models: settings.models, update: update(target.id), onProgress: advanceStreamPhase,
+          session: target, input: bakedAction, typedInput: action, apiKey: settings.apiKey, models: settings.models, update: recordTurn, onProgress: advanceStreamPhase,
         });
         if (preparation.kind === "pending") {
           updateInput("", target.id);
@@ -1279,7 +1290,7 @@ export default function GameView() {
       if (!opening && target.activeDialogue) {
         const outcome = await runDialogueExchange({
           session: read(target.id) ?? target, input: bakedAction, typedInput: action, apiKey: settings.apiKey, models: settings.models,
-          read: () => read(target.id), update: update(target.id),
+          read: () => read(target.id), update: recordTurn,
           dice,
           onPipelineWarning: handlePipelineWarning,
           onProgress: advanceStreamPhase,
@@ -1289,7 +1300,7 @@ export default function GameView() {
           },
         });
         if (outcome.interrupted) {
-          const result = await exitDialogue({ read: () => read(target.id), update: update(target.id), apiKey: settings.apiKey, models: settings.models });
+          const result = await exitDialogue({ read: () => read(target.id), update: recordTurn, apiKey: settings.apiKey, models: settings.models });
           setNotice(result.memoriesPreserved
             ? "The scene interrupts — the conversation is cut short."
             : "The scene interrupts — the conversation is cut short. Some of its memories could not be saved.");
@@ -1298,7 +1309,7 @@ export default function GameView() {
         const scene = await runTurn({
           session: target, input: bakedAction, typedInput: action, opening, apiKey: settings.apiKey, models: settings.models,
           autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
-          read: () => read(target.id), update: update(target.id),
+          read: () => read(target.id), update: recordTurn,
           dice,
           onProgress: advanceStreamPhase,
           onProse: (prose) => {
@@ -1316,11 +1327,11 @@ export default function GameView() {
         if (scene && settingsRef.current.ui.autoSceneImages) void paint(scene.session, scene.message, true);
       }
     } catch {
-      const recorded = read(target.id)?.turnCount !== target.turnCount;
-      if (!recorded && !localRequest) updateInput(action, target.id);
+      const turnSaved = read(target.id)?.turnCount !== target.turnCount;
+      if (!turnSaved && !localRequest) updateInput(action, target.id);
       showError(localRequest
         ? "The chapter request could not be saved."
-        : recorded
+        : turnSaved
           ? "Your turn was saved, but its follow-up work could not finish."
           : "The story could not continue. Check your API key or model, then try again.");
     } finally {

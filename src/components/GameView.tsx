@@ -47,7 +47,7 @@ import { Embers } from "./Embers";
 import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, asksToEndChapter, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, switchTurnVariant, generateCharacterTurnarounds, setCharacterPortrait, type PipelineWarningKind, type SessionUpdate } from "./turnPipeline";
 import { ConversationShiftDialog } from "./ConversationShiftDialog";
 import { StoryBlockFrame } from "./StoryBlockFrame";
-import { activeDanger, dangerBlocks, inEncounter } from "@/lib/danger";
+import { activeDanger, closingReading, dangerBlocks, inEncounter } from "@/lib/danger";
 import { speakerOf } from "@/lib/speaker";
 import { UndoDeleteToast } from "./UndoDeleteToast";
 import { useStoredImage } from "./useStoredImage";
@@ -254,9 +254,9 @@ function storySegments(session: GameSession): Array<{ block?: StoryBlock; messag
   }
   const open = session.storyBlocks?.find(({ ended }) => !ended);
   if (open && !segments.some(({ block }) => block?.id === open.id)) segments.push({ block: open, messages: [] });
-  return segments.map((segment) => {
+  return segments.map((segment, index) => {
     if (segment.block?.kind !== "danger") return segment;
-    const reading = segment.messages.findLast(({ role }) => role === "gm")?.danger;
+    const reading = closingReading(segment.messages, segments[index + 1]?.messages[0]);
     return { ...segment, block: { ...segment.block, reading, ...(reading?.ended ? { ended: true as const } : {}) } };
   });
 }

@@ -34,7 +34,7 @@ import type { GenerationCostReporter } from "../lib/generationCosts";
 import type { TurnProgressPhase } from "../lib/turnProgress";
 import { messageSceneImageIds, ownedImageIds } from "../lib/sessionImages";
 import { deleteSceneImages, loadSceneImage, saveSceneImage } from "../lib/storage";
-import { activeDanger, inEncounter } from "../lib/danger";
+import { activeDanger, endedElsewhere, inEncounter } from "../lib/danger";
 import type { CharacterFacts, ChatMessage, ConversationShift, DangerReading, GameSession, ModelConfig, PendingCompression, StoryBlock, TurnMemorySnapshot, TurnVariant } from "../lib/types";
 
 type Settings = { apiKey: string; models: ModelConfig };
@@ -207,13 +207,15 @@ export async function rewriteEditedTurnMemory({
   const turnNumber = candidate.session.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue)?.turnNumber;
   const onGenerationCost = costReporter(current.id, update, turnNumber);
   const before = { ...candidate.session, activeMessages: candidate.session.activeMessages.slice(0, candidate.session.activeMessages.findIndex(({ id }) => id === messageId)) };
-  const [danger, ledgerPatch] = await Promise.all([readDanger({
+  const [reading, ledgerPatch] = await Promise.all([readDanger({
     session: before, input: candidate.playerInput, prose: replacement.prose, apiKey, models, onGenerationCost,
   }), extractLedgerWithRetry({
     apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
     session: candidate.session, latestGmRaw: replacement.rawText, playerInput: candidate.playerInput, assetCharacters: candidate.assetCharacters,
     onGenerationCost,
   }, { characterFacts: candidate.session.characterFacts, ledger: candidate.session.ledger }, turnNumber ?? candidate.session.turnCount)]);
+  // an edit rewords the turn without moving it to another scene
+  const danger = endedElsewhere(reading, Boolean(current.activeMessages.find(({ id }) => id === messageId)?.danger?.newScene));
   let rejected: LedgerRejection[] = [];
   const saved = update((latestCurrent) => {
     const rebuilt = buildEditedTurnSession(latestCurrent, messageId, replacement);
@@ -351,7 +353,7 @@ export async function runTurn({
   if (!narrated) return null;
 
   onProgress?.("saving");
-  const [danger, decisions, ledgerPatch] = await Promise.all([
+  const [reading, decisions, ledgerPatch] = await Promise.all([
     readDanger({ session, input, prose: parsed.prose, apiKey, models, onGenerationCost }),
     evaluateTurnDecisions({
       apiKey, model: models.decisionModel, playerInput: input, previousScene: session.currentSceneLabel,
@@ -371,6 +373,7 @@ export async function runTurn({
 
   if (decisions.degraded) onPipelineWarning?.("turn-decisions");
   const sceneChanged = opening || decisions.sceneChanged;
+  const danger = endedElsewhere(reading, sceneChanged);
   const reason = danger && !danger.ended ? null
     : decisions.isOocCompress ? "Chapter compression requested"
     : decisions.chapterBoundary ? "Chapter/Day boundary detected" : null;
@@ -689,7 +692,7 @@ export async function regenerateTurn({
     turnCount: turnNumber,
     activeMessages: [...rollbackBase.activeMessages, message],
   };
-  const [danger, decisions, ledgerPatch] = await Promise.all([
+  const [reading, decisions, ledgerPatch] = await Promise.all([
     readDanger({ session: rollbackBase, input: playerInput, prose: parsed.prose, apiKey, models, onGenerationCost }),
     evaluateTurnDecisions({
       apiKey, model: models.decisionModel, playerInput, previousScene: rollbackBase.currentSceneLabel,
@@ -718,6 +721,7 @@ export async function regenerateTurn({
   // of the fields — recompute both from the regenerated extraction so details never report the
   // discarded outcome (and stale rejections drop when the regenerated extraction is clean)
   message.inventoryDelta = inventoryDelta.length ? inventoryDelta : undefined;
+  const danger = endedElsewhere(reading, decisions.sceneChanged);
   message.danger = danger;
   message.memoryRejections = ledgerUpdate?.rejected.length
     ? ledgerUpdate.rejected.map((rejection) => `${rejection.section}[${rejection.index}]: ${rejection.reason}`)

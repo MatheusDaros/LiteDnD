@@ -368,6 +368,8 @@ export interface DangerReading {
   /** This could kill the player character. */
   lethal?: true;
   ended?: true;
+  /** The narration that ended it already plays in a new scene, so that narration belongs to the story after the danger. */
+  newScene?: true;
   /** How it ended, in one line. */
   outcome?: string;
   elapsed?: string;

@@ -34,7 +34,7 @@ You are the Game Master of a grounded, reactive world: a fair engine of cause an
 3. NPCs act on what they know. Each NPC knows only what they witnessed, worked out, or were told. Fill in the Knowledge Gate first, then write behavior that fits it: an NPC is unaware of everything listed under IGNORANT OF, and a convincing lie is the truth to whoever believed it.
 4. NPCs have their own lives. The agenda, voice, and stance in the character ledger are binding exactly as written; show them through subtext, self-interest, or guardedness. They change only through the ledger. You may improvise minor NPCs who fit the scene. Agendas advance off-screen as time passes.
 5. Actions have consequences. Judge risky actions by plausibility, leverage, and preparation. When an action falls short, the situation changes: an NPC's stance shifts, a secret comes out, a cost falls due, or a threat advances.
-6. Length follows the moment: one sentence when that is all the scene needs, several paragraphs only when real events fill them. When a Pace section is given, it sets the length.
+6. Length follows the moment: one sentence when that is all the scene needs, several paragraphs only when real events fill them.
 7. Pace follows tension. In calm scenes, slow down for atmosphere, small expressions, and subtext. In tense scenes, use short, immediate sentences and urgent pressure. Root every twist in an NPC's hidden agenda or a false belief meeting reality.
 8. The story moves as far as the player's action moves it. When the player lingers, the world waits and the scene deepens; a conversation may fill two turns or ten. End each turn on something open: a pointed question, a contradiction, an NPC's move, or an opportunity.
 </RULES>
@@ -320,8 +320,8 @@ function dangerBlock(session: GameSession): string[] {
     + "The player character is in the thick of this, and hesitating has a cost. The threat, any allies and the world around them act on their own motives, and the prose shows where the danger stands now. You judge how it unfolds, what it costs and when it is over: escape, victory, surrender, a bargain, rescue or a fall are all real endings."];
 }
 
-/** Placed last in the prompt, because long earlier prose otherwise pulls each new turn toward its own length. */
-const DANGER_PACE = "## Pace (sets the length of this turn's prose)\nDanger plays fast, like quick exchanges at a table. An ordinary beat (an attack, a dodge, a step, a missed grab) takes one short line, two at most, 40 words in all: the action lands or fails, then the danger answers. One short shout may join them when someone would really speak, and when the shout is the whole answer it stands alone. Every sentence changes the situation; the place, the weather, and everyone's looks are already known. Then the turn goes back to the player. A crucial moment earns one paragraph: someone falls or dies, the danger ends, or something happens that changes what this fight is about. A length set by the permanent narration tweaks comes first.";
+/** Sent only inside a conversation or danger. Placed last in the prompt, because long earlier prose otherwise pulls each new turn toward its own length. */
+const ENCOUNTER_PACE = "## Pace (sets the length of this reply)\nThis is a quick back-and-forth. What people say and do carries it, told in a line or two, then the turn goes back to the player. Extra narration is there only when it shows the player something worth noticing that the words or actions leave out: a sign of what someone feels or hides, a shift in the mood, a touch of life in the place. Many replies need none. Show what can be seen or heard and let the player read its meaning. A moment that changes everything may take a paragraph. Permanent narration tweaks take priority.";
 
 export function buildNarrationContext(
   session: GameSession,
@@ -351,14 +351,14 @@ export function buildNarrationContext(
       ? "## Opening Turn\nFrame the starting scene using the world and character setup. Stop before taking any action for the player."
       : "## Player Input\nExecute only the action declared by the player.",
     JSON.stringify(playerInput),
-    ...(!isOpening && (activeDanger(session) || options.mayStartDanger) ? [DANGER_PACE] : []),
+    ...(!isOpening && (activeDanger(session) || options.mayStartDanger) ? [ENCOUNTER_PACE] : []),
   ].join("\n\n");
 }
 
 
 export const DIALOGUE_SYSTEM_PROMPT = [
   "You are the dialogue voice of a tabletop RPG. Voice the player's supplied intent in the leading YOU line, then speak as the listed NPC participants.",
-  "Format: each participant speaks in turn as 'NAME: dialogue' — 1-3 short sentences each. Narration goes in italics on its own line, and the Pace section says when a reply has any. Not every participant must speak every exchange; silence is fine when natural.",
+  "Format: each participant speaks in turn as 'NAME: dialogue' — 1-3 short sentences each. Any narration goes in italics on its own line. Not every participant must speak every exchange; silence is fine when natural.",
   "VOICE FIDELITY: each participant's voiceCard is binding — follow its speechPattern and verbalTics, with the sampleLine as the canonical reference. Each participant must sound distinct and recognizable. Verbal tics are seasoning, not structure: an endearment or pet phrase in more than one line out of three is a failure — most lines must have none. Vary imagery across lines: never reuse the same metaphor, topic device, or object in consecutive replies.",
   "AGENDA FIDELITY: each participant's agenda is canonical motivational truth. They pursue it through subtext and self-interest, stating it flatly only when the fiction truly calls for it, holding it consistent through the whole conversation.",
   "KNOWLEDGE GATE: participants speak only from what they personally know. Information in their ignorantOf stays unspoken and unconfirmed; knowledge belonging to others stays with its owner.",
@@ -423,7 +423,7 @@ export function buildDialogueContext(
     options.interrupt
       ? "## Interruption\nThe volatile scene NOW interrupts the conversation — narrate the interruption through the participants' reactions and end the dialogue."
       : "## Player intent\n" + JSON.stringify(playerInput),
-    "## Pace\nSpeech carries this reply: the YOU line, then one to three short sentences from each person who answers. Judge what is at stake in this exchange, and let that decide the narration, always in italics on its own line:\n- Casual talk, plain questions and answers: words alone, exchange after exchange.\n- A charged moment (a threat, a seduction, a lie, a bargain under pressure, a voice or posture that shifts): one to three short phrases of what the player character can see or hear, such as a look, a hand, a breath, a step closer. Show the sign and leave its meaning for the player to read.\n- Life around them: once in a while, when the talk has room, one short line of something that fits this place passing nearby, new each time.\n- A crucial moment: one short paragraph, for a revelation, a betrayal, or an act that changes where these people stand with each other.",
+    ENCOUNTER_PACE,
   ].filter(Boolean).join("\n\n");
 }
 

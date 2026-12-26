@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildNarrationContext, chapterDecisionContext } from "./prompts";
+import { DIALOGUE_SYSTEM_PROMPT, WORLD_SIMULATION_SYSTEM_PROMPT, buildDialogueContext, buildNarrationContext, chapterDecisionContext } from "./prompts";
 import { createEmptyCampaignLedger, type GameSession, type JournalEntry } from "./types";
 
 function journal(partial: Partial<JournalEntry> & Pick<JournalEntry, "id" | "text" | "turnNumber" | "importance">): JournalEntry {
@@ -231,6 +231,22 @@ it("preserves both ends of an overlong recent message in narration context", () 
   expect(prompt).toContain("middle of this message truncated");
 });
 
+
+describe("encounter pace", () => {
+  const inDanger = (ended = false): GameSession => ({ ...fixture(), activeMessages: [{ id: "g1", role: "gm", turnNumber: 1, rawText: "x", prose: "x", createdAt: "", danger: { title: "Wolves", status: "Circling", ended } }] });
+
+  it("reaches conversations and danger only", () => {
+    expect(buildDialogueContext(fixture(), "I nod", { participantIds: [] })).toContain("## Pace");
+    expect(buildNarrationContext(inDanger(), "I swing", false)).toContain("## Pace");
+    expect(buildNarrationContext(fixture(), "I punch him", false, { mayStartDanger: true })).toContain("## Pace");
+    for (const prompt of [
+      buildNarrationContext(fixture(), "I look at the sky", false),
+      buildNarrationContext(fixture(), "", true),
+      buildNarrationContext(inDanger(true), "I catch my breath", false),
+      WORLD_SIMULATION_SYSTEM_PROMPT, DIALOGUE_SYSTEM_PROMPT,
+    ]) expect(prompt).not.toMatch(/\bPace\b|back-and-forth/);
+  });
+});
 
 describe("dice gate input", () => {
   it("includes world description and character capabilities so impossible-in-world actions can be refused", async () => {

@@ -19,6 +19,7 @@ import {
 import { activeDanger } from "./danger";
 import { CHARACTER_GENDERS, DEFAULT_MODEL_CONFIG, type CharacterGender, type CharacterSetupProperties, type ConversationShift, type DangerReading, type GameSession, type GenerationCostKind, type JournalEntry, type MusicMood, type ThinkingPreference, type WorldBrief, type WorldBriefEntity } from "./types";
 import { parseCampaignLedgerPatch, type CampaignLedgerPatch } from "./ledger";
+import { LOCAL_LLM_URL, createLocalClient } from "./localLlm";
 import { loadUiConfig } from "./storage";
 import {
   ABILITIES, DICE_OUTCOME_TIERS, MAX_CHECK_COMPONENTS, clampDifficultyClass, normalizePlayerMechanics, normalizeSkillLabel,
@@ -69,11 +70,13 @@ function reportFixedCost(request: ModelRequest, kind: GenerationCostKind, detail
 
 function createClient(apiKey: string): GoogleGenAI {
   if (!apiKey.trim()) throw new Error("A Google AI Studio API key is required.");
+  if (LOCAL_LLM_URL) return createLocalClient(LOCAL_LLM_URL);
   return new GoogleGenAI({ apiKey });
 }
 
 function createInteractionClient(apiKey: string, timeout?: number): GoogleGenAI {
   if (!apiKey.trim()) throw new Error("A Google AI Studio API key is required.");
+  if (LOCAL_LLM_URL) return createLocalClient(LOCAL_LLM_URL);
   return new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1beta", ...(timeout ? { timeout } : {}) } });
 }
 

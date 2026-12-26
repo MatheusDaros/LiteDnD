@@ -467,7 +467,9 @@ export function buildDialogueContext(
     "## Conversation so far\n" + (exchanges.length ? exchanges.map((exchange, index) => `${absentees.length ? `${index + 1}. ` : ""}${exchange.role}: ${exchange.text}${comings.filter(({ at }) => at === index).map(({ note }) => `\n${note}`).join("")}`).join("\n") : "(just beginning)"),
     options.interrupt
       ? "## Interruption\nThe volatile scene NOW interrupts the conversation — narrate the interruption through the participants' reactions and end the dialogue."
-      : "## Player intent\n" + JSON.stringify(playerInput),
+      : player && isDead(player.healthState)
+        ? `## What the player wishes for ${player.name}\n${player.name} is dead, so these words are a wish that nobody hears, and the YOU line shows only the still, silent body. The participants speak among themselves around it. This world's own afterlife or a rite that calls the dead may change that.\n${JSON.stringify(playerInput)}`
+        : "## Player intent\n" + JSON.stringify(playerInput),
     ENCOUNTER_PACE,
   ].filter(Boolean).join("\n\n");
 }

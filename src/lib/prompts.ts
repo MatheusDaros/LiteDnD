@@ -332,16 +332,19 @@ function bodiesBlock(session: GameSession): string[] {
 /** Sent only inside a conversation or danger. Placed last in the prompt, because long earlier prose otherwise pulls each new turn toward its own length. */
 /** Talk a character was away for, quoted because these prompts number the transcript differently from the conversation's own. */
 function missedTalk(session: GameSession): Array<{ name: string; didNotHear: string[] }> {
+  return missedMessages(session).map(({ name, messages }) => ({ name, didNotHear: messages.map(({ role, rawText }) => `${role}: ${stripDialogueMarkup(rawText).slice(0, 200)}`) }));
+}
+
+function missedMessages(session: GameSession): Array<{ name: string; messages: GameSession["activeMessages"] }> {
   const absences = session.activeDialogue ? session.activeDialogue.absences : session.storyBlocks?.findLast(({ kind }) => kind === "talk")?.absences;
   if (!absences) return [];
   const spoken = session.activeMessages.filter((message) => message.dialogue);
   const at = (id: string) => spoken.findIndex((message) => message.id === id);
   const recent = Math.max(0, spoken.length - 12);
   return session.characterFacts.flatMap((character) => {
-    const didNotHear = (absences[character.id] ?? []).flatMap(({ after, until }) =>
-      spoken.slice(Math.max(recent, after ? at(after) + 1 : 0), until ? at(until) + 1 : undefined))
-      .map(({ role, rawText }) => `${role}: ${stripDialogueMarkup(rawText).slice(0, 200)}`);
-    return didNotHear.length ? [{ name: character.name, didNotHear }] : [];
+    const messages = (absences[character.id] ?? []).flatMap(({ after, until }) =>
+      spoken.slice(Math.max(recent, after ? at(after) + 1 : 0), until ? at(until) + 1 : undefined));
+    return messages.length ? [{ name: character.name, messages }] : [];
   });
 }
 
@@ -350,7 +353,7 @@ function missedTalkBlock(session: GameSession): string[] {
   return missed.length ? ["## Said while someone was away (each knows this only once somebody tells them)\n" + JSON.stringify(missed)] : [];
 }
 
-const ENCOUNTER_PACE = "## Pace (sets the length of this reply)\nThis is a quick back-and-forth. Speech and action carry it, then the turn goes back to the player. Everything outside the spoken words, the action itself included, fits in one or two short sentences, about 30 words in total: what happens, and how it is answered. When the spoken words say it all, the reply is speech alone. Spend the narration on what the player would want to notice: a sign of what someone feels or hides, a shift in the mood, a touch of life in the place. Show what can be seen or heard and let the player read its meaning. A moment that changes everything may take a paragraph. Permanent narration tweaks take priority.";
+const ENCOUNTER_PACE = "## Pace (sets the length of this reply)\nThis is a quick back-and-forth. Speech and action carry it, then the turn goes back to the player. Everything outside the spoken words, the action itself included, fits in one or two short sentences, about 30 words in total: what happens, and how it is answered. Everyday talk is speech alone, however earlier replies were written. Spend the narration on what the player would want to notice: a sign of what someone feels or hides, a shift in the mood, a touch of life in the place. Show what can be seen or heard and let the player read its meaning. A moment that changes everything may take a paragraph. Permanent narration tweaks take priority.";
 
 export function buildNarrationContext(
   session: GameSession,
@@ -390,7 +393,7 @@ export function buildNarrationContext(
 
 export const DIALOGUE_SYSTEM_PROMPT = [
   "You are the dialogue voice of a tabletop RPG. Voice the player's supplied intent in the leading YOU line, then speak as the listed NPC participants.",
-  "Format: each participant speaks in turn as 'NAME: dialogue' — 1-3 short sentences each. Any narration goes in italics on its own line. Not every participant must speak every exchange; silence is fine when natural.",
+  "Format: each participant speaks in turn as 'NAME: dialogue' — 1-3 short sentences each. A reply is normally spoken lines alone; the Pace section says when a line of narration belongs, in italics on its own line. Not every participant must speak every exchange; silence is fine when natural.",
   "VOICE FIDELITY: each participant's voiceCard is binding — follow its speechPattern and verbalTics, with the sampleLine as the canonical reference. Each participant must sound distinct and recognizable. Verbal tics are seasoning, not structure: an endearment or pet phrase in more than one line out of three is a failure — most lines must have none. Vary imagery across lines: never reuse the same metaphor, topic device, or object in consecutive replies.",
   "AGENDA FIDELITY: each participant's agenda is canonical motivational truth. They pursue it through subtext and self-interest, stating it flatly only when the fiction truly calls for it, holding it consistent through the whole conversation.",
   "KNOWLEDGE GATE: participants speak only from what they personally know. Information in their ignorantOf stays unspoken and unconfirmed; knowledge belonging to others stays with its owner.",
@@ -470,7 +473,12 @@ export function buildDialogueContext(
 }
 
 export function buildDicePlanningContext(session: GameSession, playerInput: string): string {
-  const recent = transcriptSlice(session, 3, 900);
+  const away = missedMessages(session);
+  const recent = transcriptSlice(session, 3, 900).map((line, index, lines) => {
+    const message = session.activeMessages.at(index - lines.length);
+    const notHeardBy = away.filter(({ messages }) => messages.some((missed) => missed === message)).map(({ name }) => name);
+    return notHeardBy.length ? { ...line, notHeardBy } : line;
+  });
   const danger = activeDanger(session);
   const player = session.characterFacts.find((character) => character.isPlayer);
   const presentCharacters = session.characterFacts.filter((character) => character.isPlayer || character.presentInScene === true).map((character) => ({
@@ -693,7 +701,6 @@ export function buildDicePlanningPrompt(session: GameSession, playerInput: strin
     "  - situationalModifier: -2..+2 for a small help or hindrance that neither difficultyClass nor footing covers (good tools, preparation, poor light). 0 when neutral. Each help and each hindrance is counted once, in one of the three.",
     "- outcomes: write all five briefs regardless. publicSummary is spoiler-safe, 1 short sentence, no hidden info (never reveal what an interrogation subject knows, what is hidden, or whether an NPC is lying). narrationDetails is GM-only exact guidance. For checks that elicit testimony or recall, failure limits what the questioner draws out: witnesses may be guarded, rushed, incomplete, or uncooperative, while their private perception remains intact. FAIL-FORWARD: failure means escalation or complication, never 'nothing happens' — the situation gets harder, more dangerous, or costlier. When a search, climb, or scouting attempt fails, the failure narrationDetails name one concrete new thing that turns up or happens instead and that the player can act on next ('no door, but fresh boot prints lead behind the tower'). The aggregate tier comes from counting component results: critical success = every die a natural 20; success = no component failed; mixed = at least one component succeeded AND at least one failed (impossible for single-component checks); failure = nothing succeeded; critical failure = every die a natural 1. For multi-component checks the mixed brief must hold true for ANY split of element results — describe what partial success costs or complicates in general terms, since the exact split is decided by the actual rolls and given to the narrator; a brief that names one specific element as the successful one will contradict the rolls whenever the opposite split lands. Critical results are dramatic extremes.",
     "- GOAL: the success and critical-success narrationDetails say plainly that the goal in canonicalIntent is achieved. An action with no stated goal succeeds at its immediate purpose.",
-    ...(missedTalk(session).length ? ["- KNOWLEDGE: saidWhileAway quotes what each person did not hear. When the player asks one of them about it, success wins an honest answer: they were not there and do not know, with whatever they can truly offer instead."] : []),
     "- STAKES: before writing the failure briefs, read the player character's healthState and conditions, the danger under way, and what the opposition is trying to do, then judge what this failure would really cost this body in this moment. Harm adds up: a fresh character facing a small risk is delayed, exposed, or bruised, while someone already badly hurt who fails against an armed attacker can be knocked unconscious, maimed, or killed. When you judge that this is what happens, state it plainly in narrationDetails ('the blow knocks him out'), and let publicSummary name the risk the character can see.",
     ...(activeDanger(session) ? ["- PACE: danger is under way, so each narrationDetails is one or two short sentences: what the action does, then how the danger answers."] : []),
     "- mayLeadTo, per outcome: kind 'danger' when that outcome could plausibly put the character in immediate danger they are not already in (a cornered thief turning to fight, being caught with a hand in a pocket). An accident that is merely possible while working or climbing is 'none'; kind 'talk' when somebody would likely stop them with questions; otherwise 'none' with an empty why. Success can lead to danger just as failure can. When an outcome could go either way, answer 'danger'. why is at most 10 words saying what may happen ('He may turn and fight') and uses only what the character could already expect. If the true danger is hidden from them, answer 'none'.",
@@ -702,6 +709,7 @@ export function buildDicePlanningPrompt(session: GameSession, playerInput: strin
     gate.secret ? "- SECRET check: the player character cannot know the result. The failure and critical-failure narrationDetails MUST specify the concrete false belief or confident wrong conclusion the character walks away with (e.g. concluding the room is bare when it is not, misidentifying a harmless object as the hidden one) — never merely 'they find nothing', because the player must not be able to infer the roll from the narration. The success briefs alone specify what is actually found. Failure publicSummary and narrationDetails stay inside the character's mistaken perception — what they notice, mishear, wrongly conclude, and what complication follows." : "- PUBLIC check: success or failure is obvious to the character.",
     "## Context",
     buildDicePlanningContext(session, playerInput),
+    ...missedMessages(session).map(({ name }) => `## What ${name} does not know\n${name} was out of the room for the lines marked notHeardBy ${name}. If playerInput asks ${name} about them, every outcome has ${name} not knowing the answer. Success is then an honest "I wasn't here for that", with something else useful that ${name} does know.`),
   ].join("\n\n");
 }
 

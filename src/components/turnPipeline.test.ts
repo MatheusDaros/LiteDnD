@@ -1362,6 +1362,16 @@ describe("changing who is in a conversation", () => {
     expect(buildDialogueContext(session, "What did we agree?", session.activeDialogue!)).toContain('"didNotHear":"messages 3 to 3"');
   });
 
+  it("keeps someone in the conversation when the roll to send them away failed", async () => {
+    const access = talk();
+    const shift = { joining: [], leaving: ["serah"], ends: false };
+    await openConversationShift({ ...access, ...settings, shift: { ...shift, joining: ["orsin"] } });
+    expect(await closeConversationShift({ ...access, ...settings, shift, roll: { outcome: "failure" } as never })).toBe(true);
+    expect(access.read().activeDialogue?.participantIds).toEqual(["serah", "orsin"]);
+    await closeConversationShift({ ...access, ...settings, shift, roll: { outcome: "success" } as never });
+    expect(access.read().activeDialogue?.participantIds).toEqual(["orsin"]);
+  });
+
   it("lets people leave only once the action has played, and repeats safely", async () => {
     const access = talk();
     const shift = { joining: ["orsin"], leaving: ["serah"], ends: false };

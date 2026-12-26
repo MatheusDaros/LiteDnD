@@ -914,8 +914,9 @@ export async function openConversationShift({ shift, ...access }: ConversationAc
   return { memoriesPreserved: true };
 }
 
-/** Applied after the action plays, so whoever is sent away still hears it and can answer. */
-export async function closeConversationShift({ shift, ...access }: ConversationAccess): Promise<boolean> {
+/** Applied after the action plays, so whoever is sent away still hears it and can answer. A failed roll means they stayed. */
+export async function closeConversationShift({ shift, roll, ...access }: ConversationAccess & { roll?: DiceRollResult }): Promise<boolean> {
+  if (roll?.outcome === "failure" || roll?.outcome === "criticalFailure") return true;
   const present = access.read()?.activeDialogue?.participantIds ?? [];
   const leaving = shift.leaving.filter((id) => present.includes(id));
   return !leaving.length || changeDialogueParticipants({ ...access, joining: [], leaving });

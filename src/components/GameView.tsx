@@ -14,7 +14,7 @@ import type { GenerationCostReporter } from "@/lib/generationCosts";
 import { flushQueuedGenerationCosts, queuedGenerationCostSessionIds, sessionGenerationCostReporter } from "@/lib/generationCostQueue";
 import { ownedImageIds } from "@/lib/sessionImages";
 import { askGmChat, assessCharacterWorldFit, assessConversationShift, bakePlayerAction, deriveCharacterSheet, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, generateWorldBrief, reviseWorldBrief, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
-import { formatRollForDisplay, type CharacterSheetProposal, type GameDifficulty } from "@/lib/dice";
+import { formatRollForDisplay, type CharacterSheetProposal, type DiceRollResult, type GameDifficulty } from "@/lib/dice";
 import { DiceCheckDialog } from "./DiceCheckDialog";
 import { ownedAudioIds } from "@/lib/sessionAudio";
 import { updateDriveSyncState } from "@/lib/driveSyncState";
@@ -1288,8 +1288,8 @@ export default function GameView() {
   }
 
   /** Whether everyone who was leaving has left. */
-  async function closeConversation(id: string, shift?: ConversationShift | null) {
-    if (!shift || await closeConversationShift({ read: () => read(id), update: update(id), apiKey: settings.apiKey, models: settings.models, onRetry: markStreamSlow, shift })) return true;
+  async function closeConversation(id: string, shift?: ConversationShift | null, roll?: DiceRollResult) {
+    if (!shift || await closeConversationShift({ read: () => read(id), update: update(id), apiKey: settings.apiKey, models: settings.models, onRetry: markStreamSlow, shift, roll })) return true;
     showError("Your turn is saved, but nobody has left the conversation yet. Try having them leave again.");
     return false;
   }
@@ -1390,7 +1390,7 @@ export default function GameView() {
           const result = await exitDialogue({ interrupted: true, read: () => read(target.id), update: recordTurn, apiKey: settings.apiKey, models: settings.models, onRetry: markStreamSlow });
           settled = result.memoriesPreserved;
           setNotice("The scene interrupts — the conversation is cut short.");
-        } else settled = await closeConversation(target.id, decided?.shift);
+        } else settled = await closeConversation(target.id, decided?.shift, dice?.roll);
       } else {
         const played = await runTurn({
           session: scene, input: bakedAction, typedInput: action, opening, startsDanger: Boolean(decided?.shift?.danger), apiKey: settings.apiKey, models: settings.models,
@@ -1470,7 +1470,7 @@ export default function GameView() {
           const result = await exitDialogue({ interrupted: true, read: () => read(target.id), update: update(target.id), apiKey: settings.apiKey, models: settings.models, onRetry: markStreamSlow });
           settled = result.memoriesPreserved;
           setNotice("The scene interrupts — the conversation is cut short.");
-        } else settled = await closeConversation(target.id, target.pendingDiceCheck.conversationShift);
+        } else settled = await closeConversation(target.id, target.pendingDiceCheck.conversationShift, committed.roll);
       } else {
         const scene = await runTurn({
           session: read(target.id) ?? target, input: committed.plan.playerInput, typedInput: committed.typedInput, opening: false, startsDanger: Boolean(target.pendingDiceCheck.conversationShift?.danger),

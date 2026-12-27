@@ -85,7 +85,7 @@ it("keeps NPC knowledge behind GM Mode and limits Right now to World", async () 
     expect(world).toBeDefined();
     act(() => { world!.click(); });
     expect(container.textContent).toContain("Right now");
-    expect(container.textContent).not.toContain("What’s at stake:");
+    expect(container.textContent).not.toContain("Where things stand:");
   });
 });
 
@@ -99,10 +99,10 @@ it("shows character knowledge and the optional scene cut-off only in their allow
     expect(container.textContent).toContain("The hidden passage");
   }, campaign);
   await withDrawer(false, (container) => {
-    expect(container.textContent).not.toContain("What’s at stake:");
+    expect(container.textContent).not.toContain("Where things stand:");
   });
   await withDrawer(false, (container) => {
-    expect(container.textContent).toContain("What’s at stake:");
+    expect(container.textContent).toContain("Where things stand:");
     expect(container.textContent).toContain("The guard is almost at the door.");
   }, campaign, "World");
 });

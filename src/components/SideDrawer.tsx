@@ -97,7 +97,7 @@ function CurrentStateCard({ session }: { session: GameSession }) {
           {location?.label ?? "Whereabouts unknown"}</span>
       </div>
       {session.currentSceneLabel.trim() && <p className="text-sm leading-relaxed text-stone-300">{sceneExcerpt(session.currentSceneLabel)}</p>}
-      {stakes && <p className="text-sm leading-relaxed text-stone-300"><span className="font-semibold text-stone-200">What’s at stake:</span> {sceneExcerpt(stakes, 320)}</p>}
+      {stakes && <p className="text-sm leading-relaxed text-stone-300"><span className="font-semibold text-stone-200">Where things stand:</span> {sceneExcerpt(stakes, 320)}</p>}
       <div>
         <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-stone-500"><Users size={12} aria-hidden="true" /> Around you</p>
         {present.length ? <ul className="mt-1.5 space-y-1.5">

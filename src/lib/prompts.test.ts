@@ -114,7 +114,7 @@ it("keeps extraction input compact instead of resending the whole chapter transc
 
 it("adds the established-history rule only to opening ledger extraction", async () => {
   const { buildLedgerExtractionPrompt } = await import("./prompts");
-  const rule = "Opening turn: for each named character whose shared history with the player character the world brief or character sheet establishes — family, friend, rival, mentor, enemy, former lover, debtor, schoolmate — record one journal entry of kind 'relationship', provenance 'world', stating that history in one sentence, with socialImpact for that character setting where their trust, warmth and respect toward the player character start. Characters with no established history get no entry: they start as strangers.";
+  const rule = "Opening turn: for each named character whose shared history with the player character the world brief or character sheet establishes — family, friend, rival, mentor, enemy, former lover, debtor, schoolmate — record one journal entry of kind 'relationship', provenance 'world', stating that history in one sentence, with socialImpact naming that character as target and setting where their trust, warmth and respect toward the player character start; an opening relationship entry without socialImpact is incomplete. Characters with no established history get no entry: they start as strangers.";
   const session = fixture();
   expect(buildLedgerExtractionPrompt(session, "Ari meets Mara.", "I enter the tavern.", [], undefined, true)).toContain(rule);
   expect(buildLedgerExtractionPrompt(session, "Ari meets Mara.", "I enter the tavern.")).not.toContain(rule);

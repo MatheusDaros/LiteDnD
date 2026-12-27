@@ -1206,7 +1206,7 @@ export async function prepareDiceForTurn({
     const pending: PendingDiceCheck = {
       plan: declined.plan,
       status: "awaiting-confirmation",
-      ...(replayedTypedInput && replayedTypedInput !== input ? { typedInput: replayedTypedInput } : {}),
+      ...(replayedTypedInput && replayedTypedInput !== declined.plan.playerInput ? { typedInput: replayedTypedInput } : {}),
       ...(conversationShift ? { conversationShift } : {}),
     };
     const saved = update((current) => {

@@ -130,11 +130,11 @@ describe("browser storage", () => {
     const plan = declinedDicePlan("kept");
     const matching = {
       ...session, id: "kept", turnCount: 1, activeMessages: [anchor],
-      declinedDiceChecks: [{ anchorMessageId: anchor.id, rawInput: "I hide", difficulty: "normal", plan }],
+      declinedDiceChecks: [{ anchorMessageId: anchor.id, rawInput: "I hide", difficulty: "normal" as const, plan }],
     };
     const stale = {
       ...session, id: "stale", turnCount: 1, activeMessages: [anchor],
-      declinedDiceChecks: [{ anchorMessageId: "older-message", rawInput: "I hide", difficulty: "normal", plan: { ...plan, campaignId: "stale" } }],
+      declinedDiceChecks: [{ anchorMessageId: "older-message", rawInput: "I hide", difficulty: "normal" as const, plan: { ...plan, campaignId: "stale" } }],
     };
 
     await saveSessions([matching, stale]);
@@ -210,6 +210,9 @@ describe("browser storage", () => {
     expect((await importSessionBundle(JSON.stringify(bundle))).declinedDiceChecks).toEqual([]);
 
     bundle.session.declinedDiceChecks = [{ ...good, roll: {} }];
+    expect((await importSessionBundle(JSON.stringify(bundle))).declinedDiceChecks).toEqual([]);
+
+    bundle.session.declinedDiceChecks = [{ ...good, difficulty: "impossible" }];
     expect((await importSessionBundle(JSON.stringify(bundle))).declinedDiceChecks).toEqual([]);
   });
 

@@ -1169,6 +1169,46 @@ describe("dice pipeline", () => {
     expect(read().declinedDiceChecks).toEqual([]);
   });
 
+  it("preserves typed text when replaying a plan after cancelling it again", async () => {
+    const { read, update } = fixture();
+    const anchor = { id: "gm-anchor", role: "gm" as const, turnNumber: 1, rawText: "Fog.", prose: "Fog.", createdAt: "" };
+    const plan = dicePlanFixture({ id: "rewritten-plan", playerInput: "Y" });
+    update((session) => ({ ...session, activeMessages: [anchor] }));
+    io.assessDiceGate.mockResolvedValue({ requiresCheck: true, secret: false, savingThrow: false, passive: false });
+    io.planDiceCheck.mockResolvedValue(plan);
+
+    await prepareDiceForTurn({ ...settings, session: read(), input: "Y", typedInput: "X", update });
+    cancelDiceCheck(update);
+    expect(read().declinedDiceChecks).toMatchObject([{
+      rawInput: "X", typedInput: "X", difficulty: "normal", plan,
+    }]);
+
+    io.assessDiceGate.mockClear();
+    io.planDiceCheck.mockClear();
+    const firstReplay = await prepareDiceForTurn({
+      ...settings, session: read(), input: "X", typedInput: "X", update,
+    });
+    expect(firstReplay.kind).toBe("pending");
+    if (firstReplay.kind !== "pending") throw new Error("expected the cached plan to be pending");
+    expect(firstReplay.pending).toMatchObject({ plan, typedInput: "X" });
+    expect(io.assessDiceGate).not.toHaveBeenCalled();
+    expect(io.planDiceCheck).not.toHaveBeenCalled();
+
+    cancelDiceCheck(update);
+    expect(read().declinedDiceChecks).toMatchObject([{
+      rawInput: "X", typedInput: "X", difficulty: "normal", plan,
+    }]);
+
+    const secondReplay = await prepareDiceForTurn({
+      ...settings, session: read(), input: "X", typedInput: "X", update,
+    });
+    expect(secondReplay.kind).toBe("pending");
+    if (secondReplay.kind !== "pending") throw new Error("expected the second cached plan to be pending");
+    expect(secondReplay.pending).toMatchObject({ plan, typedInput: "X" });
+    expect(io.assessDiceGate).not.toHaveBeenCalled();
+    expect(io.planDiceCheck).not.toHaveBeenCalled();
+  });
+
   it("does not reuse a declined plan after the session difficulty changes", async () => {
     const { read, update } = fixture();
     const anchor = { id: "gm-anchor", role: "gm" as const, turnNumber: 1, rawText: "Fog.", prose: "Fog.", createdAt: "" };

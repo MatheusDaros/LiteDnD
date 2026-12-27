@@ -30,6 +30,11 @@ it("offers only the other characters in the turn and keeps a saved thought cover
   expect(onThink).not.toHaveBeenCalled();
 });
 
+it("keeps a saved thought reachable after its owner is renamed", () => {
+  const { host } = mount({ ...told, prose: "The stranger shrugs.", thoughts: [{ characterId: "mara", text: "Let him look." }] }, vi.fn());
+  expect(host.textContent).toContain("Mara");
+});
+
 it("can be tried again after a failure", async () => {
   const onThink = vi.fn().mockRejectedValueOnce(new Error("broken")).mockResolvedValueOnce(null);
   const { host, click } = mount(told, onThink);

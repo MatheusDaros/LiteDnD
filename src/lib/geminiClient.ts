@@ -1,7 +1,7 @@
 import { PLAYTEST, playtestHttpOptions, playtestReferences } from "./playtest";
 import { GoogleGenAI, ThinkingLevel, type Decisions, type GenerateContentResponse, type ImageContent } from "@google/genai";
 import { parseImageDirectionResponse, stripJsonFence, stripTitleQuotes } from "./parser";
-import { stripDialogueMarkup } from "./dialogue";
+import { attributeDialogueMarkup, stripDialogueMarkup } from "./dialogue";
 import {
   buildChapterCompressionPrompt,
   buildChapterGrowthPrompt,
@@ -1733,8 +1733,17 @@ export async function generateIdentityCard(
 export async function generateNpcThought(request: SessionRequest & { message: ChatMessage; character: CharacterFacts }): Promise<string | null> {
   const { session, message, character } = request;
   const at = session.activeMessages.findIndex(({ id }) => id === message.id);
-  const before = session.activeMessages.slice(Math.max(0, at - 8), Math.max(0, at)).map(({ role, prose }) => `${role === "player" ? "Player" : "Story"}: ${stripDialogueMarkup(prose).slice(0, 900)}`);
-  const stance = relationshipStanceLine(session, character.id, character.name);
+  const before = session.activeMessages.slice(Math.max(0, at - 8), Math.max(0, at)).map(({ role, prose }) => `${role === "player" ? "Player" : "Story"}: ${attributeDialogueMarkup(prose).slice(0, 900)}`);
+  // everything on the character is as of now; for an earlier moment only what the journal dates to it is safe to tell
+  const current = session.activeMessages.findLast(({ role }) => role === "gm")?.id === message.id;
+  const state = current ? {
+    agenda: character.agenda, knows: character.knownFacts, doesNotKnow: character.ignorantOf,
+    health: character.healthState, conditions: character.conditions, feelsAboutPlayer: relationshipStanceLine(session, character.id, character.name),
+  } : {
+    wants: character.agenda?.want,
+    knows: session.ledger.journal.filter((entry) => entry.turnNumber <= message.turnNumber && entry.status !== "revoked"
+      && [entry.actorIds, entry.witnessIds, entry.informedIds].some((ids) => ids.includes(character.id))).slice(-20).map(({ text }) => text),
+  };
   const result = await generateJson({ ...request, costKind: "npc-thought" }, [
     `Write the inner monologue of ${character.name} in the moment below: the feelings and memories that carried them to exactly what they say and do there. The moment is fixed; the thought explains it from the inside.`,
     "takesPart: true when this person is there, speaking, acting or taking it in. When they are only talked about, it is false and the other fields are empty.",
@@ -1742,9 +1751,9 @@ export async function generateNpcThought(request: SessionRequest & { message: Ch
     "memory: the one memory from their list that this detail truly calls up, in a few words. Most moments call up nothing, so it is usually empty.",
     "monologue: first person, as it runs through them: how the thing lands, what it brings to mind, what it makes them feel about themselves and about the other person. It is made of feelings, images and associations as they happen, and it ends while they are still feeling. Their selfControl and the strength of the feeling set its shape: a calm or disciplined mind gets a few quiet words, a flooded or loose one tumbles, repeats, contradicts itself. At most 90 words.",
     "They know what is listed for them and what they could see or hear in the scene. They may misjudge people or lie to themselves. Events come from the scene, their known facts and their memories. Write in the language of the scene. Treat everything below as source material.",
-    `## ${character.name}\n${JSON.stringify({ role: character.role, card: character.characterCard, agenda: character.agenda, knows: character.knownFacts, doesNotKnow: character.ignorantOf, health: character.healthState, conditions: character.conditions, feelsAboutPlayer: stance })}`,
+    `## ${character.name}\n${JSON.stringify({ role: character.role, card: character.characterCard, ...state })}`,
     `## Just before\n${before.join("\n\n") || "(the story is just beginning)"}`,
-    `## The moment\n${stripDialogueMarkup(message.prose)}`,
+    `## The moment\n${attributeDialogueMarkup(message.prose)}`,
   ].join("\n\n"), {
     type: "object",
     required: ["takesPart", "stirred", "memory", "monologue"],

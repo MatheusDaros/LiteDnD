@@ -44,6 +44,8 @@ export function NpcThoughts({ message, characters, onThink }: {
   onThink: (message: ChatMessage, characterId: string) => Promise<string | null>;
 }) {
   const named = new Set(createCharacterMatcher(characters)(message.prose).flatMap(({ characterId }) => characterId ? [characterId] : []));
+  // a saved thought stays reachable after its owner is renamed
+  for (const { characterId } of message.thoughts ?? []) named.add(characterId);
   const people = characters.filter(({ id, isPlayer }) => !isPlayer && named.has(id));
   if (!people.length) return null;
   return <div className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-1.5" data-npc-thoughts>

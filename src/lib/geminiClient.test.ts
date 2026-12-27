@@ -11,6 +11,7 @@ import {
   planDiceCheck,
   generateCharacterSuggestions,
   generateMusicTheme,
+  generateNpcThought,
   generateSceneImage,
   generateWorldBrief,
   reviseWorldBrief,
@@ -1177,4 +1178,42 @@ it("translates the player's action on a second try when the first call times out
     .mockResolvedValueOnce({ text: JSON.stringify({ action: "Ari studies the clerk warily." }) });
   await expect(bakePlayerAction({ apiKey, model: "gemini-helium", input: "I bet he's lying", characterName: "Ari" })).resolves.toBe("Ari studies the clerk warily.");
   expect(sdk.generateContent).toHaveBeenCalledTimes(2);
+});
+
+describe("character thoughts", () => {
+  const mara = {
+    id: "mara", name: "Mara", knownFacts: ["The bell was stolen at dawn."], ignorantOf: [], healthState: "wounded",
+    agenda: { want: "keep the gate", scheme: "blame the courier", leverage: "l", progress: "p" },
+  };
+  const entry = (turnNumber: number, text: string, witnessIds = ["mara"]) => ({
+    id: text, turnNumber, kind: "event", text, provenance: "observed", actorIds: [], witnessIds, informedIds: [], importance: 3, tags: [], aboutEntryIds: [], status: "active", supersedes: [], createdAt: "",
+  });
+  const told = (id: string, turnNumber: number, prose: string) => ({ id, role: "gm", turnNumber, rawText: prose, prose, createdAt: "" });
+  const session = {
+    characterFacts: [mara], ledger: { ...createEmptyCampaignLedger(), journal: [entry(1, "A courier arrived."), entry(1, "A letter was hidden.", ["pc"]), entry(2, "The gate burned.")] },
+    activeMessages: [told("g1", 1, '<speech speaker="Mara">"Move along."</speech>'), told("g2", 2, "Mara limps past.")],
+  } as unknown as GameSession;
+  const promptFor = async (index: number) => {
+    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({ takesPart: true, stirred: "", memory: "", monologue: "Tired." }) });
+    await expect(generateNpcThought({ apiKey: "key", model: "m", session, character: mara, message: session.activeMessages[index] })).resolves.toBe("Tired.");
+    return String(sdk.generateContent.mock.lastCall?.[0].contents);
+  };
+
+  it("tells an earlier moment only what had happened by then, and who is speaking", async () => {
+    const prompt = await promptFor(0);
+    expect(prompt).toContain('Mara: "Move along."');
+    expect(prompt).toContain("A courier arrived.");
+    for (const later of ["The gate burned.", "stolen at dawn", "wounded", "blame the courier", "A letter was hidden."]) expect(prompt).not.toContain(later);
+  });
+
+  it("uses everything true now for the latest moment", async () => {
+    const prompt = await promptFor(1);
+    expect(prompt).toContain("stolen at dawn");
+    expect(prompt).toContain("wounded");
+  });
+
+  it("returns nothing for someone who was only talked about", async () => {
+    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({ takesPart: false, stirred: "", memory: "", monologue: "" }) });
+    await expect(generateNpcThought({ apiKey: "key", model: "m", session, character: mara, message: session.activeMessages[0] })).resolves.toBeNull();
+  });
 });

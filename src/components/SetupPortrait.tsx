@@ -3,6 +3,7 @@
 import { ImagePlus, Upload, UserRound } from "lucide-react";
 import { InfoTip } from "./InfoTip";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { describeTurnFailure } from "@/lib/turnFailure";
 import { readPortraitUpload } from "./CharacterPortrait";
 import { ExpandablePortrait } from "./ExpandablePortrait";
 
@@ -35,7 +36,7 @@ export function SetupPortrait({ portrait, onChange, onGenerate, onTweak, onPendi
         setTweak("");
       }
     } catch (failure) {
-      setError(file && failure instanceof Error ? failure.message : "Could not generate a portrait. Check your image model or upload one instead.");
+      setError(file && failure instanceof Error ? failure.message : describeTurnFailure(failure, "The portrait could not be generated. Try again, or upload one instead."));
     } finally {
       setPending(null);
     }
@@ -53,8 +54,8 @@ export function SetupPortrait({ portrait, onChange, onGenerate, onTweak, onPendi
         onChange(image);
         setTweak("");
       }
-    } catch {
-      setError("Could not tweak the portrait. Check your image model or try a simpler change.");
+    } catch (failure) {
+      setError(describeTurnFailure(failure, "The portrait could not be changed. Try again, or ask for a simpler change."));
     } finally {
       setPending(null);
     }

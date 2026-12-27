@@ -1198,7 +1198,8 @@ export async function prepareDiceForTurn({
   const anchorMessageId = session.activeMessages.at(-1)?.id;
   const rawInput = (typedInput ?? input).trim().replace(/\s+/g, " ");
   const declined = anchorMessageId && rawInput
-    ? session.declinedDiceChecks?.find((entry) => entry.anchorMessageId === anchorMessageId && entry.rawInput === rawInput)
+    ? session.declinedDiceChecks?.find((entry) =>
+      entry.anchorMessageId === anchorMessageId && entry.rawInput === rawInput && entry.difficulty === session.difficulty)
     : undefined;
   if (declined) {
     const replayedTypedInput = typedInput ?? declined.typedInput;
@@ -1210,8 +1211,9 @@ export async function prepareDiceForTurn({
     };
     const saved = update((current) => {
       const currentDeclined = current.declinedDiceChecks ?? [];
-      if (current.pendingDiceCheck || current.activeMessages.at(-1)?.id !== anchorMessageId
-        || !currentDeclined.some((entry) => entry.anchorMessageId === anchorMessageId && entry.rawInput === rawInput)) return null;
+      if (current.pendingDiceCheck || current.difficulty !== session.difficulty || current.activeMessages.at(-1)?.id !== anchorMessageId
+        || !currentDeclined.some((entry) =>
+          entry.anchorMessageId === anchorMessageId && entry.rawInput === rawInput && entry.difficulty === current.difficulty)) return null;
       return {
         ...current,
         pendingDiceCheck: pending,
@@ -1266,7 +1268,7 @@ export function cancelDiceCheck(update: SessionUpdate): void {
       next.declinedDiceChecks = [
         ...(current.declinedDiceChecks ?? []).filter((entry) =>
           entry.anchorMessageId === anchorMessageId && entry.rawInput !== rawInput),
-        { anchorMessageId, rawInput, ...(pending.typedInput ? { typedInput: pending.typedInput } : {}), plan: pending.plan },
+        { anchorMessageId, rawInput, ...(pending.typedInput ? { typedInput: pending.typedInput } : {}), difficulty: current.difficulty, plan: pending.plan },
       ].slice(-6);
     }
     return next;

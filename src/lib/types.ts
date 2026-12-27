@@ -562,7 +562,7 @@ export interface GameSession {
   playerProperties?: CharacterSetupProperties;
   playerMechanics?: PlayerMechanics;
   pendingDiceCheck?: PendingDiceCheck;
-  declinedDiceChecks?: { anchorMessageId: string; rawInput: string; typedInput?: string; plan: DiceCheckPlan }[];
+  declinedDiceChecks?: { anchorMessageId: string; rawInput: string; typedInput?: string; difficulty: GameSession["difficulty"]; plan: DiceCheckPlan }[];
   worldFitNote?: string;
   chapters: ChapterSummary[];
   activeMessages: ChatMessage[];

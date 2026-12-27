@@ -1102,6 +1102,7 @@ describe("dice pipeline", () => {
       anchorMessageId: anchor.id,
       rawInput: "I hide under the cloak",
       typedInput: "I hide under the cloak",
+      difficulty: "normal",
       plan,
     }]);
 
@@ -1130,7 +1131,7 @@ describe("dice pipeline", () => {
       ...session,
       activeMessages: [anchor],
       declinedDiceChecks: Array.from({ length: 6 }, (_, index) => ({
-        anchorMessageId: anchor.id, rawInput: `old choice ${index}`, plan: dicePlanFixture({ id: `old-${index}` }),
+        anchorMessageId: anchor.id, rawInput: `old choice ${index}`, difficulty: "normal", plan: dicePlanFixture({ id: `old-${index}` }),
       })),
       pendingDiceCheck: { plan: dicePlanFixture({ id: "new" }), status: "awaiting-confirmation" },
     }));
@@ -1168,6 +1169,31 @@ describe("dice pipeline", () => {
     expect(read().declinedDiceChecks).toEqual([]);
   });
 
+  it("does not reuse a declined plan after the session difficulty changes", async () => {
+    const { read, update } = fixture();
+    const anchor = { id: "gm-anchor", role: "gm" as const, turnNumber: 1, rawText: "Fog.", prose: "Fog.", createdAt: "" };
+    const plan = dicePlanFixture({ playerInput: "I hide" });
+    update((session) => ({ ...session, difficulty: "hard", activeMessages: [anchor] }));
+    io.assessDiceGate.mockResolvedValue({ requiresCheck: true, secret: false, savingThrow: false, passive: false });
+    io.planDiceCheck.mockResolvedValue(plan);
+
+    await prepareDiceForTurn({ ...settings, session: read(), input: "I hide", update });
+    cancelDiceCheck(update);
+    expect(read().declinedDiceChecks).toMatchObject([{ rawInput: "I hide", difficulty: "hard", plan }]);
+
+    io.assessDiceGate.mockClear();
+    io.planDiceCheck.mockClear();
+    update((session) => ({ ...session, difficulty: "easy" }));
+    io.assessDiceGate.mockResolvedValue({ requiresCheck: true, secret: false, savingThrow: false, passive: false });
+    io.planDiceCheck.mockResolvedValue(dicePlanFixture({ id: "easy-plan", playerInput: "I hide" }));
+
+    const preparation = await prepareDiceForTurn({ ...settings, session: read(), input: "I hide", update });
+
+    expect(preparation.kind).toBe("pending");
+    expect(io.assessDiceGate).toHaveBeenCalledTimes(1);
+    expect(io.planDiceCheck).toHaveBeenCalledTimes(1);
+  });
+
   it("does not reuse a declined plan for different raw text", async () => {
     const { read, update } = fixture();
     const anchor = { id: "gm-anchor", role: "gm" as const, turnNumber: 1, rawText: "Fog.", prose: "Fog.", createdAt: "" };
@@ -1175,7 +1201,7 @@ describe("dice pipeline", () => {
     update((session) => ({
       ...session,
       activeMessages: [anchor],
-      declinedDiceChecks: [{ anchorMessageId: anchor.id, rawInput: "I hide", plan }],
+      declinedDiceChecks: [{ anchorMessageId: anchor.id, rawInput: "I hide", difficulty: "normal", plan }],
     }));
     io.assessDiceGate.mockResolvedValue({ requiresCheck: true, secret: false, savingThrow: false, passive: false });
     io.planDiceCheck.mockResolvedValue(dicePlanFixture({ id: "new-plan" }));
@@ -1196,7 +1222,7 @@ describe("dice pipeline", () => {
       ...session,
       turnCount: 1,
       activeMessages: [anchor],
-      declinedDiceChecks: [{ anchorMessageId: anchor.id, rawInput: "I hide", plan: dicePlanFixture() }],
+      declinedDiceChecks: [{ anchorMessageId: anchor.id, rawInput: "I hide", difficulty: "normal", plan: dicePlanFixture() }],
     }));
     const edited = buildEditedTurnSession(read(), anchor.id, { rawText: "Fog lifts.", prose: "Fog lifts." });
     expect(edited?.session.declinedDiceChecks).toEqual([]);
@@ -1263,7 +1289,7 @@ describe("turn branching", () => {
 
   it("switches canon deterministically, replaying the target variant's extraction", () => {
     const session = branchedSession();
-    session.declinedDiceChecks = [{ anchorMessageId: "g1", rawInput: "open the door", plan: dicePlanFixture() }];
+    session.declinedDiceChecks = [{ anchorMessageId: "g1", rawInput: "open the door", difficulty: "normal", plan: dicePlanFixture() }];
     const switched = switchTurnVariant({ session, messageId: "g1", canonIndex: 0 });
     expect(switched).not.toBeNull();
     expect(switched?.declinedDiceChecks).toEqual([]);

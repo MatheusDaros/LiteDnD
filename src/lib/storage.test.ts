@@ -130,11 +130,11 @@ describe("browser storage", () => {
     const plan = declinedDicePlan("kept");
     const matching = {
       ...session, id: "kept", turnCount: 1, activeMessages: [anchor],
-      declinedDiceChecks: [{ anchorMessageId: anchor.id, rawInput: "I hide", plan }],
+      declinedDiceChecks: [{ anchorMessageId: anchor.id, rawInput: "I hide", difficulty: "normal", plan }],
     };
     const stale = {
       ...session, id: "stale", turnCount: 1, activeMessages: [anchor],
-      declinedDiceChecks: [{ anchorMessageId: "older-message", rawInput: "I hide", plan: { ...plan, campaignId: "stale" } }],
+      declinedDiceChecks: [{ anchorMessageId: "older-message", rawInput: "I hide", difficulty: "normal", plan: { ...plan, campaignId: "stale" } }],
     };
 
     await saveSessions([matching, stale]);
@@ -147,11 +147,13 @@ describe("browser storage", () => {
   it("drops malformed declined dice entries while keeping the rest of the save readable", async () => {
     const anchor = declinedDiceAnchor("gm-anchor");
     const plan = declinedDicePlan("with-malformed-cache");
-    const good = { anchorMessageId: anchor.id, rawInput: "I hide", plan };
-    const bad = { anchorMessageId: anchor.id, rawInput: "  ", plan };
+    const good = { anchorMessageId: anchor.id, rawInput: "I hide", difficulty: "normal" as const, plan };
+    const bad = { anchorMessageId: anchor.id, rawInput: "  ", difficulty: "normal" as const, plan };
+    const missingDifficulty = { anchorMessageId: anchor.id, rawInput: "I hide", plan } as unknown as NonNullable<GameSession["declinedDiceChecks"]>[number];
+    const invalidDifficulty = { ...good, difficulty: "impossible" } as unknown as NonNullable<GameSession["declinedDiceChecks"]>[number];
     const campaign = {
       ...session, id: "with-malformed-cache", activeMessages: [anchor],
-      declinedDiceChecks: [good, bad],
+      declinedDiceChecks: [good, bad, missingDifficulty, invalidDifficulty],
     };
     const unreadable = vi.fn();
 
@@ -177,7 +179,7 @@ describe("browser storage", () => {
     const anchor = declinedDiceAnchor("gm-anchor");
     const plan = declinedDicePlan("rolled-cache");
     const rolled = {
-      anchorMessageId: anchor.id, rawInput: "I hide", plan, roll: {},
+      anchorMessageId: anchor.id, rawInput: "I hide", difficulty: "normal", plan, roll: {},
     } as unknown as NonNullable<GameSession["declinedDiceChecks"]>[number];
     const campaign = {
       ...session, id: "rolled-cache", activeMessages: [anchor], declinedDiceChecks: [rolled],
@@ -191,7 +193,7 @@ describe("browser storage", () => {
   it("sanitizes declined dice caches when importing a bundle", async () => {
     const anchor = declinedDiceAnchor("gm-anchor");
     const plan = declinedDicePlan(session.id);
-    const good = { anchorMessageId: anchor.id, rawInput: "I hide", plan };
+    const good = { anchorMessageId: anchor.id, rawInput: "I hide", difficulty: "normal" as const, plan };
     const campaign = {
       ...session, activeMessages: [anchor], declinedDiceChecks: [good, { ...good, rawInput: "" }],
     };

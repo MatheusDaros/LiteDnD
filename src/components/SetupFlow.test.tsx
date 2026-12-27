@@ -3,7 +3,7 @@ import { act, createElement, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import type { SetupDraft, SetupDraftWriter } from "@/lib/setupDraft";
-import type { CharacterSetupProperties } from "@/lib/types";
+import type { CharacterSetupProperties, WorldBrief } from "@/lib/types";
 import { SetupFlow } from "./SetupFlow";
 
 const writer = vi.hoisted(() => ({ saveText: vi.fn(), saveArt: vi.fn() }));
@@ -119,6 +119,74 @@ it("lets later assistant results replace an assistant-set gender", async () => {
     });
     expect(onAssistant).toHaveBeenCalledTimes(2);
     expect(gender.value).toBe("Female");
+  });
+});
+
+it("restores assistant gender provenance when a revised brief removes the selected preset", async () => {
+  writer.saveText.mockResolvedValue(undefined);
+  writer.saveArt.mockResolvedValue(undefined);
+  const brief: WorldBrief = {
+    era: "A rain-soaked city.", history: "Old families still run the harbor.", currency: "Crowns",
+    facets: [], locations: [], startingCharacters: [{ name: "Mara Vale", summary: "A harbor courier." }],
+    publicFigures: [], factions: [],
+  };
+  const initialDraft: SetupDraft = {
+    ...draft,
+    text: {
+      ...draft.text, step: 3, world: "A coastal city.", character: "A courier.",
+      briefState: { brief, seed: "A coastal city." },
+      inputs: { world: "", character: "Give this character a gender." },
+    },
+  };
+  const revisedBrief = { ...brief, startingCharacters: [] };
+  const onAssistant = vi.fn()
+    .mockResolvedValueOnce({ reply: "Male.", draftChanged: false, draft: "", characterProperties: { gender: "Male" } })
+    .mockResolvedValueOnce({ reply: "Female.", draftChanged: false, draft: "", characterProperties: { gender: "Female" } });
+  const onReviseWorldBrief = vi.fn().mockResolvedValue({ brief: revisedBrief, reply: "Mara is no longer in the starting cast." });
+  await withSetup({
+    initialDraft, onAssistant, onReviseWorldBrief, onCharacterSuggestions: vi.fn().mockResolvedValue([]),
+  }, async (container) => {
+    const submitAssistant = () => container.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const assistantInput = () => container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ask the character assistant"]')!;
+    const assistantGender = container.querySelector<HTMLSelectElement>('select[required]')!;
+    await act(async () => { submitAssistant().click(); });
+    expect(assistantGender.value).toBe("Male");
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('section[aria-label="Play as a starting character"] button[aria-pressed="false"]')!.click();
+    });
+    const presetGender = container.querySelector<HTMLSelectElement>('section[aria-label="Your starting character"] select')!;
+    await act(async () => {
+      presetGender.value = "Female";
+      presetGender.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(presetGender.value).toBe("Female");
+
+    await act(async () => {
+      Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
+        .find((button) => button.textContent?.includes("Back"))?.click();
+    });
+    const briefInstruction = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Direct a change to the world brief"]')!;
+    await act(async () => {
+      setTextareaValue(briefInstruction, "Remove Mara from the starting cast.");
+      briefInstruction.form?.requestSubmit();
+    });
+    await vi.waitFor(() => expect(onReviseWorldBrief).toHaveBeenCalledOnce());
+    await act(async () => { await Promise.resolve(); });
+
+    await act(async () => {
+      Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
+        .find((button) => button.textContent?.includes("Next"))?.click();
+    });
+    const restoredGender = container.querySelector<HTMLSelectElement>('select[required]')!;
+    expect(restoredGender.value).toBe("Male");
+    const input = assistantInput();
+    await act(async () => {
+      setTextareaValue(input, "Change the character's gender.");
+      submitAssistant().click();
+    });
+    expect(onAssistant).toHaveBeenCalledTimes(2);
+    expect(restoredGender.value).toBe("Female");
   });
 });
 

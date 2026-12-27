@@ -115,12 +115,14 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
     saved?.genderSource ?? (saved?.properties.gender ? "player" : undefined),
   );
   const genderSourceRef = useRef<SetupGenderSource | undefined>(genderSource);
+  const genderSourceWasRecorded = useRef(saved?.genderSource !== undefined);
   const customGenderSourceStash = useRef<SetupGenderSource | undefined>(
-    saved?.customGenderSource ?? (saved?.customGender ? "player" : undefined),
+    saved?.customGenderSource ?? (saved?.customGender ? "assistant" : undefined),
   );
   function setGenderSource(source: SetupGenderSource | undefined) {
     genderSourceRef.current = source;
     setGenderSourceState(source);
+    genderSourceWasRecorded.current = true;
   }
   const [measurementSystems, setMeasurementSystems] = useState<Record<MeasurementKind, MeasurementSystem>>(saved?.measurementSystems ?? { height: "metric", weight: "metric" });
   const [portrait, setPortrait] = useState<string | undefined>(savedArt?.portrait);
@@ -256,12 +258,15 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
       // return exactly as the player left them rather than vanishing with the preset
       if (lastAdopted.current) {
         const adopted = lastAdopted.current;
+        const stashedGender = customGenderStash.current;
+        const stashedGenderSource = customGenderSourceStash.current;
         setProperties((current) => {
           if (current.name !== adopted.name) return current;
-          const stashedGender = customGenderStash.current;
           customGenderStash.current = "";
+          customGenderSourceStash.current = undefined;
           return { ...current, name: "", ...(stashedGender ? { gender: stashedGender } : {}) };
         });
+        if (stashedGender) setGenderSource(stashedGenderSource ?? "assistant");
         if (adopted.portrait) setPortrait((current) => current === adopted.portrait ? undefined : current);
       }
       const stashedDraft = customDraftStash.current;
@@ -345,7 +350,7 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
       // must never overwrite what the player picked for their own character
       if (current.gender) {
         customGenderStash.current = current.gender;
-        customGenderSourceStash.current = genderSourceRef.current ?? "player";
+        customGenderSourceStash.current = genderSourceWasRecorded.current ? genderSourceRef.current ?? "assistant" : "assistant";
       }
       return { ...current, name: entity.name };
     });
@@ -381,7 +386,7 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
         customGenderSourceStash.current = undefined;
         return { ...current, name: "", ...(stashedGender ? { gender: stashedGender } : {}) };
       });
-      if (restoringCustom && stashedGender) setGenderSource(stashedGenderSource ?? "player");
+      if (restoringCustom && stashedGender) setGenderSource(stashedGenderSource ?? "assistant");
       if (adopted.portrait) setPortrait((current) => current === adopted.portrait ? undefined : current);
     }
     const seed = playingAsSeed.current;
@@ -611,6 +616,7 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
       });
       setProperties(snapshot.properties);
       setGenderSource(snapshot.genderSource ?? (snapshot.properties.gender ? "player" : undefined));
+      genderSourceWasRecorded.current = snapshot.genderSource !== undefined;
     }
   }
 

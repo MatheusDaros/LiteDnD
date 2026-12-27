@@ -448,8 +448,13 @@ export async function loadSessions(onUnreadable?: (count: number) => void): Prom
   const tombstones = readTombstones();
   const readable = stored.filter(validBundleSession).map((session) => {
     const anchorMessageId = session.activeMessages.at(-1)?.id;
-    const declinedDiceChecks = session.declinedDiceChecks?.filter((entry) => entry.anchorMessageId === anchorMessageId) ?? [];
-    return declinedDiceChecks.length === (session.declinedDiceChecks?.length ?? 0)
+    if (!Array.isArray(session.declinedDiceChecks)) {
+      return session.declinedDiceChecks === undefined ? session : { ...session, declinedDiceChecks: [] };
+    }
+    const declinedDiceChecks = session.declinedDiceChecks
+      .filter((entry) => validDeclinedDiceCheckEntry(entry, anchorMessageId))
+      .slice(-6);
+    return declinedDiceChecks.length === session.declinedDiceChecks.length
       ? session
       : { ...session, declinedDiceChecks };
   });
@@ -845,12 +850,11 @@ function validAbsences(value: unknown): boolean {
     Array.isArray(spans) && spans.every((span) => record(span) && [span.after, span.until].every((id) => id === undefined || typeof id === "string"))));
 }
 
-function validDeclinedDiceChecks(value: unknown): boolean {
-  return value === undefined || (Array.isArray(value) && value.length <= 6 && value.every((entry: unknown) =>
-    record(entry) && text(entry.anchorMessageId) && text(entry.rawInput) &&
-    entry.rawInput === String(entry.rawInput).trim().replace(/\s+/g, " ") &&
-    optionalText(entry.typedInput) && !Object.hasOwn(entry, "roll") &&
-    validPendingDiceCheck({ plan: entry.plan, status: "awaiting-confirmation" })));
+function validDeclinedDiceCheckEntry(value: unknown, anchorMessageId: string | undefined): value is NonNullable<GameSession["declinedDiceChecks"]>[number] {
+  if (!record(value) || typeof anchorMessageId !== "string" || value.anchorMessageId !== anchorMessageId ||
+      typeof value.rawInput !== "string" || !value.rawInput.trim() ||
+      !optionalText(value.typedInput) || Object.hasOwn(value, "roll")) return false;
+  return validPendingDiceCheck({ plan: value.plan, status: "awaiting-confirmation" });
 }
 
 export function validBundleSession(value: unknown): value is GameSession {
@@ -882,7 +886,6 @@ export function validBundleSession(value: unknown): value is GameSession {
     ["sandbox", "easy", "normal", "hard"].includes(String(value.difficulty)) &&
     (value.playerMechanics === undefined || record(value.playerMechanics)) &&
     (value.pendingDiceCheck === undefined || validPendingDiceCheck(value.pendingDiceCheck)) &&
-    validDeclinedDiceChecks(value.declinedDiceChecks) &&
     count(value.turnCount) && strings(value.recentSceneImageIds) &&
     (pendingCompression === null || (record(pendingCompression) && text(pendingCompression.reason) && text(pendingCompression.suggestedTitle))) &&
     records(chapters, (chapter) => [chapter.id, chapter.title, chapter.summary, chapter.compressedAt].every(text) &&
@@ -974,6 +977,16 @@ export async function importSessionBundle(jsonText: string): Promise<GameSession
   const remapAudio = (id: string) => audioAssets.get(id)?.id;
   const restoredId = crypto.randomUUID();
   const messageIds = new Map(session.activeMessages.map(({ id }) => [id, crypto.randomUUID()]));
+  const lastMessageId = session.activeMessages.at(-1)?.id;
+  const declinedDiceChecks = (Array.isArray(session.declinedDiceChecks) ? session.declinedDiceChecks : [])
+    .filter((entry) => validDeclinedDiceCheckEntry(entry, lastMessageId))
+    .slice(-6)
+    .flatMap((entry) => {
+      const anchorMessageId = messageIds.get(entry.anchorMessageId);
+      return anchorMessageId
+        ? [{ ...entry, anchorMessageId, plan: { ...entry.plan, campaignId: restoredId } }]
+        : [];
+    });
   const remapAbsences = (absences: NonNullable<ActiveDialogue["absences"]>) => Object.fromEntries(Object.entries(absences).map(([characterId, spans]) => [
     characterId,
     // a span with an unresolvable end is dropped: blanking the id would widen what was missed
@@ -993,15 +1006,7 @@ export async function importSessionBundle(jsonText: string): Promise<GameSession
         plan: { ...session.pendingDiceCheck.plan, campaignId: restoredId },
       },
     } : {}),
-    ...(session.declinedDiceChecks ? {
-      declinedDiceChecks: session.declinedDiceChecks.flatMap((entry) => {
-        const anchorMessageId = messageIds.get(entry.anchorMessageId);
-        const lastMessageId = session.activeMessages.at(-1)?.id;
-        return anchorMessageId && entry.anchorMessageId === lastMessageId
-          ? [{ ...entry, anchorMessageId, plan: { ...entry.plan, campaignId: restoredId } }]
-          : [];
-      }),
-    } : {}),
+    declinedDiceChecks,
     chapters: session.chapters.map((chapter) => ({ ...chapter, id: crypto.randomUUID() })),
     activeMessages: session.activeMessages.map((message) => ({
       ...message,

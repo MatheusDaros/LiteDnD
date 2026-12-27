@@ -734,6 +734,15 @@ export default function GameView() {
 
   const session = campaigns.sessions.find(({ id }) => id === campaigns.activeId) ?? null;
   const sessionId = session?.id;
+  const latestGmMessage = session?.activeMessages.findLast(({ role }) => role === "gm");
+  const startingRelationshipLoadKey = session ? JSON.stringify([
+    session.id, session.startingRelationshipsDone,
+    latestGmMessage && [
+      latestGmMessage.id, latestGmMessage.turnNumber, latestGmMessage.createdAt,
+      latestGmMessage.rawText, latestGmMessage.canonIndex, latestGmMessage.closingBeat, latestGmMessage.dialogue,
+    ],
+    session.characterFacts.filter(({ isPlayer }) => !isPlayer).map(({ id, name, role }) => [id, name, role]),
+  ]) : "";
   const streamTurn = useStreamTurn(sessionId);
   const activeStream = streamTurn !== null;
   const streamDraftVisible = activeStream && streamTurn === session?.turnCount;
@@ -965,6 +974,20 @@ export default function GameView() {
       return next;
     };
   }
+
+  const inferLoadedStartingRelationships = useEffectEvent(() => {
+    if (campaigns.loading || campaigns.unavailable || !session || !settings.apiKey) return;
+    const latest = session.activeMessages.findLast(({ role }) => role === "gm");
+    if (session.startingRelationshipsDone || latest?.turnNumber !== 1 || latest.closingBeat || latest.dialogue ||
+      !session.characterFacts.some(({ isPlayer }) => !isPlayer)) return;
+    void inferStartingRelationshipsInBackground({
+      session, apiKey: settings.apiKey, models: settings.models,
+      read: () => read(session.id), update: update(session.id),
+    });
+  });
+  useEffect(() => {
+    inferLoadedStartingRelationships();
+  }, [campaigns.loading, startingRelationshipLoadKey, settings.apiKey, settings.models]);
 
   function generationCostReporter(sessionId: string, turnNumber?: number): GenerationCostReporter {
     return sessionGenerationCostReporter(sessionId, update(sessionId), turnNumber);

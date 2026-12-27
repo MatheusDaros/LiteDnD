@@ -1482,6 +1482,7 @@ describe("starting relationship inference", () => {
     io.inferStartingRelationships.mockResolvedValueOnce([{ characterId: "mara", history: " ", trust: 0, warmth: 0, respect: 0 }]);
     await inferStartingRelationshipsInBackground({ ...settings, session: access.read(), ...access });
     expect(access.read().ledger.journal).toEqual([]);
+    expect(access.read().startingRelationshipsDone).toBe(true);
   });
 
   it("does not call the model without NPCs and contains background failure", async () => {
@@ -1495,8 +1496,45 @@ describe("starting relationship inference", () => {
     await expect(inferStartingRelationshipsInBackground({ ...settings, session: access.read(), ...access })).resolves.toBeUndefined();
     expect(access.read().turnCount).toBe(1);
     expect(access.read().ledger.journal).toEqual([]);
+    expect(access.read().startingRelationshipsDone).toBeUndefined();
     expect(warn).toHaveBeenCalledWith("Starting relationship inference failed", expect.any(Error));
     warn.mockRestore();
+  });
+
+  it("keeps completion unset while inference is pending and retries after a reload", async () => {
+    const access = openingAccess();
+    let finish!: (items: { characterId: string; history: string; trust: number; warmth: number; respect: number }[]) => void;
+    io.inferStartingRelationships
+      .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValueOnce([]);
+    const inFlight = inferStartingRelationshipsInBackground({ ...settings, session: access.read(), ...access });
+    expect(access.read().startingRelationshipsDone).toBeUndefined();
+
+    await vi.resetModules();
+    const reloaded = await import("./turnPipeline");
+    await reloaded.inferStartingRelationshipsInBackground({ ...settings, session: access.read(), ...access });
+
+    expect(io.inferStartingRelationships).toHaveBeenCalledTimes(2);
+    expect(access.read().startingRelationshipsDone).toBe(true);
+    finish([]);
+    await inFlight;
+  });
+
+  it("deduplicates concurrent inference for the same opening", async () => {
+    const access = openingAccess();
+    let finish!: (items: { characterId: string; history: string; trust: number; warmth: number; respect: number }[]) => void;
+    io.inferStartingRelationships.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const input = { ...settings, session: access.read(), ...access };
+    const first = inferStartingRelationshipsInBackground(input);
+    const second = inferStartingRelationshipsInBackground(input);
+
+    expect(io.inferStartingRelationships).toHaveBeenCalledTimes(1);
+    expect(access.read().startingRelationshipsDone).toBeUndefined();
+    finish([{ characterId: "mara", history: "Mara is Ari's sister.", trust: 1, warmth: 1, respect: 0 }]);
+    await Promise.all([first, second]);
+
+    expect(access.read().ledger.journal).toHaveLength(1);
+    expect(access.read().startingRelationshipsDone).toBe(true);
   });
 
   it("does not apply a relationship for an unknown character", async () => {
@@ -1620,6 +1658,7 @@ describe("starting relationship inference", () => {
 
     expect(access.read().ledger).toBe(ledger);
     expect(access.read().ledger.journal).toEqual([]);
+    expect(access.read().startingRelationshipsDone).toBeUndefined();
   });
 });
 

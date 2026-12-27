@@ -108,6 +108,8 @@ function openingIsLatestGm(session: GameSession, signature: string): boolean {
     session.activeMessages.findLast(({ role }) => role === "gm")?.id === opening?.id;
 }
 
+const startingRelationshipInferenceInFlight = new Set<string>();
+
 function startingRelationshipPatch(items: StartingRelationship[], session: GameSession): CampaignLedgerPatch {
   const npcs = new Map(session.characterFacts.filter(({ isPlayer }) => !isPlayer).map((character) => [character.id, character]));
   const journal = items.flatMap((item) => {
@@ -143,32 +145,33 @@ export async function inferStartingRelationshipsInBackground({
   session, apiKey, models, read, update,
 }: Settings & { session: GameSession; read: () => GameSession | null; update: SessionUpdate }): Promise<void> {
   const signature = openingMessageSignature(session);
-  if (!signature || !session.characterFacts.some(({ isPlayer }) => !isPlayer)) return;
-  const marked = update((current) => {
-    if (current.id !== session.id || current.startingRelationshipsDone ||
-      openingMessageSignature(current) !== signature || !current.characterFacts.some(({ isPlayer }) => !isPlayer)) return null;
-    return { ...current, startingRelationshipsDone: true };
-  });
-  if (!marked) return;
+  if (!signature || session.startingRelationshipsDone || !session.characterFacts.some(({ isPlayer }) => !isPlayer) ||
+    !openingIsLatestGm(session, signature)) return;
+  const key = JSON.stringify([session.id, signature]);
+  if (startingRelationshipInferenceInFlight.has(key)) return;
+  startingRelationshipInferenceInFlight.add(key);
   try {
+    const current = read();
+    if (!current || current.id !== session.id || current.startingRelationshipsDone ||
+      !current.characterFacts.some(({ isPlayer }) => !isPlayer) || !openingIsLatestGm(current, signature)) return;
     const relationships = await inferStartingRelationships({
-      apiKey, model: models.mechanicsModel, session: marked,
-      onGenerationCost: costReporter(marked.id, update, 1),
+      apiKey, model: models.mechanicsModel, session: current,
+      onGenerationCost: costReporter(current.id, update, 1),
     });
-    const latest = read();
-    if (!latest || latest.id !== marked.id || openingMessageSignature(latest) !== signature) return;
-    if (!relationships.length) return;
-    const patch = startingRelationshipPatch(relationships, marked);
-    if (!patch.journal?.length) return;
     let rejected: LedgerRejection[] = [];
     update((current) => {
-      if (current.id !== marked.id || !openingIsLatestGm(current, signature)) return null;
+      if (current.id !== session.id || current.startingRelationshipsDone ||
+        !current.characterFacts.some(({ isPlayer }) => !isPlayer) || !openingIsLatestGm(current, signature)) return null;
+      if (!relationships.length) return { ...current, startingRelationshipsDone: true };
+      const patch = startingRelationshipPatch(relationships, current);
+      if (!patch.journal?.length) return { ...current, startingRelationshipsDone: true };
       const applied = applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, patch, 1);
       rejected = applied.rejected;
       const rejectedJournalIndexes = new Set(rejected.filter(({ section }) => section === "journal").map(({ index }) => index));
       const accepted = patch.journal?.filter((_, index) => !rejectedJournalIndexes.has(index)) ?? [];
-      const activeIndex = current.activeMessages.findIndex((message) =>
-        message.role === "gm" && message.turnNumber === 1 && openingMessageSignature(current) === signature);
+      const opening = current.activeMessages.find(({ role, turnNumber, closingBeat, dialogue }) =>
+        role === "gm" && turnNumber === 1 && !closingBeat && !dialogue);
+      const activeIndex = opening ? current.activeMessages.indexOf(opening) : -1;
       if (activeIndex < 0) return null;
       const opening = current.activeMessages[activeIndex];
       const priorPatch = opening.ledgerPatch ?? {};
@@ -179,11 +182,13 @@ export async function inferStartingRelationshipsInBackground({
         ...opening, ledgerPatch,
         ...(memoryRejections.length ? { memoryRejections: [...(opening.memoryRejections ?? []), ...memoryRejections] } : {}),
       };
-      return { ...current, characterFacts: applied.characterFacts, ledger: applied.ledger, activeMessages };
+      return { ...current, startingRelationshipsDone: true, characterFacts: applied.characterFacts, ledger: applied.ledger, activeMessages };
     });
     if (rejected.length) console.warn("Rejected invalid starting relationship entries", rejected);
   } catch (error) {
     console.warn("Starting relationship inference failed", error);
+  } finally {
+    startingRelationshipInferenceInFlight.delete(key);
   }
 }
 

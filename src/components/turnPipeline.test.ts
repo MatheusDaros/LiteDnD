@@ -1599,6 +1599,28 @@ describe("starting relationship inference", () => {
     await pending;
     expect(access.read().ledger.journal).toEqual([]);
   });
+
+  it("drops a late result after turn two becomes the latest GM message", async () => {
+    const access = openingAccess();
+    let finish!: (items: { characterId: string; history: string; trust: number; warmth: number; respect: number }[]) => void;
+    io.inferStartingRelationships.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const pending = inferStartingRelationshipsInBackground({ ...settings, session: access.read(), ...access });
+    finish([{ characterId: "mara", history: "Mara is Ari's sister.", trust: 1, warmth: 1, respect: 0 }]);
+    access.update((current) => ({
+      ...current,
+      turnCount: 2,
+      activeMessages: [...current.activeMessages, {
+        id: "turn-two", role: "gm" as const, turnNumber: 2,
+        rawText: "The inn door opens.", prose: "The inn door opens.", createdAt: "turn-two",
+      }],
+    }));
+    const ledger = access.read().ledger;
+
+    await pending;
+
+    expect(access.read().ledger).toBe(ledger);
+    expect(access.read().ledger.journal).toEqual([]);
+  });
 });
 
 describe("a dead player character in a conversation", () => {

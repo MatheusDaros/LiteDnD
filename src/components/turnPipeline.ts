@@ -101,6 +101,13 @@ function openingMessageSignature(session: GameSession): string | undefined {
   return message ? `${message.id}\u0000${message.createdAt}\u0000${message.rawText}\u0000${message.canonIndex ?? 0}` : undefined;
 }
 
+function openingIsLatestGm(session: GameSession, signature: string): boolean {
+  const opening = session.activeMessages.find(({ role, turnNumber, closingBeat, dialogue }) =>
+    role === "gm" && turnNumber === 1 && !closingBeat && !dialogue);
+  return openingMessageSignature(session) === signature &&
+    session.activeMessages.findLast(({ role }) => role === "gm")?.id === opening?.id;
+}
+
 function startingRelationshipPatch(items: StartingRelationship[], session: GameSession): CampaignLedgerPatch {
   const npcs = new Map(session.characterFacts.filter(({ isPlayer }) => !isPlayer).map((character) => [character.id, character]));
   const journal = items.flatMap((item) => {
@@ -155,7 +162,7 @@ export async function inferStartingRelationshipsInBackground({
     if (!patch.journal?.length) return;
     let rejected: LedgerRejection[] = [];
     update((current) => {
-      if (current.id !== marked.id || openingMessageSignature(current) !== signature) return null;
+      if (current.id !== marked.id || !openingIsLatestGm(current, signature)) return null;
       const applied = applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, patch, 1);
       rejected = applied.rejected;
       const rejectedJournalIndexes = new Set(rejected.filter(({ section }) => section === "journal").map(({ index }) => index));

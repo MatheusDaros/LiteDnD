@@ -446,7 +446,13 @@ export async function loadSessions(onUnreadable?: (count: number) => void): Prom
     };
   });
   const tombstones = readTombstones();
-  const readable = stored.filter(validBundleSession);
+  const readable = stored.filter(validBundleSession).map((session) => {
+    const anchorMessageId = session.activeMessages.at(-1)?.id;
+    const declinedDiceChecks = session.declinedDiceChecks?.filter((entry) => entry.anchorMessageId === anchorMessageId) ?? [];
+    return declinedDiceChecks.length === (session.declinedDiceChecks?.length ?? 0)
+      ? session
+      : { ...session, declinedDiceChecks };
+  });
   const unreadable = stored.filter((record) => !validBundleSession(record) && !tombstoneDrops(record as GameSession, tombstones));
   if (unreadable.length) console.warn("Saved campaigns failed validation and were set aside", unreadable.map((record) => (record as GameSession).id));
   onUnreadable?.(unreadable.length);
@@ -839,6 +845,14 @@ function validAbsences(value: unknown): boolean {
     Array.isArray(spans) && spans.every((span) => record(span) && [span.after, span.until].every((id) => id === undefined || typeof id === "string"))));
 }
 
+function validDeclinedDiceChecks(value: unknown): boolean {
+  return value === undefined || (Array.isArray(value) && value.length <= 6 && value.every((entry: unknown) =>
+    record(entry) && text(entry.anchorMessageId) && text(entry.rawInput) &&
+    entry.rawInput === String(entry.rawInput).trim().replace(/\s+/g, " ") &&
+    optionalText(entry.typedInput) && !Object.hasOwn(entry, "roll") &&
+    validPendingDiceCheck({ plan: entry.plan, status: "awaiting-confirmation" })));
+}
+
 export function validBundleSession(value: unknown): value is GameSession {
   if (!record(value)) return false;
   const { chapters, activeMessages, characterFacts, pendingCompression, gmChat, narrationTweaks, musicThemes, ledger, generationCosts } = value;
@@ -868,6 +882,7 @@ export function validBundleSession(value: unknown): value is GameSession {
     ["sandbox", "easy", "normal", "hard"].includes(String(value.difficulty)) &&
     (value.playerMechanics === undefined || record(value.playerMechanics)) &&
     (value.pendingDiceCheck === undefined || validPendingDiceCheck(value.pendingDiceCheck)) &&
+    validDeclinedDiceChecks(value.declinedDiceChecks) &&
     count(value.turnCount) && strings(value.recentSceneImageIds) &&
     (pendingCompression === null || (record(pendingCompression) && text(pendingCompression.reason) && text(pendingCompression.suggestedTitle))) &&
     records(chapters, (chapter) => [chapter.id, chapter.title, chapter.summary, chapter.compressedAt].every(text) &&
@@ -977,6 +992,15 @@ export async function importSessionBundle(jsonText: string): Promise<GameSession
         ...session.pendingDiceCheck,
         plan: { ...session.pendingDiceCheck.plan, campaignId: restoredId },
       },
+    } : {}),
+    ...(session.declinedDiceChecks ? {
+      declinedDiceChecks: session.declinedDiceChecks.flatMap((entry) => {
+        const anchorMessageId = messageIds.get(entry.anchorMessageId);
+        const lastMessageId = session.activeMessages.at(-1)?.id;
+        return anchorMessageId && entry.anchorMessageId === lastMessageId
+          ? [{ ...entry, anchorMessageId, plan: { ...entry.plan, campaignId: restoredId } }]
+          : [];
+      }),
     } : {}),
     chapters: session.chapters.map((chapter) => ({ ...chapter, id: crypto.randomUUID() })),
     activeMessages: session.activeMessages.map((message) => ({

@@ -958,8 +958,13 @@ export default function GameView() {
       if (!current) return null;
       const value = transform(current);
       if (!value) return null;
-      const next = options?.touchUpdatedAt === false ? value : {
-        ...drainQueuedGenerationCosts(id, value), updatedAt: nextTimestampAfter(current.updatedAt),
+      const anchorMessageId = value.activeMessages.at(-1)?.id;
+      const declinedDiceChecks = value.declinedDiceChecks?.filter((entry) => entry.anchorMessageId === anchorMessageId);
+      const normalized = declinedDiceChecks && declinedDiceChecks.length !== value.declinedDiceChecks?.length
+        ? { ...value, declinedDiceChecks }
+        : value;
+      const next = options?.touchUpdatedAt === false ? normalized : {
+        ...drainQueuedGenerationCosts(id, normalized), updatedAt: nextTimestampAfter(current.updatedAt),
       };
       writeSessionOptimistically(next);
       return next;

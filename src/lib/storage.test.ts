@@ -108,6 +108,34 @@ describe("browser storage", () => {
     expect(await loadSessions()).toMatchObject([{ title: "After bulk" }]);
   });
 
+  it("retains matching declined dice plans and prunes stale anchors on reload", async () => {
+    const brief = { publicSummary: "The guard watches.", narrationDetails: "The guard notices." };
+    const plan = {
+      id: "check-1", campaignId: "kept", turnNumber: 1, playerInput: "I hide",
+      actionSummary: "hide beneath the cloak", canonicalIntent: "remain unseen",
+      checkType: "skill" as const,
+      components: [{ label: "hide", ability: "dex" as const, skill: undefined, difficultyClass: 13, situationalModifier: 0, advantage: "normal" as const }],
+      visibility: "public" as const, reason: "risky",
+      outcomes: { criticalSuccess: brief, success: brief, mixed: brief, failure: brief, criticalFailure: brief },
+      createdAt: "2026-12-01T00:00:00Z",
+    };
+    const anchor = { id: "gm-anchor", role: "gm" as const, turnNumber: 1, rawText: "A guard waits.", prose: "A guard waits.", createdAt: "2026-12-01T00:00:00Z" };
+    const matching = {
+      ...session, id: "kept", turnCount: 1, activeMessages: [anchor],
+      declinedDiceChecks: [{ anchorMessageId: anchor.id, rawInput: "I hide", plan }],
+    };
+    const stale = {
+      ...session, id: "stale", turnCount: 1, activeMessages: [anchor],
+      declinedDiceChecks: [{ anchorMessageId: "older-message", rawInput: "I hide", plan: { ...plan, campaignId: "stale" } }],
+    };
+
+    await saveSessions([matching, stale]);
+    const loaded = await loadSessions();
+
+    expect(loaded.find(({ id }) => id === "kept")?.declinedDiceChecks).toEqual(matching.declinedDiceChecks);
+    expect(loaded.find(({ id }) => id === "stale")?.declinedDiceChecks).toEqual([]);
+  });
+
   it("does not create deletion state when an untouched empty key is saved", () => {
     saveApiKey(null);
 

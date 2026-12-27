@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DIALOGUE_SYSTEM_PROMPT, WORLD_SIMULATION_SYSTEM_PROMPT, buildDialogueContext, buildDicePlanningPrompt, buildNarrationContext, chapterDecisionContext, withPlayerWords } from "./prompts";
+import { DIALOGUE_SYSTEM_PROMPT, DICE_GATE_INSTRUCTIONS, WORLD_SIMULATION_SYSTEM_PROMPT, buildDialogueContext, buildDicePlanningPrompt, buildNarrationContext, chapterDecisionContext, withPlayerWords } from "./prompts";
 import { createEmptyCampaignLedger, type GameSession, type JournalEntry } from "./types";
 
 function journal(partial: Partial<JournalEntry> & Pick<JournalEntry, "id" | "text" | "turnNumber" | "importance">): JournalEntry {
@@ -327,8 +327,25 @@ describe("facts the GM must not lose", () => {
 
   it("keeps what the player typed beside its rewrite, and adds nothing when they match", () => {
     expect(withPlayerWords("Rook whispers to her.", 'I offer ninety crowns, password "marigold"')).toContain('ninety crowns, password "marigold"');
+    expect(withPlayerWords("Rook whispers to her.", "I offer a distraction to help Mara escape.")).toContain(
+      "Use them for exactly what is said, asked, offered or named, and let a purpose they state shape how the character carries out the action. Private thoughts in them stay private, and results they claim are only what the character hopes for.",
+    );
     expect(withPlayerWords("I wave.", " I wave. ")).toBe("I wave.");
     expect(withPlayerWords("I wave.")).toBe("I wave.");
+  });
+
+  it("calls for an opening while unseen and makes failures close that opening", () => {
+    const prompt = buildDicePlanningPrompt(fixture(), "Stay still beneath the cloak.", {
+      secret: false, savingThrow: false, passive: false,
+    });
+    expect(prompt).toContain("'opening': the target is helpless or already willing, or the action depends on not being noticed");
+    expect(prompt).toContain("Keeping still while unseen counts exactly as much as moving while unseen.");
+    expect(prompt).toContain("Being unnoticed does not help actions that need the listener's attention");
+    expect(prompt.indexOf("- CHANGE:")).toBeGreaterThan(prompt.indexOf("- STAKES:"));
+    expect(DICE_GATE_INSTRUCTIONS.requires_check).toContain("Using, reading or consulting something the character carries or controls is false");
+    expect(DICE_GATE_INSTRUCTIONS.requires_check).toContain("Hiding, moving or handing over things when nobody who would object can see is false.");
+    expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain("Every vector fits the scene as the prose leaves it: anyone it addresses is still present and reachable.");
+    expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain('deceiving them is fine when the vector says it is a lie or a bluff.');
   });
 
   it("repeats the wounds of those present beside the action, never of those elsewhere or in an opening", () => {

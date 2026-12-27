@@ -178,6 +178,7 @@ export function buildEditedTurnSession(
       ...current,
       characterFacts: rolledBackFacts,
       ledger: memoryBefore.ledger,
+      declinedDiceChecks: [],
       activeMessages: current.activeMessages.map((entry) => entry.id === latest.id ? edited : entry),
     },
   };
@@ -312,6 +313,7 @@ export async function rewriteEditedTurnMemory({
     const inventoryDelta = diffInventory(rebuilt.session.ledger.inventory, ledgerUpdate.ledger.inventory);
     return {
       ...rebuilt.session,
+      declinedDiceChecks: [],
       activeMessages: rebuilt.session.activeMessages.map((entry) =>
         entry.id === latest.id ? {
           ...entry, danger, inventoryDelta: inventoryDelta.length ? inventoryDelta : undefined,
@@ -416,7 +418,7 @@ export async function runTurn({
 
   const narrated = update((current) => {
     const next: GameSession = {
-      ...current, turnCount: turnNumber, activeMessages: [...current.activeMessages, ...messages, message],
+      ...current, turnCount: turnNumber, declinedDiceChecks: [], activeMessages: [...current.activeMessages, ...messages, message],
     };
     if (dice) delete next.pendingDiceCheck;
     return next;
@@ -611,6 +613,7 @@ export function switchTurnVariant({ session, messageId, canonIndex }: {
     ...session,
     characterFacts: finalFacts,
     ledger: finalLedger,
+    declinedDiceChecks: [],
     activeMessages,
     recentSceneImageIds: recentImages(session, activeMessages),
     currentSceneLabel: target.sceneChanged ? target.prose : preTurnSceneLabel(session, latest),
@@ -833,6 +836,7 @@ export async function regenerateTurn({
       ...current,
       characterFacts: finalFacts,
       ledger: finalLedger,
+      declinedDiceChecks: [],
       activeMessages,
       recentSceneImageIds: recentImages(current, activeMessages),
       currentSceneLabel: decisions.sceneChanged ? message.prose : rollbackBase.currentSceneLabel,
@@ -1019,6 +1023,7 @@ export async function runDialogueExchange({
     if (!current.activeDialogue) return null;
     const updated: GameSession = {
       ...current,
+      declinedDiceChecks: [],
       activeMessages: [...current.activeMessages, playerMessage, gmMessage],
       turnCount: turnNumber,
       activeDialogue: { ...current.activeDialogue, exchangesSinceExtraction: current.activeDialogue.exchangesSinceExtraction + 1 },
@@ -1159,6 +1164,7 @@ export async function exitDialogue({ read, update, apiKey, models, onRetry, clos
     if (!current.activeDialogue) return null;
     const next = { ...current };
     delete next.activeDialogue;
+    next.declinedDiceChecks = [];
     // a conversation that never got a word in leaves nothing to fold
     next.storyBlocks = current.storyBlocks?.flatMap((block): StoryBlock[] => block.id !== blockId ? [block]
       : spoken.length || closingProse ? [{ ...block, ended: true, ...(current.activeDialogue?.absences ? { absences: current.activeDialogue.absences } : {}), ...(summary ? { summary } : {}) }] : []);
@@ -1189,6 +1195,31 @@ export async function prepareDiceForTurn({
   onProgress?: TurnProgressHandler;
 }): Promise<DicePreparation> {
   if (session.difficulty === "sandbox") return { kind: "no-check" };
+  const anchorMessageId = session.activeMessages.at(-1)?.id;
+  const rawInput = (typedInput ?? input).trim().replace(/\s+/g, " ");
+  const declined = anchorMessageId && rawInput
+    ? session.declinedDiceChecks?.find((entry) => entry.anchorMessageId === anchorMessageId && entry.rawInput === rawInput)
+    : undefined;
+  if (declined) {
+    const replayedTypedInput = typedInput ?? declined.typedInput;
+    const pending: PendingDiceCheck = {
+      plan: declined.plan,
+      status: "awaiting-confirmation",
+      ...(replayedTypedInput && replayedTypedInput !== input ? { typedInput: replayedTypedInput } : {}),
+      ...(conversationShift ? { conversationShift } : {}),
+    };
+    const saved = update((current) => {
+      const currentDeclined = current.declinedDiceChecks ?? [];
+      if (current.pendingDiceCheck || current.activeMessages.at(-1)?.id !== anchorMessageId
+        || !currentDeclined.some((entry) => entry.anchorMessageId === anchorMessageId && entry.rawInput === rawInput)) return null;
+      return {
+        ...current,
+        pendingDiceCheck: pending,
+        declinedDiceChecks: currentDeclined.filter((entry) => !(entry.anchorMessageId === anchorMessageId && entry.rawInput === rawInput)),
+      };
+    });
+    if (saved) return { kind: "pending", pending };
+  }
   onProgress?.("reading");
   const turnNumber = session.turnCount + 1;
   const onGenerationCost = costReporter(session.id, update, turnNumber);
@@ -1225,9 +1256,19 @@ export function commitDiceRoll(session: GameSession, update: SessionUpdate): { p
 
 export function cancelDiceCheck(update: SessionUpdate): void {
   update((current) => {
-    if (current.pendingDiceCheck?.status !== "awaiting-confirmation") return null;
+    const pending = current.pendingDiceCheck;
+    if (pending?.status !== "awaiting-confirmation") return null;
     const next = { ...current };
     delete next.pendingDiceCheck;
+    const anchorMessageId = current.activeMessages.at(-1)?.id;
+    const rawInput = (pending.typedInput ?? pending.plan.playerInput).trim().replace(/\s+/g, " ");
+    if (anchorMessageId && rawInput) {
+      next.declinedDiceChecks = [
+        ...(current.declinedDiceChecks ?? []).filter((entry) =>
+          entry.anchorMessageId === anchorMessageId && entry.rawInput !== rawInput),
+        { anchorMessageId, rawInput, ...(pending.typedInput ? { typedInput: pending.typedInput } : {}), plan: pending.plan },
+      ].slice(-6);
+    }
     return next;
   });
 }

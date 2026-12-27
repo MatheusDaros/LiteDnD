@@ -38,6 +38,23 @@ function maraAt(locationId: string | undefined, presentInScene: boolean | undefi
   return characters().map((character) => character.id === "mara" ? { ...character, locationId, presentInScene } : character);
 }
 
+describe("journal tag parsing", () => {
+  const entry = {
+    id: "j_new", kind: "event", text: "Rook finds a note.", provenance: "observed", importance: 3,
+    locationResolution: "exact", locationId: "loc_tavern", actorIds: ["pc"], witnessIds: ["pc"],
+  };
+
+  it("saves usable tags lowercase", () => {
+    const patch = parseCampaignLedgerPatch({ journal: [{ ...entry, tags: [" Bronze Key ", "Night Watch"] }] });
+    expect(apply(patch).ledger.journal.find(({ id }) => id === "j_new")?.tags).toEqual(["bronze key", "night watch"]);
+  });
+
+  it("keeps the journal entry when tags are missing", () => {
+    const patch = parseCampaignLedgerPatch({ journal: [entry] });
+    expect(apply(patch).ledger.journal.find(({ id }) => id === "j_new")?.tags).toEqual([]);
+  });
+});
+
 describe("ledger knowledge transitions", () => {
   it("updates character knowledge without dropping carried-forward facts", () => {
     const result = apply({

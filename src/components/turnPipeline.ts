@@ -6,6 +6,7 @@ import {
   assessDialogueInterruption,
   assessSceneVolatility,
   generateIdentityCard,
+  generateNpcThought,
   directSceneImagePrompt,
   evaluateTurnDecisions,
   extractLedgerUpdate,
@@ -316,7 +317,7 @@ export async function rewriteEditedTurnMemory({
           memoryRejections: rejected.length ? rejected.map((rejection) => `${rejection.section}[${rejection.index}]: ${rejection.reason}`) : undefined,
           // the edit rewrote this turn's words and memory: any branched variants are answers to
           // the pre-edit fiction and must never be restorable — canon is the edit, solidified
-          variants: undefined, canonIndex: undefined, ledgerPatch: undefined,
+          variants: undefined, canonIndex: undefined, ledgerPatch: undefined, thoughts: undefined,
         } : entry),
       characterFacts: withCurrentReferenceImages(ledgerUpdate.characterFacts, latestCurrent.characterFacts),
       ledger: ledgerUpdate.ledger,
@@ -485,7 +486,7 @@ export async function runTurn({
     // identity cards are cheap mechanics text, independent of the portrait media toggle:
     // every NPC mentioned in the narration gets a canonical voice and agenda exactly once
     for (const character of next.characterFacts) {
-      if (character.isPlayer || (character.voiceCard && character.agenda) || !mentioned.has(character.id)) continue;
+      if (character.isPlayer || (character.characterCard && character.agenda) || !mentioned.has(character.id)) continue;
       void ensureIdentityCard(next.id, character, message.prose, { read, update, apiKey, models }, turnNumber).catch(() => false);
     }
     if (generationEnabled(autoCharacterPortraits)) {
@@ -566,16 +567,16 @@ export function switchTurnVariant({ session, messageId, canonIndex }: {
     console.warn("Rejected invalid ledger operations while switching canon", ledgerUpdate.rejected);
   }
   const finalLedger = ledgerUpdate?.ledger ?? memoryBefore.ledger;
-  // identity survives canon switches exactly as it survives regeneration: a portrait or voice
+  // identity survives canon switches exactly as it survives regeneration: a portrait or character
   // card generated after the turn is stable identity, not a turn outcome — carry it from the
   // current facts or an NPC existing in only one variant would lose their assets
-  // portraits and voice cards carry across a switch — surface identity of the same person,
+  // portraits and character cards carry across a switch — surface identity of the same person,
   // generated assets rather than turn outcomes. agendas never carry: they are generated from
   // the discarded telling's own narration, so even the initial want/scheme is colored by events
   // that never happened in the selected branch. a missing agenda is regenerated from canon the
   // next time the character is mentioned — the faithful source for the selected telling
-  const currentIdentity = new Map(session.characterFacts.flatMap(({ id, voiceCard, referenceImageId, turnaroundImageIds }) =>
-    (voiceCard || referenceImageId || turnaroundImageIds?.length) ? [[id, { voiceCard, referenceImageId, turnaroundImageIds }] as const] : []));
+  const currentIdentity = new Map(session.characterFacts.flatMap(({ id, characterCard, referenceImageId, turnaroundImageIds }) =>
+    (characterCard || referenceImageId || turnaroundImageIds?.length) ? [[id, { characterCard, referenceImageId, turnaroundImageIds }] as const] : []));
   const finalFacts = (ledgerUpdate?.characterFacts ?? rolledBackFacts).map((character) => {
     const carried = currentIdentity.get(character.id);
     if (!carried) return character;
@@ -583,14 +584,14 @@ export function switchTurnVariant({ session, messageId, canonIndex }: {
       ...character,
       ...(character.referenceImageId || !carried.referenceImageId ? {} : { referenceImageId: carried.referenceImageId }),
       ...(character.turnaroundImageIds?.length || !carried.turnaroundImageIds?.length ? {} : { turnaroundImageIds: carried.turnaroundImageIds }),
-      ...(character.voiceCard || !carried.voiceCard ? {} : { voiceCard: carried.voiceCard }),
+      ...(character.characterCard || !carried.characterCard ? {} : { characterCard: carried.characterCard }),
     };
   });
   const inventoryDelta = diffInventory(memoryBefore.ledger.inventory, finalLedger.inventory);
 
   const message: ChatMessage = {
     ...latest,
-    rawText: target.rawText, prose: target.prose,
+    rawText: target.rawText, prose: target.prose, thoughts: undefined,
     gmTick: target.gmTick, vectors: target.vectors,
     sceneImageId: target.sceneImageId, scenePrompt: target.scenePrompt,
     variants: latest.variants.map((variant, index) => index === latest.canonIndex
@@ -717,7 +718,7 @@ export async function regenerateTurn({
   const createdAt = new Date().toISOString();
   const message: ChatMessage = {
     ...latest,
-    rawText: raw, prose: parsed.prose,
+    rawText: raw, prose: parsed.prose, thoughts: undefined,
     gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors, createdAt,
     sceneImageId: undefined, scenePrompt: undefined,
     variants: undefined, canonIndex: undefined, ledgerPatch: undefined,
@@ -806,23 +807,23 @@ export async function regenerateTurn({
       message.canonIndex = message.variants.length - 1;
     }
     // stable identity survives regeneration: characters re-extracted under the same id keep
-    // their reference image AND voice card — both are identity, not turn outcomes. the
+    // their reference image AND character card — both are identity, not turn outcomes. the
     // carry-forward reads the CURRENT facts inside the atomic updater — a portrait or voice
     // card that finished saving while extraction was in flight must not be clobbered
     const carriedFacts = withCurrentReferenceImages(ledgerUpdate?.characterFacts ?? rolledBackFacts, current.characterFacts);
-    const currentIdentity = new Map(current.characterFacts.flatMap(({ id, voiceCard, agenda }) => (voiceCard || agenda) ? [[id, { voiceCard, agenda }] as const] : []));
+    const currentIdentity = new Map(current.characterFacts.flatMap(({ id, characterCard, agenda }) => (characterCard || agenda) ? [[id, { characterCard, agenda }] as const] : []));
     const finalFacts = carriedFacts.map((character) => {
       if (character.isPlayer) return character;
       const carried = currentIdentity.get(character.id);
       if (!carried) return character;
-      // voice cards are stable identity; agenda carries forward as the pre-regeneration
+      // character cards are stable identity; agenda carries forward as the pre-regeneration
       // baseline — extraction still overwrites it whenever the regenerated fiction advances
       // it, so nothing freezes. without the carry, an NPC introduced in this turn whose
       // re-extraction omits agenda would lose it permanently: identity-card generation
-      // skips characters that already have a voice card
+      // skips characters that already have a character card
       return {
         ...character,
-        ...(character.voiceCard || !carried.voiceCard ? {} : { voiceCard: carried.voiceCard }),
+        ...(character.characterCard || !carried.characterCard ? {} : { characterCard: carried.characterCard }),
       };
     });
     const activeMessages = current.activeMessages.map((entry) => entry.id === latest.id ? message
@@ -843,7 +844,7 @@ export async function regenerateTurn({
   const match = createCharacterMatcher(next.characterFacts);
   const mentioned = new Set(match(message.prose).flatMap(({ characterId }) => characterId ? [characterId] : []));
   for (const character of next.characterFacts) {
-    if (character.isPlayer || (character.voiceCard && character.agenda) || !mentioned.has(character.id)) continue;
+    if (character.isPlayer || (character.characterCard && character.agenda) || !mentioned.has(character.id)) continue;
     void ensureIdentityCard(next.id, character, message.prose, { read, update, apiKey, models }, turnNumber).catch(() => false);
   }
   if (generationEnabled(autoCharacterPortraits)) {
@@ -1386,30 +1387,34 @@ const characterPortraitJobs = new Map<string, Promise<boolean>>();
 const characterPortraitFailures = new Set<string>();
 
 const identityCardJobs = new Map<string, Promise<boolean>>();
+const identityCardQueues = new Map<string, Promise<unknown>>();
 
 export function ensureIdentityCard(sessionId: string, character: CharacterFacts, scene: string, { read, update, apiKey, models }: SessionAccess & Settings, turnNumber?: number) {
-  if (character.isPlayer || (character.voiceCard && character.agenda)) return Promise.resolve(false);
+  if (character.isPlayer || (character.characterCard && character.agenda)) return Promise.resolve(false);
   const key = JSON.stringify([sessionId, character.id]);
   const pending = identityCardJobs.get(key);
   if (pending) return pending;
+  // one at a time per campaign: each card is written to stand apart from the ones already there
+  const queue = identityCardQueues.get(sessionId);
   const job = (async () => {
+    await queue;
     const session = read();
     if (!session) return false;
     const latest = session.characterFacts.find(({ id }) => id === character.id);
-    if (!latest || (latest.voiceCard && latest.agenda)) return false;
+    if (!latest || (latest.characterCard && latest.agenda)) return false;
     try {
       const card = await generateIdentityCard({
         apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session,
-        characterName: latest.name, characterRole: latest.role, characterFacts: latest.knownFacts,
+        characterId: latest.id, characterName: latest.name, characterRole: latest.role, characterFacts: latest.knownFacts,
         sceneSnippet: stripDialogueMarkup(scene).slice(0, 800),
         onGenerationCost: costReporter(sessionId, update, turnNumber ?? session.turnCount),
       });
       const saved = update((current) => {
         const facts = current.characterFacts.find(({ id }) => id === character.id);
-        if (!facts || (facts.voiceCard && facts.agenda)) return current;
+        if (!facts || (facts.characterCard && facts.agenda)) return current;
         return {
           ...current,
-          characterFacts: current.characterFacts.map((entry) => entry.id === character.id ? { ...entry, voiceCard: entry.voiceCard ?? card.voiceCard, agenda: entry.agenda ?? card.agenda } : entry),
+          characterFacts: current.characterFacts.map((entry) => entry.id === character.id ? { ...entry, characterCard: entry.characterCard ?? card.characterCard, agenda: entry.agenda ?? card.agenda } : entry),
         };
       });
       return Boolean(saved);
@@ -1417,9 +1422,35 @@ export function ensureIdentityCard(sessionId: string, character: CharacterFacts,
       return false;
     }
   })();
-  job.finally(() => identityCardJobs.delete(key));
+  job.finally(() => {
+    identityCardJobs.delete(key);
+    if (identityCardQueues.get(sessionId) === job) identityCardQueues.delete(sessionId);
+  });
   identityCardJobs.set(key, job);
+  identityCardQueues.set(sessionId, job);
   return job;
+}
+
+/** Writes and saves one character's thought behind a committed GM message; null when they were not part of it. */
+export async function writeNpcThought(sessionId: string, messageId: string, characterId: string, { read, update, apiKey, models }: SessionAccess & Settings): Promise<string | null> {
+  const session = read();
+  const message = session?.activeMessages.find(({ id, role }) => id === messageId && role === "gm");
+  const character = session?.characterFacts.find(({ id, isPlayer }) => id === characterId && !isPlayer);
+  if (!session || !message || !character) throw new Error("This moment is no longer part of the story.");
+  const saved = message.thoughts?.find((thought) => thought.characterId === characterId);
+  if (saved) return saved.text;
+  const text = await generateNpcThought({
+    apiKey, model: models.narrationModel, thinkingLevel: models.narrationThinking, session, message, character,
+    onGenerationCost: costReporter(sessionId, update, message.turnNumber),
+  });
+  if (!text) return null;
+  update((current) => ({
+    ...current,
+    // the thought belongs to these exact words; a rewrite that landed meanwhile has no use for it
+    activeMessages: current.activeMessages.map((entry) => entry.id === messageId && entry.prose === message.prose
+      ? { ...entry, thoughts: [...(entry.thoughts ?? []).filter((thought) => thought.characterId !== characterId), { characterId, text }] } : entry),
+  }));
+  return text;
 }
 
 export function ensureCharacterPortrait(sessionId: string, character: CharacterFacts, scene: string, { read, update, apiKey, models }: SessionAccess & Settings, context?: {

@@ -802,6 +802,11 @@ function validCampaignLedger(value: unknown, characterIds: Set<string>): value i
 }
 
 
+function validCharacterCard(value: unknown): boolean {
+  return record(value) && [value.lesson, value.wantAndFear, value.attention, value.talk, value.contradiction, value.selfControl].every(text) &&
+    records(value.reactions, (reaction) => text(reaction.when) && text(reaction.does)) && strings(value.memories);
+}
+
 function validCharacterFacts(value: unknown): value is CharacterFacts[] {
   if (!Array.isArray(value)) return false;
   const ids = new Set<string>();
@@ -812,8 +817,7 @@ function validCharacterFacts(value: unknown): value is CharacterFacts[] {
       (character.turnaroundImageIds !== undefined && (!Array.isArray(character.turnaroundImageIds) ||
         character.turnaroundImageIds.length > 3 || !character.turnaroundImageIds.every((id: unknown) => typeof id === "string" && id.length > 0))) ||
       (character.presentInScene !== undefined && typeof character.presentInScene !== "boolean") ||
-      (character.voiceCard !== undefined && (!record(character.voiceCard) ||
-        ![character.voiceCard.speechPattern, character.voiceCard.verbalTics, character.voiceCard.sampleLine].every(text))) ||
+      (character.characterCard !== undefined && !validCharacterCard(character.characterCard)) ||
       (character.agenda !== undefined && (!record(character.agenda) ||
         ![character.agenda.want, character.agenda.scheme, character.agenda.leverage, character.agenda.progress].every(text))) ||
       (character.healthState !== undefined && !text(character.healthState)) ||
@@ -887,6 +891,7 @@ export function validBundleSession(value: unknown): value is GameSession {
           (variant.danger === undefined || validDangerReading(variant.danger));
       }))) &&
       (message.canonIndex === undefined || count(message.canonIndex)) &&
+      (message.thoughts === undefined || records(message.thoughts, (thought) => text(thought.characterId) && text(thought.text))) &&
       (message.ledgerPatch === undefined || validLedgerPatch(message.ledgerPatch))) &&
     validFacts &&
     validCampaignLedger(ledger, characterIds) &&

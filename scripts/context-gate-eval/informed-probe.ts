@@ -135,10 +135,7 @@ function compactCharacter(character: CharacterFacts) {
     healthState: character.healthState,
     conditions: character.conditions,
     agenda: character.agenda,
-    voiceCard: character.voiceCard ? {
-      speechPattern: capped(character.voiceCard.speechPattern, 140),
-      verbalTics: capped(character.voiceCard.verbalTics, 140),
-    } : undefined,
+    characterCard: character.characterCard ? { talk: capped(character.characterCard.talk, 280) } : undefined,
     knownFacts: character.knownFacts.slice(0, 8).map((fact) => capped(fact, 180)),
     ignorantOf: character.ignorantOf.slice(0, 6).map((fact) => capped(fact, 160)),
   };

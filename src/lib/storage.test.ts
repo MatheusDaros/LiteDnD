@@ -242,6 +242,28 @@ describe("browser storage", () => {
     await expect(importSessionBundle(JSON.stringify(nullHolder))).rejects.toThrow("Invalid LiteDnD save");
   });
 
+  it("round-trips character cards and thoughts, opens saves with the old voice card, and rejects malformed ones", async () => {
+    const card = { lesson: "l", wantAndFear: "w", attention: "a", reactions: [{ when: "teased", does: "ends the talk" }], talk: "t", contradiction: "c", selfControl: "s", memories: [] };
+    const mara = { id: "mara", name: "Mara", knownFacts: [], ignorantOf: [], characterCard: card };
+    const campaign: GameSession = {
+      ...session, characterFacts: [mara],
+      activeMessages: [{ id: "turn", role: "gm", turnNumber: 1, rawText: "Rain.", prose: "Rain.", createdAt: session.createdAt, thoughts: [{ characterId: "mara", text: "Wet again." }] }],
+    };
+    const json = await exportSessionBundle(campaign);
+    const restored = await importSessionBundle(json);
+    expect(restored.characterFacts[0].characterCard).toEqual(card);
+    expect(restored.activeMessages[0].thoughts).toEqual([{ characterId: "mara", text: "Wet again." }]);
+    const old = JSON.parse(json);
+    old.session.characterFacts[0] = { id: "mara", name: "Mara", knownFacts: [], ignorantOf: [], voiceCard: { speechPattern: "dry", verbalTics: "none", sampleLine: "Move along." } };
+    expect((await importSessionBundle(JSON.stringify(old))).characterFacts[0].characterCard).toBeUndefined();
+    const badCard = JSON.parse(json);
+    badCard.session.characterFacts[0].characterCard.reactions = [{ when: "teased" }];
+    await expect(importSessionBundle(JSON.stringify(badCard))).rejects.toThrow("Invalid LiteDnD save");
+    const badThought = JSON.parse(json);
+    badThought.session.activeMessages[0].thoughts = [{ text: "Wet again." }];
+    await expect(importSessionBundle(JSON.stringify(badThought))).rejects.toThrow("Invalid LiteDnD save");
+  });
+
   it("rejects a malformed editable turn memory snapshot in an imported save", async () => {
     const bundle = JSON.parse(await exportSessionBundle(session));
     bundle.session.activeMessages = [{

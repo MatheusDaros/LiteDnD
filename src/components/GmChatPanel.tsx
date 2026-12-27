@@ -22,6 +22,7 @@ const costKindLabels: Record<GenerationCostKind, string> = {
   "ledger-extraction": "Memory extraction",
   "chapter-compression": "Chapter summaries",
   "identity-card": "Identity card",
+  "npc-thought": "Character thought",
   "gm-chat": "GM chat",
   "speech-script": "Speech script",
   "speech-audio": "Speech audio",

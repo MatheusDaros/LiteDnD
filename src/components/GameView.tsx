@@ -42,11 +42,12 @@ import { RenameCampaignDialog } from "./RenameCampaignDialog";
 import { SettingsModal } from "./SettingsModal";
 import { SetupFlow } from "./SetupFlow";
 import { SideDrawer } from "./SideDrawer";
+import { NpcThoughts } from "./NpcThoughts";
 import { TurnDetails } from "./TurnDetails";
 import { ZoomableSceneImage } from "./ZoomableSceneImage";
 import { DiceRollReveal, type DiceReveal } from "./DiceRollReveal";
 import { Embers } from "./Embers";
-import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, asksToEndChapter, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, startNarrationRecall, switchTurnVariant, turnRollbackBlockReason, generateCharacterTurnarounds, setCharacterPortrait, type SessionUpdate } from "./turnPipeline";
+import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, asksToEndChapter, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, startNarrationRecall, switchTurnVariant, turnRollbackBlockReason, generateCharacterTurnarounds, setCharacterPortrait, writeNpcThought, type SessionUpdate } from "./turnPipeline";
 import { ConversationShiftDialog } from "./ConversationShiftDialog";
 import { StoryBlockFrame } from "./StoryBlockFrame";
 import { activeDanger, closingReading, dangerBlocks, inEncounter } from "@/lib/danger";
@@ -303,7 +304,7 @@ function ReplyVoiceButton({ speech, onListen }: { speech?: NarrationPlayback; on
   </div>;
 }
 
-function GmMessage({ message, session, painting, imageError, onPaint, onEdit, onRegenerate, onNavigateVariant, locked, speech, speechControls, onListen, gmMode, match, characters, onCharacter, onJournal }: {
+function GmMessage({ message, session, painting, imageError, onPaint, onEdit, onRegenerate, onNavigateVariant, locked, speech, speechControls, onListen, gmMode, onThink, match, characters, onCharacter, onJournal }: {
   onJournal: (target: JournalTarget) => void;
   message: ChatMessage;
   session: GameSession;
@@ -318,6 +319,7 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
   speechControls: { seek: (position: number) => void; skip: (seconds: number) => void; setRate: (rate: number) => void };
   onListen: () => void;
   gmMode?: boolean;
+  onThink?: MessageActions["think"];
 } & CharacterLinks) {
   const image = useStoredImage(message.sceneImageId);
   const [showPrompt, setShowPrompt] = useState(false);
@@ -446,6 +448,7 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
           imageMenuButton.current?.focus({ preventScroll: true });
         }} />}
       <TurnChanges session={session} message={message} onOpen={onJournal} />
+      {gmMode && onThink && <NpcThoughts key={message.prose} message={message} characters={session.characterFacts} onThink={onThink} />}
       <div className="mt-4"><TurnDetails tick={message.gmTick} session={session} message={message} showRaw={gmMode} /></div>
     </article>
   );
@@ -457,6 +460,7 @@ type JournalTarget = { characterId?: string; tab?: "Characters" | "World" | "Cha
 type MessageActions = {
   paint: (message: ChatMessage) => void;
   listen: (message: ChatMessage) => void;
+  think: (message: ChatMessage, characterId: string) => Promise<string | null>;
   regenerate: (message: ChatMessage) => void;
   navigateVariant: (message: ChatMessage, index: number) => void;
   edit: (id: string) => void;
@@ -498,6 +502,7 @@ const CommittedMessage = memo(function CommittedMessage({
     </div>}
     <ReplyVoiceButton speech={speech} onListen={() => actions.listen(message)} />
     <TurnChanges session={session} message={message} onOpen={actions.journal} />
+    {gmMode && <NpcThoughts key={message.prose} message={message} characters={session.characterFacts} onThink={actions.think} />}
     <TurnDetails session={session} message={message} showRaw={gmMode} />
   </div>;
 
@@ -505,7 +510,7 @@ const CommittedMessage = memo(function CommittedMessage({
   return <GmMessage message={message} session={session} painting={painting === "pending"} locked={locked} gmMode={gmMode} {...links}
     imageError={painting === "failed" ? "Scene art unavailable. You can try painting again." : undefined}
     speech={speech} speechControls={actions.speech} onJournal={actions.journal}
-    onListen={() => actions.listen(message)}
+    onListen={() => actions.listen(message)} onThink={actions.think}
     onEdit={canRegenerate ? () => actions.edit(message.id) : undefined}
     onRegenerate={canRegenerate ? () => actions.regenerate(message) : undefined}
     onNavigateVariant={canEditTurn ? (index) => actions.navigateVariant(message, index) : undefined}
@@ -1924,11 +1929,20 @@ export default function GameView() {
     if (session && settings.apiKey) void paint(session, message);
     else setShowSettings(true);
   }
-  const currentActions = useRef<Pick<MessageActions, "paint" | "listen" | "regenerate" | "navigateVariant" | "speech">>(null);
+  async function thinkAs(message: ChatMessage, characterId: string) {
+    if (!session) return null;
+    if (!settings.apiKey) {
+      setShowSettings(true);
+      throw new Error("An API key is required to write a thought.");
+    }
+    return writeNpcThought(session.id, message.id, characterId, { read: () => read(session.id), update: update(session.id), apiKey: settings.apiKey, models: settings.models });
+  }
+  const currentActions = useRef<Pick<MessageActions, "paint" | "listen" | "think" | "regenerate" | "navigateVariant" | "speech">>(null);
   useLayoutEffect(() => {
     currentActions.current = {
       paint: paintMessage,
       listen,
+      think: thinkAs,
       regenerate: (message) => { void regenerateGmTurn(message); },
       navigateVariant,
       speech: narrationSpeech,
@@ -1937,6 +1951,7 @@ export default function GameView() {
   const messageActions = useMemo<MessageActions>(() => ({
     paint: (message) => currentActions.current?.paint(message),
     listen: (message) => currentActions.current?.listen(message),
+    think: async (message, characterId) => currentActions.current?.think(message, characterId) ?? null,
     regenerate: (message) => currentActions.current?.regenerate(message),
     navigateVariant: (message, index) => currentActions.current?.navigateVariant(message, index),
     edit: setEditTurnId,

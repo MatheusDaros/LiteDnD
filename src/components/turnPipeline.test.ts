@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
 import { drainQueuedGenerationCosts, flushQueuedGenerationCosts } from "../lib/generationCostQueue";
-import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, turnRollbackBlockReason, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, type SessionUpdate } from "./turnPipeline";
+import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, turnRollbackBlockReason, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, writeNpcThought, type SessionUpdate } from "./turnPipeline";
 import type { DangerReading } from "../lib/types";
 import { buildDialogueContext } from "../lib/prompts";
 import { normalizePlayerMechanics, playerMechanics, rollDiceCheck, type DiceCheckPlan } from "../lib/dice";
@@ -16,6 +16,7 @@ const io = vi.hoisted(() => ({
   evaluateTurnDecisions: vi.fn(),
   extractLedgerUpdate: vi.fn(),
   generateIdentityCard: vi.fn(),
+  generateNpcThought: vi.fn(),
   directSceneImagePrompt: vi.fn(),
   generateSceneImage: vi.fn(),
   generateReferencePortrait: vi.fn(),
@@ -70,10 +71,67 @@ beforeEach(() => {
   io.evaluateTurnDecisions.mockResolvedValue({ sceneChanged: false, chapterBoundary: false, isOocCompress: false });
   io.extractLedgerUpdate.mockResolvedValue({});
   io.generateIdentityCard.mockResolvedValue({
-    voiceCard: { speechPattern: "short and dry", verbalTics: "none", sampleLine: "Move along." },
+    characterCard: { lesson: "l", wantAndFear: "w", attention: "a", reactions: [{ when: "teased", does: "ends the talk" }], talk: "short and dry", contradiction: "c", selfControl: "tight", memories: [] },
     agenda: { want: "protect the gate", scheme: "stall strangers", leverage: "the keys", progress: "watching" },
   });
   io.deleteSceneImages.mockResolvedValue(undefined);
+});
+
+describe("character thoughts", () => {
+  const card = { lesson: "l", wantAndFear: "w", attention: "a", reactions: [{ when: "teased", does: "ends the talk" }], talk: "t", contradiction: "c", selfControl: "s", memories: ["Her brother drowned."] };
+  const mara = { id: "mara", name: "Mara", knownFacts: [], ignorantOf: [], presentInScene: true, characterCard: card };
+  const told = { id: "g", role: "gm" as const, turnNumber: 1, rawText: "Mara shrugs.", prose: "Mara shrugs.", createdAt: "1" };
+  function scene(message: Partial<import("../lib/types").ChatMessage> = {}) {
+    const access = fixture();
+    access.update((session) => ({ ...session, characterFacts: [mara], activeMessages: [{ ...told, ...message }] }));
+    return access;
+  }
+
+  it("saves one thought with the words it explains and reuses it", async () => {
+    const { read, update } = scene();
+    io.generateNpcThought.mockResolvedValue("Let him look.");
+    await expect(writeNpcThought(read().id, "g", "mara", { read, update, ...settings })).resolves.toBe("Let him look.");
+    await expect(writeNpcThought(read().id, "g", "mara", { read, update, ...settings })).resolves.toBe("Let him look.");
+    expect(io.generateNpcThought).toHaveBeenCalledTimes(1);
+    expect(read().activeMessages[0].thoughts).toEqual([{ characterId: "mara", text: "Let him look." }]);
+  });
+
+  it("drops a thought when the turn was rewritten while it was being written", async () => {
+    const { read, update } = scene();
+    io.generateNpcThought.mockImplementation(async () => {
+      update((session) => ({ ...session, activeMessages: [{ ...told, prose: "Mara laughs.", rawText: "Mara laughs." }] }));
+      return "Let him look.";
+    });
+    await writeNpcThought(read().id, "g", "mara", { read, update, ...settings });
+    expect(read().activeMessages[0].thoughts).toBeUndefined();
+  });
+
+  it("saves nothing for someone who was only talked about, or when writing fails", async () => {
+    const { read, update } = scene();
+    io.generateNpcThought.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error("busy"));
+    await expect(writeNpcThought(read().id, "g", "mara", { read, update, ...settings })).resolves.toBeNull();
+    await expect(writeNpcThought(read().id, "g", "mara", { read, update, ...settings })).rejects.toThrow("busy");
+    expect(read().activeMessages[0].thoughts).toBeUndefined();
+  });
+
+  it("forgets thoughts when another telling of the turn becomes canon", () => {
+    const memoryBefore = { characterFacts: [mara], ledger: fixture().read().ledger };
+    const { read } = scene({ memoryBefore, canonIndex: 1, thoughts: [{ characterId: "mara", text: "Let him look." }], variants: [
+      { rawText: "Mara nods.", prose: "Mara nods.", createdAt: "0", ledgerPatch: {} },
+      { rawText: told.rawText, prose: told.prose, createdAt: "1", ledgerPatch: {} },
+    ] });
+    const switched = switchTurnVariant({ session: read(), messageId: "g", canonIndex: 0 });
+    expect(switched?.activeMessages[0].prose).toBe("Mara nods.");
+    expect(switched?.activeMessages[0].thoughts).toBeUndefined();
+  });
+
+  it("keeps thoughts and private memories out of the dialogue prompt", () => {
+    const { read } = scene({ dialogue: true, thoughts: [{ characterId: "mara", text: "Let him look." }] });
+    const prompt = buildDialogueContext(read(), "I wave", { participantIds: ["mara"] });
+    expect(prompt).toContain("ends the talk");
+    expect(prompt).not.toContain("Let him look.");
+    expect(prompt).not.toContain("Her brother drowned.");
+  });
 });
 
 describe("turn rollback eligibility", () => {
@@ -276,7 +334,23 @@ describe("turn pipeline", () => {
     await expect(ensureIdentityCard(read().id, mara, "Mara watches the door.", { read, update, ...settings })).resolves.toBe(false);
     await expect(ensureIdentityCard(read().id, mara, "Mara watches the door.", { read, update, ...settings })).resolves.toBe(true);
     expect(io.generateIdentityCard).toHaveBeenCalledTimes(2);
-    expect(read().characterFacts[0].voiceCard).toMatchObject({ speechPattern: "short and dry", sampleLine: "Move along." });
+    expect(read().characterFacts[0].characterCard).toMatchObject({ talk: "short and dry" });
+  });
+
+  it("writes cards one at a time, so each new voice can stand apart from the last, even after a failure", async () => {
+    const { read, update } = fixture();
+    const people = ["mara", "oda", "tomas"].map((id) => ({ id, name: id, knownFacts: [], ignorantOf: [] }));
+    update((session) => ({ ...session, characterFacts: people }));
+    const seen: string[][] = [];
+    io.generateIdentityCard.mockClear();
+    const write = io.generateIdentityCard.getMockImplementation()!;
+    io.generateIdentityCard.mockImplementation(async (request) => {
+      seen.push(request.session.characterFacts.flatMap(({ id, characterCard }: { id: string; characterCard?: object }) => characterCard ? [id] : []));
+      if (request.characterId === "oda") throw new Error("busy");
+      return write(request);
+    });
+    await Promise.all(people.map((person) => ensureIdentityCard(read().id, person, "", { read, update, ...settings })));
+    expect(seen).toEqual([[], ["mara"], ["mara"]]);
   });
 
   it("keeps only the latest turn memory snapshot, captured before extraction", async () => {

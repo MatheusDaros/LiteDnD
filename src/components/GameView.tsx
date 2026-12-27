@@ -47,7 +47,7 @@ import { TurnDetails } from "./TurnDetails";
 import { ZoomableSceneImage } from "./ZoomableSceneImage";
 import { DiceRollReveal, type DiceReveal } from "./DiceRollReveal";
 import { Embers } from "./Embers";
-import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, asksToEndChapter, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, startNarrationRecall, switchTurnVariant, turnRollbackBlockReason, generateCharacterTurnarounds, setCharacterPortrait, writeNpcThought, type SessionUpdate } from "./turnPipeline";
+import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, asksToEndChapter, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, startNarrationRecall, switchTurnVariant, turnRollbackBlockReason, generateCharacterTurnarounds, setCharacterPortrait, writeNpcThought, inferStartingRelationshipsInBackground, type SessionUpdate } from "./turnPipeline";
 import { ConversationShiftDialog } from "./ConversationShiftDialog";
 import { StoryBlockFrame } from "./StoryBlockFrame";
 import { activeDanger, closingReading, dangerBlocks, inEncounter } from "@/lib/danger";
@@ -1059,7 +1059,13 @@ export default function GameView() {
     }
     // deterministic replay: rollback to the pre-turn snapshot and re-apply the target
     // variant's committed extraction — no model calls, instant and free
-    update(session.id)((current) => switchTurnVariant({ session: current, messageId: message.id, canonIndex }));
+    const switched = update(session.id)((current) => switchTurnVariant({ session: current, messageId: message.id, canonIndex }));
+    if (switched && message.turnNumber === 1 && settings.apiKey) {
+      void inferStartingRelationshipsInBackground({
+        session: switched, apiKey: settings.apiKey, models: settings.models,
+        read: () => read(session.id), update: update(session.id),
+      });
+    }
   }
 
   async function regenerateGmTurn(message: ChatMessage, editedPlayerText?: string) {

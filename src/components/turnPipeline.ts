@@ -11,6 +11,7 @@ import {
   directSceneImagePrompt,
   evaluateTurnDecisions,
   extractLedgerUpdate,
+  inferStartingRelationships,
   generateReferencePortrait,
   generateSceneImage,
   planDiceCheck,
@@ -20,6 +21,7 @@ import {
   summarizeConversation,
   assessDanger,
   type JournalMemoryRecall,
+  type StartingRelationship,
 } from "../lib/geminiClient";
 import { applyChapterGrowth, playerMechanics, rollDiceCheck, type DiceCheckPlan, type DiceRollResult, type PendingDiceCheck } from "../lib/dice";
 import { assessChapterGrowth } from "../lib/geminiClient";
@@ -91,6 +93,91 @@ async function streamVisibleNarration(
 
 function costReporter(sessionId: string, update: SessionUpdate, turnNumber?: number): GenerationCostReporter {
   return sessionGenerationCostReporter(sessionId, update, turnNumber);
+}
+
+function openingMessageSignature(session: GameSession): string | undefined {
+  const message = session.activeMessages.find(({ role, turnNumber, closingBeat, dialogue }) =>
+    role === "gm" && turnNumber === 1 && !closingBeat && !dialogue);
+  return message ? `${message.id}\u0000${message.createdAt}\u0000${message.rawText}\u0000${message.canonIndex ?? 0}` : undefined;
+}
+
+function startingRelationshipPatch(items: StartingRelationship[], session: GameSession): CampaignLedgerPatch {
+  const npcs = new Map(session.characterFacts.filter(({ isPlayer }) => !isPlayer).map((character) => [character.id, character]));
+  const journal = items.flatMap((item) => {
+    const character = npcs.get(item.characterId);
+    if (!character) throw new Error("Starting relationship references an unknown character.");
+    const trust = Math.max(-2, Math.min(2, item.trust));
+    const warmth = Math.max(-2, Math.min(2, item.warmth));
+    const respectFear = Math.max(-2, Math.min(2, item.respect));
+    const targets = {
+      id: item.characterId,
+      ...(trust !== 0 ? { trust } : {}),
+      ...(warmth !== 0 ? { warmth } : {}),
+      ...(respectFear !== 0 ? { respectFear } : {}),
+    };
+    if (!trust && !warmth && !respectFear && !item.history.trim()) return [];
+    return [{
+      id: `starting-relationship-${item.characterId}`,
+      kind: "relationship" as const,
+      provenance: "world" as const,
+      text: item.history,
+      importance: 3,
+      witnessIds: [],
+      informedIds: [item.characterId],
+      tags: [character.name.toLowerCase(), "relationship"],
+      locationResolution: "unknown" as const,
+      socialImpact: { targets: [targets] },
+    }];
+  });
+  return { journal };
+}
+
+export async function inferStartingRelationshipsInBackground({
+  session, apiKey, models, read, update,
+}: Settings & { session: GameSession; read: () => GameSession | null; update: SessionUpdate }): Promise<void> {
+  const signature = openingMessageSignature(session);
+  if (!signature || !session.characterFacts.some(({ isPlayer }) => !isPlayer)) return;
+  const marked = update((current) => {
+    if (current.id !== session.id || current.startingRelationshipsDone ||
+      openingMessageSignature(current) !== signature || !current.characterFacts.some(({ isPlayer }) => !isPlayer)) return null;
+    return { ...current, startingRelationshipsDone: true };
+  });
+  if (!marked) return;
+  try {
+    const relationships = await inferStartingRelationships({
+      apiKey, model: models.mechanicsModel, session: marked,
+      onGenerationCost: costReporter(marked.id, update, 1),
+    });
+    const latest = read();
+    if (!latest || latest.id !== marked.id || openingMessageSignature(latest) !== signature) return;
+    if (!relationships.length) return;
+    const patch = startingRelationshipPatch(relationships, marked);
+    if (!patch.journal?.length) return;
+    let rejected: LedgerRejection[] = [];
+    update((current) => {
+      if (current.id !== marked.id || openingMessageSignature(current) !== signature) return null;
+      const applied = applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, patch, 1);
+      rejected = applied.rejected;
+      const rejectedJournalIndexes = new Set(rejected.filter(({ section }) => section === "journal").map(({ index }) => index));
+      const accepted = patch.journal?.filter((_, index) => !rejectedJournalIndexes.has(index)) ?? [];
+      const activeIndex = current.activeMessages.findIndex((message) =>
+        message.role === "gm" && message.turnNumber === 1 && openingMessageSignature(current) === signature);
+      if (activeIndex < 0) return null;
+      const opening = current.activeMessages[activeIndex];
+      const priorPatch = opening.ledgerPatch ?? {};
+      const ledgerPatch = { ...priorPatch, journal: [...(priorPatch.journal ?? []), ...accepted] };
+      const activeMessages = [...current.activeMessages];
+      const memoryRejections = rejected.map((entry) => `${entry.section}[${entry.index}]: ${entry.reason}`);
+      activeMessages[activeIndex] = {
+        ...opening, ledgerPatch,
+        ...(memoryRejections.length ? { memoryRejections: [...(opening.memoryRejections ?? []), ...memoryRejections] } : {}),
+      };
+      return { ...current, characterFacts: applied.characterFacts, ledger: applied.ledger, activeMessages };
+    });
+    if (rejected.length) console.warn("Rejected invalid starting relationship entries", rejected);
+  } catch (error) {
+    console.warn("Starting relationship inference failed", error);
+  }
 }
 
 function generationEnabled(value: GenerationToggle | undefined): boolean {
@@ -320,12 +407,14 @@ export async function rewriteEditedTurnMemory({
           // the pre-edit fiction and must never be restorable — canon is the edit, solidified
           variants: undefined, canonIndex: undefined, ledgerPatch: undefined, thoughts: undefined,
         } : entry),
+      ...(latest.turnNumber === 1 ? { startingRelationshipsDone: false } : {}),
       characterFacts: withCurrentReferenceImages(ledgerUpdate.characterFacts, latestCurrent.characterFacts),
       ledger: ledgerUpdate.ledger,
       currentSceneLabel: latestCurrent.currentSceneLabel === latest.prose ? replacement.prose : latestCurrent.currentSceneLabel,
     };
   });
   if (!saved) throw new Error("This is no longer the latest GM turn.");
+  if (turnNumber === 1) void inferStartingRelationshipsInBackground({ session: saved, apiKey, models, read, update });
   await pruneImages(current, saved);
   return { rejected };
 }
@@ -434,7 +523,6 @@ export async function runTurn({
     }), onRetry, ({ degraded }) => !degraded),
     extractLedgerWithRetry({
       apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: narrated, latestGmRaw: raw, playerInput: withPlayerWords(input, typedInput),
-      opening,
       onGenerationCost,
     }, { characterFacts: narrated.characterFacts, ledger: narrated.ledger }, turnNumber, onRetry).catch((error) => {
       console.warn("Ledger extraction failed entirely", error);
@@ -481,6 +569,7 @@ export async function runTurn({
     };
   });
   if (next) {
+    if (opening) void inferStartingRelationshipsInBackground({ session: next, apiKey, models, read, update });
     await pruneImages(narrated, next);
     onMessage?.(message, next);
     const match = createCharacterMatcher(next.characterFacts);
@@ -610,6 +699,7 @@ export function switchTurnVariant({ session, messageId, canonIndex }: {
   const activeMessages = session.activeMessages.map((entry) => entry.id === latest.id ? message : entry);
   return {
     ...session,
+    ...(latest.turnNumber === 1 ? { startingRelationshipsDone: false } : {}),
     characterFacts: finalFacts,
     ledger: finalLedger,
     activeMessages,
@@ -832,6 +922,7 @@ export async function regenerateTurn({
       : changedInput && entry.id === playerMessage.id ? replacementPlayer : entry);
     return {
       ...current,
+      ...(turnNumber === 1 ? { startingRelationshipsDone: false } : {}),
       characterFacts: finalFacts,
       ledger: finalLedger,
       activeMessages,
@@ -840,6 +931,7 @@ export async function regenerateTurn({
     };
   });
   if (!next) return null;
+  if (turnNumber === 1) void inferStartingRelationshipsInBackground({ session: next, apiKey, models, read, update });
 
   await pruneImages(beforeCommit, next);
   onMessage?.(message, next);

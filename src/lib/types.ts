@@ -517,6 +517,7 @@ export const GENERATION_COST_KINDS = [
   "dice-check-assessment",
   "dice-check-plan",
   "ledger-extraction",
+  "starting-relationships",
   "chapter-compression",
   "identity-card",
   "npc-thought",
@@ -562,6 +563,7 @@ export interface GameSession {
   playerProperties?: CharacterSetupProperties;
   playerMechanics?: PlayerMechanics;
   pendingDiceCheck?: PendingDiceCheck;
+  startingRelationshipsDone?: boolean;
   worldFitNote?: string;
   chapters: ChapterSummary[];
   activeMessages: ChatMessage[];

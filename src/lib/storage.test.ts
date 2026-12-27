@@ -193,6 +193,13 @@ describe("browser storage", () => {
     expect((await loadSessions()).map(({ id }) => id).sort()).toEqual([restored.id, campaign.id].sort());
   });
 
+  it("accepts the optional starting relationship marker only as a boolean", async () => {
+    const valid = JSON.parse(await exportSessionBundle({ ...session, startingRelationshipsDone: true }));
+    expect((await importSessionBundle(JSON.stringify(valid))).startingRelationshipsDone).toBe(true);
+    valid.session.startingRelationshipsDone = "done";
+    await expect(importSessionBundle(JSON.stringify(valid))).rejects.toThrow("Invalid LiteDnD save");
+  });
+
 
   it("round-trips portraits retained only inside the editable turn memory snapshot", async () => {
     await saveSceneImage("old-portrait", "data:image/png;base64,AA==");

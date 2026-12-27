@@ -1654,11 +1654,11 @@ export function buildLedgerPatchSchema(session: GameSession, assetCharacters: Ga
 }
 
 export async function extractLedgerUpdate(
-  request: SessionRequest & { latestGmRaw: string; playerInput: string; assetCharacters?: GameSession["characterFacts"]; correctionFeedback?: string; opening?: boolean },
+  request: SessionRequest & { latestGmRaw: string; playerInput: string; assetCharacters?: GameSession["characterFacts"]; correctionFeedback?: string },
 ): Promise<CampaignLedgerPatch> {
   const result = await generateJson(
     { ...request, costKind: "ledger-extraction" },
-    buildLedgerExtractionPrompt(request.session, request.latestGmRaw, request.playerInput, request.assetCharacters, request.correctionFeedback, request.opening),
+    buildLedgerExtractionPrompt(request.session, request.latestGmRaw, request.playerInput, request.assetCharacters, request.correctionFeedback),
     buildLedgerPatchSchema(request.session, request.assetCharacters),
     "MINIMAL",
   );
@@ -1667,6 +1667,75 @@ export async function extractLedgerUpdate(
   } catch {
     throw new Error("Google AI returned an invalid ledger update.");
   }
+}
+
+export interface StartingRelationship {
+  characterId: string;
+  history: string;
+  trust: number;
+  warmth: number;
+  respect: number;
+}
+
+export const STARTING_RELATIONSHIP_INSTRUCTIONS = "Decide how the player character and each listed character already know each other before the story starts, using only what the world brief and character sheet establish or clearly imply, including the canon of a named setting. Return one item per listed character who has an established shared history — family, friend, rival, mentor, enemy, former lover, debtor, schoolmate, employer — and omit everyone else: they start as strangers. history: one sentence stating the tie and where it stands now. trust, warmth and respect: where that character's disposition toward the player character starts, each from -2 to 2 (0 neutral, ±1 notable, ±2 defining); respect covers both admiration and fear.";
+
+export function buildStartingRelationshipPrompt(session: GameSession): string {
+  const npcs = session.characterFacts.filter(({ isPlayer }) => !isPlayer)
+    .map(({ id, name, role }) => ({ id, name, role: role ?? "" }));
+  return [
+    STARTING_RELATIONSHIP_INSTRUCTIONS,
+    `## World brief\n${session.worldPrompt}`,
+    `## Player character sheet or concept\n${session.characterPrompt}`,
+    `## Player character\n${session.characterFacts.find(({ isPlayer }) => isPlayer)?.name ?? ""}`,
+    `## Listed characters\n${JSON.stringify(npcs)}`,
+  ].join("\n\n");
+}
+
+export function buildStartingRelationshipSchema(ids: string[]) {
+  return {
+    type: "object",
+    required: ["relationships"],
+    properties: {
+      relationships: {
+        type: "array",
+        items: {
+          type: "object",
+          required: ["characterId", "history", "trust", "warmth", "respect"],
+          properties: {
+            characterId: { type: "string", enum: ids },
+            history: stringSchema,
+            trust: { type: "number", minimum: -2, maximum: 2 },
+            warmth: { type: "number", minimum: -2, maximum: 2 },
+            respect: { type: "number", minimum: -2, maximum: 2 },
+          },
+        },
+      },
+    },
+  };
+}
+
+export async function inferStartingRelationships(request: SessionRequest): Promise<StartingRelationship[]> {
+  const npcs = request.session.characterFacts.filter(({ isPlayer }) => !isPlayer)
+    .map(({ id, name, role }) => ({ id, name, role: role ?? "" }));
+  if (!npcs.length) return [];
+  const ids = npcs.map(({ id }) => id);
+  const result = await generateJson(
+    { ...request, costKind: "starting-relationships", thinkingLevel: undefined },
+    buildStartingRelationshipPrompt(request.session),
+    buildStartingRelationshipSchema(ids),
+    "MINIMAL",
+  );
+  if (!object(result) || !Array.isArray(result.relationships)) throw new Error("Google AI returned invalid starting relationships.");
+  const seen = new Set<string>();
+  return result.relationships.map((value): StartingRelationship => {
+    if (!object(value) || typeof value.characterId !== "string" || !ids.includes(value.characterId) ||
+      typeof value.history !== "string" || ![value.trust, value.warmth, value.respect].every((axis) =>
+        typeof axis === "number" && Number.isFinite(axis) && axis >= -2 && axis <= 2) || seen.has(value.characterId)) {
+      throw new Error("Google AI returned invalid starting relationships.");
+    }
+    seen.add(value.characterId);
+    return { characterId: value.characterId, history: value.history, trust: value.trust as number, warmth: value.warmth as number, respect: value.respect as number };
+  });
 }
 
 export interface NpcIdentityCardResult {

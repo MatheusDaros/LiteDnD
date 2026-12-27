@@ -7,6 +7,7 @@ import { SetupAssistantChat, type SetupSnapshot } from "./SetupAssistantChat";
 import { SetupPromptTools } from "./SetupPromptTools";
 import { SetupPortrait } from "./SetupPortrait";
 import { MeasurementInput } from "./MeasurementInput";
+import { InfoTip } from "./InfoTip";
 import type {
   CharacterSuggestion,
   CharacterWorldFitAssessment,
@@ -568,7 +569,11 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
         }
         return next;
       });
-      setProperties((current) => ({ ...current, ...updates }));
+      setProperties((current) => ({
+        ...current,
+        ...updates,
+        ...(current.gender ? { gender: current.gender } : {}),
+      }));
     }
   }
 
@@ -593,12 +598,13 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
         {draftNotice}
         <div className="w-full">
           <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>
-          <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">{step === 4 ? "Difficulty" : "Character Sheet"}</h1>
-          <p className="mt-4 max-w-2xl leading-relaxed text-stone-300">
-            {step === 4
-              ? "Choose how strictly the world resists you. This shapes the dice, the sheet, and what the narrator allows."
-              : "The adjudicator drafted your sheet from the world and your concept. Reshape it with words; the difficulty decides what is allowed."}
-          </p>
+          <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">
+            {step === 4 ? "Difficulty" : "Character Sheet"}
+            {step === 5 && <InfoTip label="About the character sheet" text="The adjudicator drafted your sheet from the world and your concept. Reshape it with words; the difficulty decides what is allowed." />}
+          </h1>
+          {step === 4 && <p className="mt-4 max-w-2xl leading-relaxed text-stone-300">
+            Choose how strictly the world resists you. This shapes the dice, the sheet, and what the narrator allows.
+          </p>}
           <div className="mt-8">
             {step === 4
               ? <DifficultyStep value={difficulty} onChange={setDifficulty} disabled={busy} />
@@ -637,10 +643,10 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
         <div className="w-full">
           <div className="max-w-3xl">
             <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>
-            <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">World Details</h1>
-            <p className="mt-4 max-w-2xl leading-relaxed text-stone-300">
-              Your seed, expanded into the world&#39;s canonical brief. Shape it with plain words (add magic, rename a queen, introduce clockwork) and paint the faces the story will remember.
-            </p>
+            <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">
+              World Details
+              <InfoTip label="About world details" text="Your seed, expanded into the world's canonical brief. Shape it with plain words (add magic, rename a queen, introduce clockwork) and paint the faces the story will remember." />
+            </h1>
           </div>
           <div className="mt-8">
             <WorldBriefStep brief={worldBrief} status={detailsStatus} stale={briefIsStale}
@@ -671,16 +677,19 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
       <div className="w-full">
         <div className="max-w-3xl">
           <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>
-          <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">{isWorld ? "World Settings" : "Character Setup"}</h1>
-          <p id="setup-prompt" className="mt-4 max-w-2xl leading-relaxed text-stone-300">
-            {isWorld
+          <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">
+            {isWorld ? "World Settings" : "Character Setup"}
+            <InfoTip label={`About ${isWorld ? "world settings" : "character setup"}`} text={isWorld
               ? "Tell the assistant what you want and it writes the setting for you. Edit the draft by hand whenever you like."
-              : "Tell the assistant who you want to play and it fills in the character for you. Edit anything by hand whenever you like."}
-          </p>
+              : "Tell the assistant who you want to play and it fills in the character for you. Edit anything by hand whenever you like."} />
+          </h1>
         </div>
 
         {isCharacter && briefIsCurrent && worldBrief && worldBrief.startingCharacters.length > 0 && <section aria-label="Play as a starting character" className="mt-8 space-y-2.5">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">Begin as one of the world&#39;s starting characters, or invent your own</h2>
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+            Begin as one of the world&#39;s starting characters, or invent your own
+            <InfoTip label="About starting characters" text="Their painted portrait and concept are yours now — reshape anything below. They will not appear as an NPC in your story." />
+          </h2>
           <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {worldBrief.startingCharacters.map((entity) => {
               const selected = playingAs === entity.name;
@@ -706,7 +715,6 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
               </button>
             </li>
           </ul>
-          {playingAs && <p className="text-[11px] leading-relaxed text-stone-500">Their painted portrait and concept are yours now — reshape anything below. They will not appear as an NPC in your story.</p>}
         </section>}
 
         {isCharacter && playingAs && <section aria-label="Your starting character" className="journal-card mt-8 flex items-center gap-4">
@@ -796,7 +804,7 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
               <button type="button" className="subtle-button text-amber-200" disabled={busy} onClick={() => void advance()}>Proceed without it</button>
             </div>}
             <label htmlFor="setup-draft" className="block text-sm font-medium text-stone-300">{isWorld ? "World description" : "Character description"}</label>
-            <textarea key={step} id="setup-draft" aria-describedby="setup-prompt" rows={isCharacter ? 8 : 9}
+            <textarea key={step} id="setup-draft" rows={isCharacter ? 8 : 9}
               className="field field-sizing-content block min-h-28 scroll-mt-12 w-full flex-1 resize-none leading-relaxed placeholder:text-stone-500 disabled:opacity-70 sm:min-h-56"
               placeholder={"The assistant writes here. You can also write it yourself."}
               value={draft} disabled={busy} onChange={(event) => setDraft(event.target.value)} />

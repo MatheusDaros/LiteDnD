@@ -130,7 +130,11 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
           before: snapshot,
           after: {
             draft: result.draftChanged ? result.draft : draft,
-            properties: { ...properties, ...result.characterProperties },
+            properties: {
+              ...properties,
+              ...result.characterProperties,
+              ...(properties.gender ? { gender: properties.gender } : {}),
+            },
           },
         } }));
         onApply(result);

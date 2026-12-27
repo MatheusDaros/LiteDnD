@@ -3,6 +3,7 @@ import { act, createElement, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import type { SetupDraft, SetupDraftWriter } from "@/lib/setupDraft";
+import type { CharacterSetupProperties } from "@/lib/types";
 import { SetupFlow } from "./SetupFlow";
 
 const writer = vi.hoisted(() => ({ saveText: vi.fn(), saveArt: vi.fn() }));
@@ -55,6 +56,42 @@ it("keeps a failed sheet tweak and says it failed", async () => {
     expect(container.querySelector<HTMLTextAreaElement>("#sheet-tweak")!.value).toBe("Make me sneakier");
     expect(container.textContent).toContain("A nimble courier.");
   });
+});
+
+async function applyCharacterDraftGender(currentGender: string | undefined, draftedProperties: CharacterSetupProperties | undefined) {
+  const initialDraft: SetupDraft = {
+    ...draft,
+    text: {
+      ...draft.text,
+      step: 3,
+      character: "A courier.",
+      properties: currentGender ? { gender: currentGender } : {},
+      inputs: { world: "", character: "Make this character more daring." },
+    },
+  };
+  const onAssistant = vi.fn().mockResolvedValue({
+    reply: "Updated the character.",
+    draftChanged: true,
+    draft: "A daring courier.",
+    characterProperties: draftedProperties,
+  });
+  await withSetup({ initialDraft, onAssistant }, async (container) => {
+    await act(async () => { container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click(); });
+    const gender = container.querySelector<HTMLSelectElement>('select[required]')!;
+    expect(gender.value).toBe(currentGender ?? draftedProperties?.gender ?? "");
+  });
+}
+
+it("fills gender from a character assistant draft", async () => {
+  await applyCharacterDraftGender(undefined, { gender: "Male" });
+});
+
+it("does not overwrite a player-selected gender with a character draft", async () => {
+  await applyCharacterDraftGender("Female", { gender: "Male" });
+});
+
+it("leaves gender empty when the character draft omits it", async () => {
+  await applyCharacterDraftGender(undefined, {});
 });
 
 it("shows a failed draft autosave until that part saves", async () => {

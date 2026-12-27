@@ -168,6 +168,7 @@ describe("turn pipeline", () => {
       return "<gm_tick>private</gm_tick>Fog rolls in.";
     });
     const scene = await runTurn({ ...settings, models: thinkingModels, session: read(), read, update, input: "", opening: true, onProse, onFactsError: vi.fn(), onProgress });
+    expect(io.extractLedgerUpdate.mock.lastCall?.[0].opening).toBe(true);
     expect(onProse.mock.calls).toEqual([["Fog rolls in."]]);
     expect(onProgress.mock.calls).toEqual([["planning"], ["writing"], ["saving"]]);
     expect(io.streamNarration.mock.lastCall?.[0].thinkingLevel).toBe("high");
@@ -1262,6 +1263,7 @@ describe("turn branching", () => {
     const remembered = { kind: "event", provenance: "observed", locationResolution: "unknown", importance: 3, tags: ["brass key"] };
     io.extractLedgerUpdate.mockResolvedValueOnce({ journal: [{ ...remembered, id: "kept", text: "The brass key came from the locksmith." }] });
     await runTurn({ ...args, session: read(), input: "", opening: true });
+    expect(io.extractLedgerUpdate.mock.lastCall?.[0].opening).toBe(true);
     const before = read();
     io.extractLedgerUpdate.mockResolvedValueOnce({
       characters: [{ id: "discarded-witness", name: "Discarded witness" }],
@@ -1270,6 +1272,7 @@ describe("turn branching", () => {
     io.evaluateTurnDecisions.mockResolvedValueOnce({ sceneChanged: true });
     io.streamNarration.mockResolvedValueOnce("Discarded scene by the brass vault.");
     await runTurn({ ...args, session: read(), input: "I inspect the brass key", opening: false });
+    expect(io.extractLedgerUpdate.mock.lastCall?.[0].opening).toBe(false);
     expect(read().ledger.journal.map(({ id }) => id)).toEqual(["kept", "discarded"]);
     expect(read().characterFacts.map(({ id }) => id)).toContain("discarded-witness");
     expect(read().currentSceneLabel).toBe("Discarded scene by the brass vault.");

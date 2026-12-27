@@ -434,6 +434,7 @@ export async function runTurn({
     }), onRetry, ({ degraded }) => !degraded),
     extractLedgerWithRetry({
       apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking, session: narrated, latestGmRaw: raw, playerInput: withPlayerWords(input, typedInput),
+      opening,
       onGenerationCost,
     }, { characterFacts: narrated.characterFacts, ledger: narrated.ledger }, turnNumber, onRetry).catch((error) => {
       console.warn("Ledger extraction failed entirely", error);

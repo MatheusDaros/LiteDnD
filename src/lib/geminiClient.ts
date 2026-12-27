@@ -1654,11 +1654,11 @@ export function buildLedgerPatchSchema(session: GameSession, assetCharacters: Ga
 }
 
 export async function extractLedgerUpdate(
-  request: SessionRequest & { latestGmRaw: string; playerInput: string; assetCharacters?: GameSession["characterFacts"]; correctionFeedback?: string },
+  request: SessionRequest & { latestGmRaw: string; playerInput: string; assetCharacters?: GameSession["characterFacts"]; correctionFeedback?: string; opening?: boolean },
 ): Promise<CampaignLedgerPatch> {
   const result = await generateJson(
     { ...request, costKind: "ledger-extraction" },
-    buildLedgerExtractionPrompt(request.session, request.latestGmRaw, request.playerInput, request.assetCharacters, request.correctionFeedback),
+    buildLedgerExtractionPrompt(request.session, request.latestGmRaw, request.playerInput, request.assetCharacters, request.correctionFeedback, request.opening),
     buildLedgerPatchSchema(request.session, request.assetCharacters),
     "MINIMAL",
   );

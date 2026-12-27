@@ -47,13 +47,13 @@ export function SheetDisplay({ proposal, compact = false, inventoryTitle = "Star
       </div>
       <div className="space-y-2">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500">{inventoryTitle}</h3>
-        {startingInventory.length ? <ul className="space-y-1.5">
+        {startingInventory.length ? <ul className={compact ? "space-y-2" : "grid grid-cols-1 gap-x-4 gap-y-3 min-[420px]:grid-cols-2"}>
           {startingInventory.map((item, index) => (
-            <li key={`${item.name}-${index}`} className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="min-w-0 text-stone-200">{item.name}{item.quantity > 1 ? <span className="text-stone-500"> ×{item.quantity}</span> : null}
-                {item.description && compact ? <span className="block text-xs text-stone-500">{item.description}</span> : null}
+            <li key={`${item.name}-${index}`} className="min-w-0 text-sm">
+              <span className="block whitespace-normal break-normal font-semibold text-stone-200">
+                {item.name}{item.quantity > 1 ? <span className="text-stone-500"> ×{item.quantity}</span> : null}
               </span>
-              {item.description && !compact ? <span className="text-right text-xs text-stone-500">{item.description}</span> : null}
+              {item.description && <span className="mt-0.5 block text-xs leading-relaxed text-stone-500">{item.description}</span>}
             </li>
           ))}
         </ul> : <p className="text-sm text-stone-500">{emptyInventoryLabel}</p>}

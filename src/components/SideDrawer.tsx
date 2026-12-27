@@ -7,9 +7,39 @@ import { stripStoryMarkup } from "@/lib/dialogue";
 import type { CharacterFacts, GameSession } from "@/lib/types";
 import { derivePlayerKnowledge } from "@/lib/ledger";
 import { CharacterPortrait, type SavePortrait } from "./CharacterPortrait";
+import { InfoTip } from "./InfoTip";
+import { parseGmTick } from "@/lib/parser";
 const tabs = ["Characters", "World", "Chapters"] as const;
 type Tab = typeof tabs[number];
 
+export function importantCharacterKnowledge(session: GameSession, character: CharacterFacts): { text: string; label: "saw" | "was told" | "knows" }[] {
+  const journal = session.ledger.journal;
+  const supersededIds = new Set(journal.flatMap((entry) => entry.supersedes));
+  const seen = new Set<string>();
+  const knownFacts: { text: string; label: "knows" }[] = [];
+  for (const value of character.knownFacts) {
+    const text = value.trim();
+    const key = text.toLowerCase();
+    if (!text || seen.has(key)) continue;
+    seen.add(key);
+    knownFacts.push({ text, label: "knows" });
+  }
+  const memories = journal
+    .filter((entry) => entry.status === "active" && !entry.supersededBy && !supersededIds.has(entry.id)
+      && (entry.witnessIds.includes(character.id) || entry.informedIds.includes(character.id)))
+    .toSorted((a, b) => b.importance - a.importance || b.turnNumber - a.turnNumber || b.createdAt.localeCompare(a.createdAt))
+    .map((entry) => ({
+      text: entry.text,
+      label: entry.witnessIds.includes(character.id) ? "saw" as const : "was told" as const,
+    }))
+    .filter(({ text }) => {
+      const key = text.trim().toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  return [...knownFacts, ...memories].slice(0, 6);
+}
 
 function characterName(session: GameSession, id: string): string {
   return session.characterFacts.find((character) => character.id === id)?.name ?? id;
@@ -54,6 +84,8 @@ function CurrentStateCard({ session }: { session: GameSession }) {
   const carried = session.ledger.inventory.filter((item) => item.holder.type === "player")
     .reduce((sum, item) => sum + item.quantity, 0);
   const chapter = session.chapters.length + 1;
+  const latestGm = [...session.activeMessages].reverse().find((message) => message.role === "gm");
+  const stakes = latestGm?.gmTick ? parseGmTick(latestGm.gmTick).cutOff.join(" ") : "";
 
   return (
     <section className="journal-card space-y-3 border-amber-900/30" aria-label="Current state">
@@ -65,6 +97,7 @@ function CurrentStateCard({ session }: { session: GameSession }) {
           {location?.label ?? "Whereabouts unknown"}</span>
       </div>
       {session.currentSceneLabel.trim() && <p className="text-sm leading-relaxed text-stone-300">{sceneExcerpt(session.currentSceneLabel)}</p>}
+      {stakes && <p className="text-sm leading-relaxed text-stone-300"><span className="font-semibold text-stone-200">What’s at stake:</span> {sceneExcerpt(stakes, 320)}</p>}
       <div>
         <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-stone-500"><Users size={12} aria-hidden="true" /> Around you</p>
         {present.length ? <ul className="mt-1.5 space-y-1.5">
@@ -191,7 +224,7 @@ export function SideDrawer({ session, onClose, savePortrait, generateTurnarounds
       </div>
       <div className="space-y-4 px-5 py-5">
         {nothingFound && <p role="status" className="journal-card text-sm text-stone-400">Nothing in your journal matches “{query.trim()}”.</p>}
-        {session && !search && <CurrentStateCard session={session} />}
+        {session && !search && tab === "World" && <CurrentStateCard session={session} />}
         {session && (search ? characters.length > 0 : tab === "Characters") && (characters.length ? characters.map((character) => (
           <section key={character.id} ref={character.id === focusCharacterId ? targetCard : undefined}
             tabIndex={character.id === focusCharacterId ? -1 : undefined}
@@ -210,14 +243,28 @@ export function SideDrawer({ session, onClose, savePortrait, generateTurnarounds
             </div>
             <CharacterPortrait character={character} savePortrait={savePortrait} generateTurnarounds={generateTurnarounds} locked={locked} />
             {!character.isPlayer && <RelationshipCard session={session} npcId={character.id} />}
-            {character.isPlayer || showHiddenTruth ? <>
+            {character.isPlayer ? <>
               <FactsList title={character.isPlayer ? "What you know or believe" : "What they know or believe"} facts={character.isPlayer
                 ? [...character.knownFacts, ...derivePlayerKnowledge(session).filter((text) => !character.knownFacts.includes(text))]
                 : character.knownFacts} />
-              <FactsList title={character.isPlayer ? "What you don't know" : "What they don't know"} facts={character.ignorantOf} />
-            </> : <p className="rounded-lg border border-stone-800 bg-stone-950/25 px-3 py-2 text-sm text-stone-400">
-              What {character.name} knows or doesn’t know stays hidden while playing. Turn on GM Mode to inspect it.
-            </p>}
+              <FactsList title="What you don't know" facts={character.ignorantOf} />
+            </> : showHiddenTruth ? <>
+              <div>
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-stone-400">Important to {character.name}</h4>
+                {importantCharacterKnowledge(session, character).length
+                  ? <ul className="mt-2 space-y-1 text-sm leading-relaxed">
+                    {importantCharacterKnowledge(session, character).map((item, index) => <li key={`${item.label}-${index}`}>
+                      <span className="mr-1.5 rounded-full border border-stone-700 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-stone-400">{item.label}</span>
+                      {item.text}
+                    </li>)}
+                  </ul>
+                  : <p className="mt-1 text-sm text-stone-400">None recorded.</p>}
+              </div>
+              <FactsList title="Doesn’t know" facts={character.ignorantOf.slice(0, 4)} />
+            </> : <div className="flex items-center">
+              <InfoTip align="start" label={`About ${character.name}'s hidden knowledge`}
+                text={`What ${character.name} knows or doesn’t know stays hidden while playing. Turn on GM Mode to inspect it.`} />
+            </div>}
             {showHiddenTruth && <FactsList title="Visual anchor" facts={character.visualAnchor ? [character.visualAnchor] : []} />}
           </section>
         )) : <p className="journal-card text-sm text-stone-400">No character facts recorded yet.</p>)}

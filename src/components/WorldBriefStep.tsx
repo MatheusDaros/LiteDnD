@@ -116,7 +116,7 @@ export function WorldBriefStep({ brief, status, stale, iterating, replies, itera
   if (!brief) {
     return (
       <div className="journal-card space-y-3 px-5 py-6 text-sm text-stone-300">
-        <p>No world brief yet{hasKey ? "" : ". Add a Google AI Studio key to generate one"}. You can continue without it; the story works from your seed alone.</p>
+        <p>{hasKey ? "No world brief yet. You can continue from your seed." : "No world brief yet. Add a Google AI Studio key to generate one, or continue from your seed."}</p>
         {hasKey && <button type="button" className="button button-primary px-3 py-1.5" disabled={busy} onClick={onRegenerate}>Generate world brief</button>}
       </div>
     );
@@ -125,7 +125,7 @@ export function WorldBriefStep({ brief, status, stale, iterating, replies, itera
   return (
     <div className="space-y-5">
       {stale && <p role="alert" className="rounded-lg border border-amber-400/35 bg-amber-950/25 px-3 py-2 text-sm text-amber-100">
-        This brief was written for a different seed and will not ship with the campaign. Regenerate it, or iterate with the assistant to adopt it.
+        This brief no longer matches the seed and will not be included. Regenerate it or revise it with the assistant.
       </p>}
 
       <section aria-label="Age or era" className="journal-card relative overflow-hidden px-5! py-4!">
@@ -184,11 +184,16 @@ export function WorldBriefStep({ brief, status, stale, iterating, replies, itera
             </button>
           ))}
         </div>
-        <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-          <input value={instruction} onChange={(event) => setInstruction(event.target.value)} disabled={iterating || busy}
+        <form className="flex items-end gap-2" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+          <textarea rows={1} value={instruction} onChange={(event) => setInstruction(event.target.value)} disabled={iterating || busy}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              if (instruction.trim()) event.currentTarget.form?.requestSubmit();
+            }}
             placeholder="Add magic. Make the princess charming. Anything, in plain words…"
             aria-label="Direct a change to the world brief"
-            className="field min-w-0 flex-1 px-3! py-2! text-sm" />
+            className="field field-sizing-content max-h-36 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto px-3! py-2! text-sm" />
           <button type="submit" disabled={!instruction.trim() || iterating || busy} className="button button-primary shrink-0 px-3.5 py-2" aria-label="Apply change">
             {iterating ? <Loader2 size={15} className="motion-safe:animate-spin" aria-hidden="true" /> : <Send size={15} aria-hidden="true" />}
           </button>

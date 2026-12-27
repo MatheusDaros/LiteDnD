@@ -2002,7 +2002,7 @@ export async function generateSceneImage(request: ModelRequest & { primaryPrompt
           store: false,
           input: [{ type: "text", text: styledPrompt }, ...references],
           ...(signal ? { abortSignal: signal } : {}),
-        });
+        }, { retries: { strategy: "none" } });
 
         const image = interaction.output_image;
         const rejected = !image?.data || !image.mime_type || !imageMime.test(image.mime_type);

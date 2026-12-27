@@ -231,7 +231,7 @@ function sliceSection(prompt: string, start: number, end: number): string {
 function volatilityReordered(prompt: string): string {
   const canonicalAt = prompt.indexOf("## Canonical Ledger Hard State");
   const retrievedAt = prompt.indexOf("## Retrieved Journal Memories");
-  const fixedAt = prompt.indexOf("When a character carries a voiceCard");
+  const fixedAt = prompt.indexOf("VOICE: each characterCard");
   const knowledgeAt = prompt.indexOf("## Character Knowledge and Accessible Memories");
   const capabilitiesAt = prompt.indexOf("## Player Character Capabilities");
   const transcriptAt = prompt.indexOf("## Active Chapter Transcript");

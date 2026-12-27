@@ -105,7 +105,7 @@ export const MODEL_CATALOG: Readonly<Record<GenerativeModelKey, readonly ModelOp
     { id: "gemini-4-carbon", label: "Gemini 4 Carbon", note: "Highest-cost continuity reasoning for difficult campaigns." },
   ],
   dialogueModel: [
-    { id: DEFAULT_MODEL_CONFIG.dialogueModel, label: "Gemini 3.5 Flash-Lite", recommended: true, note: "Fast, low-cost in-character dialogue; tested voice fidelity with voice cards." },
+    { id: DEFAULT_MODEL_CONFIG.dialogueModel, label: "Gemini 3.5 Flash-Lite", recommended: true, note: "Fast, low-cost in-character dialogue; tested voice fidelity with character cards." },
     { id: "gemini-helium", label: "Gemini Helium", note: "Sharper multi-NPC voice distinction at higher cost and latency." },
     { id: "gemini-4-neon", label: "Gemini 4 Neon", note: "Frontier dialogue nuance at much higher cost." },
   ],
@@ -218,13 +218,23 @@ export type CharacterGender = (typeof CHARACTER_GENDERS)[number];
 
 export type CharacterSetupProperties = Partial<Record<"name" | "gender" | "age" | "height" | "weight", string>>;
 
-export interface NpcVoiceCard {
-  /** How they construct speech: length, rhythm, formality. */
-  speechPattern: string;
-  /** Endearments, pet phrases, verbal habits — or their notable absence. */
-  verbalTics: string;
-  /** One canonical line in their voice, used as the reference sample everywhere they speak. */
-  sampleLine: string;
+/** How a person works inside. It describes behaviour and never quotes them: stored lines and
+ *  gestures come back as catchphrases, because every reply is written with the card in view. */
+export interface NpcCharacterCard {
+  lesson: string;
+  wantAndFear: string;
+  attention: string;
+  reactions: { when: string; does: string }[];
+  talk: string;
+  contradiction: string;
+  selfControl: string;
+  /** Private past, read only when their thought is written; turn prompts never see it. */
+  memories: string[];
+}
+
+export interface NpcThought {
+  characterId: string;
+  text: string;
 }
 
 export interface NpcAgenda {
@@ -243,7 +253,7 @@ export interface CharacterFacts {
   name: string;
   isPlayer?: boolean;
   role?: string;
-  voiceCard?: NpcVoiceCard;
+  characterCard?: NpcCharacterCard;
   agenda?: NpcAgenda;
   knownFacts: string[];
   ignorantOf: string[];
@@ -420,6 +430,9 @@ export interface ChatMessage {
   variants?: TurnVariant[];
   /** Which variant is canon; the message mirrors its narration, replay patch, and scene art. */
   canonIndex?: number;
+  /** What people were thinking behind these exact words, written on request in GM Mode — never sent to a model
+   *  and discarded whenever the words change. */
+  thoughts?: NpcThought[];
   /** Extraction patch the canon generation committed — replaying it over memoryBefore restores canon's consequences. */
   ledgerPatch?: CampaignLedgerPatch;
   createdAt: string;
@@ -504,6 +517,7 @@ export const GENERATION_COST_KINDS = [
   "ledger-extraction",
   "chapter-compression",
   "identity-card",
+  "npc-thought",
   "gm-chat",
   "speech-script",
   "speech-audio",

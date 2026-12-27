@@ -18,8 +18,15 @@ export function sceneSlice(session: GameSession, cap = 900): string {
   return session.currentSceneLabel.slice(0, cap);
 }
 
+/** Everything on the card that shapes behaviour; the private past stays out of turn prompts. */
+export function characterCardPayload(character: CharacterFacts) {
+  if (!character.characterCard) return undefined;
+  const { lesson, wantAndFear, attention, reactions, talk, contradiction, selfControl } = character.characterCard;
+  return { lesson, wantAndFear, attention, reactions, talk, contradiction, selfControl };
+}
+
 /** The identity payload for one character when a generation call includes its
- *  identity card. Voice card and agenda always travel with the character so their
+ *  identity card. Character card and agenda always travel with the character so their
  *  voice and motives can never drift between context slices. Knowledge fields are
  *  included only when the caller has established scene relevance. */
 export function identityPayload(character: CharacterFacts, includeKnowledge: boolean) {
@@ -28,7 +35,7 @@ export function identityPayload(character: CharacterFacts, includeKnowledge: boo
     name: character.name,
     role: character.role,
     isPlayer: character.isPlayer,
-    voiceCard: character.voiceCard,
+    characterCard: characterCardPayload(character),
     ...(character.isPlayer ? {} : { agenda: character.agenda }),
     knownFacts: includeKnowledge ? character.knownFacts : [],
     ignorantOf: includeKnowledge ? character.ignorantOf : [],

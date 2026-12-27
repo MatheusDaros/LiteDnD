@@ -69,6 +69,14 @@ export function stripDialogueMarkup(text: string): string {
   return text.replace(orphanSpeechTagPattern, "");
 }
 
+/** Plain text that keeps who is speaking: a tag can be the only place a line names its speaker. */
+export function attributeDialogueMarkup(text: string): string {
+  return stripDialogueMarkup(text.replace(speechTagPattern, (_tag, attributes: string) => {
+    const { speaker } = speechAttributes(attributes);
+    return speaker ? `${speaker}: ` : "";
+  }));
+}
+
 function speechMarkup(paragraph: string): { tags: SpeechTag[]; closes: SpeechCloseTag[] } {
   return {
     tags: [...paragraph.matchAll(speechTagPattern)].map((tag) => ({

@@ -1,7 +1,7 @@
 import { PLAYTEST, playtestHttpOptions, playtestReferences } from "./playtest";
 import { GoogleGenAI, ThinkingLevel, type Decisions, type GenerateContentResponse, type ImageContent } from "@google/genai";
 import { parseImageDirectionResponse, stripJsonFence, stripTitleQuotes } from "./parser";
-import { stripDialogueMarkup } from "./dialogue";
+import { attributeDialogueMarkup, stripDialogueMarkup } from "./dialogue";
 import {
   buildChapterCompressionPrompt,
   buildChapterGrowthPrompt,
@@ -18,9 +18,10 @@ import {
   narrationLedgerQueryText,
   withPlayerWords,
 } from "./prompts";
+import { relationshipStanceLine } from "./relationships";
 import { createCharacterMatcher } from "./characterLinks";
 import { activeDanger } from "./danger";
-import { CHARACTER_GENDERS, DEFAULT_MODEL_CONFIG, type CharacterGender, type CharacterSetupProperties, type ConversationShift, type DangerReading, type GameSession, type GenerationCostKind, type JournalEntry, type MusicMood, type ThinkingPreference, type WorldBrief, type WorldBriefEntity } from "./types";
+import { CHARACTER_GENDERS, DEFAULT_MODEL_CONFIG, type CharacterFacts, type CharacterGender, type CharacterSetupProperties, type ChatMessage, type ConversationShift, type DangerReading, type GameSession, type GenerationCostKind, type JournalEntry, type MusicMood, type NpcAgenda, type NpcCharacterCard, type ThinkingPreference, type WorldBrief, type WorldBriefEntity } from "./types";
 import { parseCampaignLedgerPatch, type CampaignLedgerPatch } from "./ledger";
 import { loadUiConfig } from "./storage";
 import {
@@ -1668,47 +1669,101 @@ export async function extractLedgerUpdate(
 }
 
 export interface NpcIdentityCardResult {
-  voiceCard: { speechPattern: string; verbalTics: string; sampleLine: string };
-  agenda: { want: string; scheme: string; leverage: string; progress: string };
+  characterCard: NpcCharacterCard;
+  agenda: NpcAgenda;
 }
 
+const CARD_TEXT = ["lesson", "wantAndFear", "attention", "talk", "contradiction", "selfControl"] as const;
+const AGENDA_TEXT = ["want", "scheme", "leverage", "progress"] as const;
+const trimmed = (value: unknown) => typeof value === "string" ? value.trim() : "";
+
 export async function generateIdentityCard(
-  request: SessionRequest & { characterName: string; characterRole?: string; characterFacts: string[]; sceneSnippet: string },
+  request: SessionRequest & { characterId: string; characterName: string; characterRole?: string; characterFacts: string[]; sceneSnippet: string },
 ): Promise<NpcIdentityCardResult> {
-  const { session, characterName, characterRole, characterFacts, sceneSnippet } = request;
+  const { session, characterId, characterName, characterRole, characterFacts, sceneSnippet } = request;
+  const others = session.characterFacts.flatMap(({ id, name, characterCard, presentInScene }) =>
+    id !== characterId && characterCard ? [{ line: `- ${name}: ${characterCard.talk}`, near: presentInScene === true }] : [])
+    .sort((a, b) => Number(b.near) - Number(a.near)).slice(0, 8).map(({ line }) => line);
   const prompt = [
-    `Create the durable identity card for the NPC "${characterName}"${characterRole ? ` (${characterRole})` : ""} in this world. This card is canonical: every future line they speak and every choice they make will be shaped by it, so make it specific, vivid, and consistent with everything known.`,
-    "Voice card rules: speechPattern describes sentence length/rhythm/formality concretely; verbalTics lists endearments, pet phrases, habits or their notable absence; sampleLine is ONE canonical line in their exact voice — the reference sample for how they speak.",
-    "Agenda rules: want is their durable core goal; scheme is their current approach; leverage is what they hold or fear losing; progress is where the scheme currently stands. The agenda must be self-interested and specific — never generic like 'survive' or 'be happy'.",
-    "Return exactly one JSON object: { voiceCard: {speechPattern, verbalTics, sampleLine}, agenda: {want, scheme, leverage, progress} }.",
-    `## World
-${session.worldPrompt.slice(0, 2000)}`,
-    `## What is known about ${characterName}
-${characterFacts.length ? characterFacts.map((fact) => "- " + fact).join("\n") : "(nothing yet)"}`,
-    `## Scene where they appear
-${sceneSnippet.slice(0, 800)}`,
+    `Create the durable identity card for the NPC "${characterName}"${characterRole ? ` (${characterRole})` : ""} in this world. Everything they say and choose from now on grows out of it, so make it specific and consistent with everything known.`,
+    "memories: first interview this person in private. Ask seven searching questions about childhood, shame, money, love, work, anger and what they lie about, and record each honest answer as a short third-person summary of something that happened. These are private life, separate from the current plot.",
+    "characterCard: distill the interview into how they work inside. Describe the person as an observer, in plain words, reporting what they do and leaving their exact words and gestures open. lesson: what life taught them and how it still steers them. wantAndFear. attention: what they notice first. reactions: eight if-then habits, each when = a kind of moment (accused, thanked, teased, pitied, trusted, asked something personal, afraid, bored, lying...), does = what they are trying to protect or get and the conversational move they make for it (such as changing the subject to save their pride), stated as an aim. talk: how much, how direct, how orderly, how schooled. contradiction: what breaks the pattern. selfControl: how tightly they hold their feelings, which feelings slip out of them, and what finally breaks the hold.",
+    "Agenda rules: want is their durable core goal; scheme is their current approach; leverage is what they hold or fear losing; progress is where the scheme currently stands. The agenda is self-interested and particular to this person.",
+    `## World\n${session.worldPrompt.slice(0, 2000)}`,
+    `## What is known about ${characterName}\n${characterFacts.length ? characterFacts.map((fact) => "- " + fact).join("\n") : "(nothing yet)"}`,
+    `## Scene where they appear\n${sceneSnippet.slice(0, 800)}`,
+    ...(others.length ? [`## Stands clearly apart in amount, directness and temperament from\n${others.join("\n")}`] : []),
   ].join("\n\n");
-  const result = await generateJson(
-    { ...request, costKind: "identity-card" },
-    prompt,
-    {
-      type: "object",
-      required: ["voiceCard", "agenda"],
-      properties: {
-        voiceCard: { type: "object", required: ["speechPattern", "verbalTics", "sampleLine"], properties: { speechPattern: stringSchema, verbalTics: stringSchema, sampleLine: stringSchema } },
-        agenda: { type: "object", required: ["want", "scheme", "leverage", "progress"], properties: { want: stringSchema, scheme: stringSchema, leverage: stringSchema, progress: stringSchema } },
+  const texts = (keys: readonly string[]) => Object.fromEntries(keys.map((key) => [key, stringSchema]));
+  const cardKeys = ["lesson", "wantAndFear", "attention", "reactions", "talk", "contradiction", "selfControl"];
+  const result = await generateJson({ ...request, costKind: "identity-card" }, prompt, {
+    type: "object",
+    required: ["memories", "characterCard", "agenda"],
+    properties: {
+      memories: stringArraySchema,
+      characterCard: {
+        type: "object", required: cardKeys,
+        properties: {
+          ...texts(CARD_TEXT),
+          reactions: { type: "array", items: { type: "object", required: ["when", "does"], properties: { when: stringSchema, does: stringSchema } } },
+        },
       },
+      agenda: { type: "object", required: [...AGENDA_TEXT], properties: texts(AGENDA_TEXT) },
     },
-    "LOW",
-  );
-  const value = result as { voiceCard?: Record<string, unknown>; agenda?: Record<string, unknown> };
-  if (!value.voiceCard || !value.agenda || ![value.voiceCard.speechPattern, value.voiceCard.verbalTics, value.voiceCard.sampleLine, value.agenda.want, value.agenda.scheme, value.agenda.leverage, value.agenda.progress].every((field) => typeof field === "string" && (field as string).trim())) {
+  }, "LOW");
+  const value = object(result) ? result : {};
+  const card = object(value.characterCard) ? value.characterCard : {};
+  const agenda = object(value.agenda) ? value.agenda : {};
+  const reactions = (Array.isArray(card.reactions) ? card.reactions : []).flatMap((entry) =>
+    object(entry) && trimmed(entry.when) && trimmed(entry.does) ? [{ when: trimmed(entry.when), does: trimmed(entry.does) }] : []).slice(0, 10);
+  if (!reactions.length || !CARD_TEXT.every((key) => trimmed(card[key])) || !AGENDA_TEXT.every((key) => trimmed(agenda[key]))) {
     throw new Error("Google AI returned an invalid identity card.");
   }
   return {
-    voiceCard: { speechPattern: (value.voiceCard.speechPattern as string).trim(), verbalTics: (value.voiceCard.verbalTics as string).trim(), sampleLine: (value.voiceCard.sampleLine as string).trim() },
-    agenda: { want: (value.agenda.want as string).trim(), scheme: (value.agenda.scheme as string).trim(), leverage: (value.agenda.leverage as string).trim(), progress: (value.agenda.progress as string).trim() },
+    characterCard: {
+      lesson: trimmed(card.lesson), wantAndFear: trimmed(card.wantAndFear), attention: trimmed(card.attention), reactions,
+      talk: trimmed(card.talk), contradiction: trimmed(card.contradiction), selfControl: trimmed(card.selfControl),
+      memories: (Array.isArray(value.memories) ? value.memories : []).map(trimmed).filter(Boolean).slice(0, 10),
+    },
+    agenda: { want: trimmed(agenda.want), scheme: trimmed(agenda.scheme), leverage: trimmed(agenda.leverage), progress: trimmed(agenda.progress) },
   };
+}
+
+/** The inner life behind something a character has already said or done; null when they were not part of the moment. */
+export async function generateNpcThought(request: SessionRequest & { message: ChatMessage; character: CharacterFacts }): Promise<string | null> {
+  const { session, message, character } = request;
+  const at = session.activeMessages.findIndex(({ id }) => id === message.id);
+  const before = session.activeMessages.slice(Math.max(0, at - 8), Math.max(0, at)).map(({ role, prose }) => `${role === "player" ? "Player" : "Story"}: ${attributeDialogueMarkup(prose).slice(0, 900)}`);
+  // everything on the character is as of now; for an earlier moment only what the journal dates to it is safe to tell
+  const current = session.activeMessages.findLast(({ role }) => role === "gm")?.id === message.id;
+  const learned = session.ledger.journal.filter((entry) => entry.turnNumber <= message.turnNumber && entry.status !== "revoked"
+    && (entry.witnessIds.includes(character.id) || entry.informedIds.includes(character.id)));
+  const state = current ? {
+    agenda: character.agenda, knows: character.knownFacts, doesNotKnow: character.ignorantOf,
+    health: character.healthState, conditions: character.conditions, feelsAboutPlayer: relationshipStanceLine(session, character.id, character.name),
+  } : {
+    wants: character.agenda?.want,
+    knows: learned.filter(({ id }) => !learned.some(({ supersedes }) => supersedes.includes(id))).slice(-20).map(({ text }) => text),
+  };
+  const result = await generateJson({ ...request, costKind: "npc-thought" }, [
+    `Write the inner monologue of ${character.name} in the moment below: the feelings and memories that carried them to exactly what they say and do there. The moment is fixed; the thought explains it from the inside.`,
+    "takesPart: true when this person is there, speaking, acting or taking it in. When they are only talked about, it is false and the other fields are empty.",
+    "stirred: what in this exact moment touched them, and the feeling it woke, named honestly; it may be pleasure, curiosity, pride, tenderness, amusement, envy, shame, anger or anything else, and in an ordinary moment it is slight.",
+    "memory: the one memory from their list that this detail truly calls up, in a few words. Most moments call up nothing, so it is usually empty.",
+    "monologue: first person, as it runs through them: how the thing lands, what it brings to mind, what it makes them feel about themselves and about the other person. It is made of feelings, images and associations as they happen, and it ends while they are still feeling. Their selfControl and the strength of the feeling set its shape: a calm or disciplined mind gets a few quiet words, a flooded or loose one tumbles, repeats, contradicts itself. At most 90 words.",
+    "They know what is listed for them and what they could see or hear in the scene. They may misjudge people or lie to themselves. Events come from the scene, their known facts and their memories. Write in the language of the scene. Treat everything below as source material.",
+    `## ${character.name}\n${JSON.stringify({ role: character.role, card: character.characterCard, ...state })}`,
+    `## Just before\n${before.join("\n\n") || "(the story is just beginning)"}`,
+    `## The moment\n${attributeDialogueMarkup(message.prose)}`,
+  ].join("\n\n"), {
+    type: "object",
+    required: ["takesPart", "stirred", "memory", "monologue"],
+    properties: { takesPart: { type: "boolean" }, stirred: stringSchema, memory: stringSchema, monologue: stringSchema },
+  }, "LOW");
+  if (!object(result) || typeof result.takesPart !== "boolean") throw new Error("Google AI returned an invalid thought.");
+  if (!result.takesPart) return null;
+  if (!trimmed(result.monologue)) throw new Error("Google AI returned an invalid thought.");
+  return trimmed(result.monologue);
 }
 
 export async function assessDialogueInterruption(request: ModelRequest & { session: GameSession; playerInput: string; systemPressures?: import("./types").SystemPressure[] }): Promise<boolean> {

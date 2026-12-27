@@ -328,7 +328,7 @@ describe("facts the GM must not lose", () => {
   it("keeps what the player typed beside its rewrite, and adds nothing when they match", () => {
     expect(withPlayerWords("Rook whispers to her.", 'I offer ninety crowns, password "marigold"')).toContain('ninety crowns, password "marigold"');
     expect(withPlayerWords("Rook whispers to her.", "I offer a distraction to help Mara escape.")).toContain(
-      "Use them for exactly what is said, asked, offered or named, and let a purpose they state shape how the character carries out the action. Private thoughts in them stay private, and results they claim are only what the character hopes for.",
+      "Use them for exactly what is said, asked, offered or named. Private thoughts in them stay private, and results they claim are only what the character hopes for.",
     );
     expect(withPlayerWords("I wave.", " I wave. ")).toBe("I wave.");
     expect(withPlayerWords("I wave.")).toBe("I wave.");

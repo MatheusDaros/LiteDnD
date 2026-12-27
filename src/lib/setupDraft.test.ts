@@ -18,6 +18,18 @@ describe("unfinished story draft", () => {
     expect(await loadSetupDraft()).toMatchObject({ text: { step: 3, world: "A drowned city" }, art: { briefPortraits: { Mara: "data:image/png;base64,AA" } } });
   });
 
+  it("persists the source of the custom character's gender", async () => {
+    const writer = openSetupDraftWriter();
+    await writer.saveText(text({
+      properties: { gender: "Male" }, genderSource: "assistant",
+      customGender: "Female", customGenderSource: "player",
+    }));
+    expect((await loadSetupDraft())?.text).toMatchObject({
+      properties: { gender: "Male" }, genderSource: "assistant",
+      customGender: "Female", customGenderSource: "player",
+    });
+  });
+
   it("keeps no draft when nothing was written", async () => {
     const writer = openSetupDraftWriter();
     await writer.saveText(text());

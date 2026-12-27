@@ -4,12 +4,13 @@ import { ArrowUp, Bot, LoaderCircle, RotateCcw, RotateCw, Search, Sparkles, User
 import { useEffect, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
 import type { SetupAssistantChatMessage, SetupAssistantProgress, SetupAssistantResult, SetupPromptKind } from "@/lib/geminiClient";
 import { sampleSetupExamples } from "@/lib/setupExamples";
-import type { AssistantMessage, SetupChats, SetupInputs } from "@/lib/setupDraft";
+import type { AssistantMessage, SetupChats, SetupGenderSource, SetupInputs } from "@/lib/setupDraft";
 import type { CharacterSetupProperties } from "@/lib/types";
 
 export type SetupSnapshot = {
   draft: string;
   properties: CharacterSetupProperties;
+  genderSource?: SetupGenderSource;
 };
 
 type UndoRecord = {
@@ -24,10 +25,11 @@ function sameProperties(left: CharacterSetupProperties, right: CharacterSetupPro
   });
 }
 
-export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, chats, onChatsChange: setChats, inputs, onInputsChange: setInputs, onSettings, onSubmit, onApply, onRestore, onBusyChange }: {
+export function SetupAssistantChat({ kind, draft, properties, genderSource, hasKey, disabled, chats, onChatsChange: setChats, inputs, onInputsChange: setInputs, onSettings, onSubmit, onApply, onRestore, onBusyChange }: {
   kind: SetupPromptKind;
   draft: string;
   properties: CharacterSetupProperties;
+  genderSource?: SetupGenderSource;
   hasKey: boolean;
   disabled: boolean;
   chats: SetupChats;
@@ -62,7 +64,8 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
   const messages = chats[kind];
   const input = inputs[kind];
   const undoRecord = undoSnapshots[kind] ?? null;
-  const canUndo = Boolean(undoRecord && draft === undoRecord.after.draft && (kind === "world" || sameProperties(properties, undoRecord.after.properties)));
+  const canUndo = Boolean(undoRecord && draft === undoRecord.after.draft && (kind === "world" ||
+    (sameProperties(properties, undoRecord.after.properties) && genderSource === undoRecord.after.genderSource)));
   const busy = pending || disabled;
 
   function setInput(value: string) {
@@ -106,7 +109,7 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
       onSettings();
       return;
     }
-    const snapshot = { draft, properties: { ...properties } };
+    const snapshot = { draft, properties: { ...properties }, genderSource };
     const history = messages.map(({ role, text }) => ({ role, text }));
     setMessages((current) => [...current, { id: crypto.randomUUID(), role: "user", text: instruction }]);
     setInput("");
@@ -126,6 +129,8 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
         sources: result.sources,
       }]);
       if (result.draftChanged || Object.keys(result.characterProperties ?? {}).length) {
+        const nextGenderSource = result.characterProperties?.gender !== undefined && genderSource !== "player"
+          ? "assistant" : genderSource;
         setUndoSnapshots((current) => ({ ...current, [kind]: {
           before: snapshot,
           after: {
@@ -133,8 +138,9 @@ export function SetupAssistantChat({ kind, draft, properties, hasKey, disabled, 
             properties: {
               ...properties,
               ...result.characterProperties,
-              ...(properties.gender ? { gender: properties.gender } : {}),
+              ...(genderSource === "player" ? { gender: properties.gender } : {}),
             },
+            genderSource: nextGenderSource,
           },
         } }));
         onApply(result);

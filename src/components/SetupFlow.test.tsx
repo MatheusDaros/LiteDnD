@@ -90,6 +90,59 @@ it("does not overwrite a player-selected gender with a character draft", async (
   await applyCharacterDraftGender("Female", { gender: "Male" });
 });
 
+function setTextareaValue(textarea: HTMLTextAreaElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+  setter?.call(textarea, value);
+  textarea.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+it("lets later assistant results replace an assistant-set gender", async () => {
+  writer.saveText.mockResolvedValue(undefined);
+  writer.saveArt.mockResolvedValue(undefined);
+  const initialDraft: SetupDraft = {
+    ...draft,
+    text: { ...draft.text, step: 3, character: "A courier.", properties: {}, inputs: { world: "", character: "Set a gender." } },
+  };
+  const onAssistant = vi.fn()
+    .mockResolvedValueOnce({ reply: "A man.", draftChanged: false, draft: "", characterProperties: { gender: "Male" } })
+    .mockResolvedValueOnce({ reply: "A woman.", draftChanged: false, draft: "", characterProperties: { gender: "Female" } });
+  await withSetup({ initialDraft, onAssistant }, async (container) => {
+    const submit = container.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ask the character assistant"]')!;
+    const gender = container.querySelector<HTMLSelectElement>('select[required]')!;
+    await act(async () => { submit.click(); });
+    expect(gender.value).toBe("Male");
+
+    await act(async () => {
+      setTextareaValue(input, "Change the gender.");
+      submit.click();
+    });
+    expect(onAssistant).toHaveBeenCalledTimes(2);
+    expect(gender.value).toBe("Female");
+  });
+});
+
+it("keeps a player-selected gender against a later assistant result", async () => {
+  writer.saveText.mockResolvedValue(undefined);
+  writer.saveArt.mockResolvedValue(undefined);
+  const initialDraft: SetupDraft = {
+    ...draft,
+    text: { ...draft.text, step: 3, character: "A courier.", properties: {}, inputs: { world: "", character: "Set a gender." } },
+  };
+  const onAssistant = vi.fn().mockResolvedValue({
+    reply: "A man.", draftChanged: false, draft: "", characterProperties: { gender: "Male" },
+  });
+  await withSetup({ initialDraft, onAssistant }, async (container) => {
+    const gender = container.querySelector<HTMLSelectElement>('select[required]')!;
+    await act(async () => {
+      gender.value = "Female";
+      gender.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await act(async () => { container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click(); });
+    expect(gender.value).toBe("Female");
+  });
+});
+
 it("leaves gender empty when the character draft omits it", async () => {
   await applyCharacterDraftGender(undefined, {});
 });

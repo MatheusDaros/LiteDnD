@@ -5,6 +5,7 @@ import {
   generateTurnaroundReferences,
   assessDialogueInterruption,
   assessSceneVolatility,
+  assessItemsChanged,
   generateIdentityCard,
   generateNpcThought,
   directSceneImagePrompt,
@@ -1028,13 +1029,20 @@ export async function runDialogueExchange({
   });
   if (!next) throw new Error("Dialogue was interrupted.");
   onMessage?.(gmMessage, next);
+  const itemsChanged = interrupt || next.activeDialogue?.itemsUnsaved ? false
+    : assessItemsChanged({ apiKey, model: models.decisionModel, session: next, onGenerationCost });
   // a lost roll or a lie gone wrong can turn the talk dangerous in ways nobody could foresee before the reply
   if (!interrupt) {
     const danger = await readDanger({ session, input, prose: text, apiKey, models, onGenerationCost });
     if (danger && !danger.ended) return { interrupted: true };
   }
-  // long conversations batch-extract every 10 exchanges without leaving dialogue mode
-  if (next.activeDialogue && next.activeDialogue.exchangesSinceExtraction >= 10) {
+  // what changes hands is saved right away, and stays marked until it is; the rest of a long
+  // conversation is saved every 10 exchanges without leaving dialogue mode
+  if (await itemsChanged) {
+    update((current) => current.activeDialogue ? { ...current, activeDialogue: { ...current.activeDialogue, itemsUnsaved: true } } : null);
+  }
+  const talk = read()?.activeDialogue;
+  if (!interrupt && talk && (talk.itemsUnsaved || talk.exchangesSinceExtraction >= 10)) {
     onProgress?.("saving");
     await extractDialogueBatch({ read, update, apiKey, models, onRetry }).catch(() => {});
   }
@@ -1083,7 +1091,7 @@ export async function extractDialogueBatch({ read, update, apiKey, models, onRet
         activeMessages,
         characterFacts: ledgerUpdate.characterFacts,
         ledger: ledgerUpdate.ledger,
-        ...(current.activeDialogue ? { activeDialogue: { ...current.activeDialogue, exchangesSinceExtraction: 0 } } : {}),
+        ...(current.activeDialogue ? { activeDialogue: { ...current.activeDialogue, exchangesSinceExtraction: 0, itemsUnsaved: undefined } } : {}),
       };
     });
     // NPCs in the conversation — or first introduced by this batch (arrivals mid-dialogue) — earn identity cards

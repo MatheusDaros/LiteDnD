@@ -17,6 +17,7 @@ const io = vi.hoisted(() => ({
   extractLedgerUpdate: vi.fn(),
   generateIdentityCard: vi.fn(),
   generateNpcThought: vi.fn(),
+  assessItemsChanged: vi.fn(),
   directSceneImagePrompt: vi.fn(),
   generateSceneImage: vi.fn(),
   generateReferencePortrait: vi.fn(),
@@ -74,6 +75,7 @@ beforeEach(() => {
     characterCard: { lesson: "l", wantAndFear: "w", attention: "a", reactions: [{ when: "teased", does: "ends the talk" }], talk: "short and dry", contradiction: "c", selfControl: "tight", memories: [] },
     agenda: { want: "protect the gate", scheme: "stall strangers", leverage: "the keys", progress: "watching" },
   });
+  io.assessItemsChanged.mockResolvedValue(false);
   io.deleteSceneImages.mockResolvedValue(undefined);
 });
 
@@ -1625,6 +1627,41 @@ describe("the block a conversation plays out in", () => {
     io.streamNarration.mockResolvedValueOnce("SERAH: The patrols doubled.");
     return runDialogueExchange({ ...settings, ...access, session: access.read(), input: "I ask about the bell", onProse: vi.fn() });
   };
+
+  const tube = { inventory: [{ op: "add" as const, id: "tube", name: "brass tube", quantity: 1, holder: { type: "player" as const } }] };
+
+  it("saves an item the moment it changes hands, and only once", async () => {
+    const access = await start();
+    io.assessItemsChanged.mockResolvedValueOnce(true);
+    io.extractLedgerUpdate.mockResolvedValueOnce(tube);
+    await talk(access);
+    expect(access.read().ledger.inventory).toMatchObject([{ name: "brass tube", quantity: 1 }]);
+    expect(access.read().activeDialogue).toMatchObject({ exchangesSinceExtraction: 0 });
+    io.extractLedgerUpdate.mockClear();
+    await talk(access);
+    expect(io.extractLedgerUpdate).not.toHaveBeenCalled();
+    expect(access.read().ledger.inventory).toHaveLength(1);
+  });
+
+  it("leaves offers and promises alone", async () => {
+    const access = await start();
+    io.extractLedgerUpdate.mockClear();
+    await talk(access);
+    expect(io.extractLedgerUpdate).not.toHaveBeenCalled();
+    expect(access.read().activeDialogue).toMatchObject({ exchangesSinceExtraction: 1 });
+  });
+
+  it("tries again after the next exchange when saving a handover failed", async () => {
+    const access = await start();
+    io.assessItemsChanged.mockResolvedValueOnce(true);
+    io.extractLedgerUpdate.mockRejectedValueOnce(new Error("busy")).mockRejectedValueOnce(new Error("busy"));
+    await talk(access);
+    expect(access.read().activeDialogue).toMatchObject({ itemsUnsaved: true, exchangesSinceExtraction: 1 });
+    io.extractLedgerUpdate.mockResolvedValueOnce(tube);
+    await talk(access);
+    expect(access.read().ledger.inventory).toMatchObject([{ name: "brass tube", quantity: 1 }]);
+    expect(access.read().activeDialogue?.itemsUnsaved).toBeUndefined();
+  });
 
   it("holds every exchange and closes with what came of it", async () => {
     const access = await start();

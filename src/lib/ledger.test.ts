@@ -163,6 +163,46 @@ describe("inventory ownership transitions", () => {
   });
 });
 
+describe("trades", () => {
+  const mara = { type: "character" as const, characterId: "mara" };
+  const goods = { op: "add" as const, id: "item_rope", name: "rope", quantity: 1, holder: { type: "player" as const }, tradeId: "rope-sale" };
+  const pay = (quantity: number) => ({ op: "move" as const, itemId: "item_coins", quantity, to: mara, tradeId: "rope-sale" });
+  const held = (result: ReturnType<typeof apply>) => result.ledger.inventory.map(({ name, quantity, holder }) => `${quantity} ${name} ${holder.type}`).sort();
+
+  it("records goods and payment together", () => {
+    const result = apply({ inventory: [goods, pay(3)] });
+    expect(result.rejected).toEqual([]);
+    expect(held(result)).toEqual(["1 iron key player", "1 rope player", "2 gold coins player", "3 gold coins character"]);
+  });
+
+  it.each([["payment last", [goods, pay(9)]], ["payment first", [pay(9), goods]]])("records neither when the payment fails: %s", (_name, inventory) => {
+    const result = apply({ inventory });
+    expect(held(result)).toEqual(held(apply({})));
+    expect(result.rejected).toHaveLength(2);
+  });
+
+  it("runs a trade in the order given, so coins credited in between can pay for it", () => {
+    const wage = { op: "add" as const, name: "gold coins", quantity: 4, holder: { type: "player" as const } };
+    const result = apply({ inventory: [goods, wage, pay(9)] });
+    expect(result.rejected).toEqual([]);
+    expect(held(result)).toEqual(["1 iron key player", "1 rope player", "9 gold coins character"]);
+  });
+
+  it("keeps a sound trade when another one fails", () => {
+    const lamp = [{ op: "add" as const, id: "item_lamp", name: "lamp", holder: { type: "player" as const }, tradeId: "lamp" }, { op: "move" as const, itemId: "item_coins", quantity: 4, to: mara, tradeId: "lamp" }];
+    const result = apply({ inventory: [goods, pay(9), ...lamp] });
+    expect(held(result)).toEqual(["1 gold coins player", "1 iron key player", "1 lamp player", "4 gold coins character"]);
+    expect(result.rejected.map(({ index }) => index).sort()).toEqual([0, 1]);
+  });
+
+  it("does not hold other changes to a failed trade, wherever they sit", () => {
+    const key = { op: "move" as const, itemId: "item_key", to: mara };
+    const result = apply({ inventory: [goods, key, pay(9), { op: "add", id: "item_bun", name: "bun", holder: { type: "player" } }] });
+    expect(held(result)).toEqual(["1 bun player", "1 iron key character", "5 gold coins player"]);
+    expect(result.rejected.map(({ index }) => index).sort()).toEqual([0, 2]);
+  });
+});
+
 describe("journal provenance and audience validation", () => {
 
   it("allows informed testimony at the speaker's location but keeps it distinct from world truth", () => {

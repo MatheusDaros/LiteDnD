@@ -108,7 +108,8 @@ it("keeps extraction input compact instead of resending the whole chapter transc
   // → 12100 for contextual magnitude judgment guidance + socialImpact visibility in the
   // journal slice — the model cannot judge repetition against history it cannot see
   // → 12250 so a recorded death lasts until its cause of return is named
-  expect(prompt.length).toBeLessThan(12250);
+  // → 12400 so the two sides of a bargain are recorded together (tradeId)
+  expect(prompt.length).toBeLessThan(12400);
 });
 
 

@@ -181,6 +181,20 @@ describe("trades", () => {
     expect(result.rejected).toHaveLength(2);
   });
 
+  it("runs a trade in the order given, so coins credited in between can pay for it", () => {
+    const wage = { op: "add" as const, name: "gold coins", quantity: 4, holder: { type: "player" as const } };
+    const result = apply({ inventory: [goods, wage, pay(9)] });
+    expect(result.rejected).toEqual([]);
+    expect(held(result)).toEqual(["1 iron key player", "1 rope player", "9 gold coins character"]);
+  });
+
+  it("keeps a sound trade when another one fails", () => {
+    const lamp = [{ op: "add" as const, id: "item_lamp", name: "lamp", holder: { type: "player" as const }, tradeId: "lamp" }, { op: "move" as const, itemId: "item_coins", quantity: 4, to: mara, tradeId: "lamp" }];
+    const result = apply({ inventory: [goods, pay(9), ...lamp] });
+    expect(held(result)).toEqual(["1 gold coins player", "1 iron key player", "1 lamp player", "4 gold coins character"]);
+    expect(result.rejected.map(({ index }) => index).sort()).toEqual([0, 1]);
+  });
+
   it("does not hold other changes to a failed trade, wherever they sit", () => {
     const key = { op: "move" as const, itemId: "item_key", to: mara };
     const result = apply({ inventory: [goods, key, pay(9), { op: "add", id: "item_bun", name: "bun", holder: { type: "player" } }] });

@@ -669,27 +669,34 @@ export function applyLedgerPatch(
     }
   };
 
+  // operations run in the order given; a trade with a rejected part is left out and the rest run again without it
   const operations = [...(patch.inventory ?? []).entries()];
-  const settledTrades = new Set<string>();
-  for (const [index, operation] of operations) {
-    const tradeId = clean(operation.tradeId);
-    if (!tradeId) {
+  const inventoryBefore = structuredClone(ledger.inventory);
+  const rejectedBefore = rejected.length;
+  const failedTrades = new Map<string, LedgerRejection[]>();
+  for (;;) {
+    ledger.inventory = structuredClone(inventoryBefore);
+    pendingFolds.length = 0;
+    rejected.length = rejectedBefore;
+    let failed: string | undefined;
+    for (const [index, operation] of operations) {
+      const tradeId = clean(operation.tradeId);
+      if (failedTrades.has(tradeId)) continue;
+      const count = rejected.length;
       applyOperation(operation, index);
-      continue;
+      if (!tradeId || rejected.length === count) continue;
+      failedTrades.set(tradeId, rejected.slice(count));
+      failed = tradeId;
+      break;
     }
-    if (settledTrades.has(tradeId)) continue;
-    settledTrades.add(tradeId);
-    const inventoryBefore = structuredClone(ledger.inventory);
-    const foldsBefore = pendingFolds.length;
-    const rejectedBefore = rejected.length;
-    const trade = operations.filter(([, entry]) => clean(entry.tradeId) === tradeId);
-    for (const [position, entry] of trade) applyOperation(entry, position);
-    if (rejected.length === rejectedBefore) continue;
-    ledger.inventory = inventoryBefore;
-    pendingFolds.length = foldsBefore;
-    const failed = new Set(rejected.slice(rejectedBefore).map((rejection) => rejection.index));
-    for (const [position] of trade) {
-      if (!failed.has(position)) rejectionsPush(rejected, "inventory", position, "Another part of this trade could not be recorded.");
+    if (!failed) break;
+  }
+  for (const [tradeId, reasons] of failedTrades) {
+    rejected.push(...reasons);
+    for (const [index, operation] of operations) {
+      if (clean(operation.tradeId) === tradeId && !reasons.some((reason) => reason.index === index)) {
+        rejectionsPush(rejected, "inventory", index, "Another part of this trade could not be recorded.");
+      }
     }
   }
 

@@ -743,6 +743,7 @@ export default function GameView() {
     ],
     session.characterFacts.filter(({ isPlayer }) => !isPlayer).map(({ id, name, role }) => [id, name, role]),
   ]) : "";
+  const startingRelationshipLoadAttempts = useRef(new Set<string>());
   const streamTurn = useStreamTurn(sessionId);
   const activeStream = streamTurn !== null;
   const streamDraftVisible = activeStream && streamTurn === session?.turnCount;
@@ -977,9 +978,14 @@ export default function GameView() {
 
   const inferLoadedStartingRelationships = useEffectEvent(() => {
     if (campaigns.loading || campaigns.unavailable || driveSyncing || !session || !settings.apiKey) return;
+    const stream = streamStore.read();
+    const streamForSession = stream?.id === session.id ? stream : null;
+    const operationForSession = operationStore.read() !== null && campaignStore.read().activeId === session.id;
+    if (operationForSession || streamForSession?.progress.phase === "saving" || streamForSession) return;
     const latest = session.activeMessages.findLast(({ role }) => role === "gm");
     if (session.startingRelationshipsDone || latest?.turnNumber !== 1 || latest.closingBeat || latest.dialogue ||
-      !session.characterFacts.some(({ isPlayer }) => !isPlayer)) return;
+      !session.characterFacts.some(({ isPlayer }) => !isPlayer) || startingRelationshipLoadAttempts.current.has(session.id)) return;
+    startingRelationshipLoadAttempts.current.add(session.id);
     void inferStartingRelationshipsInBackground({
       session, apiKey: settings.apiKey, models: settings.models,
       read: () => read(session.id), update: update(session.id),
@@ -987,7 +993,7 @@ export default function GameView() {
   });
   useEffect(() => {
     inferLoadedStartingRelationships();
-  }, [campaigns.loading, startingRelationshipLoadKey, settings.apiKey, settings.models, driveSyncing]);
+  }, [campaigns.loading, startingRelationshipLoadKey, settings.apiKey, settings.models, driveSyncing, operation, activeStream]);
 
   function generationCostReporter(sessionId: string, turnNumber?: number): GenerationCostReporter {
     return sessionGenerationCostReporter(sessionId, update(sessionId), turnNumber);

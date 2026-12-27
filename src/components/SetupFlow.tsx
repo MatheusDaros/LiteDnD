@@ -266,7 +266,7 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
           customGenderSourceStash.current = undefined;
           return { ...current, name: "", ...(stashedGender ? { gender: stashedGender } : {}) };
         });
-        if (stashedGender) setGenderSource(stashedGenderSource ?? "assistant");
+        if (stashedGender) setGenderSource(stashedGenderSource ?? "player");
         if (adopted.portrait) setPortrait((current) => current === adopted.portrait ? undefined : current);
       }
       const stashedDraft = customDraftStash.current;
@@ -350,7 +350,7 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
       // must never overwrite what the player picked for their own character
       if (current.gender) {
         customGenderStash.current = current.gender;
-        customGenderSourceStash.current = genderSourceWasRecorded.current ? genderSourceRef.current ?? "assistant" : "assistant";
+        customGenderSourceStash.current = genderSourceWasRecorded.current ? genderSourceRef.current ?? "player" : "player";
       }
       return { ...current, name: entity.name };
     });
@@ -386,7 +386,7 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
         customGenderSourceStash.current = undefined;
         return { ...current, name: "", ...(stashedGender ? { gender: stashedGender } : {}) };
       });
-      if (restoringCustom && stashedGender) setGenderSource(stashedGenderSource ?? "assistant");
+      if (restoringCustom && stashedGender) setGenderSource(stashedGenderSource ?? "player");
       if (adopted.portrait) setPortrait((current) => current === adopted.portrait ? undefined : current);
     }
     const seed = playingAsSeed.current;

@@ -853,7 +853,7 @@ function validAbsences(value: unknown): boolean {
 function validDeclinedDiceCheckEntry(value: unknown, anchorMessageId: string | undefined): value is NonNullable<GameSession["declinedDiceChecks"]>[number] {
   if (!record(value) || typeof anchorMessageId !== "string" || value.anchorMessageId !== anchorMessageId ||
       typeof value.rawInput !== "string" || !value.rawInput.trim() ||
-      !["sandbox", "easy", "normal", "hard"].includes(String(value.difficulty)) ||
+      typeof value.difficulty !== "string" || !["sandbox", "easy", "normal", "hard"].includes(value.difficulty) ||
       !optionalText(value.typedInput) || Object.hasOwn(value, "roll")) return false;
   return validPendingDiceCheck({ plan: value.plan, status: "awaiting-confirmation" });
 }

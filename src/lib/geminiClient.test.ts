@@ -823,7 +823,7 @@ describe("generateSceneImage", () => {
         { type: "text", text: IMAGE_STYLE_CONTRACT + " " + request.primaryPrompt },
         ...Array(14).fill({ type: "image", mime_type: "image/png", data: "AA==" }),
       ],
-    });
+    }, { retries: { strategy: "none" } });
     expect(sdk.options.at(-1)).toMatchObject({ httpOptions: { retryOptions: { attempts: 1 } } });
   });
 
@@ -841,7 +841,7 @@ describe("generateSceneImage", () => {
     await generateSceneImage({ ...request, referenceImages: [] });
     expect(sdk.interact).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       input: [{ type: "text", text: "Ink-wash woodcut prints. " + request.primaryPrompt }],
-    }));
+    }), { retries: { strategy: "none" } });
     vi.unstubAllGlobals();
   });
 
@@ -896,16 +896,27 @@ describe("generateSceneImage", () => {
     }
   });
 
-  it("does not retry a bad request or a 503 without UNAVAILABLE", async () => {
+  it("does not retry a bad request but retries generic-text 503 overloads", async () => {
     const badRequest = Object.assign(new Error("Invalid image request."), { status: 400 });
     sdk.interact.mockRejectedValueOnce(badRequest);
     await expect(generateSceneImage({ ...request, referenceImages: [] })).rejects.toBe(badRequest);
     expect(sdk.interact).toHaveBeenCalledTimes(1);
 
-    const unavailableMessageMissing = Object.assign(new Error("Backend maintenance."), { status: 503 });
-    sdk.interact.mockRejectedValueOnce(unavailableMessageMissing);
-    await expect(generateSceneImage({ ...request, referenceImages: [] })).rejects.toBe(unavailableMessageMissing);
-    expect(sdk.interact).toHaveBeenCalledTimes(2);
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    try {
+      const overload = Object.assign(new Error("Backend maintenance."), { status: 503 });
+      sdk.interact.mockRejectedValueOnce(overload).mockResolvedValueOnce({ output_image: { mime_type: "image/webp", data: "AQ==" } });
+      const result = generateSceneImage({ ...request, referenceImages: [] });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sdk.interact).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await expect(result).resolves.toBe("data:image/webp;base64,AQ==");
+      expect(sdk.interact).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
   });
 
   it("retries a 503 UNAVAILABLE once", async () => {
@@ -921,6 +932,35 @@ describe("generateSceneImage", () => {
       await vi.advanceTimersByTimeAsync(10_000);
       await expect(result).resolves.toBe("data:image/webp;base64,AQ==");
       expect(sdk.interact).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("retries nested cause and JSON error-body shapes", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    try {
+      const nestedResourceError = new Error("wrapped request failure", {
+        cause: new Error(JSON.stringify({ error: { code: "RESOURCE_EXHAUSTED" } })),
+      });
+      const nested503 = Object.assign(new Error("wrapped overload"), {
+        error: { error: { status: 503, message: "backend busy" } },
+      });
+      sdk.interact
+        .mockRejectedValueOnce(nestedResourceError)
+        .mockRejectedValueOnce(nested503)
+        .mockResolvedValueOnce({ output_image: { mime_type: "image/webp", data: "AQ==" } });
+      const result = generateSceneImage({ ...request, referenceImages: [] });
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sdk.interact).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(sdk.interact).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(30_000);
+      await expect(result).resolves.toBe("data:image/webp;base64,AQ==");
+      expect(sdk.interact).toHaveBeenCalledTimes(3);
     } finally {
       vi.useRealTimers();
       vi.restoreAllMocks();

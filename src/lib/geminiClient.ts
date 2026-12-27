@@ -1936,17 +1936,43 @@ const imageDataUrl = /^data:(image\/[a-z0-9.+-]+);base64,([a-z0-9+/]+={0,2})$/i;
 const imageRetryDelays = [10_000, 30_000] as const;
 
 function imageRequestCanRetry(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
-  const value = error as { status?: unknown; code?: unknown; message?: unknown; error?: unknown };
-  const nested = typeof value.error === "object" && value.error !== null
-    ? value.error as { status?: unknown; code?: unknown; message?: unknown }
-    : undefined;
-  const statuses = [value.status, value.code, nested?.status, nested?.code];
-  const details = [...statuses, value.message, nested?.message]
-    .filter((item): item is string => typeof item === "string")
-    .join(" ");
-  if (statuses.includes(429) || /\bRESOURCE(?:_| )EXHAUSTED\b/i.test(details)) return true;
-  return statuses.includes(503) && /\bUNAVAILABLE\b|service unavailable/i.test(details);
+  const pending: unknown[] = [error];
+  const visited = new Set<object>();
+  while (pending.length) {
+    const current = pending.pop();
+    if (typeof current === "string") {
+      if (/\bRESOURCE(?:_| )EXHAUSTED\b/i.test(current)) return true;
+      const jsonStart = current.indexOf("{");
+      if (jsonStart >= 0) {
+        try {
+          pending.push(JSON.parse(current.slice(jsonStart)));
+        } catch {
+          // The string is not a JSON error body.
+        }
+      }
+      continue;
+    }
+    if (typeof current !== "object" || current === null || visited.has(current)) continue;
+    visited.add(current);
+    const value = current as {
+      status?: unknown;
+      statusCode?: unknown;
+      code?: unknown;
+      message?: unknown;
+      error?: unknown;
+      cause?: unknown;
+      data$?: unknown;
+      body?: unknown;
+      response?: unknown;
+    };
+    const statuses = [value.status, value.statusCode, value.code];
+    if (statuses.some((status) => status === 503 || status === "503")) return true;
+    if (statuses.some((status) => status === 429 || status === "429")) return true;
+    if ([...statuses, value.message].some((detail) =>
+      typeof detail === "string" && /\bRESOURCE(?:_| )EXHAUSTED\b/i.test(detail))) return true;
+    pending.push(value.message, value.error, value.cause, value.data$, value.body, value.response);
+  }
+  return false;
 }
 
 function imageAbortError(): Error {

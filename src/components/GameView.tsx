@@ -976,7 +976,7 @@ export default function GameView() {
   }
 
   const inferLoadedStartingRelationships = useEffectEvent(() => {
-    if (campaigns.loading || campaigns.unavailable || !session || !settings.apiKey) return;
+    if (campaigns.loading || campaigns.unavailable || driveSyncing || !session || !settings.apiKey) return;
     const latest = session.activeMessages.findLast(({ role }) => role === "gm");
     if (session.startingRelationshipsDone || latest?.turnNumber !== 1 || latest.closingBeat || latest.dialogue ||
       !session.characterFacts.some(({ isPlayer }) => !isPlayer)) return;
@@ -987,7 +987,7 @@ export default function GameView() {
   });
   useEffect(() => {
     inferLoadedStartingRelationships();
-  }, [campaigns.loading, startingRelationshipLoadKey, settings.apiKey, settings.models]);
+  }, [campaigns.loading, startingRelationshipLoadKey, settings.apiKey, settings.models, driveSyncing]);
 
   function generationCostReporter(sessionId: string, turnNumber?: number): GenerationCostReporter {
     return sessionGenerationCostReporter(sessionId, update(sessionId), turnNumber);

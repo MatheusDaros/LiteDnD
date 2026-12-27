@@ -171,9 +171,9 @@ export async function inferStartingRelationshipsInBackground({
       const accepted = patch.journal?.filter((_, index) => !rejectedJournalIndexes.has(index)) ?? [];
       const opening = current.activeMessages.find(({ role, turnNumber, closingBeat, dialogue }) =>
         role === "gm" && turnNumber === 1 && !closingBeat && !dialogue);
-      const activeIndex = opening ? current.activeMessages.indexOf(opening) : -1;
+      if (!opening) return null;
+      const activeIndex = current.activeMessages.indexOf(opening);
       if (activeIndex < 0) return null;
-      const opening = current.activeMessages[activeIndex];
       const priorPatch = opening.ledgerPatch ?? {};
       const ledgerPatch = { ...priorPatch, journal: [...(priorPatch.journal ?? []), ...accepted] };
       const activeMessages = [...current.activeMessages];

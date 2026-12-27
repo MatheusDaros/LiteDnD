@@ -58,6 +58,8 @@ export interface InventoryOperation {
   to?: InventoryHolder;
   state?: string;
   clearState?: boolean;
+  /** Shared by the operations of one trade: they are recorded together or not at all. */
+  tradeId?: string;
 }
 
 export interface JournalEntryPatch {
@@ -519,24 +521,24 @@ export function applyLedgerPatch(
   // update ops that make a stack identical to another queue here and fold after the patch
   const pendingFolds: string[] = [];
 
-  for (const [index, operation] of (patch.inventory ?? []).entries()) {
+  const applyOperation = (operation: InventoryOperation, index: number) => {
     const reject = (reason: string) => rejectionsPush(rejected, "inventory", index, reason);
     if (!validQuantity(operation.quantity)) {
       reject("Inventory quantity must be a positive integer.");
-      continue;
+      return;
     }
     const rawTargetHolder = operation.op === "add" ? operation.holder ?? operation.to : operation.to ?? (operation.op === "move" ? operation.holder : undefined);
     const targetHolder = rawTargetHolder ? normalizeHolder(rawTargetHolder) : undefined;
     if ((operation.op === "add" || operation.op === "move") && (!targetHolder || !holderValid(targetHolder, characterIds(), locationIds()))) {
       reject("Inventory holder does not exist.");
-      continue;
+      return;
     }
 
     if (operation.op === "add") {
       const name = clean(operation.name);
       if (!name || !targetHolder) {
         reject("Added inventory requires a name and holder.");
-        continue;
+        return;
       }
       const id = clean(operation.id);
       const quantity = operation.quantity ?? 1;
@@ -555,46 +557,46 @@ export function applyLedgerPatch(
         existingStack.updatedTurn = turnNumber;
       } else if (existingStack) {
         reject("Inventory item id already exists.");
-        continue;
+        return;
       } else {
         if (id && itemById(id)) {
           reject("Inventory item id already exists.");
-          continue;
+          return;
         }
         ledger.inventory.push({
           id: id || newId("item"), name: canonical.name, quantity, holder,
           ...(canonical.state ? { state: canonical.state } : {}), firstTurn: turnNumber, updatedTurn: turnNumber,
         });
       }
-      continue;
+      return;
     }
 
     const item = itemById(operation.itemId);
     if (!item) {
       reject("Inventory item does not exist.");
-      continue;
+      return;
     }
 
     if (operation.op === "remove") {
       const quantity = operation.quantity ?? item.quantity;
       if (quantity > item.quantity) {
         reject("Cannot remove more items than the stack holds.");
-        continue;
+        return;
       }
       item.quantity -= quantity;
       item.updatedTurn = turnNumber;
       if (item.quantity === 0) ledger.inventory = ledger.inventory.filter((entry) => entry.id !== item.id);
-      continue;
+      return;
     }
 
     if (operation.op === "update") {
       if (operation.state !== undefined && operation.clearState) {
         reject("Inventory state cannot be set and cleared together.");
-        continue;
+        return;
       }
       if (operation.name !== undefined && !clean(operation.name)) {
         reject("Inventory name cannot be blank.");
-        continue;
+        return;
       }
       if (operation.name !== undefined) item.name = clean(operation.name);
       if (operation.clearState) delete item.state;
@@ -614,28 +616,28 @@ export function applyLedgerPatch(
       // an id later operations in this same patch may still reference: extraction wrote the
       // whole patch against the pre-patch state. defer the fold to the end of the patch.
       pendingFolds.push(item.id);
-      continue;
+      return;
     }
 
     if (operation.op === "move") {
       if (!targetHolder) {
         reject("Inventory move requires a destination.");
-        continue;
+        return;
       }
       if (operation.state !== undefined && operation.clearState) {
         reject("Inventory state cannot be set and cleared together.");
-        continue;
+        return;
       }
       if (operation.state !== undefined && !clean(operation.state)) {
         reject("Inventory state cannot be blank; clear it explicitly instead.");
-        continue;
+        return;
       }
       const quantity = operation.quantity ?? item.quantity;
       if (quantity > item.quantity) {
         reject("Cannot move more items than the stack holds.");
-        continue;
+        return;
       }
-      if (sameHolder(item.holder, targetHolder)) continue;
+      if (sameHolder(item.holder, targetHolder)) return;
       const movedState = operation.clearState ? undefined : operation.state !== undefined ? clean(operation.state) : item.state;
       const targetStack = ledger.inventory.find((entry) => entry.id !== item.id && sameStack(entry, item.name, movedState, targetHolder));
       if (quantity === item.quantity && !targetStack) {
@@ -664,6 +666,30 @@ export function applyLedgerPatch(
         }
         if (item.quantity === 0) ledger.inventory = ledger.inventory.filter((entry) => entry.id !== item.id);
       }
+    }
+  };
+
+  const operations = [...(patch.inventory ?? []).entries()];
+  const settledTrades = new Set<string>();
+  for (const [index, operation] of operations) {
+    const tradeId = clean(operation.tradeId);
+    if (!tradeId) {
+      applyOperation(operation, index);
+      continue;
+    }
+    if (settledTrades.has(tradeId)) continue;
+    settledTrades.add(tradeId);
+    const inventoryBefore = structuredClone(ledger.inventory);
+    const foldsBefore = pendingFolds.length;
+    const rejectedBefore = rejected.length;
+    const trade = operations.filter(([, entry]) => clean(entry.tradeId) === tradeId);
+    for (const [position, entry] of trade) applyOperation(entry, position);
+    if (rejected.length === rejectedBefore) continue;
+    ledger.inventory = inventoryBefore;
+    pendingFolds.length = foldsBefore;
+    const failed = new Set(rejected.slice(rejectedBefore).map((rejection) => rejection.index));
+    for (const [position] of trade) {
+      if (!failed.has(position)) rejectionsPush(rejected, "inventory", position, "Another part of this trade could not be recorded.");
     }
   }
 
@@ -984,6 +1010,7 @@ export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
         to: parseHolder(operation.to),
         state: optionalString(operation.state, `inventory.${index}.state`),
         clearState: optionalBoolean(operation.clearState, `inventory.${index}.clearState`),
+        tradeId: optionalString(operation.tradeId, `inventory.${index}.tradeId`),
       };
     });
   }

@@ -474,6 +474,8 @@ export interface ActiveDialogue {
   volatility: "calm" | "volatile";
   /** Number of exchanges since the last batched extraction. */
   exchangesSinceExtraction: number;
+  /** Something changed hands and is not in the ledger yet; kept until an extraction succeeds. */
+  itemsUnsaved?: true;
   /** The scene broke in; kept until the conversation actually closes, however many tries that takes. */
   interrupted?: true;
   /** What each person was away for: everything after one message (or from the start) until another. Still away while `until` is missing. */

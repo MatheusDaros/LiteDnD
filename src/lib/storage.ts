@@ -855,6 +855,7 @@ export function validBundleSession(value: unknown): value is GameSession {
       typeof value.activeDialogue.startedAtTurn === "number" &&
       (value.activeDialogue.volatility === "calm" || value.activeDialogue.volatility === "volatile") &&
       typeof value.activeDialogue.exchangesSinceExtraction === "number" &&
+      (value.activeDialogue.itemsUnsaved === undefined || value.activeDialogue.itemsUnsaved === true) &&
       (value.activeDialogue.interrupted === undefined || value.activeDialogue.interrupted === true) &&
       validAbsences(value.activeDialogue.absences))) &&
     (value.playerProperties === undefined || (record(value.playerProperties) &&

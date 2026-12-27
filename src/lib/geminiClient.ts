@@ -1572,6 +1572,7 @@ export const ledgerPatchJsonSchema = {
           to: ledgerHolderSchema,
           state: stringSchema,
           clearState: { type: "boolean" },
+          tradeId: stringSchema,
         },
       },
     },
@@ -1865,6 +1866,27 @@ export async function assessConversationShift(request: ModelRequest & { session:
     return { joining, leaving, ends: false };
   } catch {
     return none;
+  }
+}
+
+/** Whether anything physical was handed over, taken, paid, found or used up in the latest exchange.
+ *  An unanswered question counts as yes: looking again costs one call, a missed handover costs the player the item. */
+export async function assessItemsChanged(request: ModelRequest & { session: GameSession }): Promise<boolean> {
+  const { apiKey, model, session } = request;
+  const lines = session.activeMessages.filter(({ dialogue }) => dialogue).slice(-6).map(({ role, rawText }) => `${role}: ${stripDialogueMarkup(rawText).slice(0, 900)}`);
+  try {
+    const response = await createClient(apiKey, QUICK_CALL_MS).decisions.create({
+      api_version: "v1beta",
+      model,
+      input: JSON.stringify({ earlier: lines.slice(0, -2), latestExchange: lines.slice(-2) }),
+      questions: {
+        itemsChanged: { type: "noul", instructions: "true if, within latestExchange, an object or money actually changes hands or place, or is found, used up, broken or lost: given and accepted, taken, stolen, paid, picked up, put down for someone, eaten, spent. An agreed trade counts once the goods or the payment are handed over. false while it is only offered, asked for, promised, priced, refused, shown, described or talked about, and false when the handover happened in earlier rather than in latestExchange." },
+      },
+    });
+    reportMeasuredCost(request, "turn-decisions", generationUsageFromInteraction(response.usage));
+    return votedYes(response.answers?.itemsChanged);
+  } catch {
+    return true;
   }
 }
 

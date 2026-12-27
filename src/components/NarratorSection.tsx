@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Loader2, Plus, Sparkles, Trash2, UserRound } from "lucide-react";
+import { describeTurnFailure } from "@/lib/turnFailure";
 import { useState } from "react";
 import { generateReferencePortrait } from "@/lib/geminiClient";
 import { allNarrators, NARRATOR_AXIS_LABELS, type NarratorAxes, type NarratorPersona, type PlayerProfile } from "@/lib/narrator";
@@ -194,7 +195,7 @@ export function NarratorSection({ apiKey, imageModel, onGenerationCost }: {
       await saveSceneImage(`narrator-portrait-${persona.id}`, dataUrl);
       setPortraitVersion((version) => version + 1);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Portrait generation failed.");
+      setError(describeTurnFailure(cause, "The portrait could not be generated. Try again in a moment."));
     } finally {
       setGeneratingPortrait(null);
     }

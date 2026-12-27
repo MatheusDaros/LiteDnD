@@ -80,6 +80,7 @@ const scenarios: Scenario[] = [
   { id: "combined-mixed", input: "I pick the lock and slip past the guard without him noticing.", expect: { requiresCheck: true, multiComponent: true }, note: "combined action => one component per element" },
   { id: "single-binary", input: "I force the stuck cellar door open with a hard shove.", expect: { requiresCheck: true, ability: "str" }, note: "in a guarded scene noise is separable, mixed judgment deferred to planner" },
   { id: "secret-investigate", input: "I examine the room carefully for anything hidden.", expect: { requiresCheck: true, secret: true }, note: "investigation is secret" },
+  { id: "permitted-search", input: "The guard waved me in and told me to search the shelves as long as I like, so I look through them.", expect: { requiresCheck: false }, note: "a guard who allows the search is no opposition" },
   { id: "impossible", input: "I jump over the city wall in a single leap.", expect: { requiresCheck: false }, note: "impossible actions narrated, not checked" },
   { id: "resist-trap", input: "A poison dart hits my arm — I try to shake off the venom.", expect: { requiresCheck: true, savingThrow: true, ability: "con", multiComponent: false }, note: "reactive save is a single component" },
 ];

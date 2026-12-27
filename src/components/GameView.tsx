@@ -1406,7 +1406,7 @@ export default function GameView() {
         }, {
           world: read(campaignId)?.worldPrompt,
           physicalProperties: read(campaignId)?.playerProperties,
-        }, true).catch(() => { throw new Error("Portrait generation failed. Check your image model and API access, or upload a portrait."); });
+        }, true).catch((failure) => { throw new Error(describeTurnFailure(failure, "The portrait could not be generated. Try again, or upload one instead.")); });
       if (!saved) throw new Error("The character changed before the portrait could be saved.");
     } finally {
       sharedOperationState.portraitClaims.current.delete(claim);

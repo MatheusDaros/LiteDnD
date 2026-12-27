@@ -1736,13 +1736,14 @@ export async function generateNpcThought(request: SessionRequest & { message: Ch
   const before = session.activeMessages.slice(Math.max(0, at - 8), Math.max(0, at)).map(({ role, prose }) => `${role === "player" ? "Player" : "Story"}: ${attributeDialogueMarkup(prose).slice(0, 900)}`);
   // everything on the character is as of now; for an earlier moment only what the journal dates to it is safe to tell
   const current = session.activeMessages.findLast(({ role }) => role === "gm")?.id === message.id;
+  const learned = session.ledger.journal.filter((entry) => entry.turnNumber <= message.turnNumber && entry.status !== "revoked"
+    && (entry.witnessIds.includes(character.id) || entry.informedIds.includes(character.id)));
   const state = current ? {
     agenda: character.agenda, knows: character.knownFacts, doesNotKnow: character.ignorantOf,
     health: character.healthState, conditions: character.conditions, feelsAboutPlayer: relationshipStanceLine(session, character.id, character.name),
   } : {
     wants: character.agenda?.want,
-    knows: session.ledger.journal.filter((entry) => entry.turnNumber <= message.turnNumber && entry.status !== "revoked"
-      && [entry.actorIds, entry.witnessIds, entry.informedIds].some((ids) => ids.includes(character.id))).slice(-20).map(({ text }) => text),
+    knows: learned.filter(({ id }) => !learned.some(({ supersedes }) => supersedes.includes(id))).slice(-20).map(({ text }) => text),
   };
   const result = await generateJson({ ...request, costKind: "npc-thought" }, [
     `Write the inner monologue of ${character.name} in the moment below: the feelings and memories that carried them to exactly what they say and do there. The moment is fixed; the thought explains it from the inside.`,

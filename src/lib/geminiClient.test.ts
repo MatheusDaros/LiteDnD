@@ -1190,7 +1190,9 @@ describe("character thoughts", () => {
   });
   const told = (id: string, turnNumber: number, prose: string) => ({ id, role: "gm", turnNumber, rawText: prose, prose, createdAt: "" });
   const session = {
-    characterFacts: [mara], ledger: { ...createEmptyCampaignLedger(), journal: [entry(1, "A courier arrived."), entry(1, "A letter was hidden.", ["pc"]), entry(2, "The gate burned.")] },
+    characterFacts: [mara], ledger: { ...createEmptyCampaignLedger(), journal: [entry(1, "A courier arrived."), entry(1, "A letter was hidden.", ["pc"]), { ...entry(1, "Mara was carried off asleep.", []), actorIds: ["mara"] },
+      entry(1, "The key is lost."), { ...entry(1, "The key was found."), supersedes: ["The key is lost."] },
+      entry(1, "The abbot is alive."), { ...entry(2, "The abbot is dead."), supersedes: ["The abbot is alive."] }, entry(2, "The gate burned.")] },
     activeMessages: [told("g1", 1, '<speech speaker="Mara">"Move along."</speech>'), told("g2", 2, "Mara limps past.")],
   } as unknown as GameSession;
   const promptFor = async (index: number) => {
@@ -1202,8 +1204,8 @@ describe("character thoughts", () => {
   it("tells an earlier moment only what had happened by then, and who is speaking", async () => {
     const prompt = await promptFor(0);
     expect(prompt).toContain('Mara: "Move along."');
-    expect(prompt).toContain("A courier arrived.");
-    for (const later of ["The gate burned.", "stolen at dawn", "wounded", "blame the courier", "A letter was hidden."]) expect(prompt).not.toContain(later);
+    for (const known of ["A courier arrived.", "The key was found.", "The abbot is alive."]) expect(prompt).toContain(known);
+    for (const later of ["The gate burned.", "stolen at dawn", "wounded", "blame the courier", "A letter was hidden.", "carried off asleep", "The key is lost.", "The abbot is dead."]) expect(prompt).not.toContain(later);
   });
 
   it("uses everything true now for the latest moment", async () => {

@@ -66,7 +66,9 @@ describe("parseGmResponse", () => {
     "Harry grabs the cloak and boots",
     "Harry camina hacia la puerta y escucha el pasillo",
     "Mara and runs into the room",
-  ])("leaves a non-match or one-word first action unchanged: %s", (vector) => {
+    "Ilsa waits until the watchman turns back and passes out of sight",
+    "Harry tells her he can check the map and slips out",
+  ])("leaves non-compound and subordinate-clause vectors unchanged: %s", (vector) => {
     expect(singleActionVector(vector)).toBe(vector);
   });
 

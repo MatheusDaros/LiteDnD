@@ -32,6 +32,12 @@ function vectorHeadingIndex(lines: string[]): number {
 export function singleActionVector(vector: string): string {
   const match = /(?:,?\s+and\s+|,?\s+then\s+|,\s+)(?:then\s+)?([a-z]+s)\b(?=\s+\S)/u.exec(vector);
   if (!match) return vector;
+  const firstVerb = /\b[a-z]+s\b/u.exec(vector.slice(0, match.index));
+  if (!firstVerb) return vector;
+  const clauseContext = vector.slice(firstVerb.index + firstVerb[0].length, match.index);
+  if (/\b(?:until|while|as|when|whenever|before|after|if|unless|because|since|where|that|who|which|he|she|they|it|i|you|we)\b/u.test(clauseContext)) {
+    return vector;
+  }
   const kept = vector.slice(0, match.index).trim().replace(/[\p{P}\s]+$/u, "");
   if (kept.split(/\s+/u).filter(Boolean).length < 2) return vector;
   return kept;

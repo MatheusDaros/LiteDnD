@@ -22,6 +22,7 @@ import { relationshipStanceLine } from "./relationships";
 import { createCharacterMatcher } from "./characterLinks";
 import { activeDanger } from "./danger";
 import { CHARACTER_GENDERS, DEFAULT_MODEL_CONFIG, type CharacterFacts, type CharacterGender, type CharacterSetupProperties, type ChatMessage, type ConversationShift, type DangerReading, type GameSession, type GenerationCostKind, type JournalEntry, type MusicMood, type NpcAgenda, type NpcCharacterCard, type ThinkingPreference, type WorldBrief, type WorldBriefEntity } from "./types";
+import { enqueueImage } from "./imageQueue";
 import { parseCampaignLedgerPatch, type CampaignLedgerPatch } from "./ledger";
 import { loadUiConfig } from "./storage";
 import {
@@ -49,6 +50,7 @@ interface ModelRequest {
   thinkingLevel?: ThinkingPreference;
   costKind?: GenerationCostKind;
   onGenerationCost?: GenerationCostReporter;
+  signal?: AbortSignal;
 }
 
 interface SessionRequest extends ModelRequest {
@@ -78,6 +80,11 @@ const QUICK_CALL_MS = 20_000;
 function createClient(apiKey: string, timeout = 120_000): GoogleGenAI {
   if (!apiKey.trim()) throw new Error("A Google AI Studio API key is required.");
   return new GoogleGenAI({ apiKey, httpOptions: { ...playtestHttpOptions(), timeout } });
+}
+
+function createImageClient(apiKey: string): GoogleGenAI {
+  if (!apiKey.trim()) throw new Error("A Google AI Studio API key is required.");
+  return new GoogleGenAI({ apiKey, httpOptions: { ...playtestHttpOptions(), timeout: 120_000, retryOptions: { attempts: 1 } } });
 }
 
 function createInteractionClient(apiKey: string, timeout?: number): GoogleGenAI {
@@ -1580,7 +1587,7 @@ export const ledgerPatchJsonSchema = {
       type: "array",
       items: {
         type: "object",
-        required: ["id", "kind", "text", "provenance", "importance", "locationResolution"],
+        required: ["id", "kind", "text", "provenance", "importance", "locationResolution", "tags"],
         properties: {
           id: stringSchema,
           kind: { ...stringSchema, enum: ["event", "dialogue", "joke", "promise", "secret", "inventory", "location", "relationship", "lore"] },
@@ -1592,7 +1599,7 @@ export const ledgerPatchJsonSchema = {
           locationId: stringSchema,
           locationResolution: { ...stringSchema, enum: ["exact", "final-scene", "unknown"] },
           importance: { type: "number" },
-          tags: stringArraySchema,
+          tags: { ...stringArraySchema, minItems: 1, maxItems: 5 },
           aboutEntryIds: stringArraySchema,
           supersedes: stringArraySchema,
           socialImpact: {
@@ -1995,6 +2002,69 @@ export async function directSceneImagePrompt(request: SessionRequest & { latestP
 
 const imageMime = /^image\/[a-z0-9.+-]+$/i;
 const imageDataUrl = /^data:(image\/[a-z0-9.+-]+);base64,([a-z0-9+/]+={0,2})$/i;
+const imageRetryDelays = [10_000, 30_000] as const;
+
+function imageRequestCanRetry(error: unknown): boolean {
+  const pending: unknown[] = [error];
+  const visited = new Set<object>();
+  while (pending.length) {
+    const current = pending.pop();
+    if (typeof current === "string") {
+      if (/\bRESOURCE(?:_| )EXHAUSTED\b/i.test(current)) return true;
+      const jsonStart = current.indexOf("{");
+      if (jsonStart >= 0) {
+        try {
+          pending.push(JSON.parse(current.slice(jsonStart)));
+        } catch {
+          // The string is not a JSON error body.
+        }
+      }
+      continue;
+    }
+    if (typeof current !== "object" || current === null || visited.has(current)) continue;
+    visited.add(current);
+    const value = current as {
+      status?: unknown;
+      statusCode?: unknown;
+      code?: unknown;
+      message?: unknown;
+      error?: unknown;
+      cause?: unknown;
+      data$?: unknown;
+      body?: unknown;
+      response?: unknown;
+    };
+    const statuses = [value.status, value.statusCode, value.code];
+    if (statuses.some((status) => status === 503 || status === "503")) return true;
+    if (statuses.some((status) => status === 429 || status === "429")) return true;
+    if ([...statuses, value.message].some((detail) =>
+      typeof detail === "string" && /\bRESOURCE(?:_| )EXHAUSTED\b/i.test(detail))) return true;
+    pending.push(value.message, value.error, value.cause, value.data$, value.body, value.response);
+  }
+  return false;
+}
+
+function imageAbortError(): Error {
+  const error = new Error("The image request was aborted.");
+  error.name = "AbortError";
+  return error;
+}
+
+function waitForImageRetry(milliseconds: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.reject(imageAbortError());
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      reject(imageAbortError());
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, milliseconds);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
 
 function imageReference(dataUrl: string): ImageContent {
   const match = imageDataUrl.exec(dataUrl);
@@ -2009,27 +2079,41 @@ function imageReference(dataUrl: string): ImageContent {
 export const IMAGE_STYLE_CONTRACT = "Render everything in frame as one coherent realistic cinematic treatment: true-to-life proportions, natural detailed skin, fabric, and materials, film-quality volumetric lighting, rich natural color. The look of a high-budget fantasy film still, captured on a live-action film set: crisp natural textures, photographic depth of field, the imperfect surface detail of the real world. Fantasy elements appear as physically real as everything else. When reference images are provided, consistency with their medium always wins over every other instruction here.";
 
 export async function generateSceneImage(request: ModelRequest & { primaryPrompt: string; referenceImages: readonly string[] }): Promise<string> {
-  const { apiKey, model, primaryPrompt, referenceImages } = request;
+  const { apiKey, model, primaryPrompt, referenceImages, signal } = request;
   if (!primaryPrompt.trim()) throw new Error("A scene image prompt is required.");
   // the player's image-style setting overrides the built-in contract wholesale: the contract is
   // taste, not truth — the player owns what their game looks like
   const override = loadUiConfig().imageStyleContract?.trim();
   const styledPrompt = (override || IMAGE_STYLE_CONTRACT) + " " + primaryPrompt;
-  const references = (await playtestReferences(referenceImages.slice(0, 14))).map(imageReference);
-  const interaction = await createClient(apiKey).interactions.create({
-    api_version: "v1beta",
-    model,
-    store: false,
-    input: [{ type: "text", text: styledPrompt }, ...references],
-  });
+  return enqueueImage(async () => {
+    const client = createImageClient(apiKey);
+    const references = (await playtestReferences(referenceImages.slice(0, 14))).map(imageReference);
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      if (signal?.aborted) throw imageAbortError();
+      try {
+        const interaction = await client.interactions.create({
+          api_version: "v1beta",
+          model,
+          store: false,
+          input: [{ type: "text", text: styledPrompt }, ...references],
+          ...(signal ? { abortSignal: signal } : {}),
+        }, { retries: { strategy: "none" } });
 
-  const image = interaction.output_image;
-  const rejected = !image?.data || !image.mime_type || !imageMime.test(image.mime_type);
-  reportMeasuredCost(request, request.costKind ?? "scene-image", generationUsageFromInteraction(interaction.usage), rejected ? "rejected payload" : undefined);
-  if (!image?.data || !image.mime_type || !imageMime.test(image.mime_type)) {
+        const image = interaction.output_image;
+        const rejected = !image?.data || !image.mime_type || !imageMime.test(image.mime_type);
+        reportMeasuredCost(request, request.costKind ?? "scene-image", generationUsageFromInteraction(interaction.usage), rejected ? "rejected payload" : undefined);
+        if (!image?.data || !image.mime_type || !imageMime.test(image.mime_type)) {
+          throw new Error("Google AI returned no inline scene image.");
+        }
+        return "data:" + image.mime_type + ";base64," + image.data;
+      } catch (error) {
+        if (attempt >= imageRetryDelays.length || !imageRequestCanRetry(error)) throw error;
+        const delay = Math.round(imageRetryDelays[attempt] * (0.8 + Math.random() * 0.4));
+        await waitForImageRetry(delay, signal);
+      }
+    }
     throw new Error("Google AI returned no inline scene image.");
-  }
-  return "data:" + image.mime_type + ";base64," + image.data;
+  }, signal);
 }
 
 type PortraitSubject = {
@@ -2084,17 +2168,20 @@ export async function generateTurnaroundReferences({ subject, portrait, ...reque
   portrait: string;
 }): Promise<string[]> {
   if (!portrait.trim()) throw new Error("A reference portrait is required before generating turnaround views.");
-  const views = await Promise.all(turnaroundViews.map(([, view]) => generateSceneImage({
-    ...request, costKind: "portrait-image", referenceImages: [portrait],
-    primaryPrompt: [
-      `Create a single full-body character reference image, ${view}, for visual continuity in a tabletop story.`,
-      "The reference image is this character's face portrait — preserve their exact identity, face, build, and wardrobe.",
-      "Show the whole body head to toe in neutral light on a simple plain background, standing in a relaxed neutral pose.",
-      "Treat subject.physicalProperties as hard constraints for visible age, sex or gender presentation, height, build, and weight; if anything conflicts, the explicit values win.",
-      "Equipment and carried items from subject.inventorySummary must appear worn, holstered, or held where natural — never omit signature gear.",
-      "Do not add labels, other subjects, or text. Character and context: " + JSON.stringify(subject),
-    ].join(" "),
-  })));
+  const views: string[] = [];
+  for (const [, view] of turnaroundViews) {
+    views.push(await generateSceneImage({
+      ...request, costKind: "portrait-image", referenceImages: [portrait],
+      primaryPrompt: [
+        `Create a single full-body character reference image, ${view}, for visual continuity in a tabletop story.`,
+        "The reference image is this character's face portrait — preserve their exact identity, face, build, and wardrobe.",
+        "Show the whole body head to toe in neutral light on a simple plain background, standing in a relaxed neutral pose.",
+        "Treat subject.physicalProperties as hard constraints for visible age, sex or gender presentation, height, build, and weight; if anything conflicts, the explicit values win.",
+        "Equipment and carried items from subject.inventorySummary must appear worn, holstered, or held where natural — never omit signature gear.",
+        "Do not add labels, other subjects, or text. Character and context: " + JSON.stringify(subject),
+      ].join(" "),
+    }));
+  }
   return views;
 }
 

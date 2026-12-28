@@ -446,7 +446,18 @@ export async function loadSessions(onUnreadable?: (count: number) => void): Prom
     };
   });
   const tombstones = readTombstones();
-  const readable = stored.filter(validBundleSession);
+  const readable = stored.filter(validBundleSession).map((session) => {
+    const anchorMessageId = session.activeMessages.at(-1)?.id;
+    if (!Array.isArray(session.declinedDiceChecks)) {
+      return session.declinedDiceChecks === undefined ? session : { ...session, declinedDiceChecks: [] };
+    }
+    const declinedDiceChecks = session.declinedDiceChecks
+      .filter((entry) => validDeclinedDiceCheckEntry(entry, anchorMessageId))
+      .slice(-6);
+    return declinedDiceChecks.length === session.declinedDiceChecks.length
+      ? session
+      : { ...session, declinedDiceChecks };
+  });
   const unreadable = stored.filter((record) => !validBundleSession(record) && !tombstoneDrops(record as GameSession, tombstones));
   if (unreadable.length) console.warn("Saved campaigns failed validation and were set aside", unreadable.map((record) => (record as GameSession).id));
   onUnreadable?.(unreadable.length);
@@ -839,6 +850,14 @@ function validAbsences(value: unknown): boolean {
     Array.isArray(spans) && spans.every((span) => record(span) && [span.after, span.until].every((id) => id === undefined || typeof id === "string"))));
 }
 
+function validDeclinedDiceCheckEntry(value: unknown, anchorMessageId: string | undefined): value is NonNullable<GameSession["declinedDiceChecks"]>[number] {
+  if (!record(value) || typeof anchorMessageId !== "string" || value.anchorMessageId !== anchorMessageId ||
+      typeof value.rawInput !== "string" || !value.rawInput.trim() ||
+      typeof value.difficulty !== "string" || !["sandbox", "easy", "normal", "hard"].includes(value.difficulty) ||
+      !optionalText(value.typedInput) || Object.hasOwn(value, "roll")) return false;
+  return validPendingDiceCheck({ plan: value.plan, status: "awaiting-confirmation" });
+}
+
 export function validBundleSession(value: unknown): value is GameSession {
   if (!record(value)) return false;
   const { chapters, activeMessages, characterFacts, pendingCompression, gmChat, narrationTweaks, musicThemes, ledger, generationCosts } = value;
@@ -960,6 +979,16 @@ export async function importSessionBundle(jsonText: string): Promise<GameSession
   const remapAudio = (id: string) => audioAssets.get(id)?.id;
   const restoredId = crypto.randomUUID();
   const messageIds = new Map(session.activeMessages.map(({ id }) => [id, crypto.randomUUID()]));
+  const lastMessageId = session.activeMessages.at(-1)?.id;
+  const declinedDiceChecks = (Array.isArray(session.declinedDiceChecks) ? session.declinedDiceChecks : [])
+    .filter((entry) => validDeclinedDiceCheckEntry(entry, lastMessageId))
+    .slice(-6)
+    .flatMap((entry) => {
+      const anchorMessageId = messageIds.get(entry.anchorMessageId);
+      return anchorMessageId
+        ? [{ ...entry, anchorMessageId, plan: { ...entry.plan, campaignId: restoredId } }]
+        : [];
+    });
   const remapAbsences = (absences: NonNullable<ActiveDialogue["absences"]>) => Object.fromEntries(Object.entries(absences).map(([characterId, spans]) => [
     characterId,
     // a span with an unresolvable end is dropped: blanking the id would widen what was missed
@@ -979,6 +1008,7 @@ export async function importSessionBundle(jsonText: string): Promise<GameSession
         plan: { ...session.pendingDiceCheck.plan, campaignId: restoredId },
       },
     } : {}),
+    declinedDiceChecks,
     chapters: session.chapters.map((chapter) => ({ ...chapter, id: crypto.randomUUID() })),
     activeMessages: session.activeMessages.map((message) => ({
       ...message,

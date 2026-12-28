@@ -14,6 +14,7 @@ import {
   generateMusicTheme,
   generateNpcThought,
   generateSceneImage,
+  generateTurnaroundReferences,
   generateWorldBrief,
   reviseWorldBrief,
   renderWorldBrief,
@@ -28,11 +29,13 @@ import {
   validateApiKey,
   IMAGE_STYLE_CONTRACT,
   bakePlayerAction,
+  buildLedgerPatchSchema,
 } from "./geminiClient";
 import { buildNarrationContext, IMAGE_DIRECTION_SYSTEM_PROMPT } from "./prompts";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "./types";
 
 const sdk = vi.hoisted(() => ({
+  options: [] as unknown[],
   generateContent: vi.fn(),
   generateContentStream: vi.fn(),
   decide: vi.fn(),
@@ -44,6 +47,7 @@ const sdk = vi.hoisted(() => ({
 vi.mock("@google/genai", () => ({
   ThinkingLevel: { MINIMAL: "MINIMAL", LOW: "LOW", MEDIUM: "MEDIUM", HIGH: "HIGH" },
   GoogleGenAI: class {
+    constructor(options: unknown) { sdk.options.push(options); }
     models = { generateContent: sdk.generateContent, generateContentStream: sdk.generateContentStream };
     decisions = { create: sdk.decide };
     interactions = { create: sdk.interact };
@@ -81,7 +85,10 @@ const session: GameSession = {
   narrationTweaks: [],
 };
 
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  sdk.options.length = 0;
+});
 
 it("validates an API key with a minimal generation request", async () => {
   sdk.generateContent.mockResolvedValueOnce({ text: "OK" }).mockResolvedValueOnce({ text: "" });
@@ -861,7 +868,8 @@ describe("generateSceneImage", () => {
         { type: "text", text: IMAGE_STYLE_CONTRACT + " " + request.primaryPrompt },
         ...Array(14).fill({ type: "image", mime_type: "image/png", data: "AA==" }),
       ],
-    });
+    }, { retries: { strategy: "none" } });
+    expect(sdk.options.at(-1)).toMatchObject({ httpOptions: { retryOptions: { attempts: 1 } } });
   });
 
   it("prepends the player's image style contract instead of the built-in one when set", async () => {
@@ -878,7 +886,7 @@ describe("generateSceneImage", () => {
     await generateSceneImage({ ...request, referenceImages: [] });
     expect(sdk.interact).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       input: [{ type: "text", text: "Ink-wash woodcut prints. " + request.primaryPrompt }],
-    }));
+    }), { retries: { strategy: "none" } });
     vi.unstubAllGlobals();
   });
 
@@ -887,6 +895,192 @@ describe("generateSceneImage", () => {
     await expect(generateSceneImage({ ...request, referenceImages: ["not a data URL"] })).rejects.toThrow("Invalid reference image");
     expect(sdk.interact).not.toHaveBeenCalled();
     await expect(generateSceneImage({ ...request, referenceImages: [] })).rejects.toThrow("no inline scene image");
+  });
+
+  it("retries resource exhaustion after ten seconds and succeeds on the second attempt", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    try {
+      const exhausted = Object.assign(new Error("Resource exhausted."), { status: 429 });
+      sdk.interact.mockRejectedValueOnce(exhausted).mockResolvedValueOnce({ output_image: { mime_type: "image/webp", data: "AQ==" } });
+      const result = generateSceneImage({ ...request, referenceImages: [] });
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sdk.interact).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(sdk.interact).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+
+      await expect(result).resolves.toBe("data:image/webp;base64,AQ==");
+      expect(sdk.interact).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("stops after three resource-exhausted attempts and preserves the capacity error", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    try {
+      const exhausted = Object.assign(new Error("Resource exhausted. Please try again later."), { status: 429 });
+      sdk.interact.mockRejectedValue(exhausted);
+      const result = generateSceneImage({ ...request, referenceImages: [] });
+      const rejection = expect(result).rejects.toBe(exhausted);
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sdk.interact).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(sdk.interact).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(30_000);
+      await rejection;
+      expect(sdk.interact).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("does not retry a bad request but retries generic-text 503 overloads", async () => {
+    const badRequest = Object.assign(new Error("Invalid image request."), { status: 400 });
+    sdk.interact.mockRejectedValueOnce(badRequest);
+    await expect(generateSceneImage({ ...request, referenceImages: [] })).rejects.toBe(badRequest);
+    expect(sdk.interact).toHaveBeenCalledTimes(1);
+
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    try {
+      const overload = Object.assign(new Error("Backend maintenance."), { status: 503 });
+      sdk.interact.mockRejectedValueOnce(overload).mockResolvedValueOnce({ output_image: { mime_type: "image/webp", data: "AQ==" } });
+      const result = generateSceneImage({ ...request, referenceImages: [] });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sdk.interact).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await expect(result).resolves.toBe("data:image/webp;base64,AQ==");
+      expect(sdk.interact).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("retries a 503 UNAVAILABLE once", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    try {
+      const unavailable = Object.assign(new Error("UNAVAILABLE"), { status: 503 });
+      sdk.interact.mockRejectedValueOnce(unavailable).mockResolvedValueOnce({ output_image: { mime_type: "image/webp", data: "AQ==" } });
+      const result = generateSceneImage({ ...request, referenceImages: [] });
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sdk.interact).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await expect(result).resolves.toBe("data:image/webp;base64,AQ==");
+      expect(sdk.interact).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("retries nested cause and JSON error-body shapes", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    try {
+      const nestedResourceError = new Error("wrapped request failure", {
+        cause: new Error(JSON.stringify({ error: { code: "RESOURCE_EXHAUSTED" } })),
+      });
+      const nested503 = Object.assign(new Error("wrapped overload"), {
+        error: { error: { status: 503, message: "backend busy" } },
+      });
+      sdk.interact
+        .mockRejectedValueOnce(nestedResourceError)
+        .mockRejectedValueOnce(nested503)
+        .mockResolvedValueOnce({ output_image: { mime_type: "image/webp", data: "AQ==" } });
+      const result = generateSceneImage({ ...request, referenceImages: [] });
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sdk.interact).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(sdk.interact).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(30_000);
+      await expect(result).resolves.toBe("data:image/webp;base64,AQ==");
+      expect(sdk.interact).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("keeps later images queued while the first image backs off", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    try {
+      const exhausted = Object.assign(new Error("Resource exhausted."), { status: 429 });
+      sdk.interact
+        .mockRejectedValueOnce(exhausted)
+        .mockResolvedValue({ output_image: { mime_type: "image/webp", data: "AQ==" } });
+      const first = generateSceneImage({ ...request, referenceImages: [] });
+      const second = generateSceneImage({ ...request, primaryPrompt: "A close shot.", referenceImages: [] });
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sdk.interact).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await Promise.all([first, second]);
+
+      expect(sdk.interact).toHaveBeenCalledTimes(3);
+      expect(sdk.interact.mock.calls[1][0].input[0].text).toContain(request.primaryPrompt);
+      expect(sdk.interact.mock.calls[2][0].input[0].text).toContain("A close shot.");
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("aborts immediately during retry backoff", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    try {
+      const controller = new AbortController();
+      const exhausted = Object.assign(new Error("Resource exhausted."), { status: 429 });
+      sdk.interact.mockRejectedValueOnce(exhausted);
+      const result = generateSceneImage({ ...request, referenceImages: [], signal: controller.signal });
+      const rejection = expect(result).rejects.toMatchObject({ name: "AbortError" });
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sdk.interact).toHaveBeenCalledTimes(1);
+      controller.abort();
+
+      await rejection;
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(sdk.interact).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("generates turnaround views one after another", async () => {
+    let active = 0;
+    let peakActive = 0;
+    const prompts: string[] = [];
+    sdk.interact.mockImplementation(async ({ input }) => {
+      active += 1;
+      peakActive = Math.max(peakActive, active);
+      prompts.push(input[0].text);
+      await Promise.resolve();
+      active -= 1;
+      return { output_image: { mime_type: "image/webp", data: "AQ==" } };
+    });
+
+    await expect(generateTurnaroundReferences({
+      apiKey, model: DEFAULT_MODEL_CONFIG.imageModel, portrait: "data:image/png;base64,AA==", subject: { name: "Ari" },
+    })).resolves.toHaveLength(3);
+
+    expect(peakActive).toBe(1);
+    expect(prompts[0]).toContain("standing facing the viewer directly");
+    expect(prompts[1]).toContain("three-quarter front view");
+    expect(prompts[2]).toContain("rear three-quarter view");
   });
 });
 
@@ -1142,6 +1336,18 @@ describe("generation cost metering", () => {
     expect(onGenerationCost).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       kind: "music-theme", model: "lyria-4", costUsd: 0.10, costBasis: "fixed-rate", detail: "calm theme",
     }));
+  });
+});
+
+describe("ledger journal tags schema", () => {
+  it("requires one to five tags per journal entry", () => {
+    const schema = buildLedgerPatchSchema(session) as unknown as {
+      properties: { journal: { items: { anyOf: { required: string[]; properties: { tags: { minItems: number; maxItems: number } } }[] } } };
+    };
+    for (const journal of schema.properties.journal.items.anyOf) {
+      expect(journal.required).toContain("tags");
+      expect(journal.properties.tags).toMatchObject({ minItems: 1, maxItems: 5 });
+    }
   });
 });
 

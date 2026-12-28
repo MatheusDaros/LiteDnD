@@ -44,6 +44,12 @@ describe("parseGmResponse", () => {
     });
   });
 
+  it("keeps an either-or vector as one suggestion", () => {
+    expect(parseGmResponse("A guard waits.\n---\nPOSSIBLE VECTORS:\n1. I help the guard or leave before he looks up")).toMatchObject({
+      vectors: ["I help the guard or leave before he looks up"],
+    });
+  });
+
   it("does not mistake an in-world phrase or divider for the vectors footer", () => {
     const raw = "A note reads 'possible vectors: none'.\n---\nA door opens.";
     expect(parseGmResponse(raw)).toEqual({ gmTick: null, prose: raw, vectors: [] });

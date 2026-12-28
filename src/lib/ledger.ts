@@ -1049,7 +1049,9 @@ export function parseCampaignLedgerPatch(value: unknown): CampaignLedgerPatch {
         informedIds: optionalStringArray(journal.informedIds, `journal.${index}.informedIds`),
         locationId: optionalString(journal.locationId, `journal.${index}.locationId`),
         locationResolution: locationResolution as JournalLocationResolution,
-        tags: optionalStringArray(journal.tags, `journal.${index}.tags`),
+        tags: Array.isArray(journal.tags)
+          ? journal.tags.filter((tag): tag is string => typeof tag === "string").map((tag) => tag.trim()).filter(Boolean)
+          : undefined,
         aboutEntryIds: optionalStringArray(journal.aboutEntryIds, `journal.${index}.aboutEntryIds`),
         socialImpact: parseSocialImpact(journal.socialImpact),
         supersedes: optionalStringArray(journal.supersedes, `journal.${index}.supersedes`),

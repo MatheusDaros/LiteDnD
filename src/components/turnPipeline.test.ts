@@ -1075,6 +1075,7 @@ describe("dice pipeline", () => {
     const preparation = await prepareDiceForTurn({ ...settings, session: read(), input: "I walk in", update });
     expect(preparation.kind).toBe("resolved");
     expect(read().pendingDiceCheck).toBeUndefined();
+    expect(read().declinedDiceChecks).toBeUndefined();
   });
 
   it("seeded retries reproduce the same roll and awaiting-narration reuses it", () => {
@@ -1090,13 +1091,189 @@ describe("dice pipeline", () => {
 
   it("cancel clears only unconfirmed checks", () => {
     const { read, update } = fixture();
-    update((session) => ({ ...session, pendingDiceCheck: { plan: dicePlanFixture(), status: "awaiting-confirmation" } }));
+    const anchor = { id: "gm-anchor", role: "gm" as const, turnNumber: 1, rawText: "Fog.", prose: "Fog.", createdAt: "" };
+    const plan = dicePlanFixture({ playerInput: "Baked action" });
+    update((session) => ({
+      ...session,
+      activeMessages: [anchor],
+      pendingDiceCheck: { plan, status: "awaiting-confirmation", typedInput: "I hide under the cloak" },
+    }));
     cancelDiceCheck(update);
     expect(read().pendingDiceCheck).toBeUndefined();
+    expect(read().declinedDiceChecks).toEqual([{
+      anchorMessageId: anchor.id,
+      rawInput: "I hide under the cloak",
+      typedInput: "I hide under the cloak",
+      difficulty: "normal",
+      plan,
+    }]);
 
-    update((session) => ({ ...session, pendingDiceCheck: { plan: dicePlanFixture(), status: "awaiting-narration", roll: { componentRolls: [{ naturalRolls: [10], keptRoll: 10, total: 12, success: false, critical: false, fumbled: false }], outcome: "failure", seed: 1, committedAt: "" } } }));
+    update((session) => ({
+      ...session,
+      declinedDiceChecks: [],
+      pendingDiceCheck: { plan, status: "awaiting-narration", roll: { componentRolls: [{ naturalRolls: [10], keptRoll: 10, total: 12, success: false, critical: false, fumbled: false }], outcome: "failure", seed: 1, committedAt: "" } },
+    }));
     cancelDiceCheck(update);
     expect(read().pendingDiceCheck).toBeDefined();
+    expect(read().declinedDiceChecks).toEqual([]);
+  });
+
+  it("does not cache a check committed for rolling", () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, pendingDiceCheck: { plan: dicePlanFixture(), status: "awaiting-confirmation" } }));
+    commitDiceRoll(read(), update);
+    expect(read().pendingDiceCheck?.status).toBe("awaiting-narration");
+    expect(read().declinedDiceChecks).toBeUndefined();
+  });
+
+  it("caps declined plans at six entries", () => {
+    const { read, update } = fixture();
+    const anchor = { id: "gm-anchor", role: "gm" as const, turnNumber: 1, rawText: "Fog.", prose: "Fog.", createdAt: "" };
+    update((session) => ({
+      ...session,
+      activeMessages: [anchor],
+      declinedDiceChecks: Array.from({ length: 6 }, (_, index) => ({
+        anchorMessageId: anchor.id, rawInput: `old choice ${index}`, difficulty: "normal", plan: dicePlanFixture({ id: `old-${index}` }),
+      })),
+      pendingDiceCheck: { plan: dicePlanFixture({ id: "new" }), status: "awaiting-confirmation" },
+    }));
+    cancelDiceCheck(update);
+    expect(read().declinedDiceChecks).toHaveLength(6);
+    expect(read().declinedDiceChecks?.at(-1)?.rawInput).toBe("I pick the lock");
+  });
+
+  it("reuses the declined plan for the same normalized choice without asking the gate or planner again", async () => {
+    const { read, update } = fixture();
+    const anchor = { id: "gm-anchor", role: "gm" as const, turnNumber: 1, rawText: "Fog.", prose: "Fog.", createdAt: "" };
+    const plan = dicePlanFixture({ playerInput: "Harry slips beneath the cloak" });
+    update((session) => ({ ...session, activeMessages: [anchor] }));
+    io.assessDiceGate.mockResolvedValue({ requiresCheck: true, secret: false, savingThrow: false, passive: false });
+    io.planDiceCheck.mockResolvedValue(plan);
+
+    await prepareDiceForTurn({
+      ...settings, session: read(), input: "Harry slips beneath the cloak",
+      typedInput: "I hide under the cloak", update,
+    });
+    cancelDiceCheck(update);
+    io.assessDiceGate.mockClear();
+    io.planDiceCheck.mockClear();
+
+    const repeated = await prepareDiceForTurn({
+      ...settings, session: read(), input: "Harry hides beneath his cloak",
+      typedInput: "  I hide\n under the cloak  ", update,
+    });
+
+    expect(repeated.kind).toBe("pending");
+    if (repeated.kind !== "pending") throw new Error("expected the cached plan to be pending");
+    expect(repeated.pending.plan).toBe(plan);
+    expect(io.assessDiceGate).not.toHaveBeenCalled();
+    expect(io.planDiceCheck).not.toHaveBeenCalled();
+    expect(read().declinedDiceChecks).toEqual([]);
+  });
+
+  it("preserves typed text when replaying a plan after cancelling it again", async () => {
+    const { read, update } = fixture();
+    const anchor = { id: "gm-anchor", role: "gm" as const, turnNumber: 1, rawText: "Fog.", prose: "Fog.", createdAt: "" };
+    const plan = dicePlanFixture({ id: "rewritten-plan", playerInput: "Y" });
+    update((session) => ({ ...session, activeMessages: [anchor] }));
+    io.assessDiceGate.mockResolvedValue({ requiresCheck: true, secret: false, savingThrow: false, passive: false });
+    io.planDiceCheck.mockResolvedValue(plan);
+
+    await prepareDiceForTurn({ ...settings, session: read(), input: "Y", typedInput: "X", update });
+    cancelDiceCheck(update);
+    expect(read().declinedDiceChecks).toMatchObject([{
+      rawInput: "X", typedInput: "X", difficulty: "normal", plan,
+    }]);
+
+    io.assessDiceGate.mockClear();
+    io.planDiceCheck.mockClear();
+    const firstReplay = await prepareDiceForTurn({
+      ...settings, session: read(), input: "X", typedInput: "X", update,
+    });
+    expect(firstReplay.kind).toBe("pending");
+    if (firstReplay.kind !== "pending") throw new Error("expected the cached plan to be pending");
+    expect(firstReplay.pending).toMatchObject({ plan, typedInput: "X" });
+    expect(io.assessDiceGate).not.toHaveBeenCalled();
+    expect(io.planDiceCheck).not.toHaveBeenCalled();
+
+    cancelDiceCheck(update);
+    expect(read().declinedDiceChecks).toMatchObject([{
+      rawInput: "X", typedInput: "X", difficulty: "normal", plan,
+    }]);
+
+    const secondReplay = await prepareDiceForTurn({
+      ...settings, session: read(), input: "X", typedInput: "X", update,
+    });
+    expect(secondReplay.kind).toBe("pending");
+    if (secondReplay.kind !== "pending") throw new Error("expected the second cached plan to be pending");
+    expect(secondReplay.pending).toMatchObject({ plan, typedInput: "X" });
+    expect(io.assessDiceGate).not.toHaveBeenCalled();
+    expect(io.planDiceCheck).not.toHaveBeenCalled();
+  });
+
+  it("does not reuse a declined plan after the session difficulty changes", async () => {
+    const { read, update } = fixture();
+    const anchor = { id: "gm-anchor", role: "gm" as const, turnNumber: 1, rawText: "Fog.", prose: "Fog.", createdAt: "" };
+    const plan = dicePlanFixture({ playerInput: "I hide" });
+    update((session) => ({ ...session, difficulty: "hard", activeMessages: [anchor] }));
+    io.assessDiceGate.mockResolvedValue({ requiresCheck: true, secret: false, savingThrow: false, passive: false });
+    io.planDiceCheck.mockResolvedValue(plan);
+
+    await prepareDiceForTurn({ ...settings, session: read(), input: "I hide", update });
+    cancelDiceCheck(update);
+    expect(read().declinedDiceChecks).toMatchObject([{ rawInput: "I hide", difficulty: "hard", plan }]);
+
+    io.assessDiceGate.mockClear();
+    io.planDiceCheck.mockClear();
+    update((session) => ({ ...session, difficulty: "easy" }));
+    io.assessDiceGate.mockResolvedValue({ requiresCheck: true, secret: false, savingThrow: false, passive: false });
+    io.planDiceCheck.mockResolvedValue(dicePlanFixture({ id: "easy-plan", playerInput: "I hide" }));
+
+    const preparation = await prepareDiceForTurn({ ...settings, session: read(), input: "I hide", update });
+
+    expect(preparation.kind).toBe("pending");
+    expect(io.assessDiceGate).toHaveBeenCalledTimes(1);
+    expect(io.planDiceCheck).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not reuse a declined plan for different raw text", async () => {
+    const { read, update } = fixture();
+    const anchor = { id: "gm-anchor", role: "gm" as const, turnNumber: 1, rawText: "Fog.", prose: "Fog.", createdAt: "" };
+    const plan = dicePlanFixture({ id: "declined-plan" });
+    update((session) => ({
+      ...session,
+      activeMessages: [anchor],
+      declinedDiceChecks: [{ anchorMessageId: anchor.id, rawInput: "I hide", difficulty: "normal", plan }],
+    }));
+    io.assessDiceGate.mockResolvedValue({ requiresCheck: true, secret: false, savingThrow: false, passive: false });
+    io.planDiceCheck.mockResolvedValue(dicePlanFixture({ id: "new-plan" }));
+
+    const preparation = await prepareDiceForTurn({
+      ...settings, session: read(), input: "I read the map", typedInput: "I read the map", update,
+    });
+
+    expect(preparation.kind).toBe("pending");
+    expect(io.assessDiceGate).toHaveBeenCalledTimes(1);
+    expect(io.planDiceCheck).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops declined plans when a turn is played or the latest turn is edited", async () => {
+    const { read, update } = fixture();
+    const anchor = { id: "gm-anchor", role: "gm" as const, turnNumber: 1, rawText: "Fog.", prose: "Fog.", createdAt: "" };
+    update((session) => ({
+      ...session,
+      turnCount: 1,
+      activeMessages: [anchor],
+      declinedDiceChecks: [{ anchorMessageId: anchor.id, rawInput: "I hide", difficulty: "normal", plan: dicePlanFixture() }],
+    }));
+    const edited = buildEditedTurnSession(read(), anchor.id, { rawText: "Fog lifts.", prose: "Fog lifts." });
+    expect(edited?.session.declinedDiceChecks).toEqual([]);
+
+    await runTurn({
+      ...settings, session: read(), read, update, input: "I keep moving", opening: false,
+      onProse: vi.fn(), onFactsError: vi.fn(),
+    });
+    expect(read().declinedDiceChecks).toEqual([]);
   });
 
   it("runTurn clears the pending check atomically and records a public transcript", async () => {
@@ -1155,9 +1332,11 @@ describe("turn branching", () => {
   it("switches canon deterministically, replaying the target variant's extraction", () => {
     const session = branchedSession();
     session.startingRelationshipsDone = true;
+    session.declinedDiceChecks = [{ anchorMessageId: "g1", rawInput: "open the door", difficulty: "normal", plan: dicePlanFixture() }];
     const switched = switchTurnVariant({ session, messageId: "g1", canonIndex: 0 });
     expect(switched).not.toBeNull();
     expect(switched!.startingRelationshipsDone).toBe(false);
+    expect(switched?.declinedDiceChecks).toEqual([]);
     const message = switched!.activeMessages[1];
     expect(message.prose).toBe("The door opens quietly.");
     expect(message.canonIndex).toBe(0);

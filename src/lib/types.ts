@@ -564,6 +564,7 @@ export interface GameSession {
   playerMechanics?: PlayerMechanics;
   pendingDiceCheck?: PendingDiceCheck;
   startingRelationshipsDone?: boolean;
+  declinedDiceChecks?: { anchorMessageId: string; rawInput: string; typedInput?: string; difficulty: GameSession["difficulty"]; plan: DiceCheckPlan }[];
   worldFitNote?: string;
   chapters: ChapterSummary[];
   activeMessages: ChatMessage[];

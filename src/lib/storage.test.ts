@@ -47,6 +47,23 @@ const session: GameSession = {
   narrationTweaks: [],
 };
 
+function declinedDicePlan(campaignId: string): NonNullable<GameSession["declinedDiceChecks"]>[number]["plan"] {
+  const brief = { publicSummary: "The guard watches.", narrationDetails: "The guard notices." };
+  return {
+    id: "check-1", campaignId, turnNumber: 1, playerInput: "I hide",
+    actionSummary: "hide beneath the cloak", canonicalIntent: "remain unseen",
+    checkType: "skill",
+    components: [{ label: "hide", ability: "dex", difficultyClass: 13, situationalModifier: 0, advantage: "normal" }],
+    visibility: "public", reason: "risky",
+    outcomes: { criticalSuccess: brief, success: brief, mixed: brief, failure: brief, criticalFailure: brief },
+    createdAt: "2026-12-01T00:00:00Z",
+  };
+}
+
+function declinedDiceAnchor(id: string) {
+  return { id, role: "gm" as const, turnNumber: 1, rawText: "A guard waits.", prose: "A guard waits.", createdAt: "2026-12-01T00:00:00Z" };
+}
+
 function rawCampaignRecords(): Promise<GameSession[]> {
   return new Promise((resolve, reject) => {
     const open = indexedDB.open("litednd-campaigns", 1);
@@ -106,6 +123,97 @@ describe("browser storage", () => {
     ]);
     expect(open).toHaveBeenCalledTimes(3);
     expect(await loadSessions()).toMatchObject([{ title: "After bulk" }]);
+  });
+
+  it("retains matching declined dice plans and prunes stale anchors on reload", async () => {
+    const anchor = declinedDiceAnchor("gm-anchor");
+    const plan = declinedDicePlan("kept");
+    const matching = {
+      ...session, id: "kept", turnCount: 1, activeMessages: [anchor],
+      declinedDiceChecks: [{ anchorMessageId: anchor.id, rawInput: "I hide", difficulty: "normal" as const, plan }],
+    };
+    const stale = {
+      ...session, id: "stale", turnCount: 1, activeMessages: [anchor],
+      declinedDiceChecks: [{ anchorMessageId: "older-message", rawInput: "I hide", difficulty: "normal" as const, plan: { ...plan, campaignId: "stale" } }],
+    };
+
+    await saveSessions([matching, stale]);
+    const loaded = await loadSessions();
+
+    expect(loaded.find(({ id }) => id === "kept")?.declinedDiceChecks).toEqual(matching.declinedDiceChecks);
+    expect(loaded.find(({ id }) => id === "stale")?.declinedDiceChecks).toEqual([]);
+  });
+
+  it("drops malformed declined dice entries while keeping the rest of the save readable", async () => {
+    const anchor = declinedDiceAnchor("gm-anchor");
+    const plan = declinedDicePlan("with-malformed-cache");
+    const good = { anchorMessageId: anchor.id, rawInput: "I hide", difficulty: "normal" as const, plan };
+    const bad = { anchorMessageId: anchor.id, rawInput: "  ", difficulty: "normal" as const, plan };
+    const missingDifficulty = { anchorMessageId: anchor.id, rawInput: "I hide", plan } as unknown as NonNullable<GameSession["declinedDiceChecks"]>[number];
+    const invalidDifficulty = { ...good, difficulty: "impossible" } as unknown as NonNullable<GameSession["declinedDiceChecks"]>[number];
+    const campaign = {
+      ...session, id: "with-malformed-cache", activeMessages: [anchor],
+      declinedDiceChecks: [good, bad, missingDifficulty, invalidDifficulty],
+    };
+    const unreadable = vi.fn();
+
+    await saveSession(campaign);
+    const loaded = await loadSessions(unreadable);
+
+    expect(unreadable).toHaveBeenCalledWith(0);
+    expect(loaded.find(({ id }) => id === campaign.id)?.declinedDiceChecks).toEqual([good]);
+  });
+
+  it("loads a non-array declined dice cache as empty", async () => {
+    const campaign = {
+      ...session, id: "non-array-cache",
+      declinedDiceChecks: "junk" as unknown as GameSession["declinedDiceChecks"],
+    };
+
+    await saveSession(campaign);
+
+    expect((await loadSessions()).find(({ id }) => id === campaign.id)?.declinedDiceChecks).toEqual([]);
+  });
+
+  it("drops declined dice entries that carry a roll", async () => {
+    const anchor = declinedDiceAnchor("gm-anchor");
+    const plan = declinedDicePlan("rolled-cache");
+    const rolled = {
+      anchorMessageId: anchor.id, rawInput: "I hide", difficulty: "normal", plan, roll: {},
+    } as unknown as NonNullable<GameSession["declinedDiceChecks"]>[number];
+    const campaign = {
+      ...session, id: "rolled-cache", activeMessages: [anchor], declinedDiceChecks: [rolled],
+    };
+
+    await saveSession(campaign);
+
+    expect((await loadSessions()).find(({ id }) => id === campaign.id)?.declinedDiceChecks).toEqual([]);
+  });
+
+  it("sanitizes declined dice caches when importing a bundle", async () => {
+    const anchor = declinedDiceAnchor("gm-anchor");
+    const plan = declinedDicePlan(session.id);
+    const good = { anchorMessageId: anchor.id, rawInput: "I hide", difficulty: "normal" as const, plan };
+    const campaign = {
+      ...session, activeMessages: [anchor], declinedDiceChecks: [good, { ...good, rawInput: "" }],
+    };
+    const bundle = JSON.parse(await exportSessionBundle(campaign));
+    const imported = await importSessionBundle(JSON.stringify(bundle));
+
+    expect(imported.declinedDiceChecks).toEqual([{
+      ...good,
+      anchorMessageId: imported.activeMessages.at(-1)!.id,
+      plan: { ...plan, campaignId: imported.id },
+    }]);
+
+    bundle.session.declinedDiceChecks = "junk";
+    expect((await importSessionBundle(JSON.stringify(bundle))).declinedDiceChecks).toEqual([]);
+
+    bundle.session.declinedDiceChecks = [{ ...good, roll: {} }];
+    expect((await importSessionBundle(JSON.stringify(bundle))).declinedDiceChecks).toEqual([]);
+
+    bundle.session.declinedDiceChecks = [{ ...good, difficulty: "impossible" }];
+    expect((await importSessionBundle(JSON.stringify(bundle))).declinedDiceChecks).toEqual([]);
   });
 
   it("does not create deletion state when an untouched empty key is saved", () => {

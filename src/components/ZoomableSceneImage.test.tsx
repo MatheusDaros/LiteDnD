@@ -54,6 +54,18 @@ it("navigates with an arrow key while the dialog's Close button has focus", asyn
   await view.cleanup();
 });
 
+it("reopens on the thumbnail's image after browsing the gallery", async () => {
+  const view = await mount();
+  const thumbnail = view.container.querySelector<HTMLButtonElement>('button[aria-label^="Enlarge"]')!;
+  await act(async () => thumbnail.click());
+  await act(async () => { view.container.querySelector('[aria-label="Next scene image"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+  expect(view.container.textContent).toContain("2 / 3");
+  await act(async () => view.container.querySelector<HTMLButtonElement>('[aria-label="Close scene viewer"]')?.click());
+  await act(async () => thumbnail.click());
+  expect(view.container.textContent).toContain("1 / 3");
+  await view.cleanup();
+});
+
 it("navigates campaign images with a horizontal swipe", async () => {
   const view = await mount();
   await act(async () => { view.container.querySelector<HTMLButtonElement>('button[aria-label^="Enlarge"]')?.click(); });

@@ -158,7 +158,11 @@ export function ZoomableSceneImage({ src, alt, currentImageId, galleryImageIds =
 
   return (
     <>
-      <button type="button" aria-label={`Enlarge ${alt}`} onClick={() => dialog.current?.showModal()}
+      <button type="button" aria-label={`Enlarge ${alt}`} onClick={() => {
+        setIndex(initialIndex);
+        reset();
+        dialog.current?.showModal();
+      }}
         className="block cursor-zoom-in rounded-xl outline-none transition focus-visible:ring-2 focus-visible:ring-amber-200/80">
         <img src={src} className="scene-reveal block h-auto max-h-[540px] w-auto max-w-full rounded-xl" alt={alt} />
       </button>

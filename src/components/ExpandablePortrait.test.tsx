@@ -153,4 +153,47 @@ describe("ExpandablePortrait", () => {
       await view.unmount();
     }
   });
+
+  it("clamps drag and re-clamps pan when zoom changes", async () => {
+    const view = await mountPortrait();
+    try {
+      const openButton = view.container.querySelector<HTMLButtonElement>('[aria-label="Expand Portrait of Aria"]')!;
+      await act(async () => openButton.click());
+      const dialog = view.container.querySelector("dialog")!;
+      const surface = dialog.querySelector<HTMLElement>(".touch-none")!;
+      setSurfaceSize(surface, 200, 100);
+      const image = surface.querySelector<HTMLElement>(".relative.size-full")!;
+
+      await act(async () => surface.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
+      await act(async () => {
+        surface.dispatchEvent(pointerEvent("pointerdown", 1, 0, 0));
+        surface.dispatchEvent(pointerEvent("pointermove", 1, 1000, -1000));
+      });
+      expect(image.style.transform).toBe("translate(100px, -50px) scale(2)");
+
+      await act(async () => surface.dispatchEvent(pointerEvent("pointerup", 1, 1000, -1000)));
+      await act(async () => dialog.querySelector<HTMLButtonElement>('[aria-label="Zoom out portrait"]')!.click());
+      expect(image.style.transform).toBe("translate(50px, -25px) scale(1.5)");
+
+      await act(async () => dialog.querySelector<HTMLButtonElement>('[aria-label="Zoom in portrait"]')!.click());
+      await act(async () => {
+        surface.dispatchEvent(pointerEvent("pointerdown", 2, 0, 0));
+        surface.dispatchEvent(pointerEvent("pointermove", 2, 50, -25));
+        surface.dispatchEvent(pointerEvent("pointerup", 2, 50, -25));
+      });
+      expect(image.style.transform).toBe("translate(100px, -50px) scale(2)");
+
+      await act(async () => {
+        surface.dispatchEvent(pointerEvent("pointerdown", 3, 50, 50));
+        surface.dispatchEvent(pointerEvent("pointerdown", 4, 130, 50));
+        surface.dispatchEvent(pointerEvent("pointermove", 4, 110, 50));
+      });
+      expect(image.style.transform).toBe("translate(50px, -25px) scale(1.5)");
+
+      await act(async () => dialog.querySelector<HTMLButtonElement>('[aria-label="Zoom out portrait"]')!.click());
+      expect(image.style.transform).toBe("translate(0px, 0px) scale(1)");
+    } finally {
+      await view.unmount();
+    }
+  });
 });

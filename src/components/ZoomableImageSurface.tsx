@@ -55,6 +55,7 @@ export function ZoomableImageSurface({
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ distance: number; zoom: number } | null>(null);
   const swipe = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const surfaceRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(minZoom);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
@@ -76,7 +77,18 @@ export function ZoomableImageSurface({
   function applyZoom(next: number) {
     const clamped = clampZoom(next);
     setZoom(clamped);
-    if (clamped === minZoom) setPan({ x: 0, y: 0 });
+    setPan((current) => clampPan(current, clamped));
+  }
+
+  function clampPan(value: { x: number; y: number }, zoomValue: number) {
+    const width = surfaceRef.current?.clientWidth ?? 0;
+    const height = surfaceRef.current?.clientHeight ?? 0;
+    const maxX = Math.max(0, (zoomValue - minZoom) * width / 2);
+    const maxY = Math.max(0, (zoomValue - minZoom) * height / 2);
+    return {
+      x: Math.min(maxX, Math.max(-maxX, value.x)),
+      y: Math.min(maxY, Math.max(-maxY, value.y)),
+    };
   }
 
   function startPointer(event: PointerEvent<HTMLDivElement>) {
@@ -107,12 +119,15 @@ export function ZoomableImageSurface({
       const distance = Math.hypot(first.x - second.x, first.y - second.y);
       const next = clampZoom(pinch.current.zoom * distance / Math.max(1, pinch.current.distance));
       setZoom(next);
-      if (next === minZoom) setPan({ x: 0, y: 0 });
+      setPan((current) => clampPan(current, next));
       return;
     }
     const active = drag.current;
     if (!active || active.pointerId !== event.pointerId) return;
-    setPan({ x: active.panX + event.clientX - active.x, y: active.panY + event.clientY - active.y });
+    setPan(clampPan({
+      x: active.panX + event.clientX - active.x,
+      y: active.panY + event.clientY - active.y,
+    }, zoom));
   }
 
   function endPointer(event: PointerEvent<HTMLDivElement>) {
@@ -167,11 +182,14 @@ export function ZoomableImageSurface({
     const delta = deltas[event.key];
     if (!delta) return;
     event.preventDefault();
-    setPan((current) => ({ x: current.x + delta[0], y: current.y + delta[1] }));
+    setPan((current) => clampPan({
+      x: current.x + delta[0],
+      y: current.y + delta[1],
+    }, zoom));
   }
 
   const surface = (
-    <div className={`${surfaceClassName} ${zoom > minZoom ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in"}`}
+    <div ref={surfaceRef} className={`${surfaceClassName} ${zoom > minZoom ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in"}`}
       style={surfaceStyle}
       tabIndex={zoom > minZoom ? 0 : -1}
       aria-label={zoom > minZoom ? zoomedLabel : undefined}

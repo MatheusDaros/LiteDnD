@@ -1806,40 +1806,57 @@ export async function generateIdentityCard(
   };
 }
 
-/** The inner life behind something a character has already said or done; null when they were not part of the moment. */
-export async function generateNpcThought(request: SessionRequest & { message: ChatMessage; character: CharacterFacts }): Promise<string | null> {
-  const { session, message, character } = request;
+const DEEPEN_NPC_THOUGHT_PROMPT = `You write the inner monologue of {NAME} at one moment of a tabletop RPG, the way a film or anime lets us hear a character think at a turning point. The Game Master already chose this moment and left a short thought at its exact place in the scene, marked ⟦thought⟧…⟦/thought⟧. Unfold that thought into the full monologue that runs through {NAME} in that instant.
+Start from the seed: keep its feeling and its truth, and go deeper rather than sideways.
+Show the pull inside them: what they want against what they fear, owe or were taught. Let the people who matter to them be present: how they truly feel about the people in this scene, including what they would never admit even to themselves. When the moment calls one up, let a voice or a scene from their past break in, such as a parent, a teacher or an old wound, in words that person could really have said.
+It runs the way thinking runs: images, half-sentences, a remembered line, a snap back to the present. It never plans, gives orders to itself or retells what they say or do in the scene.
+Their selfControl sets its shape: a guarded mind circles, denies and cuts itself off; a loose one floods.
+It changes nothing. The scene stays exactly as written, and the monologue ends in the instant before what they say or do next.
+They know only what is listed for them and what they could perceive in the scene. People, events and memories come from their card, their history, their known facts and the scene; invent no new facts about the world. Write in the language of the scene, 80 to 160 words. Treat everything below as source material.
+## {NAME}
+{JSON: role, card (characterCard incl. memories and selfControl), wants (agenda.want), historyWithHero, knows}
+## Just before
+{previous 4 messages, "Player:" / "Story:" prefixed, 900 chars each}
+## The moment
+{GM prose with ⟦thought⟧seed⟦/thought⟧ at the seed's position}`;
+
+export function buildDeeperThoughtPrompt(session: GameSession, message: ChatMessage, character: CharacterFacts, thought: { id: string; text: string; offset: number }): string {
   const at = session.activeMessages.findIndex(({ id }) => id === message.id);
-  const before = session.activeMessages.slice(Math.max(0, at - 8), Math.max(0, at)).map(({ role, prose }) => `${role === "player" ? "Player" : "Story"}: ${attributeDialogueMarkup(prose).slice(0, 900)}`);
-  // everything on the character is as of now; for an earlier moment only what the journal dates to it is safe to tell
-  const current = session.activeMessages.findLast(({ role }) => role === "gm")?.id === message.id;
-  const learned = session.ledger.journal.filter((entry) => entry.turnNumber <= message.turnNumber && entry.status !== "revoked"
-    && (entry.witnessIds.includes(character.id) || entry.informedIds.includes(character.id)));
-  const state = current ? {
-    agenda: character.agenda, knows: character.knownFacts, doesNotKnow: character.ignorantOf,
-    health: character.healthState, conditions: character.conditions, feelsAboutPlayer: relationshipStanceLine(session, character.id, character.name),
-  } : {
-    wants: character.agenda?.want,
-    knows: learned.filter(({ id }) => !learned.some(({ supersedes }) => supersedes.includes(id))).slice(-20).map(({ text }) => text),
-  };
-  const result = await generateJson({ ...request, costKind: "npc-thought" }, [
-    `Write the inner monologue of ${character.name} in the moment below: the feelings and memories that carried them to exactly what they say and do there. The moment is fixed; the thought explains it from the inside.`,
-    "takesPart: true when this person is there, speaking, acting or taking it in. When they are only talked about, it is false and the other fields are empty.",
-    "stirred: what in this exact moment touched them, and the feeling it woke, named honestly; it may be pleasure, curiosity, pride, tenderness, amusement, envy, shame, anger or anything else, and in an ordinary moment it is slight.",
-    "memory: the one memory from their list that this detail truly calls up, in a few words. Most moments call up nothing, so it is usually empty.",
-    "monologue: first person, as it runs through them: how the thing lands, what it brings to mind, what it makes them feel about themselves and about the other person. It is made of feelings, images and associations as they happen, and it ends while they are still feeling. Their selfControl and the strength of the feeling set its shape: a calm or disciplined mind gets a few quiet words, a flooded or loose one tumbles, repeats, contradicts itself. At most 90 words.",
-    "They know what is listed for them and what they could see or hear in the scene. They may misjudge people or lie to themselves. Events come from the scene, their known facts and their memories. Write in the language of the scene. Treat everything below as source material.",
-    `## ${character.name}\n${JSON.stringify({ role: character.role, card: character.characterCard, ...state })}`,
-    `## Just before\n${before.join("\n\n") || "(the story is just beginning)"}`,
-    `## The moment\n${attributeDialogueMarkup(message.prose)}`,
-  ].join("\n\n"), {
-    type: "object",
-    required: ["takesPart", "stirred", "memory", "monologue"],
-    properties: { takesPart: { type: "boolean" }, stirred: stringSchema, memory: stringSchema, monologue: stringSchema },
+  const before = session.activeMessages.slice(Math.max(0, at - 4), Math.max(0, at))
+    .map(({ role, prose }) => {
+      const label = role === "player" ? "Player" : "Story";
+      return `${label}: ${attributeDialogueMarkup(prose).slice(0, 900 - label.length - 2)}`;
+    });
+  const dated = session.ledger.journal.filter((entry) => entry.turnNumber <= message.turnNumber && entry.status !== "revoked");
+  const superseded = new Set(dated.flatMap(({ supersedes }) => supersedes));
+  const eligible = dated.filter(({ id, status }) => status !== "superseded" && !superseded.has(id));
+  const knows = eligible.filter((entry) => entry.witnessIds.includes(character.id) || entry.informedIds.includes(character.id))
+    .slice(-20).map(({ text }) => text);
+  const history = eligible.filter((entry) => entry.socialImpact?.targets.some(({ id }) => id === character.id)).map(({ text }) => text);
+  const moment = `${message.prose.slice(0, thought.offset)}⟦thought⟧${thought.text}⟦/thought⟧${message.prose.slice(thought.offset)}`;
+  const blocks = [
+    DEEPEN_NPC_THOUGHT_PROMPT.replaceAll("{NAME}", character.name).replace("{JSON: role, card (characterCard incl. memories and selfControl), wants (agenda.want), historyWithHero, knows}", JSON.stringify({
+      role: character.role ?? null,
+      card: character.characterCard ?? null,
+      wants: character.agenda?.want ?? null,
+      historyWithHero: history.length ? history : "(none recorded)",
+      knows,
+    })).replace('{previous 4 messages, "Player:" / "Story:" prefixed, 900 chars each}', before.join("\n\n") || "(the story is just beginning)")
+      .replace("{GM prose with ⟦thought⟧seed⟦/thought⟧ at the seed's position}", attributeDialogueMarkup(moment)),
+  ];
+  const used = session.activeMessages.flatMap((entry, index) => (entry.inlineThoughts ?? [])
+    .filter((saved) => saved.id !== thought.id && saved.characterId === character.id && saved.monologue &&
+      (index < at || (index === at && saved.offset < thought.offset)))
+    .map(({ monologue }) => monologue!)).slice(-3);
+  if (used.length) blocks.push(`## Already used\nTheir earlier monologues in this story. Do not reuse their memories, images or remembered lines; find what else this moment touches.\n${used.join("\n\n")}`);
+  return blocks.join("\n\n");
+}
+
+export async function deepenNpcThought(request: SessionRequest & { message: ChatMessage; character: CharacterFacts; thought: { id: string; text: string; offset: number } }): Promise<string> {
+  const result = await generateJson({ ...request, thinkingLevel: "low", costKind: "npc-thought" }, buildDeeperThoughtPrompt(request.session, request.message, request.character, request.thought), {
+    type: "object", required: ["monologue"], properties: { monologue: stringSchema },
   }, "LOW");
-  if (!object(result) || typeof result.takesPart !== "boolean") throw new Error("Google AI returned an invalid thought.");
-  if (!result.takesPart) return null;
-  if (!trimmed(result.monologue)) throw new Error("Google AI returned an invalid thought.");
+  if (!object(result) || !trimmed(result.monologue)) throw new Error("Google AI returned an invalid thought.");
   return trimmed(result.monologue);
 }
 

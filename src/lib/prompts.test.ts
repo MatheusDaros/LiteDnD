@@ -330,6 +330,17 @@ describe("world mechanics in play", () => {
 });
 
 describe("facts the GM must not lose", () => {
+  it("places the exact hidden-thought instructions after speech markup", () => {
+    const speechEnd = WORLD_SIMULATION_SYSTEM_PROMPT.indexOf("</SPEECH_TAGS>");
+    const thoughtsStart = WORLD_SIMULATION_SYSTEM_PROMPT.indexOf("<THOUGHT_TAGS>");
+    expect(thoughtsStart).toBeGreaterThan(speechEnd);
+    expect(WORLD_SIMULATION_SYSTEM_PROMPT.slice(thoughtsStart, WORLD_SIMULATION_SYSTEM_PROMPT.indexOf("</THOUGHT_TAGS>") + "</THOUGHT_TAGS>".length)).toBe(`<THOUGHT_TAGS>
+Like a film or anime that lets us hear a character think at a turning point, you may write an NPC's thought in hidden tags at the exact point in the prose where it happens:
+<thought character="Exact name">Their inner voice, in the first person.</thought>
+Write one at each real emotional peak: when someone who matters to an NPC does something that touches them, when a choice costs them something, or when a memory or a voice from their past presses in. A turn of routine movement or logistics has none, and a turn has at most two. A thought is one or two sentences and names what they keep from everyone: how they truly feel about the people in the scene, not only about the danger, or the pull between what they want and what they were taught or owe. It stays true to their character card, agenda and history. Thoughts belong to the NPCs; the player character's mind belongs to the player. The player never sees these tags: the prose around them shows only what others could perceive, so the thought deepens the scene without changing what anyone in it sees or knows.
+</THOUGHT_TAGS>`);
+  });
+
   it("treats a dead player's words as a wish, and a living one's as the action", () => {
     const session = fixture();
     expect(buildNarrationContext(session, "I lunge", false)).toContain("Execute only the action declared");

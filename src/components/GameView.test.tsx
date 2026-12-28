@@ -326,6 +326,65 @@ it("opens the character sheet and inventory directly from the phone actions menu
   }
 });
 
+it("keeps thought markers and seeds out of player mode and places the GM marker at its saved offset", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  const previousApiKey = localStorage.getItem("litednd:apiKey");
+  const previousActiveSessionId = localStorage.getItem("litednd:activeSessionId");
+  const stamp = "2026-12-01T00:00:00Z";
+  const session: GameSession = {
+    id: "inline-thought-ui", title: "At the pier", createdAt: stamp, updatedAt: stamp,
+    worldPrompt: "A coastal city.", characterPrompt: "A courier.", difficulty: "sandbox",
+    chapters: [], ledger: createEmptyCampaignLedger(), visualContinuityLedger: "", currentSceneLabel: "",
+    pendingCompression: null, turnCount: 1, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    characterFacts: [
+      { id: "pc", name: "Ari", isPlayer: true, knownFacts: [], ignorantOf: [] },
+      { id: "mara", name: "Mara", knownFacts: [], ignorantOf: [] },
+    ],
+    activeMessages: [{
+      id: "thought-turn", role: "gm", turnNumber: 1, rawText: "Mara smiles.",
+      prose: "Mara smiles.", createdAt: stamp,
+      inlineThoughts: [{ id: "seed", characterId: "mara", text: "I cannot let her see this.", offset: 4 }],
+    }],
+  };
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    saveApiKey("test-key");
+    vi.mocked(loadSessions).mockResolvedValue([session]);
+    saveActiveSessionId(session.id);
+    await act(async () => { root.render(createElement(GameView)); });
+    expect(container.textContent).not.toContain("I cannot let her see this.");
+    expect(container.querySelector('[aria-label="Show Mara\'s thought"]')).toBeNull();
+    await act(async () => {
+      container.querySelector<HTMLElement>('summary[aria-label="More game actions"]')?.click();
+      Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
+        .find((button) => button.textContent?.includes("GM Mode"))?.click();
+    });
+    const marker = container.querySelector<HTMLButtonElement>('[aria-label="Show Mara\'s thought"]');
+    expect(marker).not.toBeNull();
+    const walker = document.createTreeWalker(container.querySelector(".narrative")!, NodeFilter.SHOW_TEXT);
+    let smileText: Node | null = null;
+    while (walker.nextNode()) {
+      if (walker.currentNode.textContent === " smiles.") smileText = walker.currentNode;
+    }
+    expect(smileText).toBeDefined();
+    expect(marker!.compareDocumentPosition(smileText!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await act(async () => { marker?.click(); });
+    expect(container.textContent).toContain("I cannot let her see this.");
+    await act(async () => { container.querySelector<HTMLButtonElement>('[title="Turn off GM Mode"]')?.click(); });
+    expect(container.textContent).not.toContain("I cannot let her see this.");
+    expect(container.querySelector('[aria-label="Show Mara\'s thought"]')).toBeNull();
+  } finally {
+    await act(async () => { root.unmount(); });
+    container.remove();
+    saveApiKey(previousApiKey);
+    saveActiveSessionId(previousActiveSessionId);
+    vi.unstubAllGlobals();
+  }
+});
+
 it("keeps a conversation and says so when leaving or ending it cannot save its memories", async () => {
   vi.resetModules();
   const { default: GameView } = await import("./GameView");

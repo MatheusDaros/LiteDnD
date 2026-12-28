@@ -151,7 +151,7 @@ describe("browser storage", () => {
     const bad = { anchorMessageId: anchor.id, rawInput: "  ", difficulty: "normal" as const, plan };
     const missingDifficulty = { anchorMessageId: anchor.id, rawInput: "I hide", plan } as unknown as NonNullable<GameSession["declinedDiceChecks"]>[number];
     const invalidDifficulty = { ...good, difficulty: "impossible" } as unknown as NonNullable<GameSession["declinedDiceChecks"]>[number];
-    const campaign = {
+    const campaign: GameSession = {
       ...session, id: "with-malformed-cache", activeMessages: [anchor],
       declinedDiceChecks: [good, bad, missingDifficulty, invalidDifficulty],
     };
@@ -377,6 +377,27 @@ describe("browser storage", () => {
     const badThought = JSON.parse(json);
     badThought.session.activeMessages[0].thoughts = [{ text: "Wet again." }];
     await expect(importSessionBundle(JSON.stringify(badThought))).rejects.toThrow("Invalid LiteDnD save");
+  });
+
+  it("round-trips inline thoughts on messages and variants and rejects malformed offsets", async () => {
+    const seed = { id: "seed", characterId: "mara", text: "Not again.", offset: 4, monologue: "The old fear returns." };
+    const campaign: GameSession = {
+      ...session,
+      activeMessages: [{
+        id: "turn", role: "gm", turnNumber: 1, rawText: "Rain.", prose: "Rain.", createdAt: session.createdAt,
+        inlineThoughts: [seed], variants: [{ rawText: "Rain.", prose: "Rain.", createdAt: "variant", inlineThoughts: [seed] }],
+      }],
+    };
+    const json = await exportSessionBundle(campaign);
+    const restored = await importSessionBundle(json);
+    expect(restored.activeMessages[0].inlineThoughts).toEqual([seed]);
+    expect(restored.activeMessages[0].variants?.[0].inlineThoughts).toEqual([seed]);
+    const invalid = JSON.parse(json);
+    invalid.session.activeMessages[0].inlineThoughts[0].offset = -1;
+    await expect(importSessionBundle(JSON.stringify(invalid))).rejects.toThrow("Invalid LiteDnD save");
+    const invalidMonologue = JSON.parse(json);
+    invalidMonologue.session.activeMessages[0].inlineThoughts[0].monologue = 7;
+    await expect(importSessionBundle(JSON.stringify(invalidMonologue))).rejects.toThrow("Invalid LiteDnD save");
   });
 
   it("rejects a malformed editable turn memory snapshot in an imported save", async () => {

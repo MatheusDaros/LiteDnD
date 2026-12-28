@@ -243,8 +243,8 @@ function eligibleArrivalCharacters(session: GameSession, characterIds: ReadonlyS
 function arrivalRelationshipGroups(session: GameSession): { anchor: ChatMessage; signature: string; characters: CharacterFacts[] }[] {
   if (arrivalInferenceBlockedByOpening(session)) return [];
   const messages = session.activeMessages.filter(({ role }) => role === "gm");
-  const latest = messages.at(-1);
-  if (!latest) return [];
+  const opening = messages[0];
+  if (!opening) return [];
   const candidates = session.characterFacts.filter((character) =>
     !character.isPlayer && !character.priorTieChecked && !hasPriorSocialImpact(session, character.id));
   if (!candidates.length) return [];
@@ -255,7 +255,7 @@ function arrivalRelationshipGroups(session: GameSession): { anchor: ChatMessage;
   ]));
   const groups = new Map<string, { anchor: ChatMessage; signature: string; characters: CharacterFacts[] }>();
   for (const character of candidates) {
-    const anchor = messages.find((message) => mentionedByMessage.get(message.id)?.has(character.id)) ?? latest;
+    const anchor = messages.find((message) => mentionedByMessage.get(message.id)?.has(character.id)) ?? opening;
     const group = groups.get(anchor.id) ?? { anchor, signature: arrivalAnchorSignature(anchor), characters: [] };
     group.characters.push(character);
     groups.set(anchor.id, group);

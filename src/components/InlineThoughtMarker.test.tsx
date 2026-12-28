@@ -34,3 +34,30 @@ it("expands the seed, retries failures inline, and shows a saved monologue witho
     vi.unstubAllGlobals();
   }
 });
+
+it("renders paired single asterisks as safe emphasis and keeps unpaired asterisks literal", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const thought: InlineThought = {
+    id: "seed", characterId: "mara",
+    text: "The *key* remains; the * is unmatched and **stars** are literal.",
+    offset: 0,
+    monologue: "I remember *the vow*; the * is unmatched. <img src=x onerror=alert(1)>",
+  };
+  try {
+    await act(async () => {
+      root.render(createElement(InlineThoughtMarker, { thought, characterName: "Mara", onDeepen: vi.fn() }));
+    });
+    await act(async () => { host.querySelector<HTMLButtonElement>("[aria-label=\"Show Mara's thought\"]")?.click(); });
+    expect([...host.querySelectorAll("em")].map(({ textContent }) => textContent)).toEqual(["key", "the vow"]);
+    expect(host.textContent).toContain("the * is unmatched and **stars** are literal.");
+    expect(host.textContent).toContain("<img src=x onerror=alert(1)>");
+    expect(host.querySelector("img")).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});

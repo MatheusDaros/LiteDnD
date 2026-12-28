@@ -1847,7 +1847,7 @@ export function deepenInlineThought(sessionId: string, messageId: string, though
         activeMessages: current.activeMessages.map((entry) => entry.id === messageId
           ? { ...entry, inlineThoughts, ...(variants ? { variants } : {}) } : entry),
       };
-    }, { touchUpdatedAt: false });
+    });
     return saved ? monologue : null;
   })();
   deeperThoughtJobs.set(key, job);

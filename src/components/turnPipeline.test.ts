@@ -95,7 +95,14 @@ describe("character thoughts", () => {
   }
 
   it("saves a monologue on the exact seed and reuses it", async () => {
-    const { read, update } = scene();
+    const { read, update: write } = scene();
+    write((session) => ({ ...session, updatedAt: "2026-12-01T00:00:00.000Z" }));
+    const update: SessionUpdate = (transform, options) => write((current) => {
+      const next = transform(current);
+      return next && options?.touchUpdatedAt !== false
+        ? { ...next, updatedAt: new Date(Date.parse(current.updatedAt) + 1).toISOString() }
+        : next;
+    });
     io.deepenNpcThought.mockResolvedValue("The old fear returns.");
     await expect(deepenInlineThought("s", "g", "seed", { read, update, ...settings })).resolves.toBe("The old fear returns.");
     await expect(deepenInlineThought("s", "g", "seed", { read, update, ...settings })).resolves.toBe("The old fear returns.");

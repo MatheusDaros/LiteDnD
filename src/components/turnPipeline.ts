@@ -30,7 +30,7 @@ import { createCharacterMatcher } from "../lib/characterLinks";
 import { stripDialogueMarkup } from "../lib/dialogue";
 import { applyLedgerPatch, diffInventory, type CampaignLedgerPatch, type LedgerRejection, isDead } from "../lib/ledger";
 import { retrievePreciseJournal } from "../lib/ledgerRetrieval";
-import { parseGmResponse, splitVoicedIntent } from "../lib/parser";
+import { parseGmResponse, singleActionVectors, splitVoicedIntent } from "../lib/parser";
 import { extractInlineThoughts, type UnresolvedInlineThought } from "../lib/inlineThoughts";
 import { canFileRecommendation, normalizeRecommendationFingerprint } from "../lib/narrator";
 import { narratorPromptOptions, resolveActiveNarrator } from "../lib/playerNarrator";
@@ -1042,7 +1042,7 @@ export async function regenerateTurn({
     playerInput = await bakePlayerAction({
       apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
       input: editedPlayerText.trim(), characterName: rolledBackFacts.find(({ isPlayer }) => isPlayer)?.name ?? "the player character",
-      sceneExcerpt: previousGm?.prose.slice(-600), suggestedActions: previousGm?.vectors, onGenerationCost,
+      sceneExcerpt: previousGm?.prose.slice(-600), suggestedActions: singleActionVectors(previousGm?.vectors ?? []), onGenerationCost,
     }).catch(() => editedPlayerText.trim());
     if (preTurn.difficulty !== "sandbox") {
       const gate = await assessDiceGate({ apiKey, model: models.decisionModel, session: preTurn, playerInput, onGenerationCost });

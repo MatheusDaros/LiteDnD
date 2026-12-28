@@ -1652,7 +1652,7 @@ export default function GameView() {
         apiKey: settings.apiKey, model: settings.models.mechanicsModel, thinkingLevel: settings.models.mechanicsThinking,
         input: action, characterName: pc?.name ?? "the player character",
         sceneExcerpt: lastGmProse?.slice(-600),
-        suggestedActions: target.activeMessages.findLast((message) => message.role === "gm")?.vectors,
+        suggestedActions: suggestions,
         onGenerationCost: generationCostReporter(target.id, target.turnCount + 1),
       }).catch(() => action);
       beginRecall();

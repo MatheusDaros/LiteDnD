@@ -99,6 +99,66 @@ it("does not reparse the committed transcript or rebuild its matcher for 50 stre
   }
 });
 
+it("resolves numbered action references against normalized suggestions from older saves", async () => {
+  vi.resetModules();
+  const { default: GameView } = await import("./GameView");
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  const previousApiKey = localStorage.getItem("litednd:apiKey");
+  const previousActiveSessionId = localStorage.getItem("litednd:activeSessionId");
+  const stamp = "2026-12-01T00:00:00Z";
+  const session: GameSession = {
+    id: "numbered-vector-reference", title: "At the pier", createdAt: stamp, updatedAt: stamp,
+    worldPrompt: "A coastal city.", characterPrompt: "A courier.", difficulty: "sandbox",
+    chapters: [], characterFacts: [
+      { id: "pc", name: "Harry Potter", isPlayer: true, knownFacts: [], ignorantOf: [] },
+    ],
+    ledger: createEmptyCampaignLedger(), visualContinuityLedger: "", currentSceneLabel: "",
+    pendingCompression: null, turnCount: 3, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    startingRelationshipsDone: true,
+    activeMessages: [{
+      id: "old-gm", role: "gm", rawText: "Harry draws his wand.", prose: "Harry draws his wand.",
+      vectors: ["Harry draws his wand and fires at Carrow", "Harry draws his wand", "Harry hides"],
+      turnNumber: 3, createdAt: stamp,
+    }],
+  };
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  vi.mocked(gemini.bakePlayerAction).mockClear().mockResolvedValueOnce("Harry hides");
+  vi.mocked(runTurn).mockClear().mockResolvedValueOnce(null);
+  try {
+    saveApiKey("test-key");
+    vi.mocked(loadSessions).mockResolvedValue([session]);
+    saveActiveSessionId(session.id);
+    await act(async () => { root.render(createElement(GameView)); });
+    await act(async () => {
+      Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
+        .find((button) => button.textContent?.trim() === "Show suggestions")?.click();
+    });
+    const actionDeck = container.querySelector('[aria-label="Possible vectors"]');
+    expect(actionDeck?.textContent).toContain("Harry hides");
+    expect(actionDeck?.textContent).not.toContain("fires at Carrow");
+
+    const automation = (window as unknown as { litednd: { send: (value: string) => Promise<void> } }).litednd;
+    await act(async () => { await automation.send("option 2"); });
+    expect(gemini.bakePlayerAction).toHaveBeenCalledWith(expect.objectContaining({
+      input: "option 2",
+      suggestedActions: ["Harry draws his wand", "Harry hides"],
+    }));
+    expect(runTurn).toHaveBeenCalledWith(expect.objectContaining({ input: "Harry hides", typedInput: "option 2" }));
+  } finally {
+    await act(async () => { root.unmount(); });
+    container.remove();
+    if (previousApiKey === null) localStorage.removeItem("litednd:apiKey");
+    else localStorage.setItem("litednd:apiKey", previousApiKey);
+    if (previousActiveSessionId === null) localStorage.removeItem("litednd:activeSessionId");
+    else localStorage.setItem("litednd:activeSessionId", previousActiveSessionId);
+    vi.mocked(loadSessions).mockReset();
+    vi.unstubAllGlobals();
+  }
+});
+
 it("waits for opening extraction before inferring relationships from the cast", async () => {
   vi.resetModules();
   const { default: GameView } = await import("./GameView");

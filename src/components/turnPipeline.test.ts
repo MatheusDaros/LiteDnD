@@ -1773,6 +1773,10 @@ describe("turn branching", () => {
 
   it("re-plans and rolls a changed action against pre-turn state and commits it with the new narration", async () => {
     const args = branchedDiceTurn();
+    args.session.activeMessages.unshift({
+      id: "prior-gm", role: "gm", turnNumber: 0, rawText: "Earlier.", prose: "Earlier.",
+      vectors: ["Harry draws his wand and fires at Carrow", "Harry draws his wand", "Harry hides"], createdAt: "prior",
+    });
     const plan = dicePlanFixture({ id: "new-check", playerInput: "Pry the window", canonicalIntent: "pry the window with a crowbar" });
     io.bakePlayerAction.mockResolvedValueOnce(plan.playerInput);
     io.assessDiceGate.mockResolvedValue({ requiresCheck: true });
@@ -1784,17 +1788,25 @@ describe("turn branching", () => {
 
     await regenerateTurn({ ...args, editedPlayerText: "I pry the window" });
 
-    const [player, gm] = args.read().activeMessages;
+    const [priorGm, player, gm] = args.read().activeMessages;
+    expect(priorGm?.id).toBe("prior-gm");
     expect(player).toMatchObject({ rawText: plan.playerInput, prose: plan.playerInput, typedInput: "I pry the window" });
     expect(gm).toMatchObject({ prose: "The window gives way.", diceCheck: { plan, roll: { componentRolls: [expect.anything()] } } });
-    expect(gm.diceCheck?.roll).not.toEqual(args.session.activeMessages[1].diceCheck?.roll);
+    expect(gm.diceCheck?.roll).not.toEqual(args.session.activeMessages[2].diceCheck?.roll);
     expect(gm.variants).toBeUndefined();
     expect(gm.canonIndex).toBeUndefined();
     expect(gm.ledgerPatch).toEqual({});
     expect(args.read().ledger.journal).toEqual([]);
+    expect(io.bakePlayerAction).toHaveBeenCalledWith(expect.objectContaining({
+      suggestedActions: ["Harry draws his wand", "Harry hides"],
+    }));
     expect(io.planDiceCheck).toHaveBeenCalledWith(expect.objectContaining({
       playerInput: plan.playerInput, turnNumber: 1,
-      session: expect.objectContaining({ ledger: args.session.activeMessages[1].memoryBefore?.ledger, activeMessages: [], turnCount: 0 }),
+      session: expect.objectContaining({
+        ledger: args.session.activeMessages[2]?.memoryBefore?.ledger,
+        activeMessages: [expect.objectContaining({ id: "prior-gm" })],
+        turnCount: 0,
+      }),
     }));
     const prompt = io.streamNarration.mock.lastCall?.[0].prompt;
     expect(prompt).toContain(plan.canonicalIntent);

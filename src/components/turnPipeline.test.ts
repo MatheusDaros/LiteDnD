@@ -118,7 +118,7 @@ describe("character thoughts", () => {
       rawText: "Mara shrugs. The suggestions changed.", prose: "Mara shrugs.",
     });
     const changed = buildEditedTurnSession(read(), "g", { rawText: "Mara laughs.", prose: "Mara laughs." });
-    expect(unchanged?.session.activeMessages[0].inlineThoughts).toEqual([savedThought]);
+    expect(unchanged?.session.activeMessages[0].inlineThoughts).toEqual([seed]);
     expect(changed?.session.activeMessages[0].inlineThoughts).toBeUndefined();
   });
 
@@ -139,7 +139,7 @@ describe("character thoughts", () => {
       ...settings, ...access, messageId: "g", replacement: { prose, rawText },
     });
     const savedThoughts = access.read().activeMessages[0].inlineThoughts;
-    if (keepThoughts) expect(savedThoughts).toEqual([savedThought]);
+    if (keepThoughts) expect(savedThoughts).toEqual([seed]);
     else expect(savedThoughts).toBeUndefined();
   });
 

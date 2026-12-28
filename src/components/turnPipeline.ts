@@ -444,6 +444,10 @@ export function turnRollbackBlockReason(session: GameSession, messageId?: string
   return undefined;
 }
 
+function inlineThoughtSeeds(thoughts: ChatMessage["inlineThoughts"]): ChatMessage["inlineThoughts"] {
+  return thoughts?.map(({ id, characterId, text, offset }) => ({ id, characterId, text, offset }));
+}
+
 export function buildEditedTurnSession(
   current: GameSession,
   messageId: string,
@@ -459,7 +463,7 @@ export function buildEditedTurnSession(
     ...latest,
     ...replacement,
     thoughts: undefined,
-    inlineThoughts: replacement.prose === latest.prose ? latest.inlineThoughts : undefined,
+    inlineThoughts: replacement.prose === latest.prose ? inlineThoughtSeeds(latest.inlineThoughts) : undefined,
     memoryBefore,
   };
   const playerInput = current.activeMessages.slice(0, index).findLast(
@@ -617,7 +621,7 @@ export async function rewriteEditedTurnMemory({
           // the edit rewrote this turn's words and memory: any branched variants are answers to
           // the pre-edit fiction and must never be restorable — canon is the edit, solidified
           variants: undefined, canonIndex: undefined, ledgerPatch: undefined, thoughts: undefined,
-          inlineThoughts: latest.prose === replacement.prose ? latest.inlineThoughts : undefined,
+          inlineThoughts: latest.prose === replacement.prose ? inlineThoughtSeeds(latest.inlineThoughts) : undefined,
         } : entry),
       ...(latest.turnNumber === 1 ? { startingRelationshipsDone: false } : {}),
       characterFacts: withCurrentReferenceImages(ledgerUpdate.characterFacts, latestCurrent.characterFacts),

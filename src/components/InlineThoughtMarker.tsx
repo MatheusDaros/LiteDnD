@@ -40,13 +40,13 @@ export function InlineThoughtMarker({ thought, characterName, onDeepen }: {
     }
   }
 
-  return <span className="relative mx-1 inline-flex align-middle">
+  return <span className={open ? "relative my-2 flex w-full items-start gap-1" : "relative mx-1 inline-flex align-middle"}>
     <button type="button" aria-label={`Show ${characterName}'s thought`} aria-expanded={open}
       className="inline-grid size-6 place-items-center rounded-full text-amber-200/80 transition hover:bg-amber-200/10 hover:text-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-200"
       onClick={() => setOpen((value) => !value)}>
       <Brain size={14} aria-hidden="true" />
     </button>
-    {open && <span className="ml-1 inline-block w-full min-w-52 max-w-xl align-middle rounded-r-lg border-l-2 border-amber-300/70 bg-amber-950/30 px-3 py-2 text-left">
+    {open && <span className="block min-w-0 max-w-xl flex-1 rounded-r-lg border-l-2 border-amber-300/70 bg-amber-950/30 px-3 py-2 text-left">
       <span className="mb-1 block text-[0.7rem] font-semibold uppercase tracking-wider text-amber-200/80">{characterName} thinks</span>
       <span className="block whitespace-pre-wrap text-sm italic text-amber-100">{renderThoughtEmphasis(thought.text)}</span>
       {thought.monologue

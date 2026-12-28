@@ -337,7 +337,7 @@ describe("facts the GM must not lose", () => {
     expect(WORLD_SIMULATION_SYSTEM_PROMPT.slice(thoughtsStart, WORLD_SIMULATION_SYSTEM_PROMPT.indexOf("</THOUGHT_TAGS>") + "</THOUGHT_TAGS>".length)).toBe(`<THOUGHT_TAGS>
 Like a film or anime that lets us hear a character think at a turning point, you may write an NPC's thought in hidden tags at the exact point in the prose where it happens:
 <thought character="Exact name">Their inner voice, in the first person.</thought>
-Write one at each real emotional peak: when someone who matters to an NPC does something that touches them, when a choice costs them something, or when a memory or a voice from their past presses in. A turn of routine movement or logistics has none, and a turn has at most two. A thought is one or two sentences and names what they keep from everyone: how they truly feel about the people in the scene, not only about the danger, or the pull between what they want and what they were taught or owe. It stays true to their character card, agenda and history. Thoughts belong to the NPCs; the player character's mind belongs to the player. The player never sees these tags: the prose around them shows only what others could perceive, so the thought deepens the scene without changing what anyone in it sees or knows.
+Write one at each real emotional peak: when someone who matters to an NPC does something that touches them, when a choice costs them something, or when a memory or a voice from their past presses in. A turn of routine movement or logistics has none, and a turn has at most two. A thought is one or two sentences and names what they keep from everyone: how they truly feel about the people in the scene, not only about the danger, or the pull between what they want and what they were taught or owe. It stays true to their character card, agenda and history. It names only people, places and events the story or their card has already established. Thoughts belong to the NPCs; the player character's mind belongs to the player. The player never sees these tags: the prose around them shows only what others could perceive, so the thought deepens the scene without changing what anyone in it sees or knows.
 </THOUGHT_TAGS>`);
   });
 
@@ -353,13 +353,13 @@ Write one at each real emotional peak: when someone who matters to an NPC does s
   it("requires named single-verb world vectors and preserves the specified example", () => {
     expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain("1. [The player character's name, one verb in the present tense, and what that one action is aimed at, without scripted PC dialogue]");
     expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain("2. [Name, verb, aim]\n3. [Name, verb, aim]\n4. [Optional fourth: name, verb, aim]");
-    expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain('Each vector is a single action written as the player character\'s name followed by one verb in the present tense and what it acts on, such as "Mara asks the clerk who signed the pass". Never join two verbs with "or", such as "stuns or disarms"; pick one.');
+    expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain('Each vector is a single action written as the player character\'s name followed by one verb in the present tense and what it acts on, such as "Mara asks the clerk who signed the pass". Never offer alternatives joined by "or", whether actions or things, such as "stuns or disarms" or "a locking or silencing charm"; pick one. Never chain two actions with "and" or "then". Each vector answers what this turn changed; a routine option such as checking a map or listening at a door appears only when this turn gave a new reason for it.');
     expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain('For the player character Mara and the player input "I show the clerk my pass":');
     expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain("1. Mara names the person who signed it\n2. Mara turns the question back on the clerk\n3. Mara takes back the pass and leaves");
   });
 
   it("requires named single-verb dialogue vectors", () => {
-    expect(DIALOGUE_SYSTEM_PROMPT).toContain('Each is one short sentence: the player character\'s name, one verb in the present tense, and what they say, ask or offer, such as "Mara asks who paid her". Never join two verbs with "or". Make the three pull in different directions, built only from what the player character knows.');
+    expect(DIALOGUE_SYSTEM_PROMPT).toContain('Each is one short sentence: the player character\'s name, one verb in the present tense, and what they say, ask or offer, such as "Mara asks who paid her". Never offer alternatives joined by "or", and never chain two actions with "and". Make the three pull in different directions, built only from what the player character knows.');
     expect(DIALOGUE_SYSTEM_PROMPT).not.toContain("one short first-person sentence");
   });
 

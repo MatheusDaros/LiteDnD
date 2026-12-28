@@ -2,7 +2,22 @@
 
 import { Brain, LoaderCircle } from "lucide-react";
 import { useState } from "react";
+import type { ReactNode } from "react";
 import type { InlineThought } from "@/lib/types";
+
+function renderThoughtEmphasis(text: string): ReactNode {
+  const nodes: ReactNode[] = [];
+  const pairedSingleAsterisks = /(?<!\*)\*(?=[^\s*])([^*\n]*?[^\s*])\*(?!\*)/gu;
+  let cursor = 0;
+  for (const match of text.matchAll(pairedSingleAsterisks)) {
+    const index = match.index;
+    if (index > cursor) nodes.push(text.slice(cursor, index));
+    nodes.push(<em key={index}>{match[1]}</em>);
+    cursor = index + match[0].length;
+  }
+  if (cursor < text.length) nodes.push(text.slice(cursor));
+  return nodes.length ? nodes : text;
+}
 
 export function InlineThoughtMarker({ thought, characterName, onDeepen }: {
   thought: InlineThought;
@@ -33,9 +48,9 @@ export function InlineThoughtMarker({ thought, characterName, onDeepen }: {
     </button>
     {open && <span className="ml-1 inline-block w-full min-w-52 max-w-xl align-middle rounded-r-lg border-l-2 border-amber-300/70 bg-amber-950/30 px-3 py-2 text-left">
       <span className="mb-1 block text-[0.7rem] font-semibold uppercase tracking-wider text-amber-200/80">{characterName} thinks</span>
-      <span className="block whitespace-pre-wrap text-sm italic text-amber-100">{thought.text}</span>
+      <span className="block whitespace-pre-wrap text-sm italic text-amber-100">{renderThoughtEmphasis(thought.text)}</span>
       {thought.monologue
-        ? <span className="mt-2 block whitespace-pre-wrap text-sm leading-relaxed text-stone-200">{thought.monologue}</span>
+        ? <span className="mt-2 block whitespace-pre-wrap text-sm leading-relaxed text-stone-200">{renderThoughtEmphasis(thought.monologue)}</span>
         : <span className="mt-2 block">
           <button type="button" className="subtle-button text-amber-200!" disabled={pending} onClick={() => void deepen()}>
             {pending && <LoaderCircle size={13} className="motion-safe:animate-spin" aria-hidden="true" />}

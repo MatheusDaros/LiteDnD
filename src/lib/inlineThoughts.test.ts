@@ -15,8 +15,45 @@ describe("inline NPC thought parsing", () => {
 
   it("removes one thought and records its clean-prose offset", () => {
     expect(extractInlineThoughts("Mara looks up. <thought character=\"Mara Venn\">Not again.</thought> She turns away.", characters)).toEqual({
-      prose: "Mara looks up.  She turns away.",
+      prose: "Mara looks up. She turns away.",
       thoughts: [{ characterId: "mara", text: "Not again.", offset: 15 }],
+    });
+  });
+
+  it("collapses a standalone thought's paragraph gap and keeps its boundary offset", () => {
+    const result = extractInlineThoughts("First paragraph.\n\n<thought character=\"Mara Venn\">Not yet.</thought>\n\nSecond paragraph.", characters);
+    expect(result).toEqual({
+      prose: "First paragraph.\n\nSecond paragraph.",
+      thoughts: [{ characterId: "mara", text: "Not yet.", offset: "First paragraph.\n\n".length }],
+    });
+  });
+
+  it("keeps a single space around a mid-sentence thought", () => {
+    const result = extractInlineThoughts("Mara waits <thought character=\"Mara Venn\">She is afraid.</thought> for the bell.", characters);
+    expect(result).toEqual({
+      prose: "Mara waits for the bell.",
+      thoughts: [{ characterId: "mara", text: "She is afraid.", offset: "Mara waits ".length }],
+    });
+  });
+
+  it("keeps thought offsets at prose start and end", () => {
+    expect(extractInlineThoughts("<thought character=\"Mara Venn\">First.</thought>Door opens.", characters)).toEqual({
+      prose: "Door opens.",
+      thoughts: [{ characterId: "mara", text: "First.", offset: 0 }],
+    });
+    expect(extractInlineThoughts("Door closes.<thought character=\"Oda\">Last.</thought>", characters)).toEqual({
+      prose: "Door closes.",
+      thoughts: [{ characterId: "oda", text: "Last.", offset: "Door closes.".length }],
+    });
+  });
+
+  it("keeps both offsets exact when two tags are removed from one sentence", () => {
+    expect(extractInlineThoughts("A <thought character=\"Mara Venn\">First.</thought> <thought character=\"Oda\">Second.</thought> B.", characters)).toEqual({
+      prose: "A B.",
+      thoughts: [
+        { characterId: "mara", text: "First.", offset: 2 },
+        { characterId: "oda", text: "Second.", offset: 2 },
+      ],
     });
   });
 
@@ -43,13 +80,13 @@ describe("inline NPC thought parsing", () => {
       "<thought character=\"Sabine\">Mine.</thought>",
       "<speech speaker=\"Mara Venn\">“<thought character=\"Mara Venn\">Hidden speech.</thought>Stay.”</speech> After.",
     ].join(" "), characters)).toEqual({
-      prose: "Before.   <speech speaker=\"Mara Venn\">“Stay.”</speech> After.", thoughts: [],
+      prose: "Before. <speech speaker=\"Mara Venn\">“Stay.”</speech> After.", thoughts: [],
     });
   });
 
   it("drops empty thoughts and malformed thought blocks but keeps clean prose", () => {
     expect(extractInlineThoughts("A <thought character=\"Mara Venn\"></thought> B <thought>Mystery.</thought> C", characters)).toEqual({
-      prose: "A  B  C",
+      prose: "A B C",
       thoughts: [],
     });
   });

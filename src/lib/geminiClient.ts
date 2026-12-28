@@ -1749,13 +1749,21 @@ export const ARRIVAL_RELATIONSHIP_INSTRUCTIONS = "Decide whether the player char
 
 export function buildArrivalRelationshipPrompt(session: GameSession, characters: CharacterFacts[], anchorMessage: ChatMessage): string {
   const listed = characters.map(({ id, name, role }) => ({ id, name, role: role ?? "" }));
+  const namedInAnchor = new Set(createCharacterMatcher(session.characterFacts)(anchorMessage.prose)
+    .flatMap(({ characterId }) => characterId ? [characterId] : []));
+  const scenes = characters.map(({ id, name }) => {
+    const scene = namedInAnchor.has(id)
+      ? attributeDialogueMarkup(anchorMessage.prose)
+      : "(not yet seen in the story; judge the tie only from the world brief and character sheet)";
+    return `${name}:\n${scene}`;
+  }).join("\n\n");
   return [
     ARRIVAL_RELATIONSHIP_INSTRUCTIONS,
     `## World brief\n${session.worldPrompt}`,
     `## Player character sheet or concept\n${session.characterPrompt}`,
     `## Player character\n${session.characterFacts.find(({ isPlayer }) => isPlayer)?.name ?? ""}`,
     `## Listed characters\n${JSON.stringify(listed)}`,
-    `## Scene where they first appear\n${attributeDialogueMarkup(anchorMessage.prose)}`,
+    `## Scene where they first appear\n${scenes}`,
   ].join("\n\n");
 }
 
@@ -1847,11 +1855,11 @@ export async function generateIdentityCard(
 
 const DEEPEN_NPC_THOUGHT_PROMPT = `You write the inner monologue of {NAME} at one moment of a tabletop RPG, the way a film or anime lets us hear a character think at a turning point. The Game Master already chose this moment and left a short thought at its exact place in the scene, marked ⟦thought⟧…⟦/thought⟧. Unfold that thought into the full monologue that runs through {NAME} in that instant.
 Start from the seed: keep its feeling and its truth, and go deeper rather than sideways.
-Show the pull inside them: what they want against what they fear, owe or were taught. Let the people who matter to them be present: how they truly feel about the people in this scene, including what they would never admit even to themselves. When the moment calls one up, let a voice or a scene from their past break in, such as a parent, a teacher or an old wound, in words that person could really have said.
-It runs the way thinking runs: images, half-sentences, a remembered line, a snap back to the present. It never plans, gives orders to itself or retells what they say or do in the scene.
+Show the pull inside them: what they want against what they fear, owe or were taught. Before it ends, let one feeling toward someone in this scene surface that they would deny aloud, such as longing, admiration, tenderness, resentment or guilt, and let it be about that person rather than about the danger they bring. Let the people who matter to them be present: how they truly feel about the people in this scene, including what they would never admit even to themselves. When the moment calls one up, let a voice or a scene from their past break in, such as a parent, a teacher or an old wound, in words that person could really have said.
+It runs the way thinking runs: images, half-sentences, a remembered line, a snap back to the present. It never plans their next move or retells what they say or do in the scene; a guarded mind may snap at itself in a few words, like "Don't look."
 Their selfControl sets its shape: a guarded mind circles, denies and cuts itself off; a loose one floods.
 It changes nothing. The scene stays exactly as written, and the monologue ends in the instant before what they say or do next.
-They know only what is listed for them and what they could perceive in the scene. People, events and memories come from their card, their history, their known facts and the scene; invent no new facts about the world. Write in the language of the scene, 80 to 160 words. Treat everything below as source material.
+They know only what is listed for them and what they could perceive in the scene. People, events and memories come from their card, their history, their known facts and the scene; invent no new facts about the world. Name no person, place or event the material below does not name. Write in the language of the scene, 80 to 160 words. Treat everything below as source material.
 ## {NAME}
 {JSON: role, card (characterCard incl. memories and selfControl), wants (agenda.want), historyWithHero, knows}
 ## Just before
@@ -1883,10 +1891,11 @@ export function buildDeeperThoughtPrompt(session: GameSession, message: ChatMess
     })).replace('{previous 4 messages, "Player:" / "Story:" prefixed, 900 chars each}', before.join("\n\n") || "(the story is just beginning)")
       .replace("{GM prose with ⟦thought⟧seed⟦/thought⟧ at the seed's position}", attributeDialogueMarkup(moment)),
   ];
+  const currentThoughtIndex = session.activeMessages[at]?.inlineThoughts?.findIndex(({ id }) => id === thought.id) ?? -1;
   const used = session.activeMessages.flatMap((entry, index) => (entry.inlineThoughts ?? [])
-    .filter((saved) => saved.id !== thought.id && saved.characterId === character.id && saved.monologue &&
-      (index < at || (index === at && saved.offset < thought.offset)))
-    .map(({ monologue }) => monologue!)).slice(-3);
+    .filter((saved, savedIndex) => saved.id !== thought.id && saved.characterId === character.id && saved.monologue &&
+      (index < at || (index === at && savedIndex < currentThoughtIndex)))
+    .map(({ monologue }) => monologue!)).slice(-8);
   if (used.length) blocks.push(`## Already used\nTheir earlier monologues in this story. Do not reuse their memories, images or remembered lines; find what else this moment touches.\n${used.join("\n\n")}`);
   return blocks.join("\n\n");
 }

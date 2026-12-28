@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   askGmChat,
+  buildArrivalRelationshipPrompt,
   assessCharacterWorldFit,
   assessConversationShift,
   compressChapter,
@@ -698,9 +699,33 @@ describe("mechanics and scene direction", () => {
     expect(call.contents).toContain("## Player character sheet or concept\nHarry Potter is an only child.");
     expect(call.contents).toContain("## Player character\nHarry Potter");
     expect(call.contents).toContain('## Listed characters\n[{"id":"ron","name":"Ron Weasley","role":"student"}]');
-    expect(call.contents).toContain('## Scene where they first appear\nRon Weasley: “Harry, we were best friends at Hogwarts.”');
+    expect(call.contents).toContain('## Scene where they first appear\nRon Weasley:\nRon Weasley: “Harry, we were best friends at Hogwarts.”');
     expect(call.config.thinkingConfig).toEqual({ thinkingLevel: "MINIMAL" });
     expect(schema.properties.relationships.items.properties.characterId.enum).toEqual(["ron"]);
+  });
+
+  it("uses a not-yet-seen scene placeholder for an unnamed arrival character", () => {
+    const ron = { id: "ron", name: "Ron Weasley", role: "student", knownFacts: [], ignorantOf: [] };
+    const pansy = { id: "pansy", name: "Pansy Parkinson", role: "student", knownFacts: [], ignorantOf: [] };
+    const opening = {
+      id: "opening", role: "gm" as const, turnNumber: 1, rawText: "Ron arrives.",
+      prose: "Ron arrives.", createdAt: "opening",
+    };
+    const relationshipSession: GameSession = {
+      ...session,
+      worldPrompt: "The Hogwarts grounds.",
+      characterPrompt: "Harry Potter is an only child.",
+      characterFacts: [
+        { id: "harry", name: "Harry Potter", isPlayer: true, knownFacts: [], ignorantOf: [] },
+        ron, pansy,
+      ],
+      activeMessages: [opening, {
+        id: "later", role: "gm", turnNumber: 4, rawText: "The candles gutter.",
+        prose: "The candles gutter.", createdAt: "later",
+      }],
+    };
+    const prompt = buildArrivalRelationshipPrompt(relationshipSession, [ron, pansy], opening);
+    expect(prompt).toContain("## Scene where they first appear\nRon Weasley:\nRon arrives.\n\nPansy Parkinson:\n(not yet seen in the story; judge the tie only from the world brief and character sheet)");
   });
 
   it("rejects starting relationship results that name an unknown character", async () => {
@@ -1502,9 +1527,12 @@ describe("Go deeper monologue prompt", () => {
   } as unknown as GameSession;
   const thought = { id: "seed", characterId: "mara", text: "Not now.", offset: 6 };
 
-  it("limits knowledge to the moment, adds the inline seed, and appends only three earlier monologues", () => {
-    const saved = moment.activeMessages.slice(0, -1).map((message, index) => ({
-      ...message,
+  it("limits knowledge to the moment, adds the inline seed, and appends the last eight earlier monologues", () => {
+    const earlierSpeech = moment.activeMessages[1];
+    const saved: GameSession["activeMessages"] = Array.from({ length: 10 }, (_, index) => ({
+      id: `earlier-${index}`, role: "gm" as const, turnNumber: 1,
+      rawText: index === 6 ? earlierSpeech.rawText : "The doors close.",
+      prose: index === 6 ? earlierSpeech.prose : "The doors close.", createdAt: "",
       inlineThoughts: [{ id: `used-${index}`, characterId: "mara", text: "Seed.", offset: 0, monologue: `Earlier ${index}.` }],
     }));
     saved.push({ ...moment.activeMessages.at(-1)!, inlineThoughts: [
@@ -1518,10 +1546,34 @@ describe("Go deeper monologue prompt", () => {
     expect(prompt).toContain("Mara forgave Ari.");
     expect(prompt).toContain("The key was found.");
     expect(prompt).toContain("No longer current.");
+    expect(prompt).toContain(`It never plans their next move or retells what they say or do in the scene; a guarded mind may snap at itself in a few words, like "Don't look."`);
+    expect(prompt).toContain("Before it ends, let one feeling toward someone in this scene surface that they would deny aloud, such as longing, admiration, tenderness, resentment or guilt, and let it be about that person rather than about the danger they bring.");
+    expect(prompt).toContain("Name no person, place or event the material below does not name.");
     for (const excluded of ["The bell rang.", "The key was lost.", "The gate burned.", "This moment.", "Not Mara.", "Earlier 0.", "Earlier 1."]) expect(prompt).not.toContain(excluded);
-    for (const included of ["Earlier 2.", "Earlier 3.", "Earlier 4."]) expect(prompt).toContain(included);
+    for (const included of ["Earlier 2.", "Earlier 3.", "Earlier 4.", "Earlier 5.", "Earlier 6.", "Earlier 7.", "Earlier 8.", "Earlier 9."]) expect(prompt).toContain(included);
     expect(prompt).not.toContain("Earlier.");
     expect(prompt).toContain("Their earlier monologues in this story.");
+  });
+
+  it("orders same-message thoughts by array position when their offsets match", () => {
+    const firstThought = {
+      id: "first-seed", characterId: "mara", text: "First seed.", offset: 6, monologue: "First earlier monologue.",
+    };
+    const secondThought = {
+      id: "second-seed", characterId: "mara", text: "Second seed.", offset: 6, monologue: "Second later monologue.",
+    };
+    const currentMessage = { ...target, inlineThoughts: [firstThought, secondThought] };
+    const sameMessageSession = {
+      ...moment,
+      activeMessages: [...moment.activeMessages.slice(0, -1), currentMessage],
+    } as unknown as GameSession;
+    const firstPrompt = buildDeeperThoughtPrompt(sameMessageSession, currentMessage, mara, firstThought);
+    const secondPrompt = buildDeeperThoughtPrompt(sameMessageSession, currentMessage, mara, secondThought);
+
+    expect(firstPrompt).not.toContain("First earlier monologue.");
+    expect(firstPrompt).not.toContain("Second later monologue.");
+    expect(secondPrompt).toContain("First earlier monologue.");
+    expect(secondPrompt).not.toContain("Second later monologue.");
   });
 
   it.each([

@@ -2029,14 +2029,19 @@ describe("arrival relationship inference", () => {
     expect(access.read().activeMessages[0].ledgerPatch?.journal?.[0]).toMatchObject({ id: "prior-tie-ron" });
   });
 
-  it("groups a saved-load backfill by first appearance and serializes anchor calls", async () => {
+  it("anchors named characters at their first mention and unnamed characters at the story opening", async () => {
     const access = arrivalAccess(
       [ron, aunt, { id: "mara", name: "Mara Vale", knownFacts: [], ignorantOf: [] }],
-      [message("first", 5, "Ron arrives."), message("second", 9, "Petunia Dursley arrives.")],
+      [
+        message("opening", 1, "The Hogwarts doors open."),
+        message("first", 5, "Ron arrives."),
+        message("second", 9, "Petunia Dursley arrives."),
+      ],
     );
     let finish!: (items: never[]) => void;
     io.inferArrivalRelationships
       .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([]);
     const pending = run(access);
     await vi.waitFor(() => expect(io.inferArrivalRelationships).toHaveBeenCalledTimes(1));
@@ -2045,9 +2050,11 @@ describe("arrival relationship inference", () => {
     expect(io.inferArrivalRelationships.mock.calls[0][0].characters.map(({ id }: { id: string }) => id)).toEqual(["ron"]);
     finish([]);
     await pending;
-    expect(io.inferArrivalRelationships).toHaveBeenCalledTimes(2);
+    expect(io.inferArrivalRelationships).toHaveBeenCalledTimes(3);
     expect(io.inferArrivalRelationships.mock.calls[1][0].anchorMessage.id).toBe("second");
-    expect(io.inferArrivalRelationships.mock.calls[1][0].characters.map(({ id }: { id: string }) => id)).toEqual(["aunt", "mara"]);
+    expect(io.inferArrivalRelationships.mock.calls[1][0].characters.map(({ id }: { id: string }) => id)).toEqual(["aunt"]);
+    expect(io.inferArrivalRelationships.mock.calls[2][0].anchorMessage.id).toBe("opening");
+    expect(io.inferArrivalRelationships.mock.calls[2][0].characters.map(({ id }: { id: string }) => id)).toEqual(["mara"]);
   });
 
   it("deduplicates concurrent callers for the same session and anchor", async () => {
@@ -2074,6 +2081,38 @@ describe("arrival relationship inference", () => {
     await pending;
     expect(access.read().characterFacts[1].priorTieChecked).toBeUndefined();
     expect(access.read().ledger.journal).toEqual([]);
+  });
+
+  it.each(["edited", "regenerated"] as const)("drops a late result when the opening is %s and leaves it retryable", async (change) => {
+    const access = arrivalAccess([guard], [
+      message("opening", 1, "The road stretches ahead."),
+      message("later", 5, "Rain gathers over the hills."),
+    ]);
+    let finish!: (items: { characterId: string; history: string; trust: number; warmth: number; respect: number }[]) => void;
+    io.inferArrivalRelationships
+      .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValueOnce([]);
+    const pending = run(access);
+    await vi.waitFor(() => expect(io.inferArrivalRelationships).toHaveBeenCalledOnce());
+    expect(io.inferArrivalRelationships.mock.calls[0][0].anchorMessage.id).toBe("opening");
+    access.update((current) => {
+      const activeMessages = [...current.activeMessages];
+      const opening = activeMessages[0];
+      activeMessages[0] = change === "edited"
+        ? { ...opening, rawText: "The road ends here.", prose: "The road ends here." }
+        : { ...opening, id: "opening-regenerated", createdAt: "opening-regenerated", rawText: "A new road appears.", prose: "A new road appears." };
+      return { ...current, activeMessages };
+    });
+    finish([{ characterId: "guard", history: "The Guard once served Harry.", trust: 1, warmth: 0, respect: 0 }]);
+    await pending;
+    expect(access.read().characterFacts.find(({ id }) => id === "guard")?.priorTieChecked).toBeUndefined();
+    expect(access.read().ledger.journal).toEqual([]);
+
+    await run(access);
+    expect(io.inferArrivalRelationships).toHaveBeenCalledTimes(2);
+    expect(io.inferArrivalRelationships.mock.calls[1][0].anchorMessage.id)
+      .toBe(change === "edited" ? "opening" : "opening-regenerated");
+    expect(access.read().characterFacts.find(({ id }) => id === "guard")?.priorTieChecked).toBe(true);
   });
 
   it("drops a character that acquires a social-impact entry while inference is pending", async () => {

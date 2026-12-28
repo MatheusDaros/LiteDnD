@@ -52,6 +52,26 @@ describe("narration ledger context", () => {
     expect(prompt).not.toContain("broom");
   });
 
+  it("puts narration voice before compressed chapters and per-turn ledger context", () => {
+    const session = fixture();
+    session.worldFitNote = "A courier's coat would draw attention here.";
+    const prompt = buildNarrationContext(session, "I look at the sky.", false);
+    const positions = [
+      prompt.indexOf("## World Settings"),
+      prompt.indexOf("## Character Setup"),
+      prompt.indexOf("## Character World-fit Caution"),
+      prompt.indexOf("VOICE:"),
+      prompt.indexOf("## Permanent Compressed Chapters"),
+      prompt.indexOf("## Canonical Ledger Hard State"),
+    ];
+    expect(positions.every((position) => position >= 0)).toBe(true);
+    expect(positions).toEqual([...positions].sort((left, right) => left - right));
+
+    const dialogueContext = buildDialogueContext(session, "I ask Mara to wait.", { participantIds: ["mara"] });
+    const dialoguePrompt = `${DIALOGUE_SYSTEM_PROMPT}\n\n${dialogueContext}`;
+    expect(dialoguePrompt.indexOf("VOICE:")).toBeLessThan(dialoguePrompt.indexOf("## Conversation so far"));
+  });
+
   it("retrieves an old internal joke with its participants as factual signposts for GM judgment", () => {
     const prompt = buildNarrationContext(fixture(), "I mention the spoon of destiny.", false);
     expect(prompt).toContain("spoon of destiny joke");
@@ -114,6 +134,48 @@ describe("GM transcript context", () => {
     expect(prompt).toContain("Mara says “Ninety gold.”");
     expect(prompt).not.toContain("POSSIBLE VECTORS");
   });
+
+  it("places normalized, deduplicated suggestions from the last two GM turns after both transcripts", () => {
+    const gm = (id: string, turnNumber: number, vectors: string[]) => ({
+      id, role: "gm" as const, turnNumber, dialogue: true, vectors,
+      rawText: `${id} happened.`, prose: `${id} happened.`, createdAt: "",
+    });
+    const session = fixture();
+    session.activeMessages = [
+      gm("old", 1, ["Mara leaves"]),
+      gm("recent-one", 2, ["Mara opens the gate", "Mara draws her wand and fires at Carrow"]),
+      gm("recent-two", 3, ["Mara draws her wand", "Mara hides", "Mara opens the gate"]),
+    ];
+    const expected = [
+      "## Suggestions Already Offered",
+      "The player saw these suggestions on the last two turns:",
+      "- Mara opens the gate",
+      "- Mara draws her wand",
+      "- Mara hides",
+      "Do not offer any of them again, or the same action in other words, unless this turn gave a new reason for it.",
+    ].join("\n");
+    const narration = buildNarrationContext(session, "I ask Mara to wait.", false);
+    const dialogue = buildDialogueContext(session, "I ask Mara to wait.", { participantIds: ["mara"] });
+
+    expect(narration).toContain(expected);
+    expect(narration.indexOf("## Suggestions Already Offered")).toBeGreaterThan(narration.indexOf("## Active Chapter Transcript"));
+    expect(narration).not.toContain("- Mara leaves");
+    expect(dialogue).toContain(expected);
+    expect(dialogue.indexOf("## Suggestions Already Offered")).toBeGreaterThan(dialogue.indexOf("## Conversation so far"));
+    expect(dialogue).not.toContain("- Mara leaves");
+  });
+
+  it("omits recent suggestions when the last two GM turns have no vectors", () => {
+    const session = fixture();
+    session.activeMessages = [
+      { id: "old", role: "gm", turnNumber: 1, rawText: "Old.", prose: "Old.", vectors: ["Mara leaves"], createdAt: "" },
+      { id: "recent-one", role: "gm", turnNumber: 2, dialogue: true, rawText: "One.", prose: "One.", createdAt: "" },
+      { id: "recent-two", role: "gm", turnNumber: 3, dialogue: true, rawText: "Two.", prose: "Two.", createdAt: "" },
+    ];
+
+    expect(buildNarrationContext(session, "I wait.", false)).not.toContain("## Suggestions Already Offered");
+    expect(buildDialogueContext(session, "I wait.", { participantIds: ["mara"] })).not.toContain("## Suggestions Already Offered");
+  });
 });
 
 
@@ -144,6 +206,7 @@ it("keeps extraction input compact instead of resending the whole chapter transc
   const prompt = buildLedgerExtractionPrompt(session, "Mara hands over the brass key.", "I accept it");
   expect(prompt).toContain("Mara hands over the brass key.");
   expect(prompt).toContain("Current Canonical Ledger");
+  expect(prompt).toContain('A character the story has not named yet gets a lowercase description as their name, such as "the chandler" or "the hooded woman", never a job or title written as if it were a name. When the story reveals their name, update that same character\'s name instead of adding a new character.');
   expect(prompt).not.toContain("old smuggler cipher");
   // budget covers ledger instructions + schema + fixture state incl. the social-impact classification contract; agenda fields added ~150 chars of schema
   // raised 10500 → 11200 for the social-impact contract → 11500 for the inventory
@@ -152,7 +215,7 @@ it("keeps extraction input compact instead of resending the whole chapter transc
   // journal slice — the model cannot judge repetition against history it cannot see
   // → 12250 so a recorded death lasts until its cause of return is named
   // → 12400 so the two sides of a bargain are recorded together (tradeId)
-  expect(prompt.length).toBeLessThan(12400);
+  expect(prompt.length).toBeLessThan(12700);
 });
 
 it("leaves starting relationships to the dedicated inference call", async () => {
@@ -432,7 +495,7 @@ Write one at each real emotional peak: when someone who matters to an NPC does s
   it("keeps what the player typed beside its rewrite, and adds nothing when they match", () => {
     expect(withPlayerWords("Rook whispers to her.", 'I offer ninety crowns, password "marigold"')).toContain('ninety crowns, password "marigold"');
     expect(withPlayerWords("Rook whispers to her.", "I offer a distraction to help Mara escape.")).toContain(
-      "Use them for exactly what is said, asked, offered or named. Private thoughts in them stay private, and results they claim are only what the character hopes for.",
+      "Use them for exactly what is said, asked, offered or named. A reason or purpose they give shapes what the character visibly does and how, so the scene shows it. Private thoughts in them stay private, and results they claim are only what the character hopes for.",
     );
     expect(withPlayerWords("I wave.", " I wave. ")).toBe("I wave.");
     expect(withPlayerWords("I wave.")).toBe("I wave.");

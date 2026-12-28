@@ -1,0 +1,186 @@
+"use client";
+
+/* eslint-disable @next/next/no-img-element -- stored image data has unknown intrinsic dimensions. */
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
+
+const minZoom = 1;
+const maxZoom = 5;
+
+function clampZoom(value: number) {
+  return Math.min(maxZoom, Math.max(minZoom, value));
+}
+
+export type ZoomableImageControls = {
+  zoom: number;
+  pan: { x: number; y: number };
+  applyZoom: (value: number) => void;
+  reset: () => void;
+  surface: ReactNode;
+  onKeyDown: (event: KeyboardEvent<HTMLDialogElement>) => void;
+};
+
+export function ZoomableImageSurface({
+  src,
+  imageAlt = "",
+  resetKey,
+  surfaceClassName = "relative min-h-0 flex-1 touch-none overflow-hidden bg-black/45 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-200/70",
+  surfaceStyle,
+  zoomedLabel = "Zoomed image. Use arrow keys to pan, plus or minus to zoom, and zero to reset.",
+  canNavigatePrevious = false,
+  canNavigateNext = false,
+  onNavigate,
+  children,
+}: {
+  src?: string | null;
+  imageAlt?: string;
+  resetKey?: string;
+  surfaceClassName?: string;
+  surfaceStyle?: CSSProperties;
+  zoomedLabel?: string;
+  canNavigatePrevious?: boolean;
+  canNavigateNext?: boolean;
+  onNavigate?: (direction: -1 | 1, reset: () => void) => void;
+  children: (controls: ZoomableImageControls) => ReactNode;
+}) {
+  const drag = useRef<{ pointerId: number; x: number; y: number; panX: number; panY: number } | null>(null);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ distance: number; zoom: number } | null>(null);
+  const swipe = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const [zoom, setZoom] = useState(minZoom);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [dragging, setDragging] = useState(false);
+
+  const reset = useCallback(() => {
+    setZoom(minZoom);
+    setPan({ x: 0, y: 0 });
+    setDragging(false);
+    drag.current = null;
+    pointers.current.clear();
+    pinch.current = null;
+    swipe.current = null;
+  }, []);
+
+  useEffect(() => {
+    reset();
+  }, [reset, resetKey]);
+
+  function applyZoom(next: number) {
+    const clamped = clampZoom(next);
+    setZoom(clamped);
+    if (clamped === minZoom) setPan({ x: 0, y: 0 });
+  }
+
+  function startPointer(event: PointerEvent<HTMLDivElement>) {
+    const activePointers = pointers.current;
+    activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    if (activePointers.size >= 2) {
+      const [first, second] = [...activePointers.values()];
+      pinch.current = { distance: Math.hypot(first.x - second.x, first.y - second.y), zoom };
+      drag.current = null;
+      swipe.current = null;
+      setDragging(false);
+      return;
+    }
+    if (zoom > minZoom) {
+      drag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, panX: pan.x, panY: pan.y };
+      setDragging(true);
+    } else if (onNavigate) {
+      swipe.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+    }
+  }
+
+  function movePointer(event: PointerEvent<HTMLDivElement>) {
+    if (!pointers.current.has(event.pointerId)) return;
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.current.size >= 2 && pinch.current) {
+      const [first, second] = [...pointers.current.values()];
+      const distance = Math.hypot(first.x - second.x, first.y - second.y);
+      const next = clampZoom(pinch.current.zoom * distance / Math.max(1, pinch.current.distance));
+      setZoom(next);
+      if (next === minZoom) setPan({ x: 0, y: 0 });
+      return;
+    }
+    const active = drag.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+    setPan({ x: active.panX + event.clientX - active.x, y: active.panY + event.clientY - active.y });
+  }
+
+  function endPointer(event: PointerEvent<HTMLDivElement>) {
+    const swipeStart = swipe.current?.pointerId === event.pointerId ? swipe.current : null;
+    pointers.current.delete(event.pointerId);
+    if (pointers.current.size < 2) pinch.current = null;
+    if (swipeStart && zoom === minZoom) {
+      const dx = event.clientX - swipeStart.x;
+      const dy = event.clientY - swipeStart.y;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.2) onNavigate?.(dx < 0 ? 1 : -1, reset);
+    }
+    if (swipe.current?.pointerId === event.pointerId) swipe.current = null;
+    if (drag.current?.pointerId === event.pointerId) {
+      drag.current = null;
+      setDragging(false);
+    }
+  }
+
+  function panWithKeyboard(event: KeyboardEvent<HTMLDialogElement>) {
+    if (zoom === minZoom && event.key === "ArrowLeft" && canNavigatePrevious) {
+      event.preventDefault();
+      onNavigate?.(-1, reset);
+      return;
+    }
+    if (zoom === minZoom && event.key === "ArrowRight" && canNavigateNext) {
+      event.preventDefault();
+      onNavigate?.(1, reset);
+      return;
+    }
+    if (event.key === "0") {
+      event.preventDefault();
+      reset();
+      return;
+    }
+    if (event.key === "+" || event.key === "=" || event.key === "-" || event.key === "_") {
+      event.preventDefault();
+      applyZoom(zoom + (event.key === "+" || event.key === "=" ? 0.5 : -0.5));
+      return;
+    }
+    if (zoom === minZoom) return;
+    const step = event.shiftKey ? 160 : 60;
+    const deltas: Record<string, [number, number]> = {
+      ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step],
+    };
+    const delta = deltas[event.key];
+    if (!delta) return;
+    event.preventDefault();
+    setPan((current) => ({ x: current.x + delta[0], y: current.y + delta[1] }));
+  }
+
+  const surface = (
+    <div className={`${surfaceClassName} ${zoom > minZoom ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in"}`}
+      style={surfaceStyle}
+      tabIndex={zoom > minZoom ? 0 : -1}
+      aria-label={zoom > minZoom ? zoomedLabel : undefined}
+      onPointerDown={startPointer}
+      onPointerMove={movePointer}
+      onPointerUp={endPointer}
+      onPointerCancel={endPointer}
+      onDoubleClick={() => applyZoom(zoom > minZoom ? minZoom : 2)}
+      onWheel={(event) => applyZoom(zoom + (event.deltaY < 0 ? 0.25 : -0.25))}>
+      <div className="grid size-full select-none place-items-center">
+        <div className="relative size-full" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transition: dragging ? "none" : "transform 160ms ease" }}>
+          {src && <img src={src} alt={imageAlt} draggable={false} className="absolute inset-0 size-full object-contain" />}
+        </div>
+      </div>
+    </div>
+  );
+
+  return children({ zoom, pan, applyZoom, reset, surface, onKeyDown: panWithKeyboard });
+}

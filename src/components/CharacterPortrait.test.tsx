@@ -29,15 +29,18 @@ it("shows a disabled in-flight status that remains visible after reopening the p
   const generate = vi.fn().mockResolvedValue(undefined);
   const first = await mount(true, generate);
   expect(first.container.textContent).toContain("Generating reference views…");
-  expect(first.container.querySelector("button[disabled]")?.textContent).toContain("Generating");
+  const generating = Array.from(first.container.querySelectorAll<HTMLButtonElement>("button[disabled]"))
+    .find((button) => button.textContent?.includes("Generating"));
+  expect(generating?.textContent).toContain("Generating");
   expect(first.container.querySelector("svg.animate-spin")).not.toBeNull();
-  await act(async () => { first.container.querySelector("button[disabled]")?.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+  await act(async () => { generating?.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
   expect(generate).not.toHaveBeenCalled();
   await act(async () => { first.root.unmount(); first.container.remove(); });
 
   const reopened = await mount(true, generate);
   expect(reopened.container.textContent).toContain("Generating reference views…");
-  expect(reopened.container.querySelector("button[disabled]")?.textContent).toContain("Generating");
+  expect(Array.from(reopened.container.querySelectorAll<HTMLButtonElement>("button[disabled]"))
+    .find((button) => button.textContent?.includes("Generating"))?.textContent).toContain("Generating");
   expect(generate).not.toHaveBeenCalled();
   await act(async () => { reopened.root.unmount(); reopened.container.remove(); });
   vi.unstubAllGlobals();

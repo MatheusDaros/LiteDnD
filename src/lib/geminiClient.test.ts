@@ -688,7 +688,7 @@ describe("mechanics and scene direction", () => {
     });
     await expect(inferArrivalRelationships({
       apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session: relationshipSession,
-      characters: [relationshipSession.characterFacts[1]], anchorMessage,
+      characters: [relationshipSession.characterFacts[1]], anchorMessage, unseenCharacterIds: new Set(),
     })).resolves.toEqual([{
       characterId: "ron", history: "Ron was Harry's best friend at Hogwarts.", trust: 2, warmth: 2, respect: 1,
     }]);
@@ -724,8 +724,45 @@ describe("mechanics and scene direction", () => {
         prose: "The candles gutter.", createdAt: "later",
       }],
     };
-    const prompt = buildArrivalRelationshipPrompt(relationshipSession, [ron, pansy], opening);
+    const prompt = buildArrivalRelationshipPrompt(relationshipSession, [ron, pansy], opening, new Set(["pansy"]));
     expect(prompt).toContain("## Scene where they first appear\nRon Weasley:\nRon arrives.\n\nPansy Parkinson:\n(not yet seen in the story; judge the tie only from the world brief and character sheet)");
+  });
+
+  it("uses the explicit unseen set even when a name matches a common noun in the anchor", () => {
+    const chandler = { id: "chandler", name: "Chandler", role: "merchant", knownFacts: [], ignorantOf: [] };
+    const opening = {
+      id: "opening", role: "gm" as const, turnNumber: 1, rawText: "The chandler's lane runs behind the inn.",
+      prose: "The chandler's lane runs behind the inn.", createdAt: "opening",
+    };
+    const relationshipSession: GameSession = {
+      ...session,
+      characterFacts: [
+        { id: "harry", name: "Harry Potter", isPlayer: true, knownFacts: [], ignorantOf: [] },
+        chandler,
+      ],
+    };
+
+    const prompt = buildArrivalRelationshipPrompt(relationshipSession, [chandler], opening, new Set(["chandler"]));
+    expect(prompt).toContain("Chandler:\n(not yet seen in the story; judge the tie only from the world brief and character sheet)");
+  });
+
+  it("uses the anchor scene for a patch-created character whose name is not in its prose", () => {
+    const woman = { id: "grey-haired-woman", name: "Grey-haired woman", role: "witness", knownFacts: [], ignorantOf: [] };
+    const anchor = {
+      id: "created", role: "gm" as const, turnNumber: 2, rawText: "A woman with grey hair waits by the arch.",
+      prose: "A woman with grey hair waits by the arch.", createdAt: "created",
+    };
+    const relationshipSession: GameSession = {
+      ...session,
+      characterFacts: [
+        { id: "harry", name: "Harry Potter", isPlayer: true, knownFacts: [], ignorantOf: [] },
+        woman,
+      ],
+    };
+
+    const prompt = buildArrivalRelationshipPrompt(relationshipSession, [woman], anchor, new Set());
+    expect(prompt).toContain("Grey-haired woman:\nA woman with grey hair waits by the arch.");
+    expect(prompt).not.toContain("(not yet seen in the story;");
   });
 
   it("rejects starting relationship results that name an unknown character", async () => {

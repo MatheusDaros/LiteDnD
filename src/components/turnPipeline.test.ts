@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
+import { createCharacterMatcher } from "../lib/characterLinks";
 import { ownedImageIds } from "../lib/sessionImages";
 import { drainQueuedGenerationCosts, flushQueuedGenerationCosts } from "../lib/generationCostQueue";
 import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, turnRollbackBlockReason, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, readTurnaroundGeneration, setCharacterPortrait, switchTurnVariant, deepenInlineThought, inferStartingRelationshipsInBackground, inferArrivalRelationshipsInBackground, turnaroundGenerationKey, subscribeTurnaroundGeneration, type SessionUpdate } from "./turnPipeline";
@@ -1980,8 +1981,14 @@ describe("arrival relationship inference", () => {
   const ron = { id: "ron", name: "Ron Weasley", role: "student", knownFacts: [], ignorantOf: [] };
   const aunt = { id: "aunt", name: "Petunia Dursley", role: "aunt", knownFacts: [], ignorantOf: [] };
   const guard = { id: "guard", name: "Guard", role: "guard", knownFacts: [], ignorantOf: [] };
-  const message = (id: string, turnNumber: number, prose: string) => ({
+  const message = (
+    id: string,
+    turnNumber: number,
+    prose: string,
+    ledgerPatch?: GameSession["activeMessages"][number]["ledgerPatch"],
+  ) => ({
     id, role: "gm" as const, turnNumber, rawText: prose, prose, createdAt: id,
+    ...(ledgerPatch ? { ledgerPatch } : {}),
   });
   function arrivalAccess(characters: GameSession["characterFacts"] = [ron], activeMessages = [message("arrival-5", 5, "Ron Weasley arrives.")]) {
     const access = fixture();
@@ -2048,13 +2055,35 @@ describe("arrival relationship inference", () => {
     expect(io.inferArrivalRelationships).toHaveBeenCalledTimes(1);
     expect(io.inferArrivalRelationships.mock.calls[0][0].anchorMessage.id).toBe("first");
     expect(io.inferArrivalRelationships.mock.calls[0][0].characters.map(({ id }: { id: string }) => id)).toEqual(["ron"]);
+    expect(io.inferArrivalRelationships.mock.calls[0][0].unseenCharacterIds).toEqual(new Set());
     finish([]);
     await pending;
     expect(io.inferArrivalRelationships).toHaveBeenCalledTimes(3);
     expect(io.inferArrivalRelationships.mock.calls[1][0].anchorMessage.id).toBe("second");
     expect(io.inferArrivalRelationships.mock.calls[1][0].characters.map(({ id }: { id: string }) => id)).toEqual(["aunt"]);
+    expect(io.inferArrivalRelationships.mock.calls[1][0].unseenCharacterIds).toEqual(new Set());
     expect(io.inferArrivalRelationships.mock.calls[2][0].anchorMessage.id).toBe("opening");
     expect(io.inferArrivalRelationships.mock.calls[2][0].characters.map(({ id }: { id: string }) => id)).toEqual(["mara"]);
+    expect(io.inferArrivalRelationships.mock.calls[2][0].unseenCharacterIds).toEqual(new Set(["mara"]));
+  });
+
+  it("anchors a character to its first ledger patch before a common-noun opening match", async () => {
+    const chandler = { id: "chandler", name: "Chandler", role: "merchant", knownFacts: [], ignorantOf: [] };
+    const opening = message("opening", 1, "The chandler's lane curves behind the inn.");
+    const creation = message("creation", 2, "A woman with grey hair waits by the door.", {
+      characters: [{ id: "chandler", name: "Chandler" }],
+    });
+    expect(createCharacterMatcher([player, chandler])(opening.prose)
+      .some(({ characterId }) => characterId === "chandler")).toBe(true);
+
+    const access = arrivalAccess([chandler], [opening, creation]);
+    io.inferArrivalRelationships.mockResolvedValueOnce([]);
+    await run(access);
+
+    const request = io.inferArrivalRelationships.mock.calls[0][0];
+    expect(request.anchorMessage.id).toBe("creation");
+    expect(request.anchorMessage.prose).toBe("A woman with grey hair waits by the door.");
+    expect(request.unseenCharacterIds).toEqual(new Set());
   });
 
   it("deduplicates concurrent callers for the same session and anchor", async () => {
@@ -2113,6 +2142,39 @@ describe("arrival relationship inference", () => {
     expect(io.inferArrivalRelationships.mock.calls[1][0].anchorMessage.id)
       .toBe(change === "edited" ? "opening" : "opening-regenerated");
     expect(access.read().characterFacts.find(({ id }) => id === "guard")?.priorTieChecked).toBe(true);
+  });
+
+  it("drops a late result when its creating message is regenerated and leaves it retryable", async () => {
+    const chandler = { id: "chandler", name: "Chandler", role: "merchant", knownFacts: [], ignorantOf: [] };
+    const opening = message("opening", 1, "The chandler's lane curves behind the inn.");
+    const creation = message("creation", 5, "A woman with grey hair waits by the door.", {
+      characters: [{ id: "chandler", name: "Chandler" }],
+    });
+    const access = arrivalAccess([chandler], [opening, creation]);
+    let finish!: (items: { characterId: string; history: string; trust: number; warmth: number; respect: number }[]) => void;
+    io.inferArrivalRelationships
+      .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValueOnce([]);
+
+    const pending = run(access);
+    await vi.waitFor(() => expect(io.inferArrivalRelationships).toHaveBeenCalledOnce());
+    expect(io.inferArrivalRelationships.mock.calls[0][0].anchorMessage.id).toBe("creation");
+    access.update((current) => ({
+      ...current,
+      activeMessages: current.activeMessages.map((entry) => entry.id === "creation" ? {
+        ...entry, createdAt: "creation-regenerated", rawText: "A woman with grey hair stands by the gate.",
+        prose: "A woman with grey hair stands by the gate.",
+      } : entry),
+    }));
+    finish([{ characterId: "chandler", history: "Chandler once served Harry.", trust: 1, warmth: 0, respect: 0 }]);
+    await pending;
+    expect(access.read().characterFacts.find(({ id }) => id === "chandler")?.priorTieChecked).toBeUndefined();
+    expect(access.read().ledger.journal).toEqual([]);
+
+    await run(access);
+    expect(io.inferArrivalRelationships).toHaveBeenCalledTimes(2);
+    expect(io.inferArrivalRelationships.mock.calls[1][0].anchorMessage.id).toBe("creation");
+    expect(access.read().characterFacts.find(({ id }) => id === "chandler")?.priorTieChecked).toBe(true);
   });
 
   it("drops a character that acquires a social-impact entry while inference is pending", async () => {

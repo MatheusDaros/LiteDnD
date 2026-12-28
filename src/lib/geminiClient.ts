@@ -1747,14 +1747,17 @@ export async function inferStartingRelationships(request: SessionRequest): Promi
 
 export const ARRIVAL_RELATIONSHIP_INSTRUCTIONS = "Decide whether the player character and each listed character knew each other before the scene in which that character first appears. Use what the world brief and character sheet establish or clearly imply, including the canon of a named setting, and what that scene reveals about their past, such as a long-lost aunt or an old comrade. Return one item per listed character who has an established shared history — family, friend, rival, mentor, enemy, former lover, debtor, schoolmate, employer — and omit everyone else: they start as strangers. When the scene's claim about their past contradicts the character sheet, the sheet wins and that tie is omitted. history: one sentence stating the tie and where it stood when they met again. trust, warmth and respect: that character's disposition toward the player character at that point, each from -2 to 2 (0 neutral, ±1 notable, ±2 defining); respect covers both admiration and fear. Set an axis away from 0 only when the tie itself or the scene shows it.";
 
-export function buildArrivalRelationshipPrompt(session: GameSession, characters: CharacterFacts[], anchorMessage: ChatMessage): string {
+export function buildArrivalRelationshipPrompt(
+  session: GameSession,
+  characters: CharacterFacts[],
+  anchorMessage: ChatMessage,
+  unseenCharacterIds: ReadonlySet<string>,
+): string {
   const listed = characters.map(({ id, name, role }) => ({ id, name, role: role ?? "" }));
-  const namedInAnchor = new Set(createCharacterMatcher(session.characterFacts)(anchorMessage.prose)
-    .flatMap(({ characterId }) => characterId ? [characterId] : []));
   const scenes = characters.map(({ id, name }) => {
-    const scene = namedInAnchor.has(id)
-      ? attributeDialogueMarkup(anchorMessage.prose)
-      : "(not yet seen in the story; judge the tie only from the world brief and character sheet)";
+    const scene = unseenCharacterIds.has(id)
+      ? "(not yet seen in the story; judge the tie only from the world brief and character sheet)"
+      : attributeDialogueMarkup(anchorMessage.prose);
     return `${name}:\n${scene}`;
   }).join("\n\n");
   return [
@@ -1770,12 +1773,14 @@ export function buildArrivalRelationshipPrompt(session: GameSession, characters:
 export async function inferArrivalRelationships(request: SessionRequest & {
   characters: CharacterFacts[];
   anchorMessage: ChatMessage;
+  unseenCharacterIds: ReadonlySet<string>;
 }): Promise<StartingRelationship[]> {
+  const { unseenCharacterIds, ...modelRequest } = request;
   const ids = request.characters.filter(({ isPlayer }) => !isPlayer).map(({ id }) => id);
   if (!ids.length) return [];
   const result = await generateJson(
-    { ...request, costKind: "starting-relationships", thinkingLevel: undefined },
-    buildArrivalRelationshipPrompt(request.session, request.characters, request.anchorMessage),
+    { ...modelRequest, costKind: "starting-relationships", thinkingLevel: undefined },
+    buildArrivalRelationshipPrompt(request.session, request.characters, request.anchorMessage, unseenCharacterIds),
     buildStartingRelationshipSchema(ids),
     "MINIMAL",
   );

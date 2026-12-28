@@ -240,7 +240,12 @@ function eligibleArrivalCharacters(session: GameSession, characterIds: ReadonlyS
     !hasPriorSocialImpact(session, character.id));
 }
 
-function arrivalRelationshipGroups(session: GameSession): { anchor: ChatMessage; signature: string; characters: CharacterFacts[] }[] {
+function arrivalRelationshipGroups(session: GameSession): {
+  anchor: ChatMessage;
+  signature: string;
+  characters: CharacterFacts[];
+  unseenCharacterIds: ReadonlySet<string>;
+}[] {
   if (arrivalInferenceBlockedByOpening(session)) return [];
   const messages = session.activeMessages.filter(({ role }) => role === "gm");
   const opening = messages[0];
@@ -248,16 +253,32 @@ function arrivalRelationshipGroups(session: GameSession): { anchor: ChatMessage;
   const candidates = session.characterFacts.filter((character) =>
     !character.isPlayer && !character.priorTieChecked && !hasPriorSocialImpact(session, character.id));
   if (!candidates.length) return [];
+  const firstPatchByCharacter = new Map<string, ChatMessage>();
+  for (const message of messages) {
+    for (const { id } of message.ledgerPatch?.characters ?? []) {
+      if (!firstPatchByCharacter.has(id)) firstPatchByCharacter.set(id, message);
+    }
+  }
   const matcher = createCharacterMatcher(session.characterFacts);
   const mentionedByMessage = new Map(messages.map((message) => [
     message.id,
     new Set(matcher(message.prose).flatMap(({ characterId }) => characterId ? [characterId] : [])),
   ]));
-  const groups = new Map<string, { anchor: ChatMessage; signature: string; characters: CharacterFacts[] }>();
+  const groups = new Map<string, {
+    anchor: ChatMessage;
+    signature: string;
+    characters: CharacterFacts[];
+    unseenCharacterIds: Set<string>;
+  }>();
   for (const character of candidates) {
-    const anchor = messages.find((message) => mentionedByMessage.get(message.id)?.has(character.id)) ?? opening;
-    const group = groups.get(anchor.id) ?? { anchor, signature: arrivalAnchorSignature(anchor), characters: [] };
+    const firstPatch = firstPatchByCharacter.get(character.id);
+    const firstMention = firstPatch ? undefined : messages.find((message) => mentionedByMessage.get(message.id)?.has(character.id));
+    const anchor = firstPatch ?? firstMention ?? opening;
+    const group = groups.get(anchor.id) ?? {
+      anchor, signature: arrivalAnchorSignature(anchor), characters: [], unseenCharacterIds: new Set<string>(),
+    };
     group.characters.push(character);
+    if (!firstPatch && !firstMention) group.unseenCharacterIds.add(character.id);
     groups.set(anchor.id, group);
   }
   return [...groups.values()];
@@ -298,12 +319,13 @@ const arrivalRelationshipInferenceInFlight = new Set<string>();
 const arrivalRelationshipInferenceQueues = new Map<string, Promise<void>>();
 
 async function inferArrivalRelationshipGroup({
-  sessionId, anchorId, signature, characterIds, apiKey, models, read, update,
+  sessionId, anchorId, signature, characterIds, unseenCharacterIds, apiKey, models, read, update,
 }: Settings & SessionAccess & {
   sessionId: string;
   anchorId: string;
   signature: string;
   characterIds: ReadonlySet<string>;
+  unseenCharacterIds: ReadonlySet<string>;
 }): Promise<void> {
   const before = read();
   if (!before || before.id !== sessionId || arrivalInferenceBlockedByOpening(before)) return;
@@ -313,6 +335,7 @@ async function inferArrivalRelationshipGroup({
   if (!characters.length) return;
   const relationships = await inferArrivalRelationships({
     apiKey, model: models.mechanicsModel, session: before, characters, anchorMessage: anchor,
+    unseenCharacterIds,
     onGenerationCost: costReporter(sessionId, update, anchor.turnNumber),
   });
   let rejected: LedgerRejection[] = [];
@@ -370,6 +393,7 @@ export async function inferArrivalRelationshipsInBackground({
       .then(() => inferArrivalRelationshipGroup({
         sessionId: current.id, anchorId: group.anchor.id, signature: group.signature,
         characterIds: new Set(group.characters.map(({ id }) => id)),
+        unseenCharacterIds: group.unseenCharacterIds,
         apiKey, models, read, update,
       }))
       .catch((error) => console.warn("Arrival relationship inference failed", error))

@@ -1533,6 +1533,15 @@ it("translates the player's action on a second try when the first call times out
   expect(sdk.generateContent).toHaveBeenCalledTimes(2);
 });
 
+it("keeps a reason the player gives as what the character visibly does", async () => {
+  sdk.generateContent.mockReset();
+  sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({ action: "Rook raises his hands." }) });
+  await bakePlayerAction({ apiKey, model: "gemini-helium", input: "I surrender to keep the guard's eyes off Mira", characterName: "Rook" });
+  const prompt = JSON.stringify(sdk.generateContent.mock.calls[0][0].contents);
+  expect(prompt).toContain("A goal or reason the player attaches to an action");
+  expect(prompt).toContain("drawing the guard's attention onto himself");
+});
+
 describe("Go deeper monologue prompt", () => {
   const mara = {
     id: "mara", name: "Mara", role: "gatekeeper", knownFacts: [], ignorantOf: [],

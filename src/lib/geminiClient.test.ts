@@ -1555,6 +1555,27 @@ describe("Go deeper monologue prompt", () => {
     expect(prompt).toContain("Their earlier monologues in this story.");
   });
 
+  it("orders same-message thoughts by array position when their offsets match", () => {
+    const firstThought = {
+      id: "first-seed", characterId: "mara", text: "First seed.", offset: 6, monologue: "First earlier monologue.",
+    };
+    const secondThought = {
+      id: "second-seed", characterId: "mara", text: "Second seed.", offset: 6, monologue: "Second later monologue.",
+    };
+    const currentMessage = { ...target, inlineThoughts: [firstThought, secondThought] };
+    const sameMessageSession = {
+      ...moment,
+      activeMessages: [...moment.activeMessages.slice(0, -1), currentMessage],
+    } as unknown as GameSession;
+    const firstPrompt = buildDeeperThoughtPrompt(sameMessageSession, currentMessage, mara, firstThought);
+    const secondPrompt = buildDeeperThoughtPrompt(sameMessageSession, currentMessage, mara, secondThought);
+
+    expect(firstPrompt).not.toContain("First earlier monologue.");
+    expect(firstPrompt).not.toContain("Second later monologue.");
+    expect(secondPrompt).toContain("First earlier monologue.");
+    expect(secondPrompt).not.toContain("Second later monologue.");
+  });
+
   it.each([
     {
       label: "later correction", thoughtTurn: 2, correctionTurn: 3, witnessIds: ["mara"], informedIds: [],

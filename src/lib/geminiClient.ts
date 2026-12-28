@@ -1891,9 +1891,10 @@ export function buildDeeperThoughtPrompt(session: GameSession, message: ChatMess
     })).replace('{previous 4 messages, "Player:" / "Story:" prefixed, 900 chars each}', before.join("\n\n") || "(the story is just beginning)")
       .replace("{GM prose with ⟦thought⟧seed⟦/thought⟧ at the seed's position}", attributeDialogueMarkup(moment)),
   ];
+  const currentThoughtIndex = session.activeMessages[at]?.inlineThoughts?.findIndex(({ id }) => id === thought.id) ?? -1;
   const used = session.activeMessages.flatMap((entry, index) => (entry.inlineThoughts ?? [])
-    .filter((saved) => saved.id !== thought.id && saved.characterId === character.id && saved.monologue &&
-      (index < at || (index === at && saved.offset < thought.offset)))
+    .filter((saved, savedIndex) => saved.id !== thought.id && saved.characterId === character.id && saved.monologue &&
+      (index < at || (index === at && savedIndex < currentThoughtIndex)))
     .map(({ monologue }) => monologue!)).slice(-8);
   if (used.length) blocks.push(`## Already used\nTheir earlier monologues in this story. Do not reuse their memories, images or remembered lines; find what else this moment touches.\n${used.join("\n\n")}`);
   return blocks.join("\n\n");

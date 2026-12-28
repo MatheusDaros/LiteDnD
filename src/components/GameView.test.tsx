@@ -236,9 +236,11 @@ it("starts recall before dice preparation resolves, binds the roll, and handles 
     }
 
     vi.mocked(gemini.recallNarrationJournalMemories).mockClear().mockReturnValueOnce(pendingRecall.promise);
-    vi.mocked(gemini.assessDiceGate).mockResolvedValueOnce({ ...rollGate, passive: false });
-    vi.mocked(gemini.planDiceCheck).mockResolvedValueOnce({ ...plan, id: "confirmed", turnNumber: 3 });
+    vi.mocked(gemini.assessDiceGate).mockClear();
+    vi.mocked(gemini.planDiceCheck).mockClear();
     await act(async () => { await automation.send("Cross the pier again"); });
+    expect(gemini.assessDiceGate).not.toHaveBeenCalled();
+    expect(gemini.planDiceCheck).not.toHaveBeenCalled();
     const rollButton = Array.from(container.querySelectorAll<HTMLButtonElement>('[aria-label="Dice check"] button'))
       .find((button) => button.textContent?.includes("Roll the dice"));
     expect(rollButton).toBeDefined();

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
 import { drainQueuedGenerationCosts, flushQueuedGenerationCosts } from "../lib/generationCostQueue";
-import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, turnRollbackBlockReason, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, readTurnaroundGeneration, setCharacterPortrait, switchTurnVariant, writeNpcThought, inferStartingRelationshipsInBackground, turnaroundGenerationKey, subscribeTurnaroundGeneration, type SessionUpdate } from "./turnPipeline";
+import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, turnRollbackBlockReason, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, extractDialogueBatch, paintScene, generateCharacterTurnarounds, readTurnaroundGeneration, setCharacterPortrait, switchTurnVariant, writeNpcThought, inferStartingRelationshipsInBackground, turnaroundGenerationKey, subscribeTurnaroundGeneration, type SessionUpdate } from "./turnPipeline";
 import type { DangerReading } from "../lib/types";
 import { buildDialogueContext } from "../lib/prompts";
 import { normalizePlayerMechanics, playerMechanics, rollDiceCheck, type DiceCheckPlan } from "../lib/dice";
@@ -1920,6 +1920,35 @@ describe("changing who is in a conversation", () => {
     const access = talk();
     io.extractLedgerUpdate.mockRejectedValue(new Error("offline"));
     expect(await changeDialogueParticipants({ ...access, ...settings, joining: ["orsin"], leaving: [] })).toBe(false);
+    expect(access.read().activeDialogue?.participantIds).toEqual(["serah"]);
+  });
+
+  it("removes a departed speaker after extraction but keeps the other participant", async () => {
+    const access = talk();
+    access.update((session) => ({ ...session, activeDialogue: { ...session.activeDialogue!, participantIds: ["serah", "orsin"] } }));
+    io.extractLedgerUpdate.mockResolvedValueOnce({ characters: [{ id: "serah", presence: "absent" }, { id: "orsin", presence: "present" }] });
+    await extractDialogueBatch({ ...access, ...settings });
+    expect(access.read().activeDialogue?.participantIds).toEqual(["orsin"]);
+  });
+
+  it("ends the conversation through the exit path when extraction places everyone away", async () => {
+    const access = talk();
+    access.update((session) => ({ ...session, activeDialogue: { ...session.activeDialogue!, participantIds: ["serah", "orsin"] } }));
+    io.extractLedgerUpdate.mockResolvedValueOnce({ characters: [{ id: "serah", presence: "absent" }, { id: "orsin", presence: "absent" }] });
+    io.summarizeConversation.mockResolvedValue("They have left.");
+    io.streamNarration.mockResolvedValue("");
+    await extractDialogueBatch({ ...access, ...settings });
+    expect(access.read().activeDialogue).toBeUndefined();
+  });
+
+  it("keeps a participant who moves with the player to a new location", async () => {
+    const access = talk();
+    io.extractLedgerUpdate.mockResolvedValueOnce({
+      locations: [{ id: "new-room", label: "New room" }],
+      playerLocationId: "new-room",
+      characters: [{ id: "serah", locationId: "new-room", presence: "present" }],
+    });
+    await extractDialogueBatch({ ...access, ...settings });
     expect(access.read().activeDialogue?.participantIds).toEqual(["serah"]);
   });
 

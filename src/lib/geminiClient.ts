@@ -1745,6 +1745,45 @@ export async function inferStartingRelationships(request: SessionRequest): Promi
   });
 }
 
+export const ARRIVAL_RELATIONSHIP_INSTRUCTIONS = "Decide whether the player character and each listed character knew each other before the scene in which that character first appears. Use what the world brief and character sheet establish or clearly imply, including the canon of a named setting, and what that scene reveals about their past, such as a long-lost aunt or an old comrade. Return one item per listed character who has an established shared history — family, friend, rival, mentor, enemy, former lover, debtor, schoolmate, employer — and omit everyone else: they start as strangers. When the scene's claim about their past contradicts the character sheet, the sheet wins and that tie is omitted. history: one sentence stating the tie and where it stood when they met again. trust, warmth and respect: that character's disposition toward the player character at that point, each from -2 to 2 (0 neutral, ±1 notable, ±2 defining); respect covers both admiration and fear. Set an axis away from 0 only when the tie itself or the scene shows it.";
+
+export function buildArrivalRelationshipPrompt(session: GameSession, characters: CharacterFacts[], anchorMessage: ChatMessage): string {
+  const listed = characters.map(({ id, name, role }) => ({ id, name, role: role ?? "" }));
+  return [
+    ARRIVAL_RELATIONSHIP_INSTRUCTIONS,
+    `## World brief\n${session.worldPrompt}`,
+    `## Player character sheet or concept\n${session.characterPrompt}`,
+    `## Player character\n${session.characterFacts.find(({ isPlayer }) => isPlayer)?.name ?? ""}`,
+    `## Listed characters\n${JSON.stringify(listed)}`,
+    `## Scene where they first appear\n${attributeDialogueMarkup(anchorMessage.prose)}`,
+  ].join("\n\n");
+}
+
+export async function inferArrivalRelationships(request: SessionRequest & {
+  characters: CharacterFacts[];
+  anchorMessage: ChatMessage;
+}): Promise<StartingRelationship[]> {
+  const ids = request.characters.filter(({ isPlayer }) => !isPlayer).map(({ id }) => id);
+  if (!ids.length) return [];
+  const result = await generateJson(
+    { ...request, costKind: "starting-relationships", thinkingLevel: undefined },
+    buildArrivalRelationshipPrompt(request.session, request.characters, request.anchorMessage),
+    buildStartingRelationshipSchema(ids),
+    "MINIMAL",
+  );
+  if (!object(result) || !Array.isArray(result.relationships)) throw new Error("Google AI returned invalid arrival relationships.");
+  const seen = new Set<string>();
+  return result.relationships.map((value): StartingRelationship => {
+    if (!object(value) || typeof value.characterId !== "string" || !ids.includes(value.characterId) ||
+      typeof value.history !== "string" || !value.history.trim() || ![value.trust, value.warmth, value.respect].every((axis) =>
+        typeof axis === "number" && Number.isFinite(axis) && axis >= -2 && axis <= 2) || seen.has(value.characterId)) {
+      throw new Error("Google AI returned invalid arrival relationships.");
+    }
+    seen.add(value.characterId);
+    return { characterId: value.characterId, history: value.history, trust: value.trust as number, warmth: value.warmth as number, respect: value.respect as number };
+  });
+}
+
 export interface NpcIdentityCardResult {
   characterCard: NpcCharacterCard;
   agenda: NpcAgenda;

@@ -67,16 +67,16 @@ Write these three parts, in this order, once each:
 
 ---
 POSSIBLE VECTORS:
-1. [Short intent the player could choose, in open-ended terms and without scripted PC dialogue]
-2. [Short intent]
-3. [Short intent]
-4. [Optional fourth intent]
+1. [The player character's name, one verb in the present tense, and what that one action is aimed at, without scripted PC dialogue]
+2. [Name, verb, aim]
+3. [Name, verb, aim]
+4. [Optional fourth: name, verb, aim]
 
-Every vector fits the scene as the prose leaves it: anyone it addresses is still present and reachable. Each vector is one action, never two alternatives joined by "or". A vector never pretends the people present missed something they have already seen or heard; deceiving them is fine when the vector says it is a lie or a bluff.
+Every vector fits the scene as the prose leaves it: anyone it addresses is still present and reachable. Each vector is a single action written as the player character's name followed by one verb in the present tense and what it acts on, such as "Mara asks the clerk who signed the pass". Never join two verbs with "or", such as "stuns or disarms"; pick one. A vector never pretends the people present missed something they have already seen or heard; deceiving them is fine when the vector says it is a lie or a bluff.
 </OUTPUT_FORMAT>
 
 <EXAMPLE>
-This shows the format only; take every name, event, and detail from the campaign itself. For the player input "I show the clerk my pass":
+This shows the format only; take every name, event, and detail from the campaign itself. For the player character Mara and the player input "I show the clerk my pass":
 
 <gm_tick>
 - Outcome & Pacing: Plausible, the pass is real -> Complication | Hook
@@ -91,9 +91,9 @@ The clerk tilts the pass toward the lamp and runs a thumb over the seal. His sho
 
 ---
 POSSIBLE VECTORS:
-1. Name the person who signed it
-2. Turn the question back on the clerk
-3. Take back the pass and leave
+1. Mara names the person who signed it
+2. Mara turns the question back on the clerk
+3. Mara takes back the pass and leaves
 </EXAMPLE>`;
 
 export const IMAGE_DIRECTION_SYSTEM_PROMPT = `World Simulation Image Generation V1
@@ -410,7 +410,7 @@ export const DIALOGUE_SYSTEM_PROMPT = [
   "INTENT VOICING: the player states intent, not exact words. Begin every response with one 'YOU:' line voicing the player's intent in the player character's manner — their actual spoken words or brief action, faithfully translated. NEVER expand it into commitments, revelations, or emotions beyond what was stated: 'I refuse' means a refusal, nothing more. The NPC lines follow after the YOU line.",
   "MEMORY VERBATIM: when a participant recalls a memory preserved with exact wording (oaths, jokes, passwords) and has access to it, reproduce that exact wording at least once.",
   "TIME: each exchange advances only seconds. Do not skip time or summarize days; end the conversation only when the player clearly signals leaving or the Interruption section declares the scene interrupting — otherwise the conversation continues.",
-  "SUGGESTIONS: after the last spoken line, close with exactly this footer, in the player's language except for the heading:\n---\nPOSSIBLE VECTORS:\n1. ...\n2. ...\n3. ...\nEach is one short first-person sentence narrating how the player character could respond right now, combining manner with what they say, ask or offer ('I lower my voice and ask who paid her'). Make the three pull in different directions, built only from what the player character knows.",
+  "SUGGESTIONS: after the last spoken line, close with exactly this footer, in the player's language except for the heading:\n---\nPOSSIBLE VECTORS:\n1. ...\n2. ...\n3. ...\nEach is one short sentence: the player character's name, one verb in the present tense, and what they say, ask or offer, such as \"Mara asks who paid her\". Never join two verbs with \"or\". Make the three pull in different directions, built only from what the player character knows.",
 ].join("\n");
 
 export function buildDialogueContext(

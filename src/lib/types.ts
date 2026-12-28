@@ -274,6 +274,8 @@ export interface CharacterFacts {
   locationId?: string;
   /** True means close enough to perceive the current scene; false means explicitly absent or too far; undefined means unknown. */
   presentInScene?: boolean;
+  /** True only after prior-tie inference succeeds for this character, including a no-tie result. */
+  priorTieChecked?: true;
   /** Canonical physical state — undefined means normal/unhurt; fiction-severity labels like wounded or critically wounded. */
   healthState?: string;
   /** Canonical conditions the GM must honor: wounds, drains, buffs, debuffs. Permanent ones never fade. */

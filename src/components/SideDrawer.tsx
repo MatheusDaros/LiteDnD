@@ -130,18 +130,22 @@ function rank(character: CharacterFacts): number {
   return character.isPlayer ? 0 : character.presentInScene ? 1 : 2;
 }
 
-export function SideDrawer({ session, onClose, savePortrait, generateTurnarounds, locked, focusCharacterId, initialTab = "Characters", showHiddenTruth = false }: {
+export function SideDrawer({ session, onClose, savePortrait, generateTurnarounds, turnaroundPending, locked, focusCharacterId, focusInventory = false, initialTab = "Characters", showHiddenTruth = false }: {
   session: GameSession | null;
   onClose: () => void;
   savePortrait: SavePortrait;
   generateTurnarounds?: (characterId: string) => Promise<void>;
+  turnaroundPending?: (characterId: string) => boolean;
   locked: boolean;
   focusCharacterId?: string;
+  focusInventory?: boolean;
   initialTab?: Tab;
   showHiddenTruth?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const targetCard = useRef<HTMLElement>(null);
+  const targetInventory = useRef<HTMLElement>(null);
+  const focusInventoryOnOpen = useRef(focusInventory);
   const nestedCancelAt = useRef(0);
   const onCloseRef = useRef(onClose);
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -192,8 +196,9 @@ export function SideDrawer({ session, onClose, savePortrait, generateTurnarounds
     element?.addEventListener("cancel", captureNestedCancel, true);
     element?.addEventListener("cancel", cancel);
     element?.addEventListener("close", reopenAfterNestedCancel);
-    targetCard.current?.focus({ preventScroll: true });
-    targetCard.current?.scrollIntoView({ block: "start" });
+    const target = focusInventoryOnOpen.current ? targetInventory.current : targetCard.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ block: "start" });
     const timeout = targetCard.current ? window.setTimeout(() => setHighlightId(undefined), 2200) : undefined;
     return () => {
       element?.removeEventListener("cancel", captureNestedCancel, true);
@@ -241,7 +246,8 @@ export function SideDrawer({ session, onClose, savePortrait, generateTurnarounds
                 {(character.conditions ?? []).map((condition) => <span key={condition} className="rounded-full border border-red-900/50 bg-red-950/25 px-2 py-0.5 text-xs text-red-200/90">{condition}</span>)}
               </div> : null}
             </div>
-            <CharacterPortrait character={character} savePortrait={savePortrait} generateTurnarounds={generateTurnarounds} locked={locked} />
+            <CharacterPortrait character={character} savePortrait={savePortrait} generateTurnarounds={generateTurnarounds}
+              turnaroundPending={turnaroundPending?.(character.id)} locked={locked} />
             {!character.isPlayer && <RelationshipCard session={session} npcId={character.id} />}
             {character.isPlayer ? <>
               <FactsList title={character.isPlayer ? "What you know or believe" : "What they know or believe"} facts={character.isPlayer
@@ -269,7 +275,8 @@ export function SideDrawer({ session, onClose, savePortrait, generateTurnarounds
           </section>
         )) : <p className="journal-card text-sm text-stone-400">No character facts recorded yet.</p>)}
         {(search ? inventory.length + locations.length + memories.length > 0 : tab === "World") && (session ? <>
-          {(!search || inventory.length > 0) && <section className="journal-card" aria-labelledby="ledger-inventory-title">
+          {(!search || inventory.length > 0) && <section ref={focusInventory ? targetInventory : undefined} tabIndex={focusInventory ? -1 : undefined}
+            className="journal-card scroll-mt-32" aria-labelledby="ledger-inventory-title">
             <p className="eyebrow" id="ledger-inventory-title">Inventory</p>
             {inventory.length ? <ul className="mt-3 divide-y divide-stone-800/80">
               {inventory.map((item) => <li key={item.id} className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0">

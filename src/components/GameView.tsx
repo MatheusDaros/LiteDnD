@@ -1,7 +1,7 @@
 "use client";
 
 import { describeTurnFailure } from "@/lib/turnFailure";
-import { ChevronLeft, ChevronRight, ArrowDown, ArrowUp, Bookmark, BookOpen, Bug, ChevronDown, Download, FastForward, House, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Pause, Pencil, Play, Quote, RefreshCw, Rewind, Settings, Volume2, X , Dices } from "lucide-react";
+import { ChevronLeft, ChevronRight, ArrowDown, ArrowUp, Bookmark, BookOpen, Bug, ChevronDown, Download, FastForward, House, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Package, Pause, Pencil, Play, Quote, RefreshCw, Rewind, Settings, UserRound, Volume2, X, Dices } from "lucide-react";
 import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
 import { mergeRefreshedCampaigns } from "@/lib/campaignRefresh";
@@ -12,7 +12,7 @@ import {
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type ConversationShift, type GameSession, type MusicMood, type StoryBlock, type UiConfig } from "@/lib/types";
 import type { GenerationCostReporter } from "@/lib/generationCosts";
 import { drainQueuedGenerationCosts, flushQueuedGenerationCosts, queuedGenerationCostSessionIds, sessionGenerationCostReporter } from "@/lib/generationCostQueue";
-import { ownedImageIds } from "@/lib/sessionImages";
+import { campaignSceneImageIds, ownedImageIds } from "@/lib/sessionImages";
 import { askGmChat, assessCharacterWorldFit, assessConversationShift, bakePlayerAction, deriveCharacterSheet, generateCampaignTitle, generateCharacterSuggestions, generateMusicTheme, generateReferencePortrait, generateWorldBrief, reviseWorldBrief, reviseReferencePortrait, reviseSetupWithAssistant } from "@/lib/geminiClient";
 import { formatRollForDisplay, type CharacterSheetProposal, type DiceRollResult, type GameDifficulty } from "@/lib/dice";
 import { DiceCheckDialog } from "./DiceCheckDialog";
@@ -36,7 +36,7 @@ import { GmChatPanel } from "./GmChatPanel";
 import { FeedbackPanel } from "./FeedbackPanel";
 import { installErrorLog } from "@/lib/errorLog";
 import { clearSetupDraft, loadSetupDraft, type SetupDraft } from "@/lib/setupDraft";
-import { stripStoryMarkup } from "@/lib/dialogue";
+import { splitDialogueActions, stripStoryMarkup } from "@/lib/dialogue";
 import { MainMenu } from "./MainMenu";
 import { RenameCampaignDialog } from "./RenameCampaignDialog";
 import { SettingsModal } from "./SettingsModal";
@@ -47,7 +47,7 @@ import { TurnDetails } from "./TurnDetails";
 import { ZoomableSceneImage } from "./ZoomableSceneImage";
 import { DiceRollReveal, type DiceReveal } from "./DiceRollReveal";
 import { Embers } from "./Embers";
-import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, asksToEndChapter, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, startNarrationRecall, switchTurnVariant, turnRollbackBlockReason, generateCharacterTurnarounds, setCharacterPortrait, writeNpcThought, inferArrivalRelationshipsInBackground, inferStartingRelationshipsInBackground, type SessionUpdate } from "./turnPipeline";
+import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, asksToEndChapter, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, startNarrationRecall, switchTurnVariant, turnRollbackBlockReason, generateCharacterTurnarounds, readTurnaroundGeneration, subscribeTurnaroundGeneration, turnaroundGenerationActive, turnaroundGenerationKey, setCharacterPortrait, writeNpcThought, inferStartingRelationshipsInBackground, inferArrivalRelationshipsInBackground, type SessionUpdate } from "./turnPipeline";
 import { ConversationShiftDialog } from "./ConversationShiftDialog";
 import { StoryBlockFrame } from "./StoryBlockFrame";
 import { activeDanger, closingReading, dangerBlocks, inEncounter } from "@/lib/danger";
@@ -219,23 +219,16 @@ const Prose = memo(function Prose({ text, ...links }: { text: string } & Charact
 });
 
 const DialogueProse = memo(function DialogueProse({ text, match, characters, onCharacter }: { text: string } & CharacterLinks) {
-  // *action beats* render as italics rather than literal asterisks; speaker lines render
-  // as compact chat turns with the speaker label inline so name and line never detach
-  const segments = useMemo(() => text.split(/(\*[^*\n]+\*)/g).filter(Boolean), [text]);
+  const segments = useMemo(() => text.split(/\n+/).flatMap(splitDialogueActions), [text]);
   return <div className="space-y-1.5">
-    {segments.flatMap((segment, index) => {
-      const action = segment.match(/^\*([^*\n]+)\*$/);
-      if (action) return [<p key={index} className="text-sm italic leading-snug text-stone-500"><LinkedText text={action[1]} match={match} characters={characters} onCharacter={onCharacter} /></p>];
-      return segment.split(/\n+/).filter((line) => line.trim()).map((line, lineIndex) => {
-        const speaker = speakerOf(line, characters);
-        if (speaker) {
-          return <p key={`${index}-${lineIndex}`} className="text-[0.95rem] leading-snug text-stone-200">
-            <span className={`mr-1.5 text-[0.7rem] font-semibold uppercase tracking-wider ${speaker.name === "You" ? "text-sky-300/80" : "text-emerald-300/80"}`}>{speaker.name}</span>
-            <LinkedText text={speaker.words} match={match} characters={characters} onCharacter={onCharacter} />
-          </p>;
-        }
-        return <p key={`${index}-${lineIndex}`} className="text-[0.95rem] leading-snug text-stone-200"><LinkedText text={line} match={match} characters={characters} onCharacter={onCharacter} /></p>;
-      });
+    {segments.map((segment, index) => {
+      if (segment.kind === "narration") return <div key={index} className="narrative"><p><LinkedText text={segment.text} match={match} characters={characters} onCharacter={onCharacter} /></p></div>;
+      const speaker = speakerOf(segment.speaker ? `${segment.speaker}: ${segment.text}` : segment.text, characters);
+      const words = speaker?.words ?? `${segment.speaker ? `${segment.speaker}: ` : ""}${segment.text}`;
+      return <p key={index} className="text-[0.95rem] leading-snug text-stone-200">
+        {speaker && <span className={`mr-1.5 text-[0.7rem] font-semibold uppercase tracking-wider ${speaker.name === "You" ? "text-sky-300/80" : "text-emerald-300/80"}`}>{speaker.name}</span>}
+        <LinkedText text={words} match={match} characters={characters} onCharacter={onCharacter} />
+      </p>;
     })}
   </div>;
 });
@@ -322,6 +315,7 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
   onThink?: MessageActions["think"];
 } & CharacterLinks) {
   const image = useStoredImage(message.sceneImageId);
+  const sceneImageGallery = useMemo(() => campaignSceneImageIds(session), [session]);
   const [showPrompt, setShowPrompt] = useState(false);
   const imageMenu = useRef<HTMLDetailsElement>(null);
   const imageMenuButton = useRef<HTMLElement>(null);
@@ -355,7 +349,8 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
       <div className={image ? "flex flex-col md:flow-root" : "flex max-w-2xl flex-col"}>
         {image && <figure className="order-last mt-4 w-fit max-w-full md:float-right md:mb-5 md:ml-8 md:mt-0 md:max-w-[44%]">
           <div className="relative w-fit max-w-full">
-            <ZoomableSceneImage src={image} alt="Illustration of the current scene" />
+            <ZoomableSceneImage src={image} alt="Illustration of the current scene" currentImageId={message.sceneImageId}
+              galleryImageIds={sceneImageGallery} />
             <details ref={imageMenu} className="absolute right-2 top-2 z-10"
               onBlur={(event) => {
                 if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
@@ -455,7 +450,7 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
 }
 
 
-type JournalTarget = { characterId?: string; tab?: "Characters" | "World" | "Chapters" };
+type JournalTarget = { characterId?: string; tab?: "Characters" | "World" | "Chapters"; focusInventory?: boolean };
 
 type MessageActions = {
   paint: (message: ChatMessage) => void;
@@ -696,6 +691,8 @@ export default function GameView() {
   const [shiftPrompt, setShiftPrompt] = useState<{ sessionId: string; action: string; baked: string; shift: ConversationShift } | null>(null);
   const [journal, setJournal] = useState<JournalTarget | null>(null);
   const [showGmChat, setShowGmChat] = useState(false);
+  const [gmChatView, setGmChatView] = useState<"chat" | "character" | "costs">("chat");
+  const turnaroundPendingKeys = useSyncExternalStore(subscribeTurnaroundGeneration, readTurnaroundGeneration, readTurnaroundGeneration);
   const [showFeedback, setShowFeedback] = useState(false);
   const { persona: activePersona, profile: playerProfile } = useActiveNarrator();
   const pendingNarratorNotices = playerProfile.recommendations.filter((recommendation) => recommendation.narratorId === activePersona.id && recommendation.status === "pending").length;
@@ -1480,6 +1477,7 @@ export default function GameView() {
     if (!campaignId || !target || !character) throw new Error("This character is not available right now.");
     if (!settings.apiKey) throw new Error("Add a Google AI Studio key in Settings to generate reference views.");
     if (!character.referenceImageId) throw new Error("Generate or upload a portrait first — reference views build on it.");
+    if (turnaroundGenerationActive(campaignId, characterId)) return;
     const generated = await generateCharacterTurnarounds({
       read: () => read(campaignId), update: update(campaignId),
       apiKey: settings.apiKey, model: settings.models.imageModel,
@@ -1495,7 +1493,7 @@ export default function GameView() {
           : undefined,
       },
     });
-    if (!generated) throw new Error("The reference views could not be generated right now — one may already be in progress.");
+    if (!generated) throw new Error("Reference views could not be saved. Try again.");
   }
 
   /** False when a conversation had to stay open, so the action that would end it must not play. */
@@ -2077,7 +2075,7 @@ export default function GameView() {
               <summary aria-label="More game actions" className="button grid size-9 cursor-pointer list-none place-items-center px-0! [&::-webkit-details-marker]:hidden">
                 <MoreHorizontal size={17} aria-hidden="true" />
               </summary>
-              <div className="absolute right-0 top-full z-40 menu-pop mt-2 grid w-52 gap-1 rounded-xl border border-stone-700 bg-stone-950/98 p-1.5 shadow-xl shadow-black/40">
+              <div className="absolute right-0 top-full z-40 menu-pop mt-2 grid w-56 gap-1 rounded-xl border border-stone-700 bg-stone-950/98 p-1.5 shadow-xl shadow-black/40">
                 {session && <button type="button" className="button justify-start!" disabled={download === "saving"} onClick={() => { closeTopbarMenu(); void downloadSave(); }}>
                   <Download size={15} aria-hidden="true" /> {download === "saved" ? "Exported" : download === "saving" ? "Exporting…" : "Export save"}
                 </button>}
@@ -2085,8 +2083,14 @@ export default function GameView() {
                   onClick={() => { closeTopbarMenu(); setShowMusic((open) => !open); }}><Music size={14} aria-hidden="true" /> Music</button>}
                 {session && <button type="button" className="button justify-start! aria-pressed:border-amber-400/50! aria-pressed:text-amber-200!" aria-pressed={gmMode}
                   onClick={() => { closeTopbarMenu(); setGmModeId(gmMode ? null : session.id); }}><Pencil size={14} aria-hidden="true" /> GM Mode</button>}
-                {session && <button type="button" className="button justify-start! lg:hidden!" onClick={() => { closeTopbarMenu(); setShowGmChat(true); }}><Info size={14} aria-hidden="true" /> GM Tools
+                {session && <button type="button" className="button justify-start! lg:hidden!" onClick={() => { closeTopbarMenu(); setGmChatView("chat"); setShowGmChat(true); }}><Info size={14} aria-hidden="true" /> GM Tools
                   {pendingNarratorNotices > 0 && <span className="ml-auto grid size-4.5 place-items-center rounded-full bg-amber-400 text-[10px] font-bold text-stone-950">{pendingNarratorNotices}</span>}
+                </button>}
+                {session && <button type="button" className="button justify-start! lg:hidden!" onClick={() => { closeTopbarMenu(); setGmChatView("character"); setShowGmChat(true); }}>
+                  <UserRound size={14} aria-hidden="true" /> Character sheet
+                </button>}
+                {session && <button type="button" className="button justify-start! lg:hidden!" onClick={() => { closeTopbarMenu(); setJournal({ tab: "World", focusInventory: true }); }}>
+                  <Package size={14} aria-hidden="true" /> Inventory
                 </button>}
                 {session && <button type="button" className="button justify-start!" disabled={blocked || !session.activeMessages.length || inEncounter(session)} aria-describedby={inEncounter(session) ? "end-chapter-wait" : undefined}
                   onClick={() => { closeTopbarMenu(); setCompression(true); }}><Bookmark size={14} aria-hidden="true" /> End Chapter</button>}
@@ -2260,7 +2264,9 @@ export default function GameView() {
         generating={activeMusicStatus?.generating ?? {}} error={activeMusicStatus?.error} musicModel={settings.models.musicModel}
         onGenerate={() => void generateWorldThemes()} onMissingAsset={removeMissingMusicTheme}
         onClose={() => setShowMusic(false)} />}
-      {journal && <SideDrawer session={session} focusCharacterId={journal.characterId} initialTab={journal.tab} locked={mutationLocked || campaigns.unavailable} showHiddenTruth={gmMode}
+      {journal && session && <SideDrawer session={session} focusCharacterId={journal.characterId} focusInventory={journal.focusInventory} initialTab={journal.tab}
+        turnaroundPending={(characterId) => turnaroundPendingKeys.includes(turnaroundGenerationKey(session.id, characterId))}
+        locked={mutationLocked || campaigns.unavailable} showHiddenTruth={gmMode}
         onClose={() => setJournal(null)} savePortrait={savePortrait} generateTurnarounds={generateTurnarounds} />}
       {session && shiftPrompt?.sessionId === session.id && <ConversationShiftDialog session={session} action={shiftPrompt.action} shift={shiftPrompt.shift}
         onConfirm={() => { setShiftPrompt(null); void send(shiftPrompt.action, false, session.id, shiftPrompt); }}
@@ -2275,7 +2281,7 @@ export default function GameView() {
           }} />)}
       </div>}
       {showFeedback && <FeedbackPanel session={session} onClose={() => setShowFeedback(false)} />}
-      {session && showGmChat && <GmChatPanel key={`${session.id}-gm-chat`} session={session} hasKey={Boolean(settings.apiKey)}
+      {session && showGmChat && <GmChatPanel key={`${session.id}-gm-chat`} session={session} hasKey={Boolean(settings.apiKey)} initialView={gmChatView}
         onClose={() => setShowGmChat(false)} onAsk={sendGmQuestion} onRemoveTweaks={removeGameTweaks}
         onChangeDifficulty={(difficulty) => {
           update(session.id)((current) => ({ ...current, difficulty }));

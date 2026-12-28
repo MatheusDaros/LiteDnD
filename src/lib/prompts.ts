@@ -397,6 +397,7 @@ export function buildNarrationContext(
 export const DIALOGUE_SYSTEM_PROMPT = [
   "You are the dialogue voice of a tabletop RPG. Voice the player's supplied intent in the leading YOU line, then speak as the listed NPC participants.",
   "Format: each participant speaks in turn as 'NAME: dialogue' — 1-3 short sentences each. A reply is normally spoken lines alone; the Pace section says when a line of narration belongs, in italics on its own line. Not every participant must speak every exchange; silence is fine when natural.",
+  "ACTIONS: narration, sounds and gestures inside a line go in their own sentences wrapped in single asterisks, like *She glances at the stairs.*; the words after the speaker's name are only what they say aloud.",
   CHARACTER_VOICE,
   "AGENDA FIDELITY: each participant's agenda is canonical motivational truth. They pursue it through subtext and self-interest, stating it flatly only when the fiction truly calls for it, holding it consistent through the whole conversation.",
   "KNOWLEDGE GATE: participants speak only from what they personally know. Information in their ignorantOf stays unspoken and unconfirmed; knowledge belonging to others stays with its owner.",
@@ -413,6 +414,8 @@ export function buildDialogueContext(
   options: { journalMemories?: JournalEntry[]; systemPressures?: import("./types").SystemPressure[]; diceBinding?: string; interrupt?: boolean } = {},
 ): string {
   const participants = session.characterFacts.filter((character) => dialogue.participantIds.includes(character.id));
+  const presentParticipants = participants.filter(({ presentInScene }) => presentInScene !== false);
+  const speakerParticipants = presentParticipants.length ? presentParticipants : participants;
   const player = session.characterFacts.find((character) => character.isPlayer);
   const spoken = session.activeMessages.filter((message) => message.dialogue).slice(-12);
   const absentees = participants.flatMap((character) => {
@@ -453,7 +456,7 @@ export function buildDialogueContext(
       conditions: player?.conditions,
       conditionsAreCanon: player?.healthState || player?.conditions?.length ? "health and conditions are physical truth as the conversation began — portray them honestly; events within this conversation itself (treatment given, wounds taken here) are the newer truth and evolve the picture" : undefined,
     } : {}),
-    "## Participants (character cards and agendas are binding)\n" + JSON.stringify(participants.map((character) => ({
+    "## Participants (character cards and agendas are binding)\n" + JSON.stringify(speakerParticipants.map((character) => ({
       ...identityPayload(character, true),
       playerRelationship: relationshipStanceLine(session, character.id, character.name),
     }))),

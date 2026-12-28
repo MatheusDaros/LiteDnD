@@ -40,6 +40,10 @@ function fixture(): GameSession {
   };
 }
 
+it("keeps the dialogue action-format instruction exact", () => {
+  expect(DIALOGUE_SYSTEM_PROMPT).toContain("ACTIONS: narration, sounds and gestures inside a line go in their own sentences wrapped in single asterisks, like *She glances at the stairs.*; the words after the speaker's name are only what they say aloud.");
+});
+
 describe("narration ledger context", () => {
   it("always includes player inventory and current location hard constraints", () => {
     const prompt = buildNarrationContext(fixture(), "I look at the sky.", false);
@@ -254,6 +258,36 @@ describe("encounter pace", () => {
       buildNarrationContext(inDanger(true), "I catch my breath", false),
       WORLD_SIMULATION_SYSTEM_PROMPT, DIALOGUE_SYSTEM_PROMPT,
     ]) expect(prompt).not.toMatch(/## Pace|back-and-forth/);
+  });
+});
+
+describe("dialogue participant context", () => {
+  const participantIds = (session: GameSession, ids = ["mara", "sal"]) => {
+    const prompt = buildDialogueContext(session, "I greet them.", { participantIds: ids });
+    const participantsJson = prompt.split("## Participants (character cards and agendas are binding)\n")[1].split("\n")[0];
+    return (JSON.parse(participantsJson) as { id: string }[]).map(({ id }) => id);
+  };
+
+  it("omits an absent speaker when another participant is present", () => {
+    expect(participantIds(fixture())).toEqual(["mara"]);
+  });
+
+  it("keeps the original list when every participant is marked absent", () => {
+    const session = fixture();
+    session.characterFacts[1].presentInScene = false;
+    expect(participantIds(session)).toEqual(["mara", "sal"]);
+  });
+
+  it("keeps a participant whose scene presence is unknown", () => {
+    const session = fixture();
+    delete session.characterFacts[1].presentInScene;
+    expect(participantIds(session)).toEqual(["mara"]);
+  });
+
+  it("keeps a present participant despite a stale location id", () => {
+    const session = fixture();
+    session.characterFacts[1].locationId = "loc_market";
+    expect(participantIds(session, ["mara"])).toEqual(["mara"]);
   });
 });
 

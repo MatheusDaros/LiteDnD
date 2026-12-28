@@ -31,7 +31,7 @@ import { stripDialogueMarkup } from "../lib/dialogue";
 import { applyLedgerPatch, diffInventory, type CampaignLedgerPatch, type LedgerRejection, isDead } from "../lib/ledger";
 import { retrievePreciseJournal } from "../lib/ledgerRetrieval";
 import { parseGmResponse, splitVoicedIntent } from "../lib/parser";
-import { extractInlineThoughts } from "../lib/inlineThoughts";
+import { extractInlineThoughts, type UnresolvedInlineThought } from "../lib/inlineThoughts";
 import { canFileRecommendation, normalizeRecommendationFingerprint } from "../lib/narrator";
 import { narratorPromptOptions, resolveActiveNarrator } from "../lib/playerNarrator";
 import { loadPlayerProfile, loadUiConfig, savePlayerProfile } from "../lib/storage";
@@ -88,17 +88,42 @@ async function streamVisibleNarration(
       },
     });
     const base = parseGmResponse(raw);
-    const extracted = extractInlineThoughts(base.prose, characters);
+    const extracted = extractInlineThoughts(base.prose, characters, { deferUnresolved: true });
+    const unresolvedThoughts = dialogue ? [] : extracted.unresolved;
     const parsed = { ...base, prose: extracted.prose };
     publish(parsed, dialogue ? Boolean(raw.trim()) : parsed.gmTick !== null || Boolean(parsed.prose));
     return {
       raw: extractInlineThoughts(raw, characters).prose,
       parsed,
       inlineThoughts: extracted.thoughts.map((thought) => ({ ...thought, id: crypto.randomUUID() })),
+      unresolvedThoughts,
     };
   } finally {
     if (frame !== undefined) cancelAnimationFrame(frame);
   }
+}
+
+function resolveUnresolvedThoughts(
+  unresolved: UnresolvedInlineThought[],
+  characters: CharacterFacts[],
+): NonNullable<ChatMessage["inlineThoughts"]> {
+  return unresolved.flatMap(({ name, text, offset }) => {
+    const normalizedName = name.trim().toLowerCase();
+    const matches = characters.filter((character) => character.name.trim().toLowerCase() === normalizedName);
+    if (matches.length !== 1 || matches[0].isPlayer) return [];
+    return [{ id: crypto.randomUUID(), characterId: matches[0].id, text, offset }];
+  });
+}
+
+function appendThoughtsByOffset(
+  current: ChatMessage["inlineThoughts"],
+  additions: NonNullable<ChatMessage["inlineThoughts"]>,
+): ChatMessage["inlineThoughts"] {
+  if (!additions.length) return current;
+  return [...(current ?? []), ...additions]
+    .map((thought, order) => ({ thought, order }))
+    .sort((a, b) => a.thought.offset - b.thought.offset || a.order - b.order)
+    .map(({ thought }) => thought);
 }
 
 function costReporter(sessionId: string, update: SessionUpdate, turnNumber?: number): GenerationCostReporter {
@@ -240,7 +265,12 @@ function eligibleArrivalCharacters(session: GameSession, characterIds: ReadonlyS
     !hasPriorSocialImpact(session, character.id));
 }
 
-function arrivalRelationshipGroups(session: GameSession): { anchor: ChatMessage; signature: string; characters: CharacterFacts[] }[] {
+function arrivalRelationshipGroups(session: GameSession): {
+  anchor: ChatMessage;
+  signature: string;
+  characters: CharacterFacts[];
+  unseenCharacterIds: ReadonlySet<string>;
+}[] {
   if (arrivalInferenceBlockedByOpening(session)) return [];
   const messages = session.activeMessages.filter(({ role }) => role === "gm");
   const opening = messages[0];
@@ -248,16 +278,32 @@ function arrivalRelationshipGroups(session: GameSession): { anchor: ChatMessage;
   const candidates = session.characterFacts.filter((character) =>
     !character.isPlayer && !character.priorTieChecked && !hasPriorSocialImpact(session, character.id));
   if (!candidates.length) return [];
+  const firstPatchByCharacter = new Map<string, ChatMessage>();
+  for (const message of messages) {
+    for (const { id } of message.ledgerPatch?.characters ?? []) {
+      if (!firstPatchByCharacter.has(id)) firstPatchByCharacter.set(id, message);
+    }
+  }
   const matcher = createCharacterMatcher(session.characterFacts);
   const mentionedByMessage = new Map(messages.map((message) => [
     message.id,
     new Set(matcher(message.prose).flatMap(({ characterId }) => characterId ? [characterId] : [])),
   ]));
-  const groups = new Map<string, { anchor: ChatMessage; signature: string; characters: CharacterFacts[] }>();
+  const groups = new Map<string, {
+    anchor: ChatMessage;
+    signature: string;
+    characters: CharacterFacts[];
+    unseenCharacterIds: Set<string>;
+  }>();
   for (const character of candidates) {
-    const anchor = messages.find((message) => mentionedByMessage.get(message.id)?.has(character.id)) ?? opening;
-    const group = groups.get(anchor.id) ?? { anchor, signature: arrivalAnchorSignature(anchor), characters: [] };
+    const firstPatch = firstPatchByCharacter.get(character.id);
+    const firstMention = firstPatch ? undefined : messages.find((message) => mentionedByMessage.get(message.id)?.has(character.id));
+    const anchor = firstPatch ?? firstMention ?? opening;
+    const group = groups.get(anchor.id) ?? {
+      anchor, signature: arrivalAnchorSignature(anchor), characters: [], unseenCharacterIds: new Set<string>(),
+    };
     group.characters.push(character);
+    if (!firstPatch && !firstMention) group.unseenCharacterIds.add(character.id);
     groups.set(anchor.id, group);
   }
   return [...groups.values()];
@@ -298,12 +344,13 @@ const arrivalRelationshipInferenceInFlight = new Set<string>();
 const arrivalRelationshipInferenceQueues = new Map<string, Promise<void>>();
 
 async function inferArrivalRelationshipGroup({
-  sessionId, anchorId, signature, characterIds, apiKey, models, read, update,
+  sessionId, anchorId, signature, characterIds, unseenCharacterIds, apiKey, models, read, update,
 }: Settings & SessionAccess & {
   sessionId: string;
   anchorId: string;
   signature: string;
   characterIds: ReadonlySet<string>;
+  unseenCharacterIds: ReadonlySet<string>;
 }): Promise<void> {
   const before = read();
   if (!before || before.id !== sessionId || arrivalInferenceBlockedByOpening(before)) return;
@@ -313,6 +360,7 @@ async function inferArrivalRelationshipGroup({
   if (!characters.length) return;
   const relationships = await inferArrivalRelationships({
     apiKey, model: models.mechanicsModel, session: before, characters, anchorMessage: anchor,
+    unseenCharacterIds,
     onGenerationCost: costReporter(sessionId, update, anchor.turnNumber),
   });
   let rejected: LedgerRejection[] = [];
@@ -370,6 +418,7 @@ export async function inferArrivalRelationshipsInBackground({
       .then(() => inferArrivalRelationshipGroup({
         sessionId: current.id, anchorId: group.anchor.id, signature: group.signature,
         characterIds: new Set(group.characters.map(({ id }) => id)),
+        unseenCharacterIds: group.unseenCharacterIds,
         apiKey, models, read, update,
       }))
       .catch((error) => console.warn("Arrival relationship inference failed", error))
@@ -689,7 +738,7 @@ export async function runTurn({
     ?? startNarrationRecall({ session, input, apiKey, models, onRetry, onGenerationCost }));
   const journalMemories = recalled.memories;
   onProgress?.("planning");
-  const { raw, parsed, inlineThoughts } = await streamVisibleNarration({
+  const { raw, parsed, inlineThoughts, unresolvedThoughts } = await streamVisibleNarration({
     apiKey,
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
@@ -755,6 +804,11 @@ export async function runTurn({
     : decisions.chapterBoundary ? "Chapter/Day boundary detected" : null;
   const next = update((current) => {
     const ledgerUpdate = ledgerPatch ? applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, ledgerPatch, turnNumber) : null;
+    const parsedMessage = current.activeMessages.find(({ id }) => id === message.id);
+    const resolvedThoughts = ledgerUpdate && parsedMessage?.rawText === message.rawText
+      && parsedMessage.createdAt === message.createdAt && parsedMessage.canonIndex === message.canonIndex
+      ? resolveUnresolvedThoughts(unresolvedThoughts, ledgerUpdate.characterFacts)
+      : [];
     if (ledgerUpdate?.rejected.length) {
       console.warn("Rejected invalid ledger operations", ledgerUpdate.rejected);
       onFactsError("validation-rejected");
@@ -773,6 +827,7 @@ export async function runTurn({
         danger,
         ...(inventoryDelta.length ? { inventoryDelta } : {}),
         ...(memoryRejections ? { memoryRejections } : {}),
+        ...(resolvedThoughts.length ? { inlineThoughts: appendThoughtsByOffset(entry.inlineThoughts, resolvedThoughts) } : {}),
         // canon consequences captured at commit time: replaying this patch over memoryBefore
         // restores exactly this generation's world state — the backbone of turn branching
         ...(ledgerPatch ? { ledgerPatch } : {}),
@@ -786,10 +841,11 @@ export async function runTurn({
     };
   });
   if (next) {
+    const savedMessage = next.activeMessages.find(({ id }) => id === message.id) ?? message;
     if (opening) void inferStartingRelationshipsInBackground({ session: next, apiKey, models, read, update });
     void inferArrivalRelationshipsInBackground({ session: next, apiKey, models, read, update });
     await pruneImages(narrated, next);
-    onMessage?.(message, next);
+    onMessage?.(savedMessage, next);
     const match = createCharacterMatcher(next.characterFacts);
     const mentioned = new Set(match(message.prose).flatMap(({ characterId }) => characterId ? [characterId] : []));
     // identity cards are cheap mechanics text, independent of the portrait media toggle:
@@ -808,7 +864,7 @@ export async function runTurn({
     }
     if (!opening) maybeObservePlayer({ session: next, input, apiKey, models, onGenerationCost });
   }
-  return sceneChanged && next ? { session: next, message } : null;
+  return sceneChanged && next ? { session: next, message: next.activeMessages.find(({ id }) => id === message.id) ?? message } : null;
 }
 
 
@@ -1016,7 +1072,7 @@ export async function regenerateTurn({
   const recall = await startNarrationRecall({ session: rollbackBase, input: playerInput, apiKey, models, onRetry, onGenerationCost });
 
   onProgress?.("planning");
-  const { raw, parsed, inlineThoughts } = await streamVisibleNarration({
+  const { raw, parsed, inlineThoughts, unresolvedThoughts } = await streamVisibleNarration({
     apiKey,
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
@@ -1101,6 +1157,11 @@ export async function regenerateTurn({
       || current.pendingCompression || current.activeDialogue || current.pendingDiceCheck
       || current.activeMessages.slice(currentIndex + 1).some(({ dialogue }) => dialogue)) return null;
     beforeCommit = current;
+    const resolvedThoughts = ledgerUpdate ? resolveUnresolvedThoughts(unresolvedThoughts, ledgerUpdate.characterFacts) : [];
+    let committedMessage: ChatMessage = {
+      ...message,
+      inlineThoughts: appendThoughtsByOffset(message.inlineThoughts, resolvedThoughts),
+    };
     if (!changedInput && (currentLatest.variants !== undefined || currentLatest.ledgerPatch !== undefined)) {
       const priorCanon: TurnVariant = {
         rawText: currentLatest.rawText, prose: currentLatest.prose, gmTick: currentLatest.gmTick, vectors: currentLatest.vectors,
@@ -1112,11 +1173,12 @@ export async function regenerateTurn({
       const priorVariants = currentLatest.variants?.map((variant, index) => index === currentLatest.canonIndex
         ? { ...variant, sceneImageId: priorCanon.sceneImageId, scenePrompt: priorCanon.scenePrompt }
         : variant) ?? [priorCanon];
-      message.variants = [...priorVariants, {
+      const variants = [...priorVariants, {
         rawText: raw, prose: parsed.prose, gmTick: message.gmTick, vectors: message.vectors,
-        ledgerPatch: message.ledgerPatch, danger, createdAt, sceneChanged: decisions.sceneChanged, inlineThoughts,
+        ledgerPatch: message.ledgerPatch, danger, createdAt, sceneChanged: decisions.sceneChanged,
+        inlineThoughts: committedMessage.inlineThoughts,
       }].slice(-8);
-      message.canonIndex = message.variants.length - 1;
+      committedMessage = { ...committedMessage, variants, canonIndex: variants.length - 1 };
     }
     // stable identity survives regeneration: characters re-extracted under the same id keep
     // their reference image AND character card — both are identity, not turn outcomes. the
@@ -1138,7 +1200,7 @@ export async function regenerateTurn({
         ...(character.characterCard || !carried.characterCard ? {} : { characterCard: carried.characterCard }),
       };
     });
-    const activeMessages = current.activeMessages.map((entry) => entry.id === latest.id ? message
+    const activeMessages = current.activeMessages.map((entry) => entry.id === latest.id ? committedMessage
       : changedInput && entry.id === playerMessage.id ? replacementPlayer : entry);
     return {
       ...current,
@@ -1156,7 +1218,8 @@ export async function regenerateTurn({
   void inferArrivalRelationshipsInBackground({ session: next, apiKey, models, read, update });
 
   await pruneImages(beforeCommit, next);
-  onMessage?.(message, next);
+  const savedMessage = next.activeMessages.find(({ id }) => id === message.id) ?? message;
+  onMessage?.(savedMessage, next);
   const match = createCharacterMatcher(next.characterFacts);
   const mentioned = new Set(match(message.prose).flatMap(({ characterId }) => characterId ? [characterId] : []));
   for (const character of next.characterFacts) {
@@ -1173,7 +1236,7 @@ export async function regenerateTurn({
   }
   // success is reported whenever the message was replaced — sceneChanged only decides
   // whether the caller should repaint the scene image, not whether the turn regenerated
-  return { session: next, message, sceneChanged: decisions.sceneChanged } as Scene & { sceneChanged: boolean };
+  return { session: next, message: savedMessage, sceneChanged: decisions.sceneChanged } as Scene & { sceneChanged: boolean };
 }
 
 

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
+import { createCharacterMatcher } from "../lib/characterLinks";
 import { ownedImageIds } from "../lib/sessionImages";
 import { drainQueuedGenerationCosts, flushQueuedGenerationCosts } from "../lib/generationCostQueue";
 import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, turnRollbackBlockReason, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, readTurnaroundGeneration, setCharacterPortrait, switchTurnVariant, deepenInlineThought, inferStartingRelationshipsInBackground, inferArrivalRelationshipsInBackground, turnaroundGenerationKey, subscribeTurnaroundGeneration, type SessionUpdate } from "./turnPipeline";
@@ -242,6 +243,80 @@ describe("turn pipeline", () => {
     });
     expect(read().activeMessages[0].rawText).not.toContain("<thought");
     expect(io.extractLedgerUpdate.mock.lastCall?.[0].latestGmRaw).not.toContain("<thought");
+  });
+
+  it("resolves a thought for an NPC created by the same turn's ledger patch", async () => {
+    const { read, update } = fixture();
+    const player = { id: "player", name: "Sabine", isPlayer: true, knownFacts: [], ignorantOf: [] };
+    update((session) => ({ ...session, characterFacts: [player] }));
+    const narration = '<gm_tick>private</gm_tick>Mirela steps in. <thought character="Mirela">Gods below—she has her mother\'s eyes…</thought> She looks away.';
+    io.streamNarration.mockImplementationOnce(async ({ onChunk }) => {
+      onChunk(narration);
+      return narration;
+    });
+    io.extractLedgerUpdate.mockResolvedValueOnce({ characters: [{ id: "mirela", name: "Mirela" }] });
+
+    await runTurn({
+      ...settings, session: read(), read, update, input: "", opening: true,
+      onProse: vi.fn(), onFactsError: vi.fn(), autoCharacterPortraits: false,
+    });
+
+    const message = read().activeMessages.find(({ role }) => role === "gm");
+    expect(read().characterFacts.some(({ id }) => id === "mirela")).toBe(true);
+    expect(message).toMatchObject({
+      prose: "Mirela steps in. She looks away.",
+      inlineThoughts: [{
+        characterId: "mirela", text: "Gods below—she has her mother's eyes…",
+        offset: "Mirela steps in. ".length,
+      }],
+    });
+  });
+
+  it("drops unresolved thoughts when the ledger patch never registers the name", async () => {
+    const { read, update } = fixture();
+    const narration = '<gm_tick>private</gm_tick><thought character="Ghost">Gone by morning.</thought> Fog settles.';
+    io.streamNarration.mockImplementationOnce(async ({ onChunk }) => {
+      onChunk(narration);
+      return narration;
+    });
+    io.extractLedgerUpdate.mockResolvedValueOnce({});
+
+    await runTurn({
+      ...settings, session: read(), read, update, input: "", opening: true,
+      onProse: vi.fn(), onFactsError: vi.fn(), autoCharacterPortraits: false,
+    });
+
+    const message = read().activeMessages.find(({ role }) => role === "gm");
+    expect(message?.prose).toBe(" Fog settles.");
+    expect(message?.inlineThoughts).toEqual([]);
+  });
+
+  it("drops unresolved thoughts if the narration changes before its ledger patch lands", async () => {
+    const { read, update } = fixture();
+    const narration = '<gm_tick>private</gm_tick><thought character="Mirela">Not yet.</thought> The door opens.';
+    io.streamNarration.mockImplementationOnce(async ({ onChunk }) => {
+      onChunk(narration);
+      return narration;
+    });
+    io.extractLedgerUpdate.mockImplementationOnce(async () => {
+      const parsedMessage = read().activeMessages.findLast(({ role }) => role === "gm");
+      update((session) => ({
+        ...session,
+        activeMessages: session.activeMessages.map((message) => message.id === parsedMessage?.id
+          ? { ...message, rawText: "An edit landed.", prose: "An edit landed." }
+          : message),
+      }));
+      return { characters: [{ id: "mirela", name: "Mirela" }] };
+    });
+
+    await runTurn({
+      ...settings, session: read(), read, update, input: "", opening: true,
+      onProse: vi.fn(), onFactsError: vi.fn(), autoCharacterPortraits: false,
+    });
+
+    const message = read().activeMessages.find(({ role }) => role === "gm");
+    expect(message).toMatchObject({ rawText: "An edit landed.", prose: "An edit landed." });
+    expect(message?.inlineThoughts).toEqual([]);
   });
 
   it("streams only prose, records a turn, and signals opening scene art", async () => {
@@ -634,6 +709,30 @@ describe("ledger extraction rejection retry", () => {
 });
 
 describe("turn edit memory rewriting", () => {
+
+  it("keeps thought-tag text literal in a player-authored edit", async () => {
+    const { read, update } = fixture();
+    const player = { id: "player", name: "Sabine", isPlayer: true, knownFacts: [], ignorantOf: [] };
+    const ledger = createEmptyCampaignLedger();
+    update((session) => ({
+      ...session,
+      characterFacts: [player],
+      ledger,
+      activeMessages: [{
+        id: "gm", role: "gm", turnNumber: 1, rawText: "Mara shrugs.", prose: "Mara shrugs.",
+        createdAt: "before", memoryBefore: { characterFacts: [player], ledger },
+      }],
+    }));
+    const tagOnlyEdit = '<thought character="Mara">I can still hear the rain.</thought>';
+
+    await rewriteEditedTurnMemory({
+      ...settings, read, update, messageId: "gm",
+      replacement: { prose: tagOnlyEdit, rawText: tagOnlyEdit },
+    });
+
+    expect(read().activeMessages[0]).toMatchObject({ prose: tagOnlyEdit, rawText: tagOnlyEdit });
+    expect(io.extractLedgerUpdate.mock.lastCall?.[0].latestGmRaw).toBe(tagOnlyEdit);
+  });
 
   it("restores a portrait when the edited extraction reuses a newly introduced character", async () => {
     const { read, update } = fixture();
@@ -1526,6 +1625,46 @@ describe("turn branching", () => {
     expect(switchTurnVariant({ session: solidified, messageId: "g1", canonIndex: 0 })).toBeNull();
   });
 
+  it("drops pending thoughts when the original turn changes during regeneration", async () => {
+    const { read, update } = fixture();
+    const player = { id: "player", name: "Sabine", isPlayer: true, knownFacts: [], ignorantOf: [] };
+    const ledger = createEmptyCampaignLedger();
+    const playerMessage = {
+      id: "p1", role: "player" as const, turnNumber: 1, rawText: "I wait.",
+      prose: "I wait.", createdAt: "before",
+    };
+    const original = {
+      id: "g1", role: "gm" as const, turnNumber: 1, rawText: "The door opens.",
+      prose: "The door opens.", createdAt: "before", memoryBefore: { characterFacts: [player], ledger },
+    };
+    update((session) => ({ ...session, turnCount: 1, characterFacts: [player], ledger, activeMessages: [playerMessage, original] }));
+    const narration = '<gm_tick>private</gm_tick><thought character="Mirela">Not yet.</thought> The door opens.';
+    io.streamNarration.mockImplementationOnce(async ({ onChunk }) => {
+      onChunk(narration);
+      return narration;
+    });
+    io.extractLedgerUpdate.mockImplementationOnce(async () => {
+      update((session) => ({
+        ...session,
+        activeMessages: session.activeMessages.map((message) => message.id === "g1"
+          ? { ...message, rawText: "A newer regeneration.", prose: "A newer regeneration.", createdAt: "after" }
+          : message),
+      }));
+      return { characters: [{ id: "mirela", name: "Mirela" }] };
+    });
+
+    const result = await regenerateTurn({
+      ...settings, session: read(), messageId: "g1", read, update,
+      onProse: vi.fn(), onFactsError: vi.fn(),
+    });
+
+    expect(result).toBeNull();
+    const regeneratedMessage = read().activeMessages.find(({ role }) => role === "gm");
+    expect(regeneratedMessage).toMatchObject({ rawText: "A newer regeneration.", prose: "A newer regeneration." });
+    expect(regeneratedMessage?.inlineThoughts).toBeUndefined();
+    expect(read().characterFacts.some(({ id }) => id === "mirela")).toBe(false);
+  });
+
   it("legacy turns without a captured patch regenerate in place — never into unrestorable branches", async () => {
     const { read, update } = fixture();
     await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
@@ -1980,8 +2119,14 @@ describe("arrival relationship inference", () => {
   const ron = { id: "ron", name: "Ron Weasley", role: "student", knownFacts: [], ignorantOf: [] };
   const aunt = { id: "aunt", name: "Petunia Dursley", role: "aunt", knownFacts: [], ignorantOf: [] };
   const guard = { id: "guard", name: "Guard", role: "guard", knownFacts: [], ignorantOf: [] };
-  const message = (id: string, turnNumber: number, prose: string) => ({
+  const message = (
+    id: string,
+    turnNumber: number,
+    prose: string,
+    ledgerPatch?: GameSession["activeMessages"][number]["ledgerPatch"],
+  ) => ({
     id, role: "gm" as const, turnNumber, rawText: prose, prose, createdAt: id,
+    ...(ledgerPatch ? { ledgerPatch } : {}),
   });
   function arrivalAccess(characters: GameSession["characterFacts"] = [ron], activeMessages = [message("arrival-5", 5, "Ron Weasley arrives.")]) {
     const access = fixture();
@@ -2048,13 +2193,35 @@ describe("arrival relationship inference", () => {
     expect(io.inferArrivalRelationships).toHaveBeenCalledTimes(1);
     expect(io.inferArrivalRelationships.mock.calls[0][0].anchorMessage.id).toBe("first");
     expect(io.inferArrivalRelationships.mock.calls[0][0].characters.map(({ id }: { id: string }) => id)).toEqual(["ron"]);
+    expect(io.inferArrivalRelationships.mock.calls[0][0].unseenCharacterIds).toEqual(new Set());
     finish([]);
     await pending;
     expect(io.inferArrivalRelationships).toHaveBeenCalledTimes(3);
     expect(io.inferArrivalRelationships.mock.calls[1][0].anchorMessage.id).toBe("second");
     expect(io.inferArrivalRelationships.mock.calls[1][0].characters.map(({ id }: { id: string }) => id)).toEqual(["aunt"]);
+    expect(io.inferArrivalRelationships.mock.calls[1][0].unseenCharacterIds).toEqual(new Set());
     expect(io.inferArrivalRelationships.mock.calls[2][0].anchorMessage.id).toBe("opening");
     expect(io.inferArrivalRelationships.mock.calls[2][0].characters.map(({ id }: { id: string }) => id)).toEqual(["mara"]);
+    expect(io.inferArrivalRelationships.mock.calls[2][0].unseenCharacterIds).toEqual(new Set(["mara"]));
+  });
+
+  it("anchors a character to its first ledger patch before a common-noun opening match", async () => {
+    const chandler = { id: "chandler", name: "Chandler", role: "merchant", knownFacts: [], ignorantOf: [] };
+    const opening = message("opening", 1, "The chandler's lane curves behind the inn.");
+    const creation = message("creation", 2, "A woman with grey hair waits by the door.", {
+      characters: [{ id: "chandler", name: "Chandler" }],
+    });
+    expect(createCharacterMatcher([player, chandler])(opening.prose)
+      .some(({ characterId }) => characterId === "chandler")).toBe(true);
+
+    const access = arrivalAccess([chandler], [opening, creation]);
+    io.inferArrivalRelationships.mockResolvedValueOnce([]);
+    await run(access);
+
+    const request = io.inferArrivalRelationships.mock.calls[0][0];
+    expect(request.anchorMessage.id).toBe("creation");
+    expect(request.anchorMessage.prose).toBe("A woman with grey hair waits by the door.");
+    expect(request.unseenCharacterIds).toEqual(new Set());
   });
 
   it("deduplicates concurrent callers for the same session and anchor", async () => {
@@ -2113,6 +2280,39 @@ describe("arrival relationship inference", () => {
     expect(io.inferArrivalRelationships.mock.calls[1][0].anchorMessage.id)
       .toBe(change === "edited" ? "opening" : "opening-regenerated");
     expect(access.read().characterFacts.find(({ id }) => id === "guard")?.priorTieChecked).toBe(true);
+  });
+
+  it("drops a late result when its creating message is regenerated and leaves it retryable", async () => {
+    const chandler = { id: "chandler", name: "Chandler", role: "merchant", knownFacts: [], ignorantOf: [] };
+    const opening = message("opening", 1, "The chandler's lane curves behind the inn.");
+    const creation = message("creation", 5, "A woman with grey hair waits by the door.", {
+      characters: [{ id: "chandler", name: "Chandler" }],
+    });
+    const access = arrivalAccess([chandler], [opening, creation]);
+    let finish!: (items: { characterId: string; history: string; trust: number; warmth: number; respect: number }[]) => void;
+    io.inferArrivalRelationships
+      .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValueOnce([]);
+
+    const pending = run(access);
+    await vi.waitFor(() => expect(io.inferArrivalRelationships).toHaveBeenCalledOnce());
+    expect(io.inferArrivalRelationships.mock.calls[0][0].anchorMessage.id).toBe("creation");
+    access.update((current) => ({
+      ...current,
+      activeMessages: current.activeMessages.map((entry) => entry.id === "creation" ? {
+        ...entry, createdAt: "creation-regenerated", rawText: "A woman with grey hair stands by the gate.",
+        prose: "A woman with grey hair stands by the gate.",
+      } : entry),
+    }));
+    finish([{ characterId: "chandler", history: "Chandler once served Harry.", trust: 1, warmth: 0, respect: 0 }]);
+    await pending;
+    expect(access.read().characterFacts.find(({ id }) => id === "chandler")?.priorTieChecked).toBeUndefined();
+    expect(access.read().ledger.journal).toEqual([]);
+
+    await run(access);
+    expect(io.inferArrivalRelationships).toHaveBeenCalledTimes(2);
+    expect(io.inferArrivalRelationships.mock.calls[1][0].anchorMessage.id).toBe("creation");
+    expect(access.read().characterFacts.find(({ id }) => id === "chandler")?.priorTieChecked).toBe(true);
   });
 
   it("drops a character that acquires a social-impact entry while inference is pending", async () => {

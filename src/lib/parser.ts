@@ -25,6 +25,31 @@ function markerText(line: string): string {
   return line.replace(/\\([*.])/g, "$1");
 }
 
+function vectorHeadingIndex(lines: string[]): number {
+  return lines.findIndex((line) => vectorHeading.test(markerText(line)));
+}
+
+export function withoutVectorFooter(rawText: string): string {
+  const lines: string[] = [];
+  const lineStarts: number[] = [];
+  const lineBreaks = /\r\n|\r|\n/g;
+  let start = 0;
+  for (const match of rawText.matchAll(lineBreaks)) {
+    lineStarts.push(start);
+    lines.push(rawText.slice(start, match.index));
+    start = match.index + match[0].length;
+  }
+  lineStarts.push(start);
+  lines.push(rawText.slice(start));
+
+  const heading = vectorHeadingIndex(lines);
+  if (heading === -1) return rawText;
+  let divider = heading - 1;
+  while (divider >= 0 && !lines[divider].trim()) divider -= 1;
+  const footerStart = divider >= 0 && lines[divider].trim() === "---" ? divider : heading;
+  return rawText.slice(0, lineStarts[footerStart]);
+}
+
 export function parseGmResponse(raw: string): {
   gmTick: string | null;
   prose: string;

@@ -1,7 +1,9 @@
 import type { CharacterFacts } from "./types";
-import { createCharacterMatcher } from "./characterLinks";
 
 export type ParsedInlineThought = { characterId: string; text: string; offset: number };
+export type UnresolvedInlineThought = { name: string; text: string; offset: number };
+type InlineThoughtOptions = { deferUnresolved?: boolean };
+type ExtractedInlineThoughts = { prose: string; thoughts: ParsedInlineThought[] };
 
 function insideSpeech(text: string): boolean {
   let depth = 0;
@@ -11,8 +13,19 @@ function insideSpeech(text: string): boolean {
   return depth > 0;
 }
 
-export function extractInlineThoughts(text: string, characters: CharacterFacts[]): { prose: string; thoughts: ParsedInlineThought[] } {
+export function extractInlineThoughts(text: string, characters: CharacterFacts[]): ExtractedInlineThoughts;
+export function extractInlineThoughts(
+  text: string,
+  characters: CharacterFacts[],
+  options: { deferUnresolved: true },
+): ExtractedInlineThoughts & { unresolved: UnresolvedInlineThought[] };
+export function extractInlineThoughts(
+  text: string,
+  characters: CharacterFacts[],
+  options?: InlineThoughtOptions,
+): ExtractedInlineThoughts | (ExtractedInlineThoughts & { unresolved: UnresolvedInlineThought[] }) {
   const thoughts: ParsedInlineThought[] = [];
+  const unresolved: UnresolvedInlineThought[] = [];
   let prose = "";
   let cursor = 0;
   let pendingRemoval = false;
@@ -32,7 +45,7 @@ export function extractInlineThoughts(text: string, characters: CharacterFacts[]
           ? Math.min(leftNewlines, replacement.length)
           : left ? 1 : 0);
         prose = prose.slice(0, boundaryStart) + replacement;
-        for (const thought of thoughts) {
+        for (const thought of [...thoughts, ...unresolved]) {
           if (thought.offset > boundaryStart && thought.offset <= previousEnd) thought.offset = thoughtOffset;
         }
         part = part.slice(right.length);
@@ -64,16 +77,22 @@ export function extractInlineThoughts(text: string, characters: CharacterFacts[]
     if (!closing) break;
     const bodyEnd = bodyStart + closing.index;
     const name = /\bcharacter\s*=\s*"([^"]*)"/iu.exec(opening[0])?.[1];
-    const matched = name ? createCharacterMatcher(characters)(name) : [];
-    const id = matched.length === 1 && matched[0].text === name ? matched[0].characterId : undefined;
-    const character = id && name ? characters.find((entry) => entry.id === id && entry.name === name && !entry.isPlayer) : undefined;
+    const normalizedName = name?.trim().toLowerCase();
+    const matches = normalizedName
+      ? characters.filter((entry) => entry.name.trim().toLowerCase() === normalizedName)
+      : [];
+    const character = matches.length === 1 ? matches[0] : undefined;
     const content = text.slice(bodyStart, bodyEnd).trim();
-    if (character && content && !insideSpeech(text.slice(0, start))) {
-      thoughts.push({ characterId: character.id, text: content, offset: prose.length });
+    if (content && !insideSpeech(text.slice(0, start))) {
+      if (character && !character.isPlayer) {
+        thoughts.push({ characterId: character.id, text: content, offset: prose.length });
+      } else if (options?.deferUnresolved && name?.trim() && matches.length === 0) {
+        unresolved.push({ name, text: content, offset: prose.length });
+      }
     }
     cursor = bodyEnd + closing[0].length;
     pendingRemoval = true;
   }
 
-  return { prose, thoughts };
+  return options?.deferUnresolved ? { prose, thoughts, unresolved } : { prose, thoughts };
 }

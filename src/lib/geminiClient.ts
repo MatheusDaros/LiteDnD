@@ -1747,14 +1747,17 @@ export async function inferStartingRelationships(request: SessionRequest): Promi
 
 export const ARRIVAL_RELATIONSHIP_INSTRUCTIONS = "Decide whether the player character and each listed character knew each other before the scene in which that character first appears. Use what the world brief and character sheet establish or clearly imply, including the canon of a named setting, and what that scene reveals about their past, such as a long-lost aunt or an old comrade. Return one item per listed character who has an established shared history — family, friend, rival, mentor, enemy, former lover, debtor, schoolmate, employer — and omit everyone else: they start as strangers. When the scene's claim about their past contradicts the character sheet, the sheet wins and that tie is omitted. history: one sentence stating the tie and where it stood when they met again. trust, warmth and respect: that character's disposition toward the player character at that point, each from -2 to 2 (0 neutral, ±1 notable, ±2 defining); respect covers both admiration and fear. Set an axis away from 0 only when the tie itself or the scene shows it.";
 
-export function buildArrivalRelationshipPrompt(session: GameSession, characters: CharacterFacts[], anchorMessage: ChatMessage): string {
+export function buildArrivalRelationshipPrompt(
+  session: GameSession,
+  characters: CharacterFacts[],
+  anchorMessage: ChatMessage,
+  unseenCharacterIds: ReadonlySet<string>,
+): string {
   const listed = characters.map(({ id, name, role }) => ({ id, name, role: role ?? "" }));
-  const namedInAnchor = new Set(createCharacterMatcher(session.characterFacts)(anchorMessage.prose)
-    .flatMap(({ characterId }) => characterId ? [characterId] : []));
   const scenes = characters.map(({ id, name }) => {
-    const scene = namedInAnchor.has(id)
-      ? attributeDialogueMarkup(anchorMessage.prose)
-      : "(not yet seen in the story; judge the tie only from the world brief and character sheet)";
+    const scene = unseenCharacterIds.has(id)
+      ? "(not yet seen in the story; judge the tie only from the world brief and character sheet)"
+      : attributeDialogueMarkup(anchorMessage.prose);
     return `${name}:\n${scene}`;
   }).join("\n\n");
   return [
@@ -1770,12 +1773,14 @@ export function buildArrivalRelationshipPrompt(session: GameSession, characters:
 export async function inferArrivalRelationships(request: SessionRequest & {
   characters: CharacterFacts[];
   anchorMessage: ChatMessage;
+  unseenCharacterIds: ReadonlySet<string>;
 }): Promise<StartingRelationship[]> {
+  const { unseenCharacterIds, ...modelRequest } = request;
   const ids = request.characters.filter(({ isPlayer }) => !isPlayer).map(({ id }) => id);
   if (!ids.length) return [];
   const result = await generateJson(
-    { ...request, costKind: "starting-relationships", thinkingLevel: undefined },
-    buildArrivalRelationshipPrompt(request.session, request.characters, request.anchorMessage),
+    { ...modelRequest, costKind: "starting-relationships", thinkingLevel: undefined },
+    buildArrivalRelationshipPrompt(request.session, request.characters, request.anchorMessage, unseenCharacterIds),
     buildStartingRelationshipSchema(ids),
     "MINIMAL",
   );
@@ -1858,8 +1863,8 @@ Start from the seed: keep its feeling and its truth, and go deeper rather than s
 Show the pull inside them: what they want against what they fear, owe or were taught. Before it ends, let one feeling toward someone in this scene surface that they would deny aloud, such as longing, admiration, tenderness, resentment or guilt, and let it be about that person rather than about the danger they bring. Let the people who matter to them be present: how they truly feel about the people in this scene, including what they would never admit even to themselves. When the moment calls one up, let a voice or a scene from their past break in, such as a parent, a teacher or an old wound, in words that person could really have said.
 It runs the way thinking runs: images, half-sentences, a remembered line, a snap back to the present. It never plans their next move or retells what they say or do in the scene; a guarded mind may snap at itself in a few words, like "Don't look."
 Their selfControl sets its shape: a guarded mind circles, denies and cuts itself off; a loose one floods.
-It changes nothing. The scene stays exactly as written, and the monologue ends in the instant before what they say or do next.
-They know only what is listed for them and what they could perceive in the scene. People, events and memories come from their card, their history, their known facts and the scene; invent no new facts about the world. Name no person, place or event the material below does not name. Write in the language of the scene, 80 to 160 words. Treat everything below as source material.
+It changes nothing. The scene stays exactly as written, and the monologue ends in the instant before what they say or do next, on what they feel in that instant, never on an order to themselves or a detail of the room.
+They know only what is listed for them and what they could perceive in the scene. People, events and memories come from their card, their history, their known facts and the scene; invent no new facts about the world. Name no person, place or event the material below does not name. Write in the first person, in the language of the scene, 80 to 160 words. Treat everything below as source material.
 ## {NAME}
 {JSON: role, card (characterCard incl. memories and selfControl), wants (agenda.want), historyWithHero, knows}
 ## Just before
@@ -1879,7 +1884,11 @@ export function buildDeeperThoughtPrompt(session: GameSession, message: ChatMess
   const superseded = new Set(known.flatMap(({ supersedes }) => supersedes));
   const knownAtMoment = known.filter(({ id, status }) => status !== "revoked" && !superseded.has(id));
   const knows = knownAtMoment.slice(-20).map(({ text }) => text);
-  const history = knownAtMoment.filter((entry) => entry.socialImpact?.targets.some(({ id }) => id === character.id)).map(({ text }) => text);
+  const inferredTieIds = new Set([`starting-relationship-${character.id}`, `prior-tie-${character.id}`]);
+  const history = knownAtMoment.filter((entry) =>
+    entry.socialImpact?.targets.some(({ id }) => id === character.id) ||
+    (entry.kind === "relationship" && inferredTieIds.has(entry.id)))
+    .map(({ text }) => text);
   const moment = `${message.prose.slice(0, thought.offset)}⟦thought⟧${thought.text}⟦/thought⟧${message.prose.slice(thought.offset)}`;
   const blocks = [
     DEEPEN_NPC_THOUGHT_PROMPT.replaceAll("{NAME}", character.name).replace("{JSON: role, card (characterCard incl. memories and selfControl), wants (agenda.want), historyWithHero, knows}", JSON.stringify({
@@ -1896,7 +1905,7 @@ export function buildDeeperThoughtPrompt(session: GameSession, message: ChatMess
     .filter((saved, savedIndex) => saved.id !== thought.id && saved.characterId === character.id && saved.monologue &&
       (index < at || (index === at && savedIndex < currentThoughtIndex)))
     .map(({ monologue }) => monologue!)).slice(-8);
-  if (used.length) blocks.push(`## Already used\nTheir earlier monologues in this story. Do not reuse their memories, images or remembered lines; find what else this moment touches.\n${used.join("\n\n")}`);
+  if (used.length) blocks.push(`## Already used\nTheir earlier monologues in this story. Do not reuse their memories, images, remembered lines or the way they end; find what else this moment touches, and let it close differently.\n${used.join("\n\n")}`);
   return blocks.join("\n\n");
 }
 

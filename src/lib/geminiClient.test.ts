@@ -688,7 +688,7 @@ describe("mechanics and scene direction", () => {
     });
     await expect(inferArrivalRelationships({
       apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session: relationshipSession,
-      characters: [relationshipSession.characterFacts[1]], anchorMessage,
+      characters: [relationshipSession.characterFacts[1]], anchorMessage, unseenCharacterIds: new Set(),
     })).resolves.toEqual([{
       characterId: "ron", history: "Ron was Harry's best friend at Hogwarts.", trust: 2, warmth: 2, respect: 1,
     }]);
@@ -724,8 +724,45 @@ describe("mechanics and scene direction", () => {
         prose: "The candles gutter.", createdAt: "later",
       }],
     };
-    const prompt = buildArrivalRelationshipPrompt(relationshipSession, [ron, pansy], opening);
+    const prompt = buildArrivalRelationshipPrompt(relationshipSession, [ron, pansy], opening, new Set(["pansy"]));
     expect(prompt).toContain("## Scene where they first appear\nRon Weasley:\nRon arrives.\n\nPansy Parkinson:\n(not yet seen in the story; judge the tie only from the world brief and character sheet)");
+  });
+
+  it("uses the explicit unseen set even when a name matches a common noun in the anchor", () => {
+    const chandler = { id: "chandler", name: "Chandler", role: "merchant", knownFacts: [], ignorantOf: [] };
+    const opening = {
+      id: "opening", role: "gm" as const, turnNumber: 1, rawText: "The chandler's lane runs behind the inn.",
+      prose: "The chandler's lane runs behind the inn.", createdAt: "opening",
+    };
+    const relationshipSession: GameSession = {
+      ...session,
+      characterFacts: [
+        { id: "harry", name: "Harry Potter", isPlayer: true, knownFacts: [], ignorantOf: [] },
+        chandler,
+      ],
+    };
+
+    const prompt = buildArrivalRelationshipPrompt(relationshipSession, [chandler], opening, new Set(["chandler"]));
+    expect(prompt).toContain("Chandler:\n(not yet seen in the story; judge the tie only from the world brief and character sheet)");
+  });
+
+  it("uses the anchor scene for a patch-created character whose name is not in its prose", () => {
+    const woman = { id: "grey-haired-woman", name: "Grey-haired woman", role: "witness", knownFacts: [], ignorantOf: [] };
+    const anchor = {
+      id: "created", role: "gm" as const, turnNumber: 2, rawText: "A woman with grey hair waits by the arch.",
+      prose: "A woman with grey hair waits by the arch.", createdAt: "created",
+    };
+    const relationshipSession: GameSession = {
+      ...session,
+      characterFacts: [
+        { id: "harry", name: "Harry Potter", isPlayer: true, knownFacts: [], ignorantOf: [] },
+        woman,
+      ],
+    };
+
+    const prompt = buildArrivalRelationshipPrompt(relationshipSession, [woman], anchor, new Set());
+    expect(prompt).toContain("Grey-haired woman:\nA woman with grey hair waits by the arch.");
+    expect(prompt).not.toContain("(not yet seen in the story;");
   });
 
   it("rejects starting relationship results that name an unknown character", async () => {
@@ -1546,6 +1583,8 @@ describe("Go deeper monologue prompt", () => {
     expect(prompt).toContain("Mara forgave Ari.");
     expect(prompt).toContain("The key was found.");
     expect(prompt).toContain("No longer current.");
+    expect(prompt).toContain("It changes nothing. The scene stays exactly as written, and the monologue ends in the instant before what they say or do next, on what they feel in that instant, never on an order to themselves or a detail of the room.");
+    expect(prompt).toContain("Write in the first person, in the language of the scene, 80 to 160 words.");
     expect(prompt).toContain(`It never plans their next move or retells what they say or do in the scene; a guarded mind may snap at itself in a few words, like "Don't look."`);
     expect(prompt).toContain("Before it ends, let one feeling toward someone in this scene surface that they would deny aloud, such as longing, admiration, tenderness, resentment or guilt, and let it be about that person rather than about the danger they bring.");
     expect(prompt).toContain("Name no person, place or event the material below does not name.");
@@ -1553,6 +1592,7 @@ describe("Go deeper monologue prompt", () => {
     for (const included of ["Earlier 2.", "Earlier 3.", "Earlier 4.", "Earlier 5.", "Earlier 6.", "Earlier 7.", "Earlier 8.", "Earlier 9."]) expect(prompt).toContain(included);
     expect(prompt).not.toContain("Earlier.");
     expect(prompt).toContain("Their earlier monologues in this story.");
+    expect(prompt).toContain("Do not reuse their memories, images, remembered lines or the way they end; find what else this moment touches, and let it close differently.");
   });
 
   it("orders same-message thoughts by array position when their offsets match", () => {
@@ -1626,6 +1666,27 @@ describe("Go deeper monologue prompt", () => {
     const context = JSON.parse(contextLine ?? "null");
     expect(context.knows).toEqual([]);
     expect(context.historyWithHero).toBe("(none recorded)");
+  });
+
+  it("includes a neutral arrival tie in the NPC's deeper-thought history", () => {
+    const tieText = "Mara and Ari once shared a secret.";
+    const journal = [
+      entry("prior-tie-mara", 2, tieText, {
+        kind: "relationship", witnessIds: [], informedIds: ["mara"],
+      }),
+      entry("unmarked-relationship", 2, "An unmarked relationship entry.", {
+        kind: "relationship", witnessIds: [], informedIds: ["mara"],
+      }),
+    ];
+    const prompt = buildDeeperThoughtPrompt({
+      ...moment, ledger: { ...moment.ledger, journal },
+    }, target, mara, thought);
+    const contextLine = prompt.split("\n").find((line) => line.startsWith('{"role":'));
+    const context = JSON.parse(contextLine ?? "null");
+
+    expect(context.historyWithHero).toEqual([tieText]);
+    expect(context.knows).toContain(tieText);
+    expect(context.historyWithHero).not.toContain("An unmarked relationship entry.");
   });
 
   it("uses the explicit no-history value and omits the optional block when no other monologue exists", () => {

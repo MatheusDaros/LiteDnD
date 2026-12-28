@@ -27,6 +27,16 @@ function jsonParts(reply: string): Array<Record<string, unknown>> {
   return lines.length ? lines.flatMap((line) => parse(line.slice(5))) : parse(reply);
 }
 
+export function cachedContentTokenCountFromReply(reply: string): number | undefined {
+  for (const part of jsonParts(reply).reverse()) {
+    const metadata = part.usageMetadata;
+    if (typeof metadata !== "object" || metadata === null) continue;
+    const count = (metadata as { cachedContentTokenCount?: unknown }).cachedContentTokenCount;
+    if (typeof count === "number" && Number.isSafeInteger(count) && count >= 0) return count;
+  }
+  return undefined;
+}
+
 /** What a finished reply cost. undefined means Google did not say, which is not the same as free. */
 export function replyCostUsd(model: string, reply: string): number | undefined {
   const fixed = fixedGenerationCostUsd(model);

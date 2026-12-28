@@ -1,4 +1,5 @@
 import { listObjects, putObject } from "./playtestStore";
+import { cachedContentTokenCountFromReply } from "./playtestAi";
 
 export type AiCall = {
   playSession: string; model: string; at: string; status: number; prompt: unknown; reply: string;
@@ -33,9 +34,14 @@ export function spentTodayUsd(now = new Date()): Promise<number> {
 
 export async function recordAiCall(call: AiCall): Promise<void> {
   const id = crypto.randomUUID();
+  const cachedContentTokenCount = cachedContentTokenCountFromReply(call.reply);
+  const recorded = {
+    ...call,
+    ...(cachedContentTokenCount !== undefined ? { cachedContentTokenCount } : {}),
+  };
   const results = await Promise.allSettled([
     putObject(spendName(call.at, call.costUsd ?? unknownCallUsd, id), ""),
-    putObject(`sessions/${call.playSession}/ai/${call.at}_${id}.json`, JSON.stringify(call)),
+    putObject(`sessions/${call.playSession}/ai/${call.at}_${id}.json`, JSON.stringify(recorded)),
   ]);
   for (const result of results) if (result.status === "rejected") console.error("Playtest AI call was not recorded", result.reason);
 }

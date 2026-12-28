@@ -77,7 +77,7 @@ export function splitDialogueActions(line: string): DialogueActionSegment[] {
   const actionPattern = /\*([^*\n]+)\*/g;
   if (!actionPattern.test(line)) return [{ kind: "speech", text: line }];
   actionPattern.lastIndex = 0;
-  const label = line.match(/^([^:\n]{1,80}):\s*/);
+  const label = line.startsWith("*") ? null : line.match(/^([^*:\n]{1,80}):\s*/);
   const speaker = label?.[1];
   const content = label ? line.slice(label[0].length) : line;
   const segments: DialogueActionSegment[] = [];

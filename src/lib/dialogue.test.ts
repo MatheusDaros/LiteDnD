@@ -206,4 +206,10 @@ describe("dialogue narration", () => {
       { kind: "speech", text: "MALFOID: *She glances at the stairs." },
     ]);
   });
+
+  it("keeps colons inside an action from becoming a speaker label", () => {
+    expect(splitDialogueActions('*She reads the note: "Midnight."*')).toEqual([
+      { kind: "narration", text: 'She reads the note: "Midnight."' },
+    ]);
+  });
 });

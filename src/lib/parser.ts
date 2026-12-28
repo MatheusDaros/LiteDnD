@@ -77,7 +77,7 @@ export function parseGmResponse(raw: string): {
   }
 
   const lines = visible.trimEnd().split("\n");
-  const footer = vectorHeadingIndex(lines);
+  const footer = lines.findIndex((line) => vectorHeading.test(markerText(line)));
   if (footer === -1) {
     const last = markerText(lines.at(-1) ?? "").trim().replace(/^(?:#{1,6}\s*|\*\*|__)/, "").toUpperCase();
     if (last && last.length >= "POSSIBLE ".length && "POSSIBLE VECTORS:".startsWith(last)) {

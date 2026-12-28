@@ -124,10 +124,19 @@ export function ZoomableImageSurface({
     }
     const active = drag.current;
     if (!active || active.pointerId !== event.pointerId) return;
-    setPan(clampPan({
+    const raw = {
       x: active.panX + event.clientX - active.x,
       y: active.panY + event.clientY - active.y,
-    }, zoom));
+    };
+    const clamped = clampPan(raw, zoom);
+    if (clamped.x !== raw.x || clamped.y !== raw.y) {
+      drag.current = {
+        ...active,
+        panX: clamped.x - (event.clientX - active.x),
+        panY: clamped.y - (event.clientY - active.y),
+      };
+    }
+    setPan(clamped);
   }
 
   function endPointer(event: PointerEvent<HTMLDivElement>) {

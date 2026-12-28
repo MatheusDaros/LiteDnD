@@ -6,6 +6,7 @@ import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo,
 import { createCharacterMatcher } from "@/lib/characterLinks";
 import { mergeRefreshedCampaigns } from "@/lib/campaignRefresh";
 import { parseDialogue } from "@/lib/dialogue";
+import { singleActionVectors } from "@/lib/parser";
 import {
   deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
   clearSessionDeleted, deleteAudioAssets, loadActionDeckOpen, loadActionDraft, loadUiConfig, retireSession, saveActionDeckOpen, saveActionDraft, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSession, saveSessions, saveUiConfig, subscribeCampaignChanges, loadPlayerProfile, savePlayerProfile } from "@/lib/storage";
@@ -826,7 +827,7 @@ export default function GameView() {
   // closing beats and dialogue exchanges are not narration turns: vectors and turn editing
   // belong to the last real narration — editing it rewinds past everything that followed
   const latestGm = session?.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
-  const suggestions = session?.activeMessages.findLast(({ role }) => role === "gm")?.vectors ?? [];
+  const suggestions = singleActionVectors(session?.activeMessages.findLast(({ role }) => role === "gm")?.vectors ?? []);
   const editableLatestGm = Boolean(session && !turnRollbackBlockReason(session));
   const gmMode = Boolean(session && gmModeId === session.id);
   const illustrated = session?.activeMessages.some(({ sceneImageId }) => Boolean(sceneImageId));

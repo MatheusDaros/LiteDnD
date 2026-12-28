@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseGmResponse, parseGmTick, parseImageDirectionResponse, withoutVectorFooter } from "./parser";
+import { parseGmResponse, parseGmTick, parseImageDirectionResponse, singleActionVector, withoutVectorFooter } from "./parser";
 
 describe("parseGmResponse", () => {
   it("separates the tick, prose, and numbered vectors without exposing protocol markers", () => {
@@ -48,6 +48,36 @@ describe("parseGmResponse", () => {
     expect(parseGmResponse("A guard waits.\n---\nPOSSIBLE VECTORS:\n1. I help the guard or leave before he looks up")).toMatchObject({
       vectors: ["I help the guard or leave before he looks up"],
     });
+  });
+
+  it("keeps only the first action when a lower-case verb joins another action", () => {
+    expect(singleActionVector("Harry steps toward the oak door and listens for footsteps in the corridor"))
+      .toBe("Harry steps toward the oak door");
+    expect(singleActionVector("Ilsa accepts the parcel and asks who sent it off the early packet"))
+      .toBe("Ilsa accepts the parcel");
+    expect(singleActionVector("Harry draws his wand, then fires a defensive spell at Carrow"))
+      .toBe("Harry draws his wand");
+  });
+
+  it.each([
+    "Harry asks Malfoid and Pansy about the map",
+    "Ilsa walks to the back of the shed to inspect the crates and rope",
+    "Harry tells her he wants her safe and out of danger",
+    "Harry grabs the cloak and boots",
+    "Harry camina hacia la puerta y escucha el pasillo",
+    "Mara and runs into the room",
+  ])("leaves a non-match or one-word first action unchanged: %s", (vector) => {
+    expect(singleActionVector(vector)).toBe(vector);
+  });
+
+  it("trims vectors before dropping case-insensitive duplicates", () => {
+    expect(parseGmResponse([
+      "A door opens.",
+      "---",
+      "POSSIBLE VECTORS:",
+      "1. Harry steps toward the oak door and listens for footsteps in the corridor",
+      "2. harry steps toward the oak door, then checks the handle",
+    ].join("\n")).vectors).toEqual(["Harry steps toward the oak door"]);
   });
 
   it("does not mistake an in-world phrase or divider for the vectors footer", () => {

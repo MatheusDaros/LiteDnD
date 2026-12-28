@@ -29,6 +29,25 @@ function vectorHeadingIndex(lines: string[]): number {
   return lines.findIndex((line) => vectorHeading.test(markerText(line)));
 }
 
+export function singleActionVector(vector: string): string {
+  const match = /(?:,?\s+and\s+|,?\s+then\s+|,\s+)(?:then\s+)?([a-z]+s)\b(?=\s+\S)/u.exec(vector);
+  if (!match) return vector;
+  const kept = vector.slice(0, match.index).trim().replace(/[\p{P}\s]+$/u, "");
+  if (kept.split(/\s+/u).filter(Boolean).length < 2) return vector;
+  return kept;
+}
+
+export function singleActionVectors(vectors: readonly string[]): string[] {
+  const seen = new Set<string>();
+  return vectors.flatMap((vector) => {
+    const single = singleActionVector(vector);
+    const normalized = single.toLowerCase();
+    if (seen.has(normalized)) return [];
+    seen.add(normalized);
+    return [single];
+  });
+}
+
 export function withoutVectorFooter(rawText: string): string {
   const lines: string[] = [];
   const lineStarts: number[] = [];
@@ -92,7 +111,7 @@ export function parseGmResponse(raw: string): {
     return item ? [item] : [];
   });
 
-  return { gmTick, prose: withoutFooterDivider(lines.slice(0, footer)), vectors };
+  return { gmTick, prose: withoutFooterDivider(lines.slice(0, footer)), vectors: singleActionVectors(vectors) };
 }
 
 function withoutFooterDivider(lines: string[]): string {

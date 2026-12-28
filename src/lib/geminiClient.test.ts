@@ -201,7 +201,7 @@ it("uses Google Search only when the setup assistant chooses an outside referenc
   expect(sdk.generateContent.mock.calls[0][0].config.tools).toBeUndefined();
   expect(sdk.generateContent.mock.calls[0][0].config.thinkingConfig).toEqual({ thinkingLevel: "LOW" });
   expect(sdk.generateContent.mock.calls[1][0].config.tools).toEqual([{ googleSearch: {} }]);
-  expect(sdk.generateContent.mock.calls[1][0].config.thinkingConfig).toEqual({ thinkingLevel: "HIGH" });
+  expect(sdk.generateContent.mock.calls[1][0].config.thinkingConfig).toEqual({ thinkingLevel: "LOW" });
 });
 
 it("retries a searched setup revision once when Google returns no grounding metadata", async () => {
@@ -225,6 +225,8 @@ it("retries a searched setup revision once when Google returns no grounding meta
   });
   expect(sdk.generateContent).toHaveBeenCalledTimes(3);
   expect(sdk.generateContent.mock.calls[2][0].config.systemInstruction).toContain("MANDATORY SEARCH");
+  expect(sdk.generateContent.mock.calls[1][0].config.thinkingConfig).toEqual({ thinkingLevel: "LOW" });
+  expect(sdk.generateContent.mock.calls[2][0].config.thinkingConfig).toEqual({ thinkingLevel: "LOW" });
 });
 
 it("edits simple setup changes directly and synchronizes explicit character properties", async () => {
@@ -1583,8 +1585,9 @@ describe("Go deeper monologue prompt", () => {
     expect(prompt).toContain("Mara forgave Ari.");
     expect(prompt).toContain("The key was found.");
     expect(prompt).toContain("No longer current.");
-    expect(prompt).toContain("It changes nothing. The scene stays exactly as written, and the monologue ends in the instant before what they say or do next, on what they feel in that instant, never on an order to themselves or a detail of the room.");
-    expect(prompt).toContain("Write in the first person, in the language of the scene, 80 to 160 words.");
+    expect(prompt).toContain("It changes nothing. The scene stays exactly as written, and the monologue ends in the instant before what they say or do next. Its last sentence is about a person in this scene and what they feel toward them, never an order to themselves, an object, a sound, a light or a part of the body.");
+    expect(prompt).toContain('Never name the theme or the lesson, such as "this is about loyalty"; let it show in what they feel.');
+    expect(prompt).toContain('Mara is always "I", never their own name or "she" or "he". Use the language of the scene, 80 to 160 words.');
     expect(prompt).toContain(`It never plans their next move or retells what they say or do in the scene; a guarded mind may snap at itself in a few words, like "Don't look."`);
     expect(prompt).toContain("Before it ends, let one feeling toward someone in this scene surface that they would deny aloud, such as longing, admiration, tenderness, resentment or guilt, and let it be about that person rather than about the danger they bring.");
     expect(prompt).toContain("Name no person, place or event the material below does not name.");
@@ -1593,6 +1596,12 @@ describe("Go deeper monologue prompt", () => {
     expect(prompt).not.toContain("Earlier.");
     expect(prompt).toContain("Their earlier monologues in this story.");
     expect(prompt).toContain("Do not reuse their memories, images, remembered lines or the way they end; find what else this moment touches, and let it close differently.");
+  });
+
+  it("substitutes the NPC name in the first-person monologue constraint", () => {
+    const prompt = buildDeeperThoughtPrompt(moment, target, mara, thought);
+    expect(prompt).toContain('Mara is always "I", never their own name or "she" or "he". Use the language of the scene, 80 to 160 words.');
+    expect(prompt).not.toContain("{NAME}");
   });
 
   it("orders same-message thoughts by array position when their offsets match", () => {

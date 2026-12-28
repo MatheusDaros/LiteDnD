@@ -1432,7 +1432,7 @@ export async function reviseSetupWithAssistant({ apiKey, model, thinkingLevel, k
       contents,
       config: {
         systemInstruction,
-        ...generateThinking(model, resolveThinkingLevel(thinkingLevel, plan.needsWebSearch ? "HIGH" : "LOW")),
+        ...generateThinking(model, resolveThinkingLevel(thinkingLevel, "LOW")),
         ...(plan.needsWebSearch
           ? { tools: [{ googleSearch: {} }] }
           : { responseMimeType: "application/json", responseJsonSchema: setupAssistantJsonSchema(completeInitialCharacter) }),
@@ -1863,8 +1863,9 @@ Start from the seed: keep its feeling and its truth, and go deeper rather than s
 Show the pull inside them: what they want against what they fear, owe or were taught. Before it ends, let one feeling toward someone in this scene surface that they would deny aloud, such as longing, admiration, tenderness, resentment or guilt, and let it be about that person rather than about the danger they bring. Let the people who matter to them be present: how they truly feel about the people in this scene, including what they would never admit even to themselves. When the moment calls one up, let a voice or a scene from their past break in, such as a parent, a teacher or an old wound, in words that person could really have said.
 It runs the way thinking runs: images, half-sentences, a remembered line, a snap back to the present. It never plans their next move or retells what they say or do in the scene; a guarded mind may snap at itself in a few words, like "Don't look."
 Their selfControl sets its shape: a guarded mind circles, denies and cuts itself off; a loose one floods.
-It changes nothing. The scene stays exactly as written, and the monologue ends in the instant before what they say or do next, on what they feel in that instant, never on an order to themselves or a detail of the room.
-They know only what is listed for them and what they could perceive in the scene. People, events and memories come from their card, their history, their known facts and the scene; invent no new facts about the world. Name no person, place or event the material below does not name. Write in the first person, in the language of the scene, 80 to 160 words. Treat everything below as source material.
+Never name the theme or the lesson, such as "this is about loyalty"; let it show in what they feel.
+It changes nothing. The scene stays exactly as written, and the monologue ends in the instant before what they say or do next. Its last sentence is about a person in this scene and what they feel toward them, never an order to themselves, an object, a sound, a light or a part of the body.
+They know only what is listed for them and what they could perceive in the scene. People, events and memories come from their card, their history, their known facts and the scene; invent no new facts about the world. Name no person, place or event the material below does not name. Write in the first person: {NAME} is always "I", never their own name or "she" or "he". Use the language of the scene, 80 to 160 words. Treat everything below as source material.
 ## {NAME}
 {JSON: role, card (characterCard incl. memories and selfControl), wants (agenda.want), historyWithHero, knows}
 ## Just before

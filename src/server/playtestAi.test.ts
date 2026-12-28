@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { replyCostUsd, vertexTarget } from "./playtestAi";
+import { cachedContentTokenCountFromReply, replyCostUsd, vertexTarget } from "./playtestAi";
 
 const target = (path: string, body: unknown = {}, stream = false) => vertexTarget(path.split("/"), body, "p", stream);
 
@@ -25,6 +25,13 @@ describe("playtest reply cost", () => {
   it("reads the last usage of a stream, not the first", () => {
     const chunk = (output: number) => `data: ${JSON.stringify({ usageMetadata: { promptTokenCount: 1000, candidatesTokenCount: output } })}\n\n`;
     expect(replyCostUsd("gemini-helium", chunk(10) + chunk(1000))).toBeCloseTo(0.009);
+  });
+
+  it("reads cached input token counts from JSON and streamed usage metadata", () => {
+    const cached = (count: number) => `data: ${JSON.stringify({ usageMetadata: { promptTokenCount: 100, cachedContentTokenCount: count } })}\n\n`;
+    expect(cachedContentTokenCountFromReply(cached(72) + cached(0))).toBe(0);
+    expect(cachedContentTokenCountFromReply(JSON.stringify({ usageMetadata: { cachedContentTokenCount: 81 } }))).toBe(81);
+    expect(cachedContentTokenCountFromReply("data: {\"usageMetadata\":{\"promptTokenCount\":100}}\n\n")).toBeUndefined();
   });
 
   it("tells an unknown cost from a free one, and prices music per request", () => {

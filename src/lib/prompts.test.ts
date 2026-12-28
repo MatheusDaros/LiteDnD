@@ -40,6 +40,10 @@ function fixture(): GameSession {
   };
 }
 
+it("keeps the dialogue action-format instruction exact", () => {
+  expect(DIALOGUE_SYSTEM_PROMPT).toContain("ACTIONS: narration, sounds and gestures inside a line go in their own sentences wrapped in single asterisks, like *She glances at the stairs.*; the words after the speaker's name are only what they say aloud.");
+});
+
 describe("narration ledger context", () => {
   it("always includes player inventory and current location hard constraints", () => {
     const prompt = buildNarrationContext(fixture(), "I look at the sky.", false);

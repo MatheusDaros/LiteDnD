@@ -69,6 +69,31 @@ export function stripDialogueMarkup(text: string): string {
   return text.replace(orphanSpeechTagPattern, "");
 }
 
+export type DialogueActionSegment =
+  | { kind: "narration"; text: string }
+  | { kind: "speech"; text: string; speaker?: string };
+
+export function splitDialogueActions(line: string): DialogueActionSegment[] {
+  const actionPattern = /\*([^*\n]+)\*/g;
+  if (!actionPattern.test(line)) return [{ kind: "speech", text: line }];
+  actionPattern.lastIndex = 0;
+  const label = line.match(/^([^:\n]{1,80}):\s*/);
+  const speaker = label?.[1];
+  const content = label ? line.slice(label[0].length) : line;
+  const segments: DialogueActionSegment[] = [];
+  let cursor = 0;
+  for (const match of content.matchAll(actionPattern)) {
+    const index = match.index ?? 0;
+    const before = content.slice(cursor, index);
+    if (before.trim()) segments.push({ kind: "speech", ...(speaker ? { speaker } : {}), text: before.trim() });
+    if (match[1]?.trim()) segments.push({ kind: "narration", text: match[1].trim() });
+    cursor = index + match[0].length;
+  }
+  const after = content.slice(cursor);
+  if (after.trim()) segments.push({ kind: "speech", ...(speaker ? { speaker } : {}), text: after.trim() });
+  return segments;
+}
+
 /** Plain text that keeps who is speaking: a tag can be the only place a line names its speaker. */
 export function attributeDialogueMarkup(text: string): string {
   return stripDialogueMarkup(text.replace(speechTagPattern, (_tag, attributes: string) => {

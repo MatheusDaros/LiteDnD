@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
 import { drainQueuedGenerationCosts, flushQueuedGenerationCosts } from "../lib/generationCostQueue";
-import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, turnRollbackBlockReason, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, writeNpcThought, inferStartingRelationshipsInBackground, type SessionUpdate } from "./turnPipeline";
+import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, turnRollbackBlockReason, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, readTurnaroundGeneration, setCharacterPortrait, switchTurnVariant, writeNpcThought, inferStartingRelationshipsInBackground, turnaroundGenerationKey, subscribeTurnaroundGeneration, type SessionUpdate } from "./turnPipeline";
 import type { DangerReading } from "../lib/types";
 import { buildDialogueContext } from "../lib/prompts";
 import { normalizePlayerMechanics, playerMechanics, rollDiceCheck, type DiceCheckPlan } from "../lib/dice";
@@ -979,6 +979,42 @@ describe("turnaround reference views", () => {
     await expect(generateCharacterTurnarounds({
       read, update, apiKey: "key", model: "image-model", characterId: "mara", subject: { name: "Mara" },
     })).resolves.toBe(false);
+  });
+
+  it("publishes in-flight state until the generated views have been stored", async () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, characterFacts: [{ ...mara, referenceImageId: "mara-ref" }] }));
+    io.loadSceneImage.mockResolvedValue(portrait);
+    let resolveViews: ((value: string[]) => void) | undefined;
+    io.generateTurnaroundReferences.mockImplementationOnce(() => new Promise((resolve) => { resolveViews = resolve; }));
+    const snapshots: string[][] = [];
+    const unsubscribe = subscribeTurnaroundGeneration(() => snapshots.push([...readTurnaroundGeneration()]));
+    const generation = generateCharacterTurnarounds({
+      read, update, apiKey: "key", model: "image-model", characterId: "mara", subject: { name: "Mara" },
+    });
+    const key = turnaroundGenerationKey(read().id, "mara");
+    expect(readTurnaroundGeneration()).toContain(key);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(resolveViews).toBeTypeOf("function");
+    resolveViews!(views);
+    await expect(generation).resolves.toBe(true);
+    expect(readTurnaroundGeneration()).not.toContain(key);
+    expect(snapshots[0]).toContain(key);
+    expect(snapshots.at(-1)).not.toContain(key);
+    unsubscribe();
+  });
+
+  it("clears published in-flight state after a generation failure", async () => {
+    const { read, update } = fixture();
+    update((session) => ({ ...session, characterFacts: [{ ...mara, referenceImageId: "mara-ref" }] }));
+    io.loadSceneImage.mockResolvedValue(portrait);
+    io.generateTurnaroundReferences.mockRejectedValueOnce(new Error("queue failed"));
+    const key = turnaroundGenerationKey(read().id, "mara");
+    await expect(generateCharacterTurnarounds({
+      read, update, apiKey: "key", model: "image-model", characterId: "mara", subject: { name: "Mara" },
+    })).rejects.toThrow("queue failed");
+    expect(readTurnaroundGeneration()).not.toContain(key);
   });
 
   it("regeneration orphans the old views and concurrent calls collapse", async () => {
@@ -2075,6 +2111,38 @@ describe("the block a conversation plays out in", () => {
     const { storyBlocks, activeMessages } = access.read();
     expect(storyBlocks).toEqual([{ id: expect.any(String), kind: "talk", people: ["serah", "orsin"], ended: true, absences: { orsin: [{ until: expect.any(String) }] }, summary: "The patrols have doubled." }]);
     expect(activeMessages.map(({ blockId }) => blockId)).toEqual(Array(3).fill(storyBlocks?.[0].id));
+  });
+
+  it("extracts dialogue movement so leavers, stayers, and returning characters get current presence", async () => {
+    const access = await start();
+    access.update((session) => ({
+      ...session,
+      characterFacts: [...session.characterFacts, { id: "guard", name: "Guard", role: "guard", knownFacts: [], ignorantOf: [], presentInScene: true }],
+      ledger: {
+        ...session.ledger, playerLocationId: "corridor",
+        locations: [
+          { id: "corridor", label: "Corridor", firstTurn: 1, updatedTurn: 1 },
+          { id: "room", label: "Room", firstTurn: 1, updatedTurn: 1 },
+        ],
+      },
+    }));
+    await talk(access);
+    io.summarizeConversation.mockResolvedValue("They enter the room together.");
+    io.extractLedgerUpdate.mockResolvedValueOnce({
+      playerLocationId: "room",
+      characters: [
+        { id: "serah", locationId: "room", presence: "present" },
+        { id: "orsin", locationId: "room", presence: "present" },
+        { id: "guard", locationId: "corridor", presence: "absent" },
+      ],
+    });
+    await exitDialogue({ ...settings, ...access, closingBeat: false });
+    const request = io.extractLedgerUpdate.mock.calls.at(-1)?.[0];
+    expect(request?.latestGmRaw).toContain("movement");
+    expect(request?.latestGmRaw).not.toContain("entirely in the current scene");
+    expect(access.read().characterFacts.find(({ id }) => id === "serah")?.presentInScene).toBe(true);
+    expect(access.read().characterFacts.find(({ id }) => id === "orsin")?.presentInScene).toBe(true);
+    expect(access.read().characterFacts.find(({ id }) => id === "guard")?.presentInScene).toBe(false);
   });
 
   it("breaks off when the reply turns dangerous", async () => {

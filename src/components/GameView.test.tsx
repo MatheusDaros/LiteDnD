@@ -32,6 +32,10 @@ vi.mock("@/lib/geminiClient", async (importOriginal) => ({
 vi.mock("@/lib/dialogue", { spy: true });
 vi.mock("@/lib/characterLinks", { spy: true });
 vi.mock("./DiceRollReveal", () => ({ DiceRollReveal: () => null }));
+vi.mock("./GmChatPanel", () => ({
+  GmChatPanel: ({ initialView, onClose }: { initialView?: string; onClose: () => void }) =>
+    <div data-testid="gm-tools-view" data-view={initialView}><button onClick={onClose}>Close test panel</button></div>,
+}));
 vi.mock("@/lib/storage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/storage")>()),
   loadSessions: vi.fn(),
@@ -265,6 +269,59 @@ it("starts recall before dice preparation resolves, binds the roll, and handles 
   } finally {
     await act(async () => { root.unmount(); });
     container.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("opens the character sheet and inventory directly from the phone actions menu", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  const previousShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
+  const previousClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close");
+  const previousActiveSessionId = localStorage.getItem("litednd:activeSessionId");
+  Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value() { this.setAttribute("open", ""); } });
+  Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value() { this.removeAttribute("open"); } });
+  const stamp = "2026-12-01T00:00:00Z";
+  const session: GameSession = {
+    id: "phone-access", title: "Harbor", createdAt: stamp, updatedAt: stamp, worldPrompt: "Harbor", characterPrompt: "Courier",
+    difficulty: "sandbox", chapters: [], activeMessages: [], characterFacts: [], ledger: createEmptyCampaignLedger(),
+    visualContinuityLedger: "", currentSceneLabel: "", pendingCompression: null, turnCount: 0,
+    recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+  };
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    saveActiveSessionId(session.id);
+    vi.mocked(loadSessions).mockResolvedValue([session]);
+    await act(async () => root.render(createElement(GameView)));
+    const menu = container.querySelector("details") as HTMLDetailsElement;
+    menu.open = true;
+    const tools = Array.from(menu.querySelectorAll("button")).find(({ textContent }) => textContent?.trim().startsWith("GM Tools"));
+    await act(async () => { tools?.click(); });
+    expect(container.querySelector('[data-testid="gm-tools-view"]')?.getAttribute("data-view")).toBe("chat");
+    await act(async () => { container.querySelector<HTMLButtonElement>('[data-testid="gm-tools-view"] button')?.click(); });
+
+    menu.open = true;
+    const sheet = Array.from(menu.querySelectorAll("button")).find(({ textContent }) => textContent?.includes("Character sheet"));
+    await act(async () => { sheet?.click(); });
+    expect(container.querySelector('[data-testid="gm-tools-view"]')?.getAttribute("data-view")).toBe("character");
+
+    await act(async () => { container.querySelector<HTMLButtonElement>('[data-testid="gm-tools-view"] button')?.click(); });
+    menu.open = true;
+    const inventory = Array.from(menu.querySelectorAll("button")).find(({ textContent }) => textContent?.trim() === "Inventory");
+    await act(async () => { inventory?.click(); });
+    expect(container.querySelector('[aria-labelledby="ledger-inventory-title"]')).not.toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    if (previousShowModal) Object.defineProperty(HTMLDialogElement.prototype, "showModal", previousShowModal);
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+    if (previousClose) Object.defineProperty(HTMLDialogElement.prototype, "close", previousClose);
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+    if (previousActiveSessionId === null) localStorage.removeItem("litednd:activeSessionId");
+    else localStorage.setItem("litednd:activeSessionId", previousActiveSessionId);
+    vi.mocked(loadSessions).mockReset();
     vi.unstubAllGlobals();
   }
 });

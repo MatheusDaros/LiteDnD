@@ -1558,6 +1558,24 @@ describe("Go deeper monologue prompt", () => {
     expect(context.historyWithHero).not.toContain(excludedText);
   });
 
+  it("does not restore a known memory when its correction is revoked", () => {
+    const socialImpact = { targets: [{ id: "mara", trust: 1 }] };
+    const journal = [
+      entry("old-belief", 1, "Mara believes the key is safe.", { status: "superseded", socialImpact }),
+      entry("revoked-correction", 2, "Mara learns the key is cursed.", {
+        status: "revoked", supersedes: ["old-belief"], witnessIds: ["mara"], informedIds: [],
+        socialImpact: { targets: [{ id: "mara", trust: -1 }] },
+      }),
+    ];
+    const prompt = buildDeeperThoughtPrompt({
+      ...moment, ledger: { ...moment.ledger, journal },
+    }, { ...target, turnNumber: 3 }, mara, thought);
+    const contextLine = prompt.split("\n").find((line) => line.startsWith('{"role":'));
+    const context = JSON.parse(contextLine ?? "null");
+    expect(context.knows).toEqual([]);
+    expect(context.historyWithHero).toBe("(none recorded)");
+  });
+
   it("uses the explicit no-history value and omits the optional block when no other monologue exists", () => {
     const prompt = buildDeeperThoughtPrompt({
       ...moment, ledger: { ...createEmptyCampaignLedger(), journal: [] },

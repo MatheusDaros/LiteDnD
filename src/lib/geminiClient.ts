@@ -1866,10 +1866,10 @@ export function buildDeeperThoughtPrompt(session: GameSession, message: ChatMess
       const label = role === "player" ? "Player" : "Story";
       return `${label}: ${attributeDialogueMarkup(prose).slice(0, 900 - label.length - 2)}`;
     });
-  const dated = session.ledger.journal.filter((entry) => entry.turnNumber <= message.turnNumber && entry.status !== "revoked");
+  const dated = session.ledger.journal.filter((entry) => entry.turnNumber <= message.turnNumber);
   const known = dated.filter((entry) => entry.witnessIds.includes(character.id) || entry.informedIds.includes(character.id));
   const superseded = new Set(known.flatMap(({ supersedes }) => supersedes));
-  const knownAtMoment = known.filter(({ id }) => !superseded.has(id));
+  const knownAtMoment = known.filter(({ id, status }) => status !== "revoked" && !superseded.has(id));
   const knows = knownAtMoment.slice(-20).map(({ text }) => text);
   const history = knownAtMoment.filter((entry) => entry.socialImpact?.targets.some(({ id }) => id === character.id)).map(({ text }) => text);
   const moment = `${message.prose.slice(0, thought.offset)}⟦thought⟧${thought.text}⟦/thought⟧${message.prose.slice(thought.offset)}`;

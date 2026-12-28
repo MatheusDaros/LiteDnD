@@ -1553,6 +1553,7 @@ describe("Go deeper monologue prompt", () => {
     for (const included of ["Earlier 2.", "Earlier 3.", "Earlier 4.", "Earlier 5.", "Earlier 6.", "Earlier 7.", "Earlier 8.", "Earlier 9."]) expect(prompt).toContain(included);
     expect(prompt).not.toContain("Earlier.");
     expect(prompt).toContain("Their earlier monologues in this story.");
+    expect(prompt).toContain("Do not reuse their memories, images, remembered lines or the way they end; find what else this moment touches, and let it close differently.");
   });
 
   it("orders same-message thoughts by array position when their offsets match", () => {

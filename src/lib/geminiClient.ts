@@ -1896,7 +1896,7 @@ export function buildDeeperThoughtPrompt(session: GameSession, message: ChatMess
     .filter((saved, savedIndex) => saved.id !== thought.id && saved.characterId === character.id && saved.monologue &&
       (index < at || (index === at && savedIndex < currentThoughtIndex)))
     .map(({ monologue }) => monologue!)).slice(-8);
-  if (used.length) blocks.push(`## Already used\nTheir earlier monologues in this story. Do not reuse their memories, images or remembered lines; find what else this moment touches.\n${used.join("\n\n")}`);
+  if (used.length) blocks.push(`## Already used\nTheir earlier monologues in this story. Do not reuse their memories, images, remembered lines or the way they end; find what else this moment touches, and let it close differently.\n${used.join("\n\n")}`);
   return blocks.join("\n\n");
 }
 

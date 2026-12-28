@@ -77,6 +77,45 @@ describe("narration ledger context", () => {
   });
 });
 
+describe("GM transcript context", () => {
+  it("removes vector footers from the chapter and missed-message transcripts", () => {
+    const session = fixture();
+    const message = (id: string, turnNumber: number, prose: string) => ({
+      id, role: "gm" as const, turnNumber,
+      rawText: `<gm_tick>private plan</gm_tick>${prose}\n---\nPOSSIBLE VECTORS:\n1. Courier checks the map`,
+      prose, dialogue: true, createdAt: "",
+    });
+    session.activeMessages = [
+      message("opening", 1, "Mara opens the gate."),
+      message("price", 2, "Mara says “Ninety gold.”"),
+    ];
+    session.activeDialogue = {
+      participantIds: ["mara"], startedAtTurn: 1, volatility: "calm", exchangesSinceExtraction: 0,
+      absences: { mara: [{ after: "opening", until: "price" }] },
+    };
+
+    const prompt = buildNarrationContext(session, "I agree.", false);
+    expect(prompt).toContain("## Active Chapter Transcript");
+    expect(prompt).toContain("<gm_tick>private plan</gm_tick>Mara opens the gate.");
+    expect(prompt).toContain("## Said while someone was away");
+    expect(prompt).toContain("Mara says “Ninety gold.”");
+    expect(prompt).not.toContain("POSSIBLE VECTORS");
+  });
+
+  it("removes vector footers from the conversation transcript", () => {
+    const session = fixture();
+    session.activeMessages = [{
+      id: "exchange", role: "gm", turnNumber: 1, dialogue: true,
+      rawText: "Mara says “Ninety gold.”\n---\nPOSSIBLE VECTORS:\n1. Courier pays",
+      prose: "Mara says “Ninety gold.”", createdAt: "",
+    }];
+
+    const prompt = buildDialogueContext(session, "I ask why.", { participantIds: ["mara"] });
+    expect(prompt).toContain("Mara says “Ninety gold.”");
+    expect(prompt).not.toContain("POSSIBLE VECTORS");
+  });
+});
+
 
 it("requires verbatim recall of exact remembered phrases without leaking them to unaware characters", () => {
   const prompt = buildNarrationContext(fixture(), "I mention the spoon of destiny.", false);
@@ -353,13 +392,13 @@ Write one at each real emotional peak: when someone who matters to an NPC does s
   it("requires named single-verb world vectors and preserves the specified example", () => {
     expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain("1. [The player character's name, one verb in the present tense, and what that one action is aimed at, without scripted PC dialogue]");
     expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain("2. [Name, verb, aim]\n3. [Name, verb, aim]\n4. [Optional fourth: name, verb, aim]");
-    expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain('Each vector is a single action written as the player character\'s name followed by one verb in the present tense and what it acts on, such as "Mara asks the clerk who signed the pass". Never offer alternatives joined by "or", whether actions or things, such as "stuns or disarms" or "a locking or silencing charm"; pick one. Never chain two actions with "and" or "then". Each vector answers what this turn changed; a routine option such as checking a map or listening at a door appears only when this turn gave a new reason for it.');
+    expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain('Each vector is a single action written as the player character\'s name followed by one verb in the present tense and what it acts on, such as "Mara asks the clerk who signed the pass". Never offer alternatives joined by "or", whether actions or things, such as "stuns or disarms" or "a locking or silencing charm"; pick one. One action only: write "Mara takes the pass", never "Mara takes the pass and leaves". Each vector answers what this turn changed; a routine option such as checking a map or listening at a door appears only when this turn gave a new reason for it.');
     expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain('For the player character Mara and the player input "I show the clerk my pass":');
     expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain("1. Mara names the person who signed it\n2. Mara turns the question back on the clerk\n3. Mara takes back the pass and leaves");
   });
 
   it("requires named single-verb dialogue vectors", () => {
-    expect(DIALOGUE_SYSTEM_PROMPT).toContain('Each is one short sentence: the player character\'s name, one verb in the present tense, and what they say, ask or offer, such as "Mara asks who paid her". Never offer alternatives joined by "or", and never chain two actions with "and". Make the three pull in different directions, built only from what the player character knows.');
+    expect(DIALOGUE_SYSTEM_PROMPT).toContain('Each is one short sentence: the player character\'s name, one verb in the present tense, and what they say, ask or offer, such as "Mara asks who paid her". Never offer alternatives joined by "or". One action only: never "Mara thanks her and asks who paid her". Make the three pull in different directions, built only from what the player character knows.');
     expect(DIALOGUE_SYSTEM_PROMPT).not.toContain("one short first-person sentence");
   });
 

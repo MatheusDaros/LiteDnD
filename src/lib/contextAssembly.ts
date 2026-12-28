@@ -2,6 +2,7 @@
 // Planner, gate, and dialogue calls use these slices where they need the same
 // capped view; larger narration and extraction assemblies remain in prompts.ts.
 import { stripDialogueMarkup } from "./dialogue";
+import { withoutVectorFooter } from "./parser";
 import type { CharacterFacts, GameSession } from "./types";
 
 /** World settings are the only law for possibility judgments; planner and gate
@@ -47,7 +48,7 @@ export function identityPayload(character: CharacterFacts, includeKnowledge: boo
 
 export function transcriptSlice(session: GameSession, count: number, capPerMessage: number): { role: string; turnNumber?: number; text: string }[] {
   return session.activeMessages.slice(-count).map(({ role, turnNumber, rawText }) => ({
-    role, turnNumber, text: stripDialogueMarkup(rawText).slice(0, capPerMessage),
+    role, turnNumber, text: stripDialogueMarkup(role === "gm" ? withoutVectorFooter(rawText) : rawText).slice(0, capPerMessage),
   }));
 }
 

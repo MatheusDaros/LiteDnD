@@ -1,5 +1,5 @@
 import { stripDialogueMarkup } from "./dialogue";
-import { parseGmResponse } from "./parser";
+import { parseGmResponse, withoutVectorFooter } from "./parser";
 import {
   characterSetupSlice,
   characterCardPayload,
@@ -72,7 +72,7 @@ POSSIBLE VECTORS:
 3. [Name, verb, aim]
 4. [Optional fourth: name, verb, aim]
 
-Every vector fits the scene as the prose leaves it: anyone it addresses is still present and reachable. Each vector is a single action written as the player character's name followed by one verb in the present tense and what it acts on, such as "Mara asks the clerk who signed the pass". Never offer alternatives joined by "or", whether actions or things, such as "stuns or disarms" or "a locking or silencing charm"; pick one. Never chain two actions with "and" or "then". Each vector answers what this turn changed; a routine option such as checking a map or listening at a door appears only when this turn gave a new reason for it. A vector never pretends the people present missed something they have already seen or heard; deceiving them is fine when the vector says it is a lie or a bluff.
+Every vector fits the scene as the prose leaves it: anyone it addresses is still present and reachable. Each vector is a single action written as the player character's name followed by one verb in the present tense and what it acts on, such as "Mara asks the clerk who signed the pass". Never offer alternatives joined by "or", whether actions or things, such as "stuns or disarms" or "a locking or silencing charm"; pick one. One action only: write "Mara takes the pass", never "Mara takes the pass and leaves". Each vector answers what this turn changed; a routine option such as checking a map or listening at a door appears only when this turn gave a new reason for it. A vector never pretends the people present missed something they have already seen or heard; deceiving them is fine when the vector says it is a lie or a bluff.
 </OUTPUT_FORMAT>
 
 <EXAMPLE>
@@ -149,6 +149,10 @@ function transcriptMessageText(text: string): string {
 ${text.slice(-tail)}`;
 }
 
+function promptTranscriptText(role: string, rawText: string): string {
+  return role === "gm" ? withoutVectorFooter(rawText) : rawText;
+}
+
 export function chapterDecisionContext(session: GameSession, headChars = 3000, tailChars = 12000): string {
   const serialized = session.activeMessages.map(({ role, turnNumber, prose, rawText }) => {
     const text = stripDialogueMarkup(prose || parseGmResponse(rawText).prose).replace(/\s+/g, " ").trim();
@@ -163,7 +167,8 @@ function chapterTranscript(session: GameSession, budgeted = true): string {
   let used = 0;
   let omitted = 0;
   for (const { role, rawText, turnNumber } of [...session.activeMessages].reverse()) {
-    const serialized = JSON.stringify({ role, turnNumber, text: budgeted ? transcriptMessageText(rawText) : rawText });
+    const transcript = promptTranscriptText(role, rawText);
+    const serialized = JSON.stringify({ role, turnNumber, text: budgeted ? transcriptMessageText(transcript) : transcript });
     if (budgeted && selected.length && used + serialized.length + 1 > ACTIVE_TRANSCRIPT_CHARACTER_BUDGET) {
       omitted += 1;
       continue;
@@ -341,7 +346,9 @@ function bodiesBlock(session: GameSession): string[] {
 /** Sent only inside a conversation or danger. Placed last in the prompt, because long earlier prose otherwise pulls each new turn toward its own length. */
 /** Talk a character was away for, quoted because these prompts number the transcript differently from the conversation's own. */
 function missedTalk(session: GameSession): Array<{ name: string; didNotHear: string[] }> {
-  return missedMessages(session).map(({ name, messages }) => ({ name, didNotHear: messages.map(({ role, rawText }) => `${role}: ${stripDialogueMarkup(rawText).slice(0, 200)}`) }));
+  return missedMessages(session).map(({ name, messages }) => ({
+    name, didNotHear: messages.map(({ role, rawText }) => `${role}: ${stripDialogueMarkup(promptTranscriptText(role, rawText)).slice(0, 200)}`),
+  }));
 }
 
 function missedMessages(session: GameSession): Array<{ name: string; messages: GameSession["activeMessages"] }> {
@@ -410,7 +417,7 @@ export const DIALOGUE_SYSTEM_PROMPT = [
   "INTENT VOICING: the player states intent, not exact words. Begin every response with one 'YOU:' line voicing the player's intent in the player character's manner — their actual spoken words or brief action, faithfully translated. NEVER expand it into commitments, revelations, or emotions beyond what was stated: 'I refuse' means a refusal, nothing more. The NPC lines follow after the YOU line.",
   "MEMORY VERBATIM: when a participant recalls a memory preserved with exact wording (oaths, jokes, passwords) and has access to it, reproduce that exact wording at least once.",
   "TIME: each exchange advances only seconds. Do not skip time or summarize days; end the conversation only when the player clearly signals leaving or the Interruption section declares the scene interrupting — otherwise the conversation continues.",
-  "SUGGESTIONS: after the last spoken line, close with exactly this footer, in the player's language except for the heading:\n---\nPOSSIBLE VECTORS:\n1. ...\n2. ...\n3. ...\nEach is one short sentence: the player character's name, one verb in the present tense, and what they say, ask or offer, such as \"Mara asks who paid her\". Never offer alternatives joined by \"or\", and never chain two actions with \"and\". Make the three pull in different directions, built only from what the player character knows.",
+  "SUGGESTIONS: after the last spoken line, close with exactly this footer, in the player's language except for the heading:\n---\nPOSSIBLE VECTORS:\n1. ...\n2. ...\n3. ...\nEach is one short sentence: the player character's name, one verb in the present tense, and what they say, ask or offer, such as \"Mara asks who paid her\". Never offer alternatives joined by \"or\". One action only: never \"Mara thanks her and asks who paid her\". Make the three pull in different directions, built only from what the player character knows.",
 ].join("\n");
 
 export function buildDialogueContext(
@@ -441,7 +448,7 @@ export function buildDialogueContext(
   }));
   const names = new Map(session.characterFacts.map(({ id, name }) => [id, name]));
   const exchanges = spoken.map((message) => ({
-    role: message.role, text: stripDialogueMarkup(message.rawText).slice(0, 600),
+    role: message.role, text: stripDialogueMarkup(promptTranscriptText(message.role, message.rawText)).slice(0, 600),
   }));
   const memories = (options.journalMemories ?? []).map(({ kind, text, provenance, witnessIds, informedIds }) => ({
     kind, text, provenance, knownBy: [...new Set([...witnessIds, ...informedIds])].flatMap((id) => names.get(id) ?? []),

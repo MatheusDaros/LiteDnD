@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseGmResponse, parseGmTick, parseImageDirectionResponse } from "./parser";
+import { parseGmResponse, parseGmTick, parseImageDirectionResponse, withoutVectorFooter } from "./parser";
 
 describe("parseGmResponse", () => {
   it("separates the tick, prose, and numbered vectors without exposing protocol markers", () => {
@@ -54,6 +54,24 @@ describe("parseGmResponse", () => {
     const raw = "A note reads 'possible vectors: none'.\n---\nA door opens.";
     expect(parseGmResponse(raw)).toEqual({ gmTick: null, prose: raw, vectors: [] });
     expect(parseGmResponse("")).toEqual({ gmTick: null, prose: "", vectors: [] });
+  });
+});
+
+describe("withoutVectorFooter", () => {
+  it("removes the parsed footer while preserving all preceding text exactly", () => {
+    const prefix = "<gm_tick>\r\nprivate plan\r\n</gm_tick>\r\n<speech speaker=\"Mara\">“Hold.”</speech>\r\n";
+    const raw = `${prefix}---\r\n\\*\\*POSSIBLE VECTORS:\\*\\*\r\n1\\. Courier checks the map\r\n`;
+    expect(withoutVectorFooter(raw)).toBe(prefix);
+  });
+
+  it("leaves a message without a footer unchanged", () => {
+    const raw = "A door opens.\r\nMara steps inside.\n";
+    expect(withoutVectorFooter(raw)).toBe(raw);
+  });
+
+  it("leaves a prose mention of possible vectors unchanged", () => {
+    const raw = "The map says possible vectors: north, east, or west.\nMara folds it.";
+    expect(withoutVectorFooter(raw)).toBe(raw);
   });
 });
 

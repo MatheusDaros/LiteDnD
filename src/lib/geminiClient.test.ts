@@ -34,7 +34,7 @@ import {
   buildLedgerPatchSchema,
 } from "./geminiClient";
 import { buildNarrationContext, IMAGE_DIRECTION_SYSTEM_PROMPT } from "./prompts";
-import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "./types";
+import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession, type JournalEntry } from "./types";
 
 const sdk = vi.hoisted(() => ({
   options: [] as unknown[],
@@ -1475,7 +1475,7 @@ describe("Go deeper monologue prompt", () => {
     agenda: { want: "keep the gate", scheme: "blame the courier", leverage: "l", progress: "p" },
     characterCard: { lesson: "Never trust a promise.", wantAndFear: "She wants peace.", attention: "hands", reactions: [], talk: "dry", contradiction: "c", selfControl: "guarded", memories: ["Her sister's song."] },
   };
-  const entry = (id: string, turnNumber: number, text: string, extra = {}) => ({
+  const entry = (id: string, turnNumber: number, text: string, extra: Partial<JournalEntry> = {}): JournalEntry => ({
     id, turnNumber, kind: "event", text, provenance: "observed", actorIds: [], witnessIds: ["mara"], informedIds: [],
     importance: 3, tags: [], aboutEntryIds: [], status: "active", supersedes: [], createdAt: "", ...extra,
   });
@@ -1517,10 +1517,45 @@ describe("Go deeper monologue prompt", () => {
     expect(prompt).toContain('"wants":"keep the gate"');
     expect(prompt).toContain("Mara forgave Ari.");
     expect(prompt).toContain("The key was found.");
-    for (const excluded of ["The bell rang.", "The key was lost.", "No longer current.", "The gate burned.", "This moment.", "Not Mara.", "Earlier 0.", "Earlier 1."]) expect(prompt).not.toContain(excluded);
+    expect(prompt).toContain("No longer current.");
+    for (const excluded of ["The bell rang.", "The key was lost.", "The gate burned.", "This moment.", "Not Mara.", "Earlier 0.", "Earlier 1."]) expect(prompt).not.toContain(excluded);
     for (const included of ["Earlier 2.", "Earlier 3.", "Earlier 4."]) expect(prompt).toContain(included);
     expect(prompt).not.toContain("Earlier.");
     expect(prompt).toContain("Their earlier monologues in this story.");
+  });
+
+  it.each([
+    {
+      label: "later correction", thoughtTurn: 2, correctionTurn: 3, witnessIds: ["mara"], informedIds: [],
+      includedText: "Mara believes the key is safe.", excludedText: "Mara learns the key is cursed.",
+    },
+    {
+      label: "unheard correction", thoughtTurn: 3, correctionTurn: 2, witnessIds: [], informedIds: [],
+      includedText: "Mara believes the key is safe.", excludedText: "Mara learns the key is cursed.",
+    },
+    {
+      label: "informed correction", thoughtTurn: 3, correctionTurn: 2, witnessIds: [], informedIds: ["mara"],
+      includedText: "Mara learns the key is cursed.", excludedText: "Mara believes the key is safe.",
+    },
+  ])("uses only corrections this character knew at the moment: $label", ({ thoughtTurn, correctionTurn, witnessIds, informedIds, includedText, excludedText }) => {
+    const socialImpact = { targets: [{ id: "mara", trust: 1 }] };
+    const journal = [
+      entry("old-belief", 1, "Mara believes the key is safe.", { status: "superseded", socialImpact }),
+      entry("correction", correctionTurn, "Mara learns the key is cursed.", {
+        supersedes: ["old-belief"], witnessIds, informedIds,
+        socialImpact: { targets: [{ id: "mara", trust: -1 }] },
+      }),
+    ];
+    const messageAtMoment = { ...target, turnNumber: thoughtTurn };
+    const prompt = buildDeeperThoughtPrompt({
+      ...moment, ledger: { ...moment.ledger, journal },
+    }, messageAtMoment, mara, thought);
+    const contextLine = prompt.split("\n").find((line) => line.startsWith('{"role":'));
+    const context = JSON.parse(contextLine ?? "null");
+    expect(context.knows).toEqual([includedText]);
+    expect(context.historyWithHero).toEqual([includedText]);
+    expect(context.knows).not.toContain(excludedText);
+    expect(context.historyWithHero).not.toContain(excludedText);
   });
 
   it("uses the explicit no-history value and omits the optional block when no other monologue exists", () => {

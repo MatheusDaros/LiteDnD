@@ -1867,11 +1867,11 @@ export function buildDeeperThoughtPrompt(session: GameSession, message: ChatMess
       return `${label}: ${attributeDialogueMarkup(prose).slice(0, 900 - label.length - 2)}`;
     });
   const dated = session.ledger.journal.filter((entry) => entry.turnNumber <= message.turnNumber && entry.status !== "revoked");
-  const superseded = new Set(dated.flatMap(({ supersedes }) => supersedes));
-  const eligible = dated.filter(({ id, status }) => status !== "superseded" && !superseded.has(id));
-  const knows = eligible.filter((entry) => entry.witnessIds.includes(character.id) || entry.informedIds.includes(character.id))
-    .slice(-20).map(({ text }) => text);
-  const history = eligible.filter((entry) => entry.socialImpact?.targets.some(({ id }) => id === character.id)).map(({ text }) => text);
+  const known = dated.filter((entry) => entry.witnessIds.includes(character.id) || entry.informedIds.includes(character.id));
+  const superseded = new Set(known.flatMap(({ supersedes }) => supersedes));
+  const knownAtMoment = known.filter(({ id }) => !superseded.has(id));
+  const knows = knownAtMoment.slice(-20).map(({ text }) => text);
+  const history = knownAtMoment.filter((entry) => entry.socialImpact?.targets.some(({ id }) => id === character.id)).map(({ text }) => text);
   const moment = `${message.prose.slice(0, thought.offset)}⟦thought⟧${thought.text}⟦/thought⟧${message.prose.slice(thought.offset)}`;
   const blocks = [
     DEEPEN_NPC_THOUGHT_PROMPT.replaceAll("{NAME}", character.name).replace("{JSON: role, card (characterCard incl. memories and selfControl), wants (agenda.want), historyWithHero, knows}", JSON.stringify({

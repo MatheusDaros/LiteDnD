@@ -7,7 +7,7 @@ import type { InlineThought } from "@/lib/types";
 
 function renderThoughtEmphasis(text: string): ReactNode {
   const nodes: ReactNode[] = [];
-  const pairedSingleAsterisks = /(?<!\*)\*(?!\*)([^*\n]+)(?<!\*)\*(?!\*)/gu;
+  const pairedSingleAsterisks = /(?<!\*)\*(?=[^\s*])([^*\n]*?[^\s*])\*(?!\*)/gu;
   let cursor = 0;
   for (const match of text.matchAll(pairedSingleAsterisks)) {
     const index = match.index;

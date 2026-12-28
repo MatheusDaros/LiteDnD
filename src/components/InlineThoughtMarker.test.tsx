@@ -42,7 +42,7 @@ it("renders paired single asterisks as safe emphasis and keeps unpaired asterisk
   const root = createRoot(host);
   const thought: InlineThought = {
     id: "seed", characterId: "mara",
-    text: "The *key* remains; the * is unmatched and **stars** are literal.",
+    text: "a * b *c* and *a*; **stars** are literal.",
     offset: 0,
     monologue: "I remember *the vow*; the * is unmatched. <img src=x onerror=alert(1)>",
   };
@@ -51,8 +51,11 @@ it("renders paired single asterisks as safe emphasis and keeps unpaired asterisk
       root.render(createElement(InlineThoughtMarker, { thought, characterName: "Mara", onDeepen: vi.fn() }));
     });
     await act(async () => { host.querySelector<HTMLButtonElement>("[aria-label=\"Show Mara's thought\"]")?.click(); });
-    expect([...host.querySelectorAll("em")].map(({ textContent }) => textContent)).toEqual(["key", "the vow"]);
-    expect(host.textContent).toContain("the * is unmatched and **stars** are literal.");
+    const seed = host.querySelector("span.italic")!;
+    expect(seed.firstChild?.textContent).toBe("a * b ");
+    expect([...seed.querySelectorAll("em")].map(({ textContent }) => textContent)).toEqual(["c", "a"]);
+    expect([...host.querySelectorAll("em")].map(({ textContent }) => textContent)).toEqual(["c", "a", "the vow"]);
+    expect(seed.textContent).toContain("a * b c and a; **stars** are literal.");
     expect(host.textContent).toContain("<img src=x onerror=alert(1)>");
     expect(host.querySelector("img")).toBeNull();
   } finally {

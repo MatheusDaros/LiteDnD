@@ -124,7 +124,7 @@ export function ZoomableSceneImage({ src, alt, currentImageId, galleryImageIds =
     setPan((current) => ({ x: current.x + x, y: current.y + y }));
   }
 
-  function panWithKeyboard(event: KeyboardEvent<HTMLDivElement>) {
+  function panWithKeyboard(event: KeyboardEvent<HTMLElement>) {
     if (zoom === minZoom && event.key === "ArrowLeft" && safeIndex > 0) {
       event.preventDefault();
       navigate(-1);
@@ -164,6 +164,7 @@ export function ZoomableSceneImage({ src, alt, currentImageId, galleryImageIds =
       </button>
       <dialog ref={dialog} className="modal h-[calc(100dvh-1.5rem)]! w-[calc(100%-1.5rem)]! max-w-6xl overflow-visible!" aria-label={alt}
         onCancel={(event) => event.stopPropagation()}
+        onKeyDown={panWithKeyboard}
         onClick={(event) => {
           if (event.target === event.currentTarget) close();
         }}>
@@ -198,7 +199,6 @@ export function ZoomableSceneImage({ src, alt, currentImageId, galleryImageIds =
           <div className={`relative min-h-0 flex-1 touch-none overflow-hidden bg-black/45 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-200/70 ${zoom > minZoom ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in"}`}
             tabIndex={zoom > minZoom ? 0 : -1}
             aria-label={zoom > minZoom ? "Zoomed scene artwork. Use arrow keys to pan, plus or minus to zoom, and zero to reset." : undefined}
-            onKeyDown={panWithKeyboard}
             onPointerDown={startPointer} onPointerMove={movePointer} onPointerUp={endPointer} onPointerCancel={endPointer}
             onDoubleClick={() => applyZoom(zoom > minZoom ? minZoom : 2)}
             onWheel={(event) => applyZoom(zoom + (event.deltaY < 0 ? 0.25 : -0.25))}>

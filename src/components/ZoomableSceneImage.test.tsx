@@ -44,6 +44,16 @@ it("navigates campaign images with arrows and exposes the story-order position",
   await view.cleanup();
 });
 
+it("navigates with an arrow key while the dialog's Close button has focus", async () => {
+  const view = await mount();
+  await act(async () => { view.container.querySelector<HTMLButtonElement>('button[aria-label^="Enlarge"]')?.click(); });
+  const close = view.container.querySelector<HTMLButtonElement>('[aria-label="Close scene viewer"]')!;
+  close.focus();
+  await act(async () => close.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+  expect(view.container.textContent).toContain("2 / 3");
+  await view.cleanup();
+});
+
 it("navigates campaign images with a horizontal swipe", async () => {
   const view = await mount();
   await act(async () => { view.container.querySelector<HTMLButtonElement>('button[aria-label^="Enlarge"]')?.click(); });

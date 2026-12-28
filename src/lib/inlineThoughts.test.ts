@@ -90,4 +90,24 @@ describe("inline NPC thought parsing", () => {
       thoughts: [],
     });
   });
+
+  it("defers valid unknown names with their visible-prose offsets when requested", () => {
+    const result = extractInlineThoughts(
+      "Start. <thought character=\"  Mirela  \">Gods below.</thought> End.",
+      characters,
+      { deferUnresolved: true },
+    );
+    expect(result.prose).toBe("Start. End.");
+    expect(result.thoughts).toEqual([]);
+    expect(result.unresolved).toEqual([{ name: "  Mirela  ", text: "Gods below.", offset: "Start. ".length }]);
+  });
+
+  it("does not defer a thought addressed to the player", () => {
+    const result = extractInlineThoughts(
+      '<thought character="Sabine">Mine.</thought>',
+      characters,
+      { deferUnresolved: true },
+    );
+    expect(result).toMatchObject({ prose: "", thoughts: [], unresolved: [] });
+  });
 });

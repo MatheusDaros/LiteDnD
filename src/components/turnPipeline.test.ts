@@ -245,6 +245,80 @@ describe("turn pipeline", () => {
     expect(io.extractLedgerUpdate.mock.lastCall?.[0].latestGmRaw).not.toContain("<thought");
   });
 
+  it("resolves a thought for an NPC created by the same turn's ledger patch", async () => {
+    const { read, update } = fixture();
+    const player = { id: "player", name: "Sabine", isPlayer: true, knownFacts: [], ignorantOf: [] };
+    update((session) => ({ ...session, characterFacts: [player] }));
+    const narration = '<gm_tick>private</gm_tick>Mirela steps in. <thought character="Mirela">Gods below—she has her mother\'s eyes…</thought> She looks away.';
+    io.streamNarration.mockImplementationOnce(async ({ onChunk }) => {
+      onChunk(narration);
+      return narration;
+    });
+    io.extractLedgerUpdate.mockResolvedValueOnce({ characters: [{ id: "mirela", name: "Mirela" }] });
+
+    await runTurn({
+      ...settings, session: read(), read, update, input: "", opening: true,
+      onProse: vi.fn(), onFactsError: vi.fn(), autoCharacterPortraits: false,
+    });
+
+    const message = read().activeMessages.find(({ role }) => role === "gm");
+    expect(read().characterFacts.some(({ id }) => id === "mirela")).toBe(true);
+    expect(message).toMatchObject({
+      prose: "Mirela steps in. She looks away.",
+      inlineThoughts: [{
+        characterId: "mirela", text: "Gods below—she has her mother's eyes…",
+        offset: "Mirela steps in. ".length,
+      }],
+    });
+  });
+
+  it("drops unresolved thoughts when the ledger patch never registers the name", async () => {
+    const { read, update } = fixture();
+    const narration = '<gm_tick>private</gm_tick><thought character="Ghost">Gone by morning.</thought> Fog settles.';
+    io.streamNarration.mockImplementationOnce(async ({ onChunk }) => {
+      onChunk(narration);
+      return narration;
+    });
+    io.extractLedgerUpdate.mockResolvedValueOnce({});
+
+    await runTurn({
+      ...settings, session: read(), read, update, input: "", opening: true,
+      onProse: vi.fn(), onFactsError: vi.fn(), autoCharacterPortraits: false,
+    });
+
+    const message = read().activeMessages.find(({ role }) => role === "gm");
+    expect(message?.prose).toBe(" Fog settles.");
+    expect(message?.inlineThoughts).toEqual([]);
+  });
+
+  it("drops unresolved thoughts if the narration changes before its ledger patch lands", async () => {
+    const { read, update } = fixture();
+    const narration = '<gm_tick>private</gm_tick><thought character="Mirela">Not yet.</thought> The door opens.';
+    io.streamNarration.mockImplementationOnce(async ({ onChunk }) => {
+      onChunk(narration);
+      return narration;
+    });
+    io.extractLedgerUpdate.mockImplementationOnce(async () => {
+      const parsedMessage = read().activeMessages.findLast(({ role }) => role === "gm");
+      update((session) => ({
+        ...session,
+        activeMessages: session.activeMessages.map((message) => message.id === parsedMessage?.id
+          ? { ...message, rawText: "An edit landed.", prose: "An edit landed." }
+          : message),
+      }));
+      return { characters: [{ id: "mirela", name: "Mirela" }] };
+    });
+
+    await runTurn({
+      ...settings, session: read(), read, update, input: "", opening: true,
+      onProse: vi.fn(), onFactsError: vi.fn(), autoCharacterPortraits: false,
+    });
+
+    const message = read().activeMessages.find(({ role }) => role === "gm");
+    expect(message).toMatchObject({ rawText: "An edit landed.", prose: "An edit landed." });
+    expect(message?.inlineThoughts).toEqual([]);
+  });
+
   it("streams only prose, records a turn, and signals opening scene art", async () => {
     const { read, update } = fixture();
     update((session) => ({ ...session, narrationTweaks: ["Slow the pacing.", "Increase the difficulty."] }));
@@ -635,6 +709,72 @@ describe("ledger extraction rejection retry", () => {
 });
 
 describe("turn edit memory rewriting", () => {
+
+  it("resolves an edited thought tag after that edit's ledger patch creates its NPC", async () => {
+    const { read, update } = fixture();
+    const player = { id: "player", name: "Sabine", isPlayer: true, knownFacts: [], ignorantOf: [] };
+    const baselineLedger = createEmptyCampaignLedger();
+    const memoryBefore = { characterFacts: [player], ledger: baselineLedger };
+    update((session) => ({
+      ...session,
+      characterFacts: [player],
+      ledger: baselineLedger,
+      activeMessages: [{
+        id: "gm", role: "gm", turnNumber: 1, rawText: "Old scene.", prose: "Old scene.",
+        createdAt: "before", memoryBefore,
+      }],
+    }));
+    const prose = 'Mirela arrives. <thought character="Mirela">Not here, not now.</thought> She turns away.';
+    io.extractLedgerUpdate.mockResolvedValueOnce({ characters: [{ id: "mirela", name: "Mirela" }] });
+
+    await rewriteEditedTurnMemory({
+      ...settings, read, update, messageId: "gm", replacement: { prose, rawText: prose },
+    });
+
+    expect(read().activeMessages[0]).toMatchObject({
+      prose: "Mirela arrives. She turns away.",
+      inlineThoughts: [{
+        characterId: "mirela", text: "Not here, not now.", offset: "Mirela arrives. ".length,
+      }],
+    });
+    expect(io.extractLedgerUpdate.mock.lastCall?.[0].latestGmRaw).not.toContain("<thought");
+  });
+
+  it("drops pending edited thoughts when that turn changes during ledger extraction", async () => {
+    const { read, update } = fixture();
+    const player = { id: "player", name: "Sabine", isPlayer: true, knownFacts: [], ignorantOf: [] };
+    const memoryBefore = { characterFacts: [player], ledger: createEmptyCampaignLedger() };
+    update((session) => ({
+      ...session,
+      characterFacts: [player],
+      ledger: memoryBefore.ledger,
+      activeMessages: [{
+        id: "gm", role: "gm", turnNumber: 1, rawText: "Old scene.", prose: "Old scene.",
+        createdAt: "before", memoryBefore,
+      }],
+    }));
+    io.extractLedgerUpdate.mockImplementationOnce(async () => {
+      update((session) => ({
+        ...session,
+        activeMessages: session.activeMessages.map((message) => message.id === "gm"
+          ? { ...message, rawText: "A newer edit.", prose: "A newer edit.", createdAt: "after" }
+          : message),
+      }));
+      return { characters: [{ id: "mirela", name: "Mirela" }] };
+    });
+
+    await expect(rewriteEditedTurnMemory({
+      ...settings, read, update, messageId: "gm",
+      replacement: {
+        prose: '<thought character="Mirela">Not here, not now.</thought> She turns away.',
+        rawText: '<thought character="Mirela">Not here, not now.</thought> She turns away.',
+      },
+    })).rejects.toThrow("This is no longer the latest GM turn.");
+
+    expect(read().activeMessages[0]).toMatchObject({ rawText: "A newer edit.", prose: "A newer edit." });
+    expect(read().activeMessages[0].inlineThoughts).toBeUndefined();
+    expect(read().characterFacts.some(({ id }) => id === "mirela")).toBe(false);
+  });
 
   it("restores a portrait when the edited extraction reuses a newly introduced character", async () => {
     const { read, update } = fixture();
@@ -1525,6 +1665,46 @@ describe("turn branching", () => {
     expect(message.canonIndex).toBeUndefined();
     expect(message.ledgerPatch).toBeUndefined();
     expect(switchTurnVariant({ session: solidified, messageId: "g1", canonIndex: 0 })).toBeNull();
+  });
+
+  it("drops pending thoughts when the original turn changes during regeneration", async () => {
+    const { read, update } = fixture();
+    const player = { id: "player", name: "Sabine", isPlayer: true, knownFacts: [], ignorantOf: [] };
+    const ledger = createEmptyCampaignLedger();
+    const playerMessage = {
+      id: "p1", role: "player" as const, turnNumber: 1, rawText: "I wait.",
+      prose: "I wait.", createdAt: "before",
+    };
+    const original = {
+      id: "g1", role: "gm" as const, turnNumber: 1, rawText: "The door opens.",
+      prose: "The door opens.", createdAt: "before", memoryBefore: { characterFacts: [player], ledger },
+    };
+    update((session) => ({ ...session, turnCount: 1, characterFacts: [player], ledger, activeMessages: [playerMessage, original] }));
+    const narration = '<gm_tick>private</gm_tick><thought character="Mirela">Not yet.</thought> The door opens.';
+    io.streamNarration.mockImplementationOnce(async ({ onChunk }) => {
+      onChunk(narration);
+      return narration;
+    });
+    io.extractLedgerUpdate.mockImplementationOnce(async () => {
+      update((session) => ({
+        ...session,
+        activeMessages: session.activeMessages.map((message) => message.id === "g1"
+          ? { ...message, rawText: "A newer regeneration.", prose: "A newer regeneration.", createdAt: "after" }
+          : message),
+      }));
+      return { characters: [{ id: "mirela", name: "Mirela" }] };
+    });
+
+    const result = await regenerateTurn({
+      ...settings, session: read(), messageId: "g1", read, update,
+      onProse: vi.fn(), onFactsError: vi.fn(),
+    });
+
+    expect(result).toBeNull();
+    const regeneratedMessage = read().activeMessages.find(({ role }) => role === "gm");
+    expect(regeneratedMessage).toMatchObject({ rawText: "A newer regeneration.", prose: "A newer regeneration." });
+    expect(regeneratedMessage?.inlineThoughts).toBeUndefined();
+    expect(read().characterFacts.some(({ id }) => id === "mirela")).toBe(false);
   });
 
   it("legacy turns without a captured patch regenerate in place — never into unrestorable branches", async () => {

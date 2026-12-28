@@ -31,7 +31,7 @@ import { stripDialogueMarkup } from "../lib/dialogue";
 import { applyLedgerPatch, diffInventory, type CampaignLedgerPatch, type LedgerRejection, isDead } from "../lib/ledger";
 import { retrievePreciseJournal } from "../lib/ledgerRetrieval";
 import { parseGmResponse, splitVoicedIntent } from "../lib/parser";
-import { extractInlineThoughts } from "../lib/inlineThoughts";
+import { extractInlineThoughts, type UnresolvedInlineThought } from "../lib/inlineThoughts";
 import { canFileRecommendation, normalizeRecommendationFingerprint } from "../lib/narrator";
 import { narratorPromptOptions, resolveActiveNarrator } from "../lib/playerNarrator";
 import { loadPlayerProfile, loadUiConfig, savePlayerProfile } from "../lib/storage";
@@ -88,17 +88,42 @@ async function streamVisibleNarration(
       },
     });
     const base = parseGmResponse(raw);
-    const extracted = extractInlineThoughts(base.prose, characters);
+    const extracted = extractInlineThoughts(base.prose, characters, { deferUnresolved: true });
+    const unresolvedThoughts = dialogue ? [] : extracted.unresolved;
     const parsed = { ...base, prose: extracted.prose };
     publish(parsed, dialogue ? Boolean(raw.trim()) : parsed.gmTick !== null || Boolean(parsed.prose));
     return {
       raw: extractInlineThoughts(raw, characters).prose,
       parsed,
       inlineThoughts: extracted.thoughts.map((thought) => ({ ...thought, id: crypto.randomUUID() })),
+      unresolvedThoughts,
     };
   } finally {
     if (frame !== undefined) cancelAnimationFrame(frame);
   }
+}
+
+function resolveUnresolvedThoughts(
+  unresolved: UnresolvedInlineThought[],
+  characters: CharacterFacts[],
+): NonNullable<ChatMessage["inlineThoughts"]> {
+  return unresolved.flatMap(({ name, text, offset }) => {
+    const normalizedName = name.trim().toLowerCase();
+    const matches = characters.filter((character) => character.name.trim().toLowerCase() === normalizedName);
+    if (matches.length !== 1 || matches[0].isPlayer) return [];
+    return [{ id: crypto.randomUUID(), characterId: matches[0].id, text, offset }];
+  });
+}
+
+function appendThoughtsByOffset(
+  current: ChatMessage["inlineThoughts"],
+  additions: NonNullable<ChatMessage["inlineThoughts"]>,
+): ChatMessage["inlineThoughts"] {
+  if (!additions.length) return current;
+  return [...(current ?? []), ...additions]
+    .map((thought, order) => ({ thought, order }))
+    .sort((a, b) => a.thought.offset - b.thought.offset || a.order - b.order)
+    .map(({ thought }) => thought);
 }
 
 function costReporter(sessionId: string, update: SessionUpdate, turnNumber?: number): GenerationCostReporter {
@@ -476,6 +501,7 @@ export function buildEditedTurnSession(
   current: GameSession,
   messageId: string,
   replacement: Pick<ChatMessage, "prose" | "rawText"> & { gmTick?: string; vectors?: string[] },
+  parsedThoughts?: ChatMessage["inlineThoughts"],
 ): { session: GameSession; playerInput: string; assetCharacters: CharacterFacts[] } | null {
   if (turnRollbackBlockReason(current, messageId)) return null;
   const index = current.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
@@ -487,7 +513,9 @@ export function buildEditedTurnSession(
     ...latest,
     ...replacement,
     thoughts: undefined,
-    inlineThoughts: replacement.prose === latest.prose ? inlineThoughtSeeds(latest.inlineThoughts) : undefined,
+    inlineThoughts: parsedThoughts?.length
+      ? parsedThoughts
+      : replacement.prose === latest.prose ? inlineThoughtSeeds(latest.inlineThoughts) : undefined,
     memoryBefore,
   };
   const playerInput = current.activeMessages.slice(0, index).findLast(
@@ -607,24 +635,39 @@ export async function rewriteEditedTurnMemory({
 }): Promise<{ rejected: LedgerRejection[] }> {
   const current = read();
   if (!current) throw new Error("This campaign is no longer available.");
-  const candidate = buildEditedTurnSession(current, messageId, replacement);
+  const parsed = extractInlineThoughts(replacement.prose, current.characterFacts, { deferUnresolved: true });
+  const cleanedReplacement = {
+    ...replacement,
+    prose: parsed.prose,
+    rawText: extractInlineThoughts(replacement.rawText, current.characterFacts).prose,
+  };
+  const parsedThoughts = parsed.thoughts.map((thought) => ({ ...thought, id: crypto.randomUUID() }));
+  const original = current.activeMessages.find(({ id }) => id === messageId);
+  const originalSignature = original && {
+    rawText: original.rawText,
+    createdAt: original.createdAt,
+    canonIndex: original.canonIndex,
+  };
+  const candidate = buildEditedTurnSession(current, messageId, cleanedReplacement, parsedThoughts);
   if (!candidate) throw new Error(turnRollbackBlockReason(current, messageId) ?? "This is no longer the latest GM turn.");
   const turnNumber = candidate.session.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue)?.turnNumber;
   const onGenerationCost = costReporter(current.id, update, turnNumber);
   const before = { ...candidate.session, activeMessages: candidate.session.activeMessages.slice(0, candidate.session.activeMessages.findIndex(({ id }) => id === messageId)) };
   const [reading, ledgerPatch] = await Promise.all([readDanger({
-    session: before, input: candidate.playerInput, prose: replacement.prose, apiKey, models, onGenerationCost,
+    session: before, input: candidate.playerInput, prose: cleanedReplacement.prose, apiKey, models, onGenerationCost,
   }), extractLedgerWithRetry({
     apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
-    session: candidate.session, latestGmRaw: replacement.rawText, playerInput: candidate.playerInput, assetCharacters: candidate.assetCharacters,
+    session: candidate.session, latestGmRaw: cleanedReplacement.rawText, playerInput: candidate.playerInput, assetCharacters: candidate.assetCharacters,
     onGenerationCost,
   }, { characterFacts: candidate.session.characterFacts, ledger: candidate.session.ledger }, turnNumber ?? candidate.session.turnCount)]);
-  const original = current.activeMessages.find(({ id }) => id === messageId);
   // an edit rewords the turn without moving it to another scene
   const danger = endedElsewhere(reading, original?.prose === current.currentSceneLabel || Boolean(original?.danger?.newScene));
   let rejected: LedgerRejection[] = [];
   const saved = update((latestCurrent) => {
-    const rebuilt = buildEditedTurnSession(latestCurrent, messageId, replacement);
+    const stillCurrent = latestCurrent.activeMessages.find(({ id }) => id === messageId);
+    if (!originalSignature || !stillCurrent || stillCurrent.rawText !== originalSignature.rawText
+      || stillCurrent.createdAt !== originalSignature.createdAt || stillCurrent.canonIndex !== originalSignature.canonIndex) return null;
+    const rebuilt = buildEditedTurnSession(latestCurrent, messageId, cleanedReplacement, parsedThoughts);
     if (!rebuilt) return null;
     const latest = latestCurrent.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
     if (!latest) return null;
@@ -635,6 +678,7 @@ export async function rewriteEditedTurnMemory({
     );
     rejected = ledgerUpdate.rejected;
     const inventoryDelta = diffInventory(rebuilt.session.ledger.inventory, ledgerUpdate.ledger.inventory);
+    const resolvedThoughts = resolveUnresolvedThoughts(parsed.unresolved, ledgerUpdate.characterFacts);
     return {
       ...rebuilt.session,
       declinedDiceChecks: [],
@@ -645,12 +689,12 @@ export async function rewriteEditedTurnMemory({
           // the edit rewrote this turn's words and memory: any branched variants are answers to
           // the pre-edit fiction and must never be restorable — canon is the edit, solidified
           variants: undefined, canonIndex: undefined, ledgerPatch: undefined, thoughts: undefined,
-          inlineThoughts: latest.prose === replacement.prose ? inlineThoughtSeeds(latest.inlineThoughts) : undefined,
+          inlineThoughts: appendThoughtsByOffset(entry.inlineThoughts, resolvedThoughts),
         } : entry),
       ...(latest.turnNumber === 1 ? { startingRelationshipsDone: false } : {}),
       characterFacts: withCurrentReferenceImages(ledgerUpdate.characterFacts, latestCurrent.characterFacts),
       ledger: ledgerUpdate.ledger,
-      currentSceneLabel: latestCurrent.currentSceneLabel === latest.prose ? replacement.prose : latestCurrent.currentSceneLabel,
+      currentSceneLabel: latestCurrent.currentSceneLabel === latest.prose ? cleanedReplacement.prose : latestCurrent.currentSceneLabel,
     };
   });
   if (!saved) throw new Error("This is no longer the latest GM turn.");
@@ -713,7 +757,7 @@ export async function runTurn({
     ?? startNarrationRecall({ session, input, apiKey, models, onRetry, onGenerationCost }));
   const journalMemories = recalled.memories;
   onProgress?.("planning");
-  const { raw, parsed, inlineThoughts } = await streamVisibleNarration({
+  const { raw, parsed, inlineThoughts, unresolvedThoughts } = await streamVisibleNarration({
     apiKey,
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
@@ -779,6 +823,11 @@ export async function runTurn({
     : decisions.chapterBoundary ? "Chapter/Day boundary detected" : null;
   const next = update((current) => {
     const ledgerUpdate = ledgerPatch ? applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, ledgerPatch, turnNumber) : null;
+    const parsedMessage = current.activeMessages.find(({ id }) => id === message.id);
+    const resolvedThoughts = ledgerUpdate && parsedMessage?.rawText === message.rawText
+      && parsedMessage.createdAt === message.createdAt && parsedMessage.canonIndex === message.canonIndex
+      ? resolveUnresolvedThoughts(unresolvedThoughts, ledgerUpdate.characterFacts)
+      : [];
     if (ledgerUpdate?.rejected.length) {
       console.warn("Rejected invalid ledger operations", ledgerUpdate.rejected);
       onFactsError("validation-rejected");
@@ -797,6 +846,7 @@ export async function runTurn({
         danger,
         ...(inventoryDelta.length ? { inventoryDelta } : {}),
         ...(memoryRejections ? { memoryRejections } : {}),
+        ...(resolvedThoughts.length ? { inlineThoughts: appendThoughtsByOffset(entry.inlineThoughts, resolvedThoughts) } : {}),
         // canon consequences captured at commit time: replaying this patch over memoryBefore
         // restores exactly this generation's world state — the backbone of turn branching
         ...(ledgerPatch ? { ledgerPatch } : {}),
@@ -810,10 +860,11 @@ export async function runTurn({
     };
   });
   if (next) {
+    const savedMessage = next.activeMessages.find(({ id }) => id === message.id) ?? message;
     if (opening) void inferStartingRelationshipsInBackground({ session: next, apiKey, models, read, update });
     void inferArrivalRelationshipsInBackground({ session: next, apiKey, models, read, update });
     await pruneImages(narrated, next);
-    onMessage?.(message, next);
+    onMessage?.(savedMessage, next);
     const match = createCharacterMatcher(next.characterFacts);
     const mentioned = new Set(match(message.prose).flatMap(({ characterId }) => characterId ? [characterId] : []));
     // identity cards are cheap mechanics text, independent of the portrait media toggle:
@@ -832,7 +883,7 @@ export async function runTurn({
     }
     if (!opening) maybeObservePlayer({ session: next, input, apiKey, models, onGenerationCost });
   }
-  return sceneChanged && next ? { session: next, message } : null;
+  return sceneChanged && next ? { session: next, message: next.activeMessages.find(({ id }) => id === message.id) ?? message } : null;
 }
 
 
@@ -1040,7 +1091,7 @@ export async function regenerateTurn({
   const recall = await startNarrationRecall({ session: rollbackBase, input: playerInput, apiKey, models, onRetry, onGenerationCost });
 
   onProgress?.("planning");
-  const { raw, parsed, inlineThoughts } = await streamVisibleNarration({
+  const { raw, parsed, inlineThoughts, unresolvedThoughts } = await streamVisibleNarration({
     apiKey,
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
@@ -1125,6 +1176,11 @@ export async function regenerateTurn({
       || current.pendingCompression || current.activeDialogue || current.pendingDiceCheck
       || current.activeMessages.slice(currentIndex + 1).some(({ dialogue }) => dialogue)) return null;
     beforeCommit = current;
+    const resolvedThoughts = ledgerUpdate ? resolveUnresolvedThoughts(unresolvedThoughts, ledgerUpdate.characterFacts) : [];
+    let committedMessage: ChatMessage = {
+      ...message,
+      inlineThoughts: appendThoughtsByOffset(message.inlineThoughts, resolvedThoughts),
+    };
     if (!changedInput && (currentLatest.variants !== undefined || currentLatest.ledgerPatch !== undefined)) {
       const priorCanon: TurnVariant = {
         rawText: currentLatest.rawText, prose: currentLatest.prose, gmTick: currentLatest.gmTick, vectors: currentLatest.vectors,
@@ -1136,11 +1192,12 @@ export async function regenerateTurn({
       const priorVariants = currentLatest.variants?.map((variant, index) => index === currentLatest.canonIndex
         ? { ...variant, sceneImageId: priorCanon.sceneImageId, scenePrompt: priorCanon.scenePrompt }
         : variant) ?? [priorCanon];
-      message.variants = [...priorVariants, {
+      const variants = [...priorVariants, {
         rawText: raw, prose: parsed.prose, gmTick: message.gmTick, vectors: message.vectors,
-        ledgerPatch: message.ledgerPatch, danger, createdAt, sceneChanged: decisions.sceneChanged, inlineThoughts,
+        ledgerPatch: message.ledgerPatch, danger, createdAt, sceneChanged: decisions.sceneChanged,
+        inlineThoughts: committedMessage.inlineThoughts,
       }].slice(-8);
-      message.canonIndex = message.variants.length - 1;
+      committedMessage = { ...committedMessage, variants, canonIndex: variants.length - 1 };
     }
     // stable identity survives regeneration: characters re-extracted under the same id keep
     // their reference image AND character card — both are identity, not turn outcomes. the
@@ -1162,7 +1219,7 @@ export async function regenerateTurn({
         ...(character.characterCard || !carried.characterCard ? {} : { characterCard: carried.characterCard }),
       };
     });
-    const activeMessages = current.activeMessages.map((entry) => entry.id === latest.id ? message
+    const activeMessages = current.activeMessages.map((entry) => entry.id === latest.id ? committedMessage
       : changedInput && entry.id === playerMessage.id ? replacementPlayer : entry);
     return {
       ...current,
@@ -1180,7 +1237,8 @@ export async function regenerateTurn({
   void inferArrivalRelationshipsInBackground({ session: next, apiKey, models, read, update });
 
   await pruneImages(beforeCommit, next);
-  onMessage?.(message, next);
+  const savedMessage = next.activeMessages.find(({ id }) => id === message.id) ?? message;
+  onMessage?.(savedMessage, next);
   const match = createCharacterMatcher(next.characterFacts);
   const mentioned = new Set(match(message.prose).flatMap(({ characterId }) => characterId ? [characterId] : []));
   for (const character of next.characterFacts) {
@@ -1197,7 +1255,7 @@ export async function regenerateTurn({
   }
   // success is reported whenever the message was replaced — sceneChanged only decides
   // whether the caller should repaint the scene image, not whether the turn regenerated
-  return { session: next, message, sceneChanged: decisions.sceneChanged } as Scene & { sceneChanged: boolean };
+  return { session: next, message: savedMessage, sceneChanged: decisions.sceneChanged } as Scene & { sceneChanged: boolean };
 }
 
 

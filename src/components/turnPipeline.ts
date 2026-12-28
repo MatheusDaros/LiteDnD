@@ -501,7 +501,6 @@ export function buildEditedTurnSession(
   current: GameSession,
   messageId: string,
   replacement: Pick<ChatMessage, "prose" | "rawText"> & { gmTick?: string; vectors?: string[] },
-  parsedThoughts?: ChatMessage["inlineThoughts"],
 ): { session: GameSession; playerInput: string; assetCharacters: CharacterFacts[] } | null {
   if (turnRollbackBlockReason(current, messageId)) return null;
   const index = current.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
@@ -513,9 +512,7 @@ export function buildEditedTurnSession(
     ...latest,
     ...replacement,
     thoughts: undefined,
-    inlineThoughts: parsedThoughts?.length
-      ? parsedThoughts
-      : replacement.prose === latest.prose ? inlineThoughtSeeds(latest.inlineThoughts) : undefined,
+    inlineThoughts: replacement.prose === latest.prose ? inlineThoughtSeeds(latest.inlineThoughts) : undefined,
     memoryBefore,
   };
   const playerInput = current.activeMessages.slice(0, index).findLast(
@@ -635,39 +632,24 @@ export async function rewriteEditedTurnMemory({
 }): Promise<{ rejected: LedgerRejection[] }> {
   const current = read();
   if (!current) throw new Error("This campaign is no longer available.");
-  const parsed = extractInlineThoughts(replacement.prose, current.characterFacts, { deferUnresolved: true });
-  const cleanedReplacement = {
-    ...replacement,
-    prose: parsed.prose,
-    rawText: extractInlineThoughts(replacement.rawText, current.characterFacts).prose,
-  };
-  const parsedThoughts = parsed.thoughts.map((thought) => ({ ...thought, id: crypto.randomUUID() }));
-  const original = current.activeMessages.find(({ id }) => id === messageId);
-  const originalSignature = original && {
-    rawText: original.rawText,
-    createdAt: original.createdAt,
-    canonIndex: original.canonIndex,
-  };
-  const candidate = buildEditedTurnSession(current, messageId, cleanedReplacement, parsedThoughts);
+  const candidate = buildEditedTurnSession(current, messageId, replacement);
   if (!candidate) throw new Error(turnRollbackBlockReason(current, messageId) ?? "This is no longer the latest GM turn.");
   const turnNumber = candidate.session.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue)?.turnNumber;
   const onGenerationCost = costReporter(current.id, update, turnNumber);
   const before = { ...candidate.session, activeMessages: candidate.session.activeMessages.slice(0, candidate.session.activeMessages.findIndex(({ id }) => id === messageId)) };
   const [reading, ledgerPatch] = await Promise.all([readDanger({
-    session: before, input: candidate.playerInput, prose: cleanedReplacement.prose, apiKey, models, onGenerationCost,
+    session: before, input: candidate.playerInput, prose: replacement.prose, apiKey, models, onGenerationCost,
   }), extractLedgerWithRetry({
     apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
-    session: candidate.session, latestGmRaw: cleanedReplacement.rawText, playerInput: candidate.playerInput, assetCharacters: candidate.assetCharacters,
+    session: candidate.session, latestGmRaw: replacement.rawText, playerInput: candidate.playerInput, assetCharacters: candidate.assetCharacters,
     onGenerationCost,
   }, { characterFacts: candidate.session.characterFacts, ledger: candidate.session.ledger }, turnNumber ?? candidate.session.turnCount)]);
+  const original = current.activeMessages.find(({ id }) => id === messageId);
   // an edit rewords the turn without moving it to another scene
   const danger = endedElsewhere(reading, original?.prose === current.currentSceneLabel || Boolean(original?.danger?.newScene));
   let rejected: LedgerRejection[] = [];
   const saved = update((latestCurrent) => {
-    const stillCurrent = latestCurrent.activeMessages.find(({ id }) => id === messageId);
-    if (!originalSignature || !stillCurrent || stillCurrent.rawText !== originalSignature.rawText
-      || stillCurrent.createdAt !== originalSignature.createdAt || stillCurrent.canonIndex !== originalSignature.canonIndex) return null;
-    const rebuilt = buildEditedTurnSession(latestCurrent, messageId, cleanedReplacement, parsedThoughts);
+    const rebuilt = buildEditedTurnSession(latestCurrent, messageId, replacement);
     if (!rebuilt) return null;
     const latest = latestCurrent.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
     if (!latest) return null;
@@ -678,7 +660,6 @@ export async function rewriteEditedTurnMemory({
     );
     rejected = ledgerUpdate.rejected;
     const inventoryDelta = diffInventory(rebuilt.session.ledger.inventory, ledgerUpdate.ledger.inventory);
-    const resolvedThoughts = resolveUnresolvedThoughts(parsed.unresolved, ledgerUpdate.characterFacts);
     return {
       ...rebuilt.session,
       declinedDiceChecks: [],
@@ -689,12 +670,12 @@ export async function rewriteEditedTurnMemory({
           // the edit rewrote this turn's words and memory: any branched variants are answers to
           // the pre-edit fiction and must never be restorable — canon is the edit, solidified
           variants: undefined, canonIndex: undefined, ledgerPatch: undefined, thoughts: undefined,
-          inlineThoughts: appendThoughtsByOffset(entry.inlineThoughts, resolvedThoughts),
+          inlineThoughts: latest.prose === replacement.prose ? inlineThoughtSeeds(latest.inlineThoughts) : undefined,
         } : entry),
       ...(latest.turnNumber === 1 ? { startingRelationshipsDone: false } : {}),
       characterFacts: withCurrentReferenceImages(ledgerUpdate.characterFacts, latestCurrent.characterFacts),
       ledger: ledgerUpdate.ledger,
-      currentSceneLabel: latestCurrent.currentSceneLabel === latest.prose ? cleanedReplacement.prose : latestCurrent.currentSceneLabel,
+      currentSceneLabel: latestCurrent.currentSceneLabel === latest.prose ? replacement.prose : latestCurrent.currentSceneLabel,
     };
   });
   if (!saved) throw new Error("This is no longer the latest GM turn.");

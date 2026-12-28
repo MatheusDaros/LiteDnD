@@ -710,70 +710,28 @@ describe("ledger extraction rejection retry", () => {
 
 describe("turn edit memory rewriting", () => {
 
-  it("resolves an edited thought tag after that edit's ledger patch creates its NPC", async () => {
+  it("keeps thought-tag text literal in a player-authored edit", async () => {
     const { read, update } = fixture();
     const player = { id: "player", name: "Sabine", isPlayer: true, knownFacts: [], ignorantOf: [] };
-    const baselineLedger = createEmptyCampaignLedger();
-    const memoryBefore = { characterFacts: [player], ledger: baselineLedger };
+    const ledger = createEmptyCampaignLedger();
     update((session) => ({
       ...session,
       characterFacts: [player],
-      ledger: baselineLedger,
+      ledger,
       activeMessages: [{
-        id: "gm", role: "gm", turnNumber: 1, rawText: "Old scene.", prose: "Old scene.",
-        createdAt: "before", memoryBefore,
+        id: "gm", role: "gm", turnNumber: 1, rawText: "Mara shrugs.", prose: "Mara shrugs.",
+        createdAt: "before", memoryBefore: { characterFacts: [player], ledger },
       }],
     }));
-    const prose = 'Mirela arrives. <thought character="Mirela">Not here, not now.</thought> She turns away.';
-    io.extractLedgerUpdate.mockResolvedValueOnce({ characters: [{ id: "mirela", name: "Mirela" }] });
+    const tagOnlyEdit = '<thought character="Mara">I can still hear the rain.</thought>';
 
     await rewriteEditedTurnMemory({
-      ...settings, read, update, messageId: "gm", replacement: { prose, rawText: prose },
-    });
-
-    expect(read().activeMessages[0]).toMatchObject({
-      prose: "Mirela arrives. She turns away.",
-      inlineThoughts: [{
-        characterId: "mirela", text: "Not here, not now.", offset: "Mirela arrives. ".length,
-      }],
-    });
-    expect(io.extractLedgerUpdate.mock.lastCall?.[0].latestGmRaw).not.toContain("<thought");
-  });
-
-  it("drops pending edited thoughts when that turn changes during ledger extraction", async () => {
-    const { read, update } = fixture();
-    const player = { id: "player", name: "Sabine", isPlayer: true, knownFacts: [], ignorantOf: [] };
-    const memoryBefore = { characterFacts: [player], ledger: createEmptyCampaignLedger() };
-    update((session) => ({
-      ...session,
-      characterFacts: [player],
-      ledger: memoryBefore.ledger,
-      activeMessages: [{
-        id: "gm", role: "gm", turnNumber: 1, rawText: "Old scene.", prose: "Old scene.",
-        createdAt: "before", memoryBefore,
-      }],
-    }));
-    io.extractLedgerUpdate.mockImplementationOnce(async () => {
-      update((session) => ({
-        ...session,
-        activeMessages: session.activeMessages.map((message) => message.id === "gm"
-          ? { ...message, rawText: "A newer edit.", prose: "A newer edit.", createdAt: "after" }
-          : message),
-      }));
-      return { characters: [{ id: "mirela", name: "Mirela" }] };
-    });
-
-    await expect(rewriteEditedTurnMemory({
       ...settings, read, update, messageId: "gm",
-      replacement: {
-        prose: '<thought character="Mirela">Not here, not now.</thought> She turns away.',
-        rawText: '<thought character="Mirela">Not here, not now.</thought> She turns away.',
-      },
-    })).rejects.toThrow("This is no longer the latest GM turn.");
+      replacement: { prose: tagOnlyEdit, rawText: tagOnlyEdit },
+    });
 
-    expect(read().activeMessages[0]).toMatchObject({ rawText: "A newer edit.", prose: "A newer edit." });
-    expect(read().activeMessages[0].inlineThoughts).toBeUndefined();
-    expect(read().characterFacts.some(({ id }) => id === "mirela")).toBe(false);
+    expect(read().activeMessages[0]).toMatchObject({ prose: tagOnlyEdit, rawText: tagOnlyEdit });
+    expect(io.extractLedgerUpdate.mock.lastCall?.[0].latestGmRaw).toBe(tagOnlyEdit);
   });
 
   it("restores a portrait when the edited extraction reuses a newly introduced character", async () => {

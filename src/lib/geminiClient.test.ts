@@ -1583,7 +1583,8 @@ describe("Go deeper monologue prompt", () => {
     expect(prompt).toContain("Mara forgave Ari.");
     expect(prompt).toContain("The key was found.");
     expect(prompt).toContain("No longer current.");
-    expect(prompt).toContain("It changes nothing. The scene stays exactly as written, and the monologue ends in the instant before what they say or do next, on what they feel or notice in that instant, never on an order to themselves.");
+    expect(prompt).toContain("It changes nothing. The scene stays exactly as written, and the monologue ends in the instant before what they say or do next, on what they feel in that instant, never on an order to themselves or a detail of the room.");
+    expect(prompt).toContain("Write in the first person, in the language of the scene, 80 to 160 words.");
     expect(prompt).toContain(`It never plans their next move or retells what they say or do in the scene; a guarded mind may snap at itself in a few words, like "Don't look."`);
     expect(prompt).toContain("Before it ends, let one feeling toward someone in this scene surface that they would deny aloud, such as longing, admiration, tenderness, resentment or guilt, and let it be about that person rather than about the danger they bring.");
     expect(prompt).toContain("Name no person, place or event the material below does not name.");

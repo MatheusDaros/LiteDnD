@@ -57,6 +57,8 @@ describe("parseGmResponse", () => {
       .toBe("Ilsa accepts the parcel");
     expect(singleActionVector("Harry draws his wand, then fires a defensive spell at Carrow"))
       .toBe("Harry draws his wand");
+    expect(singleActionVector("Mara hands it back and asks who signed the pass"))
+      .toBe("Mara hands it back");
   });
 
   it.each([

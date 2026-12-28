@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyLedgerPatch, derivePlayerKnowledge, diffInventory, parseCampaignLedgerPatch } from "./ledger";
+import { deriveRelationship } from "./relationships";
 import { createEmptyCampaignLedger, type CampaignLedger, type CharacterFacts, type InventoryItem } from "./types";
 
 const now = "2026-12-19T14:00:00.000Z";
@@ -103,6 +104,50 @@ describe("ledger knowledge transitions", () => {
     expect(missingName.rejected).toEqual([expect.objectContaining({ section: "characters" })]);
     const duplicate = apply({ characters: [{ id: "mara", name: "Mara Again" }] });
     expect(duplicate.characterFacts.filter(({ id }) => id === "mara")).toHaveLength(1);
+  });
+
+  it("renames a lowercase descriptive NPC by id without losing relationship or knowledge", () => {
+    const created = apply({
+      characters: [{
+        id: "new:chandler",
+        name: "the chandler",
+        addKnownFacts: [{ text: "The copper kettle is hers." }],
+        addIgnorantOf: ["Rook is a smuggler."],
+      }],
+      journal: [{
+        id: "j_chandler_fair_price",
+        kind: "relationship",
+        text: "The chandler offered Rook a fair price.",
+        provenance: "observed",
+        actorIds: ["pc", "new:chandler"],
+        witnessIds: ["pc", "new:chandler"],
+        locationId: "loc_tavern",
+        locationResolution: "exact",
+        importance: 3,
+        tags: ["the chandler", "fair price"],
+        socialImpact: { targets: [{ id: "new:chandler", trust: 1, warmth: 0.5 }] },
+      }],
+    });
+    const beforeRename = created.characterFacts.find(({ id }) => id === "new:chandler")!;
+    const beforeRelationship = deriveRelationship({ ledger: created.ledger }, "new:chandler");
+    const renamed = applyLedgerPatch({ characterFacts: created.characterFacts, ledger: created.ledger }, {
+      characters: [{ id: "new:chandler", name: "Mirela" }],
+    }, 8, now);
+    const afterRename = renamed.characterFacts.find(({ id }) => id === "new:chandler")!;
+
+    expect(created.rejected).toEqual([]);
+    expect(renamed.rejected).toEqual([]);
+    expect(beforeRename.name).toBe("the chandler");
+    expect(renamed.characterFacts.filter(({ id }) => id === "new:chandler")).toHaveLength(1);
+    expect(afterRename).toMatchObject({
+      id: "new:chandler",
+      name: "Mirela",
+      knownFacts: ["The copper kettle is hers."],
+      ignorantOf: ["Rook is a smuggler."],
+    });
+    expect(deriveRelationship({ ledger: renamed.ledger }, "new:chandler")).toEqual(beforeRelationship);
+    expect(renamed.ledger.journal.find(({ id }) => id === "j_chandler_fair_price")?.socialImpact?.targets)
+      .toContainEqual({ id: "new:chandler", trust: 1, warmth: 0.5 });
   });
 });
 

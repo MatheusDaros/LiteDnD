@@ -47,7 +47,7 @@ import { TurnDetails } from "./TurnDetails";
 import { ZoomableSceneImage } from "./ZoomableSceneImage";
 import { DiceRollReveal, type DiceReveal } from "./DiceRollReveal";
 import { Embers } from "./Embers";
-import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, asksToEndChapter, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, startNarrationRecall, switchTurnVariant, turnRollbackBlockReason, generateCharacterTurnarounds, readTurnaroundGeneration, subscribeTurnaroundGeneration, turnaroundGenerationActive, turnaroundGenerationKey, setCharacterPortrait, writeNpcThought, inferStartingRelationshipsInBackground, type SessionUpdate } from "./turnPipeline";
+import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, asksToEndChapter, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, startNarrationRecall, switchTurnVariant, turnRollbackBlockReason, generateCharacterTurnarounds, readTurnaroundGeneration, subscribeTurnaroundGeneration, turnaroundGenerationActive, turnaroundGenerationKey, setCharacterPortrait, writeNpcThought, inferStartingRelationshipsInBackground, inferArrivalRelationshipsInBackground, type SessionUpdate } from "./turnPipeline";
 import { ConversationShiftDialog } from "./ConversationShiftDialog";
 import { StoryBlockFrame } from "./StoryBlockFrame";
 import { activeDanger, closingReading, dangerBlocks, inEncounter } from "@/lib/danger";
@@ -741,6 +741,7 @@ export default function GameView() {
     session.characterFacts.filter(({ isPlayer }) => !isPlayer).map(({ id, name, role }) => [id, name, role]),
   ]) : "";
   const startingRelationshipLoadAttempts = useRef(new Set<string>());
+  const arrivalRelationshipLoadAttempts = useRef(new Set<string>());
   const streamTurn = useStreamTurn(sessionId);
   const activeStream = streamTurn !== null;
   const streamDraftVisible = activeStream && streamTurn === session?.turnCount;
@@ -993,8 +994,22 @@ export default function GameView() {
       read: () => read(session.id), update: update(session.id),
     });
   });
+  const inferLoadedArrivalRelationships = useEffectEvent(() => {
+    if (campaigns.loading || campaigns.unavailable || driveSyncing || !session || !settings.apiKey) return;
+    const stream = streamStore.read();
+    const streamForSession = stream?.id === session.id ? stream : null;
+    const operationForSession = operationStore.read() !== null && campaignStore.read().activeId === session.id;
+    if (operationForSession || streamForSession?.progress.phase === "saving" || streamForSession) return;
+    if (arrivalRelationshipLoadAttempts.current.has(session.id)) return;
+    arrivalRelationshipLoadAttempts.current.add(session.id);
+    void inferArrivalRelationshipsInBackground({
+      session, apiKey: settings.apiKey, models: settings.models,
+      read: () => read(session.id), update: update(session.id),
+    });
+  });
   useEffect(() => {
     inferLoadedStartingRelationships();
+    inferLoadedArrivalRelationships();
   }, [campaigns.loading, startingRelationshipLoadKey, settings.apiKey, settings.models, driveSyncing, operation, activeStream]);
 
   function generationCostReporter(sessionId: string, turnNumber?: number): GenerationCostReporter {

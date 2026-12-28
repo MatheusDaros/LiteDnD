@@ -11,6 +11,7 @@ import {
   directSceneImagePrompt,
   evaluateTurnDecisions,
   extractLedgerUpdate,
+  inferArrivalRelationships,
   inferStartingRelationships,
   generateReferencePortrait,
   generateSceneImage,
@@ -141,6 +142,13 @@ function startingRelationshipPatch(items: StartingRelationship[], session: GameS
   return { journal };
 }
 
+function markPriorTiesChecked(characterFacts: CharacterFacts[], characterIds: ReadonlySet<string>): CharacterFacts[] {
+  return characterFacts.map((character) =>
+    !character.isPlayer && characterIds.has(character.id) && !character.priorTieChecked
+      ? { ...character, priorTieChecked: true }
+      : character);
+}
+
 export async function inferStartingRelationshipsInBackground({
   session, apiKey, models, read, update,
 }: Settings & { session: GameSession; read: () => GameSession | null; update: SessionUpdate }): Promise<void> {
@@ -154,6 +162,7 @@ export async function inferStartingRelationshipsInBackground({
     const current = read();
     if (!current || current.id !== session.id || current.startingRelationshipsDone ||
       !current.characterFacts.some(({ isPlayer }) => !isPlayer) || !openingIsLatestGm(current, signature)) return;
+    const consideredIds = new Set(current.characterFacts.filter(({ isPlayer }) => !isPlayer).map(({ id }) => id));
     const relationships = await inferStartingRelationships({
       apiKey, model: models.mechanicsModel, session: current,
       onGenerationCost: costReporter(current.id, update, 1),
@@ -162,9 +171,15 @@ export async function inferStartingRelationshipsInBackground({
     update((current) => {
       if (current.id !== session.id || current.startingRelationshipsDone ||
         !current.characterFacts.some(({ isPlayer }) => !isPlayer) || !openingIsLatestGm(current, signature)) return null;
-      if (!relationships.length) return { ...current, startingRelationshipsDone: true };
+      if (!relationships.length) return {
+        ...current, startingRelationshipsDone: true,
+        characterFacts: markPriorTiesChecked(current.characterFacts, consideredIds),
+      };
       const patch = startingRelationshipPatch(relationships, current);
-      if (!patch.journal?.length) return { ...current, startingRelationshipsDone: true };
+      if (!patch.journal?.length) return {
+        ...current, startingRelationshipsDone: true,
+        characterFacts: markPriorTiesChecked(current.characterFacts, consideredIds),
+      };
       const applied = applyLedgerPatch({ characterFacts: current.characterFacts, ledger: current.ledger }, patch, 1);
       rejected = applied.rejected;
       const rejectedJournalIndexes = new Set(rejected.filter(({ section }) => section === "journal").map(({ index }) => index));
@@ -182,7 +197,11 @@ export async function inferStartingRelationshipsInBackground({
         ...opening, ledgerPatch,
         ...(memoryRejections.length ? { memoryRejections: [...(opening.memoryRejections ?? []), ...memoryRejections] } : {}),
       };
-      return { ...current, startingRelationshipsDone: true, characterFacts: applied.characterFacts, ledger: applied.ledger, activeMessages };
+      return {
+        ...current, startingRelationshipsDone: true,
+        characterFacts: markPriorTiesChecked(applied.characterFacts, consideredIds),
+        ledger: applied.ledger, activeMessages,
+      };
     });
     if (rejected.length) console.warn("Rejected invalid starting relationship entries", rejected);
   } catch (error) {
@@ -190,6 +209,169 @@ export async function inferStartingRelationshipsInBackground({
   } finally {
     startingRelationshipInferenceInFlight.delete(key);
   }
+}
+
+function hasPriorSocialImpact(session: GameSession, characterId: string): boolean {
+  return session.ledger.journal.some((entry) =>
+    entry.socialImpact?.targets.some(({ id }) => id === characterId));
+}
+
+function arrivalInferenceBlockedByOpening(session: GameSession): boolean {
+  const latest = session.activeMessages.findLast(({ role }) => role === "gm");
+  return session.startingRelationshipsDone !== true && latest?.turnNumber === 1;
+}
+
+function arrivalAnchorSignature(message: ChatMessage): string {
+  return `${message.id}\u0000${message.createdAt}\u0000${message.rawText}\u0000${message.prose}\u0000${message.canonIndex ?? 0}`;
+}
+
+function eligibleArrivalCharacters(session: GameSession, characterIds: ReadonlySet<string>): CharacterFacts[] {
+  return session.characterFacts.filter((character) =>
+    !character.isPlayer && characterIds.has(character.id) && !character.priorTieChecked &&
+    !hasPriorSocialImpact(session, character.id));
+}
+
+function arrivalRelationshipGroups(session: GameSession): { anchor: ChatMessage; signature: string; characters: CharacterFacts[] }[] {
+  if (arrivalInferenceBlockedByOpening(session)) return [];
+  const messages = session.activeMessages.filter(({ role }) => role === "gm");
+  const latest = messages.at(-1);
+  if (!latest) return [];
+  const candidates = session.characterFacts.filter((character) =>
+    !character.isPlayer && !character.priorTieChecked && !hasPriorSocialImpact(session, character.id));
+  if (!candidates.length) return [];
+  const matcher = createCharacterMatcher(session.characterFacts);
+  const mentionedByMessage = new Map(messages.map((message) => [
+    message.id,
+    new Set(matcher(message.prose).flatMap(({ characterId }) => characterId ? [characterId] : [])),
+  ]));
+  const groups = new Map<string, { anchor: ChatMessage; signature: string; characters: CharacterFacts[] }>();
+  for (const character of candidates) {
+    const anchor = messages.find((message) => mentionedByMessage.get(message.id)?.has(character.id)) ?? latest;
+    const group = groups.get(anchor.id) ?? { anchor, signature: arrivalAnchorSignature(anchor), characters: [] };
+    group.characters.push(character);
+    groups.set(anchor.id, group);
+  }
+  return [...groups.values()];
+}
+
+function arrivalRelationshipPatch(items: StartingRelationship[], characters: CharacterFacts[]): CampaignLedgerPatch {
+  const npcs = new Map(characters.filter(({ isPlayer }) => !isPlayer).map((character) => [character.id, character]));
+  const journal = items.flatMap((item) => {
+    const character = npcs.get(item.characterId);
+    if (!character) throw new Error("Arrival relationship references an unknown character.");
+    const trust = Math.max(-2, Math.min(2, item.trust));
+    const warmth = Math.max(-2, Math.min(2, item.warmth));
+    const respectFear = Math.max(-2, Math.min(2, item.respect));
+    const targets = {
+      id: item.characterId,
+      ...(trust !== 0 ? { trust } : {}),
+      ...(warmth !== 0 ? { warmth } : {}),
+      ...(respectFear !== 0 ? { respectFear } : {}),
+    };
+    if (!trust && !warmth && !respectFear && !item.history.trim()) return [];
+    return [{
+      id: `prior-tie-${item.characterId}`,
+      kind: "relationship" as const,
+      provenance: "world" as const,
+      text: item.history,
+      importance: 3,
+      witnessIds: [],
+      informedIds: [item.characterId],
+      tags: [character.name.toLowerCase(), "relationship"],
+      locationResolution: "unknown" as const,
+      socialImpact: { targets: [targets] },
+    }];
+  });
+  return { journal };
+}
+
+const arrivalRelationshipInferenceInFlight = new Set<string>();
+const arrivalRelationshipInferenceQueues = new Map<string, Promise<void>>();
+
+async function inferArrivalRelationshipGroup({
+  sessionId, anchorId, signature, characterIds, apiKey, models, read, update,
+}: Settings & SessionAccess & {
+  sessionId: string;
+  anchorId: string;
+  signature: string;
+  characterIds: ReadonlySet<string>;
+}): Promise<void> {
+  const before = read();
+  if (!before || before.id !== sessionId || arrivalInferenceBlockedByOpening(before)) return;
+  const anchor = before.activeMessages.find(({ id, role }) => id === anchorId && role === "gm");
+  if (!anchor || arrivalAnchorSignature(anchor) !== signature) return;
+  const characters = eligibleArrivalCharacters(before, characterIds);
+  if (!characters.length) return;
+  const relationships = await inferArrivalRelationships({
+    apiKey, model: models.mechanicsModel, session: before, characters, anchorMessage: anchor,
+    onGenerationCost: costReporter(sessionId, update, anchor.turnNumber),
+  });
+  let rejected: LedgerRejection[] = [];
+  update((current) => {
+    if (current.id !== sessionId || arrivalInferenceBlockedByOpening(current)) return null;
+    const currentAnchor = current.activeMessages.find(({ id, role }) => id === anchorId && role === "gm");
+    if (!currentAnchor || arrivalAnchorSignature(currentAnchor) !== signature) return null;
+    const currentCharacters = eligibleArrivalCharacters(current, characterIds);
+    if (!currentCharacters.length) return null;
+    const currentIds = new Set(currentCharacters.map(({ id }) => id));
+    const patch = arrivalRelationshipPatch(
+      relationships.filter(({ characterId }) => currentIds.has(characterId)),
+      currentCharacters,
+    );
+    const applied = applyLedgerPatch(
+      { characterFacts: current.characterFacts, ledger: current.ledger },
+      patch,
+      currentAnchor.turnNumber,
+    );
+    rejected = applied.rejected;
+    const rejectedJournalIndexes = new Set(rejected.filter(({ section }) => section === "journal").map(({ index }) => index));
+    const accepted = patch.journal?.filter((_, index) => !rejectedJournalIndexes.has(index)) ?? [];
+    const activeMessages = accepted.length
+      ? current.activeMessages.map((message) => message.id === anchorId ? {
+        ...message,
+        ledgerPatch: {
+          ...(message.ledgerPatch ?? {}),
+          journal: [...(message.ledgerPatch?.journal ?? []), ...accepted],
+        },
+      } : message)
+      : current.activeMessages;
+    return {
+      ...current,
+      activeMessages,
+      characterFacts: markPriorTiesChecked(applied.characterFacts, currentIds),
+      ledger: applied.ledger,
+    };
+  });
+  if (rejected.length) console.warn("Rejected invalid arrival relationship entries", rejected);
+}
+
+export async function inferArrivalRelationshipsInBackground({
+  session, apiKey, models, read, update,
+}: Settings & SessionAccess & { session: GameSession }): Promise<void> {
+  const current = read();
+  if (!current || current.id !== session.id) return;
+  const groups = arrivalRelationshipGroups(current);
+  const jobs: Promise<void>[] = [];
+  for (const group of groups) {
+    const key = JSON.stringify([current.id, group.anchor.id]);
+    if (arrivalRelationshipInferenceInFlight.has(key)) continue;
+    arrivalRelationshipInferenceInFlight.add(key);
+    const previous = arrivalRelationshipInferenceQueues.get(current.id) ?? Promise.resolve();
+    const job = previous.catch(() => undefined)
+      .then(() => inferArrivalRelationshipGroup({
+        sessionId: current.id, anchorId: group.anchor.id, signature: group.signature,
+        characterIds: new Set(group.characters.map(({ id }) => id)),
+        apiKey, models, read, update,
+      }))
+      .catch((error) => console.warn("Arrival relationship inference failed", error))
+      .finally(() => {
+        arrivalRelationshipInferenceInFlight.delete(key);
+        if (arrivalRelationshipInferenceQueues.get(current.id) === job) arrivalRelationshipInferenceQueues.delete(current.id);
+      });
+    arrivalRelationshipInferenceQueues.set(current.id, job);
+    jobs.push(job);
+  }
+  await Promise.all(jobs);
 }
 
 function generationEnabled(value: GenerationToggle | undefined): boolean {
@@ -429,6 +611,7 @@ export async function rewriteEditedTurnMemory({
   });
   if (!saved) throw new Error("This is no longer the latest GM turn.");
   if (turnNumber === 1) void inferStartingRelationshipsInBackground({ session: saved, apiKey, models, read, update });
+  void inferArrivalRelationshipsInBackground({ session: saved, apiKey, models, read, update });
   await pruneImages(current, saved);
   return { rejected };
 }
@@ -584,6 +767,7 @@ export async function runTurn({
   });
   if (next) {
     if (opening) void inferStartingRelationshipsInBackground({ session: next, apiKey, models, read, update });
+    void inferArrivalRelationshipsInBackground({ session: next, apiKey, models, read, update });
     await pruneImages(narrated, next);
     onMessage?.(message, next);
     const match = createCharacterMatcher(next.characterFacts);
@@ -948,6 +1132,7 @@ export async function regenerateTurn({
   });
   if (!next) return null;
   if (turnNumber === 1) void inferStartingRelationshipsInBackground({ session: next, apiKey, models, read, update });
+  void inferArrivalRelationshipsInBackground({ session: next, apiKey, models, read, update });
 
   await pruneImages(beforeCommit, next);
   onMessage?.(message, next);
@@ -1206,6 +1391,7 @@ export async function extractDialogueBatch({ read, update, apiKey, models, onRet
     });
     // NPCs in the conversation — or first introduced by this batch (arrivals mid-dialogue) — earn identity cards
     if (written) {
+      void inferArrivalRelationshipsInBackground({ session: written, apiKey, models, read, update });
       const priorIds = new Set(session.characterFacts.map(({ id }) => id));
       for (const character of written.characterFacts) {
         if (!character.isPlayer && (dialogue.participantIds.includes(character.id) || !priorIds.has(character.id))) {

@@ -27,6 +27,7 @@ vi.mock("@/lib/geminiClient", async (importOriginal) => ({
   assessDanger: vi.fn().mockResolvedValue(undefined),
   evaluateTurnDecisions: vi.fn().mockResolvedValue({ sceneChanged: false, chapterBoundary: false, isOocCompress: false }),
   extractLedgerUpdate: vi.fn().mockResolvedValue({}),
+  inferArrivalRelationships: vi.fn().mockResolvedValue([]),
   inferStartingRelationships: vi.fn().mockResolvedValue([]),
 }));
 vi.mock("@/lib/dialogue", { spy: true });
@@ -158,6 +159,50 @@ it("waits for opening extraction before inferring relationships from the cast", 
     vi.mocked(runTurn).mockReset();
     vi.mocked(gemini.extractLedgerUpdate).mockResolvedValue({});
     vi.mocked(gemini.inferStartingRelationships).mockReset().mockResolvedValue([]);
+    vi.unstubAllGlobals();
+  }
+});
+
+it("backfills arrival relationships once on load and groups characters by anchor", async () => {
+  vi.resetModules();
+  const { default: GameView } = await import("./GameView");
+  const stamp = "2026-12-01T00:00:00Z";
+  const session: GameSession = {
+    id: "arrival-load-backfill", title: "At the pier", createdAt: stamp, updatedAt: stamp,
+    worldPrompt: "A coastal city.", characterPrompt: "A courier.", difficulty: "sandbox",
+    chapters: [], ledger: createEmptyCampaignLedger(), visualContinuityLedger: "",
+    currentSceneLabel: "", pendingCompression: null, turnCount: 9, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    startingRelationshipsDone: true,
+    characterFacts: [
+      { id: "pc", name: "Harry Potter", isPlayer: true, knownFacts: [], ignorantOf: [] },
+      { id: "ron", name: "Ron Weasley", knownFacts: [], ignorantOf: [] },
+      { id: "petunia", name: "Petunia Dursley", knownFacts: [], ignorantOf: [] },
+      { id: "mara", name: "Mara Vale", knownFacts: [], ignorantOf: [] },
+    ],
+    activeMessages: [
+      { id: "first", role: "gm", rawText: "Ron arrives.", prose: "Ron arrives.", turnNumber: 5, createdAt: "first" },
+      { id: "last", role: "gm", rawText: "Petunia arrives.", prose: "Petunia arrives.", turnNumber: 9, createdAt: "last" },
+    ],
+  };
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  vi.mocked(gemini.inferArrivalRelationships).mockReset().mockResolvedValue([]);
+  try {
+    saveApiKey("test-key");
+    vi.mocked(loadSessions).mockResolvedValue([session]);
+    saveActiveSessionId(session.id);
+    await act(async () => { root.render(createElement(GameView)); });
+    await vi.waitFor(() => expect(gemini.inferArrivalRelationships).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(gemini.inferArrivalRelationships).mock.calls.map(([request]) => [
+      request.anchorMessage.id, request.characters.map(({ id }) => id),
+    ])).toEqual([["first", ["ron"]], ["last", ["petunia", "mara"]]]);
+  } finally {
+    await act(async () => { root.unmount(); });
+    container.remove();
+    vi.mocked(gemini.inferArrivalRelationships).mockReset().mockResolvedValue([]);
     vi.unstubAllGlobals();
   }
 });

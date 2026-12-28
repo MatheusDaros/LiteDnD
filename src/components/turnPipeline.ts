@@ -7,7 +7,7 @@ import {
   assessSceneVolatility,
   assessItemsChanged,
   generateIdentityCard,
-  generateNpcThought,
+  deepenNpcThought,
   directSceneImagePrompt,
   evaluateTurnDecisions,
   extractLedgerUpdate,
@@ -31,6 +31,7 @@ import { stripDialogueMarkup } from "../lib/dialogue";
 import { applyLedgerPatch, diffInventory, type CampaignLedgerPatch, type LedgerRejection, isDead } from "../lib/ledger";
 import { retrievePreciseJournal } from "../lib/ledgerRetrieval";
 import { parseGmResponse, splitVoicedIntent } from "../lib/parser";
+import { extractInlineThoughts } from "../lib/inlineThoughts";
 import { canFileRecommendation, normalizeRecommendationFingerprint } from "../lib/narrator";
 import { narratorPromptOptions, resolveActiveNarrator } from "../lib/playerNarrator";
 import { loadPlayerProfile, loadUiConfig, savePlayerProfile } from "../lib/storage";
@@ -55,6 +56,7 @@ async function streamVisibleNarration(
   onProse: (prose: string) => void,
   onProgress?: TurnProgressHandler,
   dialogue = false,
+  characters: CharacterFacts[] = [],
 ) {
   let streamed = "";
   let pushed = "";
@@ -72,7 +74,8 @@ async function streamVisibleNarration(
   }
   function parseDraft() {
     frame = undefined;
-    const parsed = parseGmResponse(streamed);
+    const base = parseGmResponse(streamed);
+    const parsed = { ...base, prose: extractInlineThoughts(base.prose, characters).prose };
     publish(parsed, dialogue ? Boolean(streamed.trim()) : parsed.gmTick !== null || Boolean(parsed.prose));
   }
   try {
@@ -84,9 +87,15 @@ async function streamVisibleNarration(
         else if (frame === undefined) frame = requestAnimationFrame(parseDraft);
       },
     });
-    const parsed = parseGmResponse(raw);
+    const base = parseGmResponse(raw);
+    const extracted = extractInlineThoughts(base.prose, characters);
+    const parsed = { ...base, prose: extracted.prose };
     publish(parsed, dialogue ? Boolean(raw.trim()) : parsed.gmTick !== null || Boolean(parsed.prose));
-    return { raw, parsed };
+    return {
+      raw: extractInlineThoughts(raw, characters).prose,
+      parsed,
+      inlineThoughts: extracted.thoughts.map((thought) => ({ ...thought, id: crypto.randomUUID() })),
+    };
   } finally {
     if (frame !== undefined) cancelAnimationFrame(frame);
   }
@@ -414,7 +423,7 @@ export function replaceTurnMemorySnapshots(session: GameSession, messageId: stri
       // rollback, so variants and replay patches are dead weight — canon is solidified forever
       const canon = entry.canonIndex === undefined ? undefined : entry.variants?.[entry.canonIndex];
       const stripped = (entry.memoryBefore || entry.variants) ? {
-        ...entry, createdAt: canon?.createdAt ?? entry.createdAt,
+        ...entry, createdAt: canon?.createdAt ?? entry.createdAt, inlineThoughts: canon?.inlineThoughts ?? entry.inlineThoughts,
         memoryBefore: undefined, variants: undefined, canonIndex: undefined, ledgerPatch: undefined,
       } : entry;
       return entry.id === messageId && entry.role === "gm" ? { ...stripped, memoryBefore } : stripped;
@@ -435,6 +444,10 @@ export function turnRollbackBlockReason(session: GameSession, messageId?: string
   return undefined;
 }
 
+function inlineThoughtSeeds(thoughts: ChatMessage["inlineThoughts"]): ChatMessage["inlineThoughts"] {
+  return thoughts?.map(({ id, characterId, text, offset }) => ({ id, characterId, text, offset }));
+}
+
 export function buildEditedTurnSession(
   current: GameSession,
   messageId: string,
@@ -446,7 +459,13 @@ export function buildEditedTurnSession(
   if (!latest || latest.id !== messageId) return null;
   const memoryBefore = latest.memoryBefore ?? { characterFacts: current.characterFacts, ledger: current.ledger };
   const rolledBackFacts = withCurrentReferenceImages(memoryBefore.characterFacts, current.characterFacts);
-  const edited: ChatMessage = { ...latest, ...replacement, memoryBefore };
+  const edited: ChatMessage = {
+    ...latest,
+    ...replacement,
+    thoughts: undefined,
+    inlineThoughts: replacement.prose === latest.prose ? inlineThoughtSeeds(latest.inlineThoughts) : undefined,
+    memoryBefore,
+  };
   const playerInput = current.activeMessages.slice(0, index).findLast(
     ({ role, turnNumber }) => role === "player" && turnNumber === latest.turnNumber,
   )?.rawText ?? "";
@@ -602,6 +621,7 @@ export async function rewriteEditedTurnMemory({
           // the edit rewrote this turn's words and memory: any branched variants are answers to
           // the pre-edit fiction and must never be restorable — canon is the edit, solidified
           variants: undefined, canonIndex: undefined, ledgerPatch: undefined, thoughts: undefined,
+          inlineThoughts: latest.prose === replacement.prose ? inlineThoughtSeeds(latest.inlineThoughts) : undefined,
         } : entry),
       ...(latest.turnNumber === 1 ? { startingRelationshipsDone: false } : {}),
       characterFacts: withCurrentReferenceImages(ledgerUpdate.characterFacts, latestCurrent.characterFacts),
@@ -669,19 +689,19 @@ export async function runTurn({
     ?? startNarrationRecall({ session, input, apiKey, models, onRetry, onGenerationCost }));
   const journalMemories = recalled.memories;
   onProgress?.("planning");
-  const { raw, parsed } = await streamVisibleNarration({
+  const { raw, parsed, inlineThoughts } = await streamVisibleNarration({
     apiKey,
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
     prompt: buildNarrationContext(session, withPlayerWords(input, typedInput), opening, { ...narratorPromptOptions(), journalMemories, mayStartDanger: startsDanger || rollMayStartDanger(dice), ...(recalled.pressures?.length ? { systemPressures: recalled.pressures } : {}), ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
     onGenerationCost,
-  }, onProse, onProgress);
+  }, onProse, onProgress, false, session.characterFacts);
   if (!parsed.prose) throw new Error("No visible narration");
 
   const createdAt = new Date().toISOString();
   const message: ChatMessage = {
-    id: crypto.randomUUID(), role: "gm", turnNumber, rawText: raw, prose: parsed.prose,
+    id: crypto.randomUUID(), role: "gm", turnNumber, rawText: raw, prose: parsed.prose, inlineThoughts,
     gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors, createdAt,
   };
   const diceTranscript = dice ? {
@@ -880,7 +900,7 @@ export function switchTurnVariant({ session, messageId, canonIndex }: {
 
   const message: ChatMessage = {
     ...latest,
-    rawText: target.rawText, prose: target.prose, thoughts: undefined,
+    rawText: target.rawText, prose: target.prose, thoughts: undefined, inlineThoughts: target.inlineThoughts,
     gmTick: target.gmTick, vectors: target.vectors,
     sceneImageId: target.sceneImageId, scenePrompt: target.scenePrompt,
     variants: latest.variants.map((variant, index) => index === latest.canonIndex
@@ -996,20 +1016,20 @@ export async function regenerateTurn({
   const recall = await startNarrationRecall({ session: rollbackBase, input: playerInput, apiKey, models, onRetry, onGenerationCost });
 
   onProgress?.("planning");
-  const { raw, parsed } = await streamVisibleNarration({
+  const { raw, parsed, inlineThoughts } = await streamVisibleNarration({
     apiKey,
     model: models.narrationModel,
     thinkingLevel: models.narrationThinking,
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
     prompt: buildNarrationContext(rollbackBase, withPlayerWords(playerInput, replacementPlayer.typedInput), false, { ...narratorPromptOptions(), journalMemories: recall.memories, mayStartDanger: (!changedInput && Boolean(latest.danger)) || rollMayStartDanger(dice), ...(recall.pressures?.length ? { systemPressures: recall.pressures } : {}), ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
     onGenerationCost,
-  }, onProse, onProgress);
+  }, onProse, onProgress, false, rollbackBase.characterFacts);
   if (!parsed.prose) throw new Error("No visible narration");
 
   const createdAt = new Date().toISOString();
   const message: ChatMessage = {
     ...latest,
-    rawText: raw, prose: parsed.prose, thoughts: undefined,
+    rawText: raw, prose: parsed.prose, thoughts: undefined, inlineThoughts,
     gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors, createdAt,
     sceneImageId: undefined, scenePrompt: undefined,
     variants: undefined, canonIndex: undefined, ledgerPatch: undefined,
@@ -1085,6 +1105,7 @@ export async function regenerateTurn({
       const priorCanon: TurnVariant = {
         rawText: currentLatest.rawText, prose: currentLatest.prose, gmTick: currentLatest.gmTick, vectors: currentLatest.vectors,
         ledgerPatch: currentLatest.ledgerPatch, danger: currentLatest.danger, createdAt: currentLatest.createdAt,
+        inlineThoughts: currentLatest.inlineThoughts,
         sceneImageId: currentLatest.sceneImageId, scenePrompt: currentLatest.scenePrompt,
         sceneChanged: current.currentSceneLabel === currentLatest.prose,
       };
@@ -1093,7 +1114,7 @@ export async function regenerateTurn({
         : variant) ?? [priorCanon];
       message.variants = [...priorVariants, {
         rawText: raw, prose: parsed.prose, gmTick: message.gmTick, vectors: message.vectors,
-        ledgerPatch: message.ledgerPatch, danger, createdAt, sceneChanged: decisions.sceneChanged,
+        ledgerPatch: message.ledgerPatch, danger, createdAt, sceneChanged: decisions.sceneChanged, inlineThoughts,
       }].slice(-8);
       message.canonIndex = message.variants.length - 1;
     }
@@ -1289,7 +1310,7 @@ export async function runDialogueExchange({
       ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}),
     }),
     onGenerationCost,
-  }, onProse, onProgress, true);
+  }, onProse, onProgress, true, session.characterFacts);
   let text = stripDialogueMarkup(reply.prose).trim() || reply.prose;
   // the narrator voices the player's intent as a YOU: line — surface it as the player's rendered line
   const { voicedIntent, rest } = splitVoicedIntent(text);
@@ -1804,25 +1825,49 @@ export function ensureIdentityCard(sessionId: string, character: CharacterFacts,
 }
 
 /** Writes and saves one character's thought behind a committed GM message; null when they were not part of it. */
-export async function writeNpcThought(sessionId: string, messageId: string, characterId: string, { read, update, apiKey, models }: SessionAccess & Settings): Promise<string | null> {
+const deeperThoughtJobs = new Map<string, Promise<string | null>>();
+
+export function deepenInlineThought(sessionId: string, messageId: string, thoughtId: string, { read, update, apiKey, models }: SessionAccess & Settings): Promise<string | null> {
+  const key = JSON.stringify([sessionId, messageId, thoughtId]);
+  const pending = deeperThoughtJobs.get(key);
+  if (pending) return pending;
   const session = read();
   const message = session?.activeMessages.find(({ id, role }) => id === messageId && role === "gm");
-  const character = session?.characterFacts.find(({ id, isPlayer }) => id === characterId && !isPlayer);
-  if (!session || !message || !character) throw new Error("This moment is no longer part of the story.");
-  const saved = message.thoughts?.find((thought) => thought.characterId === characterId);
-  if (saved) return saved.text;
-  const text = await generateNpcThought({
-    apiKey, model: models.narrationModel, thinkingLevel: models.narrationThinking, session, message, character,
-    onGenerationCost: costReporter(sessionId, update, message.turnNumber),
+  const thought = message?.inlineThoughts?.find(({ id }) => id === thoughtId);
+  const character = thought && session?.characterFacts.find(({ id, isPlayer }) => id === thought.characterId && !isPlayer);
+  if (!session || !message || !thought || !character) return Promise.reject(new Error("This moment is no longer part of the story."));
+  if (thought.monologue) return Promise.resolve(thought.monologue);
+  const job = (async () => {
+    const monologue = await deepenNpcThought({
+      apiKey, model: models.narrationModel, thinkingLevel: "low", session, message, character, thought,
+      onGenerationCost: costReporter(sessionId, update, message.turnNumber),
+    });
+    if (!monologue.trim()) throw new Error("Google AI returned an invalid thought.");
+    let saved = false;
+    update((current) => {
+      const active = current.activeMessages.find(({ id, role }) => id === messageId && role === "gm");
+      const seed = active?.inlineThoughts?.find(({ id }) => id === thoughtId);
+      if (!active || !seed || seed.monologue) return current;
+      saved = true;
+      const inlineThoughts = active.inlineThoughts!.map((entry) => entry.id === thoughtId ? { ...entry, monologue } : entry);
+      const variants = active.variants?.map((variant, index) => index === active.canonIndex && variant.inlineThoughts?.some(({ id }) => id === thoughtId)
+        ? { ...variant, inlineThoughts: variant.inlineThoughts.map((entry) => entry.id === thoughtId ? { ...entry, monologue } : entry) }
+        : variant);
+      return {
+        ...current,
+        activeMessages: current.activeMessages.map((entry) => entry.id === messageId
+          ? { ...entry, inlineThoughts, ...(variants ? { variants } : {}) } : entry),
+      };
+    });
+    return saved ? monologue : null;
+  })();
+  deeperThoughtJobs.set(key, job);
+  void job.then(() => {
+    if (deeperThoughtJobs.get(key) === job) deeperThoughtJobs.delete(key);
+  }, () => {
+    if (deeperThoughtJobs.get(key) === job) deeperThoughtJobs.delete(key);
   });
-  if (!text) return null;
-  update((current) => ({
-    ...current,
-    // the thought belongs to these exact words; a rewrite that landed meanwhile has no use for it
-    activeMessages: current.activeMessages.map((entry) => entry.id === messageId && entry.prose === message.prose
-      ? { ...entry, thoughts: [...(entry.thoughts ?? []).filter((thought) => thought.characterId !== characterId), { characterId, text }] } : entry),
-  }));
-  return text;
+  return job;
 }
 
 export function ensureCharacterPortrait(sessionId: string, character: CharacterFacts, scene: string, { read, update, apiKey, models }: SessionAccess & Settings, context?: {

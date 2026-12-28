@@ -237,6 +237,14 @@ export interface NpcThought {
   text: string;
 }
 
+export interface InlineThought {
+  id: string;
+  characterId: string;
+  text: string;
+  offset: number;
+  monologue?: string;
+}
+
 export interface NpcAgenda {
   /** The durable core want driving this character. */
   want: string;
@@ -397,6 +405,7 @@ export interface TurnVariant {
   sceneImageId?: string;
   scenePrompt?: string;
   sceneChanged?: boolean;
+  inlineThoughts?: InlineThought[];
   createdAt: string;
 }
 
@@ -432,9 +441,9 @@ export interface ChatMessage {
   variants?: TurnVariant[];
   /** Which variant is canon; the message mirrors its narration, replay patch, and scene art. */
   canonIndex?: number;
-  /** What people were thinking behind these exact words, written on request in GM Mode — never sent to a model
-   *  and discarded whenever the words change. */
+  /** Legacy saved thoughts. New thoughts use inlineThoughts. */
   thoughts?: NpcThought[];
+  inlineThoughts?: InlineThought[];
   /** Extraction patch the canon generation committed — replaying it over memoryBefore restores canon's consequences. */
   ledgerPatch?: CampaignLedgerPatch;
   createdAt: string;

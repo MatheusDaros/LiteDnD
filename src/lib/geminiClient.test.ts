@@ -13,7 +13,8 @@ import {
   planDiceCheck,
   generateCharacterSuggestions,
   generateMusicTheme,
-  generateNpcThought,
+  buildDeeperThoughtPrompt,
+  deepenNpcThought,
   generateSceneImage,
   generateTurnaroundReferences,
   generateWorldBrief,
@@ -33,7 +34,7 @@ import {
   buildLedgerPatchSchema,
 } from "./geminiClient";
 import { buildNarrationContext, IMAGE_DIRECTION_SYSTEM_PROMPT } from "./prompts";
-import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "./types";
+import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession, type JournalEntry } from "./types";
 
 const sdk = vi.hoisted(() => ({
   options: [] as unknown[],
@@ -1468,42 +1469,136 @@ it("translates the player's action on a second try when the first call times out
   expect(sdk.generateContent).toHaveBeenCalledTimes(2);
 });
 
-describe("character thoughts", () => {
+describe("Go deeper monologue prompt", () => {
   const mara = {
-    id: "mara", name: "Mara", knownFacts: ["The bell was stolen at dawn."], ignorantOf: [], healthState: "wounded",
+    id: "mara", name: "Mara", role: "gatekeeper", knownFacts: [], ignorantOf: [],
     agenda: { want: "keep the gate", scheme: "blame the courier", leverage: "l", progress: "p" },
+    characterCard: { lesson: "Never trust a promise.", wantAndFear: "She wants peace.", attention: "hands", reactions: [], talk: "dry", contradiction: "c", selfControl: "guarded", memories: ["Her sister's song."] },
   };
-  const entry = (turnNumber: number, text: string, witnessIds = ["mara"]) => ({
-    id: text, turnNumber, kind: "event", text, provenance: "observed", actorIds: [], witnessIds, informedIds: [], importance: 3, tags: [], aboutEntryIds: [], status: "active", supersedes: [], createdAt: "",
+  const entry = (id: string, turnNumber: number, text: string, extra: Partial<JournalEntry> = {}): JournalEntry => ({
+    id, turnNumber, kind: "event", text, provenance: "observed", actorIds: [], witnessIds: ["mara"], informedIds: [],
+    importance: 3, tags: [], aboutEntryIds: [], status: "active", supersedes: [], createdAt: "", ...extra,
   });
-  const told = (id: string, turnNumber: number, prose: string) => ({ id, role: "gm", turnNumber, rawText: prose, prose, createdAt: "" });
-  const session = {
-    characterFacts: [mara], ledger: { ...createEmptyCampaignLedger(), journal: [entry(1, "A courier arrived."), entry(1, "A letter was hidden.", ["pc"]), { ...entry(1, "Mara was carried off asleep.", []), actorIds: ["mara"] },
-      entry(1, "The key is lost."), { ...entry(1, "The key was found."), supersedes: ["The key is lost."] },
-      entry(1, "The abbot is alive."), { ...entry(2, "The abbot is dead."), supersedes: ["The abbot is alive."] }, entry(2, "The gate burned.")] },
-    activeMessages: [told("g1", 1, '<speech speaker="Mara">"Move along."</speech>'), told("g2", 2, "Mara limps past.")],
+  const target = { id: "moment", role: "gm" as const, turnNumber: 2, rawText: "Rain.", prose: "Rain. <speech speaker=\"Mara\">“Stay.”</speech>", createdAt: "" };
+  const moment = {
+    ...session,
+    characterFacts: [mara],
+    ledger: { ...createEmptyCampaignLedger(), journal: [
+      entry("old", 1, "The key was lost."),
+      entry("new", 1, "The key was found.", { supersedes: ["old"] }),
+      entry("social", 1, "Mara forgave Ari.", { socialImpact: { targets: [{ id: "mara", trust: 1 }] } }),
+      entry("not-known", 1, "The bell rang.", { witnessIds: [], informedIds: [] }),
+      entry("stale-status", 1, "No longer current.", { status: "superseded" }),
+      entry("future", 3, "The gate burned."),
+    ] },
+    activeMessages: [
+      { id: "oldest", role: "player", turnNumber: 1, rawText: "Earlier.", prose: "Earlier.", createdAt: "" },
+      { id: "g1", role: "gm", turnNumber: 1, rawText: '<speech speaker="Mara">“Move along.”</speech>', prose: '<speech speaker="Mara">“Move along.”</speech>', createdAt: "" },
+      { id: "p2", role: "player", turnNumber: 2, rawText: "I wait.", prose: "I wait.", createdAt: "" },
+      { id: "g2", role: "gm", turnNumber: 2, rawText: "She looks away.", prose: "She looks away.", createdAt: "" },
+      { id: "p3", role: "player", turnNumber: 2, rawText: "I ask why.", prose: "I ask why.", createdAt: "" },
+      { ...target, inlineThoughts: [{ id: "seed", characterId: "mara", text: "Not now.", offset: 6 }] },
+    ],
   } as unknown as GameSession;
-  const promptFor = async (index: number) => {
-    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({ takesPart: true, stirred: "", memory: "", monologue: "Tired." }) });
-    await expect(generateNpcThought({ apiKey: "key", model: "m", session, character: mara, message: session.activeMessages[index] })).resolves.toBe("Tired.");
-    return String(sdk.generateContent.mock.lastCall?.[0].contents);
-  };
+  const thought = { id: "seed", characterId: "mara", text: "Not now.", offset: 6 };
 
-  it("tells an earlier moment only what had happened by then, and who is speaking", async () => {
-    const prompt = await promptFor(0);
-    expect(prompt).toContain('Mara: "Move along."');
-    for (const known of ["A courier arrived.", "The key was found.", "The abbot is alive."]) expect(prompt).toContain(known);
-    for (const later of ["The gate burned.", "stolen at dawn", "wounded", "blame the courier", "A letter was hidden.", "carried off asleep", "The key is lost.", "The abbot is dead."]) expect(prompt).not.toContain(later);
+  it("limits knowledge to the moment, adds the inline seed, and appends only three earlier monologues", () => {
+    const saved = moment.activeMessages.slice(0, -1).map((message, index) => ({
+      ...message,
+      inlineThoughts: [{ id: `used-${index}`, characterId: "mara", text: "Seed.", offset: 0, monologue: `Earlier ${index}.` }],
+    }));
+    saved.push({ ...moment.activeMessages.at(-1)!, inlineThoughts: [
+      { ...thought, monologue: "This moment." },
+      { id: "other-npc", characterId: "pc", text: "Seed.", offset: 0, monologue: "Not Mara." },
+    ] });
+    const prompt = buildDeeperThoughtPrompt({ ...moment, activeMessages: saved } as GameSession, target, mara, thought);
+    expect(prompt).toContain('Mara: “Move along.”');
+    expect(prompt).toContain("⟦thought⟧Not now.⟦/thought⟧");
+    expect(prompt).toContain('"wants":"keep the gate"');
+    expect(prompt).toContain("Mara forgave Ari.");
+    expect(prompt).toContain("The key was found.");
+    expect(prompt).toContain("No longer current.");
+    for (const excluded of ["The bell rang.", "The key was lost.", "The gate burned.", "This moment.", "Not Mara.", "Earlier 0.", "Earlier 1."]) expect(prompt).not.toContain(excluded);
+    for (const included of ["Earlier 2.", "Earlier 3.", "Earlier 4."]) expect(prompt).toContain(included);
+    expect(prompt).not.toContain("Earlier.");
+    expect(prompt).toContain("Their earlier monologues in this story.");
   });
 
-  it("uses everything true now for the latest moment", async () => {
-    const prompt = await promptFor(1);
-    expect(prompt).toContain("stolen at dawn");
-    expect(prompt).toContain("wounded");
+  it.each([
+    {
+      label: "later correction", thoughtTurn: 2, correctionTurn: 3, witnessIds: ["mara"], informedIds: [],
+      includedText: "Mara believes the key is safe.", excludedText: "Mara learns the key is cursed.",
+    },
+    {
+      label: "unheard correction", thoughtTurn: 3, correctionTurn: 2, witnessIds: [], informedIds: [],
+      includedText: "Mara believes the key is safe.", excludedText: "Mara learns the key is cursed.",
+    },
+    {
+      label: "informed correction", thoughtTurn: 3, correctionTurn: 2, witnessIds: [], informedIds: ["mara"],
+      includedText: "Mara learns the key is cursed.", excludedText: "Mara believes the key is safe.",
+    },
+  ])("uses only corrections this character knew at the moment: $label", ({ thoughtTurn, correctionTurn, witnessIds, informedIds, includedText, excludedText }) => {
+    const socialImpact = { targets: [{ id: "mara", trust: 1 }] };
+    const journal = [
+      entry("old-belief", 1, "Mara believes the key is safe.", { status: "superseded", socialImpact }),
+      entry("correction", correctionTurn, "Mara learns the key is cursed.", {
+        supersedes: ["old-belief"], witnessIds, informedIds,
+        socialImpact: { targets: [{ id: "mara", trust: -1 }] },
+      }),
+    ];
+    const messageAtMoment = { ...target, turnNumber: thoughtTurn };
+    const prompt = buildDeeperThoughtPrompt({
+      ...moment, ledger: { ...moment.ledger, journal },
+    }, messageAtMoment, mara, thought);
+    const contextLine = prompt.split("\n").find((line) => line.startsWith('{"role":'));
+    const context = JSON.parse(contextLine ?? "null");
+    expect(context.knows).toEqual([includedText]);
+    expect(context.historyWithHero).toEqual([includedText]);
+    expect(context.knows).not.toContain(excludedText);
+    expect(context.historyWithHero).not.toContain(excludedText);
   });
 
-  it("returns nothing for someone who was only talked about", async () => {
-    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({ takesPart: false, stirred: "", memory: "", monologue: "" }) });
-    await expect(generateNpcThought({ apiKey: "key", model: "m", session, character: mara, message: session.activeMessages[0] })).resolves.toBeNull();
+  it("does not restore a known memory when its correction is revoked", () => {
+    const socialImpact = { targets: [{ id: "mara", trust: 1 }] };
+    const journal = [
+      entry("old-belief", 1, "Mara believes the key is safe.", { status: "superseded", socialImpact }),
+      entry("revoked-correction", 2, "Mara learns the key is cursed.", {
+        status: "revoked", supersedes: ["old-belief"], witnessIds: ["mara"], informedIds: [],
+        socialImpact: { targets: [{ id: "mara", trust: -1 }] },
+      }),
+    ];
+    const prompt = buildDeeperThoughtPrompt({
+      ...moment, ledger: { ...moment.ledger, journal },
+    }, { ...target, turnNumber: 3 }, mara, thought);
+    const contextLine = prompt.split("\n").find((line) => line.startsWith('{"role":'));
+    const context = JSON.parse(contextLine ?? "null");
+    expect(context.knows).toEqual([]);
+    expect(context.historyWithHero).toBe("(none recorded)");
+  });
+
+  it("uses the explicit no-history value and omits the optional block when no other monologue exists", () => {
+    const prompt = buildDeeperThoughtPrompt({
+      ...moment, ledger: { ...createEmptyCampaignLedger(), journal: [] },
+    }, target, mara, thought);
+    expect(prompt).toContain('"historyWithHero":"(none recorded)"');
+    expect(prompt).not.toContain("## Already used");
+    expect(prompt).not.toContain("<thought");
+  });
+
+  it("keeps required character inputs present when an older save lacks them", () => {
+    const prompt = buildDeeperThoughtPrompt(moment, target, {
+      id: "mara", name: "Mara", knownFacts: [], ignorantOf: [],
+    }, thought);
+    expect(prompt).toContain('"role":null,"card":null,"wants":null');
+  });
+
+  it("uses the exact response schema, LOW thinking, narration model, and npc-thought cost kind", async () => {
+    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({ monologue: "The old song rises." }) });
+    await expect(deepenNpcThought({ apiKey, model: "gemini-helium", thinkingLevel: "high", session: moment, message: target, character: mara, thought }))
+      .resolves.toBe("The old song rises.");
+    const call = sdk.generateContent.mock.lastCall![0];
+    expect(call.model).toBe("gemini-helium");
+    expect(call.config.thinkingConfig.thinkingLevel).toBe("LOW");
+    expect(call.config.responseJsonSchema).toMatchObject({ required: ["monologue"], properties: { monologue: { type: "string" } } });
   });
 });

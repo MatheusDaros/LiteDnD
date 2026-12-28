@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
 import { drainQueuedGenerationCosts, flushQueuedGenerationCosts } from "../lib/generationCostQueue";
-import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, turnRollbackBlockReason, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, readTurnaroundGeneration, setCharacterPortrait, subscribeTurnaroundGeneration, turnaroundGenerationKey, switchTurnVariant, writeNpcThought, inferStartingRelationshipsInBackground, inferArrivalRelationshipsInBackground, type SessionUpdate } from "./turnPipeline";
+import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, turnRollbackBlockReason, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, readTurnaroundGeneration, setCharacterPortrait, switchTurnVariant, deepenInlineThought, inferStartingRelationshipsInBackground, inferArrivalRelationshipsInBackground, turnaroundGenerationKey, subscribeTurnaroundGeneration, type SessionUpdate } from "./turnPipeline";
 import type { DangerReading } from "../lib/types";
 import { buildDialogueContext } from "../lib/prompts";
 import { normalizePlayerMechanics, playerMechanics, rollDiceCheck, type DiceCheckPlan } from "../lib/dice";
@@ -18,7 +18,7 @@ const io = vi.hoisted(() => ({
   inferStartingRelationships: vi.fn(),
   inferArrivalRelationships: vi.fn(),
   generateIdentityCard: vi.fn(),
-  generateNpcThought: vi.fn(),
+  deepenNpcThought: vi.fn(),
   assessItemsChanged: vi.fn(),
   directSceneImagePrompt: vi.fn(),
   generateSceneImage: vi.fn(),
@@ -86,56 +86,119 @@ beforeEach(() => {
 describe("character thoughts", () => {
   const card = { lesson: "l", wantAndFear: "w", attention: "a", reactions: [{ when: "teased", does: "ends the talk" }], talk: "t", contradiction: "c", selfControl: "s", memories: ["Her brother drowned."] };
   const mara = { id: "mara", name: "Mara", knownFacts: [], ignorantOf: [], presentInScene: true, characterCard: card };
-  const told = { id: "g", role: "gm" as const, turnNumber: 1, rawText: "Mara shrugs.", prose: "Mara shrugs.", createdAt: "1" };
+  const seed = { id: "seed", characterId: "mara", text: "Let him look.", offset: 0 };
+  const told = { id: "g", role: "gm" as const, turnNumber: 1, rawText: "Mara shrugs.", prose: "Mara shrugs.", createdAt: "1", inlineThoughts: [seed] };
   function scene(message: Partial<import("../lib/types").ChatMessage> = {}) {
     const access = fixture();
     access.update((session) => ({ ...session, characterFacts: [mara], activeMessages: [{ ...told, ...message }] }));
     return access;
   }
 
-  it("saves one thought with the words it explains and reuses it", async () => {
-    const { read, update } = scene();
-    io.generateNpcThought.mockResolvedValue("Let him look.");
-    await expect(writeNpcThought(read().id, "g", "mara", { read, update, ...settings })).resolves.toBe("Let him look.");
-    await expect(writeNpcThought(read().id, "g", "mara", { read, update, ...settings })).resolves.toBe("Let him look.");
-    expect(io.generateNpcThought).toHaveBeenCalledTimes(1);
-    expect(read().activeMessages[0].thoughts).toEqual([{ characterId: "mara", text: "Let him look." }]);
-  });
-
-  it("drops a thought when the turn was rewritten while it was being written", async () => {
-    const { read, update } = scene();
-    io.generateNpcThought.mockImplementation(async () => {
-      update((session) => ({ ...session, activeMessages: [{ ...told, prose: "Mara laughs.", rawText: "Mara laughs." }] }));
-      return "Let him look.";
+  it("saves a monologue on the exact seed and reuses it", async () => {
+    const { read, update: write } = scene();
+    write((session) => ({ ...session, updatedAt: "2026-12-01T00:00:00.000Z" }));
+    const update: SessionUpdate = (transform, options) => write((current) => {
+      const next = transform(current);
+      return next && options?.touchUpdatedAt !== false
+        ? { ...next, updatedAt: new Date(Date.parse(current.updatedAt) + 1).toISOString() }
+        : next;
     });
-    await writeNpcThought(read().id, "g", "mara", { read, update, ...settings });
-    expect(read().activeMessages[0].thoughts).toBeUndefined();
+    io.deepenNpcThought.mockResolvedValue("The old fear returns.");
+    await expect(deepenInlineThought("s", "g", "seed", { read, update, ...settings })).resolves.toBe("The old fear returns.");
+    await expect(deepenInlineThought("s", "g", "seed", { read, update, ...settings })).resolves.toBe("The old fear returns.");
+    expect(io.deepenNpcThought).toHaveBeenCalledTimes(1);
+    expect(read().activeMessages[0].inlineThoughts?.[0]).toEqual({ ...seed, monologue: "The old fear returns." });
+    expect(read().updatedAt).toBe("2026-12-01T00:00:00.001Z");
   });
 
-  it("saves nothing for someone who was only talked about, or when writing fails", async () => {
+  it("keeps inline thoughts through an edit only when the prose is unchanged", () => {
+    const savedThought = { ...seed, monologue: "Mara weighs her words." };
+    const { read } = scene({ inlineThoughts: [savedThought] });
+    const unchanged = buildEditedTurnSession(read(), "g", {
+      rawText: "Mara shrugs. The suggestions changed.", prose: "Mara shrugs.",
+    });
+    const changed = buildEditedTurnSession(read(), "g", { rawText: "Mara laughs.", prose: "Mara laughs." });
+    expect(unchanged?.session.activeMessages[0].inlineThoughts).toEqual([seed]);
+    expect(changed?.session.activeMessages[0].inlineThoughts).toBeUndefined();
+  });
+
+  it.each([
+    { label: "suggestions-only edit", prose: "Mara shrugs.", rawText: "Mara shrugs. The suggestions changed.", keepThoughts: true },
+    { label: "prose edit", prose: "Mara laughs.", rawText: "Mara laughs.", keepThoughts: false },
+  ])("keeps inline thoughts through a memory rewrite only when the prose is unchanged: $label", async ({ prose, rawText, keepThoughts }) => {
+    const savedThought = { ...seed, monologue: "Mara weighs her words." };
+    const baselineLedger = createEmptyCampaignLedger();
+    const access = scene({
+      inlineThoughts: [savedThought],
+      memoryBefore: { characterFacts: [], ledger: baselineLedger },
+    });
+    access.update((current) => ({
+      ...current, characterFacts: [], ledger: baselineLedger, startingRelationshipsDone: true,
+    }));
+    await rewriteEditedTurnMemory({
+      ...settings, ...access, messageId: "g", replacement: { prose, rawText },
+    });
+    const savedThoughts = access.read().activeMessages[0].inlineThoughts;
+    if (keepThoughts) expect(savedThoughts).toEqual([seed]);
+    else expect(savedThoughts).toBeUndefined();
+  });
+
+  it("deduplicates simultaneous requests and discards results after the seed disappears", async () => {
     const { read, update } = scene();
-    io.generateNpcThought.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error("busy"));
-    await expect(writeNpcThought(read().id, "g", "mara", { read, update, ...settings })).resolves.toBeNull();
-    await expect(writeNpcThought(read().id, "g", "mara", { read, update, ...settings })).rejects.toThrow("busy");
-    expect(read().activeMessages[0].thoughts).toBeUndefined();
+    let resolve!: (text: string) => void;
+    io.deepenNpcThought.mockReturnValue(new Promise<string>((done) => { resolve = done; }));
+    const first = deepenInlineThought("s", "g", "seed", { read, update, ...settings });
+    const second = deepenInlineThought("s", "g", "seed", { read, update, ...settings });
+    expect(first).toBe(second);
+    const edited = buildEditedTurnSession(read(), "g", { rawText: "Mara laughs.", prose: "Mara laughs." })!;
+    update(() => edited.session);
+    resolve("Discard this.");
+    await expect(first).resolves.toBeNull();
+    expect(io.deepenNpcThought).toHaveBeenCalledOnce();
+    expect(read().activeMessages[0].inlineThoughts?.[0].monologue).toBeUndefined();
   });
 
-  it("forgets thoughts when another telling of the turn becomes canon", () => {
-    const memoryBefore = { characterFacts: [mara], ledger: fixture().read().ledger };
-    const { read } = scene({ memoryBefore, canonIndex: 1, thoughts: [{ characterId: "mara", text: "Let him look." }], variants: [
-      { rawText: "Mara nods.", prose: "Mara nods.", createdAt: "0", ledgerPatch: {} },
-      { rawText: told.rawText, prose: told.prose, createdAt: "1", ledgerPatch: {} },
-    ] });
+  it("discards a late monologue after its turn is rewound", async () => {
+    const { read, update } = scene();
+    let resolve!: (text: string) => void;
+    io.deepenNpcThought.mockReturnValue(new Promise<string>((done) => { resolve = done; }));
+    const pending = deepenInlineThought("s", "g", "seed", { read, update, ...settings });
+    update((session) => ({ ...session, activeMessages: [] }));
+    resolve("No longer active.");
+    await expect(pending).resolves.toBeNull();
+    expect(read().activeMessages).toEqual([]);
+  });
+
+  it("shows a rejected generation can be retried without saving whitespace", async () => {
+    const { read, update } = scene();
+    io.deepenNpcThought.mockRejectedValueOnce(new Error("busy")).mockResolvedValueOnce("  ");
+    await expect(deepenInlineThought("s", "g", "seed", { read, update, ...settings })).rejects.toThrow("busy");
+    await expect(deepenInlineThought("s", "g", "seed", { read, update, ...settings })).rejects.toThrow();
+    expect(read().activeMessages[0].inlineThoughts?.[0].monologue).toBeUndefined();
+  });
+
+  it("keeps each variant's own seeds when canon changes", () => {
+    const other = { ...seed, id: "other", text: "She remembers." };
+    const { read } = scene({
+      inlineThoughts: [seed],
+      canonIndex: 1,
+      memoryBefore: { characterFacts: [mara], ledger: fixture().read().ledger },
+      variants: [
+        { rawText: "Mara nods.", prose: "Mara nods.", createdAt: "0", ledgerPatch: {}, inlineThoughts: [other] },
+        { rawText: told.rawText, prose: told.prose, createdAt: "1", ledgerPatch: {}, inlineThoughts: [seed] },
+      ],
+    });
     const switched = switchTurnVariant({ session: read(), messageId: "g", canonIndex: 0 });
-    expect(switched?.activeMessages[0].prose).toBe("Mara nods.");
-    expect(switched?.activeMessages[0].thoughts).toBeUndefined();
+    expect(switched?.activeMessages[0].inlineThoughts).toEqual([other]);
   });
 
   it("keeps thoughts and private memories out of the dialogue prompt", () => {
-    const { read } = scene({ dialogue: true, thoughts: [{ characterId: "mara", text: "Let him look." }] });
+    const { read } = scene({ dialogue: true, inlineThoughts: [{ ...seed, monologue: "Do not reveal this." }], thoughts: [{ characterId: "mara", text: "Old legacy thought." }] });
     const prompt = buildDialogueContext(read(), "I wave", { participantIds: ["mara"] });
     expect(prompt).toContain("ends the talk");
     expect(prompt).not.toContain("Let him look.");
+    expect(prompt).not.toContain("Do not reveal this.");
+    expect(prompt).not.toContain("Old legacy thought.");
     expect(prompt).not.toContain("Her brother drowned.");
   });
 });
@@ -158,6 +221,29 @@ describe("turn rollback eligibility", () => {
 });
 
 describe("turn pipeline", () => {
+  it("hides streamed and committed thought tags while saving the clean seed at its prose offset", async () => {
+    const { read, update } = fixture();
+    const mara = { id: "mara", name: "Mara", knownFacts: [], ignorantOf: [], isPlayer: false };
+    update((session) => ({ ...session, characterFacts: [mara] }));
+    const chunks: string[] = [];
+    io.streamNarration.mockImplementationOnce(async ({ onChunk }) => {
+      onChunk('<gm_tick>private</gm_tick>A <thought character="Mara">Not yet');
+      chunks.push(onProse.mock.lastCall?.[0] ?? "");
+      onChunk("</thought>B.");
+      chunks.push(onProse.mock.lastCall?.[0] ?? "");
+      return '<gm_tick>private</gm_tick>A <thought character="Mara">Not yet</thought>B.';
+    });
+    const onProse = vi.fn();
+    await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse, onFactsError: vi.fn() });
+    expect(chunks[0]).not.toContain("Not yet");
+    expect(chunks[1]).not.toContain("Not yet");
+    expect(read().activeMessages[0]).toMatchObject({
+      prose: "A B.", inlineThoughts: [{ characterId: "mara", text: "Not yet", offset: 2 }],
+    });
+    expect(read().activeMessages[0].rawText).not.toContain("<thought");
+    expect(io.extractLedgerUpdate.mock.lastCall?.[0].latestGmRaw).not.toContain("<thought");
+  });
+
   it("streams only prose, records a turn, and signals opening scene art", async () => {
     const { read, update } = fixture();
     update((session) => ({ ...session, narrationTweaks: ["Slow the pacing.", "Increase the difficulty."] }));

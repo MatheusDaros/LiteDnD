@@ -4,7 +4,7 @@ import { validDangerReading } from "./danger";
 import { validDiceCheckPlan, validDiceRoll, validPendingDiceCheck } from "./dice";
 import { parseCampaignLedgerPatch } from "./ledger";
 import { defaultPlayerProfile, validPlayerProfile, type PlayerProfile } from "./narrator";
-import { DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, GENERATION_COST_KINDS, type ActiveDialogue, type CampaignLedger, type CharacterFacts, type GameSession, type GenerationCostEntry, type InventoryHolder, type ModelConfig, type MusicTheme, type UiConfig } from "./types";
+import { DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, GENERATION_COST_KINDS, type ActiveDialogue, type CampaignLedger, type CharacterFacts, type GameSession, type GenerationCostEntry, type InlineThought, type InventoryHolder, type ModelConfig, type MusicTheme, type UiConfig } from "./types";
 import { ownedImageIds } from "./sessionImages";
 import { ownedAudioIds } from "./sessionAudio";
 
@@ -728,6 +728,11 @@ const validInventoryDeltaLine = (line: unknown): boolean => {
 
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 const text = (value: unknown): value is string => typeof value === "string";
+function validInlineThought(value: unknown): value is InlineThought {
+  return record(value) && text(value.id) && text(value.characterId) && text(value.text) &&
+    typeof value.offset === "number" && Number.isInteger(value.offset) && value.offset >= 0 &&
+    (value.monologue === undefined || text(value.monologue));
+}
 const validLedgerPatch = (value: unknown) => {
   try {
     parseCampaignLedgerPatch(value);
@@ -909,11 +914,13 @@ export function validBundleSession(value: unknown): value is GameSession {
           [variant.gmTick, variant.sceneImageId, variant.scenePrompt].every(optionalText) &&
           (variant.sceneChanged === undefined || typeof variant.sceneChanged === "boolean") &&
           (variant.vectors === undefined || strings(variant.vectors)) &&
+          (variant.inlineThoughts === undefined || records(variant.inlineThoughts, validInlineThought)) &&
           (variant.ledgerPatch === undefined || validLedgerPatch(variant.ledgerPatch)) &&
           (variant.danger === undefined || validDangerReading(variant.danger));
       }))) &&
       (message.canonIndex === undefined || count(message.canonIndex)) &&
       (message.thoughts === undefined || records(message.thoughts, (thought) => text(thought.characterId) && text(thought.text))) &&
+      (message.inlineThoughts === undefined || records(message.inlineThoughts, validInlineThought)) &&
       (message.ledgerPatch === undefined || validLedgerPatch(message.ledgerPatch))) &&
     validFacts &&
     validCampaignLedger(ledger, characterIds) &&

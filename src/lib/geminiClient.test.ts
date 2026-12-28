@@ -1668,6 +1668,27 @@ describe("Go deeper monologue prompt", () => {
     expect(context.historyWithHero).toBe("(none recorded)");
   });
 
+  it("includes a neutral arrival tie in the NPC's deeper-thought history", () => {
+    const tieText = "Mara and Ari once shared a secret.";
+    const journal = [
+      entry("prior-tie-mara", 2, tieText, {
+        kind: "relationship", witnessIds: [], informedIds: ["mara"],
+      }),
+      entry("unmarked-relationship", 2, "An unmarked relationship entry.", {
+        kind: "relationship", witnessIds: [], informedIds: ["mara"],
+      }),
+    ];
+    const prompt = buildDeeperThoughtPrompt({
+      ...moment, ledger: { ...moment.ledger, journal },
+    }, target, mara, thought);
+    const contextLine = prompt.split("\n").find((line) => line.startsWith('{"role":'));
+    const context = JSON.parse(contextLine ?? "null");
+
+    expect(context.historyWithHero).toEqual([tieText]);
+    expect(context.knows).toContain(tieText);
+    expect(context.historyWithHero).not.toContain("An unmarked relationship entry.");
+  });
+
   it("uses the explicit no-history value and omits the optional block when no other monologue exists", () => {
     const prompt = buildDeeperThoughtPrompt({
       ...moment, ledger: { ...createEmptyCampaignLedger(), journal: [] },

@@ -1884,7 +1884,11 @@ export function buildDeeperThoughtPrompt(session: GameSession, message: ChatMess
   const superseded = new Set(known.flatMap(({ supersedes }) => supersedes));
   const knownAtMoment = known.filter(({ id, status }) => status !== "revoked" && !superseded.has(id));
   const knows = knownAtMoment.slice(-20).map(({ text }) => text);
-  const history = knownAtMoment.filter((entry) => entry.socialImpact?.targets.some(({ id }) => id === character.id)).map(({ text }) => text);
+  const inferredTieIds = new Set([`starting-relationship-${character.id}`, `prior-tie-${character.id}`]);
+  const history = knownAtMoment.filter((entry) =>
+    entry.socialImpact?.targets.some(({ id }) => id === character.id) ||
+    (entry.kind === "relationship" && inferredTieIds.has(entry.id)))
+    .map(({ text }) => text);
   const moment = `${message.prose.slice(0, thought.offset)}⟦thought⟧${thought.text}⟦/thought⟧${message.prose.slice(thought.offset)}`;
   const blocks = [
     DEEPEN_NPC_THOUGHT_PROMPT.replaceAll("{NAME}", character.name).replace("{JSON: role, card (characterCard incl. memories and selfControl), wants (agenda.want), historyWithHero, knows}", JSON.stringify({

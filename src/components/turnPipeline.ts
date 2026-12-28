@@ -1212,20 +1212,6 @@ export async function extractDialogueBatch({ read, update, apiKey, models, onRet
           void ensureIdentityCard(session.id, character, session.currentSceneLabel, { apiKey, models, read, update }, turnNumber).catch(() => undefined);
         }
       }
-      const playerLocation = written.ledger.playerLocationId;
-      const departed = dialogue.participantIds.filter((id) => {
-        const character = written.characterFacts.find(({ id: characterId }) => characterId === id);
-        return character?.presentInScene === false ||
-          Boolean(playerLocation && character?.locationId && character.locationId !== playerLocation);
-      });
-      if (departed.length) {
-        const activeDialogue = read()?.activeDialogue;
-        if (activeDialogue && departed.length >= activeDialogue.participantIds.length) {
-          await exitDialogue({ read, update, apiKey, models, onRetry });
-        } else if (activeDialogue) {
-          await changeDialogueParticipants({ read, update, apiKey, models, onRetry, joining: [], leaving: departed });
-        }
-      }
     }
     return true;
   } catch (error) {

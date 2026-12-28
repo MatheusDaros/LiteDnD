@@ -27,6 +27,7 @@ vi.mock("@/lib/geminiClient", async (importOriginal) => ({
   assessDanger: vi.fn().mockResolvedValue(undefined),
   evaluateTurnDecisions: vi.fn().mockResolvedValue({ sceneChanged: false, chapterBoundary: false, isOocCompress: false }),
   extractLedgerUpdate: vi.fn().mockResolvedValue({}),
+  inferStartingRelationships: vi.fn().mockResolvedValue([]),
 }));
 vi.mock("@/lib/dialogue", { spy: true });
 vi.mock("@/lib/characterLinks", { spy: true });
@@ -89,6 +90,70 @@ it("does not reparse the committed transcript or rebuild its matcher for 50 stre
   } finally {
     await act(async () => { finish(); await turn; root.unmount(); });
     container.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("waits for opening extraction before inferring relationships from the cast", async () => {
+  vi.resetModules();
+  const { default: GameView } = await import("./GameView");
+  const pipeline = await vi.importActual<typeof import("./turnPipeline")>("./turnPipeline");
+  const stamp = "2026-12-01T00:00:00Z";
+  const session: GameSession = {
+    id: "opening-extraction-race", title: "At the pier", createdAt: stamp, updatedAt: stamp,
+    worldPrompt: "A coastal city.", characterPrompt: "A courier.", difficulty: "sandbox",
+    chapters: [], ledger: createEmptyCampaignLedger(), visualContinuityLedger: "",
+    currentSceneLabel: "", pendingCompression: null, turnCount: 0, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    characterFacts: [
+      { id: "pc", name: "Ari", isPlayer: true, knownFacts: [], ignorantOf: [] },
+      { id: "preset", name: "Mara", knownFacts: [], ignorantOf: [] },
+    ],
+    activeMessages: [],
+  };
+  let finishExtraction!: (patch: Awaited<ReturnType<typeof gemini.extractLedgerUpdate>>) => void;
+  const extraction = new Promise<Awaited<ReturnType<typeof gemini.extractLedgerUpdate>>>((resolve) => { finishExtraction = resolve; });
+  let turn: ReturnType<typeof pipeline.runTurn> | undefined;
+  vi.mocked(runTurn).mockImplementation((options) => {
+    turn = pipeline.runTurn(options);
+    return turn;
+  });
+  vi.mocked(gemini.extractLedgerUpdate).mockReturnValueOnce(extraction);
+  vi.mocked(gemini.inferStartingRelationships).mockClear().mockResolvedValue([]);
+  vi.mocked(gemini.streamNarration).mockResolvedValueOnce("The tide moves against the stone.");
+
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  try {
+    saveApiKey("test-key");
+    vi.mocked(loadSessions).mockResolvedValue([session]);
+    saveActiveSessionId(session.id);
+    await act(async () => { root.render(createElement(GameView)); });
+    await act(async () => {
+      Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
+        .find((button) => button.textContent?.includes("Begin Story"))?.click();
+    });
+
+    const automation = (window as unknown as {
+      litednd: { readState: (id?: string) => GameSession | null };
+    }).litednd;
+    await vi.waitFor(() => expect(automation.readState(session.id)?.activeMessages.some(({ role }) => role === "gm")).toBe(true));
+    expect(gemini.inferStartingRelationships).not.toHaveBeenCalled();
+
+    finishExtraction({ characters: [{ id: "introduced", name: "Nell" }] });
+    await act(async () => { await turn; });
+    expect(gemini.inferStartingRelationships).toHaveBeenCalledOnce();
+    expect(vi.mocked(gemini.inferStartingRelationships).mock.calls[0][0].session.characterFacts.map(({ id }) => id))
+      .toEqual(["pc", "preset", "introduced"]);
+  } finally {
+    finishExtraction({});
+    await act(async () => { if (turn) await turn; root.unmount(); });
+    container.remove();
+    vi.mocked(runTurn).mockReset();
+    vi.mocked(gemini.extractLedgerUpdate).mockResolvedValue({});
+    vi.mocked(gemini.inferStartingRelationships).mockReset().mockResolvedValue([]);
     vi.unstubAllGlobals();
   }
 });

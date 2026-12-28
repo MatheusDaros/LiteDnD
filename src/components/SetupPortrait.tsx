@@ -80,9 +80,14 @@ export function SetupPortrait({ portrait, onChange, onGenerate, onTweak, onPendi
           {portrait && <button type="button" className="subtle-button px-2 text-xs" disabled={locked || Boolean(pending)}
             onClick={() => { onChange(undefined); setError(""); }}>Remove</button>}
         </div>
-        {portrait && <form className="mt-2 flex items-center gap-1.5" onSubmit={(event) => void revisePortrait(event)}>
+        {portrait && <form className="mt-2 flex items-end gap-1.5" onSubmit={(event) => void revisePortrait(event)}>
           <label htmlFor="portrait-tweak" className="sr-only">Portrait tweak</label>
-          <input id="portrait-tweak" className="field min-w-0 flex-1 px-2! py-1.5! text-xs!" value={tweak} disabled={locked || Boolean(pending)}
+          <textarea id="portrait-tweak" rows={1} className="field field-sizing-content max-h-24 min-h-8 min-w-0 flex-1 resize-none overflow-y-auto px-2! py-1.5! text-xs!" value={tweak} disabled={locked || Boolean(pending)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              if (tweak.trim()) event.currentTarget.form?.requestSubmit();
+            }}
             placeholder="Make the cloak darker…" onChange={(event) => setTweak(event.target.value)} />
           <button type="submit" className="button shrink-0 px-2! py-1.5! text-xs!" disabled={!tweak.trim() || locked || Boolean(pending)}>Tweak portrait</button>
         </form>}

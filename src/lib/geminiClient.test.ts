@@ -7,6 +7,7 @@ import {
   directSceneImagePrompt,
   evaluateTurnDecisions,
   extractLedgerUpdate,
+  inferStartingRelationships,
   generateCampaignTitle,
   planDiceCheck,
   generateCharacterSuggestions,
@@ -633,6 +634,49 @@ describe("mechanics and scene direction", () => {
     expect(sdk.generateContent).toHaveBeenCalledWith(expect.objectContaining({
       config: expect.objectContaining({ thinkingConfig: { thinkingLevel: "HIGH" } }),
     }));
+  });
+
+  it("infers starting relationships with a closed NPC-id schema and minimal thinking", async () => {
+    const relationshipSession: GameSession = {
+      ...session,
+      worldPrompt: "The Salted Lantern is a quiet inn.",
+      characterPrompt: "Ari Vance is a courier whose sister Mara owns the inn.",
+      characterFacts: [
+        { id: "ari", name: "Ari Vance", isPlayer: true, knownFacts: [], ignorantOf: [] },
+        { id: "mara-vale", name: "Mara Vale", role: "innkeeper", knownFacts: [], ignorantOf: [] },
+      ],
+    };
+    sdk.generateContent.mockResolvedValueOnce({
+      text: JSON.stringify({ relationships: [{ characterId: "mara-vale", history: "Mara is Ari's estranged sister.", trust: -1, warmth: -1, respect: 0 }] }),
+    });
+    await expect(inferStartingRelationships({ apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session: relationshipSession }))
+      .resolves.toEqual([{ characterId: "mara-vale", history: "Mara is Ari's estranged sister.", trust: -1, warmth: -1, respect: 0 }]);
+    const call = sdk.generateContent.mock.calls[0][0];
+    const schema = call.config.responseJsonSchema;
+    expect(call.contents).toContain("Decide how the player character and each listed character already know each other before the story starts, using only what the world brief and character sheet establish or clearly imply, including the canon of a named setting. Return one item per listed character who has an established shared history — family, friend, rival, mentor, enemy, former lover, debtor, schoolmate, employer — and omit everyone else: they start as strangers. history: one sentence stating the tie and where it stands now. trust, warmth and respect: where that character's disposition toward the player character starts, each from -2 to 2 (0 neutral, ±1 notable, ±2 defining); respect covers both admiration and fear.");
+    expect(call.contents).toContain("Mara Vale");
+    expect(call.config.thinkingConfig).toEqual({ thinkingLevel: "MINIMAL" });
+    expect(schema.required).toContain("relationships");
+    expect(schema.properties.relationships.items.required).toEqual(["characterId", "history", "trust", "warmth", "respect"]);
+    expect(schema.properties.relationships.items.properties.characterId.enum).toEqual(["mara-vale"]);
+    expect(schema.properties.relationships.items.properties.trust).toMatchObject({ minimum: -2, maximum: 2 });
+    expect(schema.properties.relationships.items.properties.warmth).toMatchObject({ minimum: -2, maximum: 2 });
+    expect(schema.properties.relationships.items.properties.respect).toMatchObject({ minimum: -2, maximum: 2 });
+  });
+
+  it("rejects starting relationship results that name an unknown character", async () => {
+    const relationshipSession: GameSession = {
+      ...session,
+      characterFacts: [
+        { id: "ari", name: "Ari Vance", isPlayer: true, knownFacts: [], ignorantOf: [] },
+        { id: "mara-vale", name: "Mara Vale", knownFacts: [], ignorantOf: [] },
+      ],
+    };
+    sdk.generateContent.mockResolvedValueOnce({
+      text: JSON.stringify({ relationships: [{ characterId: "unknown", history: "Ari's sister.", trust: 0, warmth: 1, respect: 0 }] }),
+    });
+    await expect(inferStartingRelationships({ apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session: relationshipSession }))
+      .rejects.toThrow("invalid starting relationships");
   });
 
   it("rejects malformed operation types instead of guessing a ledger mutation", async () => {

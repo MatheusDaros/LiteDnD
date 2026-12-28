@@ -17,7 +17,7 @@ export function InfoTip({ text, label = "More information", icon = <Info size={1
         {icon}
       </button>
       <span role="tooltip" id={tipId}
-        className={`absolute bottom-full z-30 mb-1.5 w-52 ${align === "center" ? "left-1/2 -translate-x-1/2" : "-left-16"} rounded-lg border border-stone-700 bg-stone-900/95 px-2.5 py-2 text-xs leading-snug text-stone-300 shadow-xl shadow-black/40 ${open ? "block" : "hidden group-hover/tip:block group-focus-within/tip:block"}`}>
+        className={`absolute bottom-full z-30 mb-1.5 w-52 max-w-[calc(100vw-2rem)] ${align === "center" ? "left-1/2 -translate-x-1/2" : "left-0"} rounded-lg border border-stone-700 bg-stone-900/95 px-2.5 py-2 text-xs leading-snug text-stone-300 shadow-xl shadow-black/40 ${open ? "block" : "hidden group-hover/tip:block group-focus-within/tip:block"}`}>
         {text}
       </span>
     </span>

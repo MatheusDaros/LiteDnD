@@ -887,6 +887,7 @@ export function validBundleSession(value: unknown): value is GameSession {
     ["sandbox", "easy", "normal", "hard"].includes(String(value.difficulty)) &&
     (value.playerMechanics === undefined || record(value.playerMechanics)) &&
     (value.pendingDiceCheck === undefined || validPendingDiceCheck(value.pendingDiceCheck)) &&
+    (value.startingRelationshipsDone === undefined || typeof value.startingRelationshipsDone === "boolean") &&
     count(value.turnCount) && strings(value.recentSceneImageIds) &&
     (pendingCompression === null || (record(pendingCompression) && text(pendingCompression.reason) && text(pendingCompression.suggestedTitle))) &&
     records(chapters, (chapter) => [chapter.id, chapter.title, chapter.summary, chapter.compressedAt].every(text) &&

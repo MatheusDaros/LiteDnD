@@ -20,6 +20,7 @@ const costKindLabels: Record<GenerationCostKind, string> = {
   "dice-check-assessment": "Dice assessment",
   "dice-check-plan": "Dice planning",
   "ledger-extraction": "Memory extraction",
+  "starting-relationships": "Starting relationships",
   "chapter-compression": "Chapter summaries",
   "identity-card": "Identity card",
   "npc-thought": "Character thought",

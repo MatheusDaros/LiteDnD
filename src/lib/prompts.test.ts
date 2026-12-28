@@ -112,6 +112,13 @@ it("keeps extraction input compact instead of resending the whole chapter transc
   expect(prompt.length).toBeLessThan(12400);
 });
 
+it("leaves starting relationships to the dedicated inference call", async () => {
+  const { buildLedgerExtractionPrompt } = await import("./prompts");
+  const session = fixture();
+  expect(buildLedgerExtractionPrompt(session, "Ari meets Mara.", "I enter the tavern."))
+    .not.toContain("Opening turn: for each named character");
+});
+
 
 it("keeps the opening goal and recent aftermath in chapter decision context", async () => {
   const session = fixture();

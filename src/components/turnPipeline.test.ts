@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
 import { drainQueuedGenerationCosts, flushQueuedGenerationCosts } from "../lib/generationCostQueue";
-import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, turnRollbackBlockReason, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, writeNpcThought, type SessionUpdate } from "./turnPipeline";
+import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, turnRollbackBlockReason, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, writeNpcThought, inferStartingRelationshipsInBackground, type SessionUpdate } from "./turnPipeline";
 import type { DangerReading } from "../lib/types";
 import { buildDialogueContext } from "../lib/prompts";
 import { normalizePlayerMechanics, playerMechanics, rollDiceCheck, type DiceCheckPlan } from "../lib/dice";
@@ -15,6 +15,7 @@ const io = vi.hoisted(() => ({
   recallNarrationJournalMemories: vi.fn(),
   evaluateTurnDecisions: vi.fn(),
   extractLedgerUpdate: vi.fn(),
+  inferStartingRelationships: vi.fn(),
   generateIdentityCard: vi.fn(),
   generateNpcThought: vi.fn(),
   assessItemsChanged: vi.fn(),
@@ -71,6 +72,7 @@ beforeEach(() => {
   io.bakePlayerAction.mockImplementation(async ({ input }) => input);
   io.evaluateTurnDecisions.mockResolvedValue({ sceneChanged: false, chapterBoundary: false, isOocCompress: false });
   io.extractLedgerUpdate.mockResolvedValue({});
+  io.inferStartingRelationships.mockResolvedValue([]);
   io.generateIdentityCard.mockResolvedValue({
     characterCard: { lesson: "l", wantAndFear: "w", attention: "a", reactions: [{ when: "teased", does: "ends the talk" }], talk: "short and dry", contradiction: "c", selfControl: "tight", memories: [] },
     agenda: { want: "protect the gate", scheme: "stall strangers", leverage: "the keys", progress: "watching" },
@@ -1329,9 +1331,11 @@ describe("turn branching", () => {
 
   it("switches canon deterministically, replaying the target variant's extraction", () => {
     const session = branchedSession();
+    session.startingRelationshipsDone = true;
     session.declinedDiceChecks = [{ anchorMessageId: "g1", rawInput: "open the door", difficulty: "normal", plan: dicePlanFixture() }];
     const switched = switchTurnVariant({ session, messageId: "g1", canonIndex: 0 });
     expect(switched).not.toBeNull();
+    expect(switched!.startingRelationshipsDone).toBe(false);
     expect(switched?.declinedDiceChecks).toEqual([]);
     const message = switched!.activeMessages[1];
     expect(message.prose).toBe("The door opens quietly.");
@@ -1615,6 +1619,225 @@ describe("turn branching", () => {
     expect(solidified.sceneImageId).toBe(io.saveSceneImage.mock.calls[0][0]);
     expect(solidified.scenePrompt).toContain("A quiet doorway");
     expect(io.deleteSceneImages).not.toHaveBeenCalled();
+  });
+});
+
+describe("starting relationship inference", () => {
+  const openingMessage = { id: "opening", role: "gm" as const, turnNumber: 1, rawText: "Ari enters.", prose: "Ari enters.", createdAt: "opening" };
+  const player = { id: "ari", name: "Ari Vance", isPlayer: true, knownFacts: [], ignorantOf: [] };
+  const npc = { id: "mara", name: "Mara Vale", role: "innkeeper", knownFacts: [], ignorantOf: [] };
+
+  function openingAccess(withNpc = true) {
+    const access = fixture();
+    access.update((current) => ({
+      ...current, turnCount: 1, activeMessages: [openingMessage],
+      characterFacts: withNpc ? [player, npc] : [player],
+    }));
+    return access;
+  }
+
+  it("applies nonzero axes as a relationship journal entry and runs once", async () => {
+    const access = openingAccess();
+    io.inferStartingRelationships.mockResolvedValueOnce([{
+      characterId: "mara", history: "Mara and Ari are estranged sisters.", trust: 3, warmth: 0, respect: -3,
+    }]);
+    const run = () => inferStartingRelationshipsInBackground({ ...settings, session: access.read(), ...access });
+    await run();
+    await run();
+    expect(io.inferStartingRelationships).toHaveBeenCalledTimes(1);
+    expect(access.read().startingRelationshipsDone).toBe(true);
+    expect(access.read().ledger.journal).toHaveLength(1);
+    expect(access.read().ledger.journal[0]).toMatchObject({
+      kind: "relationship", provenance: "world", text: "Mara and Ari are estranged sisters.",
+      importance: 3, witnessIds: [], informedIds: ["mara"], tags: ["mara vale", "relationship"],
+      turnNumber: 1,
+      socialImpact: { targets: [{ id: "mara", trust: 2, respectFear: -2 }] },
+    });
+    expect(access.read().activeMessages[0].ledgerPatch?.journal?.[0]).toMatchObject({ locationResolution: "unknown" });
+  });
+
+  it("skips a blank history when all relationship axes are zero", async () => {
+    const access = openingAccess();
+    io.inferStartingRelationships.mockResolvedValueOnce([{ characterId: "mara", history: " ", trust: 0, warmth: 0, respect: 0 }]);
+    await inferStartingRelationshipsInBackground({ ...settings, session: access.read(), ...access });
+    expect(access.read().ledger.journal).toEqual([]);
+    expect(access.read().startingRelationshipsDone).toBe(true);
+  });
+
+  it("does not call the model without NPCs and contains background failure", async () => {
+    const empty = openingAccess(false);
+    await inferStartingRelationshipsInBackground({ ...settings, session: empty.read(), ...empty });
+    expect(io.inferStartingRelationships).not.toHaveBeenCalled();
+
+    const access = openingAccess();
+    io.inferStartingRelationships.mockRejectedValueOnce(new Error("offline"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await expect(inferStartingRelationshipsInBackground({ ...settings, session: access.read(), ...access })).resolves.toBeUndefined();
+    expect(access.read().turnCount).toBe(1);
+    expect(access.read().ledger.journal).toEqual([]);
+    expect(access.read().startingRelationshipsDone).toBeUndefined();
+    expect(warn).toHaveBeenCalledWith("Starting relationship inference failed", expect.any(Error));
+    warn.mockRestore();
+  });
+
+  it("keeps completion unset while inference is pending and retries after a reload", async () => {
+    const access = openingAccess();
+    let finish!: (items: { characterId: string; history: string; trust: number; warmth: number; respect: number }[]) => void;
+    io.inferStartingRelationships
+      .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValueOnce([]);
+    const inFlight = inferStartingRelationshipsInBackground({ ...settings, session: access.read(), ...access });
+    expect(access.read().startingRelationshipsDone).toBeUndefined();
+
+    await vi.resetModules();
+    const reloaded = await import("./turnPipeline");
+    await reloaded.inferStartingRelationshipsInBackground({ ...settings, session: access.read(), ...access });
+
+    expect(io.inferStartingRelationships).toHaveBeenCalledTimes(2);
+    expect(access.read().startingRelationshipsDone).toBe(true);
+    finish([]);
+    await inFlight;
+  });
+
+  it("deduplicates concurrent inference for the same opening", async () => {
+    const access = openingAccess();
+    let finish!: (items: { characterId: string; history: string; trust: number; warmth: number; respect: number }[]) => void;
+    io.inferStartingRelationships.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const input = { ...settings, session: access.read(), ...access };
+    const first = inferStartingRelationshipsInBackground(input);
+    const second = inferStartingRelationshipsInBackground(input);
+
+    expect(io.inferStartingRelationships).toHaveBeenCalledTimes(1);
+    expect(access.read().startingRelationshipsDone).toBeUndefined();
+    finish([{ characterId: "mara", history: "Mara is Ari's sister.", trust: 1, warmth: 1, respect: 0 }]);
+    await Promise.all([first, second]);
+
+    expect(access.read().ledger.journal).toHaveLength(1);
+    expect(access.read().startingRelationshipsDone).toBe(true);
+  });
+
+  it("does not apply a relationship for an unknown character", async () => {
+    const access = openingAccess();
+    io.inferStartingRelationships.mockResolvedValueOnce([{
+      characterId: "unknown", history: "Someone is Ari's sister.", trust: 1, warmth: 1, respect: 1,
+    }]);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await inferStartingRelationshipsInBackground({ ...settings, session: access.read(), ...access });
+    expect(access.read().ledger.journal).toEqual([]);
+    expect(warn).toHaveBeenCalledWith("Starting relationship inference failed", expect.any(Error));
+    warn.mockRestore();
+  });
+
+  it("records rejected starting relationship patches on the opening message", async () => {
+    const access = openingAccess();
+    io.inferStartingRelationships.mockResolvedValueOnce([{
+      characterId: "mara", history: "", trust: 1, warmth: 0, respect: 0,
+    }]);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await inferStartingRelationshipsInBackground({ ...settings, session: access.read(), ...access });
+    expect(access.read().ledger.journal).toEqual([]);
+    expect(access.read().activeMessages[0].memoryRejections).toContain("journal[0]: Journal id and text are required.");
+    warn.mockRestore();
+  });
+
+  it("commits the opening turn without waiting for a failed relationship call", async () => {
+    const access = fixture();
+    access.update((current) => ({ ...current, characterFacts: [player, npc] }));
+    io.inferStartingRelationships.mockRejectedValueOnce(new Error("offline"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await expect(runTurn({
+      ...settings, session: access.read(), ...access, input: "", opening: true,
+      onProse: vi.fn(), onFactsError: vi.fn(), autoCharacterPortraits: false,
+    })).resolves.toBeDefined();
+    expect(access.read().turnCount).toBe(1);
+    expect(access.read().activeMessages.some(({ role }) => role === "gm")).toBe(true);
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledWith("Starting relationship inference failed", expect.any(Error)));
+    warn.mockRestore();
+  });
+
+  it("re-infers once after an opening rollback removes the prior entry", async () => {
+    const access = openingAccess();
+    io.inferStartingRelationships.mockResolvedValue([{ characterId: "mara", history: "Mara is Ari's sister.", trust: 1, warmth: 1, respect: 0 }]);
+    const first = () => inferStartingRelationshipsInBackground({ ...settings, session: access.read(), ...access });
+    await first();
+    access.update((current) => ({
+      ...current, startingRelationshipsDone: false, ledger: createEmptyCampaignLedger(),
+      activeMessages: [{ ...openingMessage, createdAt: "regenerated" }],
+    }));
+    await inferStartingRelationshipsInBackground({ ...settings, session: access.read(), ...access });
+    expect(io.inferStartingRelationships).toHaveBeenCalledTimes(2);
+    expect(access.read().ledger.journal).toHaveLength(1);
+    expect(access.read().ledger.journal[0].text).toBe("Mara is Ari's sister.");
+  });
+
+  it("restarts starting-relationship inference after editing the opening", async () => {
+    const access = fixture();
+    const baselineLedger = createEmptyCampaignLedger();
+    const oldRelationship = {
+      id: "old-starting-relationship", kind: "relationship", provenance: "world",
+      text: "Mara and Ari were close sisters.", importance: 3, witnessIds: [],
+      informedIds: ["mara"], tags: ["mara vale", "relationship"], locationResolution: "unknown",
+      socialImpact: { targets: [{ id: "mara", warmth: 1 }] }, turnNumber: 1, active: true,
+    };
+    access.update((current) => ({
+      ...current, turnCount: 1, startingRelationshipsDone: true,
+      characterFacts: [player, npc],
+      ledger: { ...baselineLedger, journal: [oldRelationship as never] },
+      activeMessages: [
+        { id: "player", role: "player", turnNumber: 1, rawText: "I enter", prose: "I enter", createdAt: "player" },
+        { ...openingMessage, rawText: "Old opening.", prose: "Old opening.", memoryBefore: { characterFacts: [player, npc], ledger: baselineLedger } },
+      ],
+    }));
+    io.extractLedgerUpdate.mockResolvedValueOnce({});
+    io.inferStartingRelationships.mockResolvedValueOnce([{
+      characterId: "mara", history: "Mara and Ari remain estranged sisters.", trust: -1, warmth: -1, respect: 0,
+    }]);
+    await rewriteEditedTurnMemory({
+      ...settings, ...access, messageId: "opening",
+      replacement: { prose: "Ari enters the inn.", rawText: "Ari enters the inn." },
+    });
+    await vi.waitFor(() => {
+      expect(io.inferStartingRelationships).toHaveBeenCalledTimes(1);
+      expect(access.read().ledger.journal).toHaveLength(1);
+    });
+    expect(access.read().ledger.journal[0].text).toBe("Mara and Ari remain estranged sisters.");
+  });
+
+  it("does not restore an in-flight result after the opening is regenerated", async () => {
+    const access = openingAccess();
+    let finish!: (items: { characterId: string; history: string; trust: number; warmth: number; respect: number }[]) => void;
+    io.inferStartingRelationships.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const pending = inferStartingRelationshipsInBackground({ ...settings, session: access.read(), ...access });
+    access.update((current) => ({
+      ...current, startingRelationshipsDone: false, ledger: createEmptyCampaignLedger(),
+      activeMessages: [{ ...openingMessage, createdAt: "replacement" }],
+    }));
+    finish([{ characterId: "mara", history: "Mara is Ari's sister.", trust: 1, warmth: 1, respect: 0 }]);
+    await pending;
+    expect(access.read().ledger.journal).toEqual([]);
+  });
+
+  it("drops a late result after turn two becomes the latest GM message", async () => {
+    const access = openingAccess();
+    let finish!: (items: { characterId: string; history: string; trust: number; warmth: number; respect: number }[]) => void;
+    io.inferStartingRelationships.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const pending = inferStartingRelationshipsInBackground({ ...settings, session: access.read(), ...access });
+    finish([{ characterId: "mara", history: "Mara is Ari's sister.", trust: 1, warmth: 1, respect: 0 }]);
+    access.update((current) => ({
+      ...current,
+      turnCount: 2,
+      activeMessages: [...current.activeMessages, {
+        id: "turn-two", role: "gm" as const, turnNumber: 2,
+        rawText: "The inn door opens.", prose: "The inn door opens.", createdAt: "turn-two",
+      }],
+    }));
+    const ledger = access.read().ledger;
+
+    await pending;
+
+    expect(access.read().ledger).toBe(ledger);
+    expect(access.read().ledger.journal).toEqual([]);
+    expect(access.read().startingRelationshipsDone).toBeUndefined();
   });
 });
 

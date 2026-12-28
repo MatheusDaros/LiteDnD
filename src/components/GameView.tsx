@@ -47,7 +47,7 @@ import { TurnDetails } from "./TurnDetails";
 import { ZoomableSceneImage } from "./ZoomableSceneImage";
 import { DiceRollReveal, type DiceReveal } from "./DiceRollReveal";
 import { Embers } from "./Embers";
-import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, asksToEndChapter, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, startNarrationRecall, switchTurnVariant, turnRollbackBlockReason, generateCharacterTurnarounds, setCharacterPortrait, writeNpcThought, type SessionUpdate } from "./turnPipeline";
+import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, asksToEndChapter, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, startNarrationRecall, switchTurnVariant, turnRollbackBlockReason, generateCharacterTurnarounds, setCharacterPortrait, writeNpcThought, inferStartingRelationshipsInBackground, type SessionUpdate } from "./turnPipeline";
 import { ConversationShiftDialog } from "./ConversationShiftDialog";
 import { StoryBlockFrame } from "./StoryBlockFrame";
 import { activeDanger, closingReading, dangerBlocks, inEncounter } from "@/lib/danger";
@@ -734,6 +734,16 @@ export default function GameView() {
 
   const session = campaigns.sessions.find(({ id }) => id === campaigns.activeId) ?? null;
   const sessionId = session?.id;
+  const latestGmMessage = session?.activeMessages.findLast(({ role }) => role === "gm");
+  const startingRelationshipLoadKey = session ? JSON.stringify([
+    session.id, session.startingRelationshipsDone,
+    latestGmMessage && [
+      latestGmMessage.id, latestGmMessage.turnNumber, latestGmMessage.createdAt,
+      latestGmMessage.rawText, latestGmMessage.canonIndex, latestGmMessage.closingBeat, latestGmMessage.dialogue,
+    ],
+    session.characterFacts.filter(({ isPlayer }) => !isPlayer).map(({ id, name, role }) => [id, name, role]),
+  ]) : "";
+  const startingRelationshipLoadAttempts = useRef(new Set<string>());
   const streamTurn = useStreamTurn(sessionId);
   const activeStream = streamTurn !== null;
   const streamDraftVisible = activeStream && streamTurn === session?.turnCount;
@@ -971,6 +981,25 @@ export default function GameView() {
     };
   }
 
+  const inferLoadedStartingRelationships = useEffectEvent(() => {
+    if (campaigns.loading || campaigns.unavailable || driveSyncing || !session || !settings.apiKey) return;
+    const stream = streamStore.read();
+    const streamForSession = stream?.id === session.id ? stream : null;
+    const operationForSession = operationStore.read() !== null && campaignStore.read().activeId === session.id;
+    if (operationForSession || streamForSession?.progress.phase === "saving" || streamForSession) return;
+    const latest = session.activeMessages.findLast(({ role }) => role === "gm");
+    if (session.startingRelationshipsDone || latest?.turnNumber !== 1 || latest.closingBeat || latest.dialogue ||
+      !session.characterFacts.some(({ isPlayer }) => !isPlayer) || startingRelationshipLoadAttempts.current.has(session.id)) return;
+    startingRelationshipLoadAttempts.current.add(session.id);
+    void inferStartingRelationshipsInBackground({
+      session, apiKey: settings.apiKey, models: settings.models,
+      read: () => read(session.id), update: update(session.id),
+    });
+  });
+  useEffect(() => {
+    inferLoadedStartingRelationships();
+  }, [campaigns.loading, startingRelationshipLoadKey, settings.apiKey, settings.models, driveSyncing, operation, activeStream]);
+
   function generationCostReporter(sessionId: string, turnNumber?: number): GenerationCostReporter {
     return sessionGenerationCostReporter(sessionId, update(sessionId), turnNumber);
   }
@@ -1064,7 +1093,13 @@ export default function GameView() {
     }
     // deterministic replay: rollback to the pre-turn snapshot and re-apply the target
     // variant's committed extraction — no model calls, instant and free
-    update(session.id)((current) => switchTurnVariant({ session: current, messageId: message.id, canonIndex }));
+    const switched = update(session.id)((current) => switchTurnVariant({ session: current, messageId: message.id, canonIndex }));
+    if (switched && message.turnNumber === 1 && settings.apiKey) {
+      void inferStartingRelationshipsInBackground({
+        session: switched, apiKey: settings.apiKey, models: settings.models,
+        read: () => read(session.id), update: update(session.id),
+      });
+    }
   }
 
   async function regenerateGmTurn(message: ChatMessage, editedPlayerText?: string) {

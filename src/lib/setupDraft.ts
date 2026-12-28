@@ -13,6 +13,7 @@ export type AssistantMessage = SetupAssistantChatMessage & {
 
 export type SetupChats = Record<SetupPromptKind, AssistantMessage[]>;
 export type SetupInputs = Record<SetupPromptKind, string>;
+export type SetupGenderSource = "player" | "assistant";
 
 export interface SetupDraftText {
   version: 1;
@@ -28,8 +29,10 @@ export interface SetupDraftText {
   playingAsSeed: string;
   customDraft: string;
   customGender: string;
+  customGenderSource?: SetupGenderSource;
   character: string;
   properties: CharacterSetupProperties;
+  genderSource?: SetupGenderSource;
   measurementSystems: Record<MeasurementKind, MeasurementSystem>;
   measurementCanonicals: Record<MeasurementKind, number | undefined>;
   fitCheck?: { key: string; assessment: CharacterWorldFitAssessment | null };

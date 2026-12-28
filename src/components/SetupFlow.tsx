@@ -7,6 +7,7 @@ import { SetupAssistantChat, type SetupSnapshot } from "./SetupAssistantChat";
 import { SetupPromptTools } from "./SetupPromptTools";
 import { SetupPortrait } from "./SetupPortrait";
 import { MeasurementInput } from "./MeasurementInput";
+import { InfoTip } from "./InfoTip";
 import type {
   CharacterSuggestion,
   CharacterWorldFitAssessment,
@@ -22,7 +23,7 @@ import { DifficultyStep } from "./DifficultyStep";
 import { WorldBriefStep } from "./WorldBriefStep";
 import { renderWorldBrief } from "@/lib/geminiClient";
 import { SheetStep } from "./SheetStep";
-import { openSetupDraftWriter, type SetupChats, type SetupDraft, type SetupDraftText, type SetupInputs } from "@/lib/setupDraft";
+import { openSetupDraftWriter, type SetupChats, type SetupDraft, type SetupDraftText, type SetupGenderSource, type SetupInputs } from "@/lib/setupDraft";
 
 const characterFields = [
   ["name", "Name", "Ari Vance"],
@@ -110,6 +111,19 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
   const detailsSeed = useRef("");
   const [character, setCharacter] = useState(saved?.character ?? "");
   const [properties, setProperties] = useState<CharacterSetupProperties>(saved?.properties ?? {});
+  const [genderSource, setGenderSourceState] = useState<SetupGenderSource | undefined>(
+    saved?.genderSource ?? (saved?.properties.gender ? "player" : undefined),
+  );
+  const genderSourceRef = useRef<SetupGenderSource | undefined>(genderSource);
+  const genderSourceWasRecorded = useRef(saved?.genderSource !== undefined);
+  const customGenderSourceStash = useRef<SetupGenderSource | undefined>(
+    saved?.customGenderSource ?? (saved?.customGender ? "assistant" : undefined),
+  );
+  function setGenderSource(source: SetupGenderSource | undefined) {
+    genderSourceRef.current = source;
+    setGenderSourceState(source);
+    genderSourceWasRecorded.current = true;
+  }
   const [measurementSystems, setMeasurementSystems] = useState<Record<MeasurementKind, MeasurementSystem>>(saved?.measurementSystems ?? { height: "metric", weight: "metric" });
   const [portrait, setPortrait] = useState<string | undefined>(savedArt?.portrait);
   const [assistantBusy, setAssistantBusy] = useState(false);
@@ -157,12 +171,13 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
     unsavedDraft.current = {
       version: 1, step, difficulty, sheet, sheetDifficulty, sheetInputKey, world, briefState, briefReplies,
       playingAs, playingAsSeed: playingAsSeed.current, customDraft: customDraftStash.current, customGender: customGenderStash.current,
-      character, properties, measurementSystems, measurementCanonicals, fitCheck, chats, inputs: assistantInputs, briefInstruction, sheetInstruction,
+      customGenderSource: customGenderSourceStash.current, character, properties, genderSource,
+      measurementSystems, measurementCanonicals, fitCheck, chats, inputs: assistantInputs, briefInstruction, sheetInstruction,
     };
     const timeout = window.setTimeout(flushDraft, 400);
     return () => window.clearTimeout(timeout);
   }, [flushDraft, step, difficulty, sheet, sheetDifficulty, sheetInputKey, world, briefState, briefReplies, playingAs,
-    character, properties, measurementSystems, measurementCanonicals, fitCheck, chats, assistantInputs, briefInstruction, sheetInstruction]);
+    character, properties, genderSource, measurementSystems, measurementCanonicals, fitCheck, chats, assistantInputs, briefInstruction, sheetInstruction]);
 
   useEffect(() => {
     trackDraftSave("art", draftWriter.saveArt({ briefPortraits, portrait, lastAdopted: lastAdopted.current }));
@@ -243,12 +258,15 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
       // return exactly as the player left them rather than vanishing with the preset
       if (lastAdopted.current) {
         const adopted = lastAdopted.current;
+        const stashedGender = customGenderStash.current;
+        const stashedGenderSource = customGenderSourceStash.current;
         setProperties((current) => {
           if (current.name !== adopted.name) return current;
-          const stashedGender = customGenderStash.current;
           customGenderStash.current = "";
+          customGenderSourceStash.current = undefined;
           return { ...current, name: "", ...(stashedGender ? { gender: stashedGender } : {}) };
         });
+        if (stashedGender) setGenderSource(stashedGenderSource ?? "player");
         if (adopted.portrait) setPortrait((current) => current === adopted.portrait ? undefined : current);
       }
       const stashedDraft = customDraftStash.current;
@@ -330,7 +348,10 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
     setProperties((current) => {
       // the custom profile's gender is stashed with its draft — the preset's gender choice
       // must never overwrite what the player picked for their own character
-      if (current.gender) customGenderStash.current = current.gender;
+      if (current.gender) {
+        customGenderStash.current = current.gender;
+        customGenderSourceStash.current = genderSourceWasRecorded.current ? genderSourceRef.current ?? "player" : "player";
+      }
       return { ...current, name: entity.name };
     });
     setCharacter((current) => {
@@ -356,12 +377,16 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
     // undo whatever the adoption planted, but only where the player left it untouched
     if (lastAdopted.current) {
       const adopted = lastAdopted.current;
+      const restoringCustom = properties.name === adopted.name;
+      const stashedGender = customGenderStash.current;
+      const stashedGenderSource = customGenderSourceStash.current;
       setProperties((current) => {
         if (current.name !== adopted.name) return current;
-        const stashed = customGenderStash.current;
         customGenderStash.current = "";
-        return { ...current, name: "", ...(stashed ? { gender: stashed } : {}) };
+        customGenderSourceStash.current = undefined;
+        return { ...current, name: "", ...(stashedGender ? { gender: stashedGender } : {}) };
       });
+      if (restoringCustom && stashedGender) setGenderSource(stashedGenderSource ?? "player");
       if (adopted.portrait) setPortrait((current) => current === adopted.portrait ? undefined : current);
     }
     const seed = playingAsSeed.current;
@@ -544,6 +569,11 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
     setProperties({ ...properties, [kind]: value });
   }
 
+  function setPlayerGender(gender: string) {
+    setGenderSource("player");
+    setProperties((current) => ({ ...current, gender }));
+  }
+
   function updateMeasurementSystem(kind: MeasurementKind, system: MeasurementSystem) {
     const currentSystem = measurementSystems[kind];
     if (currentSystem === system) return;
@@ -568,7 +598,12 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
         }
         return next;
       });
-      setProperties((current) => ({ ...current, ...updates }));
+      setProperties((current) => ({
+        ...current,
+        ...updates,
+        ...(genderSourceRef.current === "player" ? { gender: current.gender } : {}),
+      }));
+      if (updates.gender !== undefined && genderSourceRef.current !== "player") setGenderSource("assistant");
     }
   }
 
@@ -580,6 +615,8 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
         weight: parseMeasurement("weight", snapshot.properties.weight ?? "", measurementSystems.weight),
       });
       setProperties(snapshot.properties);
+      setGenderSource(snapshot.genderSource ?? (snapshot.properties.gender ? "player" : undefined));
+      genderSourceWasRecorded.current = snapshot.genderSource !== undefined;
     }
   }
 
@@ -593,12 +630,13 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
         {draftNotice}
         <div className="w-full">
           <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>
-          <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">{step === 4 ? "Difficulty" : "Character Sheet"}</h1>
-          <p className="mt-4 max-w-2xl leading-relaxed text-stone-300">
-            {step === 4
-              ? "Choose how strictly the world resists you. This shapes the dice, the sheet, and what the narrator allows."
-              : "The adjudicator drafted your sheet from the world and your concept. Reshape it with words; the difficulty decides what is allowed."}
-          </p>
+          <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">
+            {step === 4 ? "Difficulty" : "Character Sheet"}
+            {step === 5 && <InfoTip label="About the character sheet" text="The adjudicator drafted your sheet from the world and your concept. Reshape it with words; the difficulty decides what is allowed." />}
+          </h1>
+          {step === 4 && <p className="mt-4 max-w-2xl leading-relaxed text-stone-300">
+            Choose how strictly the world resists you. This shapes the dice, the sheet, and what the narrator allows.
+          </p>}
           <div className="mt-8">
             {step === 4
               ? <DifficultyStep value={difficulty} onChange={setDifficulty} disabled={busy} />
@@ -637,10 +675,10 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
         <div className="w-full">
           <div className="max-w-3xl">
             <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>
-            <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">World Details</h1>
-            <p className="mt-4 max-w-2xl leading-relaxed text-stone-300">
-              Your seed, expanded into the world&#39;s canonical brief. Shape it with plain words (add magic, rename a queen, introduce clockwork) and paint the faces the story will remember.
-            </p>
+            <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">
+              World Details
+              <InfoTip label="About world details" text="Your seed, expanded into the world's canonical brief. Shape it with plain words (add magic, rename a queen, introduce clockwork) and paint the faces the story will remember." />
+            </h1>
           </div>
           <div className="mt-8">
             <WorldBriefStep brief={worldBrief} status={detailsStatus} stale={briefIsStale}
@@ -671,16 +709,19 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
       <div className="w-full">
         <div className="max-w-3xl">
           <p className="eyebrow mb-5"><Feather aria-hidden="true" size={15} /> A new story <span className="rounded-full border border-stone-700 px-2 py-1 text-stone-300">Step {step} of 5</span></p>
-          <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">{isWorld ? "World Settings" : "Character Setup"}</h1>
-          <p id="setup-prompt" className="mt-4 max-w-2xl leading-relaxed text-stone-300">
-            {isWorld
+          <h1 className="font-serif text-4xl tracking-tight sm:text-6xl">
+            {isWorld ? "World Settings" : "Character Setup"}
+            <InfoTip label={`About ${isWorld ? "world settings" : "character setup"}`} text={isWorld
               ? "Tell the assistant what you want and it writes the setting for you. Edit the draft by hand whenever you like."
-              : "Tell the assistant who you want to play and it fills in the character for you. Edit anything by hand whenever you like."}
-          </p>
+              : "Tell the assistant who you want to play and it fills in the character for you. Edit anything by hand whenever you like."} />
+          </h1>
         </div>
 
         {isCharacter && briefIsCurrent && worldBrief && worldBrief.startingCharacters.length > 0 && <section aria-label="Play as a starting character" className="mt-8 space-y-2.5">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">Begin as one of the world&#39;s starting characters, or invent your own</h2>
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+            Begin as one of the world&#39;s starting characters, or invent your own
+            <InfoTip label="About starting characters" text="Their painted portrait and concept are yours now — reshape anything below. They will not appear as an NPC in your story." />
+          </h2>
           <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {worldBrief.startingCharacters.map((entity) => {
               const selected = playingAs === entity.name;
@@ -706,7 +747,6 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
               </button>
             </li>
           </ul>
-          {playingAs && <p className="text-[11px] leading-relaxed text-stone-500">Their painted portrait and concept are yours now — reshape anything below. They will not appear as an NPC in your story.</p>}
         </section>}
 
         {isCharacter && playingAs && <section aria-label="Your starting character" className="journal-card mt-8 flex items-center gap-4">
@@ -720,7 +760,7 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
             <label className="mt-3 flex items-center gap-2 text-sm font-medium text-stone-300">
               <span className="shrink-0">Gender <span className="text-amber-300" aria-hidden="true">*</span></span>
               <select required className="field block w-40 min-w-0 px-2.5! py-1.5! text-sm" value={properties.gender ?? ""} disabled={busy}
-                onChange={(event) => setProperties({ ...properties, gender: event.target.value })}>
+                onChange={(event) => setPlayerGender(event.target.value)}>
                 <option value="" disabled>Select</option>
                 {CHARACTER_GENDERS.map((gender) => <option key={gender} value={gender}>{gender}</option>)}
               </select>
@@ -729,7 +769,8 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
         </section>}
 
         {(isWorld || !playingAs) && <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(22rem,28rem)_minmax(0,1fr)]">
-          <SetupAssistantChat kind={kind} draft={draft} properties={isCharacter ? profile : {}} hasKey={hasKey} disabled={busy} onSettings={onSettings}
+          <SetupAssistantChat kind={kind} draft={draft} properties={isCharacter ? profile : {}} genderSource={isCharacter ? genderSource : undefined}
+            hasKey={hasKey} disabled={busy} onSettings={onSettings}
             chats={chats} onChatsChange={setChats} inputs={assistantInputs} onInputsChange={setAssistantInputs}
             onBusyChange={setAssistantBusy} onApply={applyAssistantResult} onRestore={restoreSnapshot}
             onSubmit={async (instruction, history, onProgress) => {
@@ -756,7 +797,7 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
                 <label className="space-y-1 text-sm font-medium text-stone-300">
                   <span className="block">Gender <span className="text-amber-300" aria-hidden="true">*</span><span className="sr-only"> required</span></span>
                   <select required className="field block w-full min-w-0 px-2.5! py-2! text-sm" value={properties.gender ?? ""} disabled={busy}
-                    onChange={(event) => setProperties({ ...properties, gender: event.target.value })}>
+                    onChange={(event) => setPlayerGender(event.target.value)}>
                     <option value="" disabled>Select</option>
                     {CHARACTER_GENDERS.map((gender) => <option key={gender} value={gender}>{gender}</option>)}
                   </select>
@@ -796,7 +837,7 @@ export function SetupFlow({ initialDraft, hasKey, locked, onSettings, onBegin, o
               <button type="button" className="subtle-button text-amber-200" disabled={busy} onClick={() => void advance()}>Proceed without it</button>
             </div>}
             <label htmlFor="setup-draft" className="block text-sm font-medium text-stone-300">{isWorld ? "World description" : "Character description"}</label>
-            <textarea key={step} id="setup-draft" aria-describedby="setup-prompt" rows={isCharacter ? 8 : 9}
+            <textarea key={step} id="setup-draft" rows={isCharacter ? 8 : 9}
               className="field field-sizing-content block min-h-28 scroll-mt-12 w-full flex-1 resize-none leading-relaxed placeholder:text-stone-500 disabled:opacity-70 sm:min-h-56"
               placeholder={"The assistant writes here. You can also write it yourself."}
               value={draft} disabled={busy} onChange={(event) => setDraft(event.target.value)} />

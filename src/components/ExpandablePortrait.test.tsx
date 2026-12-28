@@ -148,7 +148,7 @@ describe("ExpandablePortrait", () => {
 
       await act(async () => surface.dispatchEvent(pointerEvent("pointerup", 2, 170, 50)));
       await act(async () => surface.dispatchEvent(pointerEvent("pointermove", 1, 80, 50)));
-      expect(surface.querySelector(".relative.size-full")?.getAttribute("style")).toContain("translate(30px, 0px) scale(2)");
+      expect(surface.querySelector<HTMLElement>(".relative.size-full")?.style.transform).toBe("translate(30px) scale(2)");
     } finally {
       await view.unmount();
     }
@@ -191,7 +191,7 @@ describe("ExpandablePortrait", () => {
       expect(image.style.transform).toBe("translate(50px, -25px) scale(1.5)");
 
       await act(async () => dialog.querySelector<HTMLButtonElement>('[aria-label="Zoom out portrait"]')!.click());
-      expect(image.style.transform).toBe("translate(0px, 0px) scale(1)");
+      expect(image.style.transform).toBe("translate(0px) scale(1)");
     } finally {
       await view.unmount();
     }

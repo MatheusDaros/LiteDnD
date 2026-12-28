@@ -373,6 +373,95 @@ it("opens the character sheet and inventory directly from the phone actions menu
   }
 });
 
+it("closes an unchanged turn edit without rebuilding memory or changing monologues", async () => {
+  vi.resetModules();
+  const { default: GameView } = await import("./GameView");
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  const previousShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
+  const previousClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close");
+  const previousApiKey = localStorage.getItem("litednd:apiKey");
+  const previousActiveSessionId = localStorage.getItem("litednd:activeSessionId");
+  Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value() { this.setAttribute("open", ""); } });
+  Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value() { this.removeAttribute("open"); } });
+  const stamp = "2026-12-01T00:00:00Z";
+  const monologue = "She hopes Ari will leave.";
+  const session: GameSession = {
+    id: "unchanged-turn-edit", title: "At the pier", createdAt: stamp, updatedAt: stamp,
+    worldPrompt: "A coastal city.", characterPrompt: "A courier.", difficulty: "sandbox",
+    chapters: [], characterFacts: [], ledger: createEmptyCampaignLedger(), visualContinuityLedger: "",
+    currentSceneLabel: "", pendingCompression: null, turnCount: 1, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    startingRelationshipsDone: true,
+    activeMessages: [{
+      id: "gm-edit", role: "gm", rawText: "Mara waits.", prose: "Mara waits.", gmTick: "Mara waits for an answer.",
+      vectors: ["She asks for help.", "She hides the letter."],
+      inlineThoughts: [{ id: "seed", characterId: "mara", text: "I should wait.", offset: 5, monologue }],
+      turnNumber: 1, createdAt: stamp,
+    }],
+  };
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const setTextarea = (textarea: HTMLTextAreaElement, value: string) => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+    setter?.call(textarea, value);
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  try {
+    saveApiKey("test-key");
+    vi.mocked(loadSessions).mockResolvedValue([session]);
+    saveActiveSessionId(session.id);
+    await act(async () => root.render(createElement(GameView)));
+    const automation = (window as unknown as { litednd: { readState: (id?: string) => GameSession | null } }).litednd;
+    await vi.waitFor(() => expect(automation.readState(session.id)).not.toBeNull());
+    const menu = container.querySelector("details") as HTMLDetailsElement;
+    menu.open = true;
+    const gmMode = Array.from(menu.querySelectorAll<HTMLButtonElement>("button"))
+      .find((button) => button.textContent?.trim() === "GM Mode");
+    await act(async () => gmMode?.click());
+    const edit = Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
+      .find((button) => button.textContent?.includes("Edit turn"));
+    await act(async () => edit?.click());
+
+    const dialog = container.querySelector("dialog") as HTMLDialogElement;
+    const fields = Array.from(dialog.querySelectorAll<HTMLTextAreaElement>("textarea"));
+    expect(fields).toHaveLength(3);
+    await act(async () => {
+      setTextarea(fields[0]!, "  Mara waits. \n");
+      setTextarea(fields[1]!, "  Mara waits for an answer.   ");
+      setTextarea(fields[2]!, "  She asks for help.  \n\n She hides the letter. \n");
+    });
+    const before = automation.readState(session.id);
+    expect(before).not.toBeNull();
+    vi.mocked(gemini.assessDanger).mockClear();
+    vi.mocked(gemini.extractLedgerUpdate).mockClear();
+    const save = Array.from(dialog.querySelectorAll<HTMLButtonElement>("button"))
+      .find((button) => button.textContent?.trim() === "Save changes");
+    await act(async () => save?.click());
+    await vi.waitFor(() => expect(container.querySelector("dialog")).toBeNull());
+    const after = automation.readState(session.id);
+    expect(after).toEqual(before);
+    expect(after?.activeMessages[0].inlineThoughts).toEqual([{ id: "seed", characterId: "mara", text: "I should wait.", offset: 5, monologue }]);
+    expect(gemini.assessDanger).not.toHaveBeenCalled();
+    expect(gemini.extractLedgerUpdate).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    if (previousShowModal) Object.defineProperty(HTMLDialogElement.prototype, "showModal", previousShowModal);
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+    if (previousClose) Object.defineProperty(HTMLDialogElement.prototype, "close", previousClose);
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+    if (previousApiKey === null) localStorage.removeItem("litednd:apiKey");
+    else localStorage.setItem("litednd:apiKey", previousApiKey);
+    if (previousActiveSessionId === null) localStorage.removeItem("litednd:activeSessionId");
+    else localStorage.setItem("litednd:activeSessionId", previousActiveSessionId);
+    vi.mocked(loadSessions).mockReset();
+    vi.mocked(gemini.assessDanger).mockReset().mockResolvedValue(undefined);
+    vi.mocked(gemini.extractLedgerUpdate).mockReset().mockResolvedValue({});
+    vi.unstubAllGlobals();
+  }
+});
+
 it("keeps thought markers and seeds out of player mode and places the GM marker at its saved offset", async () => {
   vi.resetModules();
   const { default: GameView } = await import("./GameView");

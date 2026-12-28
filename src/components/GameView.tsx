@@ -1235,13 +1235,24 @@ export default function GameView() {
   }
 
   async function saveTurnEdit(message: ChatMessage, draft: TurnDraft) {
-    narrationSpeech.stop();
     const prose = draft.prose.trim();
+    const gmTick = draft.gmTick.trim();
+    const vectors = draft.vectors.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const current = session ? read(session.id) : null;
+    const currentTurn = current?.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
+    const currentVectors = currentTurn?.vectors?.map((line) => line.trim()).filter(Boolean) ?? [];
+    if (currentTurn?.id === message.id
+      && prose === currentTurn.prose.trim()
+      && gmTick === (currentTurn.gmTick ?? "").trim()
+      && vectors.length === currentVectors.length
+      && vectors.every((vector, index) => vector === currentVectors[index])) {
+      setEditTurnId(null);
+      return;
+    }
+    narrationSpeech.stop();
     if (!session || !gmMode || campaignMutationBusy() || !prose) throw new Error("This turn cannot be edited.");
     if (!settings.apiKey) throw new Error("An API key is required to rebuild campaign memory.");
     const target = session;
-    const gmTick = draft.gmTick.trim();
-    const vectors = draft.vectors.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     const rawText = [
       gmTick && `<gm_tick>\n${gmTick}\n</gm_tick>`,
       prose,

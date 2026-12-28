@@ -828,6 +828,7 @@ function validCharacterFacts(value: unknown): value is CharacterFacts[] {
       (character.turnaroundImageIds !== undefined && (!Array.isArray(character.turnaroundImageIds) ||
         character.turnaroundImageIds.length > 3 || !character.turnaroundImageIds.every((id: unknown) => typeof id === "string" && id.length > 0))) ||
       (character.presentInScene !== undefined && typeof character.presentInScene !== "boolean") ||
+      (character.priorTieChecked !== undefined && character.priorTieChecked !== true) ||
       (character.characterCard !== undefined && !validCharacterCard(character.characterCard)) ||
       (character.agenda !== undefined && (!record(character.agenda) ||
         ![character.agenda.want, character.agenda.scheme, character.agenda.leverage, character.agenda.progress].every(text))) ||

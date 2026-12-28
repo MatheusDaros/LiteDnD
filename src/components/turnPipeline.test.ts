@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { ownedImageIds } from "../lib/sessionImages";
 import { drainQueuedGenerationCosts, flushQueuedGenerationCosts } from "../lib/generationCostQueue";
-import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, turnRollbackBlockReason, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, writeNpcThought, inferStartingRelationshipsInBackground, type SessionUpdate } from "./turnPipeline";
+import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, turnRollbackBlockReason, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, setCharacterPortrait, switchTurnVariant, writeNpcThought, inferStartingRelationshipsInBackground, inferArrivalRelationshipsInBackground, type SessionUpdate } from "./turnPipeline";
 import type { DangerReading } from "../lib/types";
 import { buildDialogueContext } from "../lib/prompts";
 import { normalizePlayerMechanics, playerMechanics, rollDiceCheck, type DiceCheckPlan } from "../lib/dice";
@@ -16,6 +16,7 @@ const io = vi.hoisted(() => ({
   evaluateTurnDecisions: vi.fn(),
   extractLedgerUpdate: vi.fn(),
   inferStartingRelationships: vi.fn(),
+  inferArrivalRelationships: vi.fn(),
   generateIdentityCard: vi.fn(),
   generateNpcThought: vi.fn(),
   assessItemsChanged: vi.fn(),
@@ -73,6 +74,7 @@ beforeEach(() => {
   io.evaluateTurnDecisions.mockResolvedValue({ sceneChanged: false, chapterBoundary: false, isOocCompress: false });
   io.extractLedgerUpdate.mockResolvedValue({});
   io.inferStartingRelationships.mockResolvedValue([]);
+  io.inferArrivalRelationships.mockResolvedValue([]);
   io.generateIdentityCard.mockResolvedValue({
     characterCard: { lesson: "l", wantAndFear: "w", attention: "a", reactions: [{ when: "teased", does: "ends the talk" }], talk: "short and dry", contradiction: "c", selfControl: "tight", memories: [] },
     agenda: { want: "protect the gate", scheme: "stall strangers", leverage: "the keys", progress: "watching" },
@@ -1348,6 +1350,15 @@ describe("turn branching", () => {
     expect(restored!.ledger.journal.map((entry) => entry.id)).toEqual(["j-b"]);
   });
 
+  it("restores the prior-tie marker from the pre-turn snapshot when its anchor is regenerated", () => {
+    const session = branchedSession();
+    const before = { id: "ron", name: "Ron Weasley", knownFacts: [], ignorantOf: [] };
+    session.activeMessages[1].memoryBefore = { ...session.activeMessages[1].memoryBefore!, characterFacts: [before] };
+    session.characterFacts = [{ ...before, priorTieChecked: true }];
+    const regenerated = switchTurnVariant({ session, messageId: "g1", canonIndex: 0 });
+    expect(regenerated?.characterFacts[0].priorTieChecked).toBeUndefined();
+  });
+
   it("carries turnaround views and portraits across canon switches", () => {
     const session = branchedSession();
     // the npc existed before the turn (so memoryBefore has them bare), and their references
@@ -1646,6 +1657,7 @@ describe("starting relationship inference", () => {
     await run();
     expect(io.inferStartingRelationships).toHaveBeenCalledTimes(1);
     expect(access.read().startingRelationshipsDone).toBe(true);
+    expect(access.read().characterFacts.find(({ id }) => id === "mara")?.priorTieChecked).toBe(true);
     expect(access.read().ledger.journal).toHaveLength(1);
     expect(access.read().ledger.journal[0]).toMatchObject({
       kind: "relationship", provenance: "world", text: "Mara and Ari are estranged sisters.",
@@ -1838,6 +1850,158 @@ describe("starting relationship inference", () => {
     expect(access.read().ledger).toBe(ledger);
     expect(access.read().ledger.journal).toEqual([]);
     expect(access.read().startingRelationshipsDone).toBeUndefined();
+  });
+});
+
+describe("arrival relationship inference", () => {
+  const player = { id: "harry", name: "Harry Potter", isPlayer: true, knownFacts: [], ignorantOf: [] };
+  const ron = { id: "ron", name: "Ron Weasley", role: "student", knownFacts: [], ignorantOf: [] };
+  const aunt = { id: "aunt", name: "Petunia Dursley", role: "aunt", knownFacts: [], ignorantOf: [] };
+  const guard = { id: "guard", name: "Guard", role: "guard", knownFacts: [], ignorantOf: [] };
+  const message = (id: string, turnNumber: number, prose: string) => ({
+    id, role: "gm" as const, turnNumber, rawText: prose, prose, createdAt: id,
+  });
+  function arrivalAccess(characters: GameSession["characterFacts"] = [ron], activeMessages = [message("arrival-5", 5, "Ron Weasley arrives.")]) {
+    const access = fixture();
+    access.update((current) => ({
+      ...current, turnCount: 9, characterFacts: [player, ...characters], activeMessages,
+    }));
+    return access;
+  }
+  const run = (access: ReturnType<typeof fixture>) => inferArrivalRelationshipsInBackground({
+    ...settings, session: access.read(), ...access,
+  });
+
+  it("skips characters with an existing social-impact target or prior-tie marker", async () => {
+    const access = arrivalAccess([ron, { ...guard, priorTieChecked: true }, aunt]);
+    access.update((current) => ({
+      ...current,
+      ledger: {
+        ...current.ledger,
+        journal: [{
+          id: "existing-impact", kind: "event", text: "Ron thanked Harry.", provenance: "observed",
+          turnNumber: 4, importance: 2, tags: [], witnessIds: [], informedIds: [], actorIds: [],
+          socialImpact: { targets: [{ id: "ron", warmth: 1 }] },
+        } as never],
+      },
+    }));
+    io.inferArrivalRelationships.mockResolvedValueOnce([]);
+    await run(access);
+    expect(io.inferArrivalRelationships).toHaveBeenCalledOnce();
+    expect(io.inferArrivalRelationships.mock.calls[0][0].characters.map(({ id }: { id: string }) => id)).toEqual(["aunt"]);
+  });
+
+  it("applies a tie and marks every considered character, including an omitted stranger", async () => {
+    const access = arrivalAccess([ron, guard], [message("arrival-5", 5, "Ron and the Guard enter.")]);
+    io.inferArrivalRelationships.mockResolvedValueOnce([{
+      characterId: "ron", history: "Harry and Ron were best friends at Hogwarts.", trust: 3, warmth: 1, respect: 0,
+    }]);
+    await run(access);
+    expect(access.read().characterFacts.find(({ id }) => id === "ron")?.priorTieChecked).toBe(true);
+    expect(access.read().characterFacts.find(({ id }) => id === "guard")?.priorTieChecked).toBe(true);
+    expect(access.read().ledger.journal[0]).toMatchObject({
+      id: "prior-tie-ron", kind: "relationship", provenance: "world",
+      informedIds: ["ron"], tags: ["ron weasley", "relationship"], turnNumber: 5,
+      socialImpact: { targets: [{ id: "ron", trust: 2, warmth: 1 }] },
+    });
+    expect(access.read().activeMessages[0].ledgerPatch?.journal?.[0]).toMatchObject({ id: "prior-tie-ron" });
+  });
+
+  it("groups a saved-load backfill by first appearance and serializes anchor calls", async () => {
+    const access = arrivalAccess(
+      [ron, aunt, { id: "mara", name: "Mara Vale", knownFacts: [], ignorantOf: [] }],
+      [message("first", 5, "Ron arrives."), message("second", 9, "Petunia Dursley arrives.")],
+    );
+    let finish!: (items: never[]) => void;
+    io.inferArrivalRelationships
+      .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValueOnce([]);
+    const pending = run(access);
+    await vi.waitFor(() => expect(io.inferArrivalRelationships).toHaveBeenCalledTimes(1));
+    expect(io.inferArrivalRelationships).toHaveBeenCalledTimes(1);
+    expect(io.inferArrivalRelationships.mock.calls[0][0].anchorMessage.id).toBe("first");
+    expect(io.inferArrivalRelationships.mock.calls[0][0].characters.map(({ id }: { id: string }) => id)).toEqual(["ron"]);
+    finish([]);
+    await pending;
+    expect(io.inferArrivalRelationships).toHaveBeenCalledTimes(2);
+    expect(io.inferArrivalRelationships.mock.calls[1][0].anchorMessage.id).toBe("second");
+    expect(io.inferArrivalRelationships.mock.calls[1][0].characters.map(({ id }: { id: string }) => id)).toEqual(["aunt", "mara"]);
+  });
+
+  it("deduplicates concurrent callers for the same session and anchor", async () => {
+    const access = arrivalAccess();
+    let finish!: (items: never[]) => void;
+    io.inferArrivalRelationships.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const first = run(access);
+    await vi.waitFor(() => expect(io.inferArrivalRelationships).toHaveBeenCalledOnce());
+    const second = run(access);
+    expect(io.inferArrivalRelationships).toHaveBeenCalledOnce();
+    finish([]);
+    await Promise.all([first, second]);
+    expect(io.inferArrivalRelationships).toHaveBeenCalledOnce();
+  });
+
+  it("discards a late result when rollback removes its anchor", async () => {
+    const access = arrivalAccess();
+    let finish!: (items: { characterId: string; history: string; trust: number; warmth: number; respect: number }[]) => void;
+    io.inferArrivalRelationships.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const pending = run(access);
+    await vi.waitFor(() => expect(io.inferArrivalRelationships).toHaveBeenCalledOnce());
+    access.update((current) => ({ ...current, activeMessages: [] }));
+    finish([{ characterId: "ron", history: "Harry and Ron were friends.", trust: 1, warmth: 1, respect: 0 }]);
+    await pending;
+    expect(access.read().characterFacts[1].priorTieChecked).toBeUndefined();
+    expect(access.read().ledger.journal).toEqual([]);
+  });
+
+  it("drops a character that acquires a social-impact entry while inference is pending", async () => {
+    const access = arrivalAccess([ron, guard], [message("arrival-5", 5, "Ron and the Guard enter.")]);
+    let finish!: (items: { characterId: string; history: string; trust: number; warmth: number; respect: number }[]) => void;
+    io.inferArrivalRelationships.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const pending = run(access);
+    await vi.waitFor(() => expect(io.inferArrivalRelationships).toHaveBeenCalledOnce());
+    access.update((current) => ({
+      ...current,
+      ledger: {
+        ...current.ledger,
+        journal: [{
+          id: "new-impact", kind: "event", text: "Ron calls Harry his friend.", provenance: "observed",
+          turnNumber: 5, importance: 2, tags: [], witnessIds: [], informedIds: [], actorIds: [],
+          socialImpact: { targets: [{ id: "ron", warmth: 1 }] },
+        } as never],
+      },
+    }));
+    finish([
+      { characterId: "ron", history: "Harry and Ron were friends.", trust: 1, warmth: 1, respect: 0 },
+      { characterId: "guard", history: "The Guard once served Harry.", trust: 1, warmth: 0, respect: 0 },
+    ]);
+    await pending;
+    expect(access.read().ledger.journal.map(({ id }) => id)).toEqual(["new-impact", "prior-tie-guard"]);
+    expect(access.read().characterFacts.find(({ id }) => id === "ron")?.priorTieChecked).toBeUndefined();
+    expect(access.read().characterFacts.find(({ id }) => id === "guard")?.priorTieChecked).toBe(true);
+  });
+
+  it("leaves markers unset on failure and retries on a later commit", async () => {
+    const access = arrivalAccess();
+    io.inferArrivalRelationships.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce([]);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await run(access);
+    expect(access.read().characterFacts[1].priorTieChecked).toBeUndefined();
+    await run(access);
+    expect(io.inferArrivalRelationships).toHaveBeenCalledTimes(2);
+    expect(access.read().characterFacts[1].priorTieChecked).toBe(true);
+    expect(warn).toHaveBeenCalledWith("Arrival relationship inference failed", expect.any(Error));
+    warn.mockRestore();
+  });
+
+  it("waits while opening inference is pending", async () => {
+    const access = arrivalAccess([ron], [message("opening", 1, "Ari meets Ron.")]);
+    access.update((current) => ({ ...current, turnCount: 1 }));
+    await run(access);
+    expect(io.inferArrivalRelationships).not.toHaveBeenCalled();
+    access.update((current) => ({ ...current, startingRelationshipsDone: true }));
+    await run(access);
+    expect(io.inferArrivalRelationships).toHaveBeenCalledOnce();
   });
 });
 

@@ -308,11 +308,22 @@ describe("browser storage", () => {
     await expect(importSessionBundle(JSON.stringify(valid))).rejects.toThrow("Invalid LiteDnD save");
   });
 
+  it("round-trips prior-tie completion and rejects values other than true", async () => {
+    const campaign = {
+      ...session,
+      characterFacts: [{ id: "mara", name: "Mara", knownFacts: [], ignorantOf: [], priorTieChecked: true as const }],
+    };
+    const valid = JSON.parse(await exportSessionBundle(campaign));
+    expect((await importSessionBundle(JSON.stringify(valid))).characterFacts[0].priorTieChecked).toBe(true);
+    valid.session.characterFacts[0].priorTieChecked = false;
+    await expect(importSessionBundle(JSON.stringify(valid))).rejects.toThrow("Invalid LiteDnD save");
+  });
+
 
   it("round-trips portraits retained only inside the editable turn memory snapshot", async () => {
     await saveSceneImage("old-portrait", "data:image/png;base64,AA==");
     await saveSceneImage("new-portrait", "data:image/png;base64,Ag==");
-    const baselineFacts = [{ id: "pc", name: "Merchant", isPlayer: true, knownFacts: [], ignorantOf: [], referenceImageId: "old-portrait" }];
+    const baselineFacts = [{ id: "mara", name: "Mara", knownFacts: [], ignorantOf: [], priorTieChecked: true as const, referenceImageId: "old-portrait" }];
     const campaign: GameSession = {
       ...session,
       activeMessages: [{
@@ -328,6 +339,7 @@ describe("browser storage", () => {
     expect(currentId).not.toBe("new-portrait");
     expect(snapshotReference).not.toBe("old-portrait");
     expect(snapshotReference).not.toBe(currentId);
+    expect(restored.activeMessages[0].memoryBefore?.characterFacts[0].priorTieChecked).toBe(true);
     expect(await loadSceneImage(currentId)).toBe("data:image/png;base64,Ag==");
     expect(await loadSceneImage(snapshotReference)).toBe("data:image/png;base64,AA==");
   });

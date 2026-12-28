@@ -7,6 +7,7 @@ import {
   directSceneImagePrompt,
   evaluateTurnDecisions,
   extractLedgerUpdate,
+  inferArrivalRelationships,
   inferStartingRelationships,
   generateCampaignTitle,
   planDiceCheck,
@@ -662,6 +663,43 @@ describe("mechanics and scene direction", () => {
     expect(schema.properties.relationships.items.properties.trust).toMatchObject({ minimum: -2, maximum: 2 });
     expect(schema.properties.relationships.items.properties.warmth).toMatchObject({ minimum: -2, maximum: 2 });
     expect(schema.properties.relationships.items.properties.respect).toMatchObject({ minimum: -2, maximum: 2 });
+  });
+
+  it("infers arrival relationships from the first-appearance scene with a closed group schema", async () => {
+    const relationshipSession: GameSession = {
+      ...session,
+      worldPrompt: "Hogwarts School of Witchcraft and Wizardry.",
+      characterPrompt: "Harry Potter is an only child.",
+      characterFacts: [
+        { id: "harry", name: "Harry Potter", isPlayer: true, knownFacts: [], ignorantOf: [] },
+        { id: "ron", name: "Ron Weasley", role: "student", knownFacts: [], ignorantOf: [] },
+        { id: "guard", name: "Guard", role: "guard", knownFacts: [], ignorantOf: [] },
+      ],
+    };
+    const anchorMessage = {
+      id: "arrival", role: "gm" as const, turnNumber: 7, rawText: "Harry meets Ron.",
+      prose: '<speech speaker="Ron Weasley" emotion="warm" tone="quiet">“Harry, we were best friends at Hogwarts.”</speech>',
+      createdAt: "arrival",
+    };
+    sdk.generateContent.mockResolvedValueOnce({
+      text: JSON.stringify({ relationships: [{ characterId: "ron", history: "Ron was Harry's best friend at Hogwarts.", trust: 2, warmth: 2, respect: 1 }] }),
+    });
+    await expect(inferArrivalRelationships({
+      apiKey, model: DEFAULT_MODEL_CONFIG.mechanicsModel, session: relationshipSession,
+      characters: [relationshipSession.characterFacts[1]], anchorMessage,
+    })).resolves.toEqual([{
+      characterId: "ron", history: "Ron was Harry's best friend at Hogwarts.", trust: 2, warmth: 2, respect: 1,
+    }]);
+    const call = sdk.generateContent.mock.calls[0][0];
+    const schema = call.config.responseJsonSchema;
+    expect(call.contents).toContain("Decide whether the player character and each listed character knew each other before the scene in which that character first appears. Use what the world brief and character sheet establish or clearly imply, including the canon of a named setting, and what that scene reveals about their past, such as a long-lost aunt or an old comrade. Return one item per listed character who has an established shared history — family, friend, rival, mentor, enemy, former lover, debtor, schoolmate, employer — and omit everyone else: they start as strangers. When the scene's claim about their past contradicts the character sheet, the sheet wins and that tie is omitted. history: one sentence stating the tie and where it stood when they met again. trust, warmth and respect: that character's disposition toward the player character at that point, each from -2 to 2 (0 neutral, ±1 notable, ±2 defining); respect covers both admiration and fear. Set an axis away from 0 only when the tie itself or the scene shows it.");
+    expect(call.contents).toContain("## World brief\nHogwarts School of Witchcraft and Wizardry.");
+    expect(call.contents).toContain("## Player character sheet or concept\nHarry Potter is an only child.");
+    expect(call.contents).toContain("## Player character\nHarry Potter");
+    expect(call.contents).toContain('## Listed characters\n[{"id":"ron","name":"Ron Weasley","role":"student"}]');
+    expect(call.contents).toContain('## Scene where they first appear\nRon Weasley: “Harry, we were best friends at Hogwarts.”');
+    expect(call.config.thinkingConfig).toEqual({ thinkingLevel: "MINIMAL" });
+    expect(schema.properties.relationships.items.properties.characterId.enum).toEqual(["ron"]);
   });
 
   it("rejects starting relationship results that name an unknown character", async () => {

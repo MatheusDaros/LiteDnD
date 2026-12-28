@@ -14,7 +14,7 @@ export function ExpandablePortrait({ src, alt, sizes, className }: {
   const dialog = useRef<HTMLDialogElement>(null);
 
   return (
-    <ZoomableImageSurface src={src} resetKey={src} surfaceClassName="relative shrink-0 touch-none overflow-hidden bg-black/35"
+    <ZoomableImageSurface src={src} resetKey={src} surfaceClassName="relative min-h-0 touch-none overflow-hidden bg-black/35"
       surfaceStyle={{ height: "min(76dvh, 54rem)" }}
       zoomedLabel="Zoomed portrait. Use arrow keys to pan, plus or minus to zoom, and zero to reset.">
       {({ zoom, pan, applyZoom, reset, surface, onKeyDown }) => (

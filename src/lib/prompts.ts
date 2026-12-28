@@ -414,6 +414,8 @@ export function buildDialogueContext(
   options: { journalMemories?: JournalEntry[]; systemPressures?: import("./types").SystemPressure[]; diceBinding?: string; interrupt?: boolean } = {},
 ): string {
   const participants = session.characterFacts.filter((character) => dialogue.participantIds.includes(character.id));
+  const presentParticipants = participants.filter(({ presentInScene }) => presentInScene !== false);
+  const speakerParticipants = presentParticipants.length ? presentParticipants : participants;
   const player = session.characterFacts.find((character) => character.isPlayer);
   const spoken = session.activeMessages.filter((message) => message.dialogue).slice(-12);
   const absentees = participants.flatMap((character) => {
@@ -454,7 +456,7 @@ export function buildDialogueContext(
       conditions: player?.conditions,
       conditionsAreCanon: player?.healthState || player?.conditions?.length ? "health and conditions are physical truth as the conversation began — portray them honestly; events within this conversation itself (treatment given, wounds taken here) are the newer truth and evolve the picture" : undefined,
     } : {}),
-    "## Participants (character cards and agendas are binding)\n" + JSON.stringify(participants.map((character) => ({
+    "## Participants (character cards and agendas are binding)\n" + JSON.stringify(speakerParticipants.map((character) => ({
       ...identityPayload(character, true),
       playerRelationship: relationshipStanceLine(session, character.id, character.name),
     }))),

@@ -261,6 +261,36 @@ describe("encounter pace", () => {
   });
 });
 
+describe("dialogue participant context", () => {
+  const participantIds = (session: GameSession, ids = ["mara", "sal"]) => {
+    const prompt = buildDialogueContext(session, "I greet them.", { participantIds: ids });
+    const participantsJson = prompt.split("## Participants (character cards and agendas are binding)\n")[1].split("\n")[0];
+    return (JSON.parse(participantsJson) as { id: string }[]).map(({ id }) => id);
+  };
+
+  it("omits an absent speaker when another participant is present", () => {
+    expect(participantIds(fixture())).toEqual(["mara"]);
+  });
+
+  it("keeps the original list when every participant is marked absent", () => {
+    const session = fixture();
+    session.characterFacts[1].presentInScene = false;
+    expect(participantIds(session)).toEqual(["mara", "sal"]);
+  });
+
+  it("keeps a participant whose scene presence is unknown", () => {
+    const session = fixture();
+    delete session.characterFacts[1].presentInScene;
+    expect(participantIds(session)).toEqual(["mara"]);
+  });
+
+  it("keeps a present participant despite a stale location id", () => {
+    const session = fixture();
+    session.characterFacts[1].locationId = "loc_market";
+    expect(participantIds(session, ["mara"])).toEqual(["mara"]);
+  });
+});
+
 describe("dice gate input", () => {
   it("includes world description and character capabilities so impossible-in-world actions can be refused", async () => {
     const { buildDiceGateInput } = await import("./prompts");

@@ -27,6 +27,7 @@ import {
   validateApiKey,
   IMAGE_STYLE_CONTRACT,
   bakePlayerAction,
+  buildLedgerPatchSchema,
 } from "./geminiClient";
 import { buildNarrationContext, IMAGE_DIRECTION_SYSTEM_PROMPT } from "./prompts";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "./types";
@@ -1098,6 +1099,18 @@ describe("generation cost metering", () => {
     expect(onGenerationCost).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       kind: "music-theme", model: "lyria-4", costUsd: 0.10, costBasis: "fixed-rate", detail: "calm theme",
     }));
+  });
+});
+
+describe("ledger journal tags schema", () => {
+  it("requires one to five tags per journal entry", () => {
+    const schema = buildLedgerPatchSchema(session) as unknown as {
+      properties: { journal: { items: { anyOf: { required: string[]; properties: { tags: { minItems: number; maxItems: number } } }[] } } };
+    };
+    for (const journal of schema.properties.journal.items.anyOf) {
+      expect(journal.required).toContain("tags");
+      expect(journal.properties.tags).toMatchObject({ minItems: 1, maxItems: 5 });
+    }
   });
 });
 

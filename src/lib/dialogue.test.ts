@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createCharacterMatcher } from "./characterLinks";
-import { parseDialogue } from "./dialogue";
+import { parseDialogue, splitDialogueActions } from "./dialogue";
 
 const match = createCharacterMatcher([
   { id: "draconia", name: "Draconia Malfoy" },
@@ -177,6 +177,39 @@ describe("parseDialogue", () => {
     expect(parseDialogue('"Who is there?" echoes through the empty hall.', match)).toEqual([
       { kind: "dialogue", quote: "Who is there?", speakerId: undefined },
       { kind: "text", text: " echoes through the empty hall." },
+    ]);
+  });
+});
+
+describe("dialogue narration", () => {
+  it("keeps an ordinary speaker line intact", () => {
+    expect(splitDialogueActions("MALFOID: Your timing is inconvenient.")).toEqual([
+      { kind: "speech", text: "MALFOID: Your timing is inconvenient." },
+    ]);
+  });
+
+  it("separates asterisk-delimited narration from surrounding speech", () => {
+    expect(splitDialogueActions("MALFOID: *She glances at the stairs.* Then stop wasting time.")).toEqual([
+      { kind: "narration", text: "She glances at the stairs." },
+      { kind: "speech", speaker: "MALFOID", text: "Then stop wasting time." },
+    ]);
+  });
+
+  it("renders a line containing only narration as a separate narration block", () => {
+    expect(splitDialogueActions("MALFOID: *She glances at the stairs.*")).toEqual([
+      { kind: "narration", text: "She glances at the stairs." },
+    ]);
+  });
+
+  it("leaves an unclosed asterisk in the original speech line", () => {
+    expect(splitDialogueActions("MALFOID: *She glances at the stairs.")).toEqual([
+      { kind: "speech", text: "MALFOID: *She glances at the stairs." },
+    ]);
+  });
+
+  it("keeps colons inside an action from becoming a speaker label", () => {
+    expect(splitDialogueActions('*She reads the note: "Midnight."*')).toEqual([
+      { kind: "narration", text: 'She reads the note: "Midnight."' },
     ]);
   });
 });

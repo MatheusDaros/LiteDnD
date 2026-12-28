@@ -34,6 +34,24 @@ function apply(patch: Parameters<typeof applyLedgerPatch>[1], existingCharacters
   return applyLedgerPatch({ characterFacts: existingCharacters, ledger: existingLedger }, patch, 7, now);
 }
 
+it("marks who left, stayed, and re-entered when the player changes locations", () => {
+  const cast = [
+    ...characters(),
+    { id: "orsin", name: "Orsin", knownFacts: [], ignorantOf: [], presentInScene: true, locationId: "loc_tavern" },
+  ];
+  const result = apply({
+    playerLocationId: "loc_market",
+    characters: [
+      { id: "mara", locationId: "loc_tavern", presence: "absent" },
+      { id: "orsin", locationId: "loc_market", presence: "present" },
+    ],
+  }, cast);
+  expect(result.characterFacts.find(({ id }) => id === "mara")).toMatchObject({ presentInScene: false, locationId: "loc_tavern" });
+  expect(result.characterFacts.find(({ id }) => id === "orsin")).toMatchObject({ presentInScene: true, locationId: "loc_market" });
+  expect(apply({ characters: [{ id: "mara", locationId: "loc_market", presence: "present" }] }, result.characterFacts, result.ledger)
+    .characterFacts.find(({ id }) => id === "mara")).toMatchObject({ presentInScene: true, locationId: "loc_market" });
+});
+
 function maraAt(locationId: string | undefined, presentInScene: boolean | undefined): CharacterFacts[] {
   return characters().map((character) => character.id === "mara" ? { ...character, locationId, presentInScene } : character);
 }

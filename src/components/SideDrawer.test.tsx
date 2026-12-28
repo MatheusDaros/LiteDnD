@@ -26,7 +26,7 @@ function session(): GameSession {
   };
 }
 
-async function withDrawer(showHiddenTruth: boolean, run: (container: HTMLElement) => void, campaign = session(), initialTab: "Characters" | "World" = "Characters") {
+async function withDrawer(showHiddenTruth: boolean, run: (container: HTMLElement) => void, campaign = session(), initialTab: "Characters" | "World" = "Characters", focusInventory = false) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const previousShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
   const previousClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close");
@@ -38,7 +38,7 @@ async function withDrawer(showHiddenTruth: boolean, run: (container: HTMLElement
   try {
     await act(async () => {
       root.render(createElement(SideDrawer, {
-        session: campaign, onClose: () => {}, savePortrait: async () => {}, locked: false, showHiddenTruth, initialTab,
+        session: campaign, onClose: () => {}, savePortrait: async () => {}, locked: false, showHiddenTruth, initialTab, focusInventory,
       }));
     });
     run(container);
@@ -105,4 +105,17 @@ it("shows character knowledge and the optional scene cut-off only in their allow
     expect(container.textContent).toContain("Where things stand:");
     expect(container.textContent).toContain("The guard is almost at the door.");
   }, campaign, "World");
+});
+
+it("opens directly to the inventory section in the World tab", async () => {
+  const campaign = session();
+  campaign.ledger.inventory.push({
+    id: "key", name: "Iron key", quantity: 1, holder: { type: "player" }, firstTurn: 1, updatedTurn: 1,
+  });
+  await withDrawer(false, (container) => {
+    expect(container.querySelector('[aria-labelledby="ledger-inventory-title"]')?.contains(document.activeElement)).toBe(true);
+    expect(container.textContent).toContain("Iron key");
+    expect(Array.from(container.querySelectorAll('nav[aria-label="Journal sections"] button'))
+      .find((button) => button.textContent === "World")?.getAttribute("aria-pressed")).toBe("true");
+  }, campaign, "World", true);
 });

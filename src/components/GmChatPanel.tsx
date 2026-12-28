@@ -223,7 +223,7 @@ function CharacterPanel({ session, busy, tweakBusy, onChangeDifficulty, onTweakS
   </div>;
 }
 
-export function GmChatPanel({ session, hasKey, onClose, onAsk, onRemoveTweaks, onChangeDifficulty, onTweakSheet }: {
+export function GmChatPanel({ session, hasKey, onClose, onAsk, onRemoveTweaks, onChangeDifficulty, onTweakSheet, initialView = "chat" }: {
   session: GameSession;
   hasKey: boolean;
   onClose: () => void;
@@ -231,13 +231,14 @@ export function GmChatPanel({ session, hasKey, onClose, onAsk, onRemoveTweaks, o
   onRemoveTweaks: (values: string[]) => void;
   onChangeDifficulty: (difficulty: GameDifficulty) => void;
   onTweakSheet: (instruction: string) => Promise<void>;
+  initialView?: "chat" | "character" | "costs";
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const feed = useRef<HTMLDivElement>(null);
   const [question, setQuestion] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [view, setView] = useState<"chat" | "character" | "costs">("chat");
+  const [view, setView] = useState<"chat" | "character" | "costs">(initialView);
   const [tweakBusy, setTweakBusy] = useState(false);
   const coarsePointer = useCoarsePointer();
   const { persona, profile } = useActiveNarrator();

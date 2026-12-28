@@ -1173,7 +1173,7 @@ export async function extractDialogueBatch({ read, update, apiKey, models, onRet
   try {
     const ledgerPatch = await extractLedgerWithRetry({
       apiKey, model: models.mechanicsModel, thinkingLevel: models.mechanicsThinking,
-      session, latestGmRaw: `A conversation takes place entirely in the current scene. Present throughout the whole conversation: the player and ${participantNames}. The conversation transcript follows:\n${transcript}`,
+      session, latestGmRaw: `The conversation transcript may include characters entering or leaving and movement between locations. Update the player location and each character's location and scene presence from what the transcript establishes; do not assume everyone stayed in one scene or was present throughout. Participants: the player and ${participantNames}.\nConversation transcript:\n${transcript}`,
       playerInput: `an extended conversation with ${participantNames}`,
       onGenerationCost: costReporter(session.id, update, turnNumber),
     }, { characterFacts: session.characterFacts, ledger: session.ledger }, turnNumber, onRetry);
@@ -1420,6 +1420,33 @@ export async function setCharacterPortrait({ read, update, characterId, load }: 
 }
 
 const turnaroundInFlight = new Set<string>();
+let turnaroundInFlightSnapshot: readonly string[] = Object.freeze([]);
+const turnaroundListeners = new Set<() => void>();
+
+export function turnaroundGenerationKey(sessionId: string, characterId: string): string {
+  return JSON.stringify([sessionId, characterId]);
+}
+
+function markTurnaroundInFlight(key: string, active: boolean) {
+  if (turnaroundInFlight.has(key) === active) return;
+  if (active) turnaroundInFlight.add(key);
+  else turnaroundInFlight.delete(key);
+  turnaroundInFlightSnapshot = Object.freeze([...turnaroundInFlight]);
+  for (const listener of turnaroundListeners) listener();
+}
+
+export function subscribeTurnaroundGeneration(listener: () => void) {
+  turnaroundListeners.add(listener);
+  return () => turnaroundListeners.delete(listener);
+}
+
+export function readTurnaroundGeneration(): readonly string[] {
+  return turnaroundInFlightSnapshot;
+}
+
+export function turnaroundGenerationActive(sessionId: string, characterId: string): boolean {
+  return turnaroundInFlight.has(turnaroundGenerationKey(sessionId, characterId));
+}
 
 /** Generates the three full-body turnaround reference views for a character and stores them on
  *  their facts. Uses the face portrait as identity reference; inventorySummary keeps signature
@@ -1434,10 +1461,13 @@ export async function generateCharacterTurnarounds({ read, update, characterId, 
     physicalProperties?: Record<string, unknown>; inventorySummary?: string;
   };
 }): Promise<boolean> {
-  if (turnaroundInFlight.has(characterId)) return false;
-  const target = read()?.characterFacts.find(({ id }) => id === characterId);
+  const session = read();
+  if (!session) return false;
+  const lockId = turnaroundGenerationKey(session.id, characterId);
+  if (turnaroundInFlight.has(lockId)) return false;
+  const target = session.characterFacts.find(({ id }) => id === characterId);
   if (!target?.referenceImageId) return false;
-  turnaroundInFlight.add(characterId);
+  markTurnaroundInFlight(lockId, true);
   try {
     const portrait = await loadSceneImage(target.referenceImageId).catch(() => null);
     if (!portrait) return false;
@@ -1469,7 +1499,7 @@ export async function generateCharacterTurnarounds({ read, update, characterId, 
     if (next) await pruneImages(before, next);
     return Boolean(next);
   } finally {
-    turnaroundInFlight.delete(characterId);
+    markTurnaroundInFlight(lockId, false);
   }
 }
 

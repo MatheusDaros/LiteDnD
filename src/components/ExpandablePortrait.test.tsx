@@ -196,4 +196,25 @@ describe("ExpandablePortrait", () => {
       await view.unmount();
     }
   });
+
+  it("leaves modified keyboard zoom shortcuts to the browser", async () => {
+    const view = await mountPortrait();
+    try {
+      const openButton = view.container.querySelector<HTMLButtonElement>('[aria-label="Expand Portrait of Aria"]')!;
+      await act(async () => openButton.click());
+      const dialog = view.container.querySelector("dialog")!;
+      const event = new KeyboardEvent("keydown", {
+        key: "=",
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+
+      await act(async () => dialog.dispatchEvent(event));
+      expect(event.defaultPrevented).toBe(false);
+      expect(dialog.textContent).toContain("100%");
+    } finally {
+      await view.unmount();
+    }
+  });
 });

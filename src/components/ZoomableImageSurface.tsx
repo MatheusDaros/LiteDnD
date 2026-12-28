@@ -154,6 +154,7 @@ export function ZoomableImageSurface({
   }
 
   function panWithKeyboard(event: KeyboardEvent<HTMLDialogElement>) {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (zoom === minZoom && event.key === "ArrowLeft" && canNavigatePrevious) {
       event.preventDefault();
       onNavigate?.(-1, reset);

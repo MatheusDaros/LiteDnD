@@ -377,7 +377,7 @@ function missedTalkBlock(session: GameSession): string[] {
 
 function suggestionsAlreadyOffered(session: GameSession): string[] {
   const vectors = singleActionVectors(session.activeMessages
-    .filter(({ role }) => role === "gm")
+    .filter(({ role, vectors }) => role === "gm" && Boolean(vectors?.length))
     .slice(-2)
     .flatMap(({ vectors }) => vectors ?? []));
   return vectors.length ? [

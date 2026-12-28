@@ -165,16 +165,37 @@ describe("GM transcript context", () => {
     expect(dialogue).not.toContain("- Mara leaves");
   });
 
-  it("omits recent suggestions when the last two GM turns have no vectors", () => {
+  it("omits recent suggestions when no GM message has vectors", () => {
     const session = fixture();
     session.activeMessages = [
-      { id: "old", role: "gm", turnNumber: 1, rawText: "Old.", prose: "Old.", vectors: ["Mara leaves"], createdAt: "" },
-      { id: "recent-one", role: "gm", turnNumber: 2, dialogue: true, rawText: "One.", prose: "One.", createdAt: "" },
-      { id: "recent-two", role: "gm", turnNumber: 3, dialogue: true, rawText: "Two.", prose: "Two.", createdAt: "" },
+      { id: "one", role: "gm", turnNumber: 1, rawText: "One.", prose: "One.", createdAt: "" },
+      { id: "two", role: "gm", turnNumber: 2, dialogue: true, rawText: "Two.", prose: "Two.", createdAt: "" },
     ];
 
     expect(buildNarrationContext(session, "I wait.", false)).not.toContain("## Suggestions Already Offered");
     expect(buildDialogueContext(session, "I wait.", { participantIds: ["mara"] })).not.toContain("## Suggestions Already Offered");
+  });
+
+  it("keeps suggestions from two vector-bearing turns across a vector-free closing beat", () => {
+    const gm = (id: string, turnNumber: number, vectors: string[]) => ({
+      id, role: "gm" as const, turnNumber, vectors,
+      rawText: `${id} happened.`, prose: `${id} happened.`, createdAt: "",
+    });
+    const session = fixture();
+    session.activeMessages = [
+      gm("turn-one", 1, ["Mara opens the gate"]),
+      gm("turn-two", 2, ["Mara hides"]),
+      { id: "closing-beat", role: "gm", turnNumber: 2, rawText: "Mara leaves the room.", prose: "Mara leaves the room.", createdAt: "" },
+    ];
+
+    const prompt = buildNarrationContext(session, "I wait.", false);
+    expect(prompt).toContain([
+      "## Suggestions Already Offered",
+      "The player saw these suggestions on the last two turns:",
+      "- Mara opens the gate",
+      "- Mara hides",
+      "Do not offer any of them again, or the same action in other words, unless this turn gave a new reason for it.",
+    ].join("\n"));
   });
 });
 

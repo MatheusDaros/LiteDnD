@@ -198,7 +198,7 @@ it("backfills arrival relationships once on load and groups characters by anchor
     await vi.waitFor(() => expect(gemini.inferArrivalRelationships).toHaveBeenCalledTimes(2));
     expect(vi.mocked(gemini.inferArrivalRelationships).mock.calls.map(([request]) => [
       request.anchorMessage.id, request.characters.map(({ id }) => id),
-    ])).toEqual([["first", ["ron"]], ["last", ["petunia", "mara"]]]);
+    ])).toEqual([["first", ["ron", "mara"]], ["last", ["petunia"]]]);
   } finally {
     await act(async () => { root.unmount(); });
     container.remove();

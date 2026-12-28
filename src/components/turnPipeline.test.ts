@@ -108,6 +108,39 @@ describe("character thoughts", () => {
     await expect(deepenInlineThought("s", "g", "seed", { read, update, ...settings })).resolves.toBe("The old fear returns.");
     expect(io.deepenNpcThought).toHaveBeenCalledTimes(1);
     expect(read().activeMessages[0].inlineThoughts?.[0]).toEqual({ ...seed, monologue: "The old fear returns." });
+    expect(read().updatedAt).toBe("2026-12-01T00:00:00.001Z");
+  });
+
+  it("keeps inline thoughts through an edit only when the prose is unchanged", () => {
+    const savedThought = { ...seed, monologue: "Mara weighs her words." };
+    const { read } = scene({ inlineThoughts: [savedThought] });
+    const unchanged = buildEditedTurnSession(read(), "g", {
+      rawText: "Mara shrugs. The suggestions changed.", prose: "Mara shrugs.",
+    });
+    const changed = buildEditedTurnSession(read(), "g", { rawText: "Mara laughs.", prose: "Mara laughs." });
+    expect(unchanged?.session.activeMessages[0].inlineThoughts).toEqual([savedThought]);
+    expect(changed?.session.activeMessages[0].inlineThoughts).toBeUndefined();
+  });
+
+  it.each([
+    { label: "suggestions-only edit", prose: "Mara shrugs.", rawText: "Mara shrugs. The suggestions changed.", keepThoughts: true },
+    { label: "prose edit", prose: "Mara laughs.", rawText: "Mara laughs.", keepThoughts: false },
+  ])("keeps inline thoughts through a memory rewrite only when the prose is unchanged: $label", async ({ prose, rawText, keepThoughts }) => {
+    const savedThought = { ...seed, monologue: "Mara weighs her words." };
+    const baselineLedger = createEmptyCampaignLedger();
+    const access = scene({
+      inlineThoughts: [savedThought],
+      memoryBefore: { characterFacts: [], ledger: baselineLedger },
+    });
+    access.update((current) => ({
+      ...current, characterFacts: [], ledger: baselineLedger, startingRelationshipsDone: true,
+    }));
+    await rewriteEditedTurnMemory({
+      ...settings, ...access, messageId: "g", replacement: { prose, rawText },
+    });
+    const savedThoughts = access.read().activeMessages[0].inlineThoughts;
+    if (keepThoughts) expect(savedThoughts).toEqual([savedThought]);
+    else expect(savedThoughts).toBeUndefined();
   });
 
   it("deduplicates simultaneous requests and discards results after the seed disappears", async () => {

@@ -455,7 +455,13 @@ export function buildEditedTurnSession(
   if (!latest || latest.id !== messageId) return null;
   const memoryBefore = latest.memoryBefore ?? { characterFacts: current.characterFacts, ledger: current.ledger };
   const rolledBackFacts = withCurrentReferenceImages(memoryBefore.characterFacts, current.characterFacts);
-  const edited: ChatMessage = { ...latest, ...replacement, thoughts: undefined, inlineThoughts: undefined, memoryBefore };
+  const edited: ChatMessage = {
+    ...latest,
+    ...replacement,
+    thoughts: undefined,
+    inlineThoughts: replacement.prose === latest.prose ? latest.inlineThoughts : undefined,
+    memoryBefore,
+  };
   const playerInput = current.activeMessages.slice(0, index).findLast(
     ({ role, turnNumber }) => role === "player" && turnNumber === latest.turnNumber,
   )?.rawText ?? "";
@@ -610,7 +616,8 @@ export async function rewriteEditedTurnMemory({
           memoryRejections: rejected.length ? rejected.map((rejection) => `${rejection.section}[${rejection.index}]: ${rejection.reason}`) : undefined,
           // the edit rewrote this turn's words and memory: any branched variants are answers to
           // the pre-edit fiction and must never be restorable — canon is the edit, solidified
-          variants: undefined, canonIndex: undefined, ledgerPatch: undefined, thoughts: undefined, inlineThoughts: undefined,
+          variants: undefined, canonIndex: undefined, ledgerPatch: undefined, thoughts: undefined,
+          inlineThoughts: latest.prose === replacement.prose ? latest.inlineThoughts : undefined,
         } : entry),
       ...(latest.turnNumber === 1 ? { startingRelationshipsDone: false } : {}),
       characterFacts: withCurrentReferenceImages(ledgerUpdate.characterFacts, latestCurrent.characterFacts),

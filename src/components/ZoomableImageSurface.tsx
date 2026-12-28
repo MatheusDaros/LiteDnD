@@ -119,6 +119,13 @@ export function ZoomableImageSurface({
     const swipeStart = swipe.current?.pointerId === event.pointerId ? swipe.current : null;
     pointers.current.delete(event.pointerId);
     if (pointers.current.size < 2) pinch.current = null;
+    const remainingPointers = [...pointers.current.entries()];
+    if (remainingPointers.length === 1 && zoom > minZoom) {
+      const [pointerId, position] = remainingPointers[0];
+      drag.current = { pointerId, x: position.x, y: position.y, panX: pan.x, panY: pan.y };
+      swipe.current = null;
+      setDragging(true);
+    }
     if (swipeStart && zoom === minZoom) {
       const dx = event.clientX - swipeStart.x;
       const dy = event.clientY - swipeStart.y;

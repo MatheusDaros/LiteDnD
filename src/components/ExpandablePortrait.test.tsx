@@ -16,6 +16,14 @@ function pointerEvent(type: string, pointerId: number, clientX: number, clientY:
   return event;
 }
 
+function setSurfaceSize(surface: HTMLElement, width: number, height: number) {
+  Object.defineProperties(surface, {
+    clientWidth: { configurable: true, value: width },
+    clientHeight: { configurable: true, value: height },
+    setPointerCapture: { configurable: true, value: vi.fn() },
+  });
+}
+
 async function mountPortrait() {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
@@ -75,7 +83,7 @@ describe("ExpandablePortrait", () => {
 
       const dialog = view.container.querySelector("dialog")!;
       const surface = dialog.querySelector<HTMLElement>(".touch-none")!;
-      Object.defineProperty(surface, "setPointerCapture", { configurable: true, value: vi.fn() });
+      setSurfaceSize(surface, 200, 100);
       expect(dialog.getAttribute("aria-label")).toBe("Portrait of Aria");
       expect(surface.className).toContain("touch-none");
 
@@ -117,6 +125,30 @@ describe("ExpandablePortrait", () => {
       });
       expect(dialog.open).toBe(false);
       expect(dialog.textContent).toContain("100%");
+    } finally {
+      await view.unmount();
+    }
+  });
+
+  it("continues panning with the remaining pointer after a pinch", async () => {
+    const view = await mountPortrait();
+    try {
+      const openButton = view.container.querySelector<HTMLButtonElement>('[aria-label="Expand Portrait of Aria"]')!;
+      await act(async () => openButton.click());
+      const dialog = view.container.querySelector("dialog")!;
+      const surface = dialog.querySelector<HTMLElement>(".touch-none")!;
+      setSurfaceSize(surface, 200, 100);
+
+      await act(async () => {
+        surface.dispatchEvent(pointerEvent("pointerdown", 1, 50, 50));
+        surface.dispatchEvent(pointerEvent("pointerdown", 2, 110, 50));
+      });
+      await act(async () => surface.dispatchEvent(pointerEvent("pointermove", 2, 170, 50)));
+      expect(dialog.textContent).toContain("200%");
+
+      await act(async () => surface.dispatchEvent(pointerEvent("pointerup", 2, 170, 50)));
+      await act(async () => surface.dispatchEvent(pointerEvent("pointermove", 1, 80, 50)));
+      expect(surface.querySelector(".relative.size-full")?.getAttribute("style")).toContain("translate(30px, 0px) scale(2)");
     } finally {
       await view.unmount();
     }

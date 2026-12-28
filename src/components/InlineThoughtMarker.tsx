@@ -32,6 +32,7 @@ export function InlineThoughtMarker({ thought, characterName, onDeepen }: {
       <Brain size={14} aria-hidden="true" />
     </button>
     {open && <span className="ml-1 inline-block w-full min-w-52 max-w-xl align-middle rounded-r-lg border-l-2 border-amber-300/70 bg-amber-950/30 px-3 py-2 text-left">
+      <span className="mb-1 block text-[0.7rem] font-semibold uppercase tracking-wider text-amber-200/80">{characterName} thinks</span>
       <span className="block whitespace-pre-wrap text-sm italic text-amber-100">{thought.text}</span>
       {thought.monologue
         ? <span className="mt-2 block whitespace-pre-wrap text-sm leading-relaxed text-stone-200">{thought.monologue}</span>

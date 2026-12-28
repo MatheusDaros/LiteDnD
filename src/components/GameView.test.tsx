@@ -319,6 +319,8 @@ it("starts recall before dice preparation resolves, binds the roll, and handles 
 });
 
 it("opens the character sheet and inventory directly from the phone actions menu", async () => {
+  vi.resetModules();
+  const { default: GameView } = await import("./GameView");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
   const previousShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
@@ -372,6 +374,8 @@ it("opens the character sheet and inventory directly from the phone actions menu
 });
 
 it("keeps thought markers and seeds out of player mode and places the GM marker at its saved offset", async () => {
+  vi.resetModules();
+  const { default: GameView } = await import("./GameView");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
   const previousApiKey = localStorage.getItem("litednd:apiKey");

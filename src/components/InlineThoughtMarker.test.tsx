@@ -16,6 +16,7 @@ it("expands the seed, retries failures inline, and shows a saved monologue witho
   try {
     render();
     await act(async () => { host.querySelector<HTMLButtonElement>("[aria-label=\"Show Mara's thought\"]")?.click(); });
+    expect(host.textContent).toContain("Mara thinks");
     expect(host.textContent).toContain("Not now.");
     expect(host.querySelector("span.italic")).not.toBeNull();
     await act(async () => { host.querySelector<HTMLButtonElement>("button.subtle-button")?.click(); });

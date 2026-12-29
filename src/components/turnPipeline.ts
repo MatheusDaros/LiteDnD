@@ -247,7 +247,7 @@ export async function inferStartingRelationshipsInBackground({
 
 function hasEstablishedRelationship(session: GameSession, characterId: string): boolean {
   return session.ledger.journal.some((entry) =>
-    entry.kind === "relationship" && entry.status === "active" &&
+    entry.kind === "relationship" &&
     entry.socialImpact?.targets.some(({ id }) => id === characterId));
 }
 

@@ -2191,24 +2191,22 @@ describe("arrival relationship inference", () => {
     expect(io.inferArrivalRelationships.mock.calls[0][0].characters.map(({ id }: { id: string }) => id)).toEqual(["ron"]);
   });
 
-  it("keeps a character eligible when a relationship impact is revoked", async () => {
+  it("continues to block arrival inference when a relationship impact is superseded", async () => {
     const access = arrivalAccess([ron]);
     access.update((current) => ({
       ...current,
       ledger: {
         ...current.ledger,
         journal: [{
-          id: "retracted-relationship", kind: "relationship", text: "Ron and Harry were close.", provenance: "world",
-          status: "revoked",
+          id: "superseded-relationship", kind: "relationship", text: "Ron and Harry were close.", provenance: "world",
+          status: "superseded",
           turnNumber: 4, importance: 2, tags: [], witnessIds: [], informedIds: [], actorIds: [],
           socialImpact: { targets: [{ id: "ron", warmth: 1 }] },
         } as never],
       },
     }));
-    io.inferArrivalRelationships.mockResolvedValueOnce([]);
     await run(access);
-    expect(io.inferArrivalRelationships).toHaveBeenCalledOnce();
-    expect(io.inferArrivalRelationships.mock.calls[0][0].characters.map(({ id }: { id: string }) => id)).toEqual(["ron"]);
+    expect(io.inferArrivalRelationships).not.toHaveBeenCalled();
   });
 
   it("applies a tie and marks every considered character, including an omitted stranger", async () => {

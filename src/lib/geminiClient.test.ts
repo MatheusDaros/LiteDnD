@@ -1727,6 +1727,7 @@ describe("Go deeper monologue prompt", () => {
     expect(prompt).toContain("The key was found.");
     expect(prompt).toContain("No longer current.");
     expect(prompt).toContain("It changes nothing. The scene stays exactly as written, and the monologue ends in the instant before what they say or do next. Its last sentence is about a person in this scene and what they feel toward them, never an order to themselves, an object, a sound, a light or a part of the body.");
+    expect(prompt).toContain('Don\'t coach yourself in the closing lines, as in "Don\'t flinch." or "Breathe."; end on the feeling itself.');
     expect(prompt).toContain("not a stock frame such as \"I hate how much I…\"");
     expect(prompt).toContain('Never name the theme or the lesson, such as "this is about loyalty"; let it show in what they feel.');
     expect(prompt).toContain('Mara is always "I", never their own name or "she" or "he". Use the language of the scene, 80 to 160 words.');

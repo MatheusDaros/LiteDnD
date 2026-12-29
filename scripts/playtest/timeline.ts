@@ -41,6 +41,8 @@ export function timeline(visit: string, events: PlaytestEvent[], calls: Call[]):
     const add = (text: string) => rows.push({ at: event.at, text });
     if (event.kind === "start") add(`START ${device(event)} ${event.width}×${event.height}, ${oneLine(event.userAgent, 160)}, commit ${String(event.commit ?? "?").slice(0, 7)}`);
     if (event.kind === "view") add(`VIEW ${event.view}`);
+    if (event.kind === "visibility") add(`VISIBILITY ${event.state}`);
+    if (event.kind === "turn-failed") add(`TURN-FAILED ${oneLine(event.reason, 400)}`);
     if (event.kind === "click") add(`CLICK${event.control ? "" : " (nothing there)"} ${event.target}`);
     if (event.kind === "input") add(`TYPED ${event.target}: ${oneLine(event.value, 400)}`);
     if (event.kind === "scroll") {
@@ -68,7 +70,7 @@ export function timeline(visit: string, events: PlaytestEvent[], calls: Call[]):
   const models = new Map<string, Call[]>();
   for (const call of calls) models.set(call.model, [...models.get(call.model) ?? [], call]);
   const flags = rows.filter(({ text }) => text.startsWith("FLAG"));
-  const problems = rows.filter(({ text }) => /^(ERROR|AI FAILED|AI CUT SHORT|MEMORY REFUSED)/.test(text));
+  const problems = rows.filter(({ text }) => /^(ERROR|TURN-FAILED|AI FAILED|AI CUT SHORT|MEMORY REFUSED)/.test(text));
   return [
     `# Playtest ${visit}`,
     rows.length ? `${new Date(rows[0].at).toISOString()} to ${new Date(rows.at(-1)!.at).toISOString()} (times below are UTC)` : "Nothing was recorded.",

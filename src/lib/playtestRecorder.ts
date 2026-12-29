@@ -1,7 +1,7 @@
 import { PLAYTEST, playSessionId } from "./playtest";
 import type { GameSession } from "./types";
 
-export type PlaytestEvent = { at: number; kind: "start" | "view" | "click" | "input" | "scroll" | "save" | "delete" | "flag" | "error" | "replay"; [detail: string]: unknown };
+export type PlaytestEvent = { at: number; kind: "start" | "view" | "click" | "input" | "scroll" | "visibility" | "turn-failed" | "save" | "delete" | "flag" | "error" | "replay"; [detail: string]: unknown };
 
 const flushMs = 5_000;
 const batchCharacters = 6_000_000;
@@ -128,7 +128,12 @@ export async function startPlaytestRecorder(): Promise<void> {
   }, { capture: true, passive: true });
   addEventListener("error", ({ message, error }) => record("error", { message, stack: error instanceof Error ? error.stack : undefined }));
   addEventListener("unhandledrejection", ({ reason }) => record("error", { message: String(reason), stack: reason instanceof Error ? reason.stack : undefined }));
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") void flushPlaytest(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" || document.visibilityState === "visible") {
+      record("visibility", { state: document.visibilityState });
+    }
+    if (document.visibilityState === "hidden") void flushPlaytest();
+  });
   window.setInterval(() => { if (!sending) void flushPlaytest(); }, flushMs);
   const { record: replay } = await import("rrweb");
   replay({ emit: (event) => queue.push({ at: event.timestamp, kind: "replay", event }), maskInputOptions: { password: true }, sampling: { mousemove: 100, scroll: 150, input: "last" }, checkoutEveryNms: 10 * 60_000 });

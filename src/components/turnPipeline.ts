@@ -43,6 +43,7 @@ import type { TurnProgressPhase } from "../lib/turnProgress";
 import { messageSceneImageIds, ownedImageIds } from "../lib/sessionImages";
 import { deleteSceneImages, loadSceneImage, saveSceneImage } from "../lib/storage";
 import { activeDanger, endedElsewhere, inEncounter } from "../lib/danger";
+import { driveSyncBusyStore } from "../lib/driveSyncBusy";
 import type { ActiveDialogue, CharacterFacts, ChatMessage, ConversationShift, DangerReading, GameSession, ModelConfig, PendingCompression, StoryBlock, TurnMemorySnapshot, TurnVariant } from "../lib/types";
 
 type Settings = { apiKey: string; models: ModelConfig; /** Called when a background step is tried again, so the turn takes longer. */ onRetry?: () => void };
@@ -51,6 +52,46 @@ export type SessionUpdate = (transform: (current: GameSession) => GameSession | 
 type SessionAccess = { read: () => GameSession | null; update: SessionUpdate };
 type Scene = { session: GameSession; message: ChatMessage };
 export type TurnProgressHandler = (phase: TurnProgressPhase) => void;
+
+export class TurnCommitError extends Error {
+  constructor(readonly reason: "commit-refused" | "sync-busy" | "stale") {
+    super(reason === "sync-busy"
+      ? "Drive sync is still busy."
+      : reason === "stale"
+        ? "The story changed on another device while this turn was being written."
+        : "The session refused the completed turn.");
+    this.name = "TurnCommitError";
+  }
+}
+
+function isNarrationSessionCurrent(current: GameSession, original: GameSession): boolean {
+  return current.turnCount === original.turnCount
+    && current.activeMessages.at(-1)?.id === original.activeMessages.at(-1)?.id;
+}
+
+function waitForDriveSyncToClear(signal?: AbortSignal): Promise<boolean> {
+  if (!driveSyncBusyStore.read()) return Promise.resolve(true);
+  if (signal?.aborted) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    let settled = false;
+    let unsubscribe = () => {};
+    const finish = (cleared: boolean) => {
+      if (settled) return;
+      settled = true;
+      unsubscribe();
+      signal?.removeEventListener("abort", abort);
+      resolve(cleared);
+    };
+    const check = () => {
+      if (!driveSyncBusyStore.read()) finish(true);
+    };
+    const abort = () => finish(false);
+    unsubscribe = driveSyncBusyStore.subscribe(check);
+    signal?.addEventListener("abort", abort, { once: true });
+    if (signal?.aborted) abort();
+    else check();
+  });
+}
 
 async function streamVisibleNarration(
   options: Omit<Parameters<typeof streamNarration>[0], "onChunk">,
@@ -708,7 +749,7 @@ function rollMayStartDanger(dice?: { plan: DiceCheckPlan; roll: DiceRollResult }
 }
 
 export async function runTurn({
-  session, input, typedInput, opening, apiKey, models, read, update, onProse, onFactsError, onRetry, onProgress, onMessage, autoCharacterPortraits = true, dice, recall, startsDanger = false,
+  session, input, typedInput, opening, apiKey, models, read, update, onProse, onFactsError, onRetry, onProgress, onMessage, autoCharacterPortraits = true, dice, recall, startsDanger = false, signal,
 }: Settings & {
   session: GameSession;
   input: string;
@@ -725,6 +766,7 @@ export async function runTurn({
   autoCharacterPortraits?: GenerationToggle;
   dice?: { plan: DiceCheckPlan; roll: DiceRollResult };
   recall?: Promise<JournalMemoryRecall>;
+  signal?: AbortSignal;
 }): Promise<Scene | null> {
   if (session.pendingCompression) return null;
   if (!opening && asksToEndChapter(session, input)) {
@@ -772,14 +814,28 @@ export async function runTurn({
     ...(typedInput && typedInput !== input ? { typedInput } : {}),
   }];
 
-  const narrated = update((current) => {
+  const appendNarration = (current: GameSession) => {
     const next: GameSession = {
       ...current, turnCount: turnNumber, declinedDiceChecks: [], activeMessages: [...current.activeMessages, ...messages, message],
     };
     if (dice) delete next.pendingDiceCheck;
     return next;
-  });
-  if (!narrated) return null;
+  };
+  let narrated = update(appendNarration);
+  if (!narrated) {
+    if (!read() || !driveSyncBusyStore.read()) throw new TurnCommitError("commit-refused");
+    if (!await waitForDriveSyncToClear(signal) || signal?.aborted) throw new TurnCommitError("sync-busy");
+    const current = read();
+    if (!current) throw new TurnCommitError("commit-refused");
+    if (!isNarrationSessionCurrent(current, session)) throw new TurnCommitError("stale");
+    narrated = update((latest) => isNarrationSessionCurrent(latest, session) ? appendNarration(latest) : null);
+    if (!narrated) {
+      const latest = read();
+      if (!latest) throw new TurnCommitError("commit-refused");
+      if (!isNarrationSessionCurrent(latest, session)) throw new TurnCommitError("stale");
+      throw new TurnCommitError(driveSyncBusyStore.read() ? "sync-busy" : "commit-refused");
+    }
+  }
 
   onProgress?.("saving");
   const [reading, decisions, ledgerPatch] = await Promise.all([

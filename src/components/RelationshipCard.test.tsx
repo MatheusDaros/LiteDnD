@@ -32,13 +32,13 @@ function sessionWith(journal: JournalEntry[]): GameSession {
   } as unknown as GameSession;
 }
 
-async function mountCard(session: GameSession) {
+async function mountCard(session: GameSession, showHiddenTruth = false) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
   await act(async () => {
-    root.render(createElement(RelationshipCard, { session, npcId: "malfoid", npcName: "Malfoid" }));
+    root.render(createElement(RelationshipCard, { session, npcId: "malfoid", npcName: "Malfoid", showHiddenTruth }));
   });
   return {
     host,
@@ -95,6 +95,99 @@ it("shows the exact empty-moments state when no relationship events exist", asyn
   const mounted = await mountCard(sessionWith([]));
   try {
     expect(mounted.host.textContent).toContain("Nothing between them has changed yet.");
+  } finally {
+    await mounted.unmount();
+  }
+});
+
+it("hides unwitnessed moments outside GM Mode and includes them in GM Mode", async () => {
+  const session = sessionWith([
+    entry({
+      id: "unwitnessed", turnNumber: 1, text: "Malfoid and the inspector make a private bargain.",
+      actorIds: ["malfoid"], witnessIds: [], informedIds: [],
+      socialImpact: { targets: [{ id: "malfoid", trust: 0.5 }] },
+    }),
+  ]);
+  const playerView = await mountCard(session);
+  try {
+    const moments = playerView.host.querySelector<HTMLElement>('[aria-label="Recent moments"]')!;
+    expect(moments.textContent).toContain("Nothing between them has changed yet.");
+    expect(moments.textContent).not.toContain("private bargain");
+  } finally {
+    await playerView.unmount();
+  }
+
+  const gmView = await mountCard(session, true);
+  try {
+    const moments = gmView.host.querySelector<HTMLElement>('[aria-label="Recent moments"]')!;
+    expect(moments.textContent).toContain("private bargain");
+    expect(moments.textContent).not.toContain("Nothing between them has changed yet.");
+  } finally {
+    await gmView.unmount();
+  }
+});
+
+it("shows a witnessed moment both outside and inside GM Mode", async () => {
+  const session = sessionWith([
+    entry({
+      id: "witnessed", turnNumber: 1, text: "Harry watches Malfoid return the lost key.",
+      actorIds: [], witnessIds: ["player", "malfoid"], informedIds: [],
+      socialImpact: { targets: [{ id: "malfoid", warmth: 0.5 }] },
+    }),
+  ]);
+  for (const showHiddenTruth of [false, true]) {
+    const mounted = await mountCard(session, showHiddenTruth);
+    try {
+      expect(mounted.host.querySelector<HTMLElement>('[aria-label="Recent moments"]')?.textContent)
+        .toContain("return the lost key");
+    } finally {
+      await mounted.unmount();
+    }
+  }
+});
+
+it("shows moments the player participated in or was told about outside GM Mode", async () => {
+  const session = sessionWith([
+    entry({
+      id: "participant", turnNumber: 1, text: "Harry helped Malfoid hide the map.",
+      actorIds: ["player"], witnessIds: [], informedIds: [],
+      socialImpact: { targets: [{ id: "malfoid", trust: 0.5 }] },
+    }),
+    entry({
+      id: "informed", turnNumber: 2, text: "Malfoid later told Harry about the map.",
+      actorIds: ["malfoid"], witnessIds: [], informedIds: ["player"],
+      socialImpact: { targets: [{ id: "malfoid", warmth: 0.5 }] },
+    }),
+  ]);
+  const mounted = await mountCard(session);
+  try {
+    const moments = mounted.host.querySelector<HTMLElement>('[aria-label="Recent moments"]')!;
+    expect(moments.textContent).toContain("helped Malfoid hide the map");
+    expect(moments.textContent).toContain("told Harry about the map");
+  } finally {
+    await mounted.unmount();
+  }
+});
+
+it("counts only visible moments when deciding whether to offer expansion", async () => {
+  const session = sessionWith([
+    entry({
+      id: "hidden", turnNumber: 1, text: "A secret bargain.",
+      actorIds: ["malfoid"], witnessIds: [], informedIds: [],
+      socialImpact: { targets: [{ id: "malfoid", trust: 0.5 }] },
+    }),
+    ...[2, 3, 4].map((turnNumber) => entry({
+      id: `visible-${turnNumber}`, turnNumber, text: `Harry witnesses moment ${turnNumber}.`,
+      actorIds: [], witnessIds: ["player"], informedIds: [],
+      socialImpact: { targets: [{ id: "malfoid", warmth: 0.5 }] },
+    })),
+  ]);
+  const mounted = await mountCard(session);
+  try {
+    const moments = mounted.host.querySelector<HTMLElement>('[aria-label="Recent moments"]')!;
+    expect(moments.textContent).toContain("moment 4");
+    expect(moments.textContent).not.toContain("A secret bargain");
+    expect(moments.textContent).not.toContain("Show 1 more");
   } finally {
     await mounted.unmount();
   }

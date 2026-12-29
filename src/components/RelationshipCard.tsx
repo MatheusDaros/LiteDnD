@@ -83,8 +83,21 @@ function RecentMoments({ moments }: { moments: RelationshipMoment[] }) {
   </section>;
 }
 
-export function RelationshipCard({ session, npcId, npcName }: { session: GameSession; npcId: string; npcName: string }) {
+export function RelationshipCard({ session, npcId, npcName, showHiddenTruth = false }: {
+  session: GameSession;
+  npcId: string;
+  npcName: string;
+  showHiddenTruth?: boolean;
+}) {
   const report = deriveRelationship(session, npcId);
+  const playerId = session.characterFacts.find((character) => character.isPlayer)?.id;
+  const journalById = new Map(session.ledger.journal.map((entry) => [entry.id, entry]));
+  const visibleMoments = showHiddenTruth ? report.moments : report.moments.filter(({ entryId }) => {
+    const entry = journalById.get(entryId);
+    return Boolean(playerId && entry && (
+      entry.actorIds.includes(playerId) || entry.witnessIds.includes(playerId) || entry.informedIds.includes(playerId)
+    ));
+  });
   return (
     <section className="space-y-3" aria-label={`Relationship with ${npcName}`}>
       <div className="flex items-center gap-1.5">
@@ -92,7 +105,7 @@ export function RelationshipCard({ session, npcId, npcName }: { session: GameSes
         <InfoTip text="Earned through play — new gestures advance it, repetition doesn't." />
       </div>
       <DivergingMeters report={report} />
-      <RecentMoments moments={report.moments} />
+      <RecentMoments moments={visibleMoments} />
     </section>
   );
 }

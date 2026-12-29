@@ -759,6 +759,7 @@ export default function GameView() {
     saveActionDeckOpen(open);
   }, []);
   const [shiftPrompt, setShiftPrompt] = useState<{ sessionId: string; action: string; baked: string; shift: ConversationShift } | null>(null);
+  const [leaveDialoguePromptId, setLeaveDialoguePromptId] = useState<string | null>(null);
   const [journal, setJournal] = useState<JournalTarget | null>(null);
   const [showGmChat, setShowGmChat] = useState(false);
   const [gmChatView, setGmChatView] = useState<"chat" | "character" | "costs">("chat");
@@ -2249,7 +2250,7 @@ export default function GameView() {
             {segments.map((segment, index) => segment.block
               ? <StoryBlockFrame key={segment.block.id} session={session} block={segment.block} messages={segment.messages}
                   movedOn={index < segments.length - 1 || Boolean(activeStream)} leaveDisabled={mutationLocked || Boolean(session.pendingDiceCheck)}
-                  onOpen={setJournal} onLeave={() => void leaveDialogue()}>
+                  onOpen={setJournal} onLeave={() => setLeaveDialoguePromptId(session.id)}>
                   {segment.messages.map(renderMessage)}
                   {!segment.block.ended && liveTurn}
                 </StoryBlockFrame>
@@ -2353,6 +2354,11 @@ export default function GameView() {
         onConfirm={() => { setShiftPrompt(null); void send(shiftPrompt.action, false, session.id, shiftPrompt); }}
         onDecline={() => { setShiftPrompt(null); void send(shiftPrompt.action, false, session.id, { baked: shiftPrompt.baked, shift: null }); }}
         onCancel={() => { setShiftPrompt(null); updateInput(shiftPrompt.action, session.id); composerInput.current?.focus(); }} />}
+      {session && leaveDialoguePromptId === session.id && session.activeDialogue && <ConversationShiftDialog
+        session={session} action="" shift={{ joining: [], leaving: [], ends: true }}
+        titleOverride="Leave the conversation?" confirmLabel="Leave" declineLabel="Keep talking" cancelLabel={null}
+        onConfirm={() => { setLeaveDialoguePromptId(null); void leaveDialogue(); }}
+        onDecline={() => setLeaveDialoguePromptId(null)} onCancel={() => setLeaveDialoguePromptId(null)} />}
       {deletedCampaigns.length > 0 && <div className="undo-toasts">
         {deletedCampaigns.map(({ id, title }) => <UndoDeleteToast key={id} title={title} onUndo={() => forgetDeletedCampaign(id)}
           onExpire={() => {

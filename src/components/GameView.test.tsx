@@ -735,6 +735,18 @@ it("keeps a conversation and says so when leaving or ending it cannot save its m
     await act(async () => { root.render(createElement(GameView)); });
 
     await act(async () => { button("Leave")?.click(); });
+    const leaveDialog = container.querySelector("dialog");
+    expect(leaveDialog?.textContent).toContain("Leave the conversation?");
+    await act(async () => {
+      Array.from(leaveDialog?.querySelectorAll<HTMLButtonElement>("button") ?? [])
+        .find((candidate) => candidate.textContent?.trim() === "Keep talking")?.click();
+    });
+    await act(async () => { button("Leave")?.click(); });
+    const confirmLeave = container.querySelector("dialog");
+    await act(async () => {
+      Array.from(confirmLeave?.querySelectorAll<HTMLButtonElement>("button") ?? [])
+        .find((candidate) => candidate.textContent?.trim() === "Leave")?.click();
+    });
     await vi.waitFor(() => expect(notices()).toContain("Try leaving again"), { timeout: 5000 });
     expect(button("Leave")).toBeDefined();
 
@@ -750,6 +762,72 @@ it("keeps a conversation and says so when leaving or ending it cannot save its m
     vi.mocked(gemini.extractLedgerUpdate).mockResolvedValue({});
     await act(async () => { root.unmount(); });
     container.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("keeps the conversation after declining leave and ends it after confirmation", async () => {
+  vi.resetModules();
+  const { default: GameView } = await import("./GameView");
+  const stamp = "2026-12-01T00:00:00Z";
+  const session: GameSession = {
+    id: "confirm-leave-talk", title: "At the pier", createdAt: stamp, updatedAt: stamp,
+    worldPrompt: "A coastal city.", characterPrompt: "A courier.", difficulty: "sandbox",
+    chapters: [], characterFacts: [{ id: "serah", name: "Serah", knownFacts: [], ignorantOf: [] }],
+    ledger: createEmptyCampaignLedger(), visualContinuityLedger: "",
+    currentSceneLabel: "", pendingCompression: null, turnCount: 1, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    activeDialogue: { participantIds: ["serah"], startedAtTurn: 1, volatility: "calm", exchangesSinceExtraction: 0 },
+    storyBlocks: [{ id: "talk", kind: "talk", people: ["Serah"] }],
+    activeMessages: [{ id: "line", role: "player", rawText: "Hello.", prose: "Hello.", turnNumber: 1, createdAt: stamp, dialogue: true, blockId: "talk" }],
+  };
+  const previousApiKey = localStorage.getItem("litednd:apiKey");
+  const previousActiveSessionId = localStorage.getItem("litednd:activeSessionId");
+  const previousShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
+  const previousClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close");
+  HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.open = true; };
+  HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.open = false; };
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  try {
+    saveApiKey("test-key");
+    vi.mocked(loadSessions).mockResolvedValue([session]);
+    saveActiveSessionId(session.id);
+    await act(async () => root.render(createElement(GameView)));
+    const automation = (window as unknown as { litednd: { readState: (id?: string) => GameSession | null } }).litednd;
+    const leave = () => Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
+      .find((candidate) => candidate.textContent?.startsWith("Leave"));
+
+    await act(async () => { leave()?.click(); });
+    let dialog = container.querySelector("dialog");
+    expect(dialog?.textContent).toContain("Leave the conversation?");
+    await act(async () => {
+      Array.from(dialog?.querySelectorAll<HTMLButtonElement>("button") ?? [])
+        .find((candidate) => candidate.textContent?.trim() === "Keep talking")?.click();
+    });
+    expect(automation.readState(session.id)?.activeDialogue).toBeDefined();
+
+    await act(async () => { leave()?.click(); });
+    dialog = container.querySelector("dialog");
+    await act(async () => {
+      Array.from(dialog?.querySelectorAll<HTMLButtonElement>("button") ?? [])
+        .find((candidate) => candidate.textContent?.trim() === "Leave")?.click();
+    });
+    await vi.waitFor(() => expect(automation.readState(session.id)?.activeDialogue).toBeUndefined(), { timeout: 5000 });
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    if (previousShowModal) Object.defineProperty(HTMLDialogElement.prototype, "showModal", previousShowModal);
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+    if (previousClose) Object.defineProperty(HTMLDialogElement.prototype, "close", previousClose);
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+    if (previousApiKey === null) localStorage.removeItem("litednd:apiKey");
+    else localStorage.setItem("litednd:apiKey", previousApiKey);
+    if (previousActiveSessionId === null) localStorage.removeItem("litednd:activeSessionId");
+    else localStorage.setItem("litednd:activeSessionId", previousActiveSessionId);
+    vi.mocked(loadSessions).mockReset();
     vi.unstubAllGlobals();
   }
 });

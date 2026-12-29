@@ -569,3 +569,10 @@ Write one at each real emotional peak: when someone who matters to an NPC does s
     expect(buildNarrationContext(fixture(), "I kneel", false)).not.toContain("## Bodies Right Now");
   });
 });
+
+it("includes the dice-planning outcome briefs exactly once", () => {
+  const prompt = buildDicePlanningPrompt(fixture(), "I climb the wall.", {
+    secret: false, savingThrow: false, passive: false,
+  });
+  expect(prompt.split("- outcomes: write all five briefs regardless")).toHaveLength(2);
+});

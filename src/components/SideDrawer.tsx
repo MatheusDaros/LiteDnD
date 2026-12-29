@@ -248,7 +248,7 @@ export function SideDrawer({ session, onClose, savePortrait, generateTurnarounds
             </div>
             <CharacterPortrait character={character} savePortrait={savePortrait} generateTurnarounds={generateTurnarounds}
               turnaroundPending={turnaroundPending?.(character.id)} locked={locked} />
-            {!character.isPlayer && <RelationshipCard session={session} npcId={character.id} />}
+            {!character.isPlayer && <RelationshipCard session={session} npcId={character.id} npcName={character.name} />}
             {character.isPlayer ? <>
               <FactsList title={character.isPlayer ? "What you know or believe" : "What they know or believe"} facts={character.isPlayer
                 ? [...character.knownFacts, ...derivePlayerKnowledge(session).filter((text) => !character.knownFacts.includes(text))]

@@ -146,6 +146,75 @@ it("emphasizes linked character names without showing the asterisks", async () =
   }
 });
 
+it("labels the player line, speaker, and streaming draft with the player character's name", async () => {
+  vi.resetModules();
+  const { default: GameView } = await import("./GameView");
+  const { runTurn: currentRunTurn } = await import("./turnPipeline");
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  const previousApiKey = localStorage.getItem("litednd:apiKey");
+  const previousActiveSessionId = localStorage.getItem("litednd:activeSessionId");
+  const stamp = "2026-12-01T00:00:00Z";
+  const session: GameSession = {
+    id: "player-name-labels", title: "At the pier", createdAt: stamp, updatedAt: stamp,
+    worldPrompt: "A coastal city.", characterPrompt: "A courier.", difficulty: "sandbox",
+    chapters: [], characterFacts: [
+      { id: "pc", name: "Harry Potter", isPlayer: true, knownFacts: [], ignorantOf: [] },
+      { id: "pansy", name: "Pansy Parkinson", knownFacts: [], ignorantOf: [] },
+    ],
+    ledger: createEmptyCampaignLedger(), visualContinuityLedger: "",
+    currentSceneLabel: "", pendingCompression: null, turnCount: 1, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    activeMessages: [
+      {
+        id: "gm-dialogue", role: "gm", rawText: "YOU: Harry tells her, \"It should hold for an hour at least.\"\n\nPANSY: I heard you.",
+        prose: "YOU: Harry tells her, \"It should hold for an hour at least.\"\n\nPANSY: I heard you.",
+        turnNumber: 1, createdAt: stamp, dialogue: true,
+      },
+      {
+        id: "player-dialogue", role: "player", rawText: "Harry tells her, \"It should hold for an hour at least.\"",
+        prose: "Harry tells her, \"It should hold for an hour at least.\"",
+        turnNumber: 1, createdAt: stamp, dialogue: true,
+      },
+    ],
+  };
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  let push: ((prose: string) => void) | undefined;
+  let finish: () => void = () => {};
+  let turn: Promise<void> | undefined;
+  vi.mocked(currentRunTurn).mockImplementation(({ onProse }) => {
+    push = onProse;
+    return new Promise((resolve) => { finish = () => resolve(null); });
+  });
+  try {
+    saveApiKey("test-key");
+    vi.mocked(loadSessions).mockResolvedValue([session]);
+    saveActiveSessionId(session.id);
+    await act(async () => { root.render(createElement(GameView)); });
+
+    const playerEyebrows = Array.from(container.querySelectorAll(".player-line .eyebrow"), ({ textContent }) => textContent);
+    expect(playerEyebrows).toContain("Harry Potter");
+    expect(Array.from(container.querySelectorAll("span")).some((span) =>
+      span.textContent === "Harry Potter" && span.className.includes("text-sky-300/80"))).toBe(true);
+
+    const automation = (window as unknown as { litednd: { send: (value: string) => Promise<void> } }).litednd;
+    await act(async () => { turn = automation.send("Walk down the pier."); });
+    expect(push).toBeTypeOf("function");
+    await act(async () => { push?.("The tide moves against the stone."); });
+    expect(container.querySelector(".turn-enter .eyebrow")?.textContent).toBe("Harry Potter");
+  } finally {
+    await act(async () => { finish(); if (turn) await turn; root.unmount(); });
+    container.remove();
+    vi.mocked(currentRunTurn).mockReset();
+    if (previousApiKey === null) localStorage.removeItem("litednd:apiKey");
+    else localStorage.setItem("litednd:apiKey", previousApiKey);
+    if (previousActiveSessionId === null) localStorage.removeItem("litednd:activeSessionId");
+    else localStorage.setItem("litednd:activeSessionId", previousActiveSessionId);
+    vi.unstubAllGlobals();
+  }
+});
+
 it("resolves numbered action references against normalized suggestions from older saves", async () => {
   vi.resetModules();
   const { default: GameView } = await import("./GameView");

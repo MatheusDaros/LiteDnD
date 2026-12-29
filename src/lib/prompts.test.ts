@@ -44,6 +44,10 @@ it("keeps the dialogue action-format instruction exact", () => {
   expect(DIALOGUE_SYSTEM_PROMPT).toContain("ACTIONS: narration, sounds and gestures inside a line go in their own sentences wrapped in single asterisks, like *She glances at the stairs.*; the words after the speaker's name are only what they say aloud.");
 });
 
+it("voices the player's dialogue intent in third person with their name", () => {
+  expect(DIALOGUE_SYSTEM_PROMPT).toContain(`Begin every response with one 'YOU:' line voicing the player's intent in third person with the player character's name, never 'I' or 'you': their actual spoken words in quotes or a brief visible action, faithfully translated, such as 'YOU: Harry tells her, "It should hold for an hour at least."'`);
+});
+
 describe("narration ledger context", () => {
   it("always includes player inventory and current location hard constraints", () => {
     const prompt = buildNarrationContext(fixture(), "I look at the sky.", false);

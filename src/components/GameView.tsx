@@ -156,7 +156,7 @@ function readSettings() {
 
 type CharacterLinks = {
   match: ReturnType<typeof createCharacterMatcher>;
-  characters: readonly Pick<CharacterFacts, "id" | "name" | "referenceImageId">[];
+  characters: readonly Pick<CharacterFacts, "id" | "name" | "referenceImageId" | "isPlayer">[];
   onCharacter: (id: string) => void;
 };
 const emptyCharacters: CharacterLinks["characters"] = [];
@@ -292,7 +292,7 @@ const DialogueProse = memo(function DialogueProse({ text, match, characters, onC
       const speaker = speakerOf(segment.speaker ? `${segment.speaker}: ${segment.text}` : segment.text, characters);
       const words = speaker?.words ?? `${segment.speaker ? `${segment.speaker}: ` : ""}${segment.text}`;
       return <p key={index} className="text-[0.95rem] leading-snug text-stone-200">
-        {speaker && <span className={`mr-1.5 text-[0.7rem] font-semibold uppercase tracking-wider ${speaker.name === "You" ? "text-sky-300/80" : "text-emerald-300/80"}`}>{speaker.name}</span>}
+        {speaker && <span className={`mr-1.5 text-[0.7rem] font-semibold uppercase tracking-wider ${speaker.isPlayer ? "text-sky-300/80" : "text-emerald-300/80"}`}>{speaker.name}</span>}
         <LinkedTextWithThoughts text={words} presentation={presentation} match={match} characters={characters} onCharacter={onCharacter} />
       </p>;
     })}
@@ -545,8 +545,9 @@ const CommittedMessage = memo(function CommittedMessage({
   actions: MessageActions;
   links: CharacterLinks;
 }) {
+  const playerName = session.characterFacts.find(({ isPlayer }) => isPlayer)?.name ?? "You";
   if (message.role !== "gm") return <div className={message.dialogue ? "player-line max-w-2xl !py-2.5 border-emerald-900/30!" : "player-line max-w-2xl"}>
-    <p className="eyebrow">{message.role === "player" ? "You" : "Story note"}</p>
+    <p className="eyebrow">{message.role === "player" ? playerName : "Story note"}</p>
     {message.dialogue
       ? <div className="mt-2 break-words"><DialogueProse text={message.prose} {...links} /></div>
       : <p className="mt-2 whitespace-pre-wrap break-words">{message.prose}</p>}
@@ -712,13 +713,14 @@ function LiveTurn({ session, busy, links, ui, notice, onConfirm, onCancel, onScr
   }, [session.id]);
   const stream = useSyncExternalStore(streamStore.subscribe, readStream, readStream);
   const showDraft = stream?.previousTurn === session.turnCount;
+  const playerName = session.characterFacts.find(({ isPlayer }) => isPlayer)?.name ?? "You";
   useEffect(onScroll, [onScroll, stream?.prose, stream?.input, stream?.progress.phase]);
 
   return <>
     {session.activeDialogue && session.pendingDiceCheck && <DiceCheckDialog session={session} streaming={Boolean(stream?.prose)} ui={ui}
       busy={busy} compact failure={notice} onConfirm={onConfirm} onCancel={onCancel} />}
     {(stream || busy) && <>
-      {showDraft && stream?.input && <div className="player-line turn-enter max-w-2xl"><p className="eyebrow">You</p><p className="mt-2 whitespace-pre-wrap break-words">{stream.input}</p></div>}
+      {showDraft && stream?.input && <div className="player-line turn-enter max-w-2xl"><p className="eyebrow">{playerName}</p><p className="mt-2 whitespace-pre-wrap break-words">{stream.input}</p></div>}
       {showDraft && stream?.prose && <div className="prose-stream max-w-2xl">{session.activeDialogue ? <DialogueProse text={stream.prose} {...links} /> : <Prose text={stream.prose} {...links} />}</div>}
       {stream
         ? <TurnProgressLine progress={stream.progress} />

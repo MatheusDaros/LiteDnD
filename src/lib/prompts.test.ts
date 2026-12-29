@@ -48,6 +48,12 @@ it("voices the player's dialogue intent in third person with their name", () => 
   expect(DIALOGUE_SYSTEM_PROMPT).toContain(`Begin every response with one 'YOU:' line voicing the player's intent in third person with the player character's name, never 'I' or 'you': their actual spoken words in quotes or a brief visible action, faithfully translated, such as 'YOU: Harry tells her, "It should hold for an hour at least."'`);
 });
 
+it("encourages small social impacts for memories of player-character interactions", async () => {
+  const { buildLedgerExtractionPrompt } = await import("./prompts");
+  const prompt = buildLedgerExtractionPrompt(fixture(), "Mara offers the player a hand.", "I thank Mara.");
+  expect(prompt).toContain("Most memories where the player speaks to, helps, protects, shields, refuses, deceives, thanks or apologizes to a character shift that character's feelings at least a little, so give them socialImpact, at ±0.5 for small moments. How they react in the scene, such as a cold dismissal or a reluctant nod, shows how much it landed and in which direction, not that nothing moved.");
+});
+
 describe("narration ledger context", () => {
   it("always includes player inventory and current location hard constraints", () => {
     const prompt = buildNarrationContext(fixture(), "I look at the sky.", false);
@@ -240,7 +246,8 @@ it("keeps extraction input compact instead of resending the whole chapter transc
   // journal slice — the model cannot judge repetition against history it cannot see
   // → 12250 so a recorded death lasts until its cause of return is named
   // → 12400 so the two sides of a bargain are recorded together (tradeId)
-  expect(prompt.length).toBeLessThan(12700);
+  // → 13150 for default social-impact guidance on ordinary player interactions
+  expect(prompt.length).toBeLessThan(13150);
 });
 
 it("leaves starting relationships to the dedicated inference call", async () => {

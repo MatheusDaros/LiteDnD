@@ -2151,14 +2151,15 @@ describe("arrival relationship inference", () => {
     ...settings, session: access.read(), ...access,
   });
 
-  it("skips characters with an existing social-impact target or prior-tie marker", async () => {
+  it("skips characters with an active relationship impact or prior-tie marker", async () => {
     const access = arrivalAccess([ron, { ...guard, priorTieChecked: true }, aunt]);
     access.update((current) => ({
       ...current,
       ledger: {
         ...current.ledger,
         journal: [{
-          id: "existing-impact", kind: "event", text: "Ron thanked Harry.", provenance: "observed",
+          id: "existing-impact", kind: "relationship", text: "Ron and Harry have a history.", provenance: "world",
+          status: "active",
           turnNumber: 4, importance: 2, tags: [], witnessIds: [], informedIds: [], actorIds: [],
           socialImpact: { targets: [{ id: "ron", warmth: 1 }] },
         } as never],
@@ -2168,6 +2169,46 @@ describe("arrival relationship inference", () => {
     await run(access);
     expect(io.inferArrivalRelationships).toHaveBeenCalledOnce();
     expect(io.inferArrivalRelationships.mock.calls[0][0].characters.map(({ id }: { id: string }) => id)).toEqual(["aunt"]);
+  });
+
+  it("keeps a character with only an ordinary dialogue impact eligible for arrival inference", async () => {
+    const access = arrivalAccess([ron]);
+    access.update((current) => ({
+      ...current,
+      ledger: {
+        ...current.ledger,
+        journal: [{
+          id: "dialogue-impact", kind: "dialogue", text: "Ron greets Harry warmly.", provenance: "observed",
+          status: "active",
+          turnNumber: 4, importance: 2, tags: [], witnessIds: [], informedIds: [], actorIds: [],
+          socialImpact: { targets: [{ id: "ron", warmth: 0.5 }] },
+        } as never],
+      },
+    }));
+    io.inferArrivalRelationships.mockResolvedValueOnce([]);
+    await run(access);
+    expect(io.inferArrivalRelationships).toHaveBeenCalledOnce();
+    expect(io.inferArrivalRelationships.mock.calls[0][0].characters.map(({ id }: { id: string }) => id)).toEqual(["ron"]);
+  });
+
+  it("keeps a character eligible when a relationship impact is revoked", async () => {
+    const access = arrivalAccess([ron]);
+    access.update((current) => ({
+      ...current,
+      ledger: {
+        ...current.ledger,
+        journal: [{
+          id: "retracted-relationship", kind: "relationship", text: "Ron and Harry were close.", provenance: "world",
+          status: "revoked",
+          turnNumber: 4, importance: 2, tags: [], witnessIds: [], informedIds: [], actorIds: [],
+          socialImpact: { targets: [{ id: "ron", warmth: 1 }] },
+        } as never],
+      },
+    }));
+    io.inferArrivalRelationships.mockResolvedValueOnce([]);
+    await run(access);
+    expect(io.inferArrivalRelationships).toHaveBeenCalledOnce();
+    expect(io.inferArrivalRelationships.mock.calls[0][0].characters.map(({ id }: { id: string }) => id)).toEqual(["ron"]);
   });
 
   it("applies a tie and marks every considered character, including an omitted stranger", async () => {
@@ -2327,7 +2368,7 @@ describe("arrival relationship inference", () => {
     expect(access.read().characterFacts.find(({ id }) => id === "chandler")?.priorTieChecked).toBe(true);
   });
 
-  it("drops a character that acquires a social-impact entry while inference is pending", async () => {
+  it("drops a character that acquires an active relationship entry while inference is pending", async () => {
     const access = arrivalAccess([ron, guard], [message("arrival-5", 5, "Ron and the Guard enter.")]);
     let finish!: (items: { characterId: string; history: string; trust: number; warmth: number; respect: number }[]) => void;
     io.inferArrivalRelationships.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
@@ -2338,7 +2379,8 @@ describe("arrival relationship inference", () => {
       ledger: {
         ...current.ledger,
         journal: [{
-          id: "new-impact", kind: "event", text: "Ron calls Harry his friend.", provenance: "observed",
+          id: "new-impact", kind: "relationship", text: "Ron and Harry were close.", provenance: "world",
+          status: "active",
           turnNumber: 5, importance: 2, tags: [], witnessIds: [], informedIds: [], actorIds: [],
           socialImpact: { targets: [{ id: "ron", warmth: 1 }] },
         } as never],

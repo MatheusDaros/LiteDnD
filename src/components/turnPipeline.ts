@@ -245,8 +245,9 @@ export async function inferStartingRelationshipsInBackground({
   }
 }
 
-function hasPriorSocialImpact(session: GameSession, characterId: string): boolean {
+function hasEstablishedRelationship(session: GameSession, characterId: string): boolean {
   return session.ledger.journal.some((entry) =>
+    entry.kind === "relationship" && entry.status === "active" &&
     entry.socialImpact?.targets.some(({ id }) => id === characterId));
 }
 
@@ -262,7 +263,7 @@ function arrivalAnchorSignature(message: ChatMessage): string {
 function eligibleArrivalCharacters(session: GameSession, characterIds: ReadonlySet<string>): CharacterFacts[] {
   return session.characterFacts.filter((character) =>
     !character.isPlayer && characterIds.has(character.id) && !character.priorTieChecked &&
-    !hasPriorSocialImpact(session, character.id));
+    !hasEstablishedRelationship(session, character.id));
 }
 
 function arrivalRelationshipGroups(session: GameSession): {
@@ -276,7 +277,7 @@ function arrivalRelationshipGroups(session: GameSession): {
   const opening = messages[0];
   if (!opening) return [];
   const candidates = session.characterFacts.filter((character) =>
-    !character.isPlayer && !character.priorTieChecked && !hasPriorSocialImpact(session, character.id));
+    !character.isPlayer && !character.priorTieChecked && !hasEstablishedRelationship(session, character.id));
   if (!candidates.length) return [];
   const firstPatchByCharacter = new Map<string, ChatMessage>();
   for (const message of messages) {

@@ -1566,6 +1566,7 @@ it("translates the player's action on a second try when the first call times out
     .mockResolvedValueOnce({ text: JSON.stringify({ action: "Ari studies the clerk warily." }) });
   await expect(bakePlayerAction({ apiKey, model: "gemini-helium", input: "I bet he's lying", characterName: "Ari" })).resolves.toBe("Ari studies the clerk warily.");
   expect(sdk.generateContent).toHaveBeenCalledTimes(2);
+  expect(sdk.options.map((option) => (option as { httpOptions: { timeout: number } }).httpOptions.timeout)).toEqual([10_000, 10_000]);
 });
 
 it("keeps a reason the player gives as what the character visibly does", async () => {

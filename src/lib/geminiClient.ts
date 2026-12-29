@@ -76,6 +76,7 @@ function reportFixedCost(request: ModelRequest, kind: GenerationCostKind, detail
 
 /** For calls that normally answer in a second or two. */
 const QUICK_CALL_MS = 20_000;
+const BAKE_CALL_MS = 10_000;
 
 /** Google sometimes never answers. Without a limit the turn would wait forever instead of trying again. */
 function createClient(apiKey: string, timeout = 120_000): GoogleGenAI {
@@ -781,7 +782,7 @@ export async function bakePlayerAction(request: ModelRequest & {
     type: "object",
     required: ["action"],
     properties: { action: stringSchema },
-  }, "LOW", QUICK_CALL_MS);
+  }, "LOW", BAKE_CALL_MS);
   // without a translation the player's private thoughts would enter the story as typed, so a failure is worth another try
   const result = await bake().catch(bake);
   if (!object(result) || !nonblank(result.action)) throw new Error("Google AI returned no baked action.");

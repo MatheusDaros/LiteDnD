@@ -99,6 +99,53 @@ it("does not reparse the committed transcript or rebuild its matcher for 50 stre
   }
 });
 
+it("emphasizes linked character names without showing the asterisks", async () => {
+  vi.resetModules();
+  const { default: GameView } = await import("./GameView");
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  const previousApiKey = localStorage.getItem("litednd:apiKey");
+  const previousActiveSessionId = localStorage.getItem("litednd:activeSessionId");
+  const stamp = "2026-12-01T00:00:00Z";
+  const session: GameSession = {
+    id: "emphasized-character-link", title: "At the pier", createdAt: stamp, updatedAt: stamp,
+    worldPrompt: "A coastal city.", characterPrompt: "A courier.", difficulty: "sandbox",
+    chapters: [], characterFacts: [
+      { id: "pc", name: "Harry Potter", isPlayer: true, knownFacts: [], ignorantOf: [] },
+      { id: "pansy", name: "Pansy Parkinson", knownFacts: [], ignorantOf: [] },
+    ],
+    ledger: createEmptyCampaignLedger(), visualContinuityLedger: "",
+    currentSceneLabel: "", pendingCompression: null, turnCount: 1, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    activeMessages: [{
+      id: "linked-name", role: "gm", rawText: "*Pansy Parkinson*’s dot", prose: "*Pansy Parkinson*’s dot",
+      turnNumber: 1, createdAt: stamp,
+    }],
+  };
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    saveApiKey("test-key");
+    vi.mocked(loadSessions).mockResolvedValue([session]);
+    saveActiveSessionId(session.id);
+    await act(async () => { root.render(createElement(GameView)); });
+
+    const story = container.querySelector(".narrative");
+    const emphasis = story?.querySelector("em");
+    expect(story?.textContent).toBe("Pansy Parkinson’s dot");
+    expect(story?.textContent).not.toContain("*");
+    expect(emphasis?.querySelector("button")?.textContent).toBe("Pansy Parkinson");
+  } finally {
+    await act(async () => { root.unmount(); });
+    container.remove();
+    if (previousApiKey === null) localStorage.removeItem("litednd:apiKey");
+    else localStorage.setItem("litednd:apiKey", previousApiKey);
+    if (previousActiveSessionId === null) localStorage.removeItem("litednd:activeSessionId");
+    else localStorage.setItem("litednd:activeSessionId", previousActiveSessionId);
+    vi.unstubAllGlobals();
+  }
+});
+
 it("resolves numbered action references against normalized suggestions from older saves", async () => {
   vi.resetModules();
   const { default: GameView } = await import("./GameView");

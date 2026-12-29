@@ -164,10 +164,15 @@ const emptyCharacters: CharacterLinks["characters"] = [];
 const worldMusicMoods: MusicMood[] = ["calm", "tension"];
 
 function LinkedText({ text, match, onCharacter }: { text: string } & CharacterLinks) {
-  return <>{match(text).map(({ text: partText, characterId }, part) => characterId
-    ? <button key={part} type="button" className="inline cursor-pointer text-amber-300/95 underline decoration-amber-400/40 underline-offset-4 transition-colors hover:text-amber-200 hover:decoration-amber-300"
-        onClick={() => onCharacter(characterId)}>{partText}</button>
-    : <EmphasizedText key={part} text={partText} />)}</>;
+  return <>{text.split(/(\*[^*\s](?:[^*\n]*[^*\s])?\*)/g).map((part, index) => {
+    const emphasized = index % 2 === 1;
+    const content = emphasized ? part.slice(1, -1) : part;
+    const linked = match(content).map(({ text: partText, characterId }, partIndex) => characterId
+      ? <button key={partIndex} type="button" className="inline cursor-pointer text-amber-300/95 underline decoration-amber-400/40 underline-offset-4 transition-colors hover:text-amber-200 hover:decoration-amber-300"
+          onClick={() => onCharacter(characterId)}>{partText}</button>
+      : partText);
+    return emphasized ? <em key={index}>{linked}</em> : <span key={index}>{linked}</span>;
+  })}</>;
 }
 
 type ThoughtPresentation = {
@@ -215,10 +220,6 @@ function LinkedTextWithThoughts({ text, presentation, ...links }: { text: string
     return <InlineThoughtMarker key={index} thought={thought} characterName={characterName}
       onDeepen={() => presentation.onDeepen(presentation.messageId, thought.id)} />;
   })}</>;
-}
-
-function EmphasizedText({ text }: { text: string }) {
-  return <>{text.split(/(\*[^*\s](?:[^*\n]*[^*\s])?\*)/g).map((part, index) => index % 2 ? <em key={index}>{part.slice(1, -1)}</em> : part)}</>;
 }
 
 function DialoguePortrait({ character }: { character: Pick<CharacterFacts, "id" | "name" | "referenceImageId"> }) {

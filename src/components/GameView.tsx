@@ -717,7 +717,7 @@ function TurnProgressLine({ progress }: { progress: TurnProgressState }) {
 
   return <div className="turn-enter flex w-fit max-w-full items-center gap-2 py-1 text-sm text-stone-400">
     <LoaderCircle className="shrink-0 text-amber-200 motion-safe:animate-spin" size={15} aria-hidden="true" />
-    <p role="status" aria-live="polite" className="min-w-0">{TURN_PROGRESS_LABELS[progress.phase]}{progress.slow && ". This turn is taking a little longer."}</p>
+    <p role="status" aria-live="polite" className="min-w-0">{TURN_PROGRESS_LABELS[progress.phase]}{progress.slow && progress.phase !== "busy" && ". This turn is taking a little longer."}</p>
     <span aria-hidden="true" className="shrink-0 text-xs tabular-nums text-stone-500">{formatProgressDuration(now - progress.startedAt)}</span>
   </div>;
 }

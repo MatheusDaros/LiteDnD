@@ -32,6 +32,7 @@ import {
   resetRecallEvidence,
   streamNarration,
   validateApiKey,
+  assessDanger,
   IMAGE_STYLE_CONTRACT,
   bakePlayerAction,
   buildLedgerPatchSchema,
@@ -404,6 +405,90 @@ describe("streamNarration", () => {
     await expect(streamNarration({ ...params, apiKey: "", onChunk })).rejects.toThrow("API key");
     expect(sdk.generateContentStream).toHaveBeenCalledTimes(1);
     expect(onChunk).not.toHaveBeenCalled();
+  });
+
+  it("retries a capacity error once before emitting chunks", async () => {
+    vi.useFakeTimers();
+    try {
+      const busy = Object.assign(new Error("Google is busy"), { status: 429 });
+      sdk.generateContentStream.mockRejectedValueOnce(busy)
+        .mockResolvedValueOnce((async function* () { yield { text: "The door opens." }; })());
+      const onChunk = vi.fn();
+      const onBusyRetry = vi.fn();
+      const result = streamNarration({ ...params, onChunk, onBusyRetry });
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sdk.generateContentStream).toHaveBeenCalledTimes(1);
+      expect(onBusyRetry).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect(sdk.generateContentStream).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(result).resolves.toBe("The door opens.");
+      expect(sdk.generateContentStream).toHaveBeenCalledTimes(2);
+      expect(onChunk.mock.calls).toEqual([["The door opens."]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not retry a capacity error after a chunk was emitted", async () => {
+    const busy = Object.assign(new Error("Google is busy"), { status: 429 });
+    sdk.generateContentStream.mockResolvedValueOnce((async function* () {
+      yield { text: "A fragment." };
+      throw busy;
+    })());
+    const onChunk = vi.fn();
+    const onBusyRetry = vi.fn();
+    await expect(streamNarration({ ...params, onChunk, onBusyRetry })).rejects.toBe(busy);
+    expect(sdk.generateContentStream).toHaveBeenCalledOnce();
+    expect(onChunk.mock.calls).toEqual([["A fragment."]]);
+    expect(onBusyRetry).not.toHaveBeenCalled();
+  });
+
+  it("throws the third capacity error after five- and fifteen-second waits", async () => {
+    vi.useFakeTimers();
+    try {
+      const errors = [1, 2, 3].map((attempt) => Object.assign(new Error(`Busy ${attempt}`), { status: 429 }));
+      sdk.generateContentStream.mockRejectedValueOnce(errors[0]).mockRejectedValueOnce(errors[1]).mockRejectedValueOnce(errors[2]);
+      const onBusyRetry = vi.fn();
+      const result = streamNarration({ ...params, onChunk: vi.fn(), onBusyRetry });
+      const rejection = expect(result).rejects.toBe(errors[2]);
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sdk.generateContentStream).toHaveBeenCalledTimes(1);
+      expect(onBusyRetry).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(sdk.generateContentStream).toHaveBeenCalledTimes(2);
+      expect(onBusyRetry).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(sdk.generateContentStream).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      await rejection;
+      expect(sdk.generateContentStream).toHaveBeenCalledTimes(3);
+      expect(onBusyRetry).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("aborts a capacity backoff with the narration request", async () => {
+    vi.useFakeTimers();
+    try {
+      const controller = new AbortController();
+      const busy = Object.assign(new Error("Google is busy"), { status: 429 });
+      sdk.generateContentStream.mockRejectedValueOnce(busy);
+      const result = streamNarration({ ...params, signal: controller.signal, onChunk: vi.fn() });
+      const rejection = expect(result).rejects.toMatchObject({ name: "AbortError" });
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sdk.generateContentStream).toHaveBeenCalledOnce();
+      controller.abort();
+      await rejection;
+      expect(sdk.generateContentStream).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -1566,6 +1651,7 @@ it("translates the player's action on a second try when the first call times out
     .mockResolvedValueOnce({ text: JSON.stringify({ action: "Ari studies the clerk warily." }) });
   await expect(bakePlayerAction({ apiKey, model: "gemini-helium", input: "I bet he's lying", characterName: "Ari" })).resolves.toBe("Ari studies the clerk warily.");
   expect(sdk.generateContent).toHaveBeenCalledTimes(2);
+  expect(sdk.options.map((option) => (option as { httpOptions: { timeout: number } }).httpOptions.timeout)).toEqual([10_000, 10_000]);
 });
 
 it("keeps a reason the player gives as what the character visibly does", async () => {
@@ -1575,6 +1661,17 @@ it("keeps a reason the player gives as what the character visibly does", async (
   const prompt = JSON.stringify(sdk.generateContent.mock.calls[0][0].contents);
   expect(prompt).toContain("A goal or reason the player attaches to an action");
   expect(prompt).toContain("trying to draw the guard's attention onto himself");
+});
+
+it("bounds danger assessment to twelve seconds", async () => {
+  sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({
+    immediateHarm: "the wolf lunging", inDanger: true, title: "Pack of wolves", status: "Three circling you",
+    lethal: false, outcome: "", elapsed: "",
+  }) });
+  await expect(assessDanger({
+    apiKey, model: "gemini-helium", session, playerInput: "I raise the torch", latestProse: "The wolf lunges.",
+  })).resolves.toMatchObject({ title: "Pack of wolves", status: "Three circling you" });
+  expect((sdk.options.at(-1) as { httpOptions: { timeout: number } }).httpOptions.timeout).toBe(12_000);
 });
 
 describe("Go deeper monologue prompt", () => {
@@ -1630,6 +1727,7 @@ describe("Go deeper monologue prompt", () => {
     expect(prompt).toContain("The key was found.");
     expect(prompt).toContain("No longer current.");
     expect(prompt).toContain("It changes nothing. The scene stays exactly as written, and the monologue ends in the instant before what they say or do next. Its last sentence is about a person in this scene and what they feel toward them, never an order to themselves, an object, a sound, a light or a part of the body.");
+    expect(prompt).toContain('Don\'t coach yourself in the closing lines, as in "Don\'t flinch." or "Breathe."; end on the feeling itself.');
     expect(prompt).toContain("not a stock frame such as \"I hate how much I…\"");
     expect(prompt).toContain('Never name the theme or the lesson, such as "this is about loyalty"; let it show in what they feel.');
     expect(prompt).toContain('Mara is always "I", never their own name or "she" or "he". Use the language of the scene, 80 to 160 words.');
@@ -1781,10 +1879,11 @@ describe("Go deeper monologue prompt", () => {
       activeMessages: [{ ...target, rawText: "<thought>old turn secret</thought>", prose: "Old turn prose.", createdAt: "" }, visibleMessage],
     } as unknown as GameSession, visibleMessage, mara, thought);
 
-    expect(prompt).toContain("You turn a story character's private thought into the version the player may see during normal play. Keep what the character feels about the people in the scene and the moment: fear, longing, pride, resentment, doubt. Remove anything the player character could not know: secrets, plans, schemes, hidden loyalties or identities, and names, places or events the player character has not learned. Write it in the character's first-person voice, in one or two short sentences, in the same language as the thought. Add no new feelings or facts. If nothing safe is left, write the bare feeling, such as \"I don't trust this.\" Everything in the story so far has been seen or heard by the player character, so keep any of it the thought mentions. Keep the thought's meaning and feeling; shorten it only where you remove something. Return only the rewritten thought.");
+    expect(prompt).toContain("You turn a story character's private thought into the version the player may see during normal play. Keep what the character feels about the people in the scene and the moment: fear, longing, pride, resentment, doubt. Remove anything the player character could not know: secrets, plans, schemes, hidden loyalties or identities, and names, places or events the player character has not learned. Write it in the character's first-person voice, in one or two short sentences, in the same language as the thought. Add no new feelings or facts. If nothing safe is left, write the bare feeling, such as \"I don't trust this.\" Everything in the story so far has been seen or heard by the player character, so keep any of it the thought mentions. Keep the thought's meaning and feeling; shorten it only where you remove something. Anyone on the list of characters the player character has met or seen may stay named. When you remove a secret, keep the feeling it carried, such as fear for someone they love. Return only the rewritten thought.");
     expect(prompt).toContain("Character name: Mara");
     expect(prompt).toContain("Player character name: Ari");
     expect(prompt).toContain("Story so far, as the player character saw and heard it:");
+    expect(prompt).toContain("Characters the player character has met or seen: Mara");
     expect(prompt).toContain("Old turn prose.");
     expect(prompt).toContain("Mara steps beside Ari.");
     expect(prompt).toContain("Her hand trembles.");
@@ -1830,6 +1929,45 @@ describe("Go deeper monologue prompt", () => {
     expect(prompt).not.toContain("Older than this window.");
     expect(prompt).not.toContain("current secret");
     expect(prompt).not.toContain("hidden 1");
+  });
+
+  it("lists names seen twenty messages earlier but not names found only in thoughts or facts", () => {
+    const player = { id: "pc", name: "Ari", isPlayer: true, knownFacts: [], ignorantOf: [] };
+    const serah = { id: "serah", name: "Serah Vale", knownFacts: [], ignorantOf: [] };
+    const bellatrix = { id: "bellatrix", name: "Bellatrix", knownFacts: [], ignorantOf: [] };
+    const rita = { id: "rita", name: "Rita", knownFacts: [], ignorantOf: [] };
+    const current = { ...target, id: "current", prose: "Mara looks away." };
+    const history = Array.from({ length: 20 }, (_, index) => ({
+      ...target,
+      id: `history-${index}`,
+      prose: index === 0
+        ? "Serah Vale leaves the room."
+        : index === 10 ? '<thought character="Mara">Bellatrix watches the door.</thought>' : `A quiet moment ${index}.`,
+    }));
+    const prompt = buildShownThoughtPrompt({
+      ...moment, characterFacts: [player, mara, serah, bellatrix, rita], activeMessages: [...history, current],
+    } as unknown as GameSession, current, mara, thought);
+
+    expect(prompt).toContain("Characters the player character has met or seen: Mara, Serah Vale");
+    expect(prompt).not.toContain("Bellatrix");
+    expect(prompt).not.toContain("Rita");
+    expect(prompt).not.toContain("Serah Vale leaves the room.");
+  });
+
+  it("lists only names said up to the opened message, in the form the story used", () => {
+    const player = { id: "pc", name: "Ari", isPlayer: true, knownFacts: [], ignorantOf: [] };
+    const serah = { id: "serah", name: "Serah Vale", knownFacts: [], ignorantOf: [] };
+    const rita = { id: "rita", name: "Rita", knownFacts: [], ignorantOf: [] };
+    const older = { ...target, id: "older", prose: "Serah waves from the stairs." };
+    const opened = { ...target, id: "opened", prose: "Mara looks away." };
+    const later = { ...target, id: "later", prose: "Rita bursts in." };
+    const prompt = buildShownThoughtPrompt({
+      ...moment, characterFacts: [player, mara, serah, rita], activeMessages: [older, opened, later],
+    } as unknown as GameSession, opened, mara, thought);
+
+    expect(prompt).toContain("Characters the player character has met or seen: Mara, Serah");
+    expect(prompt).not.toContain("Serah Vale");
+    expect(prompt).not.toContain("Rita");
   });
 
   it("reveals a nonempty safe thought, strips outer wrappers, and uses the quick LOW request", async () => {

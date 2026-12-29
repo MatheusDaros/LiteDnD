@@ -94,11 +94,12 @@ function waitForDriveSyncToClear(signal?: AbortSignal): Promise<boolean> {
 }
 
 async function streamVisibleNarration(
-  options: Omit<Parameters<typeof streamNarration>[0], "onChunk">,
+  options: Omit<Parameters<typeof streamNarration>[0], "onChunk" | "onBusyRetry">,
   onProse: (prose: string) => void,
   onProgress?: TurnProgressHandler,
   dialogue = false,
   characters: CharacterFacts[] = [],
+  onRetry?: () => void,
 ) {
   let streamed = "";
   let pushed = "";
@@ -123,6 +124,10 @@ async function streamVisibleNarration(
   try {
     const raw = await streamNarration({
       ...options,
+      onBusyRetry() {
+        onRetry?.();
+        onProgress?.("busy");
+      },
       onChunk(chunk) {
         streamed += chunk;
         if (typeof requestAnimationFrame === "undefined") parseDraft();
@@ -790,7 +795,8 @@ export async function runTurn({
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
     prompt: buildNarrationContext(session, withPlayerWords(input, typedInput), opening, { ...narratorPromptOptions(), journalMemories, mayStartDanger: startsDanger || rollMayStartDanger(dice), ...(recalled.pressures?.length ? { systemPressures: recalled.pressures } : {}), ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
     onGenerationCost,
-  }, onProse, onProgress, false, session.characterFacts);
+    signal,
+  }, onProse, onProgress, false, session.characterFacts, onRetry);
   if (!parsed.prose) throw new Error("No visible narration");
 
   const createdAt = new Date().toISOString();
@@ -1138,7 +1144,7 @@ export async function regenerateTurn({
     systemInstruction: WORLD_SIMULATION_SYSTEM_PROMPT,
     prompt: buildNarrationContext(rollbackBase, withPlayerWords(playerInput, replacementPlayer.typedInput), false, { ...narratorPromptOptions(), journalMemories: recall.memories, mayStartDanger: (!changedInput && Boolean(latest.danger)) || rollMayStartDanger(dice), ...(recall.pressures?.length ? { systemPressures: recall.pressures } : {}), ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}) }),
     onGenerationCost,
-  }, onProse, onProgress, false, rollbackBase.characterFacts);
+  }, onProse, onProgress, false, rollbackBase.characterFacts, onRetry);
   if (!parsed.prose) throw new Error("No visible narration");
 
   const createdAt = new Date().toISOString();
@@ -1432,7 +1438,7 @@ export async function runDialogueExchange({
       ...(dice ? { diceBinding: diceBindingBlock(dice.plan, dice.roll) } : {}),
     }),
     onGenerationCost,
-  }, onProse, onProgress, true, session.characterFacts);
+  }, onProse, onProgress, true, session.characterFacts, onRetry);
   const dialogueWithSingleLineThoughts = proseWithThoughts.replace(
     /(<thought\b[^>]*>)([\s\S]*?)(<\/thought>)/gi,
     (_match, opening: string, body: string, closing: string) => `${opening}${body.replace(/\s+/g, " ").trim()}${closing}`,

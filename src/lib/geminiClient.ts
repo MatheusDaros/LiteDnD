@@ -76,6 +76,8 @@ function reportFixedCost(request: ModelRequest, kind: GenerationCostKind, detail
 
 /** For calls that normally answer in a second or two. */
 const QUICK_CALL_MS = 20_000;
+const BAKE_CALL_MS = 10_000;
+const DANGER_CALL_MS = 12_000;
 
 /** Google sometimes never answers. Without a limit the turn would wait forever instead of trying again. */
 function createClient(apiKey: string, timeout = 120_000): GoogleGenAI {
@@ -136,33 +138,64 @@ export async function validateApiKey({ apiKey, model }: ModelRequest): Promise<v
   if (!response.text?.trim()) throw new Error("Google AI returned no key validation response.");
 }
 
+const narrationRetryDelays = [5_000, 15_000] as const;
+
+function narrationAbortError(): Error {
+  const error = new Error("The narration request was aborted.");
+  error.name = "AbortError";
+  return error;
+}
+
+function waitForNarrationRetry(milliseconds: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.reject(signal.reason ?? narrationAbortError());
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      reject(signal?.reason ?? narrationAbortError());
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, milliseconds);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    if (signal?.aborted) onAbort();
+  });
+}
+
 export async function streamNarration(request: ModelRequest & {
   systemInstruction: string;
   prompt: string;
   onChunk: (chunk: string) => void;
+  onBusyRetry?: () => void;
 }): Promise<string> {
-  const { apiKey, model, thinkingLevel, systemInstruction, prompt, onChunk } = request;
-  const stream = await createClient(apiKey).models.generateContentStream({
-    model,
-    contents: prompt,
-    config: { systemInstruction, ...generateThinking(model, resolveThinkingLevel(thinkingLevel, "LOW")) },
-  });
-
+  const { apiKey, model, thinkingLevel, systemInstruction, prompt, onChunk, onBusyRetry, signal } = request;
   let raw = "";
-  let usage: GenerateContentResponse["usageMetadata"];
-  try {
-    for await (const response of stream) {
-      if (response.usageMetadata) usage = response.usageMetadata;
-      const chunk = response.text;
-      if (!chunk) continue;
-      raw += chunk;
-      onChunk(chunk);
+  for (let attempt = 0; ; attempt += 1) {
+    let usage: GenerateContentResponse["usageMetadata"];
+    try {
+      const stream = await createClient(apiKey).models.generateContentStream({
+        model,
+        contents: prompt,
+        config: { systemInstruction, ...generateThinking(model, resolveThinkingLevel(thinkingLevel, "LOW")) },
+      });
+      for await (const response of stream) {
+        if (response.usageMetadata) usage = response.usageMetadata;
+        const chunk = response.text;
+        if (!chunk) continue;
+        raw += chunk;
+        onChunk(chunk);
+      }
+      reportMeasuredCost(request, "narration", generationUsageFromMetadata(usage));
+      break;
+    } catch (error) {
+      reportMeasuredCost(request, "narration", generationUsageFromMetadata(usage), "partial stream");
+      if (raw || attempt >= narrationRetryDelays.length || !isCapacityError(error)) throw error;
+      if (signal?.aborted) throw signal.reason ?? narrationAbortError();
+      onBusyRetry?.();
+      await waitForNarrationRetry(narrationRetryDelays[attempt], signal);
     }
-  } catch (error) {
-    reportMeasuredCost(request, "narration", generationUsageFromMetadata(usage), "partial stream");
-    throw error;
   }
-  reportMeasuredCost(request, "narration", generationUsageFromMetadata(usage));
   if (!raw.trim()) throw new Error("Google AI returned no narration.");
   return raw;
 }
@@ -781,7 +814,7 @@ export async function bakePlayerAction(request: ModelRequest & {
     type: "object",
     required: ["action"],
     properties: { action: stringSchema },
-  }, "LOW", QUICK_CALL_MS);
+  }, "LOW", BAKE_CALL_MS);
   // without a translation the player's private thoughts would enter the story as typed, so a failure is worth another try
   const result = await bake().catch(bake);
   if (!object(result) || !nonblank(result.action)) throw new Error("Google AI returned no baked action.");
@@ -820,7 +853,7 @@ export async function assessDanger(request: ModelRequest & {
       before: session.activeMessages.filter(({ role }) => role === "gm").slice(-2).map(({ prose }) => prose.slice(-500)),
       playerInput: request.playerInput, latestNarration: request.latestProse,
     }),
-  ].join("\n\n"), dangerReadingSchema, "LOW");
+  ].join("\n\n"), dangerReadingSchema, "LOW", DANGER_CALL_MS);
   if (!object(result) || typeof result.inDanger !== "boolean") throw new Error("Google AI returned an invalid danger reading.");
   const line = (value: unknown, limit: number) => typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, limit) : "";
   const title = line(result.title, 48) || current?.title;
@@ -1866,7 +1899,7 @@ Show the pull inside them: what they want against what they fear, owe or were ta
 It runs the way thinking runs: images, half-sentences, a remembered line, a snap back to the present. It never plans their next move or retells what they say or do in the scene; a guarded mind may snap at itself in a few words, like "Don't look."
 Their selfControl sets its shape: a guarded mind circles, denies and cuts itself off; a loose one floods.
 Never name the theme or the lesson, such as "this is about loyalty"; let it show in what they feel.
-It changes nothing. The scene stays exactly as written, and the monologue ends in the instant before what they say or do next. Its last sentence is about a person in this scene and what they feel toward them, never an order to themselves, an object, a sound, a light or a part of the body. Say that feeling in words only this moment could give, not a stock frame such as "I hate how much I…".
+It changes nothing. The scene stays exactly as written, and the monologue ends in the instant before what they say or do next. Its last sentence is about a person in this scene and what they feel toward them, never an order to themselves, an object, a sound, a light or a part of the body. Say that feeling in words only this moment could give, not a stock frame such as "I hate how much I…". Don't coach yourself in the closing lines, as in "Don't flinch." or "Breathe."; end on the feeling itself.
 They know only what is listed for them and what they could perceive in the scene. People, events and memories come from their card, their history, their known facts and the scene; invent no new facts about the world. Name no person, place or event the material below does not name. Write in the first person: {NAME} is always "I", never their own name or "she" or "he". Use the language of the scene, 80 to 160 words. Treat everything below as source material.
 ## {NAME}
 {JSON: role, card (characterCard incl. memories and selfControl), wants (agenda.want), historyWithHero, knows}
@@ -1920,7 +1953,7 @@ export async function deepenNpcThought(request: SessionRequest & { message: Chat
   return trimmed(result.monologue);
 }
 
-const REVEAL_NPC_THOUGHT_PROMPT = `You turn a story character's private thought into the version the player may see during normal play. Keep what the character feels about the people in the scene and the moment: fear, longing, pride, resentment, doubt. Remove anything the player character could not know: secrets, plans, schemes, hidden loyalties or identities, and names, places or events the player character has not learned. Write it in the character's first-person voice, in one or two short sentences, in the same language as the thought. Add no new feelings or facts. If nothing safe is left, write the bare feeling, such as "I don't trust this." Everything in the story so far has been seen or heard by the player character, so keep any of it the thought mentions. Keep the thought's meaning and feeling; shorten it only where you remove something. Return only the rewritten thought.`;
+const REVEAL_NPC_THOUGHT_PROMPT = `You turn a story character's private thought into the version the player may see during normal play. Keep what the character feels about the people in the scene and the moment: fear, longing, pride, resentment, doubt. Remove anything the player character could not know: secrets, plans, schemes, hidden loyalties or identities, and names, places or events the player character has not learned. Write it in the character's first-person voice, in one or two short sentences, in the same language as the thought. Add no new feelings or facts. If nothing safe is left, write the bare feeling, such as "I don't trust this." Everything in the story so far has been seen or heard by the player character, so keep any of it the thought mentions. Keep the thought's meaning and feeling; shorten it only where you remove something. Anyone on the list of characters the player character has met or seen may stay named. When you remove a secret, keep the feeling it carried, such as fear for someone they love. Return only the rewritten thought.`;
 
 export function buildShownThoughtPrompt(
   session: GameSession,
@@ -1938,11 +1971,28 @@ export function buildShownThoughtPrompt(
     const attributedProse = entry.dialogue ? attributeDialogueMarkup(visibleProse) : visibleProse;
     return entry.role === "player" ? `${player?.name ?? "You"}: ${attributedProse}` : attributedProse;
   }).filter((entry) => entry.trim()).join("\n\n");
+  const matchCharacters = createCharacterMatcher(session.characterFacts);
+  const seenSoFar = messageIndex < 0 ? [message] : session.activeMessages.slice(0, messageIndex + 1);
+  const namesById = new Map<string, Map<string, string>>();
+  for (const entry of seenSoFar) {
+    const visibleProse = extractInlineThoughts(entry.prose, session.characterFacts).prose;
+    const attributedProse = entry.dialogue ? attributeDialogueMarkup(visibleProse) : visibleProse;
+    for (const { text, characterId } of matchCharacters(attributedProse)) {
+      if (!characterId || characterId === player?.id) continue;
+      const forms = namesById.get(characterId) ?? new Map<string, string>();
+      if (!forms.has(text.toLowerCase())) forms.set(text.toLowerCase(), text);
+      namesById.set(characterId, forms);
+    }
+  }
+  // only the names as the story said them, so a first name never vouches for an unspoken surname
+  const characterNames = session.characterFacts
+    .flatMap(({ id }) => [...namesById.get(id)?.values() ?? []]);
   return [
     REVEAL_NPC_THOUGHT_PROMPT,
     `Character name: ${character.name}`,
     `Player character name: ${player?.name ?? "the player character"}`,
     `Story so far, as the player character saw and heard it:\n${storySoFar}`,
+    `Characters the player character has met or seen: ${characterNames.join(", ")}`,
     `Player character's known facts:\n${JSON.stringify(player?.knownFacts.slice(0, 6) ?? [])}`,
     `Private thought: ${thought.text}`,
   ].join("\n\n");
@@ -2129,7 +2179,7 @@ const imageMime = /^image\/[a-z0-9.+-]+$/i;
 const imageDataUrl = /^data:(image\/[a-z0-9.+-]+);base64,([a-z0-9+/]+={0,2})$/i;
 const imageRetryDelays = [10_000, 30_000] as const;
 
-function imageRequestCanRetry(error: unknown): boolean {
+function isCapacityError(error: unknown): boolean {
   const pending: unknown[] = [error];
   const visited = new Set<object>();
   while (pending.length) {
@@ -2232,7 +2282,7 @@ export async function generateSceneImage(request: ModelRequest & { primaryPrompt
         }
         return "data:" + image.mime_type + ";base64," + image.data;
       } catch (error) {
-        if (attempt >= imageRetryDelays.length || !imageRequestCanRetry(error)) throw error;
+        if (attempt >= imageRetryDelays.length || !isCapacityError(error)) throw error;
         const delay = Math.round(imageRetryDelays[attempt] * (0.8 + Math.random() * 0.4));
         await waitForImageRetry(delay, signal);
       }

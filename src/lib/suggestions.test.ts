@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { combineSuggestions, queuedPickKind } from "./suggestions";
+import { combineSuggestions, combinedSuggestionsForSource, queuedPickKind } from "./suggestions";
 
 describe("queuedPickKind", () => {
   it("preserves tagged and untagged suggestion picks without converting typed input into a pick", () => {
@@ -27,5 +27,14 @@ describe("combineSuggestions", () => {
     expect(second).toEqual({ text: "The lantern is lit, then walks to the door.", kind: "talk" });
     expect(combineSuggestions(second, { text: "Harry Potter knocks.", kind: "danger" }, "Harry Potter"))
       .toEqual({ text: "The lantern is lit, then walks to the door, then knocks.", kind: "danger" });
+  });
+});
+
+describe("combinedSuggestionsForSource", () => {
+  it("clears combinations when the source message or vector contents change", () => {
+    const state = { messageId: "gm-1", vectorSignature: "first\nsecond", items: ["combined"] };
+    expect(combinedSuggestionsForSource(state, "gm-1", "first\nsecond")).toEqual(["combined"]);
+    expect(combinedSuggestionsForSource(state, "gm-2", "first\nsecond")).toEqual([]);
+    expect(combinedSuggestionsForSource(state, "gm-1", "first\nedited")).toEqual([]);
   });
 });

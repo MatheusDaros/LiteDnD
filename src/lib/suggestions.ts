@@ -6,6 +6,14 @@ export function queuedPickKind(kind?: VectorKind | null): { kind: VectorKind | n
   return kind === undefined ? undefined : { kind };
 }
 
+export function combinedSuggestionsForSource<T>(
+  state: { messageId: string | null; vectorSignature: string; items: T[] },
+  messageId: string | null,
+  vectorSignature: string,
+): T[] {
+  return state.messageId === messageId && state.vectorSignature === vectorSignature ? state.items : [];
+}
+
 export function combineSuggestions(a: SuggestionItem, b: SuggestionItem, playerName: string): SuggestionItem {
   const first = a.text.replace(/[\p{P}\s]+$/gu, "");
   let second = b.text.trim();

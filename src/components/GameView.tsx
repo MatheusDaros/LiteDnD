@@ -67,7 +67,7 @@ import { fileChatPreferences } from "../lib/narrator";
 import { useActiveNarrator } from "./usePlayerProfile";
 import { resolvePickedShift } from "@/lib/conversationShift";
 import { shouldReleaseSuggestionHold } from "@/lib/suggestionDrawer";
-import { combineSuggestions, queuedPickKind, type SuggestionItem } from "@/lib/suggestions";
+import { combineSuggestions, combinedSuggestionsForSource, queuedPickKind, type SuggestionItem } from "@/lib/suggestions";
 
 function nextTimestampAfter(previous: string): string {
   const previousMs = Date.parse(previous);
@@ -800,7 +800,7 @@ export default function GameView() {
   const [showSetup, setShowSetup] = useState(false);
   const [actionsOpen, setActionsOpenState] = useState(() => loadActionDeckOpen());
   const [suggestionsHeld, setSuggestionsHeld] = useState(false);
-  const [combinedSuggestionState, setCombinedSuggestionState] = useState<{ messageId: string | null; items: CombinedSuggestion[] }>({ messageId: null, items: [] });
+  const [combinedSuggestionState, setCombinedSuggestionState] = useState<{ messageId: string | null; vectorSignature: string; items: CombinedSuggestion[] }>({ messageId: null, vectorSignature: "", items: [] });
   const [combineHintVisible, setCombineHintVisible] = useState(() => !loadSuggestionCombineHintDismissed());
   const [suggestionDrag, setSuggestionDrag] = useState<SuggestionDrag | null>(null);
   const setActionsOpen = useCallback((open: boolean) => {
@@ -905,9 +905,16 @@ export default function GameView() {
     vector,
     kind: latestGmMessage?.vectorKinds?.[index] ?? null,
   })));
-  const combinedSuggestions = combinedSuggestionState.messageId === latestGmMessage?.id
-    ? combinedSuggestionState.items
-    : [];
+  const sourceVectorSignature = (latestGmMessage?.vectors ?? []).join("\n");
+  const combinedSuggestions = combinedSuggestionsForSource(
+    combinedSuggestionState, latestGmMessage?.id ?? null, sourceVectorSignature,
+  );
+  useEffect(() => {
+    const messageId = latestGmMessage?.id ?? null;
+    setCombinedSuggestionState((current) => current.messageId === messageId && current.vectorSignature === sourceVectorSignature
+      ? current
+      : { messageId, vectorSignature: sourceVectorSignature, items: [] });
+  }, [latestGmMessage?.id, sourceVectorSignature]);
   const suggestionPairs = [...baseSuggestionPairs, ...combinedSuggestions.map(({ text, kind }) => ({ vector: text, kind }))];
   const suggestions = suggestionPairs.map(({ vector }) => vector);
   const suggestionKinds = suggestionPairs.map(({ kind }) => kind);
@@ -927,7 +934,7 @@ export default function GameView() {
   }, [sessionId]);
   useEffect(() => {
     setSuggestionsHeld(false);
-    setCombinedSuggestionState({ messageId: null, items: [] });
+    setCombinedSuggestionState({ messageId: null, vectorSignature: "", items: [] });
     turnFinishedRef.current = false;
     userReturnedToBottomRef.current = false;
   }, [sessionId]);
@@ -1006,7 +1013,7 @@ export default function GameView() {
     userReturnedToBottomRef.current = false;
     userScrollPending.current = false;
     setSuggestionsHeld(true);
-    setCombinedSuggestionState({ messageId: null, items: [] });
+    setCombinedSuggestionState({ messageId: null, vectorSignature: "", items: [] });
     beginTurnStream(sessionToStream, action, phase);
   }
 
@@ -1052,6 +1059,7 @@ export default function GameView() {
   function combineSuggestionIndices(sourceIndex: number, targetIndex: number) {
     const messageId = latestGmMessage?.id;
     if (!messageId || sourceIndex === targetIndex) return;
+    const vectorSignature = (latestGmMessage?.vectors ?? []).join("\n");
     const combined = combineSuggestions(
       { text: stripStoryMarkup(suggestions[sourceIndex] ?? ""), kind: suggestionKinds[sourceIndex] ?? null },
       { text: stripStoryMarkup(suggestions[targetIndex] ?? ""), kind: suggestionKinds[targetIndex] ?? null },
@@ -1061,7 +1069,8 @@ export default function GameView() {
     const item: CombinedSuggestion = { ...combined, id: `${messageId}-combined-${combinedSuggestionCounter.current}` };
     setCombinedSuggestionState((current) => ({
       messageId,
-      items: [...(current.messageId === messageId ? current.items : []), item].slice(-6),
+      vectorSignature,
+      items: [...(current.messageId === messageId && current.vectorSignature === vectorSignature ? current.items : []), item].slice(-6),
     }));
     if (combineHintVisible) {
       setCombineHintVisible(false);
@@ -1072,7 +1081,8 @@ export default function GameView() {
   function removeCombinedSuggestion(id: string) {
     const messageId = latestGmMessage?.id;
     if (!messageId) return;
-    setCombinedSuggestionState((current) => current.messageId === messageId
+    const vectorSignature = (latestGmMessage?.vectors ?? []).join("\n");
+    setCombinedSuggestionState((current) => current.messageId === messageId && current.vectorSignature === vectorSignature
       ? { ...current, items: current.items.filter((item) => item.id !== id) }
       : current);
   }

@@ -52,8 +52,8 @@ async function mountCard(session: GameSession, showHiddenTruth = false) {
 
 it("renders rank medallions, spaced tier points, tier-aware fills, and accessible meter labels", async () => {
   const mounted = await mountCard(sessionWith([
-    entry({ id: "promotion", turnNumber: 1, text: "A tier promotion", socialImpact: { targets: [{ id: "malfoid", trust: 2 }] } }),
-    entry({ id: "points", turnNumber: 2, text: "Points within the tier", socialImpact: { targets: [{ id: "malfoid", trust: 1.68, warmth: -0.6, respectFear: 0.5 }] } }),
+    entry({ id: "promotion", turnNumber: 1, text: "A tier promotion", socialImpact: { targets: [{ id: "malfoid", trust: 4 }] } }),
+    entry({ id: "points", turnNumber: 2, text: "Points within the tier", socialImpact: { targets: [{ id: "malfoid", trust: 3.36, warmth: -1.2, respectFear: 1 }] } }),
   ]));
   try {
     expect(mounted.host.textContent).toContain("Tier 1 · Familiar");
@@ -101,7 +101,7 @@ it("filters tiny recent moments but keeps their deltas in the relationship score
     expect(moments.textContent).toContain("A 0.05 moment");
     expect(moments.textContent).not.toContain("A routine step");
     expect(mounted.host.querySelector('[role="img"][aria-label^="Trust:"]')?.getAttribute("aria-label"))
-      .toContain("Trust: tier 0 Stranger, +4 of 100");
+      .toContain("Trust: tier 0 Stranger, +2 of 100");
   } finally {
     await mounted.unmount();
   }
@@ -129,7 +129,7 @@ it("shows the matching next-step caption at each tier-0 threshold and at the hig
       caption: "Hateful at −50",
     },
     {
-      journal: [entry({ id: "neutral-next", turnNumber: 1, text: "A deep hurt", socialImpact: { targets: [{ id: "malfoid", warmth: -1 }] } })],
+      journal: [entry({ id: "neutral-next", turnNumber: 1, text: "A deep hurt", socialImpact: { targets: [{ id: "malfoid", warmth: -2 }] } })],
       caption: "Neutral at 0",
     },
     {
@@ -137,7 +137,7 @@ it("shows the matching next-step caption at each tier-0 threshold and at the hig
         id: `highest-${index + 1}`,
         turnNumber: index + 1,
         text: "A lasting bond",
-        socialImpact: { targets: [{ id: "malfoid", warmth: 2 }] },
+        socialImpact: { targets: [{ id: "malfoid", warmth: 4 }] },
       })),
       caption: "Highest tier",
     },

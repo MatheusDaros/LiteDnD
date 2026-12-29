@@ -59,9 +59,10 @@ it("allows participants to voice one private thought during dialogue", () => {
 it("encourages small social impacts for memories of player-character interactions", async () => {
   const { buildLedgerExtractionPrompt } = await import("./prompts");
   const prompt = buildLedgerExtractionPrompt(fixture(), "Mara offers the player a hand.", "I thank Mara.");
-  expect(prompt).toContain("Scale: 0.01–0.05 for routine moments such as walking beside them, small talk or another step of something already credited; up to 0.1 for ordinary help, thanks or apology; 0.1–0.5 only for a very meaningful act, sized by what it costs or risks; physical contact and closeness (a steadying hand, sharing a cloak, an embrace) move warmth rather than trust, 0.1–0.5 in proportion to its intimacy when first offered; one character's total across a scene passes 1 only for a heroic or deeply intimate act, and ±2 is the ceiling for a single defining act;");
+  expect(prompt).toContain("Scale: 0.01–0.05 for routine moments such as walking beside them, small talk, a greeting or goodnight, or another step of something already credited; up to 0.1 for ordinary help, thanks or apology; 0.1–0.5 only for a very meaningful act, sized by what it costs or risks; physical contact and closeness (a steadying hand, sharing a cloak, an embrace) move warmth rather than trust, 0.1–0.5 in proportion to its intimacy when first offered; one character's total across a scene passes 1 only for a heroic or deeply intimate act, and ±2 is the ceiling for a single defining act;");
+  expect(prompt).toContain("hostility is never positive merely for being honest; losses follow the same ladder: a curt word or a small broken promise −0.01 to −0.1, rudeness or a wounding remark −0.1 to −0.3, public humiliation or breaking a real trust −0.3 to −0.8, and past −1 only for a defining betrayal such as selling their secret or abandoning them to harm;");
   expect(prompt).toContain("Most memories where the player speaks to, helps, protects, shields, refuses, deceives, thanks or apologizes to a character shift that character's feelings at least a little, so give them socialImpact, even if only 0.01–0.05.");
-  expect(prompt).toContain("Credit an ongoing act in full once: each further step of the same escort, shelter or shared cover gets at most 0.05 unless it costs, risks or reveals something new to the target.");
+  expect(prompt).toContain("Credit an ongoing act in full once: each further step of the same escort, shelter or shared cover gets at most 0.05 unless it costs, risks or reveals something new to the target; shielding them from a new danger is a new act, sized in full.");
   expect(prompt).toContain("use empty targets when no relational shift.");
   expect(prompt).toContain("Size it against where the target already stands (their playerRelationship tier): the closer they already are, the less routine courtesy moves them — a greeting, small talk or another step together adds 0 or 0.01 at tier 2 and above — while a thoughtful, personal gesture (a flower, a remembered detail, a gift chosen for them) still lands at its full value at any tier.");
   expect(prompt).toContain("socialImpact:{targets:[{id,trust?,warmth?,respectFear?}]");
@@ -285,8 +286,8 @@ it("keeps extraction input compact instead of resending the whole chapter transc
   // journal slice — the model cannot judge repetition against history it cannot see
   // → 12250 so a recorded death lasts until its cause of return is named
   // → 12400 so the two sides of a bargain are recorded together (tradeId)
-  // → 14500 for tier-aware relationship context and act-based magnitude guidance
-  expect(prompt.length).toBeLessThan(14500);
+  // → 14617 for slower relationship pacing and the loss-impact ladder
+  expect(prompt.length).toBeLessThan(14617);
 });
 
 it("leaves starting relationships to the dedicated inference call", async () => {

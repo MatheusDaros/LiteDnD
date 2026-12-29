@@ -100,6 +100,7 @@ function deriveAxisTier(axis: RelationshipAxis, entries: readonly { target: Part
     if (delta > 0) {
       if (tier < MAX_TIER && delta < (MIN_GAIN_AT_TIER[tier] ?? 0)) continue;
       points += delta * POINTS_PER_UNIT / 2 ** tier;
+      points = Math.round(points * 1e6) / 1e6;
       if (tier === MAX_TIER) points = Math.min(100, points);
       else if (points >= 100) {
         tier += 1;
@@ -109,6 +110,7 @@ function deriveAxisTier(axis: RelationshipAxis, entries: readonly { target: Part
     }
 
     points += delta * POINTS_PER_UNIT;
+    points = Math.round(points * 1e6) / 1e6;
     if (tier === 0) points = Math.max(-100, points);
     else if (points < 0) {
       tier -= 1;

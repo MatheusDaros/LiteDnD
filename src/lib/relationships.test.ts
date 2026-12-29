@@ -109,6 +109,26 @@ describe("deriveRelationship", () => {
       .toMatchObject({ tier: 0, points: 50 });
   });
 
+  it("promotes at 100 points despite floating-point summation error", () => {
+    const report = reportForImpacts([
+      { turnNumber: 1, deltas: { trust: 0.29 } },
+      { turnNumber: 2, deltas: { trust: 0.57 } },
+      { turnNumber: 3, deltas: { trust: 1.14 } },
+    ]);
+    expect(report.tiers.trust).toMatchObject({ tier: 1, points: 0 });
+  });
+
+  it("does not demote when tier 1 losses land exactly on zero", () => {
+    const report = reportForImpacts([
+      { turnNumber: 1, deltas: { trust: 2 } },
+      { turnNumber: 2, deltas: { trust: 0.01 } },
+      { turnNumber: 3, deltas: { trust: 0.06 } },
+      { turnNumber: 4, deltas: { trust: -0.035 } },
+    ]);
+    expect(report.tiers.trust.tier).toBe(1);
+    expect(Math.abs(report.tiers.trust.points)).toBe(0);
+  });
+
   it("promotes at 100 points and discards overflow", () => {
     const report = reportForImpacts([
       { turnNumber: 1, deltas: { trust: 1 } },

@@ -91,14 +91,14 @@ it.each([
 it("filters tiny recent moments but keeps their deltas in the relationship score", async () => {
   const mounted = await mountCard(sessionWith([
     entry({ id: "tiny", turnNumber: 1, text: "A routine step", socialImpact: { targets: [{ id: "malfoid", trust: 0.03 }] } }),
-    entry({ id: "ordinary", turnNumber: 2, text: "Ordinary help", socialImpact: { targets: [{ id: "malfoid", trust: 0.1 }] } }),
+    entry({ id: "threshold", turnNumber: 2, text: "A 0.05 moment", socialImpact: { targets: [{ id: "malfoid", trust: 0.05 }] } }),
   ]));
   try {
     const moments = mounted.host.querySelector<HTMLElement>('[aria-label="Recent moments"]')!;
-    expect(moments.textContent).toContain("Ordinary help");
+    expect(moments.textContent).toContain("A 0.05 moment");
     expect(moments.textContent).not.toContain("A routine step");
     expect(mounted.host.querySelector('[role="img"][aria-label^="Trust:"]')?.getAttribute("aria-label"))
-      .toContain("Trust: +0.13,");
+      .toContain("Trust: +0.08,");
   } finally {
     await mounted.unmount();
   }

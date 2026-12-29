@@ -5,6 +5,8 @@ import { InfoTip } from "./InfoTip";
 import { deriveRelationship, meterPosition, tiersFor, type RelationshipMoment, type RelationshipReport } from "@/lib/relationships";
 import type { GameSession } from "@/lib/types";
 
+const MIN_RECENT_MOMENT_DELTA = 0.05;
+
 const AXIS_META = [
   { key: "trust" as const, label: "Trust" },
   { key: "warmth" as const, label: "Warmth" },
@@ -110,7 +112,7 @@ export function RelationshipCard({ session, npcId, npcName, showHiddenTruth = fa
     ));
   });
   const visibleMoments = playerVisibleMoments.filter(({ deltas }) =>
-    Object.values(deltas).some((delta) => delta !== undefined && Math.abs(delta) >= 0.1)
+    Object.values(deltas).some((delta) => delta !== undefined && Math.abs(delta) >= MIN_RECENT_MOMENT_DELTA)
   );
   return (
     <section className="space-y-3" aria-label={`Relationship with ${npcName}`}>

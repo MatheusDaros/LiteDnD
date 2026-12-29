@@ -145,13 +145,41 @@ describe("deriveRelationship", () => {
     expect(report.tiers.trust).toMatchObject({ tier: 1, points: 25 });
   });
 
-  it("demotes one tier and starts at 90 points after a tier 1 loss", () => {
+  it("carries a tier 1 loss into the lower tier", () => {
     const report = reportForImpacts([
       { turnNumber: 1, deltas: { trust: 2 } },
-      { turnNumber: 2, deltas: { trust: 0.4 } },
-      { turnNumber: 3, deltas: { trust: -0.5 } },
+      { turnNumber: 2, deltas: { trust: 0.04 } },
+      { turnNumber: 3, deltas: { trust: -0.06 } },
     ]);
-    expect(report.tiers.trust).toMatchObject({ tier: 0, points: 90 });
+    expect(report.tiers.trust).toMatchObject({ tier: 0, points: 98 });
+  });
+
+  it("carries an exact tenth of a point into the lower tier", () => {
+    const report = reportForImpacts([
+      { turnNumber: 1, deltas: { trust: 2 } },
+      { turnNumber: 2, deltas: { trust: 0.036 } },
+      { turnNumber: 3, deltas: { trust: -0.02 } },
+    ]);
+    expect(report.tiers.trust).toMatchObject({ tier: 0, points: 99.9 });
+  });
+
+  it("cascades a large tier 2 loss through multiple tiers", () => {
+    const report = reportForImpacts([
+      { turnNumber: 1, deltas: { trust: 2 } },
+      { turnNumber: 2, deltas: { trust: 2 } },
+      { turnNumber: 3, deltas: { trust: 2 } },
+      { turnNumber: 4, deltas: { trust: 0.8 } },
+      { turnNumber: 5, deltas: { trust: -3 } },
+    ]);
+    expect(report.tiers.trust).toMatchObject({ tier: 0, points: 60 });
+  });
+
+  it("clamps a huge tier 1 loss at -100 in tier 0", () => {
+    const report = reportForImpacts([
+      { turnNumber: 1, deltas: { trust: 2 } },
+      { turnNumber: 2, deltas: { trust: -10 } },
+    ]);
+    expect(report.tiers.trust).toMatchObject({ tier: 0, points: -100 });
   });
 
   it("clamps tier 0 losses at -100 points", () => {

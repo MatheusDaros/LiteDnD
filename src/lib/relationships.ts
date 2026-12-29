@@ -35,7 +35,6 @@ export type RelationshipAxis = "trust" | "warmth" | "respectFear";
 
 const POINTS_PER_UNIT = 50;
 const MAX_TIER = 5;
-const DEMOTED_POINTS = 90;
 const MIN_GAIN_AT_TIER: Partial<Record<number, number>> = { 3: 0.1, 4: 0.25 };
 
 type TierTag = Pick<AxisTier, "key" | "label">;
@@ -111,11 +110,12 @@ function deriveAxisTier(axis: RelationshipAxis, entries: readonly { target: Part
 
     points += delta * POINTS_PER_UNIT;
     points = Math.round(points * 1e6) / 1e6;
-    if (tier === 0) points = Math.max(-100, points);
-    else if (points < 0) {
+    while (tier > 0 && points < 0) {
       tier -= 1;
-      points = DEMOTED_POINTS;
+      points += 100;
     }
+    if (tier === 0) points = Math.max(-100, points);
+    points = Math.round(points * 1e6) / 1e6;
   }
 
   return { tier, points, ...tierTag(axis, tier, points) };

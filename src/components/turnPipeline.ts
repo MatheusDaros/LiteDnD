@@ -198,9 +198,10 @@ function startingRelationshipPatch(items: StartingRelationship[], session: GameS
   const journal = items.flatMap((item) => {
     const character = npcs.get(item.characterId);
     if (!character) throw new Error("Starting relationship references an unknown character.");
-    const trust = Math.max(-2, Math.min(2, item.trust));
-    const warmth = Math.max(-2, Math.min(2, item.warmth));
-    const respectFear = Math.max(-2, Math.min(2, item.respect));
+    // prior ties are judged on a −2..2 scale; ×2 keeps ±2 at a full tier (Tier 1 / −100) under 25 points per unit
+    const trust = Math.max(-2, Math.min(2, item.trust)) * 2;
+    const warmth = Math.max(-2, Math.min(2, item.warmth)) * 2;
+    const respectFear = Math.max(-2, Math.min(2, item.respect)) * 2;
     const targets = {
       id: item.characterId,
       ...(trust !== 0 ? { trust } : {}),
@@ -363,9 +364,10 @@ function arrivalRelationshipPatch(items: StartingRelationship[], characters: Cha
   const journal = items.flatMap((item) => {
     const character = npcs.get(item.characterId);
     if (!character) throw new Error("Arrival relationship references an unknown character.");
-    const trust = Math.max(-2, Math.min(2, item.trust));
-    const warmth = Math.max(-2, Math.min(2, item.warmth));
-    const respectFear = Math.max(-2, Math.min(2, item.respect));
+    // prior ties are judged on a −2..2 scale; ×2 keeps ±2 at a full tier (Tier 1 / −100) under 25 points per unit
+    const trust = Math.max(-2, Math.min(2, item.trust)) * 2;
+    const warmth = Math.max(-2, Math.min(2, item.warmth)) * 2;
+    const respectFear = Math.max(-2, Math.min(2, item.respect)) * 2;
     const targets = {
       id: item.characterId,
       ...(trust !== 0 ? { trust } : {}),

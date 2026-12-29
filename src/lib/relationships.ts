@@ -33,7 +33,7 @@ export interface RelationshipReport {
 
 export type RelationshipAxis = "trust" | "warmth" | "respectFear";
 
-const POINTS_PER_UNIT = 50;
+const POINTS_PER_UNIT = 25;
 const MAX_TIER = 5;
 
 type TierTag = Pick<AxisTier, "key" | "label">;
@@ -103,11 +103,11 @@ function deriveAxisTier(axis: RelationshipAxis, entries: readonly { target: Part
     if (delta > 0) {
       points += delta * POINTS_PER_UNIT / 2 ** tier;
       points = Math.round(points * 1e6) / 1e6;
-      if (tier === MAX_TIER) points = Math.min(100, points);
-      else if (points >= 100) {
+      while (tier < MAX_TIER && points >= 100) {
         tier += 1;
-        points = 0;
+        points = Math.round(((points - 100) / 2) * 1e6) / 1e6;
       }
+      if (tier === MAX_TIER) points = Math.min(100, points);
       continue;
     }
 

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
+import { deriveRelationship } from "../lib/relationships";
 import { createCharacterMatcher } from "../lib/characterLinks";
 import { stripDialogueMarkup } from "../lib/dialogue";
 import { splitVoicedIntent } from "../lib/parser";
@@ -2114,9 +2115,24 @@ describe("starting relationship inference", () => {
       kind: "relationship", provenance: "world", text: "Mara and Ari are estranged sisters.",
       importance: 3, witnessIds: [], informedIds: ["mara"], tags: ["mara vale", "relationship"],
       turnNumber: 1,
-      socialImpact: { targets: [{ id: "mara", trust: 2, respectFear: -2 }] },
+      socialImpact: { targets: [{ id: "mara", trust: 4, respectFear: -4 }] },
     });
     expect(access.read().activeMessages[0].ledgerPatch?.journal?.[0]).toMatchObject({ locationResolution: "unknown" });
+  });
+
+  it("keeps defining starting ties at a full warmth tier under the 25-point scale", async () => {
+    const access = openingAccess();
+    io.inferStartingRelationships.mockResolvedValueOnce([{
+      characterId: "mara", history: "Mara and Ari are lifelong friends.", trust: -2, warmth: 2, respect: 0,
+    }]);
+    await inferStartingRelationshipsInBackground({ ...settings, session: access.read(), ...access });
+
+    expect(access.read().ledger.journal[0].socialImpact?.targets).toEqual([
+      { id: "mara", trust: -4, warmth: 4 },
+    ]);
+    const report = deriveRelationship({ ledger: access.read().ledger }, "mara");
+    expect(report.tiers.warmth).toMatchObject({ tier: 1, points: 0, key: "friendly", label: "Friendly" });
+    expect(report.tiers.trust).toMatchObject({ tier: 0, points: -100, key: "hostile", label: "Hostile" });
   });
 
   it("skips a blank history when all relationship axes are zero", async () => {
@@ -2240,7 +2256,7 @@ describe("starting relationship inference", () => {
       id: "old-starting-relationship", kind: "relationship", provenance: "world",
       text: "Mara and Ari were close sisters.", importance: 3, witnessIds: [],
       informedIds: ["mara"], tags: ["mara vale", "relationship"], locationResolution: "unknown",
-      socialImpact: { targets: [{ id: "mara", warmth: 1 }] }, turnNumber: 1, active: true,
+      socialImpact: { targets: [{ id: "mara", warmth: 2 }] }, turnNumber: 1, active: true,
     };
     access.update((current) => ({
       ...current, turnCount: 1, startingRelationshipsDone: true,
@@ -2398,7 +2414,7 @@ describe("arrival relationship inference", () => {
     expect(access.read().ledger.journal[0]).toMatchObject({
       id: "prior-tie-ron", kind: "relationship", provenance: "world",
       informedIds: ["ron"], tags: ["ron weasley", "relationship"], turnNumber: 5,
-      socialImpact: { targets: [{ id: "ron", trust: 2, warmth: 1 }] },
+      socialImpact: { targets: [{ id: "ron", trust: 4, warmth: 2 }] },
     });
     expect(access.read().activeMessages[0].ledgerPatch?.journal?.[0]).toMatchObject({ id: "prior-tie-ron" });
   });

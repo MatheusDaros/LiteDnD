@@ -77,6 +77,10 @@ function turnFailureReason(error: unknown): string {
   return (error instanceof Error ? error.message : String(error)).slice(0, 400);
 }
 
+function turnFailureMessage(error: unknown): string {
+  return error instanceof TurnCommitError ? error.message : describeTurnFailure(error);
+}
+
 type CampaignsState = {
   sessions: GameSession[];
   activeId: string | null;
@@ -1756,7 +1760,8 @@ export default function GameView() {
       if (!localRequest) recordPlaytestEvent("turn-failed", { reason: turnFailureReason(error) });
       if (!turnController?.signal.aborted) {
         const current = read(target.id);
-        const turnSaved = current !== null && current.turnCount !== target.turnCount;
+        const stale = error instanceof TurnCommitError && error.reason === "stale";
+        const turnSaved = !stale && current !== null && current.turnCount !== target.turnCount;
         if (!turnSaved && !localRequest) {
           updateInput(action, target.id);
           // these describe a turn that never happened
@@ -1765,7 +1770,7 @@ export default function GameView() {
           ? "The chapter request could not be saved."
           : turnSaved
             ? "Your turn was saved, but its follow-up work could not finish."
-            : `${describeTurnFailure(error)} ${opening ? "Nothing was lost, so you can press Begin Story again." : "Your action is still in the box below."}`);
+            : `${turnFailureMessage(error)} ${opening ? "Nothing was lost, so you can press Begin Story again." : "Your action is still in the box below."}`);
       }
     } finally {
       if (turnAbortController.current === turnController) turnAbortController.current = null;
@@ -1852,9 +1857,13 @@ export default function GameView() {
       recordPlaytestEvent("turn-failed", { reason: turnFailureReason(error) });
       if (!turnController?.signal.aborted) {
         const current = read(target.id);
-        showError(current && current.turnCount !== target.turnCount
-          ? "Your turn was saved, but its follow-up work could not finish."
-          : `${describeTurnFailure(error)} Your roll is saved, so trying again will not roll again.`);
+        const stale = error instanceof TurnCommitError && error.reason === "stale";
+        if (stale) updateInput(target.pendingDiceCheck.typedInput ?? target.pendingDiceCheck.plan.playerInput, target.id);
+        showError(stale
+          ? `${turnFailureMessage(error)} Your action is still in the box below.`
+          : current && current.turnCount !== target.turnCount
+            ? "Your turn was saved, but its follow-up work could not finish."
+            : `${turnFailureMessage(error)} Your roll is saved, so trying again will not roll again.`);
       }
     } finally {
       if (turnAbortController.current === turnController) turnAbortController.current = null;

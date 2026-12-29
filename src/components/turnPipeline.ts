@@ -53,10 +53,19 @@ type Scene = { session: GameSession; message: ChatMessage };
 export type TurnProgressHandler = (phase: TurnProgressPhase) => void;
 
 export class TurnCommitError extends Error {
-  constructor(readonly reason: "commit-refused" | "sync-busy") {
-    super(reason === "sync-busy" ? "Drive sync is still busy." : "The session refused the completed turn.");
+  constructor(readonly reason: "commit-refused" | "sync-busy" | "stale") {
+    super(reason === "sync-busy"
+      ? "Drive sync is still busy."
+      : reason === "stale"
+        ? "The story changed on another device while this turn was being written."
+        : "The session refused the completed turn.");
     this.name = "TurnCommitError";
   }
+}
+
+function isNarrationSessionCurrent(current: GameSession, original: GameSession): boolean {
+  return current.turnCount === original.turnCount
+    && current.activeMessages.at(-1)?.id === original.activeMessages.at(-1)?.id;
 }
 
 function waitForDriveSyncToClear(signal?: AbortSignal): Promise<boolean> {
@@ -814,9 +823,16 @@ export async function runTurn({
   if (!narrated) {
     if (!read() || !driveSyncBusyStore.read()) throw new TurnCommitError("commit-refused");
     if (!await waitForDriveSyncToClear(signal) || signal?.aborted) throw new TurnCommitError("sync-busy");
-    if (!read()) throw new TurnCommitError("commit-refused");
-    narrated = update(appendNarration);
-    if (!narrated) throw new TurnCommitError(driveSyncBusyStore.read() ? "sync-busy" : "commit-refused");
+    const current = read();
+    if (!current) throw new TurnCommitError("commit-refused");
+    if (!isNarrationSessionCurrent(current, session)) throw new TurnCommitError("stale");
+    narrated = update((latest) => isNarrationSessionCurrent(latest, session) ? appendNarration(latest) : null);
+    if (!narrated) {
+      const latest = read();
+      if (!latest) throw new TurnCommitError("commit-refused");
+      if (!isNarrationSessionCurrent(latest, session)) throw new TurnCommitError("stale");
+      throw new TurnCommitError(driveSyncBusyStore.read() ? "sync-busy" : "commit-refused");
+    }
   }
 
   onProgress?.("saving");

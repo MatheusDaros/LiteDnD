@@ -831,3 +831,46 @@ it("keeps the conversation after declining leave and ends it after confirmation"
     vi.unstubAllGlobals();
   }
 });
+
+it("keeps the action in the composer when a newer story refuses the retry", async () => {
+  vi.resetModules();
+  const { default: GameView } = await import("./GameView");
+  const { runTurn: currentRunTurn, TurnCommitError: CurrentTurnCommitError } = await import("./turnPipeline");
+  const previousApiKey = localStorage.getItem("litednd:apiKey");
+  const previousActiveSessionId = localStorage.getItem("litednd:activeSessionId");
+  const stamp = "2026-12-01T00:00:00Z";
+  const session: GameSession = {
+    id: "stale-turn-retry", title: "At the pier", createdAt: stamp, updatedAt: stamp,
+    worldPrompt: "A coastal city.", characterPrompt: "A courier.", difficulty: "sandbox",
+    chapters: [], characterFacts: [], ledger: createEmptyCampaignLedger(), visualContinuityLedger: "",
+    currentSceneLabel: "", pendingCompression: null, turnCount: 1, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    activeMessages: [{ id: "earlier", role: "gm", rawText: "The pier is quiet.", prose: "The pier is quiet.", turnNumber: 1, createdAt: stamp }],
+  };
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  try {
+    saveApiKey("test-key");
+    vi.mocked(loadSessions).mockResolvedValue([session]);
+    saveActiveSessionId(session.id);
+    vi.mocked(currentRunTurn).mockRejectedValueOnce(new CurrentTurnCommitError("stale"));
+    await act(async () => { root.render(createElement(GameView)); });
+    const automation = (window as unknown as { litednd: { send: (value: string) => Promise<void> } }).litednd;
+    await act(async () => { await automation.send("I wait."); });
+
+    expect(container.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe("I wait.");
+    expect(container.textContent).toContain("The story changed on another device while this turn was being written.");
+    expect(container.textContent).toContain("Your action is still in the box below.");
+  } finally {
+    await act(async () => { root.unmount(); });
+    container.remove();
+    vi.mocked(currentRunTurn).mockReset();
+    if (previousApiKey === null) localStorage.removeItem("litednd:apiKey");
+    else localStorage.setItem("litednd:apiKey", previousApiKey);
+    if (previousActiveSessionId === null) localStorage.removeItem("litednd:activeSessionId");
+    else localStorage.setItem("litednd:activeSessionId", previousActiveSessionId);
+    vi.unstubAllGlobals();
+  }
+});

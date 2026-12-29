@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { combineSuggestions } from "./suggestions";
+import { combineSuggestions, queuedPickKind } from "./suggestions";
+
+describe("queuedPickKind", () => {
+  it("preserves tagged and untagged suggestion picks without converting typed input into a pick", () => {
+    expect(queuedPickKind("talk")).toEqual({ kind: "talk" });
+    expect(queuedPickKind(null)).toEqual({ kind: null });
+    expect(queuedPickKind(undefined)).toBeUndefined();
+  });
+});
 
 describe("combineSuggestions", () => {
   it("removes trailing punctuation, the leading player name, and lowercases the next action", () => {

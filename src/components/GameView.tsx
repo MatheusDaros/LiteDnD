@@ -67,7 +67,7 @@ import { fileChatPreferences } from "../lib/narrator";
 import { useActiveNarrator } from "./usePlayerProfile";
 import { resolvePickedShift } from "@/lib/conversationShift";
 import { shouldReleaseSuggestionHold } from "@/lib/suggestionDrawer";
-import { combineSuggestions, type SuggestionItem } from "@/lib/suggestions";
+import { combineSuggestions, queuedPickKind, type SuggestionItem } from "@/lib/suggestions";
 
 function nextTimestampAfter(previous: string): string {
   const previousMs = Date.parse(previous);
@@ -671,7 +671,7 @@ function diceRecallContext(session: GameSession) {
 const CONVERSATION_KEPT = "The conversation could not be saved to memory, so it is still open and nothing said was discarded.";
 const MEMORY_LOST = "Your story is saved, but the GM may forget this turn. To fix that, regenerate the turn from GM Tools.";
 /** An action written while the last turn finishes saving. The text itself stays in the action box until it plays. */
-type QueuedAction = { sessionId: string; text: string; afterMessageId?: string } | null;
+type QueuedAction = { sessionId: string; text: string; kind?: VectorKind | null; afterMessageId?: string } | null;
 type CombinedSuggestion = SuggestionItem & { id: string };
 type SuggestionDrag = {
   pointerId: number;
@@ -795,7 +795,7 @@ export default function GameView() {
   const [settings, setSettings] = useState(readSettings);
   const settingsRef = useRef(settings);
   // a waiting action plays with the settings of that moment, not those of the turn it waited for
-  const sendRef = useRef<((value: string, opening: boolean, id: string) => Promise<void>) | null>(null);
+  const sendRef = useRef<((value: string, opening: boolean, id: string, decided?: { baked: string; shift: ConversationShift | null }, picked?: { kind: VectorKind | null }) => Promise<void>) | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
   const [actionsOpen, setActionsOpenState] = useState(() => loadActionDeckOpen());
@@ -1143,11 +1143,11 @@ export default function GameView() {
     clearSuggestionDrag();
   }
 
-  function queueAction(value: string) {
+  function queueAction(value: string, kind?: VectorKind | null) {
     const text = value.trim();
     if (!session || !text) return;
     updateInput(text);
-    queuedActionStore.write({ sessionId: session.id, text, afterMessageId: session.activeMessages.at(-1)?.id });
+    queuedActionStore.write({ sessionId: session.id, text, kind, afterMessageId: session.activeMessages.at(-1)?.id });
   }
 
   /** Plays the waiting action, unless the story moved on in a way the player has not answered yet. */
@@ -1161,7 +1161,7 @@ export default function GameView() {
       setNotice("The story moved on first. Your action is still in the box below.");
       return;
     }
-    void sendRef.current?.(waiting.text, false, id);
+    void sendRef.current?.(waiting.text, false, id, undefined, queuedPickKind(waiting.kind));
   }
 
   function jumpToLatest() {
@@ -2692,7 +2692,7 @@ export default function GameView() {
                           suppressSuggestionClick.current = false;
                           return;
                         }
-                        if (catchingUp) queueAction(text);
+                        if (catchingUp) queueAction(text, kind);
                         else void send(vector, false, session?.id, undefined, { kind });
                       }}>
                       <span className="mt-px grid size-5 shrink-0 place-items-center rounded-full border border-amber-200/30 bg-amber-200/10 text-[11px] font-semibold tabular-nums text-amber-200/90" aria-hidden="true">{index + 1}</span>

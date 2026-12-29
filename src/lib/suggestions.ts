@@ -2,6 +2,10 @@ import type { VectorKind } from "./types";
 
 export type SuggestionItem = { text: string; kind: VectorKind | null };
 
+export function queuedPickKind(kind?: VectorKind | null): { kind: VectorKind | null } | undefined {
+  return kind === undefined ? undefined : { kind };
+}
+
 export function combineSuggestions(a: SuggestionItem, b: SuggestionItem, playerName: string): SuggestionItem {
   const first = a.text.replace(/[\p{P}\s]+$/gu, "");
   let second = b.text.trim();

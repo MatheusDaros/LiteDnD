@@ -1180,6 +1180,10 @@ export default function GameView() {
     const smooth = !activeStream && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     element.focus({ preventScroll: true });
     element.scrollTo({ top: element.scrollHeight, behavior: smooth ? "smooth" : "instant" });
+    if (suggestionsHeldRef.current) {
+      if (turnFinishedRef.current) releaseSuggestionHold();
+      else userReturnedToBottomRef.current = true;
+    }
   }
 
   function showError(message: string) {
@@ -2573,6 +2577,7 @@ export default function GameView() {
               onResume={changeSession} onDelete={deleteWithUndo} onImport={restoreSave} onRename={renameCampaignById} />}
       </> : <>
         <main ref={thread} className="story-thread focus-visible:outline-none!" tabIndex={-1} aria-label="Story" style={{ fontSize: `${settings.ui.storyFontScale}%` }}
+          onPointerDown={noteUserThreadScroll}
           onWheel={noteUserThreadScroll} onTouchMove={noteUserThreadScroll}
           onKeyDown={(event) => {
             if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) noteUserThreadScroll();

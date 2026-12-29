@@ -60,6 +60,11 @@ it("renders the signed diverging meters", async () => {
       "Warmth: −½, Neutral",
       "Respect: +1, Neutral",
     ]);
+    const trustMeter = mounted.host.querySelector('[role="img"][aria-label="Trust: +½, Neutral"]')!;
+    expect(trustMeter.querySelectorAll('[aria-hidden="true"]')).toHaveLength(6);
+    const fill = trustMeter.firstElementChild as HTMLElement;
+    expect(Number.parseFloat(fill.style.left)).toBeCloseTo(100 * 2.5 / 6);
+    expect(Number.parseFloat(fill.style.width)).toBeCloseTo(100 / 48);
   } finally {
     await mounted.unmount();
   }

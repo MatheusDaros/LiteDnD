@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { InfoTip } from "./InfoTip";
-import { deriveRelationship, type RelationshipMoment, type RelationshipReport } from "@/lib/relationships";
+import { deriveRelationship, meterPosition, tiersFor, type RelationshipMoment, type RelationshipReport } from "@/lib/relationships";
 import type { GameSession } from "@/lib/types";
 
 const AXIS_META = [
@@ -28,7 +28,11 @@ function DivergingMeters({ report }: { report: RelationshipReport }) {
     {AXIS_META.map(({ key, label }) => {
       const score = report.axes[key];
       const tier = report.tiers[key];
-      const width = `${Math.min(Math.abs(score), 8) / 16 * 100}%`;
+      const tiers = tiersFor(key);
+      const position = meterPosition(score, tiers) * 100;
+      const zeroPosition = meterPosition(0, tiers) * 100;
+      const left = score < 0 ? position : zeroPosition;
+      const width = Math.abs(position - zeroPosition);
       return <div key={key}>
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-sm font-medium text-stone-200">{label}</span>
@@ -39,8 +43,13 @@ function DivergingMeters({ report }: { report: RelationshipReport }) {
         </div>
         <div className="relative mt-1.5 h-2 rounded-full bg-stone-800" role="img" aria-label={`${label}: ${formatSignedValue(score)}, ${tier.label}`}>
           <div className={`absolute inset-y-0 rounded-full ${score >= 0 ? "bg-emerald-400/80" : "bg-rose-400/80"}`}
-            style={score < 0 ? { right: "50%", width } : { left: "50%", width }} />
-          <div className="absolute inset-y-0 left-1/2 z-10 w-px bg-stone-500" />
+            style={{ left: `${left}%`, width: `${width}%` }} />
+          {tiers.slice(1).map(({ key: tierKey, min }) => (
+            <div key={tierKey} aria-hidden="true" className="absolute inset-y-0 z-10 w-px bg-stone-500/40"
+              style={{ left: `${meterPosition(min, tiers) * 100}%` }} />
+          ))}
+          <div aria-hidden="true" className="absolute inset-y-0 z-10 w-px bg-stone-500"
+            style={{ left: `${zeroPosition}%` }} />
         </div>
       </div>;
     })}

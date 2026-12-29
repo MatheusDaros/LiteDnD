@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deriveRelationship, relationshipStanceLine } from "./relationships";
+import { deriveRelationship, meterPosition, relationshipStanceLine, tiersFor } from "./relationships";
 import { createEmptyCampaignLedger, type CampaignLedger, type JournalEntry } from "./types";
 
 function entry(partial: Partial<JournalEntry> & { id: string; turnNumber: number; text: string }): JournalEntry {
@@ -166,5 +166,28 @@ describe("relationshipStanceLine", () => {
     const line = relationshipStanceLine(sessionWith([]), "greta", "Greta");
     expect(line).toContain("Greta");
     expect(line).toContain("trust");
+  });
+});
+
+describe("meterPosition", () => {
+  const tiers = tiersFor("trust");
+
+  it.each([
+    [0, 2.5 / 6],
+    [2, 3 / 6],
+    [4, 3.5 / 6],
+    [10, 4.5 / 6],
+    [14, 5 / 6],
+    [40, 1],
+    [-14, 0],
+    [-20, 0],
+  ])("maps score %s to tiered position %s", (score, expected) => {
+    expect(meterPosition(score, tiers)).toBeCloseTo(expected);
+  });
+
+  it("uses the doubled Neutral floor on every axis", () => {
+    for (const axis of ["trust", "warmth", "respectFear"] as const) {
+      expect(tiersFor(axis).find(({ key }) => key === "neutral")?.min).toBe(-2);
+    }
   });
 });

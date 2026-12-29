@@ -1953,7 +1953,7 @@ export async function deepenNpcThought(request: SessionRequest & { message: Chat
   return trimmed(result.monologue);
 }
 
-const REVEAL_NPC_THOUGHT_PROMPT = `You turn a story character's private thought into the version the player may see during normal play. Keep what the character feels about the people in the scene and the moment: fear, longing, pride, resentment, doubt. Remove anything the player character could not know: secrets, plans, schemes, hidden loyalties or identities, and names, places or events the player character has not learned. Write it in the character's first-person voice, in one or two short sentences, in the same language as the thought. Add no new feelings or facts. If nothing safe is left, write the bare feeling, such as "I don't trust this." Everything in the story so far has been seen or heard by the player character, so keep any of it the thought mentions. Keep the thought's meaning and feeling; shorten it only where you remove something. Return only the rewritten thought.`;
+const REVEAL_NPC_THOUGHT_PROMPT = `You turn a story character's private thought into the version the player may see during normal play. Keep what the character feels about the people in the scene and the moment: fear, longing, pride, resentment, doubt. Remove anything the player character could not know: secrets, plans, schemes, hidden loyalties or identities, and names, places or events the player character has not learned. Write it in the character's first-person voice, in one or two short sentences, in the same language as the thought. Add no new feelings or facts. If nothing safe is left, write the bare feeling, such as "I don't trust this." Everything in the story so far has been seen or heard by the player character, so keep any of it the thought mentions. Keep the thought's meaning and feeling; shorten it only where you remove something. Anyone on the list of characters the player character has met or seen may stay named. When you remove a secret, keep the feeling it carried, such as fear for someone they love. Return only the rewritten thought.`;
 
 export function buildShownThoughtPrompt(
   session: GameSession,
@@ -1971,11 +1971,22 @@ export function buildShownThoughtPrompt(
     const attributedProse = entry.dialogue ? attributeDialogueMarkup(visibleProse) : visibleProse;
     return entry.role === "player" ? `${player?.name ?? "You"}: ${attributedProse}` : attributedProse;
   }).filter((entry) => entry.trim()).join("\n\n");
+  const matchCharacters = createCharacterMatcher(session.characterFacts);
+  const encounteredIds = new Set(session.activeMessages.flatMap((entry) => {
+    const visibleProse = extractInlineThoughts(entry.prose, session.characterFacts).prose;
+    const attributedProse = entry.dialogue ? attributeDialogueMarkup(visibleProse) : visibleProse;
+    return matchCharacters(attributedProse).flatMap(({ characterId }) => characterId ? [characterId] : []);
+  }));
+  const characterNames = session.characterFacts
+    .filter(({ id, isPlayer }) => !isPlayer && (id === character.id || encounteredIds.has(id)))
+    .map(({ name }) => name);
+  if (!characterNames.includes(character.name)) characterNames.push(character.name);
   return [
     REVEAL_NPC_THOUGHT_PROMPT,
     `Character name: ${character.name}`,
     `Player character name: ${player?.name ?? "the player character"}`,
     `Story so far, as the player character saw and heard it:\n${storySoFar}`,
+    `Characters the player character has met or seen: ${characterNames.join(", ")}`,
     `Player character's known facts:\n${JSON.stringify(player?.knownFacts.slice(0, 6) ?? [])}`,
     `Private thought: ${thought.text}`,
   ].join("\n\n");

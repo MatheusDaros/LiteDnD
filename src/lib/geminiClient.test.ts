@@ -1878,10 +1878,11 @@ describe("Go deeper monologue prompt", () => {
       activeMessages: [{ ...target, rawText: "<thought>old turn secret</thought>", prose: "Old turn prose.", createdAt: "" }, visibleMessage],
     } as unknown as GameSession, visibleMessage, mara, thought);
 
-    expect(prompt).toContain("You turn a story character's private thought into the version the player may see during normal play. Keep what the character feels about the people in the scene and the moment: fear, longing, pride, resentment, doubt. Remove anything the player character could not know: secrets, plans, schemes, hidden loyalties or identities, and names, places or events the player character has not learned. Write it in the character's first-person voice, in one or two short sentences, in the same language as the thought. Add no new feelings or facts. If nothing safe is left, write the bare feeling, such as \"I don't trust this.\" Everything in the story so far has been seen or heard by the player character, so keep any of it the thought mentions. Keep the thought's meaning and feeling; shorten it only where you remove something. Return only the rewritten thought.");
+    expect(prompt).toContain("You turn a story character's private thought into the version the player may see during normal play. Keep what the character feels about the people in the scene and the moment: fear, longing, pride, resentment, doubt. Remove anything the player character could not know: secrets, plans, schemes, hidden loyalties or identities, and names, places or events the player character has not learned. Write it in the character's first-person voice, in one or two short sentences, in the same language as the thought. Add no new feelings or facts. If nothing safe is left, write the bare feeling, such as \"I don't trust this.\" Everything in the story so far has been seen or heard by the player character, so keep any of it the thought mentions. Keep the thought's meaning and feeling; shorten it only where you remove something. Anyone on the list of characters the player character has met or seen may stay named. When you remove a secret, keep the feeling it carried, such as fear for someone they love. Return only the rewritten thought.");
     expect(prompt).toContain("Character name: Mara");
     expect(prompt).toContain("Player character name: Ari");
     expect(prompt).toContain("Story so far, as the player character saw and heard it:");
+    expect(prompt).toContain("Characters the player character has met or seen: Mara");
     expect(prompt).toContain("Old turn prose.");
     expect(prompt).toContain("Mara steps beside Ari.");
     expect(prompt).toContain("Her hand trembles.");
@@ -1927,6 +1928,29 @@ describe("Go deeper monologue prompt", () => {
     expect(prompt).not.toContain("Older than this window.");
     expect(prompt).not.toContain("current secret");
     expect(prompt).not.toContain("hidden 1");
+  });
+
+  it("lists names seen twenty messages earlier but not names found only in thoughts or facts", () => {
+    const player = { id: "pc", name: "Ari", isPlayer: true, knownFacts: [], ignorantOf: [] };
+    const serah = { id: "serah", name: "Serah Vale", knownFacts: [], ignorantOf: [] };
+    const bellatrix = { id: "bellatrix", name: "Bellatrix", knownFacts: [], ignorantOf: [] };
+    const rita = { id: "rita", name: "Rita", knownFacts: [], ignorantOf: [] };
+    const current = { ...target, id: "current", prose: "Mara looks away." };
+    const history = Array.from({ length: 20 }, (_, index) => ({
+      ...target,
+      id: `history-${index}`,
+      prose: index === 0
+        ? "Serah Vale leaves the room."
+        : index === 10 ? '<thought character="Mara">Bellatrix watches the door.</thought>' : `A quiet moment ${index}.`,
+    }));
+    const prompt = buildShownThoughtPrompt({
+      ...moment, characterFacts: [player, mara, serah, bellatrix, rita], activeMessages: [...history, current],
+    } as unknown as GameSession, current, mara, thought);
+
+    expect(prompt).toContain("Characters the player character has met or seen: Mara, Serah Vale");
+    expect(prompt).not.toContain("Bellatrix");
+    expect(prompt).not.toContain("Rita");
+    expect(prompt).not.toContain("Serah Vale leaves the room.");
   });
 
   it("reveals a nonempty safe thought, strips outer wrappers, and uses the quick LOW request", async () => {

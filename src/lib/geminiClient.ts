@@ -138,33 +138,64 @@ export async function validateApiKey({ apiKey, model }: ModelRequest): Promise<v
   if (!response.text?.trim()) throw new Error("Google AI returned no key validation response.");
 }
 
+const narrationRetryDelays = [5_000, 15_000] as const;
+
+function narrationAbortError(): Error {
+  const error = new Error("The narration request was aborted.");
+  error.name = "AbortError";
+  return error;
+}
+
+function waitForNarrationRetry(milliseconds: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.reject(signal.reason ?? narrationAbortError());
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      reject(signal?.reason ?? narrationAbortError());
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, milliseconds);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    if (signal?.aborted) onAbort();
+  });
+}
+
 export async function streamNarration(request: ModelRequest & {
   systemInstruction: string;
   prompt: string;
   onChunk: (chunk: string) => void;
+  onBusyRetry?: () => void;
 }): Promise<string> {
-  const { apiKey, model, thinkingLevel, systemInstruction, prompt, onChunk } = request;
-  const stream = await createClient(apiKey).models.generateContentStream({
-    model,
-    contents: prompt,
-    config: { systemInstruction, ...generateThinking(model, resolveThinkingLevel(thinkingLevel, "LOW")) },
-  });
-
+  const { apiKey, model, thinkingLevel, systemInstruction, prompt, onChunk, onBusyRetry, signal } = request;
   let raw = "";
-  let usage: GenerateContentResponse["usageMetadata"];
-  try {
-    for await (const response of stream) {
-      if (response.usageMetadata) usage = response.usageMetadata;
-      const chunk = response.text;
-      if (!chunk) continue;
-      raw += chunk;
-      onChunk(chunk);
+  for (let attempt = 0; ; attempt += 1) {
+    let usage: GenerateContentResponse["usageMetadata"];
+    try {
+      const stream = await createClient(apiKey).models.generateContentStream({
+        model,
+        contents: prompt,
+        config: { systemInstruction, ...generateThinking(model, resolveThinkingLevel(thinkingLevel, "LOW")) },
+      });
+      for await (const response of stream) {
+        if (response.usageMetadata) usage = response.usageMetadata;
+        const chunk = response.text;
+        if (!chunk) continue;
+        raw += chunk;
+        onChunk(chunk);
+      }
+      reportMeasuredCost(request, "narration", generationUsageFromMetadata(usage));
+      break;
+    } catch (error) {
+      reportMeasuredCost(request, "narration", generationUsageFromMetadata(usage), "partial stream");
+      if (raw || attempt >= narrationRetryDelays.length || !isCapacityError(error)) throw error;
+      if (signal?.aborted) throw signal.reason ?? narrationAbortError();
+      onBusyRetry?.();
+      await waitForNarrationRetry(narrationRetryDelays[attempt], signal);
     }
-  } catch (error) {
-    reportMeasuredCost(request, "narration", generationUsageFromMetadata(usage), "partial stream");
-    throw error;
   }
-  reportMeasuredCost(request, "narration", generationUsageFromMetadata(usage));
   if (!raw.trim()) throw new Error("Google AI returned no narration.");
   return raw;
 }
@@ -2131,7 +2162,7 @@ const imageMime = /^image\/[a-z0-9.+-]+$/i;
 const imageDataUrl = /^data:(image\/[a-z0-9.+-]+);base64,([a-z0-9+/]+={0,2})$/i;
 const imageRetryDelays = [10_000, 30_000] as const;
 
-function imageRequestCanRetry(error: unknown): boolean {
+function isCapacityError(error: unknown): boolean {
   const pending: unknown[] = [error];
   const visited = new Set<object>();
   while (pending.length) {
@@ -2234,7 +2265,7 @@ export async function generateSceneImage(request: ModelRequest & { primaryPrompt
         }
         return "data:" + image.mime_type + ";base64," + image.data;
       } catch (error) {
-        if (attempt >= imageRetryDelays.length || !imageRequestCanRetry(error)) throw error;
+        if (attempt >= imageRetryDelays.length || !isCapacityError(error)) throw error;
         const delay = Math.round(imageRetryDelays[attempt] * (0.8 + Math.random() * 0.4));
         await waitForImageRetry(delay, signal);
       }

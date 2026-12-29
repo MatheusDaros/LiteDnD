@@ -1,4 +1,4 @@
-export type TurnProgressPhase = "reading" | "remembering" | "planning" | "writing" | "saving";
+export type TurnProgressPhase = "reading" | "remembering" | "planning" | "busy" | "writing" | "saving";
 
 export interface TurnProgressState {
   phase: TurnProgressPhase;
@@ -21,6 +21,7 @@ export const TURN_PROGRESS_LABELS: Readonly<Record<TurnProgressPhase, string>> =
   reading: "Reading your action",
   remembering: "Recalling the story so far",
   planning: "Planning the scene",
+  busy: "Google is busy, trying again…",
   writing: "Writing the story",
   saving: "Saving the turn",
 };

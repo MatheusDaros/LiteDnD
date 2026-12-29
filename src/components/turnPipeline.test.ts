@@ -10,6 +10,7 @@ import type { DangerReading } from "../lib/types";
 import { buildDialogueContext } from "../lib/prompts";
 import { normalizePlayerMechanics, playerMechanics, rollDiceCheck, type DiceCheckPlan } from "../lib/dice";
 import { driveSyncBusyStore } from "../lib/driveSyncBusy";
+import { TURN_PROGRESS_LABELS } from "../lib/turnProgress";
 
 const io = vi.hoisted(() => ({
   streamNarration: vi.fn(),
@@ -108,6 +109,26 @@ it("keeps completed narration when Drive sync refuses its first commit", async (
     clearTimeout(clearsBusy);
     driveSyncBusyStore.write(false);
   }
+});
+
+it("shows the Google-busy progress while narration is retrying", async () => {
+  const access = fixture();
+  const onProgress = vi.fn();
+  const onRetry = vi.fn();
+  io.streamNarration.mockImplementationOnce(async ({ onBusyRetry, onChunk }) => {
+    onBusyRetry?.();
+    onChunk("Fog rolls in.");
+    return "Fog rolls in.";
+  });
+
+  await runTurn({
+    ...settings, session: access.read(), ...access, input: "I wait", opening: false,
+    onProse: vi.fn(), onFactsError: vi.fn(), onProgress, onRetry,
+  });
+
+  expect(onRetry).toHaveBeenCalledOnce();
+  expect(onProgress).toHaveBeenCalledWith("busy");
+  expect(TURN_PROGRESS_LABELS.busy).toBe("Google is busy, trying again…");
 });
 
 it("rejects a retry when Drive sync brings a newer story", async () => {

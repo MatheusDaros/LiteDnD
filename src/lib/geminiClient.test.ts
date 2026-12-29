@@ -406,6 +406,90 @@ describe("streamNarration", () => {
     expect(sdk.generateContentStream).toHaveBeenCalledTimes(1);
     expect(onChunk).not.toHaveBeenCalled();
   });
+
+  it("retries a capacity error once before emitting chunks", async () => {
+    vi.useFakeTimers();
+    try {
+      const busy = Object.assign(new Error("Google is busy"), { status: 429 });
+      sdk.generateContentStream.mockRejectedValueOnce(busy)
+        .mockResolvedValueOnce((async function* () { yield { text: "The door opens." }; })());
+      const onChunk = vi.fn();
+      const onBusyRetry = vi.fn();
+      const result = streamNarration({ ...params, onChunk, onBusyRetry });
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sdk.generateContentStream).toHaveBeenCalledTimes(1);
+      expect(onBusyRetry).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect(sdk.generateContentStream).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(result).resolves.toBe("The door opens.");
+      expect(sdk.generateContentStream).toHaveBeenCalledTimes(2);
+      expect(onChunk.mock.calls).toEqual([["The door opens."]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not retry a capacity error after a chunk was emitted", async () => {
+    const busy = Object.assign(new Error("Google is busy"), { status: 429 });
+    sdk.generateContentStream.mockResolvedValueOnce((async function* () {
+      yield { text: "A fragment." };
+      throw busy;
+    })());
+    const onChunk = vi.fn();
+    const onBusyRetry = vi.fn();
+    await expect(streamNarration({ ...params, onChunk, onBusyRetry })).rejects.toBe(busy);
+    expect(sdk.generateContentStream).toHaveBeenCalledOnce();
+    expect(onChunk.mock.calls).toEqual([["A fragment."]]);
+    expect(onBusyRetry).not.toHaveBeenCalled();
+  });
+
+  it("throws the third capacity error after five- and fifteen-second waits", async () => {
+    vi.useFakeTimers();
+    try {
+      const errors = [1, 2, 3].map((attempt) => Object.assign(new Error(`Busy ${attempt}`), { status: 429 }));
+      sdk.generateContentStream.mockRejectedValueOnce(errors[0]).mockRejectedValueOnce(errors[1]).mockRejectedValueOnce(errors[2]);
+      const onBusyRetry = vi.fn();
+      const result = streamNarration({ ...params, onChunk: vi.fn(), onBusyRetry });
+      const rejection = expect(result).rejects.toBe(errors[2]);
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sdk.generateContentStream).toHaveBeenCalledTimes(1);
+      expect(onBusyRetry).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(sdk.generateContentStream).toHaveBeenCalledTimes(2);
+      expect(onBusyRetry).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(sdk.generateContentStream).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      await rejection;
+      expect(sdk.generateContentStream).toHaveBeenCalledTimes(3);
+      expect(onBusyRetry).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("aborts a capacity backoff with the narration request", async () => {
+    vi.useFakeTimers();
+    try {
+      const controller = new AbortController();
+      const busy = Object.assign(new Error("Google is busy"), { status: 429 });
+      sdk.generateContentStream.mockRejectedValueOnce(busy);
+      const result = streamNarration({ ...params, signal: controller.signal, onChunk: vi.fn() });
+      const rejection = expect(result).rejects.toMatchObject({ name: "AbortError" });
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sdk.generateContentStream).toHaveBeenCalledOnce();
+      controller.abort();
+      await rejection;
+      expect(sdk.generateContentStream).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("evaluateTurnDecisions", () => {

@@ -246,9 +246,9 @@ export function SideDrawer({ session, onClose, savePortrait, generateTurnarounds
                 {(character.conditions ?? []).map((condition) => <span key={condition} className="rounded-full border border-red-900/50 bg-red-950/25 px-2 py-0.5 text-xs text-red-200/90">{condition}</span>)}
               </div> : null}
             </div>
+            {!character.isPlayer && <RelationshipCard session={session} npcId={character.id} npcName={character.name} showHiddenTruth={showHiddenTruth} />}
             <CharacterPortrait character={character} savePortrait={savePortrait} generateTurnarounds={generateTurnarounds}
               turnaroundPending={turnaroundPending?.(character.id)} locked={locked} />
-            {!character.isPlayer && <RelationshipCard session={session} npcId={character.id} />}
             {character.isPlayer ? <>
               <FactsList title={character.isPlayer ? "What you know or believe" : "What they know or believe"} facts={character.isPlayer
                 ? [...character.knownFacts, ...derivePlayerKnowledge(session).filter((text) => !character.knownFacts.includes(text))]

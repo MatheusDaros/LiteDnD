@@ -19,6 +19,7 @@ describe("deriveRelationship", () => {
     const report = deriveRelationship(sessionWith([]), "greta");
     expect(report.axes).toEqual({ trust: 0, warmth: 0, respectFear: 0 });
     expect(report.tiers.trust.key).toBe("neutral");
+    expect(report.moments).toEqual([]);
   });
 
   it("accumulates trust from promises and secrets", () => {
@@ -61,6 +62,33 @@ describe("deriveRelationship", () => {
       entry({ id: "1", turnNumber: 1, text: "Rook gave Greta a generous gift", status: "superseded", importance: 3, socialImpact: { targets: [{ id: "greta", warmth: 2 }] } }),
     ]), "greta");
     expect(report.axes.warmth).toBe(0);
+    expect(report.moments).toEqual([]);
+  });
+
+  it("lists active nonzero moments newest first, then by reverse journal order", () => {
+    const report = deriveRelationship(sessionWith([
+      entry({ id: "older", turnNumber: 2, text: "An older moment", socialImpact: { targets: [{ id: "greta", trust: 1 }] } }),
+      entry({ id: "same-turn-earlier", turnNumber: 7, text: "An earlier moment on this turn", socialImpact: { targets: [{ id: "greta", warmth: 0.5 }] } }),
+      entry({ id: "same-turn-later", turnNumber: 7, text: "A later moment on this turn", socialImpact: { targets: [{ id: "greta", respectFear: -0.5 }] } }),
+      entry({ id: "newest", turnNumber: 8, text: "The newest moment", socialImpact: { targets: [{ id: "greta", warmth: -0.5 }] } }),
+    ]), "greta");
+    expect(report.moments).toEqual([
+      { entryId: "newest", turnNumber: 8, text: "The newest moment", deltas: { warmth: -0.5 } },
+      { entryId: "same-turn-later", turnNumber: 7, text: "A later moment on this turn", deltas: { respectFear: -0.5 } },
+      { entryId: "same-turn-earlier", turnNumber: 7, text: "An earlier moment on this turn", deltas: { warmth: 0.5 } },
+      { entryId: "older", turnNumber: 2, text: "An older moment", deltas: { trust: 1 } },
+    ]);
+  });
+
+  it("omits zero and absent deltas and excludes entries with no movement", () => {
+    const report = deriveRelationship(sessionWith([
+      entry({ id: "zeros", turnNumber: 1, text: "No movement", socialImpact: { targets: [{ id: "greta", trust: 0, warmth: 0, respectFear: 0 }] } }),
+      entry({ id: "absent", turnNumber: 2, text: "No recorded movement", socialImpact: { targets: [{ id: "greta" }] } }),
+      entry({ id: "partial", turnNumber: 3, text: "A small change", socialImpact: { targets: [{ id: "greta", trust: 0, warmth: -0.5 }] } }),
+    ]), "greta");
+    expect(report.moments).toEqual([
+      { entryId: "partial", turnNumber: 3, text: "A small change", deltas: { warmth: -0.5 } },
+    ]);
   });
 
   it("progresses through tiers as scores grow", () => {
@@ -103,6 +131,7 @@ describe("deriveRelationship", () => {
     ];
     const odile = deriveRelationship(sessionWith(entries), "odile");
     expect(odile.axes).toEqual({ trust: 0, warmth: 0, respectFear: 0 });
+    expect(odile.moments).toEqual([]);
   });
 
   it("witnesses are unmoved unless extraction explicitly targets them", () => {
@@ -113,10 +142,14 @@ describe("deriveRelationship", () => {
       entry({ id: "1", turnNumber: 1, text: "Rook broke his oath to the guildmaster while Odile watched", witnessIds: ["pc", "odile"], importance: 2, socialImpact: { targets: [{ id: "greta", trust: -2 }] } }),
     ]), "odile");
     expect(watcher.axes.trust).toBe(0);
+    expect(watcher.moments).toEqual([]);
     const movedWatcher = deriveRelationship(sessionWith([
       entry({ id: "1", turnNumber: 1, text: "Rook broke his oath to the guildmaster while Odile watched", witnessIds: ["pc", "odile"], importance: 2, socialImpact: { targets: [{ id: "greta", trust: -2 }, { id: "odile", trust: -2 }] } }),
     ]), "odile");
     expect(movedWatcher.axes.trust).toBe(-2);
+    expect(movedWatcher.moments).toEqual([
+      { entryId: "1", turnNumber: 1, text: "Rook broke his oath to the guildmaster while Odile watched", deltas: { trust: -2 } },
+    ]);
   });
 
   it("hostile extraction semantics: weaponizing a secret is negative, never positive", () => {

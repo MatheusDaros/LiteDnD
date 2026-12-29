@@ -16,11 +16,19 @@ export type AxisTier = {
   progress: number;
 };
 
+export type RelationshipMoment = {
+  entryId: string;
+  turnNumber: number;
+  text: string;
+  deltas: Partial<RelationshipAxes>;
+};
+
 export interface RelationshipReport {
   axes: RelationshipAxes;
   tiers: { trust: AxisTier; warmth: AxisTier; respectFear: AxisTier };
   /** The strongest journal memories driving the scores — the "why" behind the bars. */
   drivers: { trust: string[]; warmth: string[]; respectFear: string[] };
+  moments: RelationshipMoment[];
 }
 
 interface TierDef {
@@ -81,6 +89,22 @@ export function deriveRelationship(session: Pick<GameSession, "ledger">, npcId: 
   // only explicit targets accumulate: when extraction judges that witnessing or hearing
   // about an act moves a bystander, it includes that character in targetIds with the
   // magnitude it judges right for them — the reducer applies no access attenuation of its own
+  const moments = (session.ledger?.journal ?? [])
+    .flatMap((entry, journalIndex): Array<RelationshipMoment & { journalIndex: number }> => {
+      if (entry.status !== "active") return [];
+      const target = (entry.socialImpact?.targets ?? []).find((candidate) => candidate.id === npcId);
+      if (!target) return [];
+      const deltas: Partial<RelationshipAxes> = {};
+      for (const axis of ["trust", "warmth", "respectFear"] as const) {
+        const value = target[axis];
+        if (typeof value === "number" && value !== 0) deltas[axis] = value;
+      }
+      if (!Object.keys(deltas).length) return [];
+      return [{ entryId: entry.id, turnNumber: entry.turnNumber, text: entry.text, deltas, journalIndex }];
+    })
+    .sort((a, b) => b.turnNumber - a.turnNumber || b.journalIndex - a.journalIndex)
+    .map(({ journalIndex: _journalIndex, ...moment }) => moment);
+
   const relevant = (session.ledger?.journal ?? []).filter((entry) => {
     if (entry.status !== "active" || !entry.socialImpact) return false;
     return (entry.socialImpact.targets ?? []).some((target) => target.id === npcId);
@@ -113,6 +137,7 @@ export function deriveRelationship(session: Pick<GameSession, "ledger">, npcId: 
       respectFear: tierFor(axes.respectFear, RESPECT_FEAR_TIERS),
     },
     drivers: { trust: drivers("trust"), warmth: drivers("warmth"), respectFear: drivers("respectFear") },
+    moments,
   };
 }
 

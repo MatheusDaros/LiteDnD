@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deriveRelationship, relationshipStanceLine, type RelationshipAxes } from "./relationships";
+import { deriveRelationship, relationshipStanceLine, tierLabel, type RelationshipAxes } from "./relationships";
 import { createEmptyCampaignLedger, type CampaignLedger, type JournalEntry } from "./types";
 
 function entry(partial: Partial<JournalEntry> & { id: string; turnNumber: number; text: string }): JournalEntry {
@@ -307,5 +307,19 @@ describe("relationshipStanceLine", () => {
     expect(report.axes.trust).toBeCloseTo(3.68);
     expect(relationshipStanceLine(session, "greta", "Greta"))
       .toBe("Greta's stance toward the player: trust tier 1 Familiar (42/100), warmth tier 0 Cold (-30/100), respect tier 0 Neutral (0/100)");
+  });
+});
+
+describe("tierLabel", () => {
+  it.each([
+    ["trust", 0, -60, "Hostile"],
+    ["trust", 0, -10, "Wary"],
+    ["trust", 0, 10, "Stranger"],
+    ["warmth", 1, 0, "Friendly"],
+    ["warmth", 0, -30, "Cold"],
+    ["warmth", 0, -50, "Hateful"],
+    ["respectFear", 99, 0, "Awed"],
+  ] as const)("returns the label for %s tier %s at %s points", (axis, tier, points, expected) => {
+    expect(tierLabel(axis, tier, points)).toBe(expected);
   });
 });

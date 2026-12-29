@@ -87,6 +87,11 @@ function tierTag(axis: RelationshipAxis, tier: number, points: number): TierTag 
   return TIER_TAGS[axis][0];
 }
 
+/** The tag an axis carries at a given tier and point value — used to name the next or the hostile threshold. */
+export function tierLabel(axis: RelationshipAxis, tier: number, points: number): string {
+  return tierTag(axis, Math.max(0, Math.min(MAX_TIER, tier)), points).label;
+}
+
 function deriveAxisTier(axis: RelationshipAxis, entries: readonly { target: Partial<RelationshipAxes> }[]): AxisTier {
   let tier = 0;
   let points = 0;

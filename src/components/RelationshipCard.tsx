@@ -1,64 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { InfoTip } from "./InfoTip";
 import { deriveRelationship, type RelationshipMoment, type RelationshipReport } from "@/lib/relationships";
 import type { GameSession } from "@/lib/types";
 
 const AXIS_META = [
-  { key: "trust" as const, label: "Trust", color: "bg-sky-400/80" },
-  { key: "warmth" as const, label: "Warmth", color: "bg-rose-400/80" },
-  { key: "respectFear" as const, label: "Respect", color: "bg-amber-400/80" },
+  { key: "trust" as const, label: "Trust" },
+  { key: "warmth" as const, label: "Warmth" },
+  { key: "respectFear" as const, label: "Respect" },
 ];
-
-function AxisBar({ report, axis, label, color }: {
-  report: RelationshipReport;
-  axis: keyof RelationshipReport["axes"];
-  label: string;
-  color: string;
-}) {
-  const tier = report.tiers[axis];
-  const score = report.axes[axis];
-  const negative = score < -1.5;
-  const drivers = report.drivers[axis];
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="group/axis relative">
-      <button type="button" className="block w-full text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <div className="flex items-center justify-between gap-2 text-xs">
-          <span className="text-stone-400">{label}</span>
-          <span className={`font-medium ${negative ? "text-red-300/90" : "text-stone-200"}`}>{tier.label}</span>
-        </div>
-        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-stone-800" role="img"
-          aria-label={`${label}: ${tier.label}${tier.progress < 1 ? `, ${Math.round(tier.progress * 100)} percent toward next tier` : ""}`}>
-          <div className={`h-full rounded-full transition-all ${negative ? "bg-red-500/70" : color}`}
-            style={{ width: `${negative ? 15 : 8 + tier.progress * 92}%` }} />
-        </div>
-      </button>
-      {drivers.length > 0 && <div className={`absolute left-0 right-0 top-full z-20 mt-1 rounded-lg border border-stone-700 bg-stone-900/95 p-2.5 shadow-xl ${open ? "block" : "hidden group-hover/axis:block"}`}>
-        <p className="text-[0.65rem] font-medium uppercase tracking-wide text-stone-500">Why</p>
-        <ul className="mt-1 space-y-1">
-          {drivers.map((driver, index) => <li key={index} className="text-xs leading-snug text-stone-300">{driver}</li>)}
-        </ul>
-      </div>}
-    </div>
-  );
-}
-
-export type RelationshipCardPrototype = "1" | "2" | "3";
-
-export function resolveRelationshipCardPrototype(search: string, isDevelopment: boolean): RelationshipCardPrototype {
-  const requested = new URLSearchParams(search).get("relcard");
-  return isDevelopment && (requested === "1" || requested === "2" || requested === "3") ? requested : "3";
-}
-
-function useRelationshipCardPrototype(): RelationshipCardPrototype {
-  const [prototype, setPrototype] = useState<RelationshipCardPrototype>("3");
-  useEffect(() => {
-    setPrototype(resolveRelationshipCardPrototype(window.location.search, process.env.NODE_ENV === "development"));
-  }, []);
-  return prototype;
-}
 
 function formatSignedValue(value: number): string {
   if (value === 0) return "0";
@@ -96,32 +47,6 @@ function DivergingMeters({ report }: { report: RelationshipReport }) {
   </div>;
 }
 
-export function buildRelationshipStanceLines(report: RelationshipReport, playerName: string): string[] {
-  if (!report.moments.length && Object.values(report.tiers).every((tier) => tier.key === "neutral")) {
-    return [`They don't know where they stand with ${playerName} yet.`];
-  }
-
-  const recent = report.moments.slice(0, 3);
-  return AXIS_META.flatMap(({ key, label }) => {
-    const tier = report.tiers[key];
-    const score = report.axes[key];
-    const recentSum = recent.reduce((sum, moment) => sum + (moment.deltas[key] ?? 0), 0);
-    const moved = recent.some((moment) => (moment.deltas[key] ?? 0) !== 0);
-    if (tier.key === "neutral" && !moved) return [];
-    if (tier.key === "neutral" && recentSum === 0) return ["Neutral."];
-
-    const negativeTier = score < -1.5;
-    const positiveTier = score >= 2;
-    const preposition = key === "trust" ? (negativeTier ? "of" : "with") : key === "warmth" ? "toward" : "of";
-    const trend = recentSum > 0
-      ? `${negativeTier ? ", but" : ", and"} ${label.toLowerCase()} is rising`
-      : recentSum < 0
-        ? `${positiveTier ? ", but" : ", and"} ${label.toLowerCase()} is falling`
-        : "";
-    return [`${tier.label} ${preposition} ${playerName}${trend}.`];
-  });
-}
-
 function RecentMoments({ moments }: { moments: RelationshipMoment[] }) {
   const [showAll, setShowAll] = useState(false);
   const remaining = Math.max(0, moments.length - 3);
@@ -132,7 +57,7 @@ function RecentMoments({ moments }: { moments: RelationshipMoment[] }) {
       <h5 className="eyebrow">Recent moments</h5>
       {remaining > 0 && <button type="button" aria-expanded={showAll}
         className="shrink-0 text-xs font-medium text-amber-200/80 hover:text-amber-100"
-        onClick={() => setShowAll(!showAll)}>{showAll ? "Show less" : `Show all (${remaining})`}</button>}
+        onClick={() => setShowAll(!showAll)}>{showAll ? "Show less" : `Show ${remaining} more`}</button>}
     </div>
     {moments.length === 0
       ? <p className="text-sm text-stone-400">Nothing between them has changed yet.</p>
@@ -159,24 +84,14 @@ function RecentMoments({ moments }: { moments: RelationshipMoment[] }) {
 }
 
 export function RelationshipCard({ session, npcId, npcName }: { session: GameSession; npcId: string; npcName: string }) {
-  const prototype = useRelationshipCardPrototype();
   const report = deriveRelationship(session, npcId);
-  const playerName = session.characterFacts.find((character) => character.isPlayer)?.name ?? "the player";
   return (
-    <section className="space-y-3" aria-label={`Relationship with ${npcName}`} data-prototype={prototype}>
+    <section className="space-y-3" aria-label={`Relationship with ${npcName}`}>
       <div className="flex items-center gap-1.5">
         <h4 className="eyebrow">Relationship with {npcName}</h4>
         <InfoTip text="Earned through play — new gestures advance it, repetition doesn't." />
       </div>
-      {prototype === "1"
-        ? <DivergingMeters report={report} />
-        : prototype === "2"
-          ? <div className="space-y-2 text-sm leading-relaxed">
-            {buildRelationshipStanceLines(report, playerName).map((line, index) => <p key={`${line}-${index}`}>{line}</p>)}
-          </div>
-          : <div className="space-y-2.5">
-            {AXIS_META.map(({ key, label, color }) => <AxisBar key={key} report={report} axis={key} label={label} color={color} />)}
-          </div>}
+      <DivergingMeters report={report} />
       <RecentMoments moments={report.moments} />
     </section>
   );

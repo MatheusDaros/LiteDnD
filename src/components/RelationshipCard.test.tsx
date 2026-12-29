@@ -2,9 +2,8 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { deriveRelationship } from "@/lib/relationships";
 import { createEmptyCampaignLedger, type GameSession, type JournalEntry } from "@/lib/types";
-import { buildRelationshipStanceLines, RelationshipCard, resolveRelationshipCardPrototype } from "./RelationshipCard";
+import { RelationshipCard } from "./RelationshipCard";
 
 function entry(partial: Partial<JournalEntry> & { id: string; turnNumber: number; text: string }): JournalEntry {
   return {
@@ -51,28 +50,19 @@ async function mountCard(session: GameSession) {
   };
 }
 
-it("only enables the query-selected prototype in development", () => {
-  expect(resolveRelationshipCardPrototype("?relcard=1", true)).toBe("1");
-  expect(resolveRelationshipCardPrototype("?relcard=2", true)).toBe("2");
-  expect(resolveRelationshipCardPrototype("?relcard=3", true)).toBe("3");
-  expect(resolveRelationshipCardPrototype("?relcard=1", false)).toBe("3");
-  expect(resolveRelationshipCardPrototype("?relcard=4", true)).toBe("3");
-});
-
-it("builds the supplied stance lines from tiers and the last three moments", () => {
-  const report = deriveRelationship(sessionWith([
-    entry({ id: "1", turnNumber: 1, text: "A harsh beginning", socialImpact: { targets: [{ id: "malfoid", trust: -3, warmth: 3 }] } }),
-    entry({ id: "2", turnNumber: 2, text: "A colder moment", socialImpact: { targets: [{ id: "malfoid", warmth: -0.5 }] } }),
-    entry({ id: "3", turnNumber: 3, text: "A small repair", socialImpact: { targets: [{ id: "malfoid", trust: 0.5 }] } }),
-    entry({ id: "4", turnNumber: 4, text: "Another cold moment", socialImpact: { targets: [{ id: "malfoid", warmth: -0.5 }] } }),
-    entry({ id: "5", turnNumber: 5, text: "A little trust", socialImpact: { targets: [{ id: "malfoid", trust: 0.5 }] } }),
-  ]), "malfoid");
-  expect(buildRelationshipStanceLines(report, "Harry")).toEqual([
-    "Wary of Harry, but trust is rising.",
-    "Warm toward Harry, but warmth is falling.",
-  ]);
-  expect(buildRelationshipStanceLines(deriveRelationship(sessionWith([]), "malfoid"), "Harry"))
-    .toEqual(["They don't know where they stand with Harry yet."]);
+it("renders the signed diverging meters", async () => {
+  const mounted = await mountCard(sessionWith([
+    entry({ id: "moment", turnNumber: 1, text: "A small change", socialImpact: { targets: [{ id: "malfoid", trust: 0.5, warmth: -0.5, respectFear: 1 }] } }),
+  ]));
+  try {
+    expect([...mounted.host.querySelectorAll('[role="img"]')].map((meter) => meter.getAttribute("aria-label"))).toEqual([
+      "Trust: +½, Neutral",
+      "Warmth: −½, Neutral",
+      "Respect: +1, Neutral",
+    ]);
+  } finally {
+    await mounted.unmount();
+  }
 });
 
 it("shows the NPC, signed chips, and newest three moments before expanding the rest", async () => {
@@ -84,17 +74,16 @@ it("shows the NPC, signed chips, and newest three moments before expanding the r
   ]));
   try {
     const moments = mounted.host.querySelector<HTMLElement>('[aria-label="Recent moments"]')!;
-    expect(mounted.host.querySelector("[data-prototype=\"3\"]")).not.toBeNull();
     expect(mounted.host.textContent).toContain("Relationship with Malfoid");
     expect(mounted.host.textContent).toContain("Turn 4");
     expect(mounted.host.textContent).toContain("Trust +½");
     expect(mounted.host.textContent).toContain("Warmth −½");
     expect(mounted.host.textContent).toContain("Respect +1");
-    expect(mounted.host.textContent).toContain("Show all (1)");
+    expect(mounted.host.textContent).toContain("Show 1 more");
     expect(moments.textContent).not.toContain("Older memory text");
 
-    const showAll = [...moments.querySelectorAll("button")].find((button) => button.textContent?.includes("Show all"));
-    await act(async () => showAll?.click());
+    const showMore = [...moments.querySelectorAll("button")].find((button) => button.textContent?.includes("Show 1 more"));
+    await act(async () => showMore?.click());
     expect(moments.textContent).toContain("Older memory text");
     expect(moments.textContent).toContain("Show less");
   } finally {

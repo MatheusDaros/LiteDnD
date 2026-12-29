@@ -232,7 +232,7 @@ function LinkedTextWithThoughts({ text, presentation, ...links }: { text: string
     const thought = thoughtId ? presentation.markerThoughts.get(thoughtId) : undefined;
     if (!thought) return <LinkedText key={index} text={part} {...links} />;
     const characterName = links.characters.find(({ id }) => id === thought.characterId)?.name ?? thought.characterId;
-    return <InlineThoughtMarker key={index} thought={thought} characterName={characterName}
+    return <InlineThoughtMarker key={thought.id} thought={thought} characterName={characterName}
       gmMode={presentation.gmMode}
       onDeepen={presentation.onDeepen ? () => presentation.onDeepen!(presentation.messageId, thought.id) : undefined}
       onReveal={presentation.onReveal ? () => presentation.onReveal!(presentation.messageId, thought.id) : undefined} />;

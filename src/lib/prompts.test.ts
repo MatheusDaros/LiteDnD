@@ -63,8 +63,26 @@ it("encourages small social impacts for memories of player-character interaction
   expect(prompt).toContain("Most memories where the player speaks to, helps, protects, shields, refuses, deceives, thanks or apologizes to a character shift that character's feelings at least a little, so give them socialImpact, even if only 0.01–0.05.");
   expect(prompt).toContain("Credit an ongoing act in full once: each further step of the same escort, shelter or shared cover gets at most 0.05 unless it costs, risks or reveals something new to the target.");
   expect(prompt).toContain("use empty targets when no relational shift.");
+  expect(prompt).toContain("Size it against where the target already stands (their playerRelationship tier): the closer they already are, the less routine courtesy moves them — a greeting, small talk or another step together adds 0 or 0.01 at tier 2 and above — while a thoughtful, personal gesture (a flower, a remembered detail, a gift chosen for them) still lands at its full value at any tier.");
   expect(prompt).toContain("socialImpact:{targets:[{id,trust?,warmth?,respectFear?}]");
   expect(prompt).not.toContain("socialImpact?:");
+});
+
+it("gives detailed NPCs their current relationship tier in extraction state, but not the player", async () => {
+  const { buildLedgerExtractionPrompt } = await import("./prompts");
+  const prompt = buildLedgerExtractionPrompt(fixture(), "Mara offers the player a flower.", "I give Mara a flower.");
+  const heading = "## Current Canonical Ledger\n";
+  const start = prompt.indexOf(heading) + heading.length;
+  const end = prompt.indexOf("\n\n## Latest Player Input\n", start);
+  const state = JSON.parse(prompt.slice(start, end)) as {
+    characters: Array<{ id: string; playerRelationship?: string }>;
+  };
+  const mara = state.characters.find(({ id }) => id === "mara");
+  const player = state.characters.find(({ id }) => id === "pc");
+  const sal = state.characters.find(({ id }) => id === "sal");
+  expect(mara?.playerRelationship).toContain("tier");
+  expect(player).not.toHaveProperty("playerRelationship");
+  expect(sal).not.toHaveProperty("playerRelationship");
 });
 
 it("keeps companions together under shared cover and checks whether they stay unnoticed", () => {
@@ -267,8 +285,8 @@ it("keeps extraction input compact instead of resending the whole chapter transc
   // journal slice — the model cannot judge repetition against history it cannot see
   // → 12250 so a recorded death lasts until its cause of return is named
   // → 12400 so the two sides of a bargain are recorded together (tradeId)
-  // → 13850 for the lower relationship scale and higher bar for meaningful impacts
-  expect(prompt.length).toBeLessThan(13850);
+  // → 14500 for tier-aware relationship context and act-based magnitude guidance
+  expect(prompt.length).toBeLessThan(14500);
 });
 
 it("leaves starting relationships to the dedicated inference call", async () => {

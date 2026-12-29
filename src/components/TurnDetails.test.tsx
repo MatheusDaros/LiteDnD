@@ -5,6 +5,25 @@ import { expect, it, vi } from "vitest";
 import type { ChatMessage, GameSession, JournalEntry } from "@/lib/types";
 import { TurnDetails } from "./TurnDetails";
 
+function mockPhoneWidth(initial: boolean) {
+  let matches = initial;
+  const listeners = new Set<() => void>();
+  const query = {
+    get matches() { return matches; },
+    addEventListener: (_type: string, listener: EventListenerOrEventListenerObject) => {
+      if (typeof listener === "function") listeners.add(listener as () => void);
+    },
+    removeEventListener: (_type: string, listener: EventListenerOrEventListenerObject) => {
+      if (typeof listener === "function") listeners.delete(listener as () => void);
+    },
+  } as unknown as MediaQueryList;
+  vi.stubGlobal("matchMedia", vi.fn(() => query));
+  return (next: boolean) => {
+    matches = next;
+    for (const listener of listeners) listener();
+  };
+}
+
 const visibleEntry = {
   id: "visible", turnNumber: 5, text: "Harry returned the map.", kind: "memory", provenance: "extraction",
   actorIds: ["harry"], witnessIds: ["harry"], informedIds: [], importance: 2, tags: [], aboutEntryIds: [],
@@ -34,12 +53,14 @@ const message = {
 
 async function mount(showRaw = false) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const setPhone = mockPhoneWidth(false);
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
   await act(async () => root.render(createElement(TurnDetails, { tick: message.gmTick, session, message, showRaw })));
   return {
     host,
+    setPhone,
     cleanup: async () => {
       await act(async () => root.unmount());
       host.remove();
@@ -65,6 +86,7 @@ it("shows safe thoughts, witnessed journal entries, arrow shifts, and capped sum
     expect(view.host.textContent).not.toContain("NPC Knowledge Gate");
     expect(view.host.textContent).not.toContain("A guarded success.");
     expect(view.host.textContent).not.toContain("Raw GM text.");
+    expect(view.host.querySelector("dialog[aria-label='Turn details']")).toBeNull();
   } finally {
     await view.cleanup();
   }
@@ -93,16 +115,25 @@ it("opens a bottom sheet for phone-width summaries and closes it from the button
   const previousClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close");
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value() { this.setAttribute("open", ""); } });
   Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value() { this.removeAttribute("open"); } });
-  vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true }));
   const view = await mount();
   try {
+    await act(async () => view.setPhone(true));
     const summary = view.host.querySelector("summary")!;
     await act(async () => summary.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
     const dialog = view.host.querySelector("dialog")!;
     expect(dialog.open).toBe(true);
     expect(dialog.textContent).toContain("Not remembered");
+    expect(view.host.querySelector("details")?.open).toBe(false);
+    expect(view.host.querySelector("details > .mt-2")).toBeNull();
     await act(async () => dialog.querySelector<HTMLButtonElement>('[aria-label="Close turn details"]')?.click());
     expect(dialog.open).toBe(false);
+    await act(async () => view.setPhone(false));
+    expect(view.host.querySelector("dialog[aria-label='Turn details']")).toBeNull();
+    expect(view.host.querySelector("details > .mt-2")?.textContent).toContain("Thoughts this turn");
+    const desktopDetails = view.host.querySelector("details")!;
+    await act(async () => desktopDetails.querySelector("summary")?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+    expect(desktopDetails.open).toBe(true);
+    expect(view.host.querySelector("dialog[aria-label='Turn details']")).toBeNull();
   } finally {
     await view.cleanup();
     if (previousShowModal) Object.defineProperty(HTMLDialogElement.prototype, "showModal", previousShowModal);

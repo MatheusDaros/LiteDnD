@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { BookOpen, Brain, ChevronDown, Dices, Heart, Package, X } from "lucide-react";
 import { formatRollForDisplay } from "@/lib/dice";
@@ -12,6 +12,20 @@ import { changeStrength } from "./RelationshipCard";
 
 const card = "min-w-0 rounded-xl border border-stone-800 bg-stone-900/80 p-3 [overflow-wrap:anywhere]";
 const heading = "mb-2 text-xs font-semibold tracking-wide text-stone-200";
+
+function subscribeToPhoneWidth(onChange: () => void) {
+  const query = window.matchMedia("(max-width: 639px)");
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function phoneWidthMatches() {
+  return window.matchMedia("(max-width: 639px)").matches;
+}
+
+function usePhoneWidth() {
+  return useSyncExternalStore(subscribeToPhoneWidth, phoneWidthMatches, () => false);
+}
 
 function Lines({ lines }: { lines: string[] }) {
   return <ul className="list-disc space-y-1 pl-4">{lines.map((line, index) => <li key={index}>{line}</li>)}</ul>;
@@ -55,6 +69,12 @@ export function TurnDetails({ tick, session, message, showRaw, onDeepenThought, 
   onRevealThought?: (messageId: string, thoughtId: string) => Promise<string | null>;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const isPhone = usePhoneWidth();
+  useEffect(() => {
+    if (isPhone) detailsRef.current?.removeAttribute("open");
+    else dialogRef.current?.close();
+  }, [isPhone]);
   const { outcomes, knowledge, knowledgeNotes, clocks, cutOff, notes } = parseGmTick(tick ?? "");
 
   const enrichment = (() => {
@@ -240,14 +260,14 @@ export function TurnDetails({ tick, session, message, showRaw, onDeepenThought, 
   </div>;
 
   function openDetails(event: MouseEvent<HTMLElement>) {
-    if (window.matchMedia?.("(max-width: 639px)").matches) {
+    if (isPhone) {
       event.preventDefault();
       dialogRef.current?.showModal();
     }
   }
 
   return <>
-    <details className="disclosure" data-turn-details>
+    <details ref={detailsRef} className="disclosure" data-turn-details>
       <summary onClick={openDetails} className="flex flex-wrap items-center gap-1.5 rounded-md px-2 py-1.5 hover:bg-stone-800/70">
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           {summaryPills.length
@@ -257,9 +277,9 @@ export function TurnDetails({ tick, session, message, showRaw, onDeepenThought, 
         </span>
         <ChevronDown size={13} aria-hidden="true" className="ml-auto shrink-0" />
       </summary>
-      <div className="mt-2">{detailsContent()}</div>
+      {!isPhone && <div className="mt-2">{detailsContent()}</div>}
     </details>
-    <dialog ref={dialogRef} className="modal fixed inset-x-0 bottom-0 m-0 !max-h-[80dvh] w-full max-w-none overflow-y-auto rounded-b-none rounded-t-2xl border-stone-700 bg-stone-950 p-0 text-stone-200 shadow-2xl backdrop:bg-stone-950/70"
+    {isPhone && <dialog ref={dialogRef} className="modal fixed inset-x-0 bottom-0 m-0 !max-h-[80dvh] w-full max-w-none overflow-y-auto rounded-b-none rounded-t-2xl border-stone-700 bg-stone-950 p-0 text-stone-200 shadow-2xl backdrop:bg-stone-950/70"
       aria-label="Turn details" onClick={(event) => {
         if (event.target === event.currentTarget) dialogRef.current?.close();
       }}>
@@ -270,6 +290,6 @@ export function TurnDetails({ tick, session, message, showRaw, onDeepenThought, 
         </button>
       </div>
       <div className="p-3">{detailsContent()}</div>
-    </dialog>
+    </dialog>}
   </>;
 }

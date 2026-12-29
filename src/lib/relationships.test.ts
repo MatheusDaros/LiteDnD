@@ -145,13 +145,41 @@ describe("deriveRelationship", () => {
     expect(report.tiers.trust).toMatchObject({ tier: 1, points: 25 });
   });
 
-  it("demotes one tier and starts at 90 points after a tier 1 loss", () => {
+  it("carries a tier 1 loss into the lower tier", () => {
     const report = reportForImpacts([
       { turnNumber: 1, deltas: { trust: 2 } },
-      { turnNumber: 2, deltas: { trust: 0.4 } },
-      { turnNumber: 3, deltas: { trust: -0.5 } },
+      { turnNumber: 2, deltas: { trust: 0.04 } },
+      { turnNumber: 3, deltas: { trust: -0.06 } },
     ]);
-    expect(report.tiers.trust).toMatchObject({ tier: 0, points: 90 });
+    expect(report.tiers.trust).toMatchObject({ tier: 0, points: 98 });
+  });
+
+  it("carries an exact tenth of a point into the lower tier", () => {
+    const report = reportForImpacts([
+      { turnNumber: 1, deltas: { trust: 2 } },
+      { turnNumber: 2, deltas: { trust: 0.036 } },
+      { turnNumber: 3, deltas: { trust: -0.02 } },
+    ]);
+    expect(report.tiers.trust).toMatchObject({ tier: 0, points: 99.9 });
+  });
+
+  it("cascades a large tier 2 loss through multiple tiers", () => {
+    const report = reportForImpacts([
+      { turnNumber: 1, deltas: { trust: 2 } },
+      { turnNumber: 2, deltas: { trust: 2 } },
+      { turnNumber: 3, deltas: { trust: 2 } },
+      { turnNumber: 4, deltas: { trust: 0.8 } },
+      { turnNumber: 5, deltas: { trust: -3 } },
+    ]);
+    expect(report.tiers.trust).toMatchObject({ tier: 0, points: 60 });
+  });
+
+  it("clamps a huge tier 1 loss at -100 in tier 0", () => {
+    const report = reportForImpacts([
+      { turnNumber: 1, deltas: { trust: 2 } },
+      { turnNumber: 2, deltas: { trust: -10 } },
+    ]);
+    expect(report.tiers.trust).toMatchObject({ tier: 0, points: -100 });
   });
 
   it("clamps tier 0 losses at -100 points", () => {
@@ -159,22 +187,20 @@ describe("deriveRelationship", () => {
       .toMatchObject({ tier: 0, points: -100 });
   });
 
-  it("ignores gains below the tier 3 and tier 4 minimums", () => {
+  it("scales small gains by the current tier without a cutoff", () => {
     const tier3 = reportForImpacts([
       ...Array.from({ length: 7 }, (_, index) => ({ turnNumber: index + 1, deltas: { trust: 2 } })),
       { turnNumber: 8, deltas: { trust: 0.05 } },
-      { turnNumber: 9, deltas: { trust: 0.1 } },
     ]).tiers.trust;
     expect(tier3.tier).toBe(3);
-    expect(tier3.points).toBeCloseTo(0.625);
+    expect(tier3.points).toBe(0.3125);
 
     const tier4 = reportForImpacts([
       ...Array.from({ length: 15 }, (_, index) => ({ turnNumber: index + 1, deltas: { trust: 2 } })),
       { turnNumber: 16, deltas: { trust: 0.2 } },
-      { turnNumber: 17, deltas: { trust: 0.25 } },
     ]).tiers.trust;
     expect(tier4.tier).toBe(4);
-    expect(tier4.points).toBeCloseTo(0.78125);
+    expect(tier4.points).toBe(0.625);
   });
 
   it("applies losses at the full rate on tier 2", () => {

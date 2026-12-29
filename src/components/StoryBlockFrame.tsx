@@ -10,7 +10,10 @@ import { useStoredImage } from "./useStoredImage";
 function Participant({ session, character, onOpen }: { session: GameSession; character: CharacterFacts; onOpen: () => void }) {
   const image = useStoredImage(character.referenceImageId);
   const { tiers } = deriveRelationship(session, character.id);
-  const mood = [...new Set([tiers.trust.label, tiers.warmth.label].filter((label) => label !== "Neutral"))].join(" · ") || "Neutral";
+  const mood = [tiers.trust, tiers.warmth]
+    .filter(({ tier, points }) => tier !== 0 || points < 0)
+    .map(({ label }) => label)
+    .join(" · ") || "Neutral";
   return <button type="button" className="conversation-person" onClick={onOpen}>
     {image
       // eslint-disable-next-line @next/next/no-img-element

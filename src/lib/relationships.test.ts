@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deriveRelationship, meterPosition, relationshipStanceLine, tiersFor } from "./relationships";
+import { deriveRelationship, relationshipStanceLine, type RelationshipAxes } from "./relationships";
 import { createEmptyCampaignLedger, type CampaignLedger, type JournalEntry } from "./types";
 
 function entry(partial: Partial<JournalEntry> & { id: string; turnNumber: number; text: string }): JournalEntry {
@@ -14,11 +14,24 @@ function sessionWith(entries: JournalEntry[]): { ledger: CampaignLedger } {
   return { ledger: { ...createEmptyCampaignLedger(), journal: entries } };
 }
 
+function sessionForImpacts(impacts: Array<{ turnNumber: number; deltas: Partial<RelationshipAxes> }>) {
+  return sessionWith(impacts.map(({ turnNumber, deltas }, index) => entry({
+    id: `impact-${index}`,
+    turnNumber,
+    text: `Impact ${index}`,
+    socialImpact: { targets: [{ id: "greta", ...deltas }] },
+  })));
+}
+
+function reportForImpacts(impacts: Array<{ turnNumber: number; deltas: Partial<RelationshipAxes> }>) {
+  return deriveRelationship(sessionForImpacts(impacts), "greta");
+}
+
 describe("deriveRelationship", () => {
   it("starts neutral with no history", () => {
     const report = deriveRelationship(sessionWith([]), "greta");
     expect(report.axes).toEqual({ trust: 0, warmth: 0, respectFear: 0 });
-    expect(report.tiers.trust.key).toBe("neutral");
+    expect(report.tiers.trust).toEqual({ tier: 0, points: 0, key: "stranger", label: "Stranger" });
     expect(report.moments).toEqual([]);
   });
 
@@ -91,23 +104,120 @@ describe("deriveRelationship", () => {
     ]);
   });
 
-  it("progresses through tiers as scores grow", () => {
-    const entries = Array.from({ length: 6 }, (_, index) => entry({
-      id: `${index}`, turnNumber: index + 1, importance: 3,
-      text: [
-        "Rook kept his word and delivered the ledger as promised",
-        "Rook confessed his involvement with the guild in honest confidence",
-        "Rook swore an oath to stand by Greta against the taxman",
-        "Rook honored his promise to repair the roof faithfully",
-        "Rook trusted Greta with the location of the hidden cache in secret",
-        "Rook upheld his vow and testified truthfully for Greta",
-      ][index],
-      socialImpact: { targets: [{ id: "greta", trust: 1.5 }] },
-    }));
-    const report = deriveRelationship(sessionWith(entries), "greta");
-    expect(["trusted", "confidant", "familiar"]).toContain(report.tiers.trust.key);
-    expect(report.tiers.trust.progress).toBeGreaterThanOrEqual(0);
-    expect(report.tiers.trust.progress).toBeLessThanOrEqual(1);
+  it("gives tier 0 fifty points for a +1.0 impact", () => {
+    expect(reportForImpacts([{ turnNumber: 1, deltas: { trust: 1 } }]).tiers.trust)
+      .toMatchObject({ tier: 0, points: 50 });
+  });
+
+  it("promotes at 100 points despite floating-point summation error", () => {
+    const report = reportForImpacts([
+      { turnNumber: 1, deltas: { trust: 0.29 } },
+      { turnNumber: 2, deltas: { trust: 0.57 } },
+      { turnNumber: 3, deltas: { trust: 1.14 } },
+    ]);
+    expect(report.tiers.trust).toMatchObject({ tier: 1, points: 0 });
+  });
+
+  it("does not demote when tier 1 losses land exactly on zero", () => {
+    const report = reportForImpacts([
+      { turnNumber: 1, deltas: { trust: 2 } },
+      { turnNumber: 2, deltas: { trust: 0.01 } },
+      { turnNumber: 3, deltas: { trust: 0.06 } },
+      { turnNumber: 4, deltas: { trust: -0.035 } },
+    ]);
+    expect(report.tiers.trust.tier).toBe(1);
+    expect(Math.abs(report.tiers.trust.points)).toBe(0);
+  });
+
+  it("promotes at 100 points and discards overflow", () => {
+    const report = reportForImpacts([
+      { turnNumber: 1, deltas: { trust: 1 } },
+      { turnNumber: 2, deltas: { trust: 1.2 } },
+    ]);
+    expect(report.tiers.trust).toMatchObject({ tier: 1, points: 0, label: "Familiar" });
+  });
+
+  it("gives a tier 1 +1.0 impact 25 points", () => {
+    const report = reportForImpacts([
+      { turnNumber: 1, deltas: { trust: 2 } },
+      { turnNumber: 2, deltas: { trust: 1 } },
+    ]);
+    expect(report.tiers.trust).toMatchObject({ tier: 1, points: 25 });
+  });
+
+  it("demotes one tier and starts at 90 points after a tier 1 loss", () => {
+    const report = reportForImpacts([
+      { turnNumber: 1, deltas: { trust: 2 } },
+      { turnNumber: 2, deltas: { trust: 0.4 } },
+      { turnNumber: 3, deltas: { trust: -0.5 } },
+    ]);
+    expect(report.tiers.trust).toMatchObject({ tier: 0, points: 90 });
+  });
+
+  it("clamps tier 0 losses at -100 points", () => {
+    expect(reportForImpacts([{ turnNumber: 1, deltas: { trust: -3 } }]).tiers.trust)
+      .toMatchObject({ tier: 0, points: -100 });
+  });
+
+  it("ignores gains below the tier 3 and tier 4 minimums", () => {
+    const tier3 = reportForImpacts([
+      ...Array.from({ length: 7 }, (_, index) => ({ turnNumber: index + 1, deltas: { trust: 2 } })),
+      { turnNumber: 8, deltas: { trust: 0.05 } },
+      { turnNumber: 9, deltas: { trust: 0.1 } },
+    ]).tiers.trust;
+    expect(tier3.tier).toBe(3);
+    expect(tier3.points).toBeCloseTo(0.625);
+
+    const tier4 = reportForImpacts([
+      ...Array.from({ length: 15 }, (_, index) => ({ turnNumber: index + 1, deltas: { trust: 2 } })),
+      { turnNumber: 16, deltas: { trust: 0.2 } },
+      { turnNumber: 17, deltas: { trust: 0.25 } },
+    ]).tiers.trust;
+    expect(tier4.tier).toBe(4);
+    expect(tier4.points).toBeCloseTo(0.78125);
+  });
+
+  it("applies losses at the full rate on tier 2", () => {
+    const report = reportForImpacts([
+      { turnNumber: 1, deltas: { trust: 2 } },
+      { turnNumber: 2, deltas: { trust: 2 } },
+      { turnNumber: 3, deltas: { trust: 2 } },
+      { turnNumber: 4, deltas: { trust: 2 } },
+      { turnNumber: 5, deltas: { trust: -0.5 } },
+    ]);
+    expect(report.tiers.trust).toMatchObject({ tier: 2, points: 0 });
+  });
+
+  it("caps tier 5 at 100 points without another promotion", () => {
+    const report = reportForImpacts([
+      ...Array.from({ length: 31 }, (_, index) => ({ turnNumber: index + 1, deltas: { trust: 2 } })),
+      { turnNumber: 32, deltas: { trust: 100 } },
+    ]);
+    expect(report.tiers.trust).toMatchObject({ tier: 5, points: 100, label: "Unbreakable" });
+  });
+
+  it("uses tier 0 tags at -60, -10, and +10 points", () => {
+    expect(reportForImpacts([{ turnNumber: 1, deltas: { trust: -1.2 } }]).tiers.trust)
+      .toMatchObject({ tier: 0, points: -60, key: "hostile", label: "Hostile" });
+    expect(reportForImpacts([{ turnNumber: 1, deltas: { trust: -0.2 } }]).tiers.trust)
+      .toMatchObject({ tier: 0, points: -10, key: "wary", label: "Wary" });
+    expect(reportForImpacts([{ turnNumber: 1, deltas: { trust: 0.2 } }]).tiers.trust)
+      .toMatchObject({ tier: 0, points: 10, key: "stranger", label: "Stranger" });
+  });
+
+  it("folds by turn number and journal order", () => {
+    const byTurn = reportForImpacts([
+      { turnNumber: 7, deltas: { trust: 0.05 } },
+      ...[6, 5, 4, 3, 2, 1].map((turnNumber) => ({ turnNumber, deltas: { trust: 2 } })),
+    ]).tiers.trust;
+    expect(byTurn).toMatchObject({ tier: 2, points: 75.625 });
+
+    const sameTurn = reportForImpacts([
+      ...Array.from({ length: 6 }, (_, index) => ({ turnNumber: index + 1, deltas: { trust: 2 } })),
+      { turnNumber: 7, deltas: { trust: 2 } },
+      { turnNumber: 7, deltas: { trust: 0.1 } },
+    ]).tiers.trust;
+    expect(sameTurn).toMatchObject({ tier: 3, points: 0.625 });
   });
 
   it("respect/fear rises on intimidation and defeat", () => {
@@ -162,34 +272,14 @@ describe("deriveRelationship", () => {
 });
 
 describe("relationshipStanceLine", () => {
-  it("produces compact planner guidance", () => {
-    const line = relationshipStanceLine(sessionWith([
-      entry({ id: "small-shift", turnNumber: 1, text: "A small shift", socialImpact: { targets: [{ id: "greta", trust: 0.03 }] } }),
-    ]), "greta", "Greta");
-    expect(line).toContain("Greta");
-    expect(line).toContain("trust neutral (0.03)");
-  });
-});
-
-describe("meterPosition", () => {
-  const tiers = tiersFor("trust");
-
-  it.each([
-    [0, 2.5 / 6],
-    [2, 3 / 6],
-    [4, 3.5 / 6],
-    [10, 4.5 / 6],
-    [14, 5 / 6],
-    [40, 1],
-    [-14, 0],
-    [-20, 0],
-  ])("maps score %s to tiered position %s", (score, expected) => {
-    expect(meterPosition(score, tiers)).toBeCloseTo(expected);
-  });
-
-  it("uses the doubled Neutral floor on every axis", () => {
-    for (const axis of ["trust", "warmth", "respectFear"] as const) {
-      expect(tiersFor(axis).find(({ key }) => key === "neutral")?.min).toBe(-2);
-    }
+  it("uses the exact tier-and-points stance line", () => {
+    const session = sessionForImpacts([
+      { turnNumber: 1, deltas: { trust: 2 } },
+      { turnNumber: 2, deltas: { trust: 1.68, warmth: -0.6 } },
+    ]);
+    const report = deriveRelationship(session, "greta");
+    expect(report.axes.trust).toBeCloseTo(3.68);
+    expect(relationshipStanceLine(session, "greta", "Greta"))
+      .toBe("Greta's stance toward the player: trust tier 1 Familiar (42/100), warmth tier 0 Cold (-30/100), respect tier 0 Neutral (0/100)");
   });
 });

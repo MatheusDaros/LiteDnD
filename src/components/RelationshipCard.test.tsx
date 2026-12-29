@@ -50,39 +50,35 @@ async function mountCard(session: GameSession, showHiddenTruth = false) {
   };
 }
 
-it("renders the signed diverging meters", async () => {
+it("renders tier points, tier-aware bars, and accessible meter labels", async () => {
   const mounted = await mountCard(sessionWith([
-    entry({ id: "moment", turnNumber: 1, text: "A small change", socialImpact: { targets: [{ id: "malfoid", trust: 0.5, warmth: -0.5, respectFear: 1 }] } }),
+    entry({ id: "promotion", turnNumber: 1, text: "A tier promotion", socialImpact: { targets: [{ id: "malfoid", trust: 2 }] } }),
+    entry({ id: "points", turnNumber: 2, text: "Points within the tier", socialImpact: { targets: [{ id: "malfoid", trust: 1.68, warmth: -0.6, respectFear: 0.5 }] } }),
   ]));
   try {
-    expect([...mounted.host.querySelectorAll('[role="img"]')].map((meter) => meter.getAttribute("aria-label"))).toEqual([
-      "Trust: +½, Neutral",
-      "Warmth: −½, Neutral",
-      "Respect: +1, Neutral",
-    ]);
-    const trustMeter = mounted.host.querySelector('[role="img"][aria-label="Trust: +½, Neutral"]')!;
-    expect(trustMeter.querySelectorAll('[aria-hidden="true"]')).toHaveLength(6);
-    const fill = trustMeter.firstElementChild as HTMLElement;
-    expect(Number.parseFloat(fill.style.left)).toBeCloseTo(100 * 2.5 / 6);
-    expect(Number.parseFloat(fill.style.width)).toBeCloseTo(100 / 48);
-  } finally {
-    await mounted.unmount();
-  }
-});
+    expect(mounted.host.textContent).toContain("Tier 1 · Familiar");
+    expect(mounted.host.textContent).toContain("42/100");
+    expect(mounted.host.textContent).toContain("Tier 0 · Cold");
+    expect(mounted.host.textContent).toContain("−30/100");
 
-it.each([
-  { score: 0.03, expected: "+0.03" },
-  { score: 0.25, expected: "+0.25" },
-  { score: 1.2, expected: "+1.2" },
-  { score: 0.1 + 0.2, expected: "+0.3" },
-  { score: 0.004, expected: "0" },
-])("formats a relationship score of $score as $expected", async ({ score, expected }) => {
-  const mounted = await mountCard(sessionWith([
-    entry({ id: "formatted", turnNumber: 1, text: "A small shift", socialImpact: { targets: [{ id: "malfoid", trust: score }] } }),
-  ]));
-  try {
-    expect(mounted.host.querySelector('[role="img"][aria-label^="Trust:"]')?.getAttribute("aria-label"))
-      .toContain(`Trust: ${expected},`);
+    const trustMeter = mounted.host.querySelector('[role="img"][aria-label="Trust: tier 1 Familiar, 42 of 100"]')!;
+    const trustFill = trustMeter.firstElementChild as HTMLElement;
+    expect(Number.parseFloat(trustFill.style.left)).toBe(0);
+    expect(Number.parseFloat(trustFill.style.width)).toBe(42);
+    expect(trustMeter.querySelectorAll('[aria-hidden="true"]')).toHaveLength(0);
+
+    const warmthMeter = mounted.host.querySelector('[role="img"][aria-label="Warmth: tier 0 Cold, −30 of 100"]')!;
+    const warmthFill = warmthMeter.firstElementChild as HTMLElement;
+    expect(Number.parseFloat(warmthFill.style.left)).toBe(35);
+    expect(Number.parseFloat(warmthFill.style.width)).toBe(15);
+    expect(warmthMeter.querySelectorAll('[aria-hidden="true"]')).toHaveLength(1);
+    expect((warmthMeter.querySelector('[aria-hidden="true"]') as HTMLElement).style.left).toBe("50%");
+
+    const respectMeter = mounted.host.querySelector('[role="img"][aria-label="Respect: tier 0 Neutral, +25 of 100"]')!;
+    const respectFill = respectMeter.firstElementChild as HTMLElement;
+    expect(Number.parseFloat(respectFill.style.left)).toBe(50);
+    expect(Number.parseFloat(respectFill.style.width)).toBe(12.5);
+    expect(respectFill.className).toContain("bg-emerald-400/80");
   } finally {
     await mounted.unmount();
   }
@@ -98,7 +94,7 @@ it("filters tiny recent moments but keeps their deltas in the relationship score
     expect(moments.textContent).toContain("A 0.05 moment");
     expect(moments.textContent).not.toContain("A routine step");
     expect(mounted.host.querySelector('[role="img"][aria-label^="Trust:"]')?.getAttribute("aria-label"))
-      .toContain("Trust: +0.08,");
+      .toContain("Trust: tier 0 Stranger, +4 of 100");
   } finally {
     await mounted.unmount();
   }

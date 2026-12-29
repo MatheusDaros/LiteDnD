@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { InfoTip } from "./InfoTip";
-import { deriveRelationship, meterPosition, tiersFor, type RelationshipMoment, type RelationshipReport } from "@/lib/relationships";
+import { deriveRelationship, type AxisTier, type RelationshipMoment, type RelationshipReport } from "@/lib/relationships";
 import type { GameSession } from "@/lib/types";
 
 const MIN_RECENT_MOMENT_DELTA = 0.05;
@@ -27,33 +27,40 @@ function formatSignedValue(value: number): string {
   return `${value > 0 ? "+" : "−"}${magnitude}`;
 }
 
+function formatTierPoints(axis: AxisTier): string {
+  const points = Math.round(axis.points);
+  if (axis.tier === 0 && points > 0) return `+${points}`;
+  return String(points).replace("-", "−");
+}
+
 function DivergingMeters({ report }: { report: RelationshipReport }) {
   return <div className="space-y-3">
     {AXIS_META.map(({ key, label }) => {
-      const score = report.axes[key];
-      const tier = report.tiers[key];
-      const tiers = tiersFor(key);
-      const position = meterPosition(score, tiers) * 100;
-      const zeroPosition = meterPosition(0, tiers) * 100;
-      const left = score < 0 ? position : zeroPosition;
-      const width = Math.abs(position - zeroPosition);
+      const axis = report.tiers[key];
+      const isTierZero = axis.tier === 0;
+      const isNegative = isTierZero && axis.points < 0;
+      const left = isTierZero
+        ? isNegative
+          ? 50 - Math.min(100, Math.abs(axis.points)) / 2
+          : 50
+        : 0;
+      const width = isTierZero
+        ? Math.min(100, Math.abs(axis.points)) / 2
+        : Math.max(0, Math.min(100, axis.points));
+      const pointsText = formatTierPoints(axis);
       return <div key={key}>
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-sm font-medium text-stone-200">{label}</span>
           <span className="flex items-baseline gap-2 text-right">
-            <span className={`tabular-nums ${score > 0 ? "text-emerald-200" : score < 0 ? "text-rose-200" : "text-stone-200"}`}>{formatSignedValue(score)}</span>
-            <span className="text-xs text-stone-400">{tier.label}</span>
+            <span className="text-xs text-stone-400">Tier {axis.tier} · {axis.label}</span>
+            <span className={`tabular-nums ${isNegative ? "text-rose-200" : axis.points > 0 ? "text-emerald-200" : "text-stone-200"}`}>{pointsText}/100</span>
           </span>
         </div>
-        <div className="relative mt-1.5 h-2 rounded-full bg-stone-800" role="img" aria-label={`${label}: ${formatSignedValue(score)}, ${tier.label}`}>
-          <div className={`absolute inset-y-0 rounded-full ${score >= 0 ? "bg-emerald-400/80" : "bg-rose-400/80"}`}
+        <div className="relative mt-1.5 h-2 rounded-full bg-stone-800" role="img" aria-label={`${label}: tier ${axis.tier} ${axis.label}, ${pointsText} of 100`}>
+          <div className={`absolute inset-y-0 rounded-full ${isNegative ? "bg-rose-400/80" : "bg-emerald-400/80"}`}
             style={{ left: `${left}%`, width: `${width}%` }} />
-          {tiers.slice(1).map(({ key: tierKey, min }) => (
-            <div key={tierKey} aria-hidden="true" className="absolute inset-y-0 z-10 w-px bg-stone-500/40"
-              style={{ left: `${meterPosition(min, tiers) * 100}%` }} />
-          ))}
-          <div aria-hidden="true" className="absolute inset-y-0 z-10 w-px bg-stone-500"
-            style={{ left: `${zeroPosition}%` }} />
+          {isTierZero && <div aria-hidden="true" className="absolute inset-y-0 z-10 w-px bg-stone-500"
+            style={{ left: "50%" }} />}
         </div>
       </div>;
     })}

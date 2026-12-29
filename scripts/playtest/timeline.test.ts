@@ -26,6 +26,18 @@ it("puts AI calls among the events by time and lists failures apart", () => {
   expect(text).toContain("cost unknown");
 });
 
+it("renders visibility transitions and failed turns in the timeline", () => {
+  const text = timeline("v", [
+    { at: 1000, kind: "visibility", state: "hidden" },
+    { at: 2000, kind: "visibility", state: "visible" },
+    { at: 3000, kind: "turn-failed", reason: "sync-busy" },
+  ], []);
+  expect(text).toContain("VISIBILITY hidden");
+  expect(text).toContain("VISIBILITY visible");
+  expect(text).toContain("TURN-FAILED sync-busy");
+  expect(text).toContain("\n## Errors\n- 00:00:03 TURN-FAILED sync-busy");
+});
+
 it("names a call from the instructions wherever the API keeps them", () => {
   expect(promptStart({ systemInstruction: { parts: [{ text: "You are the GM." }] }, contents: [{ parts: [{ text: "Hi" }] }] })).toBe("You are the GM.");
   expect(promptStart({ input: [{ type: "text", text: "Paint" }] })).toBe("Paint");

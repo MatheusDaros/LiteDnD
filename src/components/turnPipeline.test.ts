@@ -7,6 +7,7 @@ import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialog
 import type { DangerReading } from "../lib/types";
 import { buildDialogueContext } from "../lib/prompts";
 import { normalizePlayerMechanics, playerMechanics, rollDiceCheck, type DiceCheckPlan } from "../lib/dice";
+import { driveSyncBusyStore } from "../lib/driveSyncBusy";
 
 const io = vi.hoisted(() => ({
   streamNarration: vi.fn(),
@@ -65,6 +66,7 @@ const settings = { apiKey: "fixture-not-a-real-key", models: DEFAULT_MODEL_CONFI
 
 beforeEach(() => {
   vi.resetAllMocks();
+  driveSyncBusyStore.write(false);
   io.streamNarration.mockImplementation(async ({ onChunk }) => {
     onChunk("<gm_tick>private");
     onChunk("</gm_tick>Fog rolls in.");
@@ -82,6 +84,73 @@ beforeEach(() => {
   });
   io.assessItemsChanged.mockResolvedValue(false);
   io.deleteSceneImages.mockResolvedValue(undefined);
+});
+
+it("keeps completed narration when Drive sync refuses its first commit", async () => {
+  const { read, update: persist } = fixture();
+  const update: SessionUpdate = (transform, options) => driveSyncBusyStore.read() ? null : persist(transform, options);
+  const onProse = vi.fn();
+  driveSyncBusyStore.write(true);
+  const clearsBusy = setTimeout(() => driveSyncBusyStore.write(false), 0);
+
+  try {
+    await runTurn({
+      ...settings, session: read(), read, update, input: "I wait", opening: false, onProse, onFactsError: vi.fn(),
+    });
+    expect(read().activeMessages.find(({ role }) => role === "gm")?.prose).toBe("Fog rolls in.");
+    expect(read().activeMessages.map(({ role }) => role)).toEqual(["player", "gm"]);
+    expect(onProse).toHaveBeenCalledWith("Fog rolls in.");
+    expect(io.streamNarration).toHaveBeenCalledTimes(1);
+  } finally {
+    clearTimeout(clearsBusy);
+    driveSyncBusyStore.write(false);
+  }
+});
+
+it("stops waiting when the turn is aborted during Drive sync", async () => {
+  const { read, update: persist } = fixture();
+  const update: SessionUpdate = (transform, options) => driveSyncBusyStore.read() ? null : persist(transform, options);
+  const controller = new AbortController();
+  driveSyncBusyStore.write(true);
+  const abortsTurn = setTimeout(() => controller.abort(), 0);
+
+  try {
+    await expect(runTurn({
+      ...settings, session: read(), read, update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError: vi.fn(),
+      signal: controller.signal,
+    })).rejects.toMatchObject({ name: "TurnCommitError", reason: "sync-busy" });
+    expect(io.streamNarration).toHaveBeenCalledTimes(1);
+    expect(read().activeMessages).toHaveLength(0);
+  } finally {
+    clearTimeout(abortsTurn);
+    driveSyncBusyStore.write(false);
+  }
+});
+
+it("rejects a completed turn when the session is gone", async () => {
+  const { read: sessionRead } = fixture();
+  await expect(runTurn({
+    ...settings, session: sessionRead(), read: () => null, update: () => null, input: "I wait", opening: false,
+    onProse: vi.fn(), onFactsError: vi.fn(),
+  })).rejects.toMatchObject({ name: "TurnCommitError", reason: "commit-refused" });
+  expect(io.streamNarration).toHaveBeenCalledTimes(1);
+});
+
+it("rejects the turn when the one retry is refused", async () => {
+  const { read } = fixture();
+  const update: SessionUpdate = () => null;
+  driveSyncBusyStore.write(true);
+  const clearsBusy = setTimeout(() => driveSyncBusyStore.write(false), 0);
+
+  try {
+    await expect(runTurn({
+      ...settings, session: read(), read, update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError: vi.fn(),
+    })).rejects.toMatchObject({ name: "TurnCommitError", reason: "commit-refused" });
+    expect(io.streamNarration).toHaveBeenCalledTimes(1);
+  } finally {
+    clearTimeout(clearsBusy);
+    driveSyncBusyStore.write(false);
+  }
 });
 
 describe("character thoughts", () => {

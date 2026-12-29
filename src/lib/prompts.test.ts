@@ -56,7 +56,7 @@ it("encourages small social impacts for memories of player-character interaction
 
 it("keeps companions together under shared cover and checks whether they stay unnoticed", () => {
   const companionRule = "Companions who have been moving with the player character, especially under shared cover such as a cloak, a disguise or a spell, keep moving with them unless the player says they separate.";
-  const checkRule = "When the character moves while hiding or unseen, the check is whether they stay unnoticed, not whether they reach the place. Companions sharing their cover move with them unless the player says they separate.";
+  const checkRule = "When the character moves while hiding from someone who could notice them, the risk is being noticed, so the check is whether they stay unnoticed rather than whether they reach the place; a physical obstacle such as a hard climb stays its own risk. Companions sharing their cover move with them unless the player says they separate.";
   expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain(companionRule);
   expect(DICE_GATE_INSTRUCTIONS.requires_check).toContain(checkRule);
   expect(buildDicePlanningPrompt(fixture(), "I move unseen toward the stairs.", { secret: false, savingThrow: false, passive: false })).toContain(checkRule);

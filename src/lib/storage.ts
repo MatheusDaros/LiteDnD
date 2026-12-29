@@ -731,7 +731,8 @@ const text = (value: unknown): value is string => typeof value === "string";
 function validInlineThought(value: unknown): value is InlineThought {
   return record(value) && text(value.id) && text(value.characterId) && text(value.text) &&
     typeof value.offset === "number" && Number.isInteger(value.offset) && value.offset >= 0 &&
-    (value.monologue === undefined || text(value.monologue));
+    (value.monologue === undefined || text(value.monologue)) &&
+    (value.shown === undefined || text(value.shown));
 }
 const validLedgerPatch = (value: unknown) => {
   try {

@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { createCharacterMatcher } from "../lib/characterLinks";
+import { stripDialogueMarkup } from "../lib/dialogue";
+import { splitVoicedIntent } from "../lib/parser";
 import { ownedImageIds } from "../lib/sessionImages";
 import { drainQueuedGenerationCosts, flushQueuedGenerationCosts } from "../lib/generationCostQueue";
-import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, turnRollbackBlockReason, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, readTurnaroundGeneration, setCharacterPortrait, switchTurnVariant, deepenInlineThought, inferStartingRelationshipsInBackground, inferArrivalRelationshipsInBackground, turnaroundGenerationKey, subscribeTurnaroundGeneration, type SessionUpdate } from "./turnPipeline";
+import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, turnRollbackBlockReason, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, readTurnaroundGeneration, setCharacterPortrait, switchTurnVariant, deepenInlineThought, revealInlineThought, inferStartingRelationshipsInBackground, inferArrivalRelationshipsInBackground, turnaroundGenerationKey, subscribeTurnaroundGeneration, type SessionUpdate } from "./turnPipeline";
 import type { DangerReading } from "../lib/types";
 import { buildDialogueContext } from "../lib/prompts";
 import { normalizePlayerMechanics, playerMechanics, rollDiceCheck, type DiceCheckPlan } from "../lib/dice";
@@ -21,6 +23,7 @@ const io = vi.hoisted(() => ({
   inferArrivalRelationships: vi.fn(),
   generateIdentityCard: vi.fn(),
   deepenNpcThought: vi.fn(),
+  revealNpcThought: vi.fn(),
   assessItemsChanged: vi.fn(),
   directSceneImagePrompt: vi.fn(),
   generateSceneImage: vi.fn(),
@@ -253,8 +256,21 @@ describe("character thoughts", () => {
     expect(read().updatedAt).toBe("2026-12-01T00:00:00.001Z");
   });
 
+  it("saves a player-safe thought on the exact seed and the canonical variant, then reuses it", async () => {
+    const { read, update } = scene({
+      canonIndex: 0,
+      variants: [{ rawText: told.rawText, prose: told.prose, createdAt: "1", inlineThoughts: [seed] }],
+    });
+    io.revealNpcThought.mockResolvedValue("I don't trust him.");
+    await expect(revealInlineThought("s", "g", "seed", { read, update, ...settings })).resolves.toBe("I don't trust him.");
+    await expect(revealInlineThought("s", "g", "seed", { read, update, ...settings })).resolves.toBe("I don't trust him.");
+    expect(io.revealNpcThought).toHaveBeenCalledOnce();
+    expect(read().activeMessages[0].inlineThoughts?.[0]).toEqual({ ...seed, shown: "I don't trust him." });
+    expect(read().activeMessages[0].variants?.[0].inlineThoughts).toEqual([{ ...seed, shown: "I don't trust him." }]);
+  });
+
   it("keeps inline thoughts through an edit only when the prose is unchanged", () => {
-    const savedThought = { ...seed, monologue: "Mara weighs her words." };
+    const savedThought = { ...seed, monologue: "Mara weighs her words.", shown: "I need time." };
     const { read } = scene({ inlineThoughts: [savedThought] });
     const unchanged = buildEditedTurnSession(read(), "g", {
       rawText: "Mara shrugs. The suggestions changed.", prose: "Mara shrugs.",
@@ -268,7 +284,7 @@ describe("character thoughts", () => {
     { label: "suggestions-only edit", prose: "Mara shrugs.", rawText: "Mara shrugs. The suggestions changed.", keepThoughts: true },
     { label: "prose edit", prose: "Mara laughs.", rawText: "Mara laughs.", keepThoughts: false },
   ])("keeps inline thoughts through a memory rewrite only when the prose is unchanged: $label", async ({ prose, rawText, keepThoughts }) => {
-    const savedThought = { ...seed, monologue: "Mara weighs her words." };
+    const savedThought = { ...seed, monologue: "Mara weighs her words.", shown: "I need time." };
     const baselineLedger = createEmptyCampaignLedger();
     const access = scene({
       inlineThoughts: [savedThought],
@@ -2720,6 +2736,91 @@ describe("replies in a conversation", () => {
     expect(reply?.rawText).not.toContain("VECTORS");
     expect(onProse.mock.lastCall?.[0]).not.toContain("VECTORS");
     expect(onMessage).toHaveBeenCalledWith(reply, read());
+  });
+
+  it("stores participant thoughts but keeps them out of the player line, preview, and transcript", async () => {
+    const { read, update } = fixture();
+    update((session) => ({
+      ...session,
+      turnCount: 1,
+      characterFacts: [
+        { id: "pc", name: "Harry Potter", role: "local", isPlayer: true, knownFacts: [], ignorantOf: [], locationId: "", presentInScene: true },
+        { id: "mara", name: "Mara", role: "local", isPlayer: false, knownFacts: [], ignorantOf: [], locationId: "", presentInScene: true },
+      ],
+      activeDialogue: { participantIds: ["mara"], startedAtTurn: 1, volatility: "calm", exchangesSinceExtraction: 0 },
+    }));
+    io.assessDialogueInterruption.mockResolvedValue(false);
+    const reply = [
+      'YOU: Harry tells Mara, "I will open the door." <thought character="Harry Potter">I plan to leave her behind.</thought>',
+      'MARA: I will keep watch. <thought character="Mara">I need to hide the key.</thought> She watches the door. <thought character="Unknown">I know a secret.</thought>',
+    ].join("\n\n");
+    io.streamNarration.mockImplementationOnce(async ({ onChunk }) => {
+      onChunk(reply);
+      return reply;
+    });
+    const stripped = stripDialogueMarkup(reply);
+    expect(stripped).toContain('<thought character="Mara">I need to hide the key.</thought>');
+    const split = splitVoicedIntent(stripped);
+    expect(split.voicedIntent).toContain('<thought character="Harry Potter">I plan to leave her behind.</thought>');
+    expect(split.rest).toContain('<thought character="Mara">I need to hide the key.</thought>');
+    const onProse = vi.fn();
+
+    await runDialogueExchange({ ...settings, session: read(), read, update, input: "I will open the door.", onProse });
+
+    const [player, gm] = read().activeMessages.slice(-2);
+    expect(player.prose.trim()).toBe('Harry tells Mara, "I will open the door."');
+    expect(gm.prose.trim()).toBe("MARA: I will keep watch. She watches the door.");
+    expect(gm.inlineThoughts).toEqual([{
+      id: expect.any(String), characterId: "mara", text: "I need to hide the key.", offset: gm.prose.indexOf("She watches the door."),
+    }]);
+    for (const privateText of ["I plan to leave her behind.", "I need to hide the key.", "I know a secret."]) {
+      expect(player.prose).not.toContain(privateText);
+      expect(gm.prose).not.toContain(privateText);
+      expect(gm.rawText).not.toContain(privateText);
+      expect(onProse.mock.calls.flat().join("\n")).not.toContain(privateText);
+      expect(buildDialogueContext(read(), "What next?", read().activeDialogue!)).not.toContain(privateText);
+    }
+  });
+
+  it("keeps multiline thoughts with speaker-like lines intact", async () => {
+    const { read, update } = fixture();
+    update((session) => ({
+      ...session,
+      turnCount: 1,
+      characterFacts: [
+        { id: "pc", name: "Harry Potter", role: "local", isPlayer: true, knownFacts: [], ignorantOf: [], locationId: "", presentInScene: true },
+        { id: "mara", name: "Mara", role: "local", isPlayer: false, knownFacts: [], ignorantOf: [], locationId: "", presentInScene: true },
+      ],
+      activeDialogue: { participantIds: ["mara"], startedAtTurn: 1, volatility: "calm", exchangesSinceExtraction: 0 },
+    }));
+    io.assessDialogueInterruption.mockResolvedValue(false);
+    const reply = [
+      "YOU: Harry tells Mara, I'll stay until sunrise.",
+      "MARA: Then I will keep the lantern lit.",
+      '<thought character="Mara">',
+      "I should have told him about the letter.",
+      "Harry: I know he already read it.",
+      "</thought>",
+      "MARA: She looks back toward the door.",
+    ].join("\n");
+    io.streamNarration.mockImplementationOnce(async ({ onChunk }) => {
+      onChunk(reply);
+      return reply;
+    });
+    const onProse = vi.fn();
+
+    await runDialogueExchange({ ...settings, session: read(), read, update, input: "I will stay.", onProse });
+
+    const gm = read().activeMessages.at(-1)!;
+    expect(gm.prose).not.toContain("I should have told him");
+    expect(gm.prose).not.toContain("Harry: I know he already read it.");
+    expect(gm.inlineThoughts).toHaveLength(1);
+    expect(gm.inlineThoughts?.[0]).toMatchObject({
+      id: expect.any(String), characterId: "mara",
+      text: "I should have told him about the letter. Harry: I know he already read it.",
+    });
+    expect(gm.rawText).not.toContain("I should have told him");
+    expect(onProse.mock.calls.flat().join("\n")).not.toContain("Harry: I know he already read it.");
   });
 });
 

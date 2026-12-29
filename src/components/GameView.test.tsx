@@ -29,6 +29,7 @@ vi.mock("@/lib/geminiClient", async (importOriginal) => ({
   extractLedgerUpdate: vi.fn().mockResolvedValue({}),
   inferArrivalRelationships: vi.fn().mockResolvedValue([]),
   inferStartingRelationships: vi.fn().mockResolvedValue([]),
+  revealNpcThought: vi.fn(),
 }));
 vi.mock("@/lib/dialogue", { spy: true });
 vi.mock("@/lib/characterLinks", { spy: true });
@@ -638,7 +639,83 @@ it("closes an unchanged turn edit without rebuilding memory or changing monologu
   }
 });
 
-it("keeps thought markers and seeds out of player mode and places the GM marker at its saved offset", async () => {
+it("resets a revealed thought when switching to a different narration variant", async () => {
+  vi.resetModules();
+  const { default: GameView } = await import("./GameView");
+  const { revealNpcThought } = await import("@/lib/geminiClient");
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  const previousApiKey = localStorage.getItem("litednd:apiKey");
+  const previousActiveSessionId = localStorage.getItem("litednd:activeSessionId");
+  const stamp = "2026-12-01T00:00:00Z";
+  const characterFacts = [
+    { id: "pc", name: "Ari", isPlayer: true, knownFacts: [], ignorantOf: [] },
+    { id: "mara", name: "Mara", knownFacts: [], ignorantOf: [] },
+  ];
+  const ledger = createEmptyCampaignLedger();
+  const firstThought = { id: "first-thought", characterId: "mara", text: "I should stay.", offset: 0 };
+  const nextThought = { id: "next-thought", characterId: "mara", text: "I should leave.", offset: 0 };
+  const session: GameSession = {
+    id: "thought-variant-state", title: "At the pier", createdAt: stamp, updatedAt: stamp,
+    worldPrompt: "A coastal city.", characterPrompt: "A courier.", difficulty: "sandbox",
+    chapters: [], characterFacts, ledger, visualContinuityLedger: "", currentSceneLabel: "",
+    pendingCompression: null, turnCount: 2, startingRelationshipsDone: true,
+    recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    activeMessages: [{
+      id: "thought-turn", role: "gm", turnNumber: 2, rawText: "Mara waits.", prose: "Mara waits.", createdAt: stamp,
+      inlineThoughts: [firstThought], memoryBefore: { characterFacts, ledger },
+      variants: [
+        { rawText: "Mara waits.", prose: "Mara waits.", createdAt: stamp, inlineThoughts: [firstThought] },
+        { rawText: "Mara watches.", prose: "Mara watches.", createdAt: stamp, inlineThoughts: [nextThought] },
+      ],
+      canonIndex: 0,
+    }],
+  };
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  vi.mocked(revealNpcThought).mockReset();
+  vi.mocked(revealNpcThought).mockResolvedValueOnce("I trust him.").mockResolvedValueOnce("He is hiding something.");
+  const thoughtButton = () => container.querySelector<HTMLButtonElement>('[aria-label="Show Mara\'s thought"]');
+  try {
+    saveApiKey("test-key");
+    vi.mocked(loadSessions).mockResolvedValue([session]);
+    saveActiveSessionId(session.id);
+    await act(async () => { root.render(createElement(GameView)); });
+
+    await act(async () => { thoughtButton()?.click(); });
+    expect(container.textContent).toContain("I trust him.");
+
+    await act(async () => {
+      container.querySelector<HTMLElement>('summary[aria-label="More game actions"]')?.click();
+      Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
+        .find((button) => button.textContent?.trim() === "GM Mode")?.click();
+    });
+    await act(async () => { container.querySelector<HTMLButtonElement>('[aria-label="Next narration variant"]')?.click(); });
+    expect(container.textContent).toContain("Mara watches.");
+
+    await act(async () => { container.querySelector<HTMLButtonElement>('[title="Turn off GM Mode"]')?.click(); });
+    expect(container.textContent).not.toContain("I trust him.");
+    await act(async () => { thoughtButton()?.click(); });
+    await vi.waitFor(() => expect(revealNpcThought).toHaveBeenCalledTimes(2));
+    expect(revealNpcThought).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      thought: expect.objectContaining({ id: "next-thought" }),
+    }));
+    expect(container.textContent).toContain("He is hiding something.");
+    expect(container.textContent).not.toContain("I trust him.");
+  } finally {
+    await act(async () => { root.unmount(); });
+    container.remove();
+    vi.mocked(revealNpcThought).mockReset();
+    if (previousApiKey === null) localStorage.removeItem("litednd:apiKey");
+    else localStorage.setItem("litednd:apiKey", previousApiKey);
+    if (previousActiveSessionId === null) localStorage.removeItem("litednd:activeSessionId");
+    else localStorage.setItem("litednd:activeSessionId", previousActiveSessionId);
+    vi.unstubAllGlobals();
+  }
+});
+
+it("shows only lore-safe thoughts in player mode and the seed plus player version in GM Mode", async () => {
   vi.resetModules();
   const { default: GameView } = await import("./GameView");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -651,14 +728,18 @@ it("keeps thought markers and seeds out of player mode and places the GM marker 
     worldPrompt: "A coastal city.", characterPrompt: "A courier.", difficulty: "sandbox",
     chapters: [], ledger: createEmptyCampaignLedger(), visualContinuityLedger: "", currentSceneLabel: "",
     pendingCompression: null, turnCount: 1, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    activeDialogue: { participantIds: ["mara"], startedAtTurn: 1, volatility: "calm", exchangesSinceExtraction: 0 },
     characterFacts: [
       { id: "pc", name: "Ari", isPlayer: true, knownFacts: [], ignorantOf: [] },
       { id: "mara", name: "Mara", knownFacts: [], ignorantOf: [] },
     ],
     activeMessages: [{
       id: "thought-turn", role: "gm", turnNumber: 1, rawText: "Mara smiles.",
-      prose: "Mara smiles.", createdAt: stamp,
-      inlineThoughts: [{ id: "seed", characterId: "mara", text: "I cannot let her see this.", offset: 4 }],
+      prose: "Mara smiles.", createdAt: stamp, dialogue: true, blockId: "talk",
+      inlineThoughts: [{
+        id: "seed", characterId: "mara", text: "I cannot let her see this.", offset: 4,
+        monologue: "I will hide the key before dawn.", shown: "I don't trust him.",
+      }],
     }],
   };
   const container = document.createElement("div");
@@ -670,7 +751,15 @@ it("keeps thought markers and seeds out of player mode and places the GM marker 
     saveActiveSessionId(session.id);
     await act(async () => { root.render(createElement(GameView)); });
     expect(container.textContent).not.toContain("I cannot let her see this.");
-    expect(container.querySelector('[aria-label="Show Mara\'s thought"]')).toBeNull();
+    expect(container.textContent).not.toContain("I will hide the key before dawn.");
+    const playerMarker = container.querySelector<HTMLButtonElement>('[aria-label="Show Mara\'s thought"]');
+    expect(playerMarker).not.toBeNull();
+    await act(async () => { playerMarker?.click(); });
+    expect(container.textContent).toContain("Mara feels");
+    expect(container.textContent).toContain("I don't trust him.");
+    expect(container.textContent).not.toContain("I cannot let her see this.");
+    expect(container.textContent).not.toContain("I will hide the key before dawn.");
+    await act(async () => { playerMarker?.click(); });
     await act(async () => {
       container.querySelector<HTMLElement>('summary[aria-label="More game actions"]')?.click();
       Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
@@ -678,18 +767,14 @@ it("keeps thought markers and seeds out of player mode and places the GM marker 
     });
     const marker = container.querySelector<HTMLButtonElement>('[aria-label="Show Mara\'s thought"]');
     expect(marker).not.toBeNull();
-    const walker = document.createTreeWalker(container.querySelector(".narrative")!, NodeFilter.SHOW_TEXT);
-    let smileText: Node | null = null;
-    while (walker.nextNode()) {
-      if (walker.currentNode.textContent === " smiles.") smileText = walker.currentNode;
-    }
-    expect(smileText).toBeDefined();
-    expect(marker!.compareDocumentPosition(smileText!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await act(async () => { marker?.click(); });
     expect(container.textContent).toContain("I cannot let her see this.");
+    expect(container.textContent).toContain("Player sees: I don't trust him.");
+    expect(container.textContent).toContain("Mara thinks");
     await act(async () => { container.querySelector<HTMLButtonElement>('[title="Turn off GM Mode"]')?.click(); });
     expect(container.textContent).not.toContain("I cannot let her see this.");
-    expect(container.querySelector('[aria-label="Show Mara\'s thought"]')).toBeNull();
+    expect(container.textContent).not.toContain("I will hide the key before dawn.");
+    expect(container.querySelector('[aria-label="Show Mara\'s thought"]')).not.toBeNull();
   } finally {
     await act(async () => { root.unmount(); });
     container.remove();

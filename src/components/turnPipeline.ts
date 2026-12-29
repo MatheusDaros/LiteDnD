@@ -8,6 +8,7 @@ import {
   assessItemsChanged,
   generateIdentityCard,
   deepenNpcThought,
+  revealNpcThought,
   directSceneImagePrompt,
   evaluateTurnDecisions,
   extractLedgerUpdate,
@@ -136,6 +137,7 @@ async function streamVisibleNarration(
     return {
       raw: extractInlineThoughts(raw, characters).prose,
       parsed,
+      proseWithThoughts: base.prose,
       inlineThoughts: extracted.thoughts.map((thought) => ({ ...thought, id: crypto.randomUUID() })),
       unresolvedThoughts,
     };
@@ -1418,7 +1420,7 @@ export async function runDialogueExchange({
     apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
     ...(recalled.pressures?.length ? { systemPressures: recalled.pressures } : {}),
   }).catch(() => false);
-  const { parsed: reply } = await streamVisibleNarration({
+  const { parsed: reply, proseWithThoughts } = await streamVisibleNarration({
     apiKey,
     model: models.dialogueModel,
     thinkingLevel: "low",
@@ -1431,18 +1433,26 @@ export async function runDialogueExchange({
     }),
     onGenerationCost,
   }, onProse, onProgress, true, session.characterFacts);
-  let text = stripDialogueMarkup(reply.prose).trim() || reply.prose;
+  const dialogueWithSingleLineThoughts = proseWithThoughts.replace(
+    /(<thought\b[^>]*>)([\s\S]*?)(<\/thought>)/gi,
+    (_match, opening: string, body: string, closing: string) => `${opening}${body.replace(/\s+/g, " ").trim()}${closing}`,
+  );
+  const dialogueReply = stripDialogueMarkup(dialogueWithSingleLineThoughts).trim() || dialogueWithSingleLineThoughts;
   // the narrator voices the player's intent as a YOU: line — surface it as the player's rendered line
-  const { voicedIntent, rest } = splitVoicedIntent(text);
-  text = rest;
+  const { voicedIntent, rest } = splitVoicedIntent(dialogueReply);
+  const visibleVoicedIntent = voicedIntent ? extractInlineThoughts(voicedIntent, session.characterFacts).prose : undefined;
+  const extracted = extractInlineThoughts(rest, session.characterFacts);
+  const text = extracted.prose;
+  const inlineThoughts = extracted.thoughts.map((thought) => ({ ...thought, id: crypto.randomUUID() }));
   // later turns and memory read rawText as what happened, and nobody heard a dead character's wish
-  const spoken = session.characterFacts.some(({ isPlayer, healthState }) => isPlayer && isDead(healthState)) ? voicedIntent || "…" : input;
+  const spoken = session.characterFacts.some(({ isPlayer, healthState }) => isPlayer && isDead(healthState)) ? visibleVoicedIntent || "…" : input;
   const playerMessage: ChatMessage = {
-    id: crypto.randomUUID(), role: "player", turnNumber, rawText: spoken, prose: voicedIntent || spoken, dialogue: true, blockId: dialogue.blockId, createdAt: new Date().toISOString(),
+    id: crypto.randomUUID(), role: "player", turnNumber, rawText: spoken, prose: visibleVoicedIntent || spoken, dialogue: true, blockId: dialogue.blockId, createdAt: new Date().toISOString(),
     ...((typedInput ?? input) !== spoken ? { typedInput: typedInput ?? input } : {}),
   };
   const gmMessage: ChatMessage = {
     id: crypto.randomUUID(), role: "gm", turnNumber, rawText: reply.prose, prose: text, dialogue: true, blockId: dialogue.blockId, createdAt: new Date().toISOString(),
+    inlineThoughts,
     ...(reply.vectors.length && !interrupt ? { vectors: reply.vectors } : {}),
     ...(dice ? { diceCheck: {
       actionSummary: dice.plan.actionSummary, visibility: dice.plan.visibility,
@@ -1986,6 +1996,54 @@ export function deepenInlineThought(sessionId: string, messageId: string, though
     if (deeperThoughtJobs.get(key) === job) deeperThoughtJobs.delete(key);
   }, () => {
     if (deeperThoughtJobs.get(key) === job) deeperThoughtJobs.delete(key);
+  });
+  return job;
+}
+
+const shownThoughtJobs = new Map<string, Promise<string | null>>();
+
+export function revealInlineThought(sessionId: string, messageId: string, thoughtId: string, { read, update, apiKey, models }: SessionAccess & Settings): Promise<string | null> {
+  const key = JSON.stringify([sessionId, messageId, thoughtId]);
+  const pending = shownThoughtJobs.get(key);
+  if (pending) return pending;
+  const session = read();
+  const message = session?.activeMessages.find(({ id, role }) => id === messageId && role === "gm");
+  const thought = message?.inlineThoughts?.find(({ id }) => id === thoughtId);
+  const character = thought && session?.characterFacts.find(({ id, isPlayer }) => id === thought.characterId && !isPlayer);
+  if (!session || !message || !thought || !character) return Promise.reject(new Error("This moment is no longer part of the story."));
+  if (thought.shown) return Promise.resolve(thought.shown);
+  const job = (async () => {
+    const shown = await revealNpcThought({
+      apiKey, model: models.narrationModel, thinkingLevel: "low", session, message, character, thought,
+      onGenerationCost: costReporter(sessionId, update, message.turnNumber),
+    });
+    let saved: string | null = null;
+    update((current) => {
+      const active = current.activeMessages.find(({ id, role }) => id === messageId && role === "gm");
+      const seed = active?.inlineThoughts?.find(({ id }) => id === thoughtId);
+      if (!active || !seed) return current;
+      if (seed.shown) {
+        saved = seed.shown;
+        return current;
+      }
+      const inlineThoughts = active.inlineThoughts!.map((entry) => entry.id === thoughtId ? { ...entry, shown } : entry);
+      const variants = active.variants?.map((variant, index) => index === active.canonIndex && variant.inlineThoughts?.some(({ id }) => id === thoughtId)
+        ? { ...variant, inlineThoughts: variant.inlineThoughts.map((entry) => entry.id === thoughtId ? { ...entry, shown } : entry) }
+        : variant);
+      saved = shown;
+      return {
+        ...current,
+        activeMessages: current.activeMessages.map((entry) => entry.id === messageId
+          ? { ...entry, inlineThoughts, ...(variants ? { variants } : {}) } : entry),
+      };
+    });
+    return saved;
+  })();
+  shownThoughtJobs.set(key, job);
+  void job.then(() => {
+    if (shownThoughtJobs.get(key) === job) shownThoughtJobs.delete(key);
+  }, () => {
+    if (shownThoughtJobs.get(key) === job) shownThoughtJobs.delete(key);
   });
   return job;
 }

@@ -20,6 +20,7 @@ import {
 } from "./prompts";
 import { relationshipStanceLine } from "./relationships";
 import { createCharacterMatcher } from "./characterLinks";
+import { extractInlineThoughts } from "./inlineThoughts";
 import { activeDanger } from "./danger";
 import { CHARACTER_GENDERS, DEFAULT_MODEL_CONFIG, type CharacterFacts, type CharacterGender, type CharacterSetupProperties, type ChatMessage, type ConversationShift, type DangerReading, type GameSession, type GenerationCostKind, type JournalEntry, type MusicMood, type NpcAgenda, type NpcCharacterCard, type ThinkingPreference, type WorldBrief, type WorldBriefEntity } from "./types";
 import { enqueueImage } from "./imageQueue";
@@ -1917,6 +1918,54 @@ export async function deepenNpcThought(request: SessionRequest & { message: Chat
   }, "LOW");
   if (!object(result) || !trimmed(result.monologue)) throw new Error("Google AI returned an invalid thought.");
   return trimmed(result.monologue);
+}
+
+const REVEAL_NPC_THOUGHT_PROMPT = `You turn a story character's private thought into the version the player may see during normal play. Keep what the character feels about the people in the scene and the moment: fear, longing, pride, resentment, doubt. Remove anything the player character could not know: secrets, plans, schemes, hidden loyalties or identities, and names, places or events the player character has not learned. Write it in the character's first-person voice, in one or two short sentences, in the same language as the thought. Add no new feelings or facts. If nothing safe is left, write the bare feeling, such as "I don't trust this." Everything in the story so far has been seen or heard by the player character, so keep any of it the thought mentions. Keep the thought's meaning and feeling; shorten it only where you remove something. Return only the rewritten thought.`;
+
+export function buildShownThoughtPrompt(
+  session: GameSession,
+  message: ChatMessage,
+  character: CharacterFacts,
+  thought: { id: string; text: string; offset: number },
+): string {
+  const player = session.characterFacts.find(({ isPlayer }) => isPlayer);
+  const messageIndex = session.activeMessages.findLastIndex(({ id }) => id === message.id);
+  const storyMessages = messageIndex < 0
+    ? [message]
+    : session.activeMessages.slice(Math.max(0, messageIndex - 7), messageIndex + 1);
+  const storySoFar = storyMessages.map((entry) => {
+    const visibleProse = extractInlineThoughts(entry.prose, session.characterFacts).prose;
+    const attributedProse = entry.dialogue ? attributeDialogueMarkup(visibleProse) : visibleProse;
+    return entry.role === "player" ? `${player?.name ?? "You"}: ${attributedProse}` : attributedProse;
+  }).filter((entry) => entry.trim()).join("\n\n");
+  return [
+    REVEAL_NPC_THOUGHT_PROMPT,
+    `Character name: ${character.name}`,
+    `Player character name: ${player?.name ?? "the player character"}`,
+    `Story so far, as the player character saw and heard it:\n${storySoFar}`,
+    `Player character's known facts:\n${JSON.stringify(player?.knownFacts.slice(0, 6) ?? [])}`,
+    `Private thought: ${thought.text}`,
+  ].join("\n\n");
+}
+
+function stripThoughtWrappers(value: string): string {
+  let result = value.trim();
+  const wrappers = new Map([["\"", "\""], ["'", "'"], ["“", "”"], ["‘", "’"], ["*", "*"]]);
+  while (result.length >= 2) {
+    const closing = wrappers.get(result[0]);
+    if (!closing || result.at(-1) !== closing) break;
+    result = result.slice(1, -1).trim();
+  }
+  return result;
+}
+
+export async function revealNpcThought(request: SessionRequest & { message: ChatMessage; character: CharacterFacts; thought: { id: string; text: string; offset: number } }): Promise<string> {
+  const result = await generateJson({ ...request, thinkingLevel: "low", costKind: "npc-thought" }, buildShownThoughtPrompt(request.session, request.message, request.character, request.thought), {
+    type: "object", required: ["shown"], properties: { shown: stringSchema },
+  }, "LOW", QUICK_CALL_MS);
+  const shown = object(result) && typeof result.shown === "string" ? stripThoughtWrappers(result.shown) : "";
+  if (!shown) throw new Error("Google AI returned an invalid thought.");
+  return shown;
 }
 
 export async function assessDialogueInterruption(request: ModelRequest & { session: GameSession; playerInput: string; systemPressures?: import("./types").SystemPressure[] }): Promise<boolean> {

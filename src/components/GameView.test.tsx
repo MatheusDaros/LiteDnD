@@ -1020,6 +1020,11 @@ it("leaves an existing draft untouched when confirming a dice roll becomes stale
 });
 
 it("waits for a picked conversation shift before starting narration recall", async () => {
+  vi.resetModules();
+  const { default: GameView } = await import("./GameView");
+  const currentGemini = await import("@/lib/geminiClient");
+  const currentStorage = await import("@/lib/storage");
+  const pipeline = await import("./turnPipeline");
   const stamp = "2026-12-01T00:00:00Z";
   const session: GameSession = {
     id: "picked-talk", title: "At the pier", createdAt: stamp, updatedAt: stamp,
@@ -1044,22 +1049,20 @@ it("waits for a picked conversation shift before starting narration recall", asy
   const root = createRoot(container);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
-  const pipeline = await import("./turnPipeline");
   const recall = vi.spyOn(pipeline, "startNarrationRecall").mockResolvedValue({ memories: [] });
   const openConversation = vi.spyOn(pipeline, "openConversationShift").mockResolvedValue({ memoriesPreserved: true });
   try {
     saveApiKey("test-key");
-    vi.mocked(loadSessions).mockResolvedValue([session]);
-    vi.mocked(gemini.assessConversationShift).mockClear().mockReturnValueOnce(shift.promise);
-    vi.mocked(gemini.bakePlayerAction).mockClear();
-    vi.mocked(runTurn).mockClear();
+    vi.mocked(currentStorage.loadSessions).mockResolvedValue([session]);
+    vi.mocked(currentGemini.assessConversationShift).mockClear().mockReturnValueOnce(shift.promise);
+    vi.mocked(currentGemini.bakePlayerAction).mockClear();
     saveActiveSessionId(session.id);
     await act(async () => { root.render(createElement(GameView)); });
 
     const picked = container.querySelector<HTMLButtonElement>('[data-suggestion-index="0"] button.vector');
     expect(picked).not.toBeNull();
     await act(async () => { picked?.click(); });
-    await vi.waitFor(() => expect(gemini.bakePlayerAction).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(currentGemini.bakePlayerAction).toHaveBeenCalledTimes(1));
     expect(recall).not.toHaveBeenCalled();
 
     await act(async () => { shift.resolve({ joining: ["pansy"], leaving: [], ends: false }); });

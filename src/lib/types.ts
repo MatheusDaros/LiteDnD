@@ -396,12 +396,15 @@ export interface DangerReading {
 
 /** One generation of a regeneratable turn: its words plus the extraction patch it committed,
  *  so replaying the patch over memoryBefore restores exactly this generation's consequences. */
+export type VectorKind = "talk" | "danger";
+
 export interface TurnVariant {
   danger?: DangerReading;
   rawText: string;
   prose: string;
   gmTick?: string;
   vectors?: string[];
+  vectorKinds?: (VectorKind | null)[];
   ledgerPatch?: CampaignLedgerPatch;
   sceneImageId?: string;
   scenePrompt?: string;
@@ -418,6 +421,7 @@ export interface ChatMessage {
   prose: string;
   gmTick?: string;
   vectors?: string[];
+  vectorKinds?: (VectorKind | null)[];
   diceCheck?: DiceCheckTranscript;
   sceneImageId?: string;
   scenePrompt?: string;

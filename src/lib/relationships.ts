@@ -5,7 +5,7 @@
 // weighs each impact against the target's full context (history, frequency, elapsed time,
 // personality, agenda, manner) when it records it — fixed replay rules here would only
 // second-guess that judgment with none of the context.
-import type { GameSession } from "./types";
+import type { GameSession, JournalEntry } from "./types";
 
 export type RelationshipAxes = { trust: number; warmth: number; respectFear: number };
 
@@ -32,6 +32,12 @@ export interface RelationshipReport {
 }
 
 export type RelationshipAxis = "trust" | "warmth" | "respectFear";
+
+export function relationshipMomentVisibleToPlayer(entry: JournalEntry, playerId?: string): boolean {
+  return Boolean(playerId && (
+    entry.actorIds.includes(playerId) || entry.witnessIds.includes(playerId) || entry.informedIds.includes(playerId)
+  ));
+}
 
 const POINTS_PER_UNIT = 25;
 const MAX_TIER = 5;

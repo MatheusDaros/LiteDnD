@@ -38,6 +38,7 @@ export function ZoomableImageSurface({
   canNavigatePrevious = false,
   canNavigateNext = false,
   onNavigate,
+  onDismiss,
   children,
 }: {
   src?: string | null;
@@ -49,12 +50,16 @@ export function ZoomableImageSurface({
   canNavigatePrevious?: boolean;
   canNavigateNext?: boolean;
   onNavigate?: (direction: -1 | 1, reset: () => void) => void;
+  onDismiss?: (reset: () => void) => void;
   children: (controls: ZoomableImageControls) => ReactNode;
 }) {
   const drag = useRef<{ pointerId: number; x: number; y: number; panX: number; panY: number } | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ distance: number; zoom: number } | null>(null);
   const swipe = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const tap = useRef<{ pointerId: number; x: number; y: number; startedAt: number } | null>(null);
+  const lastTouchTap = useRef<{ x: number; y: number; at: number } | null>(null);
+  const lastTouchAt = useRef(0);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(minZoom);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -68,6 +73,8 @@ export function ZoomableImageSurface({
     pointers.current.clear();
     pinch.current = null;
     swipe.current = null;
+    tap.current = null;
+    lastTouchTap.current = null;
   }, []);
 
   useEffect(() => {
@@ -93,9 +100,15 @@ export function ZoomableImageSurface({
 
   function startPointer(event: PointerEvent<HTMLDivElement>) {
     const activePointers = pointers.current;
+    if (activePointers.size === 0 && event.pointerType === "touch") {
+      tap.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, startedAt: performance.now() };
+      lastTouchAt.current = performance.now();
+    }
+    else tap.current = null;
     activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     event.currentTarget.setPointerCapture?.(event.pointerId);
     if (activePointers.size >= 2) {
+      lastTouchTap.current = null;
       const [first, second] = [...activePointers.values()];
       pinch.current = { distance: Math.hypot(first.x - second.x, first.y - second.y), zoom };
       drag.current = null;
@@ -106,13 +119,16 @@ export function ZoomableImageSurface({
     if (zoom > minZoom) {
       drag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, panX: pan.x, panY: pan.y };
       setDragging(true);
-    } else if (onNavigate) {
+    } else {
       swipe.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
     }
   }
 
   function movePointer(event: PointerEvent<HTMLDivElement>) {
     if (!pointers.current.has(event.pointerId)) return;
+    if (tap.current?.pointerId === event.pointerId && Math.hypot(event.clientX - tap.current.x, event.clientY - tap.current.y) >= 8) {
+      tap.current = null;
+    }
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pointers.current.size >= 2 && pinch.current) {
       const [first, second] = [...pointers.current.values()];
@@ -140,6 +156,7 @@ export function ZoomableImageSurface({
   }
 
   function endPointer(event: PointerEvent<HTMLDivElement>) {
+    const tapStart = event.type !== "pointercancel" && tap.current?.pointerId === event.pointerId ? tap.current : null;
     const swipeStart = swipe.current?.pointerId === event.pointerId ? swipe.current : null;
     pointers.current.delete(event.pointerId);
     if (pointers.current.size < 2) pinch.current = null;
@@ -153,12 +170,36 @@ export function ZoomableImageSurface({
     if (swipeStart && zoom === minZoom) {
       const dx = event.clientX - swipeStart.x;
       const dy = event.clientY - swipeStart.y;
-      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.2) onNavigate?.(dx < 0 ? 1 : -1, reset);
+      if (dy > 80 && dy > Math.abs(dx) * 1.2) onDismiss?.(reset);
+      else if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.2) onNavigate?.(dx < 0 ? 1 : -1, reset);
     }
     if (swipe.current?.pointerId === event.pointerId) swipe.current = null;
     if (drag.current?.pointerId === event.pointerId) {
       drag.current = null;
       setDragging(false);
+    }
+    tap.current = null;
+    if (tapStart) {
+      const endedAt = performance.now();
+      const validTap = endedAt - tapStart.startedAt <= 300 && Math.hypot(event.clientX - tapStart.x, event.clientY - tapStart.y) < 8;
+      const previousTap = lastTouchTap.current;
+      if (validTap && previousTap && endedAt - previousTap.at <= 300
+        && Math.hypot(event.clientX - previousTap.x, event.clientY - previousTap.y) <= 24) {
+        lastTouchTap.current = null;
+        if (zoom > minZoom) reset();
+        else {
+          const rect = surfaceRef.current?.getBoundingClientRect();
+          if (rect) {
+            const nextZoom = 2;
+            const x = event.clientX - rect.left - rect.width / 2;
+            const y = event.clientY - rect.top - rect.height / 2;
+            setZoom(nextZoom);
+            setPan(clampPan({ x: x * (1 - nextZoom), y: y * (1 - nextZoom) }, nextZoom));
+          } else applyZoom(2);
+        }
+      } else {
+        lastTouchTap.current = validTap ? { x: event.clientX, y: event.clientY, at: endedAt } : null;
+      }
     }
   }
 
@@ -199,7 +240,7 @@ export function ZoomableImageSurface({
   }
 
   const surface = (
-    <div ref={surfaceRef} className={`${surfaceClassName} ${zoom > minZoom ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in"}`}
+    <div ref={surfaceRef} className={`${surfaceClassName} ${zoom > minZoom ? "cursor-grab active:cursor-grabbing" : "cursor-default"}`}
       style={surfaceStyle}
       tabIndex={zoom > minZoom ? 0 : -1}
       aria-label={zoom > minZoom ? zoomedLabel : undefined}
@@ -207,7 +248,19 @@ export function ZoomableImageSurface({
       onPointerMove={movePointer}
       onPointerUp={endPointer}
       onPointerCancel={endPointer}
-      onDoubleClick={() => applyZoom(zoom > minZoom ? minZoom : 2)}
+      onDoubleClick={(event) => {
+        if (performance.now() - lastTouchAt.current < 300) return;
+        if (zoom > minZoom) reset();
+        else {
+          const rect = surfaceRef.current?.getBoundingClientRect();
+          if (!rect) return;
+          const nextZoom = 2;
+          const x = event.clientX - rect.left - rect.width / 2;
+          const y = event.clientY - rect.top - rect.height / 2;
+          setZoom(nextZoom);
+          setPan(clampPan({ x: x * (1 - nextZoom), y: y * (1 - nextZoom) }, nextZoom));
+        }
+      }}
       onWheel={(event) => applyZoom(zoom + (event.deltaY < 0 ? 0.25 : -0.25))}>
       <div className="grid size-full select-none place-items-center">
         <div className="relative size-full" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transition: dragging ? "none" : "transform 160ms ease" }}>

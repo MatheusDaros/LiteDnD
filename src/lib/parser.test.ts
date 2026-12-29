@@ -19,28 +19,29 @@ describe("parseGmResponse", () => {
       gmTick: "Hidden plan",
       prose: "A door creaks.",
       vectors: ["Listen", "Knock", "Leave", "Wait"],
+      vectorKinds: [null, null, null, null],
     });
   });
 
   it("withholds a partial tick or its unfinished opener while streaming", () => {
     expect(parseGmResponse("<gm_tick>\nSecret</gm_t")).toEqual({
-      gmTick: null, prose: "", vectors: [],
+      gmTick: null, prose: "", vectors: [], vectorKinds: [],
     });
-    expect(parseGmResponse("<gm_t")).toEqual({ gmTick: null, prose: "", vectors: [] });
+    expect(parseGmResponse("<gm_t")).toEqual({ gmTick: null, prose: "", vectors: [], vectorKinds: [] });
     expect(parseGmResponse("A door.\n---\n**POSSIBLE VECT")).toEqual({
-      gmTick: null, prose: "A door.", vectors: [],
+      gmTick: null, prose: "A door.", vectors: [], vectorKinds: [],
     });
   });
 
   it("keeps prose without a tick and removes the standalone stop flag", () => {
     expect(parseGmResponse("An echo. +STOP_FLAG+")).toEqual({
-      gmTick: null, prose: "An echo.", vectors: [],
+      gmTick: null, prose: "An echo.", vectors: [], vectorKinds: [],
     });
   });
 
   it("recognizes escaped Markdown copied from the system prompt", () => {
     expect(parseGmResponse("A door.\n---\n\\*\\*POSSIBLE VECTORS:\\*\\*\n1\\. Wait")).toEqual({
-      gmTick: null, prose: "A door.", vectors: ["Wait"],
+      gmTick: null, prose: "A door.", vectors: ["Wait"], vectorKinds: [null],
     });
   });
 
@@ -84,10 +85,30 @@ describe("parseGmResponse", () => {
     ].join("\n")).vectors).toEqual(["Harry steps toward the oak door"]);
   });
 
+  it("strips formatted trailing kind tags and keeps kinds aligned through deduplication", () => {
+    const parsed = parseGmResponse([
+      "A door opens.",
+      "---",
+      "POSSIBLE VECTORS:",
+      "1. Mara asks Nia who signed the pass",
+      "2. Mara asks Nia who signed the pass [talk]",
+      "3. Mara draws her wand **[danger]**.",
+      "4. Mara watches the door _[talk]_.",
+    ].join("\n"));
+
+    expect(parsed.vectors).toEqual([
+      "Mara asks Nia who signed the pass",
+      "Mara draws her wand",
+      "Mara watches the door",
+    ]);
+    expect(parsed.vectorKinds).toEqual(["talk", "danger", "talk"]);
+    expect(JSON.stringify(parsed.vectors)).not.toMatch(/\[(?:talk|danger)\]/i);
+  });
+
   it("does not mistake an in-world phrase or divider for the vectors footer", () => {
     const raw = "A note reads 'possible vectors: none'.\n---\nA door opens.";
-    expect(parseGmResponse(raw)).toEqual({ gmTick: null, prose: raw, vectors: [] });
-    expect(parseGmResponse("")).toEqual({ gmTick: null, prose: "", vectors: [] });
+    expect(parseGmResponse(raw)).toEqual({ gmTick: null, prose: raw, vectors: [], vectorKinds: [] });
+    expect(parseGmResponse("")).toEqual({ gmTick: null, prose: "", vectors: [], vectorKinds: [] });
   });
 });
 

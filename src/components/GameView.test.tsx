@@ -600,7 +600,7 @@ it("closes an unchanged turn edit without rebuilding memory or changing monologu
       .find((button) => button.textContent?.includes("Edit turn"));
     await act(async () => edit?.click());
 
-    const dialog = container.querySelector("dialog") as HTMLDialogElement;
+    const dialog = container.querySelector('dialog[aria-labelledby="edit-turn-title"]') as HTMLDialogElement;
     const fields = Array.from(dialog.querySelectorAll<HTMLTextAreaElement>("textarea"));
     expect(fields).toHaveLength(3);
     await act(async () => {
@@ -615,7 +615,7 @@ it("closes an unchanged turn edit without rebuilding memory or changing monologu
     const save = Array.from(dialog.querySelectorAll<HTMLButtonElement>("button"))
       .find((button) => button.textContent?.trim() === "Save changes");
     await act(async () => save?.click());
-    await vi.waitFor(() => expect(container.querySelector("dialog")).toBeNull());
+    await vi.waitFor(() => expect(container.querySelector('dialog[aria-labelledby="edit-turn-title"]')).toBeNull());
     const after = automation.readState(session.id);
     expect(after).toEqual(before);
     expect(after?.activeMessages[0].inlineThoughts).toEqual([{ id: "seed", characterId: "mara", text: "I should wait.", offset: 5, monologue }]);

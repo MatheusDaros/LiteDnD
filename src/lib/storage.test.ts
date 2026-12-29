@@ -10,6 +10,7 @@ import {
   loadApiKeyState,
   loadAudioAsset,
   loadModelConfig,
+  loadSuggestionCombineHintDismissed,
   loadSceneImage,
   loadSessions,
   loadUiConfig,
@@ -17,6 +18,7 @@ import {
   saveApiKey,
   saveAudioAsset,
   saveModelConfig,
+  saveSuggestionCombineHintDismissed,
   saveSceneImage,
   saveSession,
   clearSessionDeleted,
@@ -104,6 +106,14 @@ describe("browser storage", () => {
       },
     });
     vi.stubGlobal("indexedDB", new IDBFactory());
+  });
+
+  it("persists only the combined-suggestion hint dismissal flag", () => {
+    expect(loadSuggestionCombineHintDismissed()).toBe(false);
+    saveSuggestionCombineHintDismissed(true);
+    expect(loadSuggestionCombineHintDismissed()).toBe(true);
+    saveSuggestionCombineHintDismissed(false);
+    expect(loadSuggestionCombineHintDismissed()).toBe(false);
   });
 
   it("coalesces writes for the same session without crossing a bulk-write barrier", async () => {

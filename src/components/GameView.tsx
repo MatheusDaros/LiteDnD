@@ -1,16 +1,16 @@
 "use client";
 
 import { describeTurnFailure } from "@/lib/turnFailure";
-import { ChevronLeft, ChevronRight, ArrowDown, ArrowUp, Bookmark, BookOpen, Bug, ChevronDown, Download, FastForward, House, ImagePlus, Info, LoaderCircle, MoreHorizontal, Music, Package, Pause, Pencil, Play, Quote, RefreshCw, Rewind, Settings, UserRound, Volume2, X, Dices } from "lucide-react";
-import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
+import { ChevronLeft, ChevronRight, ArrowDown, ArrowUp, Bookmark, BookOpen, Bug, ChevronDown, Download, FastForward, House, ImagePlus, Info, LoaderCircle, MessageCircle, MoreHorizontal, Music, Package, Pause, Pencil, Play, Quote, RefreshCw, Rewind, Settings, Swords, UserRound, Volume2, X, Dices } from "lucide-react";
+import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { createCharacterMatcher } from "@/lib/characterLinks";
 import { mergeRefreshedCampaigns } from "@/lib/campaignRefresh";
 import { parseDialogue } from "@/lib/dialogue";
-import { singleActionVectors } from "@/lib/parser";
+import { singleActionVectorPairs } from "@/lib/parser";
 import {
   deleteSceneImages, exportSessionBundle, importSessionBundle, loadActiveSessionId, loadApiKey, loadModelConfig, loadSessions,
-  clearSessionDeleted, deleteAudioAssets, loadActionDeckOpen, loadActionDraft, loadUiConfig, retireSession, saveActionDeckOpen, saveActionDraft, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSession, saveSessions, saveUiConfig, subscribeCampaignChanges, loadPlayerProfile, savePlayerProfile } from "@/lib/storage";
-import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type ConversationShift, type GameSession, type InlineThought, type MusicMood, type StoryBlock, type UiConfig } from "@/lib/types";
+  clearSessionDeleted, deleteAudioAssets, loadActionDeckOpen, loadActionDraft, loadSuggestionCombineHintDismissed, loadUiConfig, retireSession, saveActionDeckOpen, saveActionDraft, saveSuggestionCombineHintDismissed, saveActiveSessionId, saveApiKey, saveAudioAsset, saveModelConfig, saveSceneImage, saveSession, saveSessions, saveUiConfig, subscribeCampaignChanges, loadPlayerProfile, savePlayerProfile } from "@/lib/storage";
+import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, DEFAULT_UI_CONFIG, type CharacterFacts, type CharacterSetupProperties, type ChatMessage, type ConversationShift, type GameSession, type InlineThought, type MusicMood, type StoryBlock, type UiConfig, type VectorKind } from "@/lib/types";
 import type { GenerationCostReporter } from "@/lib/generationCosts";
 import { drainQueuedGenerationCosts, flushQueuedGenerationCosts, queuedGenerationCostSessionIds, sessionGenerationCostReporter } from "@/lib/generationCostQueue";
 import { campaignSceneImageIds, ownedImageIds } from "@/lib/sessionImages";
@@ -65,6 +65,9 @@ import { BrandMark } from "./BrandMark";
 import { narratorPromptOptions, resolveActiveNarrator } from "../lib/playerNarrator";
 import { fileChatPreferences } from "../lib/narrator";
 import { useActiveNarrator } from "./usePlayerProfile";
+import { resolvePickedShift } from "@/lib/conversationShift";
+import { shouldReleaseSuggestionHold } from "@/lib/suggestionDrawer";
+import { combineSuggestions, type SuggestionItem } from "@/lib/suggestions";
 
 function nextTimestampAfter(previous: string): string {
   const previousMs = Date.parse(previous);
@@ -534,7 +537,9 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
           imageMenuButton.current?.focus({ preventScroll: true });
         }} />}
       <TurnChanges session={session} message={message} onOpen={onJournal} />
-      <div className="mt-4"><TurnDetails tick={message.gmTick} session={session} message={message} showRaw={gmMode} /></div>
+      <div className="mt-4"><TurnDetails tick={message.gmTick} session={session} message={message} showRaw={gmMode}
+        onDeepenThought={onDeepen ? (_id, thoughtId) => onDeepen(message, thoughtId) : undefined}
+        onRevealThought={onReveal ? (_id, thoughtId) => onReveal(message, thoughtId) : undefined} /></div>
     </article>
   );
 }
@@ -592,7 +597,9 @@ const CommittedMessage = memo(function CommittedMessage({
     </div>}
     <ReplyVoiceButton speech={speech} onListen={() => actions.listen(message)} />
     <TurnChanges session={session} message={message} onOpen={actions.journal} />
-    <TurnDetails session={session} message={message} showRaw={gmMode} />
+    <TurnDetails session={session} message={message} showRaw={gmMode}
+      onDeepenThought={(_id, thoughtId) => actions.deepen(message, thoughtId)}
+      onRevealThought={(_id, thoughtId) => actions.reveal(message, thoughtId)} />
   </div>;
 
   const canRegenerate = gmMode && !message.closingBeat && canEditTurn;
@@ -665,6 +672,19 @@ const CONVERSATION_KEPT = "The conversation could not be saved to memory, so it 
 const MEMORY_LOST = "Your story is saved, but the GM may forget this turn. To fix that, regenerate the turn from GM Tools.";
 /** An action written while the last turn finishes saving. The text itself stays in the action box until it plays. */
 type QueuedAction = { sessionId: string; text: string; afterMessageId?: string } | null;
+type CombinedSuggestion = SuggestionItem & { id: string };
+type SuggestionDrag = {
+  pointerId: number;
+  pointerType: string;
+  sourceIndex: number;
+  startX: number;
+  startY: number;
+  x: number;
+  y: number;
+  targetIndex: number | null;
+  active: boolean;
+  element: HTMLElement;
+};
 
 const queuedActionStore = createSharedStore<QueuedAction>(() => null);
 const operationStore = createSharedStore<SharedOperation>(() => null);
@@ -779,6 +799,10 @@ export default function GameView() {
   const [showSettings, setShowSettings] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
   const [actionsOpen, setActionsOpenState] = useState(() => loadActionDeckOpen());
+  const [suggestionsHeld, setSuggestionsHeld] = useState(false);
+  const [combinedSuggestionState, setCombinedSuggestionState] = useState<{ messageId: string | null; items: CombinedSuggestion[] }>({ messageId: null, items: [] });
+  const [combineHintVisible, setCombineHintVisible] = useState(() => !loadSuggestionCombineHintDismissed());
+  const [suggestionDrag, setSuggestionDrag] = useState<SuggestionDrag | null>(null);
   const setActionsOpen = useCallback((open: boolean) => {
     setActionsOpenState(open);
     saveActionDeckOpen(open);
@@ -819,12 +843,32 @@ export default function GameView() {
   const coarsePointer = useCoarsePointer();
   const setupOpen = useRef(false);
   const pendingDiceRecall = useRef<PendingDiceRecall | null>(null);
+  const recentConversationDeclines = useRef(new Map<string, Map<string, number>>());
   const turnAbortController = useRef<AbortController | null>(null);
   const thread = useRef<HTMLDivElement>(null);
+  const suggestionStrip = useRef<HTMLDivElement>(null);
+  const suggestionDragRef = useRef<SuggestionDrag | null>(null);
+  const suggestionLongPress = useRef<number | undefined>(undefined);
+  const suppressSuggestionClick = useRef(false);
+  const combinedSuggestionCounter = useRef(0);
   const composerInput = useRef<HTMLTextAreaElement>(null);
   const topbarMenu = useRef<HTMLDetailsElement>(null);
   const [diceReveal, setDiceReveal] = useState<DiceReveal | null>(null);
   const atBottom = useRef(true);
+  const suggestionsHeldRef = useRef(false);
+  const turnFinishedRef = useRef(false);
+  const userReturnedToBottomRef = useRef(false);
+  const userScrollPending = useRef(false);
+  const userScrollTimeout = useRef<number | undefined>(undefined);
+  const streamWasActive = useRef(false);
+
+  useEffect(() => {
+    const preventNativeScrollDuringSuggestionDrag = (event: TouchEvent) => {
+      if (suggestionDragRef.current?.pointerType === "touch" && suggestionDragRef.current.active) event.preventDefault();
+    };
+    window.addEventListener("touchmove", preventNativeScrollDuringSuggestionDrag, { passive: false });
+    return () => window.removeEventListener("touchmove", preventNativeScrollDuringSuggestionDrag);
+  }, []);
 
   const session = campaigns.sessions.find(({ id }) => id === campaigns.activeId) ?? null;
   const sessionId = session?.id;
@@ -857,7 +901,16 @@ export default function GameView() {
   // closing beats and dialogue exchanges are not narration turns: vectors and turn editing
   // belong to the last real narration — editing it rewinds past everything that followed
   const latestGm = session?.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
-  const suggestions = singleActionVectors(session?.activeMessages.findLast(({ role }) => role === "gm")?.vectors ?? []);
+  const baseSuggestionPairs = singleActionVectorPairs((latestGmMessage?.vectors ?? []).map((vector, index) => ({
+    vector,
+    kind: latestGmMessage?.vectorKinds?.[index] ?? null,
+  })));
+  const combinedSuggestions = combinedSuggestionState.messageId === latestGmMessage?.id
+    ? combinedSuggestionState.items
+    : [];
+  const suggestionPairs = [...baseSuggestionPairs, ...combinedSuggestions.map(({ text, kind }) => ({ vector: text, kind }))];
+  const suggestions = suggestionPairs.map(({ vector }) => vector);
+  const suggestionKinds = suggestionPairs.map(({ kind }) => kind);
   const editableLatestGm = Boolean(session && !turnRollbackBlockReason(session));
   const gmMode = Boolean(session && gmModeId === session.id);
   const illustrated = session?.activeMessages.some(({ sceneImageId }) => Boolean(sceneImageId));
@@ -867,13 +920,32 @@ export default function GameView() {
     installErrorLog();
     settingsRef.current = settings;
   }, [settings]);
-  useEffect(() => () => turnAbortController.current?.abort(), [sessionId]);
+  useEffect(() => () => {
+    turnAbortController.current?.abort();
+    suggestionsHeldRef.current = false;
+    window.clearTimeout(suggestionLongPress.current);
+  }, [sessionId]);
+  useEffect(() => {
+    setSuggestionsHeld(false);
+    setCombinedSuggestionState({ messageId: null, items: [] });
+    turnFinishedRef.current = false;
+    userReturnedToBottomRef.current = false;
+  }, [sessionId]);
 
   const scrollIfFollowing = useCallback(() => {
     const element = thread.current;
     if (element && atBottom.current) element.scrollTop = element.scrollHeight;
   }, []);
   useEffect(scrollIfFollowing, [scrollIfFollowing, activeMessages, sessionId]);
+  useEffect(() => {
+    if (activeStream) {
+      streamWasActive.current = true;
+      return;
+    }
+    if (!streamWasActive.current) return;
+    streamWasActive.current = false;
+    finishSuggestionHold();
+  }, [activeStream]);
 
   useEffect(() => {
     if (download !== "saved") return;
@@ -913,7 +985,37 @@ export default function GameView() {
   useEffect(() => () => {
     queuedActionStore.write(null);
     turnAbortController.current?.abort();
+    window.clearTimeout(userScrollTimeout.current);
   }, []);
+
+  function releaseSuggestionHold() {
+    suggestionsHeldRef.current = false;
+    setSuggestionsHeld(false);
+  }
+
+  function finishSuggestionHold() {
+    turnFinishedRef.current = true;
+    const element = thread.current;
+    const isScrollable = Boolean(element && element.scrollHeight > element.clientHeight + 1);
+    if (shouldReleaseSuggestionHold(true, isScrollable, userReturnedToBottomRef.current)) releaseSuggestionHold();
+  }
+
+  function startTurnStream(sessionToStream: GameSession, action: string, phase: TurnProgressPhase) {
+    suggestionsHeldRef.current = true;
+    turnFinishedRef.current = false;
+    userReturnedToBottomRef.current = false;
+    userScrollPending.current = false;
+    setSuggestionsHeld(true);
+    setCombinedSuggestionState({ messageId: null, items: [] });
+    beginTurnStream(sessionToStream, action, phase);
+  }
+
+  function noteUserThreadScroll() {
+    if (!suggestionsHeldRef.current) return;
+    userScrollPending.current = true;
+    window.clearTimeout(userScrollTimeout.current);
+    userScrollTimeout.current = window.setTimeout(() => { userScrollPending.current = false; }, 150);
+  }
 
   function updateInput(text: string, sessionId = session?.id) {
     queuedActionStore.write(null);
@@ -932,6 +1034,113 @@ export default function GameView() {
       element.setSelectionRange(element.value.length, element.value.length);
       element.scrollTop = element.scrollHeight;
     });
+  }
+
+  function clearSuggestionDrag() {
+    window.clearTimeout(suggestionLongPress.current);
+    suggestionLongPress.current = undefined;
+    suggestionDragRef.current = null;
+    setSuggestionDrag(null);
+  }
+
+  function suggestionAtPoint(x: number, y: number): number | null {
+    const target = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-suggestion-index]");
+    const index = target?.dataset.suggestionIndex;
+    return index === undefined ? null : Number(index);
+  }
+
+  function combineSuggestionIndices(sourceIndex: number, targetIndex: number) {
+    const messageId = latestGmMessage?.id;
+    if (!messageId || sourceIndex === targetIndex) return;
+    const combined = combineSuggestions(
+      { text: stripStoryMarkup(suggestions[sourceIndex] ?? ""), kind: suggestionKinds[sourceIndex] ?? null },
+      { text: stripStoryMarkup(suggestions[targetIndex] ?? ""), kind: suggestionKinds[targetIndex] ?? null },
+      session?.playerProperties?.name ?? session?.characterFacts.find(({ isPlayer }) => isPlayer)?.name ?? "",
+    );
+    combinedSuggestionCounter.current += 1;
+    const item: CombinedSuggestion = { ...combined, id: `${messageId}-combined-${combinedSuggestionCounter.current}` };
+    setCombinedSuggestionState((current) => ({
+      messageId,
+      items: [...(current.messageId === messageId ? current.items : []), item].slice(-6),
+    }));
+    if (combineHintVisible) {
+      setCombineHintVisible(false);
+      saveSuggestionCombineHintDismissed(true);
+    }
+  }
+
+  function removeCombinedSuggestion(id: string) {
+    const messageId = latestGmMessage?.id;
+    if (!messageId) return;
+    setCombinedSuggestionState((current) => current.messageId === messageId
+      ? { ...current, items: current.items.filter((item) => item.id !== id) }
+      : current);
+  }
+
+  function onSuggestionPointerDown(event: ReactPointerEvent<HTMLButtonElement>, sourceIndex: number) {
+    if (event.button !== 0 || composerLocked) return;
+    const drag: SuggestionDrag = {
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
+      sourceIndex,
+      startX: event.clientX,
+      startY: event.clientY,
+      x: event.clientX,
+      y: event.clientY,
+      targetIndex: null,
+      active: false,
+      element: event.currentTarget,
+    };
+    suggestionDragRef.current = drag;
+    setSuggestionDrag(drag);
+    if (event.pointerType === "mouse") event.currentTarget.setPointerCapture(event.pointerId);
+    if (event.pointerType === "touch") {
+      suggestionLongPress.current = window.setTimeout(() => {
+        const current = suggestionDragRef.current;
+        if (!current || current.pointerId !== event.pointerId) return;
+        current.active = true;
+        current.element.setPointerCapture(current.pointerId);
+        setSuggestionDrag({ ...current });
+      }, 350);
+    }
+  }
+
+  function onSuggestionPointerMove(event: ReactPointerEvent<HTMLButtonElement>) {
+    const current = suggestionDragRef.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    const distance = Math.hypot(event.clientX - current.startX, event.clientY - current.startY);
+    if (!current.active && current.pointerType === "touch" && distance > 8) {
+      suppressSuggestionClick.current = true;
+      window.setTimeout(() => { suppressSuggestionClick.current = false; }, 0);
+      clearSuggestionDrag();
+      return;
+    }
+    if (!current.active && current.pointerType !== "touch" && distance >= 6) current.active = true;
+    if (!current.active) return;
+    window.clearTimeout(suggestionLongPress.current);
+    const targetIndex = suggestionAtPoint(event.clientX, event.clientY);
+    const next = { ...current, x: event.clientX, y: event.clientY, targetIndex };
+    suggestionDragRef.current = next;
+    setSuggestionDrag(next);
+    const strip = suggestionStrip.current;
+    if (strip) {
+      const rect = strip.getBoundingClientRect();
+      if (event.clientX < rect.left + 40) strip.scrollLeft -= 14;
+      else if (event.clientX > rect.right - 40) strip.scrollLeft += 14;
+    }
+  }
+
+  function onSuggestionPointerUp(event: ReactPointerEvent<HTMLButtonElement>) {
+    const current = suggestionDragRef.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    if (current.active) {
+      const targetIndex = suggestionAtPoint(event.clientX, event.clientY);
+      if (targetIndex !== null && targetIndex !== current.sourceIndex) combineSuggestionIndices(current.sourceIndex, targetIndex);
+      suppressSuggestionClick.current = true;
+      window.setTimeout(() => { suppressSuggestionClick.current = false; }, 0);
+      event.preventDefault();
+    }
+    clearSuggestionDrag();
   }
 
   function queueAction(value: string) {
@@ -1236,7 +1445,7 @@ export default function GameView() {
     }
     operationStore.write("turn");
     setNotice("");
-    beginTurnStream(target, "", editedPlayerText === undefined ? "remembering" : "reading");
+    startTurnStream(target, "", editedPlayerText === undefined ? "remembering" : "reading");
     try {
       const scene = await regenerateTurn({
         session: target, messageId: message.id, editedPlayerText, apiKey: settings.apiKey, models: settings.models,
@@ -1277,6 +1486,8 @@ export default function GameView() {
     const current = session ? read(session.id) : null;
     const currentTurn = current?.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
     const currentVectors = currentTurn?.vectors?.map((line) => line.trim()).filter(Boolean) ?? [];
+    const kindsByVector = new Map((currentTurn?.vectors ?? []).map((vector, index) => [vector, currentTurn?.vectorKinds?.[index] ?? null]));
+    const vectorKinds = vectors.map((vector) => kindsByVector.get(vector) ?? null);
     if (currentTurn?.id === message.id
       && prose === currentTurn.prose.trim()
       && gmTick === (currentTurn.gmTick ?? "").trim()
@@ -1292,14 +1503,15 @@ export default function GameView() {
     const rawText = [
       gmTick && `<gm_tick>\n${gmTick}\n</gm_tick>`,
       prose,
-      vectors.length && "---\nPOSSIBLE VECTORS:\n" + vectors.map((vector, index) => `${index + 1}. ${vector}`).join("\n"),
+      vectors.length && "---\nPOSSIBLE VECTORS:\n" + vectors.map((vector, index) =>
+        `${index + 1}. ${vector}${vectorKinds[index] ? ` [${vectorKinds[index]}]` : ""}`).join("\n"),
     ].filter(Boolean).join("\n\n");
     operationStore.write("turn");
     try {
       const { rejected } = await rewriteEditedTurnMemory({
         apiKey: settings.apiKey, models: settings.models,
         read: () => read(target.id), update: update(target.id), messageId: message.id,
-        replacement: { prose, rawText, gmTick: gmTick || undefined, vectors },
+        replacement: { prose, rawText, gmTick: gmTick || undefined, vectors, vectorKinds },
       });
       if (rejected.length) {
         console.warn("Rejected invalid ledger operations while rebuilding memory", rejected);
@@ -1610,9 +1822,38 @@ export default function GameView() {
   }
 
   /** False when a conversation had to stay open, so the action that would end it must not play. */
+  function rememberDeclinedConversation(id: string, shift: ConversationShift) {
+    const target = read(id);
+    if (!target || target.activeDialogue || !shift.joining.length) return;
+    const people = recentConversationDeclines.current.get(id) ?? new Map<string, number>();
+    for (const personId of shift.joining) people.set(personId, target.turnCount);
+    recentConversationDeclines.current.set(id, people);
+  }
+
+  function forgetDeclinedConversationPeople(id: string, peopleToForget: readonly string[]) {
+    const people = recentConversationDeclines.current.get(id);
+    if (!people) return;
+    for (const personId of peopleToForget) people.delete(personId);
+    if (!people.size) recentConversationDeclines.current.delete(id);
+  }
+
+  function recentlyDeclinedConversationNames(target: GameSession): string[] {
+    const people = recentConversationDeclines.current.get(target.id);
+    if (!people) return [];
+    for (const [personId, turn] of people) {
+      if (target.turnCount - turn > 10 || target.activeDialogue?.participantIds.includes(personId)) people.delete(personId);
+    }
+    if (!people.size) {
+      recentConversationDeclines.current.delete(target.id);
+      return [];
+    }
+    return target.characterFacts.filter(({ id }) => people.has(id)).map(({ name }) => name);
+  }
+
   async function openConversation(id: string, shift?: ConversationShift | null) {
     if (!shift) return true;
     const { memoriesPreserved } = await openConversationShift({ read: () => read(id), update: update(id), apiKey: settings.apiKey, models: settings.models, onRetry: markStreamSlow, shift });
+    if (memoriesPreserved) forgetDeclinedConversationPeople(id, shift.joining);
     return memoriesPreserved;
   }
 
@@ -1623,7 +1864,13 @@ export default function GameView() {
     return false;
   }
 
-  async function send(value: string, opening = false, id = campaignStore.read().activeId, decided?: { baked: string; shift: ConversationShift | null }) {
+  async function send(
+    value: string,
+    opening = false,
+    id = campaignStore.read().activeId,
+    decided?: { baked: string; shift: ConversationShift | null },
+    picked?: { kind: VectorKind | null },
+  ) {
     const target = id ? read(id) : null;
     const action = value.trim();
     if (campaignMutationBusy() || !target || target.pendingCompression || (!opening && !action) || (!opening && target.pendingDiceCheck)) return;
@@ -1661,7 +1908,7 @@ export default function GameView() {
     };
     if (!localRequest) {
       atBottom.current = true;
-      beginTurnStream(target, action, opening ? "planning" : target.difficulty === "sandbox" ? "remembering" : "reading");
+      startTurnStream(target, action, opening ? "planning" : target.difficulty === "sandbox" ? "remembering" : "reading");
     }
     // bake the typed input into in-fiction action text before anything downstream reads it —
     // thoughts and meta-commentary must never enter the transcript as if they were the action
@@ -1682,6 +1929,7 @@ export default function GameView() {
       // in danger, shouting or bargaining is just another action, and nobody needs warning twice
       const reading = activeDanger(target) ? Promise.resolve<ConversationShift>({ joining: [], leaving: [], ends: false }) : assessConversationShift({
         apiKey: settings.apiKey, model: settings.models.decisionModel, session: target, playerInput: action,
+        recentlyDeclinedNames: recentlyDeclinedConversationNames(target),
         onGenerationCost: generationCostReporter(target.id, target.turnCount + 1),
       });
       bakedAction = await bakePlayerAction({
@@ -1693,7 +1941,19 @@ export default function GameView() {
       }).catch(() => action);
       beginRecall();
       const shift = await reading;
-      if (shift.danger || shift.ends || shift.joining.length || shift.leaving.length) {
+      const hasShift = Boolean(shift.danger || shift.ends || shift.joining.length || shift.leaving.length);
+      const pickedResolution = picked && hasShift
+        ? resolvePickedShift(picked.kind, shift, Boolean(target.activeDialogue))
+        : "ask";
+      if (pickedResolution === "confirm" || pickedResolution === "decline") {
+        if (pickedResolution === "decline") rememberDeclinedConversation(target.id, shift);
+        usingRecall = false;
+        operationStore.write(null);
+        streamStore.write(null);
+        void send(action, false, target.id, { baked: bakedAction, shift: pickedResolution === "confirm" ? shift : null });
+        return;
+      }
+      if (hasShift) {
         usingRecall = false;
         setShiftPrompt({ sessionId: target.id, action, baked: bakedAction, shift });
         operationStore.write(null);
@@ -1819,7 +2079,7 @@ export default function GameView() {
       const pendingRecall = pendingDiceRecall.current;
       pendingDiceRecall.current = null;
       if (!target.pendingDiceCheck.roll) setDiceReveal({ sessionId: target.id, plan: committed.plan, roll: committed.roll });
-      beginTurnStream(target, committed.plan.playerInput, "remembering");
+      startTurnStream(target, committed.plan.playerInput, "remembering");
       if (!await openConversation(target.id, target.pendingDiceCheck.conversationShift)) {
         settled = false;
         showError(`${CONVERSATION_KEPT} Your roll is saved, so trying again will not roll again.`);
@@ -2295,11 +2555,24 @@ export default function GameView() {
               cloudBackup={PLAYTEST ? undefined : <DriveBackupSuggestion onOpenSettings={() => setShowSettings(true)} />}
               onResume={changeSession} onDelete={deleteWithUndo} onImport={restoreSave} onRename={renameCampaignById} />}
       </> : <>
-        <main ref={thread} className="story-thread focus-visible:outline-none!" tabIndex={-1} aria-label="Story" style={{ fontSize: `${settings.ui.storyFontScale}%` }} onScroll={(event) => {
+        <main ref={thread} className="story-thread focus-visible:outline-none!" tabIndex={-1} aria-label="Story" style={{ fontSize: `${settings.ui.storyFontScale}%` }}
+          onWheel={noteUserThreadScroll} onTouchMove={noteUserThreadScroll}
+          onKeyDown={(event) => {
+            if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) noteUserThreadScroll();
+          }}
+          onScroll={(event) => {
           const el = event.currentTarget;
           const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
           atBottom.current = distance < 80;
           setAwayFromLatest(distance > 240);
+          if (userScrollPending.current) {
+            userScrollPending.current = false;
+            window.clearTimeout(userScrollTimeout.current);
+            if (suggestionsHeldRef.current && distance <= 80) {
+              userReturnedToBottomRef.current = true;
+              if (turnFinishedRef.current) releaseSuggestionHold();
+            }
+          }
         }}>
           <div className={`mx-auto w-full max-w-5xl space-y-7 px-5 pb-10 pt-8 sm:px-9 ${illustrated ? "md:max-w-[82rem]" : "sm:pt-12"}`}>
             <div className="chapter-heading max-w-2xl">
@@ -2333,10 +2606,15 @@ export default function GameView() {
           </button>}
           <div className={`mx-auto flex max-h-[62dvh] flex-col overflow-y-auto px-5 sm:px-9 ${illustrated ? "max-w-[82rem]" : "max-w-5xl"}`}>
             {hasActionDeck && <div className="flex shrink-0 items-center justify-between gap-3 py-1.5">
-              {hasActionDeck && <button type="button" className="subtle-button ml-auto rounded-full px-3 py-1.5" aria-expanded={actionsOpen} aria-controls="action-drawer"
-                onClick={() => setActionsOpen(!actionsOpen)}>
-                <ChevronDown className={actionsOpen ? "" : "rotate-180"} size={15} aria-hidden="true" />
-                {actionsOpen ? "Hide suggestions" : "Show suggestions"}
+              {hasActionDeck && <button type="button" className="subtle-button ml-auto rounded-full px-3 py-1.5" aria-expanded={actionsOpen && !suggestionsHeld} aria-controls="action-drawer"
+                onClick={() => {
+                  if (suggestionsHeld) {
+                    if (!actionsOpen) setActionsOpen(true);
+                    releaseSuggestionHold();
+                  } else setActionsOpen(!actionsOpen);
+                }}>
+                <ChevronDown className={actionsOpen && !suggestionsHeld ? "" : "rotate-180"} size={15} aria-hidden="true" />
+                {actionsOpen && !suggestionsHeld ? "Hide suggestions" : "Show suggestions"}
               </button>}
             </div>}
             {isQueued && <p role="status" className="mb-3 text-sm text-stone-300">Your action plays as soon as the last turn is saved.</p>}
@@ -2383,24 +2661,57 @@ export default function GameView() {
                 </div>
               </div>
             </form>
-            <div id="action-drawer" className="pb-4" hidden={!actionsOpen || !hasActionDeck}>
+            <div id="action-drawer" className="pb-4" hidden={!actionsOpen || suggestionsHeld || !hasActionDeck}>
             {hasActionDeck && <section className="mb-3" aria-label="Possible vectors">
               <p className="sr-only">{session.activeDialogue ? "Ways to answer" : "Suggested actions"}</p>
-              <div className="suggestion-strip">
+              <div ref={suggestionStrip} className="suggestion-strip">
                 {suggestions.map((vector, index) => {
                   const text = stripStoryMarkup(vector);
-                  return <div key={index} style={{ "--order": index } as CSSProperties} className="suggestion relative flex">
-                    <button type="button" className="vector flex w-full max-w-full items-start gap-2.5 rounded-xl! py-2.5! pl-3! pr-12! text-left text-xs! leading-snug [overflow-wrap:anywhere] focus-visible:outline-offset-[-2px]!" disabled={composerLocked} onClick={() => catchingUp ? queueAction(text) : void send(vector)}>
+                  const combined = index >= baseSuggestionPairs.length ? combinedSuggestions[index - baseSuggestionPairs.length] : null;
+                  const kind = suggestionKinds[index] ?? null;
+                  const startsConversation = kind === "talk";
+                  return <div key={combined?.id ?? `${latestGmMessage?.id}-${index}`} data-suggestion-index={index}
+                    data-drop-target={suggestionDrag?.active && suggestionDrag.targetIndex === index ? "" : undefined}
+                    style={{ "--order": index } as CSSProperties}
+                    className={`suggestion relative flex ${suggestionDrag?.active && suggestionDrag.targetIndex === index ? "rounded-xl ring-2 ring-amber-300" : ""}`}>
+                    <button type="button" className={`vector flex w-full max-w-full items-start gap-2.5 rounded-xl! py-2.5! pl-3! text-left text-xs! leading-snug [overflow-wrap:anywhere] focus-visible:outline-offset-[-2px]! ${combined ? "pr-20!" : "pr-12!"}`}
+                      disabled={composerLocked}
+                      onPointerDown={(event) => onSuggestionPointerDown(event, index)}
+                      onPointerMove={onSuggestionPointerMove}
+                      onPointerUp={onSuggestionPointerUp}
+                      onPointerCancel={clearSuggestionDrag}
+                      onClick={() => {
+                        if (suppressSuggestionClick.current) {
+                          suppressSuggestionClick.current = false;
+                          return;
+                        }
+                        if (catchingUp) queueAction(text);
+                        else void send(vector, false, session?.id, undefined, { kind });
+                      }}>
                       <span className="mt-px grid size-5 shrink-0 place-items-center rounded-full border border-amber-200/30 bg-amber-200/10 text-[11px] font-semibold tabular-nums text-amber-200/90" aria-hidden="true">{index + 1}</span>
-                      <span className="min-w-0">{text}</span>
+                      <span className="min-w-0">{text}{kind && <span className={`ml-1 inline-flex align-middle ${startsConversation ? "text-amber-300" : "text-rose-300"}`}
+                        title={startsConversation ? "starts a conversation" : "risky"}>
+                        {startsConversation ? <MessageCircle size={13} aria-hidden="true" /> : <Swords size={13} aria-hidden="true" />}
+                        <span className="sr-only">{startsConversation ? "starts a conversation" : "risky"}</span>
+                      </span>}</span>
                     </button>
                     <button type="button" className="subtle-button absolute inset-y-0 right-0 w-11 rounded-r-xl text-amber-200/70! hover:text-amber-100! focus-visible:outline-offset-[-2px]!" disabled={composerLocked || Boolean(session.pendingDiceCheck)}
                       aria-label={`Edit before sending: ${text}`} title="Edit before sending" onClick={() => editSuggestion(text)}>
                       <Pencil size={14} aria-hidden="true" />
                     </button>
+                    {combined && <button type="button" className="subtle-button absolute inset-y-0 right-10 w-8 rounded-none! text-stone-300! hover:text-rose-200! focus-visible:outline-offset-[-2px]!"
+                      disabled={composerLocked} aria-label={`Remove combined suggestion ${index + 1}`} title="Remove combined suggestion"
+                      onClick={() => removeCombinedSuggestion(combined.id)}><X size={13} aria-hidden="true" /></button>}
                   </div>;
                 })}
               </div>
+              {combineHintVisible && <p className="mt-1.5 px-1 text-xs text-stone-400">{coarsePointer
+                ? "Hold and drag one suggestion onto another to combine them"
+                : "Drag one suggestion onto another to combine them"}</p>}
+              {suggestionDrag?.active && <div aria-hidden="true" className="pointer-events-none fixed z-[100] max-w-72 rounded-xl border border-amber-300/60 bg-[#30271c] px-3 py-2 text-xs text-amber-50 shadow-xl"
+                style={{ left: suggestionDrag.x + 12, top: suggestionDrag.y + 12 }}>
+                {stripStoryMarkup(suggestions[suggestionDrag.sourceIndex] ?? "")}
+              </div>}
             </section>}
             </div>
           </div>
@@ -2417,7 +2728,11 @@ export default function GameView() {
         onClose={() => setJournal(null)} savePortrait={savePortrait} generateTurnarounds={generateTurnarounds} />}
       {session && shiftPrompt?.sessionId === session.id && <ConversationShiftDialog session={session} action={shiftPrompt.action} shift={shiftPrompt.shift}
         onConfirm={() => { setShiftPrompt(null); void send(shiftPrompt.action, false, session.id, shiftPrompt); }}
-        onDecline={() => { setShiftPrompt(null); void send(shiftPrompt.action, false, session.id, { baked: shiftPrompt.baked, shift: null }); }}
+        onDecline={() => {
+          rememberDeclinedConversation(session.id, shiftPrompt.shift);
+          setShiftPrompt(null);
+          void send(shiftPrompt.action, false, session.id, { baked: shiftPrompt.baked, shift: null });
+        }}
         onCancel={() => { setShiftPrompt(null); updateInput(shiftPrompt.action, session.id); composerInput.current?.focus(); }} />}
       {session && leaveDialoguePromptId === session.id && session.activeDialogue && <ConversationShiftDialog
         session={session} action="" shift={{ joining: [], leaving: [], ends: true }}

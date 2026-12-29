@@ -19,14 +19,15 @@ function renderThoughtEmphasis(text: string): ReactNode {
   return nodes.length ? nodes : text;
 }
 
-export function InlineThoughtMarker({ thought, characterName, gmMode = true, onDeepen, onReveal }: {
+export function InlineThoughtMarker({ thought, characterName, gmMode = true, initiallyOpen = false, onDeepen, onReveal }: {
   thought: InlineThought;
   characterName: string;
   gmMode?: boolean;
+  initiallyOpen?: boolean;
   onDeepen?: () => Promise<string | null>;
   onReveal?: () => Promise<string | null>;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const [revealed, setRevealed] = useState<string | null>(null);

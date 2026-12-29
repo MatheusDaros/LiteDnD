@@ -551,7 +551,7 @@ function inlineThoughtSeeds(thoughts: ChatMessage["inlineThoughts"]): ChatMessag
 export function buildEditedTurnSession(
   current: GameSession,
   messageId: string,
-  replacement: Pick<ChatMessage, "prose" | "rawText"> & { gmTick?: string; vectors?: string[] },
+  replacement: Pick<ChatMessage, "prose" | "rawText"> & { gmTick?: string; vectors?: string[]; vectorKinds?: ChatMessage["vectorKinds"] },
 ): { session: GameSession; playerInput: string; assetCharacters: CharacterFacts[] } | null {
   if (turnRollbackBlockReason(current, messageId)) return null;
   const index = current.activeMessages.findLastIndex(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
@@ -673,7 +673,11 @@ async function extractLedgerWithRetry(args: Parameters<typeof extractLedgerUpdat
   return complete(correctedNet >= firstNet ? corrected : first);
 }
 
-export type TurnEditReplacement = Pick<ChatMessage, "prose" | "rawText"> & { gmTick?: string; vectors?: string[] };
+export type TurnEditReplacement = Pick<ChatMessage, "prose" | "rawText"> & {
+  gmTick?: string;
+  vectors?: string[];
+  vectorKinds?: ChatMessage["vectorKinds"];
+};
 
 export async function rewriteEditedTurnMemory({
   read, update, messageId, replacement, apiKey, models,
@@ -804,7 +808,7 @@ export async function runTurn({
   const createdAt = new Date().toISOString();
   const message: ChatMessage = {
     id: crypto.randomUUID(), role: "gm", turnNumber, rawText: raw, prose: parsed.prose, inlineThoughts,
-    gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors, createdAt,
+    gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors, vectorKinds: parsed.vectorKinds, createdAt,
   };
   const diceTranscript = dice ? {
     actionSummary: dice.plan.actionSummary,
@@ -1024,7 +1028,7 @@ export function switchTurnVariant({ session, messageId, canonIndex }: {
   const message: ChatMessage = {
     ...latest,
     rawText: target.rawText, prose: target.prose, thoughts: undefined, inlineThoughts: target.inlineThoughts,
-    gmTick: target.gmTick, vectors: target.vectors,
+    gmTick: target.gmTick, vectors: target.vectors, vectorKinds: target.vectorKinds,
     sceneImageId: target.sceneImageId, scenePrompt: target.scenePrompt,
     variants: latest.variants.map((variant, index) => index === latest.canonIndex
       ? { ...variant, sceneImageId: latest.sceneImageId, scenePrompt: latest.scenePrompt }
@@ -1153,7 +1157,7 @@ export async function regenerateTurn({
   const message: ChatMessage = {
     ...latest,
     rawText: raw, prose: parsed.prose, thoughts: undefined, inlineThoughts,
-    gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors, createdAt,
+    gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors, vectorKinds: parsed.vectorKinds, createdAt,
     sceneImageId: undefined, scenePrompt: undefined,
     variants: undefined, canonIndex: undefined, ledgerPatch: undefined,
     diceCheck: changedInput ? (dice ? {
@@ -1231,7 +1235,7 @@ export async function regenerateTurn({
     };
     if (!changedInput && (currentLatest.variants !== undefined || currentLatest.ledgerPatch !== undefined)) {
       const priorCanon: TurnVariant = {
-        rawText: currentLatest.rawText, prose: currentLatest.prose, gmTick: currentLatest.gmTick, vectors: currentLatest.vectors,
+        rawText: currentLatest.rawText, prose: currentLatest.prose, gmTick: currentLatest.gmTick, vectors: currentLatest.vectors, vectorKinds: currentLatest.vectorKinds,
         ledgerPatch: currentLatest.ledgerPatch, danger: currentLatest.danger, createdAt: currentLatest.createdAt,
         inlineThoughts: currentLatest.inlineThoughts,
         sceneImageId: currentLatest.sceneImageId, scenePrompt: currentLatest.scenePrompt,
@@ -1241,7 +1245,7 @@ export async function regenerateTurn({
         ? { ...variant, sceneImageId: priorCanon.sceneImageId, scenePrompt: priorCanon.scenePrompt }
         : variant) ?? [priorCanon];
       const variants = [...priorVariants, {
-        rawText: raw, prose: parsed.prose, gmTick: message.gmTick, vectors: message.vectors,
+        rawText: raw, prose: parsed.prose, gmTick: message.gmTick, vectors: message.vectors, vectorKinds: message.vectorKinds,
         ledgerPatch: message.ledgerPatch, danger, createdAt, sceneChanged: decisions.sceneChanged,
         inlineThoughts: committedMessage.inlineThoughts,
       }].slice(-8);
@@ -1461,7 +1465,7 @@ export async function runDialogueExchange({
   const gmMessage: ChatMessage = {
     id: crypto.randomUUID(), role: "gm", turnNumber, rawText: reply.prose, prose: text, dialogue: true, blockId: dialogue.blockId, createdAt: new Date().toISOString(),
     inlineThoughts,
-    ...(reply.vectors.length && !interrupt ? { vectors: reply.vectors } : {}),
+    ...(reply.vectors.length && !interrupt ? { vectors: reply.vectors, vectorKinds: reply.vectorKinds } : {}),
     ...(dice ? { diceCheck: {
       actionSummary: dice.plan.actionSummary, visibility: dice.plan.visibility,
       ...(dice.plan.visibility === "public" ? { outcome: dice.roll.outcome } : {}),

@@ -1,3 +1,5 @@
+import type { VectorKind } from "./types";
+
 const speakerLine = /^\s*[A-Z][A-Z ]{1,40}:/i;
 
 /** Splits a leading "YOU:" line from the narration that follows it. A later paragraph stays the player's only when it is more speech. */
@@ -54,6 +56,34 @@ export function singleActionVectors(vectors: readonly string[]): string[] {
   });
 }
 
+type VectorPair = { vector: string; kind: VectorKind | null };
+
+export function singleActionVectorPairs(vectors: readonly VectorPair[]): VectorPair[] {
+  const seen = new Map<string, number>();
+  const result: VectorPair[] = [];
+  for (const pair of vectors) {
+    const vector = singleActionVector(pair.vector);
+    const normalized = vector.toLowerCase();
+    const existing = seen.get(normalized);
+    if (existing !== undefined) {
+      if (!result[existing].kind && pair.kind) result[existing] = { ...result[existing], kind: pair.kind };
+      continue;
+    }
+    seen.set(normalized, result.length);
+    result.push({ vector, kind: pair.kind });
+  }
+  return result;
+}
+
+function vectorKind(vector: string): { vector: string; kind: VectorKind | null } {
+  const suffix = /\s*(?:\*\*|_)?\[(talk|danger)\](?:\*\*|_)?\.?\s*$/i.exec(vector);
+  if (!suffix) return { vector: vector.trim(), kind: null };
+  return {
+    vector: vector.slice(0, suffix.index).trimEnd(),
+    kind: suffix[1].toLowerCase() as VectorKind,
+  };
+}
+
 export function withoutVectorFooter(rawText: string): string {
   const lines: string[] = [];
   const lineStarts: number[] = [];
@@ -79,6 +109,7 @@ export function parseGmResponse(raw: string): {
   gmTick: string | null;
   prose: string;
   vectors: string[];
+  vectorKinds: (VectorKind | null)[];
 } {
   const text = raw.replace(/\+STOP_FLAG\+/gi, "").replace(/\r\n?/g, "\n");
   const opening = /<gm_tick\s*>/i.exec(text);
@@ -107,17 +138,23 @@ export function parseGmResponse(raw: string): {
     const last = markerText(lines.at(-1) ?? "").trim().replace(/^(?:#{1,6}\s*|\*\*|__)/, "").toUpperCase();
     if (last && last.length >= "POSSIBLE ".length && "POSSIBLE VECTORS:".startsWith(last)) {
       lines.pop();
-      return { gmTick, prose: withoutFooterDivider(lines), vectors: [] };
+      return { gmTick, prose: withoutFooterDivider(lines), vectors: [], vectorKinds: [] };
     }
-    return { gmTick, prose: visible.trim(), vectors: [] };
+    return { gmTick, prose: visible.trim(), vectors: [], vectorKinds: [] };
   }
 
   const vectors = lines.slice(footer + 1).flatMap((line) => {
     const item = /^\s*[1-4]\\?\.\s+(\S.*)$/.exec(line)?.[1].trim();
-    return item ? [item] : [];
+    return item ? [vectorKind(item)] : [];
   });
+  const deduplicated = singleActionVectorPairs(vectors);
 
-  return { gmTick, prose: withoutFooterDivider(lines.slice(0, footer)), vectors: singleActionVectors(vectors) };
+  return {
+    gmTick,
+    prose: withoutFooterDivider(lines.slice(0, footer)),
+    vectors: deduplicated.map(({ vector }) => vector),
+    vectorKinds: deduplicated.map(({ kind }) => kind),
+  };
 }
 
 function withoutFooterDivider(lines: string[]): string {

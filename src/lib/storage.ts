@@ -154,6 +154,16 @@ export function saveActionDeckOpen(open: boolean): void {
   write(actionDeckKey, open ? "true" : "false");
 }
 
+const suggestionCombineHintKey = "litednd:suggestion-combine-hint-dismissed";
+
+export function loadSuggestionCombineHintDismissed(): boolean {
+  return read(suggestionCombineHintKey) === "true";
+}
+
+export function saveSuggestionCombineHintDismissed(dismissed: boolean): void {
+  write(suggestionCombineHintKey, dismissed ? "true" : null);
+}
+
 const actionDraftsKey = "litednd:action-drafts";
 
 function readActionDrafts(): Record<string, string> {
@@ -745,6 +755,10 @@ const validLedgerPatch = (value: unknown) => {
 const count = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(text);
 const optionalText = (value: unknown) => value === undefined || text(value);
+const validVectorKinds = (value: unknown, vectors: unknown) => value === undefined || (
+  Array.isArray(value) && Array.isArray(vectors) && value.length === vectors.length &&
+  value.every((kind) => kind === null || kind === "talk" || kind === "danger")
+);
 const records = (value: unknown, valid: (entry: Record<string, unknown>) => boolean) =>
   Array.isArray(value) && value.every((entry) => record(entry) && valid(entry));
 
@@ -903,6 +917,7 @@ export function validBundleSession(value: unknown): value is GameSession {
       count(message.turnNumber) && (message.role === "player" || message.role === "gm" || message.role === "system") &&
       [message.gmTick, message.sceneImageId, message.scenePrompt, message.typedInput].every(optionalText) &&
       (message.vectors === undefined || strings(message.vectors)) &&
+      validVectorKinds(message.vectorKinds, message.vectors) &&
       (message.memoryRejections === undefined || strings(message.memoryRejections)) &&
       (message.diceCheck === undefined || (record(message.diceCheck) && text(message.diceCheck.actionSummary) && ["public", "secret"].includes(String(message.diceCheck.visibility)) &&
         validDiceCheckPlan(message.diceCheck.plan) && validDiceRoll(message.diceCheck.roll))) &&
@@ -915,6 +930,7 @@ export function validBundleSession(value: unknown): value is GameSession {
           [variant.gmTick, variant.sceneImageId, variant.scenePrompt].every(optionalText) &&
           (variant.sceneChanged === undefined || typeof variant.sceneChanged === "boolean") &&
           (variant.vectors === undefined || strings(variant.vectors)) &&
+          validVectorKinds(variant.vectorKinds, variant.vectors) &&
           (variant.inlineThoughts === undefined || records(variant.inlineThoughts, validInlineThought)) &&
           (variant.ledgerPatch === undefined || validLedgerPatch(variant.ledgerPatch)) &&
           (variant.danger === undefined || validDangerReading(variant.danger));

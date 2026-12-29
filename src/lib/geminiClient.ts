@@ -2069,10 +2069,15 @@ function conversationCandidates(session: GameSession, playerInput: string): Game
   return [...certain, ...uncertain].slice(0, 12);
 }
 
-export async function assessConversationShift(request: ModelRequest & { session: GameSession; playerInput: string }): Promise<ConversationShift> {
+export async function assessConversationShift(request: ModelRequest & {
+  session: GameSession;
+  playerInput: string;
+  recentlyDeclinedNames?: readonly string[];
+}): Promise<ConversationShift> {
   const { apiKey, model, session, playerInput } = request;
   const current = session.activeDialogue?.participantIds ?? [];
   const people = conversationCandidates(session, playerInput);
+  const recentlyDeclinedNames = new Set(request.recentlyDeclinedNames ?? []);
   const none = { joining: [], leaving: [], ends: false };
   const questions: Record<string, { type: "noul"; instructions: string }> = {};
   for (const [index, person] of people.entries()) {
@@ -2084,6 +2089,9 @@ export async function assessConversationShift(request: ModelRequest & { session:
         : `true ONLY if this action opens a back-and-forth talk with ${name}: the player approaches them to talk, or addresses them expecting an answer. false for a passing remark, a shouted order in a fight, talking ABOUT them, watching them, or any action whose main point is not talking` };
     if (steppedAway(session, person.id)) questions[`person_${index}`].instructions += `. ${name} left this conversation earlier: calling or fetching them back brings them in, whatever their distance`;
     else if (person.presentInScene !== true && !current.includes(person.id)) questions[`person_${index}`].instructions += `. ${name} is only possibly present: true also requires that recentTranscript leaves them within speaking distance`;
+    if (!current.length && recentlyDeclinedNames.has(person.name)) {
+      questions[`person_${index}`].instructions += `. The player recently chose to play lines to ${person.name} as ordinary actions rather than a conversation: true only if this input explicitly asks to stop and talk with them at length`;
+    }
   }
   questions.danger = { type: "noul", instructions: "true ONLY if the player character knowingly steps into immediate danger with this action: attacking or provoking someone able to fight back, charging into a fight, entering an obvious deadly hazard, or giving chase to somebody dangerous. The danger must be plain to the character and follow even if the action goes well. false when it is only dangerous if something goes wrong (stealing, sneaking, climbing, lying), when the character has no reason to expect danger, for threats and arguments, for harmless actions, and when playerHealthState says the character is dead or unconscious" };
   if (current.length) questions.ends = { type: "noul", instructions: "true ONLY if this action ends the whole conversation: the player says goodbye and goes, walks away, or turns to a different activity. false for pauses, silence, gestures, threats, a change of subject, or bringing another person into it" };

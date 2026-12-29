@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { InfoTip } from "./InfoTip";
-import { deriveRelationship, tierLabel, type AxisTier, type RelationshipAxis, type RelationshipMoment, type RelationshipReport } from "@/lib/relationships";
+import { deriveRelationship, relationshipMomentVisibleToPlayer, tierLabel, type AxisTier, type RelationshipAxis, type RelationshipMoment, type RelationshipReport } from "@/lib/relationships";
 import type { GameSession } from "@/lib/types";
 
 const MIN_RECENT_MOMENT_DELTA = 0.05;
@@ -15,7 +15,7 @@ const AXIS_META = [
 
 const MAX_TIER = 5;
 
-function changeStrength(value: number): { arrows: number; word: string } {
+export function changeStrength(value: number): { arrows: number; word: string } {
   const absolute = Math.abs(value);
   if (absolute > 0.5) return { arrows: 3, word: "sharply" };
   if (absolute >= 0.1) return { arrows: 2, word: "clearly" };
@@ -143,9 +143,7 @@ export function RelationshipCard({ session, npcId, npcName, showHiddenTruth = fa
   const journalById = new Map(session.ledger.journal.map((entry) => [entry.id, entry]));
   const playerVisibleMoments = showHiddenTruth ? report.moments : report.moments.filter(({ entryId }) => {
     const entry = journalById.get(entryId);
-    return Boolean(playerId && entry && (
-      entry.actorIds.includes(playerId) || entry.witnessIds.includes(playerId) || entry.informedIds.includes(playerId)
-    ));
+    return Boolean(entry && relationshipMomentVisibleToPlayer(entry, playerId));
   });
   const visibleMoments = playerVisibleMoments.filter(({ deltas }) =>
     Object.values(deltas).some((delta) => delta !== undefined && Math.abs(delta) >= MIN_RECENT_MOMENT_DELTA)

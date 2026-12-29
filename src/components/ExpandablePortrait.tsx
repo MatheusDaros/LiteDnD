@@ -16,7 +16,8 @@ export function ExpandablePortrait({ src, alt, sizes, className }: {
   return (
     <ZoomableImageSurface src={src} resetKey={src} surfaceClassName="relative min-h-0 touch-none overflow-hidden bg-black/35"
       surfaceStyle={{ height: "min(76dvh, 54rem)" }}
-      zoomedLabel="Zoomed portrait. Use arrow keys to pan, plus or minus to zoom, and zero to reset.">
+      zoomedLabel="Zoomed portrait. Use arrow keys to pan, plus or minus to zoom, and zero to reset."
+      onDismiss={(reset) => { reset(); dialog.current?.close(); }}>
       {({ zoom, pan, applyZoom, reset, surface, onKeyDown }) => (
         <>
           <button type="button" aria-label={`Expand ${alt}`} onClick={() => {

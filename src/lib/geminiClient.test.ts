@@ -1591,6 +1591,31 @@ describe("who assessConversationShift asks about", () => {
     expect(await ask(false, "Orsin left.")).not.toContain("person_0");
     expect(await ask(undefined, "The shed is quiet.")).not.toContain("person_0");
   });
+
+  it("adds the ordinary-action reminder only for listed people outside a conversation", async () => {
+    sdk.decide.mockReset();
+    sdk.decide.mockResolvedValue({ answers: {} });
+    await assessConversationShift({
+      apiKey: "key",
+      model: "decision",
+      playerInput: "I call them over.",
+      recentlyDeclinedNames: ["Mara Vale"],
+      session: {
+        currentSceneLabel: "Shed",
+        characterFacts: [
+          { id: "mara", name: "Mara Vale", role: "scout", presentInScene: true },
+          { id: "orsin", name: "Orsin", role: "dockmaster", presentInScene: true },
+        ],
+        activeMessages: [],
+      } as unknown as GameSession,
+    });
+
+    const questions = sdk.decide.mock.calls[0][0].questions;
+    expect(questions.person_0.instructions).toContain(
+      ". The player recently chose to play lines to Mara Vale as ordinary actions rather than a conversation: true only if this input explicitly asks to stop and talk with them at length",
+    );
+    expect(questions.person_1.instructions).not.toContain("recently chose to play lines");
+  });
 });
 
 describe("calling someone back into a conversation", () => {

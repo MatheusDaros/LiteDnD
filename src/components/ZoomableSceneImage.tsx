@@ -42,7 +42,7 @@ export function ZoomableSceneImage({ src, alt, currentImageId, galleryImageIds =
     <ZoomableImageSurface src={activeSrc} resetKey={`${currentImageId}:${galleryImageKey}:${safeIndex}`}
       surfaceClassName="relative min-h-0 flex-1 touch-none overflow-hidden bg-black/45 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-200/70"
       zoomedLabel="Zoomed scene artwork. Use arrow keys to pan, plus or minus to zoom, and zero to reset."
-      canNavigatePrevious={safeIndex > 0} canNavigateNext={safeIndex < galleryImageIds.length - 1} onNavigate={navigate}>
+      canNavigatePrevious={safeIndex > 0} canNavigateNext={safeIndex < galleryImageIds.length - 1} onNavigate={navigate} onDismiss={close}>
       {({ zoom, pan, applyZoom, reset, surface, onKeyDown }) => (
         <>
           <button type="button" aria-label={`Enlarge ${alt}`} onClick={() => {

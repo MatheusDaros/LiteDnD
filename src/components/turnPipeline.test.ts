@@ -112,6 +112,28 @@ it("keeps completed narration when Drive sync refuses its first commit", async (
   }
 });
 
+it("stores parsed suggestion kinds separately from their visible vector text", async () => {
+  const { read, update } = fixture();
+  const raw = [
+    "Fog rolls in.",
+    "---",
+    "POSSIBLE VECTORS:",
+    "1. Courier asks Orsin who signed the pass [talk]",
+    "2. Courier strikes the guard [danger]",
+  ].join("\n");
+  io.streamNarration.mockImplementationOnce(async ({ onChunk }) => {
+    onChunk(raw);
+    return raw;
+  });
+
+  await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
+
+  expect(read().activeMessages.findLast(({ role }) => role === "gm")).toMatchObject({
+    vectors: ["Courier asks Orsin who signed the pass", "Courier strikes the guard"],
+    vectorKinds: ["talk", "danger"],
+  });
+});
+
 it("shows the Google-busy progress while narration is retrying", async () => {
   const access = fixture();
   const onProgress = vi.fn();
@@ -2761,7 +2783,7 @@ describe("replies in a conversation", () => {
     }));
     io.assessDialogueInterruption.mockResolvedValue(false);
     io.streamNarration.mockImplementation(async ({ onChunk }) => {
-      const reply = "YOU: Who rang it?\nSERAH: Not me.\n\n---\nPOSSIBLE VECTORS:\n1. I press her about the bell\n2. I offer her coin";
+      const reply = "YOU: Who rang it?\nSERAH: Not me.\n\n---\nPOSSIBLE VECTORS:\n1. I press her about the bell [talk]\n2. I offer her coin [danger]";
       onChunk(reply);
       return reply;
     });
@@ -2769,7 +2791,11 @@ describe("replies in a conversation", () => {
     const onMessage = vi.fn();
     await runDialogueExchange({ ...settings, session: read(), read, update, input: "I ask who rang it", onProse, onMessage });
     const reply = read().activeMessages.at(-1);
-    expect(reply).toMatchObject({ prose: "SERAH: Not me.", vectors: ["I press her about the bell", "I offer her coin"] });
+    expect(reply).toMatchObject({
+      prose: "SERAH: Not me.",
+      vectors: ["I press her about the bell", "I offer her coin"],
+      vectorKinds: ["talk", "danger"],
+    });
     expect(reply?.rawText).not.toContain("VECTORS");
     expect(onProse.mock.lastCall?.[0]).not.toContain("VECTORS");
     expect(onMessage).toHaveBeenCalledWith(reply, read());

@@ -194,7 +194,7 @@ describe("GM transcript context", () => {
     session.activeMessages = [
       gm("old", 1, ["Mara leaves"]),
       gm("recent-one", 2, ["Mara opens the gate", "Mara draws her wand and fires at Carrow"]),
-      gm("recent-two", 3, ["Mara draws her wand", "Mara hides", "Mara opens the gate"]),
+      { ...gm("recent-two", 3, ["Mara draws her wand", "Mara hides", "Mara opens the gate"]), vectorKinds: [null, "talk", "danger"] },
     ];
     const expected = [
       "## Suggestions Already Offered",
@@ -208,6 +208,8 @@ describe("GM transcript context", () => {
     const dialogue = buildDialogueContext(session, "I ask Mara to wait.", { participantIds: ["mara"] });
 
     expect(narration).toContain(expected);
+    expect(narration).not.toContain("[talk]");
+    expect(narration).not.toContain("[danger]");
     expect(narration.indexOf("## Suggestions Already Offered")).toBeGreaterThan(narration.indexOf("## Active Chapter Transcript"));
     expect(narration).not.toContain("- Mara leaves");
     expect(dialogue).toContain(expected);
@@ -431,7 +433,7 @@ describe("encounter pace", () => {
       buildNarrationContext(fixture(), "", true),
       buildNarrationContext(inDanger(true), "I catch my breath", false),
       WORLD_SIMULATION_SYSTEM_PROMPT, DIALOGUE_SYSTEM_PROMPT,
-    ]) expect(prompt).not.toMatch(/## Pace|back-and-forth/);
+    ]) expect(prompt).not.toContain("## Pace");
   });
 });
 
@@ -585,6 +587,8 @@ Write one in most turns where an NPC who matters reacts to the player character 
     expect(DICE_GATE_INSTRUCTIONS.requires_check).toContain("Hiding, moving or handing over things when nobody who would object can see is false.");
     expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain("Every vector fits the scene as the prose leaves it: anyone it addresses is still present and reachable.");
     expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain('deceiving them is fine when the vector says it is a lie or a bluff.');
+    expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain("End a vector with the tag [talk] when taking it would open a back-and-forth conversation with someone the player character is not already talking with, or with [danger] when it knowingly steps into immediate harm, such as attacking or provoking someone able to fight back. At most one tag per vector; most vectors have none.");
+    expect(DIALOGUE_SYSTEM_PROMPT).toContain("End a vector with [talk] when it brings someone new into this conversation, or with [danger] when it knowingly steps into immediate harm; most vectors have none.");
   });
 
   it("repeats the wounds of those present beside the action, never of those elsewhere or in an opening", () => {

@@ -392,7 +392,7 @@ describe("browser storage", () => {
   });
 
   it("round-trips inline thoughts on messages and variants and rejects malformed offsets", async () => {
-    const seed = { id: "seed", characterId: "mara", text: "Not again.", offset: 4, monologue: "The old fear returns." };
+    const seed = { id: "seed", characterId: "mara", text: "Not again.", offset: 4, monologue: "The old fear returns.", shown: "I am afraid." };
     const campaign: GameSession = {
       ...session,
       activeMessages: [{
@@ -410,6 +410,9 @@ describe("browser storage", () => {
     const invalidMonologue = JSON.parse(json);
     invalidMonologue.session.activeMessages[0].inlineThoughts[0].monologue = 7;
     await expect(importSessionBundle(JSON.stringify(invalidMonologue))).rejects.toThrow("Invalid LiteDnD save");
+    const invalidShown = JSON.parse(json);
+    invalidShown.session.activeMessages[0].inlineThoughts[0].shown = 7;
+    await expect(importSessionBundle(JSON.stringify(invalidShown))).rejects.toThrow("Invalid LiteDnD save");
   });
 
   it("rejects a malformed editable turn memory snapshot in an imported save", async () => {

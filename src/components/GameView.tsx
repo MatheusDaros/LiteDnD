@@ -48,7 +48,7 @@ import { TurnDetails } from "./TurnDetails";
 import { ZoomableSceneImage } from "./ZoomableSceneImage";
 import { DiceRollReveal, type DiceReveal } from "./DiceRollReveal";
 import { Embers } from "./Embers";
-import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, asksToEndChapter, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, startNarrationRecall, switchTurnVariant, turnRollbackBlockReason, generateCharacterTurnarounds, readTurnaroundGeneration, subscribeTurnaroundGeneration, turnaroundGenerationActive, turnaroundGenerationKey, setCharacterPortrait, deepenInlineThought, inferStartingRelationshipsInBackground, inferArrivalRelationshipsInBackground, type SessionUpdate } from "./turnPipeline";
+import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, asksToEndChapter, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, startNarrationRecall, switchTurnVariant, turnRollbackBlockReason, generateCharacterTurnarounds, readTurnaroundGeneration, subscribeTurnaroundGeneration, turnaroundGenerationActive, turnaroundGenerationKey, setCharacterPortrait, deepenInlineThought, revealInlineThought, inferStartingRelationshipsInBackground, inferArrivalRelationshipsInBackground, type SessionUpdate } from "./turnPipeline";
 import { ConversationShiftDialog } from "./ConversationShiftDialog";
 import { StoryBlockFrame } from "./StoryBlockFrame";
 import { activeDanger, closingReading, dangerBlocks, inEncounter } from "@/lib/danger";
@@ -178,7 +178,9 @@ function LinkedText({ text, match, onCharacter }: { text: string } & CharacterLi
 type ThoughtPresentation = {
   markerThoughts: Map<string, InlineThought>;
   messageId: string;
-  onDeepen: (messageId: string, thoughtId: string) => Promise<string | null>;
+  gmMode: boolean;
+  onDeepen?: (messageId: string, thoughtId: string) => Promise<string | null>;
+  onReveal?: (messageId: string, thoughtId: string) => Promise<string | null>;
 };
 
 function addThoughtMarkers(text: string, thoughts: InlineThought[] | undefined, enabled: boolean): { text: string; markerThoughts: Map<string, InlineThought> } {
@@ -218,7 +220,9 @@ function LinkedTextWithThoughts({ text, presentation, ...links }: { text: string
     if (!thought) return <LinkedText key={index} text={part} {...links} />;
     const characterName = links.characters.find(({ id }) => id === thought.characterId)?.name ?? thought.characterId;
     return <InlineThoughtMarker key={index} thought={thought} characterName={characterName}
-      onDeepen={() => presentation.onDeepen(presentation.messageId, thought.id)} />;
+      gmMode={presentation.gmMode}
+      onDeepen={presentation.onDeepen ? () => presentation.onDeepen!(presentation.messageId, thought.id) : undefined}
+      onReveal={presentation.onReveal ? () => presentation.onReveal!(presentation.messageId, thought.id) : undefined} />;
   })}</>;
 }
 
@@ -263,29 +267,33 @@ const ProseParagraph = memo(function ProseParagraph({ text, match, characters, o
   </div>;
 });
 
-const Prose = memo(function Prose({ text, inlineThoughts, gmMode, messageId, onDeepen, ...links }: {
+const Prose = memo(function Prose({ text, inlineThoughts, gmMode, messageId, onDeepen, onReveal, ...links }: {
   text: string;
   inlineThoughts?: InlineThought[];
   gmMode?: boolean;
   messageId?: string;
   onDeepen?: ThoughtPresentation["onDeepen"];
+  onReveal?: ThoughtPresentation["onReveal"];
 } & CharacterLinks) {
-  const marked = useMemo(() => addThoughtMarkers(text, inlineThoughts, Boolean(gmMode && onDeepen)), [text, inlineThoughts, gmMode, onDeepen]);
+  const enabled = gmMode ? Boolean(onDeepen) : Boolean(onReveal);
+  const marked = useMemo(() => addThoughtMarkers(text, inlineThoughts, enabled), [text, inlineThoughts, enabled]);
   const paragraphs = useMemo(() => marked.text.replaceAll("**", "").split(/\n[ \t]*\n/), [marked.text]);
-  const presentation = onDeepen && messageId ? { ...marked, messageId, onDeepen } : undefined;
+  const presentation = messageId && enabled ? { ...marked, messageId, gmMode: Boolean(gmMode), onDeepen, onReveal } : undefined;
   return <div className="narrative">{paragraphs.map((paragraph, index) => <ProseParagraph key={index} text={paragraph} presentation={presentation} {...links} />)}</div>;
 });
 
-const DialogueProse = memo(function DialogueProse({ text, match, characters, onCharacter, inlineThoughts, gmMode, messageId, onDeepen }: {
+const DialogueProse = memo(function DialogueProse({ text, match, characters, onCharacter, inlineThoughts, gmMode, messageId, onDeepen, onReveal }: {
   text: string;
   inlineThoughts?: InlineThought[];
   gmMode?: boolean;
   messageId?: string;
   onDeepen?: ThoughtPresentation["onDeepen"];
+  onReveal?: ThoughtPresentation["onReveal"];
 } & CharacterLinks) {
-  const marked = useMemo(() => addThoughtMarkers(text, inlineThoughts, Boolean(gmMode && onDeepen)), [text, inlineThoughts, gmMode, onDeepen]);
+  const enabled = gmMode ? Boolean(onDeepen) : Boolean(onReveal);
+  const marked = useMemo(() => addThoughtMarkers(text, inlineThoughts, enabled), [text, inlineThoughts, enabled]);
   const segments = useMemo(() => marked.text.split(/\n+/).flatMap(splitDialogueActions), [marked.text]);
-  const presentation = onDeepen && messageId ? { ...marked, messageId, onDeepen } : undefined;
+  const presentation = messageId && enabled ? { ...marked, messageId, gmMode: Boolean(gmMode), onDeepen, onReveal } : undefined;
   return <div className="space-y-1.5">
     {segments.map((segment, index) => {
       if (segment.kind === "narration") return <div key={index} className="narrative"><p><LinkedTextWithThoughts text={segment.text} presentation={presentation} match={match} characters={characters} onCharacter={onCharacter} /></p></div>;
@@ -363,7 +371,7 @@ function ReplyVoiceButton({ speech, onListen }: { speech?: NarrationPlayback; on
   </div>;
 }
 
-function GmMessage({ message, session, painting, imageError, onPaint, onEdit, onRegenerate, onNavigateVariant, locked, speech, speechControls, onListen, gmMode, onDeepen, match, characters, onCharacter, onJournal }: {
+function GmMessage({ message, session, painting, imageError, onPaint, onEdit, onRegenerate, onNavigateVariant, locked, speech, speechControls, onListen, gmMode, onDeepen, onReveal, match, characters, onCharacter, onJournal }: {
   onJournal: (target: JournalTarget) => void;
   message: ChatMessage;
   session: GameSession;
@@ -379,6 +387,7 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
   onListen: () => void;
   gmMode?: boolean;
   onDeepen?: MessageActions["deepen"];
+  onReveal?: MessageActions["reveal"];
 } & CharacterLinks) {
   const image = useStoredImage(message.sceneImageId);
   const sceneImageGallery = useMemo(() => campaignSceneImageIds(session), [session]);
@@ -443,6 +452,7 @@ function GmMessage({ message, session, painting, imageError, onPaint, onEdit, on
         </figure>}
         <Prose text={message.prose} inlineThoughts={message.inlineThoughts} gmMode={gmMode} messageId={message.id}
           onDeepen={onDeepen ? (id, thoughtId) => onDeepen(message, thoughtId) : undefined}
+          onReveal={onReveal ? (id, thoughtId) => onReveal(message, thoughtId) : undefined}
           match={match} characters={characters} onCharacter={onCharacter} />
       </div>
       <div className="mt-3 flex max-w-2xl flex-wrap items-start gap-x-4 gap-y-2 text-xs text-stone-400">
@@ -523,6 +533,7 @@ type MessageActions = {
   paint: (message: ChatMessage) => void;
   listen: (message: ChatMessage) => void;
   deepen: (message: ChatMessage, thoughtId: string) => Promise<string | null>;
+  reveal: (message: ChatMessage, thoughtId: string) => Promise<string | null>;
   regenerate: (message: ChatMessage) => void;
   navigateVariant: (message: ChatMessage, index: number) => void;
   edit: (id: string) => void;
@@ -559,7 +570,8 @@ const CommittedMessage = memo(function CommittedMessage({
   if (message.dialogue) return <div className={message.blockId ? "max-w-2xl px-1" : "max-w-2xl rounded-xl border border-emerald-900/40 bg-emerald-950/15 px-4 py-2.5"} data-dialogue>
     <div className="text-[0.95rem] leading-relaxed whitespace-pre-wrap break-words"><DialogueProse text={message.prose} {...links}
       inlineThoughts={message.inlineThoughts} gmMode={gmMode} messageId={message.id}
-      onDeepen={(id, thoughtId) => actions.deepen(message, thoughtId)} /></div>
+      onDeepen={(id, thoughtId) => actions.deepen(message, thoughtId)}
+      onReveal={(id, thoughtId) => actions.reveal(message, thoughtId)} /></div>
     {message.diceCheck && <div className="mt-1.5 flex items-center gap-2 text-xs text-stone-400"><Dices size={12} aria-hidden="true" className="text-amber-300/80" />
       {message.diceCheck.visibility === "secret"
         ? <span>A hidden evaluation was made</span>
@@ -574,7 +586,7 @@ const CommittedMessage = memo(function CommittedMessage({
   return <GmMessage message={message} session={session} painting={painting === "pending"} locked={locked} gmMode={gmMode} {...links}
     imageError={painting === "failed" ? "Scene art unavailable. You can try painting again." : undefined}
     speech={speech} speechControls={actions.speech} onJournal={actions.journal}
-    onListen={() => actions.listen(message)} onDeepen={actions.deepen}
+    onListen={() => actions.listen(message)} onDeepen={actions.deepen} onReveal={actions.reveal}
     onEdit={canRegenerate ? () => actions.edit(message.id) : undefined}
     onRegenerate={canRegenerate ? () => actions.regenerate(message) : undefined}
     onNavigateVariant={canEditTurn ? (index) => actions.navigateVariant(message, index) : undefined}
@@ -2072,12 +2084,21 @@ export default function GameView() {
     }
     return deepenInlineThought(session.id, message.id, thoughtId, { read: () => read(session.id), update: update(session.id), apiKey: settings.apiKey, models: settings.models });
   }
-  const currentActions = useRef<Pick<MessageActions, "paint" | "listen" | "deepen" | "regenerate" | "navigateVariant" | "speech">>(null);
+  async function revealThought(message: ChatMessage, thoughtId: string) {
+    if (!session) return null;
+    if (!settings.apiKey) {
+      setShowSettings(true);
+      throw new Error("An API key is required to reveal a safe thought.");
+    }
+    return revealInlineThought(session.id, message.id, thoughtId, { read: () => read(session.id), update: update(session.id), apiKey: settings.apiKey, models: settings.models });
+  }
+  const currentActions = useRef<Pick<MessageActions, "paint" | "listen" | "deepen" | "reveal" | "regenerate" | "navigateVariant" | "speech">>(null);
   useLayoutEffect(() => {
     currentActions.current = {
       paint: paintMessage,
       listen,
       deepen: deepenThought,
+      reveal: revealThought,
       regenerate: (message) => { void regenerateGmTurn(message); },
       navigateVariant,
       speech: narrationSpeech,
@@ -2087,6 +2108,7 @@ export default function GameView() {
     paint: (message) => currentActions.current?.paint(message),
     listen: (message) => currentActions.current?.listen(message),
     deepen: async (message, thoughtId) => currentActions.current?.deepen(message, thoughtId) ?? null,
+    reveal: async (message, thoughtId) => currentActions.current?.reveal(message, thoughtId) ?? null,
     regenerate: (message) => currentActions.current?.regenerate(message),
     navigateVariant: (message, index) => currentActions.current?.navigateVariant(message, index),
     edit: setEditTurnId,

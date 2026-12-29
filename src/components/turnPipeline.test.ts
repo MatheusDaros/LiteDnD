@@ -3,7 +3,7 @@ import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } fro
 import { createCharacterMatcher } from "../lib/characterLinks";
 import { ownedImageIds } from "../lib/sessionImages";
 import { drainQueuedGenerationCosts, flushQueuedGenerationCosts } from "../lib/generationCostQueue";
-import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, turnRollbackBlockReason, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, readTurnaroundGeneration, setCharacterPortrait, switchTurnVariant, deepenInlineThought, inferStartingRelationshipsInBackground, inferArrivalRelationshipsInBackground, turnaroundGenerationKey, subscribeTurnaroundGeneration, type SessionUpdate } from "./turnPipeline";
+import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, turnRollbackBlockReason, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, readTurnaroundGeneration, setCharacterPortrait, switchTurnVariant, deepenInlineThought, revealInlineThought, inferStartingRelationshipsInBackground, inferArrivalRelationshipsInBackground, turnaroundGenerationKey, subscribeTurnaroundGeneration, type SessionUpdate } from "./turnPipeline";
 import type { DangerReading } from "../lib/types";
 import { buildDialogueContext } from "../lib/prompts";
 import { normalizePlayerMechanics, playerMechanics, rollDiceCheck, type DiceCheckPlan } from "../lib/dice";
@@ -20,6 +20,7 @@ const io = vi.hoisted(() => ({
   inferArrivalRelationships: vi.fn(),
   generateIdentityCard: vi.fn(),
   deepenNpcThought: vi.fn(),
+  revealNpcThought: vi.fn(),
   assessItemsChanged: vi.fn(),
   directSceneImagePrompt: vi.fn(),
   generateSceneImage: vi.fn(),
@@ -112,8 +113,21 @@ describe("character thoughts", () => {
     expect(read().updatedAt).toBe("2026-12-01T00:00:00.001Z");
   });
 
+  it("saves a player-safe thought on the exact seed and the canonical variant, then reuses it", async () => {
+    const { read, update } = scene({
+      canonIndex: 0,
+      variants: [{ rawText: told.rawText, prose: told.prose, createdAt: "1", inlineThoughts: [seed] }],
+    });
+    io.revealNpcThought.mockResolvedValue("I don't trust him.");
+    await expect(revealInlineThought("s", "g", "seed", { read, update, ...settings })).resolves.toBe("I don't trust him.");
+    await expect(revealInlineThought("s", "g", "seed", { read, update, ...settings })).resolves.toBe("I don't trust him.");
+    expect(io.revealNpcThought).toHaveBeenCalledOnce();
+    expect(read().activeMessages[0].inlineThoughts?.[0]).toEqual({ ...seed, shown: "I don't trust him." });
+    expect(read().activeMessages[0].variants?.[0].inlineThoughts).toEqual([{ ...seed, shown: "I don't trust him." }]);
+  });
+
   it("keeps inline thoughts through an edit only when the prose is unchanged", () => {
-    const savedThought = { ...seed, monologue: "Mara weighs her words." };
+    const savedThought = { ...seed, monologue: "Mara weighs her words.", shown: "I need time." };
     const { read } = scene({ inlineThoughts: [savedThought] });
     const unchanged = buildEditedTurnSession(read(), "g", {
       rawText: "Mara shrugs. The suggestions changed.", prose: "Mara shrugs.",
@@ -127,7 +141,7 @@ describe("character thoughts", () => {
     { label: "suggestions-only edit", prose: "Mara shrugs.", rawText: "Mara shrugs. The suggestions changed.", keepThoughts: true },
     { label: "prose edit", prose: "Mara laughs.", rawText: "Mara laughs.", keepThoughts: false },
   ])("keeps inline thoughts through a memory rewrite only when the prose is unchanged: $label", async ({ prose, rawText, keepThoughts }) => {
-    const savedThought = { ...seed, monologue: "Mara weighs her words." };
+    const savedThought = { ...seed, monologue: "Mara weighs her words.", shown: "I need time." };
     const baselineLedger = createEmptyCampaignLedger();
     const access = scene({
       inlineThoughts: [savedThought],

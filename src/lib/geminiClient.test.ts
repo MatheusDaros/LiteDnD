@@ -14,8 +14,10 @@ import {
   planDiceCheck,
   generateCharacterSuggestions,
   generateMusicTheme,
+  buildShownThoughtPrompt,
   buildDeeperThoughtPrompt,
   deepenNpcThought,
+  revealNpcThought,
   generateSceneImage,
   generateTurnaroundReferences,
   generateWorldBrief,
@@ -1765,5 +1767,46 @@ describe("Go deeper monologue prompt", () => {
     expect(call.model).toBe("gemini-helium");
     expect(call.config.thinkingConfig.thinkingLevel).toBe("LOW");
     expect(call.config.responseJsonSchema).toMatchObject({ required: ["monologue"], properties: { monologue: { type: "string" } } });
+  });
+
+  it("builds the player-safe prompt from visible prose and the player's known facts only", () => {
+    const player = { id: "pc", name: "Ari", isPlayer: true, knownFacts: ["Ari knows the ward is broken."], ignorantOf: [] };
+    const visibleMessage = {
+      ...target,
+      rawText: '<thought character="Mara">raw current seed</thought><thought character="Mara">raw prior secret</thought>',
+      prose: 'Mara steps beside Ari. <thought character="Mara">secret hidden from the scene</thought> Her hand trembles.',
+    };
+    const prompt = buildShownThoughtPrompt({
+      ...moment, characterFacts: [player, mara],
+      activeMessages: [{ ...target, rawText: "<thought>old turn secret</thought>", prose: "Old turn prose.", createdAt: "" }, visibleMessage],
+    } as unknown as GameSession, visibleMessage, mara, thought);
+
+    expect(prompt).toContain("You turn a story character's private thought into the version the player may see during normal play. Keep what the character feels about the people in the scene and the moment: fear, longing, pride, resentment, doubt. Remove anything the player character could not know: secrets, plans, schemes, hidden loyalties or identities, and names, places or events the player character has not learned. Write it in the character's first-person voice, in one or two short sentences, in the same language as the thought. Add no new feelings or facts. If nothing safe is left, write the bare feeling, such as \"I don't trust this.\" Return only the rewritten thought.");
+    expect(prompt).toContain("Character name: Mara");
+    expect(prompt).toContain("Player character name: Ari");
+    expect(prompt).toContain("Mara steps beside Ari.");
+    expect(prompt).toContain("Her hand trembles.");
+    expect(prompt).toContain("Ari knows the ward is broken.");
+    expect(prompt).toContain("Private thought: Not now.");
+    for (const excluded of ["secret hidden from the scene", "raw current seed", "raw prior secret", "old turn secret", "Old turn prose."]) {
+      expect(prompt).not.toContain(excluded);
+    }
+  });
+
+  it("reveals a nonempty safe thought, strips outer wrappers, and uses the quick LOW request", async () => {
+    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({ shown: "“*I don't trust him.*”" }) });
+    await expect(revealNpcThought({
+      apiKey, model: "gemini-helium", thinkingLevel: "high", session: moment, message: target, character: mara, thought,
+    })).resolves.toBe("I don't trust him.");
+    const call = sdk.generateContent.mock.lastCall![0];
+    expect(call.model).toBe("gemini-helium");
+    expect(call.config.thinkingConfig.thinkingLevel).toBe("LOW");
+    expect(call.config.responseJsonSchema).toMatchObject({ required: ["shown"], properties: { shown: { type: "string" } } });
+    expect((sdk.options.at(-1) as { httpOptions: { timeout: number } }).httpOptions.timeout).toBe(20_000);
+
+    sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({ shown: "  " }) });
+    await expect(revealNpcThought({
+      apiKey, model: "gemini-helium", session: moment, message: target, character: mara, thought,
+    })).rejects.toThrow("invalid thought");
   });
 });

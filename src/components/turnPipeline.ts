@@ -8,6 +8,7 @@ import {
   assessItemsChanged,
   generateIdentityCard,
   deepenNpcThought,
+  revealNpcThought,
   directSceneImagePrompt,
   evaluateTurnDecisions,
   extractLedgerUpdate,
@@ -1930,6 +1931,54 @@ export function deepenInlineThought(sessionId: string, messageId: string, though
     if (deeperThoughtJobs.get(key) === job) deeperThoughtJobs.delete(key);
   }, () => {
     if (deeperThoughtJobs.get(key) === job) deeperThoughtJobs.delete(key);
+  });
+  return job;
+}
+
+const shownThoughtJobs = new Map<string, Promise<string | null>>();
+
+export function revealInlineThought(sessionId: string, messageId: string, thoughtId: string, { read, update, apiKey, models }: SessionAccess & Settings): Promise<string | null> {
+  const key = JSON.stringify([sessionId, messageId, thoughtId]);
+  const pending = shownThoughtJobs.get(key);
+  if (pending) return pending;
+  const session = read();
+  const message = session?.activeMessages.find(({ id, role }) => id === messageId && role === "gm");
+  const thought = message?.inlineThoughts?.find(({ id }) => id === thoughtId);
+  const character = thought && session?.characterFacts.find(({ id, isPlayer }) => id === thought.characterId && !isPlayer);
+  if (!session || !message || !thought || !character) return Promise.reject(new Error("This moment is no longer part of the story."));
+  if (thought.shown) return Promise.resolve(thought.shown);
+  const job = (async () => {
+    const shown = await revealNpcThought({
+      apiKey, model: models.narrationModel, thinkingLevel: "low", session, message, character, thought,
+      onGenerationCost: costReporter(sessionId, update, message.turnNumber),
+    });
+    let saved: string | null = null;
+    update((current) => {
+      const active = current.activeMessages.find(({ id, role }) => id === messageId && role === "gm");
+      const seed = active?.inlineThoughts?.find(({ id }) => id === thoughtId);
+      if (!active || !seed) return current;
+      if (seed.shown) {
+        saved = seed.shown;
+        return current;
+      }
+      const inlineThoughts = active.inlineThoughts!.map((entry) => entry.id === thoughtId ? { ...entry, shown } : entry);
+      const variants = active.variants?.map((variant, index) => index === active.canonIndex && variant.inlineThoughts?.some(({ id }) => id === thoughtId)
+        ? { ...variant, inlineThoughts: variant.inlineThoughts.map((entry) => entry.id === thoughtId ? { ...entry, shown } : entry) }
+        : variant);
+      saved = shown;
+      return {
+        ...current,
+        activeMessages: current.activeMessages.map((entry) => entry.id === messageId
+          ? { ...entry, inlineThoughts, ...(variants ? { variants } : {}) } : entry),
+      };
+    });
+    return saved;
+  })();
+  shownThoughtJobs.set(key, job);
+  void job.then(() => {
+    if (shownThoughtJobs.get(key) === job) shownThoughtJobs.delete(key);
+  }, () => {
+    if (shownThoughtJobs.get(key) === job) shownThoughtJobs.delete(key);
   });
   return job;
 }

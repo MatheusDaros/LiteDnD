@@ -243,6 +243,7 @@ export interface InlineThought {
   text: string;
   offset: number;
   monologue?: string;
+  shown?: string;
 }
 
 export interface NpcAgenda {

@@ -638,7 +638,7 @@ it("closes an unchanged turn edit without rebuilding memory or changing monologu
   }
 });
 
-it("keeps thought markers and seeds out of player mode and places the GM marker at its saved offset", async () => {
+it("shows only lore-safe thoughts in player mode and the seed plus player version in GM Mode", async () => {
   vi.resetModules();
   const { default: GameView } = await import("./GameView");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -658,7 +658,10 @@ it("keeps thought markers and seeds out of player mode and places the GM marker 
     activeMessages: [{
       id: "thought-turn", role: "gm", turnNumber: 1, rawText: "Mara smiles.",
       prose: "Mara smiles.", createdAt: stamp,
-      inlineThoughts: [{ id: "seed", characterId: "mara", text: "I cannot let her see this.", offset: 4 }],
+      inlineThoughts: [{
+        id: "seed", characterId: "mara", text: "I cannot let her see this.", offset: 4,
+        monologue: "I will hide the key before dawn.", shown: "I don't trust him.",
+      }],
     }],
   };
   const container = document.createElement("div");
@@ -670,7 +673,15 @@ it("keeps thought markers and seeds out of player mode and places the GM marker 
     saveActiveSessionId(session.id);
     await act(async () => { root.render(createElement(GameView)); });
     expect(container.textContent).not.toContain("I cannot let her see this.");
-    expect(container.querySelector('[aria-label="Show Mara\'s thought"]')).toBeNull();
+    expect(container.textContent).not.toContain("I will hide the key before dawn.");
+    const playerMarker = container.querySelector<HTMLButtonElement>('[aria-label="Show Mara\'s thought"]');
+    expect(playerMarker).not.toBeNull();
+    await act(async () => { playerMarker?.click(); });
+    expect(container.textContent).toContain("Mara feels");
+    expect(container.textContent).toContain("I don't trust him.");
+    expect(container.textContent).not.toContain("I cannot let her see this.");
+    expect(container.textContent).not.toContain("I will hide the key before dawn.");
+    await act(async () => { playerMarker?.click(); });
     await act(async () => {
       container.querySelector<HTMLElement>('summary[aria-label="More game actions"]')?.click();
       Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
@@ -687,9 +698,12 @@ it("keeps thought markers and seeds out of player mode and places the GM marker 
     expect(marker!.compareDocumentPosition(smileText!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await act(async () => { marker?.click(); });
     expect(container.textContent).toContain("I cannot let her see this.");
+    expect(container.textContent).toContain("Player sees: I don't trust him.");
+    expect(container.textContent).toContain("Mara thinks");
     await act(async () => { container.querySelector<HTMLButtonElement>('[title="Turn off GM Mode"]')?.click(); });
     expect(container.textContent).not.toContain("I cannot let her see this.");
-    expect(container.querySelector('[aria-label="Show Mara\'s thought"]')).toBeNull();
+    expect(container.textContent).not.toContain("I will hide the key before dawn.");
+    expect(container.querySelector('[aria-label="Show Mara\'s thought"]')).not.toBeNull();
   } finally {
     await act(async () => { root.unmount(); });
     container.remove();

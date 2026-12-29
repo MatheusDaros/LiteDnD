@@ -44,6 +44,10 @@ it("keeps the dialogue action-format instruction exact", () => {
   expect(DIALOGUE_SYSTEM_PROMPT).toContain("ACTIONS: narration, sounds and gestures inside a line go in their own sentences wrapped in single asterisks, like *She glances at the stairs.*; the words after the speaker's name are only what they say aloud.");
 });
 
+it("writes NPC thoughts in most turns where a present NPC has something at stake", () => {
+  expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain("Write one in most turns where an NPC who matters reacts to the player character or to what is happening around them: when someone who matters to them does something that touches them, when a choice costs them something, or when a memory or a voice from their past presses in. Skip it only when no NPC present has anything at stake in the moment. A turn has at most two.");
+});
+
 it("voices the player's dialogue intent in third person with their name", () => {
   expect(DIALOGUE_SYSTEM_PROMPT).toContain(`Begin every response with one 'YOU:' line voicing the player's intent in third person with the player character's name, never 'I' or 'you': their actual spoken words in quotes or a brief visible action, faithfully translated, such as 'YOU: Harry tells her, "It should hold for an hour at least."'`);
 });
@@ -482,7 +486,7 @@ describe("facts the GM must not lose", () => {
     expect(WORLD_SIMULATION_SYSTEM_PROMPT.slice(thoughtsStart, WORLD_SIMULATION_SYSTEM_PROMPT.indexOf("</THOUGHT_TAGS>") + "</THOUGHT_TAGS>".length)).toBe(`<THOUGHT_TAGS>
 Like a film or anime that lets us hear a character think at a turning point, you may write an NPC's thought in hidden tags at the exact point in the prose where it happens:
 <thought character="Exact name">Their inner voice, in the first person.</thought>
-Write one at each real emotional peak: when someone who matters to an NPC does something that touches them, when a choice costs them something, or when a memory or a voice from their past presses in. A turn of routine movement or logistics has none, and a turn has at most two. A thought is one or two sentences and names what they keep from everyone: how they truly feel about the people in the scene, not only about the danger, or the pull between what they want and what they were taught or owe. It stays true to their character card, agenda and history. It names only people, places and events the story or their card has already established. Thoughts belong to the NPCs; the player character's mind belongs to the player. The player never sees these tags: the prose around them shows only what others could perceive, so the thought deepens the scene without changing what anyone in it sees or knows.
+Write one in most turns where an NPC who matters reacts to the player character or to what is happening around them: when someone who matters to them does something that touches them, when a choice costs them something, or when a memory or a voice from their past presses in. Skip it only when no NPC present has anything at stake in the moment. A turn has at most two. A thought is one or two sentences and names what they keep from everyone: how they truly feel about the people in the scene, not only about the danger, or the pull between what they want and what they were taught or owe. It stays true to their character card, agenda and history. It names only people, places and events the story or their card has already established. Thoughts belong to the NPCs; the player character's mind belongs to the player. The player never sees these tags: the prose around them shows only what others could perceive, so the thought deepens the scene without changing what anyone in it sees or knows.
 </THOUGHT_TAGS>`);
   });
 

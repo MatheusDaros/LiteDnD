@@ -2781,6 +2781,47 @@ describe("replies in a conversation", () => {
       expect(buildDialogueContext(read(), "What next?", read().activeDialogue!)).not.toContain(privateText);
     }
   });
+
+  it("keeps multiline thoughts with speaker-like lines intact", async () => {
+    const { read, update } = fixture();
+    update((session) => ({
+      ...session,
+      turnCount: 1,
+      characterFacts: [
+        { id: "pc", name: "Harry Potter", role: "local", isPlayer: true, knownFacts: [], ignorantOf: [], locationId: "", presentInScene: true },
+        { id: "mara", name: "Mara", role: "local", isPlayer: false, knownFacts: [], ignorantOf: [], locationId: "", presentInScene: true },
+      ],
+      activeDialogue: { participantIds: ["mara"], startedAtTurn: 1, volatility: "calm", exchangesSinceExtraction: 0 },
+    }));
+    io.assessDialogueInterruption.mockResolvedValue(false);
+    const reply = [
+      "YOU: Harry tells Mara, I'll stay until sunrise.",
+      "MARA: Then I will keep the lantern lit.",
+      '<thought character="Mara">',
+      "I should have told him about the letter.",
+      "Harry: I know he already read it.",
+      "</thought>",
+      "MARA: She looks back toward the door.",
+    ].join("\n");
+    io.streamNarration.mockImplementationOnce(async ({ onChunk }) => {
+      onChunk(reply);
+      return reply;
+    });
+    const onProse = vi.fn();
+
+    await runDialogueExchange({ ...settings, session: read(), read, update, input: "I will stay.", onProse });
+
+    const gm = read().activeMessages.at(-1)!;
+    expect(gm.prose).not.toContain("I should have told him");
+    expect(gm.prose).not.toContain("Harry: I know he already read it.");
+    expect(gm.inlineThoughts).toHaveLength(1);
+    expect(gm.inlineThoughts?.[0]).toMatchObject({
+      id: expect.any(String), characterId: "mara",
+      text: "I should have told him about the letter. Harry: I know he already read it.",
+    });
+    expect(gm.rawText).not.toContain("I should have told him");
+    expect(onProse.mock.calls.flat().join("\n")).not.toContain("Harry: I know he already read it.");
+  });
 });
 
 describe("who can join a conversation", () => {

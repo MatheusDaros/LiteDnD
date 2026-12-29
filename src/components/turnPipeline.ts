@@ -1433,7 +1433,11 @@ export async function runDialogueExchange({
     }),
     onGenerationCost,
   }, onProse, onProgress, true, session.characterFacts);
-  const dialogueReply = stripDialogueMarkup(proseWithThoughts).trim() || proseWithThoughts;
+  const dialogueWithSingleLineThoughts = proseWithThoughts.replace(
+    /(<thought\b[^>]*>)([\s\S]*?)(<\/thought>)/gi,
+    (_match, opening: string, body: string, closing: string) => `${opening}${body.replace(/\s+/g, " ").trim()}${closing}`,
+  );
+  const dialogueReply = stripDialogueMarkup(dialogueWithSingleLineThoughts).trim() || dialogueWithSingleLineThoughts;
   // the narrator voices the player's intent as a YOU: line — surface it as the player's rendered line
   const { voicedIntent, rest } = splitVoicedIntent(dialogueReply);
   const visibleVoicedIntent = voicedIntent ? extractInlineThoughts(voicedIntent, session.characterFacts).prose : undefined;

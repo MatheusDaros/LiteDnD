@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { InfoTip } from "./InfoTip";
-import { deriveRelationship, type RelationshipMoment, type RelationshipReport } from "@/lib/relationships";
+import { deriveRelationship, meterPosition, tiersFor, type RelationshipMoment, type RelationshipReport } from "@/lib/relationships";
 import type { GameSession } from "@/lib/types";
+
+const MIN_RECENT_MOMENT_DELTA = 0.05;
 
 const AXIS_META = [
   { key: "trust" as const, label: "Trust" },
@@ -15,11 +17,13 @@ function formatSignedValue(value: number): string {
   if (value === 0) return "0";
   const absolute = Math.abs(value);
   const nearestHalf = Math.round(absolute * 2) / 2;
+  const rounded = Number(absolute.toFixed(2));
+  if (rounded === 0) return "0";
   const magnitude = Math.abs(absolute - nearestHalf) < 1e-9
     ? Number.isInteger(nearestHalf)
       ? String(nearestHalf)
       : `${Math.floor(nearestHalf) || ""}½`
-    : absolute.toFixed(1);
+    : rounded.toFixed(2).replace(/\.?0+$/, "");
   return `${value > 0 ? "+" : "−"}${magnitude}`;
 }
 
@@ -28,7 +32,11 @@ function DivergingMeters({ report }: { report: RelationshipReport }) {
     {AXIS_META.map(({ key, label }) => {
       const score = report.axes[key];
       const tier = report.tiers[key];
-      const width = `${Math.min(Math.abs(score), 8) / 16 * 100}%`;
+      const tiers = tiersFor(key);
+      const position = meterPosition(score, tiers) * 100;
+      const zeroPosition = meterPosition(0, tiers) * 100;
+      const left = score < 0 ? position : zeroPosition;
+      const width = Math.abs(position - zeroPosition);
       return <div key={key}>
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-sm font-medium text-stone-200">{label}</span>
@@ -39,8 +47,13 @@ function DivergingMeters({ report }: { report: RelationshipReport }) {
         </div>
         <div className="relative mt-1.5 h-2 rounded-full bg-stone-800" role="img" aria-label={`${label}: ${formatSignedValue(score)}, ${tier.label}`}>
           <div className={`absolute inset-y-0 rounded-full ${score >= 0 ? "bg-emerald-400/80" : "bg-rose-400/80"}`}
-            style={score < 0 ? { right: "50%", width } : { left: "50%", width }} />
-          <div className="absolute inset-y-0 left-1/2 z-10 w-px bg-stone-500" />
+            style={{ left: `${left}%`, width: `${width}%` }} />
+          {tiers.slice(1).map(({ key: tierKey, min }) => (
+            <div key={tierKey} aria-hidden="true" className="absolute inset-y-0 z-10 w-px bg-stone-500/40"
+              style={{ left: `${meterPosition(min, tiers) * 100}%` }} />
+          ))}
+          <div aria-hidden="true" className="absolute inset-y-0 z-10 w-px bg-stone-500"
+            style={{ left: `${zeroPosition}%` }} />
         </div>
       </div>;
     })}
@@ -92,12 +105,15 @@ export function RelationshipCard({ session, npcId, npcName, showHiddenTruth = fa
   const report = deriveRelationship(session, npcId);
   const playerId = session.characterFacts.find((character) => character.isPlayer)?.id;
   const journalById = new Map(session.ledger.journal.map((entry) => [entry.id, entry]));
-  const visibleMoments = showHiddenTruth ? report.moments : report.moments.filter(({ entryId }) => {
+  const playerVisibleMoments = showHiddenTruth ? report.moments : report.moments.filter(({ entryId }) => {
     const entry = journalById.get(entryId);
     return Boolean(playerId && entry && (
       entry.actorIds.includes(playerId) || entry.witnessIds.includes(playerId) || entry.informedIds.includes(playerId)
     ));
   });
+  const visibleMoments = playerVisibleMoments.filter(({ deltas }) =>
+    Object.values(deltas).some((delta) => delta !== undefined && Math.abs(delta) >= MIN_RECENT_MOMENT_DELTA)
+  );
   return (
     <section className="space-y-3" aria-label={`Relationship with ${npcName}`}>
       <div className="flex items-center gap-1.5">

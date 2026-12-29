@@ -31,40 +31,69 @@ export interface RelationshipReport {
   moments: RelationshipMoment[];
 }
 
-interface TierDef {
+export type RelationshipAxis = "trust" | "warmth" | "respectFear";
+
+export interface RelationshipTierDefinition {
   min: number;
   key: string;
   label: string;
 }
 
-const TRUST_TIERS: TierDef[] = [
+const TRUST_TIERS: RelationshipTierDefinition[] = [
   { min: -Infinity, key: "hostile", label: "Hostile" },
   { min: -6, key: "wary", label: "Wary" },
-  { min: -1.5, key: "neutral", label: "Neutral" },
+  { min: -2, key: "neutral", label: "Neutral" },
   { min: 2, key: "familiar", label: "Familiar" },
   { min: 6, key: "trusted", label: "Trusted" },
   { min: 14, key: "confidant", label: "Confidant" },
 ];
 
-const WARMTH_TIERS: TierDef[] = [
+const WARMTH_TIERS: RelationshipTierDefinition[] = [
   { min: -Infinity, key: "hateful", label: "Hateful" },
   { min: -6, key: "cold", label: "Cold" },
-  { min: -1.5, key: "neutral", label: "Neutral" },
+  { min: -2, key: "neutral", label: "Neutral" },
   { min: 2, key: "warm", label: "Warm" },
   { min: 6, key: "close", label: "Close" },
   { min: 14, key: "devoted", label: "Devoted" },
 ];
 
-const RESPECT_FEAR_TIERS: TierDef[] = [
+const RESPECT_FEAR_TIERS: RelationshipTierDefinition[] = [
   { min: -Infinity, key: "contemptuous", label: "Contemptuous" },
   { min: -6, key: "dismissive", label: "Dismissive" },
-  { min: -1.5, key: "neutral", label: "Neutral" },
+  { min: -2, key: "neutral", label: "Neutral" },
   { min: 2, key: "respectful", label: "Respectful" },
   { min: 6, key: "deferential", label: "Deferential" },
   { min: 14, key: "fearing", label: "Fearing" },
 ];
 
-function tierFor(score: number, tiers: TierDef[]): AxisTier {
+export function tiersFor(axis: RelationshipAxis): readonly RelationshipTierDefinition[] {
+  switch (axis) {
+    case "trust": return TRUST_TIERS;
+    case "warmth": return WARMTH_TIERS;
+    case "respectFear": return RESPECT_FEAR_TIERS;
+  }
+}
+
+export function meterPosition(score: number, tiers: readonly RelationshipTierDefinition[]): number {
+  if (!Number.isFinite(score)) return score === Number.POSITIVE_INFINITY ? 1 : 0;
+  const finiteTiers = tiers.slice(1);
+  if (finiteTiers.length < 2) return 0;
+  const lowest = finiteTiers[0].min;
+  const next = finiteTiers[1].min;
+  const top = finiteTiers[finiteTiers.length - 1].min;
+  const belowTop = finiteTiers[finiteTiers.length - 2].min;
+  const lowerBound = lowest - 2 * (next - lowest);
+  const upperBound = top + 2 * (top - belowTop);
+  if (score <= lowerBound) return 0;
+  if (score >= upperBound) return 1;
+
+  const boundaries = [lowerBound, ...finiteTiers.map(({ min }) => min), upperBound];
+  let index = 0;
+  while (index < tiers.length - 1 && score > boundaries[index + 1]) index += 1;
+  return (index + (score - boundaries[index]) / (boundaries[index + 1] - boundaries[index])) / tiers.length;
+}
+
+function tierFor(score: number, tiers: readonly RelationshipTierDefinition[]): AxisTier {
   let index = 0;
   for (let i = 0; i < tiers.length; i += 1) {
     if (score >= tiers[i].min) index = i;
@@ -76,9 +105,6 @@ function tierFor(score: number, tiers: TierDef[]): AxisTier {
   const span = next.min - floor;
   return { key: current.key, label: current.label, progress: Math.max(0, Math.min(1, (score - floor) / span)) };
 }
-
-type Axis = "trust" | "warmth" | "respectFear";
-
 
 /**
  * Derives the player's relationship with one NPC from extraction-classified social impacts.
@@ -111,7 +137,7 @@ export function deriveRelationship(session: Pick<GameSession, "ledger">, npcId: 
   }).sort((a, b) => a.turnNumber - b.turnNumber);
 
   const axes: RelationshipAxes = { trust: 0, warmth: 0, respectFear: 0 };
-  const driverScores: Record<Axis, Array<{ text: string; weight: number }>> = { trust: [], warmth: [], respectFear: [] };
+  const driverScores: Record<RelationshipAxis, Array<{ text: string; weight: number }>> = { trust: [], warmth: [], respectFear: [] };
 
   for (const entry of relevant) {
     const target = (entry.socialImpact?.targets ?? []).find((candidate) => candidate.id === npcId);
@@ -124,7 +150,7 @@ export function deriveRelationship(session: Pick<GameSession, "ledger">, npcId: 
     }
   }
 
-  const drivers = (axis: Axis) => driverScores[axis]
+  const drivers = (axis: RelationshipAxis) => driverScores[axis]
     .sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight))
     .slice(0, 3)
     .map(({ text }) => text);
@@ -144,5 +170,5 @@ export function deriveRelationship(session: Pick<GameSession, "ledger">, npcId: 
 /** One compact line of stance guidance for planner/narration contexts. */
 export function relationshipStanceLine(session: Pick<GameSession, "ledger">, npcId: string, npcName: string): string {
   const report = deriveRelationship(session, npcId);
-  return `${npcName}'s stance toward the player: trust ${report.tiers.trust.label.toLowerCase()} (${report.axes.trust.toFixed(1)}), warmth ${report.tiers.warmth.label.toLowerCase()} (${report.axes.warmth.toFixed(1)}), respect ${report.tiers.respectFear.label.toLowerCase()} (${report.axes.respectFear.toFixed(1)})`;
+  return `${npcName}'s stance toward the player: trust ${report.tiers.trust.label.toLowerCase()} (${report.axes.trust.toFixed(2)}), warmth ${report.tiers.warmth.label.toLowerCase()} (${report.axes.warmth.toFixed(2)}), respect ${report.tiers.respectFear.label.toLowerCase()} (${report.axes.respectFear.toFixed(2)})`;
 }

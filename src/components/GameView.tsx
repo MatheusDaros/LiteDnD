@@ -27,6 +27,7 @@ import { DictationButton } from "./DictationButton";
 import { DriveBackupPanel } from "./DriveBackupPanel";
 import { PlaytestTools } from "./PlaytestTools";
 import { PLAYTEST } from "@/lib/playtest";
+import { record as recordPlaytestEvent } from "@/lib/playtestRecorder";
 import { DriveBackupSuggestion } from "./DriveBackupSuggestion";
 import { useNarrationSpeech, type NarrationPlayback } from "./useNarrationSpeech";
 import { useCoarsePointer } from "./useCoarsePointer";
@@ -48,7 +49,7 @@ import { TurnDetails } from "./TurnDetails";
 import { ZoomableSceneImage } from "./ZoomableSceneImage";
 import { DiceRollReveal, type DiceReveal } from "./DiceRollReveal";
 import { Embers } from "./Embers";
-import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, asksToEndChapter, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, startNarrationRecall, switchTurnVariant, turnRollbackBlockReason, generateCharacterTurnarounds, readTurnaroundGeneration, subscribeTurnaroundGeneration, turnaroundGenerationActive, turnaroundGenerationKey, setCharacterPortrait, deepenInlineThought, inferStartingRelationshipsInBackground, inferArrivalRelationshipsInBackground, type SessionUpdate } from "./turnPipeline";
+import { cancelDiceCheck, closeConversationShift, commitDiceRoll, compressionProposal, confirmChapter, ensureCharacterPortrait, exitDialogue, asksToEndChapter, openConversationShift, paintScene, prepareDiceForTurn, regenerateTurn, rewriteEditedTurnMemory, runDialogueExchange, runTurn, startNarrationRecall, switchTurnVariant, turnRollbackBlockReason, generateCharacterTurnarounds, readTurnaroundGeneration, subscribeTurnaroundGeneration, turnaroundGenerationActive, turnaroundGenerationKey, setCharacterPortrait, deepenInlineThought, inferStartingRelationshipsInBackground, inferArrivalRelationshipsInBackground, TurnCommitError, type SessionUpdate } from "./turnPipeline";
 import { ConversationShiftDialog } from "./ConversationShiftDialog";
 import { StoryBlockFrame } from "./StoryBlockFrame";
 import { activeDanger, closingReading, dangerBlocks, inEncounter } from "@/lib/danger";
@@ -69,6 +70,18 @@ function nextTimestampAfter(previous: string): string {
   const previousMs = Date.parse(previous);
   const nextMs = Number.isFinite(previousMs) ? Math.max(Date.now(), previousMs + 1) : Date.now();
   return new Date(nextMs).toISOString();
+}
+
+function turnFailureReason(error: unknown): string {
+  if (error instanceof TurnCommitError) return error.reason;
+  return (error instanceof Error ? error.message : String(error)).slice(0, 400);
+}
+
+function turnFailureMessage(error: unknown): string {
+  if (error instanceof TurnCommitError && error.reason === "stale") {
+    return "The story changed on another device while this turn was being written, so this action wasn't added. Check the latest story before sending it again.";
+  }
+  return error instanceof TurnCommitError ? error.message : describeTurnFailure(error);
 }
 
 type CampaignsState = {
@@ -794,6 +807,7 @@ export default function GameView() {
   const coarsePointer = useCoarsePointer();
   const setupOpen = useRef(false);
   const pendingDiceRecall = useRef<PendingDiceRecall | null>(null);
+  const turnAbortController = useRef<AbortController | null>(null);
   const thread = useRef<HTMLDivElement>(null);
   const composerInput = useRef<HTMLTextAreaElement>(null);
   const topbarMenu = useRef<HTMLDetailsElement>(null);
@@ -841,6 +855,7 @@ export default function GameView() {
     installErrorLog();
     settingsRef.current = settings;
   }, [settings]);
+  useEffect(() => () => turnAbortController.current?.abort(), [sessionId]);
 
   const scrollIfFollowing = useCallback(() => {
     const element = thread.current;
@@ -883,7 +898,10 @@ export default function GameView() {
     };
   }, [atMenu]);
 
-  useEffect(() => () => queuedActionStore.write(null), []);
+  useEffect(() => () => {
+    queuedActionStore.write(null);
+    turnAbortController.current?.abort();
+  }, []);
 
   function updateInput(text: string, sessionId = session?.id) {
     queuedActionStore.write(null);
@@ -989,6 +1007,7 @@ export default function GameView() {
   }
 
   function selectSession(id: string | null) {
+    turnAbortController.current?.abort();
     queuedActionStore.write(null);
     saveActiveSessionId(id);
     const next = { ...campaignStore.read(), activeId: id };
@@ -1618,6 +1637,7 @@ export default function GameView() {
     saveActionDraft(target.id, localRequest ? "" : action);
     let recorded = false;
     let settled = true;
+    let turnController: AbortController | null = null;
     const recordTurn: SessionUpdate = (transform, options) => {
       const next = update(target.id)(transform, options);
       if (!recorded && next && (next.pendingDiceCheck || next.turnCount !== target.turnCount || next.activeMessages.length !== target.activeMessages.length)) {
@@ -1716,10 +1736,13 @@ export default function GameView() {
           setNotice(result.memoriesPreserved ? "The scene interrupts — the conversation is cut short." : `The scene interrupts. ${CONVERSATION_KEPT} Leave it to try again.`);
         } else settled = await closeConversation(target.id, decided?.shift, dice?.roll);
       } else {
+        turnController = new AbortController();
+        turnAbortController.current = turnController;
         const played = await runTurn({
           session: scene, input: bakedAction, typedInput: action, opening, startsDanger: Boolean(decided?.shift?.danger), apiKey: settings.apiKey, models: settings.models,
           autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
           read: () => read(target.id), update: recordTurn,
+          signal: turnController.signal,
           dice, recall,
           onProgress: advanceStreamPhase,
           onProse: publishStreamProse,
@@ -1737,17 +1760,25 @@ export default function GameView() {
       }
     } catch (error) {
       settled = false;
-      const turnSaved = read(target.id)?.turnCount !== target.turnCount;
-      if (!turnSaved && !localRequest) {
-        updateInput(action, target.id);
-        // these describe a turn that never happened
+      if (!localRequest) recordPlaytestEvent("turn-failed", { reason: turnFailureReason(error) });
+      if (!turnController?.signal.aborted) {
+        const current = read(target.id);
+        const stale = error instanceof TurnCommitError && error.reason === "stale";
+        const turnSaved = !stale && current !== null && current.turnCount !== target.turnCount;
+        if (!turnSaved && !localRequest && !stale) {
+          updateInput(action, target.id);
+          // these describe a turn that never happened
+        }
+        showError(localRequest
+          ? "The chapter request could not be saved."
+          : stale
+            ? turnFailureMessage(error)
+          : turnSaved
+            ? "Your turn was saved, but its follow-up work could not finish."
+            : `${turnFailureMessage(error)} ${opening ? "Nothing was lost, so you can press Begin Story again." : "Your action is still in the box below."}`);
       }
-      showError(localRequest
-        ? "The chapter request could not be saved."
-        : turnSaved
-          ? "Your turn was saved, but its follow-up work could not finish."
-          : `${describeTurnFailure(error)} ${opening ? "Nothing was lost, so you can press Begin Story again." : "Your action is still in the box below."}`);
     } finally {
+      if (turnAbortController.current === turnController) turnAbortController.current = null;
       usingRecall = false;
       operationStore.write(null);
       streamStore.write(null);
@@ -1768,6 +1799,7 @@ export default function GameView() {
     }
     operationStore.write("turn");
     setNotice("");
+    let turnController: AbortController | null = null;
     let settled = true;
     try {
       const committed = commitDiceRoll(target, update(target.id));
@@ -1802,11 +1834,14 @@ export default function GameView() {
           setNotice(result.memoriesPreserved ? "The scene interrupts — the conversation is cut short." : `The scene interrupts. ${CONVERSATION_KEPT} Leave it to try again.`);
         } else settled = await closeConversation(target.id, target.pendingDiceCheck.conversationShift, committed.roll);
       } else {
+        turnController = new AbortController();
+        turnAbortController.current = turnController;
         const scene = await runTurn({
           session: current, input: committed.plan.playerInput, typedInput: committed.typedInput, opening: false, startsDanger: Boolean(target.pendingDiceCheck.conversationShift?.danger),
           apiKey: settings.apiKey, models: settings.models,
           autoCharacterPortraits: () => settingsRef.current.ui.autoCharacterPortraits,
           read: () => read(target.id), update: update(target.id),
+          signal: turnController.signal,
           dice: committed, recall,
           onProgress: advanceStreamPhase,
           onProse: publishStreamProse,
@@ -1824,10 +1859,18 @@ export default function GameView() {
       }
     } catch (error) {
       settled = false;
-      showError(read(target.id)?.turnCount !== target.turnCount
-        ? "Your turn was saved, but its follow-up work could not finish."
-        : `${describeTurnFailure(error)} Your roll is saved, so trying again will not roll again.`);
+      recordPlaytestEvent("turn-failed", { reason: turnFailureReason(error) });
+      if (!turnController?.signal.aborted) {
+        const current = read(target.id);
+        const stale = error instanceof TurnCommitError && error.reason === "stale";
+        showError(stale
+          ? turnFailureMessage(error)
+          : current && current.turnCount !== target.turnCount
+            ? "Your turn was saved, but its follow-up work could not finish."
+            : `${turnFailureMessage(error)} Your roll is saved, so trying again will not roll again.`);
+      }
     } finally {
+      if (turnAbortController.current === turnController) turnAbortController.current = null;
       operationStore.write(null);
       streamStore.write(null);
       playQueuedAction(target.id, settled);

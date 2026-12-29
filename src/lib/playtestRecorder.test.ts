@@ -25,6 +25,23 @@ it("leaves out embedded pictures but keeps the text around them", () => {
   expect(JSON.parse(lines).session).toEqual({ portrait: "[image/png, 7024 characters]", name: "Tomas", icon: "data:image/png;base64,AAAA" });
 });
 
+it("keeps visibility and failed-turn events in the recorded batch", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", fetchMock);
+  recorder.record("visibility", { state: "hidden" });
+  recorder.record("visibility", { state: "visible" });
+  recorder.record("turn-failed", { reason: "commit-refused" });
+
+  expect(await recorder.flushPlaytest()).toBe(true);
+  const body = fetchMock.mock.calls[0][1].body as Blob;
+  const sent = await new Response(body.stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  expect(sent.split("\n").map((line) => JSON.parse(line))).toMatchObject([
+    { kind: "visibility", state: "hidden" },
+    { kind: "visibility", state: "visible" },
+    { kind: "turn-failed", reason: "commit-refused" },
+  ]);
+});
+
 it("sends a failed batch again under the same number, then moves on", async () => {
   const fetchMock = vi.fn().mockResolvedValueOnce(new Response(null, { status: 503 })).mockImplementation(async () => new Response(null, { status: 204 }));
   vi.stubGlobal("fetch", fetchMock);

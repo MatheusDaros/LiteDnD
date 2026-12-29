@@ -10,10 +10,10 @@ import type { GameSession } from "./types";
 export type RelationshipAxes = { trust: number; warmth: number; respectFear: number };
 
 export type AxisTier = {
+  tier: number;
+  points: number;
   key: string;
   label: string;
-  /** Progress within the tier toward the next one, 0..1; 1 at the top tier. */
-  progress: number;
 };
 
 export type RelationshipMoment = {
@@ -33,77 +33,90 @@ export interface RelationshipReport {
 
 export type RelationshipAxis = "trust" | "warmth" | "respectFear";
 
-export interface RelationshipTierDefinition {
-  min: number;
-  key: string;
-  label: string;
+const POINTS_PER_UNIT = 50;
+const MAX_TIER = 5;
+const DEMOTED_POINTS = 90;
+const MIN_GAIN_AT_TIER: Partial<Record<number, number>> = { 3: 0.1, 4: 0.25 };
+
+type TierTag = Pick<AxisTier, "key" | "label">;
+
+const TIER_TAGS: Record<RelationshipAxis, readonly TierTag[]> = {
+  trust: [
+    { key: "stranger", label: "Stranger" },
+    { key: "familiar", label: "Familiar" },
+    { key: "trusted", label: "Trusted" },
+    { key: "confidant", label: "Confidant" },
+    { key: "steadfast", label: "Steadfast" },
+    { key: "unbreakable", label: "Unbreakable" },
+  ],
+  warmth: [
+    { key: "neutral", label: "Neutral" },
+    { key: "friendly", label: "Friendly" },
+    { key: "close", label: "Close" },
+    { key: "devoted", label: "Devoted" },
+    { key: "beloved", label: "Beloved" },
+    { key: "soulbound", label: "Soulbound" },
+  ],
+  respectFear: [
+    { key: "neutral", label: "Neutral" },
+    { key: "respectful", label: "Respectful" },
+    { key: "admiring", label: "Admiring" },
+    { key: "deferential", label: "Deferential" },
+    { key: "reverent", label: "Reverent" },
+    { key: "awed", label: "Awed" },
+  ],
+};
+
+const NEGATIVE_TIER_ZERO_TAGS: Record<RelationshipAxis, { hostile: TierTag; wary: TierTag }> = {
+  trust: {
+    hostile: { key: "hostile", label: "Hostile" },
+    wary: { key: "wary", label: "Wary" },
+  },
+  warmth: {
+    hostile: { key: "hateful", label: "Hateful" },
+    wary: { key: "cold", label: "Cold" },
+  },
+  respectFear: {
+    hostile: { key: "contemptuous", label: "Contemptuous" },
+    wary: { key: "dismissive", label: "Dismissive" },
+  },
+};
+
+function tierTag(axis: RelationshipAxis, tier: number, points: number): TierTag {
+  if (tier > 0) return TIER_TAGS[axis][tier];
+  if (points <= -50) return NEGATIVE_TIER_ZERO_TAGS[axis].hostile;
+  if (points < 0) return NEGATIVE_TIER_ZERO_TAGS[axis].wary;
+  return TIER_TAGS[axis][0];
 }
 
-const TRUST_TIERS: RelationshipTierDefinition[] = [
-  { min: -Infinity, key: "hostile", label: "Hostile" },
-  { min: -6, key: "wary", label: "Wary" },
-  { min: -2, key: "neutral", label: "Neutral" },
-  { min: 2, key: "familiar", label: "Familiar" },
-  { min: 6, key: "trusted", label: "Trusted" },
-  { min: 14, key: "confidant", label: "Confidant" },
-];
+function deriveAxisTier(axis: RelationshipAxis, entries: readonly { target: Partial<RelationshipAxes> }[]): AxisTier {
+  let tier = 0;
+  let points = 0;
 
-const WARMTH_TIERS: RelationshipTierDefinition[] = [
-  { min: -Infinity, key: "hateful", label: "Hateful" },
-  { min: -6, key: "cold", label: "Cold" },
-  { min: -2, key: "neutral", label: "Neutral" },
-  { min: 2, key: "warm", label: "Warm" },
-  { min: 6, key: "close", label: "Close" },
-  { min: 14, key: "devoted", label: "Devoted" },
-];
+  for (const { target } of entries) {
+    const delta = target[axis];
+    if (typeof delta !== "number" || delta === 0) continue;
 
-const RESPECT_FEAR_TIERS: RelationshipTierDefinition[] = [
-  { min: -Infinity, key: "contemptuous", label: "Contemptuous" },
-  { min: -6, key: "dismissive", label: "Dismissive" },
-  { min: -2, key: "neutral", label: "Neutral" },
-  { min: 2, key: "respectful", label: "Respectful" },
-  { min: 6, key: "deferential", label: "Deferential" },
-  { min: 14, key: "fearing", label: "Fearing" },
-];
+    if (delta > 0) {
+      if (tier < MAX_TIER && delta < (MIN_GAIN_AT_TIER[tier] ?? 0)) continue;
+      points += delta * POINTS_PER_UNIT / 2 ** tier;
+      if (tier === MAX_TIER) points = Math.min(100, points);
+      else if (points >= 100) {
+        tier += 1;
+        points = 0;
+      }
+      continue;
+    }
 
-export function tiersFor(axis: RelationshipAxis): readonly RelationshipTierDefinition[] {
-  switch (axis) {
-    case "trust": return TRUST_TIERS;
-    case "warmth": return WARMTH_TIERS;
-    case "respectFear": return RESPECT_FEAR_TIERS;
+    points += delta * POINTS_PER_UNIT;
+    if (tier === 0) points = Math.max(-100, points);
+    else if (points < 0) {
+      tier -= 1;
+      points = DEMOTED_POINTS;
+    }
   }
-}
 
-export function meterPosition(score: number, tiers: readonly RelationshipTierDefinition[]): number {
-  if (!Number.isFinite(score)) return score === Number.POSITIVE_INFINITY ? 1 : 0;
-  const finiteTiers = tiers.slice(1);
-  if (finiteTiers.length < 2) return 0;
-  const lowest = finiteTiers[0].min;
-  const next = finiteTiers[1].min;
-  const top = finiteTiers[finiteTiers.length - 1].min;
-  const belowTop = finiteTiers[finiteTiers.length - 2].min;
-  const lowerBound = lowest - 2 * (next - lowest);
-  const upperBound = top + 2 * (top - belowTop);
-  if (score <= lowerBound) return 0;
-  if (score >= upperBound) return 1;
-
-  const boundaries = [lowerBound, ...finiteTiers.map(({ min }) => min), upperBound];
-  let index = 0;
-  while (index < tiers.length - 1 && score > boundaries[index + 1]) index += 1;
-  return (index + (score - boundaries[index]) / (boundaries[index + 1] - boundaries[index])) / tiers.length;
-}
-
-function tierFor(score: number, tiers: readonly RelationshipTierDefinition[]): AxisTier {
-  let index = 0;
-  for (let i = 0; i < tiers.length; i += 1) {
-    if (score >= tiers[i].min) index = i;
-  }
-  const current = tiers[index];
-  const next = tiers[index + 1];
-  if (!next) return { key: current.key, label: current.label, progress: 1 };
-  const floor = current.min === -Infinity ? Math.min(score, next.min - 1) : current.min;
-  const span = next.min - floor;
-  return { key: current.key, label: current.label, progress: Math.max(0, Math.min(1, (score - floor) / span)) };
+  return { tier, points, ...tierTag(axis, tier, points) };
 }
 
 /**
@@ -115,7 +128,8 @@ export function deriveRelationship(session: Pick<GameSession, "ledger">, npcId: 
   // only explicit targets accumulate: when extraction judges that witnessing or hearing
   // about an act moves a bystander, it includes that character in targetIds with the
   // magnitude it judges right for them — the reducer applies no access attenuation of its own
-  const moments = (session.ledger?.journal ?? [])
+  const journal = session.ledger?.journal ?? [];
+  const moments = journal
     .flatMap((entry, journalIndex): Array<RelationshipMoment & { journalIndex: number }> => {
       if (entry.status !== "active") return [];
       const target = (entry.socialImpact?.targets ?? []).find((candidate) => candidate.id === npcId);
@@ -131,17 +145,18 @@ export function deriveRelationship(session: Pick<GameSession, "ledger">, npcId: 
     .sort((a, b) => b.turnNumber - a.turnNumber || b.journalIndex - a.journalIndex)
     .map(({ journalIndex: _journalIndex, ...moment }) => moment);
 
-  const relevant = (session.ledger?.journal ?? []).filter((entry) => {
-    if (entry.status !== "active" || !entry.socialImpact) return false;
-    return (entry.socialImpact.targets ?? []).some((target) => target.id === npcId);
-  }).sort((a, b) => a.turnNumber - b.turnNumber);
+  const relevant = journal
+    .flatMap((entry, journalIndex) => {
+      if (entry.status !== "active" || !entry.socialImpact) return [];
+      const target = (entry.socialImpact.targets ?? []).find((candidate) => candidate.id === npcId);
+      return target ? [{ entry, target, journalIndex }] : [];
+    })
+    .sort((a, b) => a.entry.turnNumber - b.entry.turnNumber || a.journalIndex - b.journalIndex);
 
   const axes: RelationshipAxes = { trust: 0, warmth: 0, respectFear: 0 };
   const driverScores: Record<RelationshipAxis, Array<{ text: string; weight: number }>> = { trust: [], warmth: [], respectFear: [] };
 
-  for (const entry of relevant) {
-    const target = (entry.socialImpact?.targets ?? []).find((candidate) => candidate.id === npcId);
-    if (!target) continue;
+  for (const { entry, target } of relevant) {
     for (const axis of ["trust", "warmth", "respectFear"] as const) {
       const value = target[axis];
       if (typeof value !== "number" || value === 0) continue;
@@ -158,9 +173,9 @@ export function deriveRelationship(session: Pick<GameSession, "ledger">, npcId: 
   return {
     axes,
     tiers: {
-      trust: tierFor(axes.trust, TRUST_TIERS),
-      warmth: tierFor(axes.warmth, WARMTH_TIERS),
-      respectFear: tierFor(axes.respectFear, RESPECT_FEAR_TIERS),
+      trust: deriveAxisTier("trust", relevant),
+      warmth: deriveAxisTier("warmth", relevant),
+      respectFear: deriveAxisTier("respectFear", relevant),
     },
     drivers: { trust: drivers("trust"), warmth: drivers("warmth"), respectFear: drivers("respectFear") },
     moments,
@@ -170,5 +185,6 @@ export function deriveRelationship(session: Pick<GameSession, "ledger">, npcId: 
 /** One compact line of stance guidance for planner/narration contexts. */
 export function relationshipStanceLine(session: Pick<GameSession, "ledger">, npcId: string, npcName: string): string {
   const report = deriveRelationship(session, npcId);
-  return `${npcName}'s stance toward the player: trust ${report.tiers.trust.label.toLowerCase()} (${report.axes.trust.toFixed(2)}), warmth ${report.tiers.warmth.label.toLowerCase()} (${report.axes.warmth.toFixed(2)}), respect ${report.tiers.respectFear.label.toLowerCase()} (${report.axes.respectFear.toFixed(2)})`;
+  const stance = (axis: AxisTier) => `${axis.tier} ${axis.label} (${Math.round(axis.points)}/100)`;
+  return `${npcName}'s stance toward the player: trust tier ${stance(report.tiers.trust)}, warmth tier ${stance(report.tiers.warmth)}, respect tier ${stance(report.tiers.respectFear)}`;
 }

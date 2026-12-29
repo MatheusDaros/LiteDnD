@@ -60,6 +60,7 @@ it("encourages small social impacts for memories of player-character interaction
   const { buildLedgerExtractionPrompt } = await import("./prompts");
   const prompt = buildLedgerExtractionPrompt(fixture(), "Mara offers the player a hand.", "I thank Mara.");
   expect(prompt).toContain("Most memories where the player speaks to, helps, protects, shields, refuses, deceives, thanks or apologizes to a character shift that character's feelings at least a little, so give them socialImpact, at ±0.5 for small moments. How they react in the scene, such as a cold dismissal or a reluctant nod, shows how much it landed and in which direction, not that nothing moved.");
+  expect(prompt).toContain("Credit an ongoing act once: each further step of the same escort, shelter or shared cover gets empty targets unless it costs, risks or reveals something new to the target.");
   expect(prompt).toContain("use empty targets when no relational shift.");
   expect(prompt).toContain("socialImpact:{targets:[{id,trust?,warmth?,respectFear?}]");
   expect(prompt).not.toContain("socialImpact?:");
@@ -265,8 +266,8 @@ it("keeps extraction input compact instead of resending the whole chapter transc
   // journal slice — the model cannot judge repetition against history it cannot see
   // → 12250 so a recorded death lasts until its cause of return is named
   // → 12400 so the two sides of a bargain are recorded together (tradeId)
-  // → 13150 for default social-impact guidance on ordinary player interactions
-  expect(prompt.length).toBeLessThan(13150);
+  // → 13350 to avoid counting further steps of the same ongoing act as new shifts
+  expect(prompt.length).toBeLessThan(13350);
 });
 
 it("leaves starting relationships to the dedicated inference call", async () => {

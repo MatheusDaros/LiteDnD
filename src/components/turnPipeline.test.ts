@@ -3058,6 +3058,22 @@ describe("danger through a turn", () => {
     expect(latest(access)?.danger).toEqual(wolves);
   });
 
+  it("commits a timed-out danger reading with the prior danger", async () => {
+    const access = fixture();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    io.assessDanger.mockResolvedValueOnce(wolves);
+    try {
+      await turn(access);
+      const previousTurnCount = access.read().turnCount;
+      io.assessDanger.mockRejectedValueOnce(new Error("Danger assessment timed out"));
+      await expect(turn(access)).resolves.toBeDefined();
+      expect(access.read().turnCount).toBe(previousTurnCount + 1);
+      expect(latest(access)?.danger).toEqual(wolves);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("follows an edit that rewrites how the turn went", async () => {
     const access = fixture();
     io.assessDanger.mockResolvedValueOnce(wolves);

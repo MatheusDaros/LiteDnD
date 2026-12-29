@@ -77,6 +77,7 @@ function reportFixedCost(request: ModelRequest, kind: GenerationCostKind, detail
 /** For calls that normally answer in a second or two. */
 const QUICK_CALL_MS = 20_000;
 const BAKE_CALL_MS = 10_000;
+const DANGER_CALL_MS = 12_000;
 
 /** Google sometimes never answers. Without a limit the turn would wait forever instead of trying again. */
 function createClient(apiKey: string, timeout = 120_000): GoogleGenAI {
@@ -821,7 +822,7 @@ export async function assessDanger(request: ModelRequest & {
       before: session.activeMessages.filter(({ role }) => role === "gm").slice(-2).map(({ prose }) => prose.slice(-500)),
       playerInput: request.playerInput, latestNarration: request.latestProse,
     }),
-  ].join("\n\n"), dangerReadingSchema, "LOW");
+  ].join("\n\n"), dangerReadingSchema, "LOW", DANGER_CALL_MS);
   if (!object(result) || typeof result.inDanger !== "boolean") throw new Error("Google AI returned an invalid danger reading.");
   const line = (value: unknown, limit: number) => typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, limit) : "";
   const title = line(result.title, 48) || current?.title;

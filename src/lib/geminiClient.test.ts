@@ -32,6 +32,7 @@ import {
   resetRecallEvidence,
   streamNarration,
   validateApiKey,
+  assessDanger,
   IMAGE_STYLE_CONTRACT,
   bakePlayerAction,
   buildLedgerPatchSchema,
@@ -1576,6 +1577,17 @@ it("keeps a reason the player gives as what the character visibly does", async (
   const prompt = JSON.stringify(sdk.generateContent.mock.calls[0][0].contents);
   expect(prompt).toContain("A goal or reason the player attaches to an action");
   expect(prompt).toContain("trying to draw the guard's attention onto himself");
+});
+
+it("bounds danger assessment to twelve seconds", async () => {
+  sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({
+    immediateHarm: "the wolf lunging", inDanger: true, title: "Pack of wolves", status: "Three circling you",
+    lethal: false, outcome: "", elapsed: "",
+  }) });
+  await expect(assessDanger({
+    apiKey, model: "gemini-helium", session, playerInput: "I raise the torch", latestProse: "The wolf lunges.",
+  })).resolves.toMatchObject({ title: "Pack of wolves", status: "Three circling you" });
+  expect((sdk.options.at(-1) as { httpOptions: { timeout: number } }).httpOptions.timeout).toBe(12_000);
 });
 
 describe("Go deeper monologue prompt", () => {

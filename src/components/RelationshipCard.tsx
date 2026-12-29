@@ -15,11 +15,13 @@ function formatSignedValue(value: number): string {
   if (value === 0) return "0";
   const absolute = Math.abs(value);
   const nearestHalf = Math.round(absolute * 2) / 2;
+  const rounded = Number(absolute.toFixed(2));
+  if (rounded === 0) return "0";
   const magnitude = Math.abs(absolute - nearestHalf) < 1e-9
     ? Number.isInteger(nearestHalf)
       ? String(nearestHalf)
       : `${Math.floor(nearestHalf) || ""}½`
-    : absolute.toFixed(1);
+    : rounded.toFixed(2).replace(/\.?0+$/, "");
   return `${value > 0 ? "+" : "−"}${magnitude}`;
 }
 
@@ -101,12 +103,15 @@ export function RelationshipCard({ session, npcId, npcName, showHiddenTruth = fa
   const report = deriveRelationship(session, npcId);
   const playerId = session.characterFacts.find((character) => character.isPlayer)?.id;
   const journalById = new Map(session.ledger.journal.map((entry) => [entry.id, entry]));
-  const visibleMoments = showHiddenTruth ? report.moments : report.moments.filter(({ entryId }) => {
+  const playerVisibleMoments = showHiddenTruth ? report.moments : report.moments.filter(({ entryId }) => {
     const entry = journalById.get(entryId);
     return Boolean(playerId && entry && (
       entry.actorIds.includes(playerId) || entry.witnessIds.includes(playerId) || entry.informedIds.includes(playerId)
     ));
   });
+  const visibleMoments = playerVisibleMoments.filter(({ deltas }) =>
+    Object.values(deltas).some((delta) => delta !== undefined && Math.abs(delta) >= 0.1)
+  );
   return (
     <section className="space-y-3" aria-label={`Relationship with ${npcName}`}>
       <div className="flex items-center gap-1.5">

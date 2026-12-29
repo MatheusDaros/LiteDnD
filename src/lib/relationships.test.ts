@@ -163,9 +163,11 @@ describe("deriveRelationship", () => {
 
 describe("relationshipStanceLine", () => {
   it("produces compact planner guidance", () => {
-    const line = relationshipStanceLine(sessionWith([]), "greta", "Greta");
+    const line = relationshipStanceLine(sessionWith([
+      entry({ id: "small-shift", turnNumber: 1, text: "A small shift", socialImpact: { targets: [{ id: "greta", trust: 0.03 }] } }),
+    ]), "greta", "Greta");
     expect(line).toContain("Greta");
-    expect(line).toContain("trust");
+    expect(line).toContain("trust neutral (0.03)");
   });
 });
 

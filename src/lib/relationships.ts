@@ -170,5 +170,5 @@ export function deriveRelationship(session: Pick<GameSession, "ledger">, npcId: 
 /** One compact line of stance guidance for planner/narration contexts. */
 export function relationshipStanceLine(session: Pick<GameSession, "ledger">, npcId: string, npcName: string): string {
   const report = deriveRelationship(session, npcId);
-  return `${npcName}'s stance toward the player: trust ${report.tiers.trust.label.toLowerCase()} (${report.axes.trust.toFixed(1)}), warmth ${report.tiers.warmth.label.toLowerCase()} (${report.axes.warmth.toFixed(1)}), respect ${report.tiers.respectFear.label.toLowerCase()} (${report.axes.respectFear.toFixed(1)})`;
+  return `${npcName}'s stance toward the player: trust ${report.tiers.trust.label.toLowerCase()} (${report.axes.trust.toFixed(2)}), warmth ${report.tiers.warmth.label.toLowerCase()} (${report.axes.warmth.toFixed(2)}), respect ${report.tiers.respectFear.label.toLowerCase()} (${report.axes.respectFear.toFixed(2)})`;
 }

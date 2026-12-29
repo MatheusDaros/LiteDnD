@@ -70,6 +70,51 @@ it("renders the signed diverging meters", async () => {
   }
 });
 
+it.each([
+  { score: 0.03, expected: "+0.03" },
+  { score: 0.25, expected: "+0.25" },
+  { score: 1.2, expected: "+1.2" },
+  { score: 0.1 + 0.2, expected: "+0.3" },
+  { score: 0.004, expected: "0" },
+])("formats a relationship score of $score as $expected", async ({ score, expected }) => {
+  const mounted = await mountCard(sessionWith([
+    entry({ id: "formatted", turnNumber: 1, text: "A small shift", socialImpact: { targets: [{ id: "malfoid", trust: score }] } }),
+  ]));
+  try {
+    expect(mounted.host.querySelector('[role="img"][aria-label^="Trust:"]')?.getAttribute("aria-label"))
+      .toContain(`Trust: ${expected},`);
+  } finally {
+    await mounted.unmount();
+  }
+});
+
+it("filters tiny recent moments but keeps their deltas in the relationship score", async () => {
+  const mounted = await mountCard(sessionWith([
+    entry({ id: "tiny", turnNumber: 1, text: "A routine step", socialImpact: { targets: [{ id: "malfoid", trust: 0.03 }] } }),
+    entry({ id: "ordinary", turnNumber: 2, text: "Ordinary help", socialImpact: { targets: [{ id: "malfoid", trust: 0.1 }] } }),
+  ]));
+  try {
+    const moments = mounted.host.querySelector<HTMLElement>('[aria-label="Recent moments"]')!;
+    expect(moments.textContent).toContain("Ordinary help");
+    expect(moments.textContent).not.toContain("A routine step");
+    expect(mounted.host.querySelector('[role="img"][aria-label^="Trust:"]')?.getAttribute("aria-label"))
+      .toContain("Trust: +0.13,");
+  } finally {
+    await mounted.unmount();
+  }
+
+  const allTiny = await mountCard(sessionWith([
+    entry({ id: "tiny", turnNumber: 1, text: "A routine step", socialImpact: { targets: [{ id: "malfoid", trust: 0.03 }] } }),
+  ]));
+  try {
+    const moments = allTiny.host.querySelector<HTMLElement>('[aria-label="Recent moments"]')!;
+    expect(moments.textContent).toContain("Nothing between them has changed yet.");
+    expect(moments.textContent).not.toContain("A routine step");
+  } finally {
+    await allTiny.unmount();
+  }
+});
+
 it("shows the NPC, signed chips, and newest three moments before expanding the rest", async () => {
   const mounted = await mountCard(sessionWith([
     entry({ id: "oldest", turnNumber: 1, text: "Older memory text", socialImpact: { targets: [{ id: "malfoid", warmth: -0.5 }] } }),

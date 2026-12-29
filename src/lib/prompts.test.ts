@@ -54,6 +54,14 @@ it("encourages small social impacts for memories of player-character interaction
   expect(prompt).toContain("Most memories where the player speaks to, helps, protects, shields, refuses, deceives, thanks or apologizes to a character shift that character's feelings at least a little, so give them socialImpact, at ±0.5 for small moments. How they react in the scene, such as a cold dismissal or a reluctant nod, shows how much it landed and in which direction, not that nothing moved.");
 });
 
+it("keeps companions together under shared cover and checks whether they stay unnoticed", () => {
+  const companionRule = "Companions who have been moving with the player character, especially under shared cover such as a cloak, a disguise or a spell, keep moving with them unless the player says they separate.";
+  const checkRule = "When the character moves while hiding or unseen, the check is whether they stay unnoticed, not whether they reach the place. Companions sharing their cover move with them unless the player says they separate.";
+  expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain(companionRule);
+  expect(DICE_GATE_INSTRUCTIONS.requires_check).toContain(checkRule);
+  expect(buildDicePlanningPrompt(fixture(), "I move unseen toward the stairs.", { secret: false, savingThrow: false, passive: false })).toContain(checkRule);
+});
+
 describe("narration ledger context", () => {
   it("always includes player inventory and current location hard constraints", () => {
     const prompt = buildNarrationContext(fixture(), "I look at the sky.", false);

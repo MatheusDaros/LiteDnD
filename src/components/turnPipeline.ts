@@ -96,6 +96,7 @@ async function streamVisibleNarration(
     return {
       raw: extractInlineThoughts(raw, characters).prose,
       parsed,
+      proseWithThoughts: base.prose,
       inlineThoughts: extracted.thoughts.map((thought) => ({ ...thought, id: crypto.randomUUID() })),
       unresolvedThoughts,
     };
@@ -1363,7 +1364,7 @@ export async function runDialogueExchange({
     apiKey, model: models.decisionModel, session, playerInput: input, onGenerationCost,
     ...(recalled.pressures?.length ? { systemPressures: recalled.pressures } : {}),
   }).catch(() => false);
-  const { parsed: reply } = await streamVisibleNarration({
+  const { parsed: reply, proseWithThoughts } = await streamVisibleNarration({
     apiKey,
     model: models.dialogueModel,
     thinkingLevel: "low",
@@ -1376,18 +1377,22 @@ export async function runDialogueExchange({
     }),
     onGenerationCost,
   }, onProse, onProgress, true, session.characterFacts);
-  let text = stripDialogueMarkup(reply.prose).trim() || reply.prose;
+  const dialogueReply = stripDialogueMarkup(proseWithThoughts).trim() || proseWithThoughts;
   // the narrator voices the player's intent as a YOU: line — surface it as the player's rendered line
-  const { voicedIntent, rest } = splitVoicedIntent(text);
-  text = rest;
+  const { voicedIntent, rest } = splitVoicedIntent(dialogueReply);
+  const visibleVoicedIntent = voicedIntent ? extractInlineThoughts(voicedIntent, session.characterFacts).prose : undefined;
+  const extracted = extractInlineThoughts(rest, session.characterFacts);
+  const text = extracted.prose;
+  const inlineThoughts = extracted.thoughts.map((thought) => ({ ...thought, id: crypto.randomUUID() }));
   // later turns and memory read rawText as what happened, and nobody heard a dead character's wish
-  const spoken = session.characterFacts.some(({ isPlayer, healthState }) => isPlayer && isDead(healthState)) ? voicedIntent || "…" : input;
+  const spoken = session.characterFacts.some(({ isPlayer, healthState }) => isPlayer && isDead(healthState)) ? visibleVoicedIntent || "…" : input;
   const playerMessage: ChatMessage = {
-    id: crypto.randomUUID(), role: "player", turnNumber, rawText: spoken, prose: voicedIntent || spoken, dialogue: true, blockId: dialogue.blockId, createdAt: new Date().toISOString(),
+    id: crypto.randomUUID(), role: "player", turnNumber, rawText: spoken, prose: visibleVoicedIntent || spoken, dialogue: true, blockId: dialogue.blockId, createdAt: new Date().toISOString(),
     ...((typedInput ?? input) !== spoken ? { typedInput: typedInput ?? input } : {}),
   };
   const gmMessage: ChatMessage = {
     id: crypto.randomUUID(), role: "gm", turnNumber, rawText: reply.prose, prose: text, dialogue: true, blockId: dialogue.blockId, createdAt: new Date().toISOString(),
+    inlineThoughts,
     ...(reply.vectors.length && !interrupt ? { vectors: reply.vectors } : {}),
     ...(dice ? { diceCheck: {
       actionSummary: dice.plan.actionSummary, visibility: dice.plan.visibility,

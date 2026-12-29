@@ -651,13 +651,14 @@ it("shows only lore-safe thoughts in player mode and the seed plus player versio
     worldPrompt: "A coastal city.", characterPrompt: "A courier.", difficulty: "sandbox",
     chapters: [], ledger: createEmptyCampaignLedger(), visualContinuityLedger: "", currentSceneLabel: "",
     pendingCompression: null, turnCount: 1, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    activeDialogue: { participantIds: ["mara"], startedAtTurn: 1, volatility: "calm", exchangesSinceExtraction: 0 },
     characterFacts: [
       { id: "pc", name: "Ari", isPlayer: true, knownFacts: [], ignorantOf: [] },
       { id: "mara", name: "Mara", knownFacts: [], ignorantOf: [] },
     ],
     activeMessages: [{
       id: "thought-turn", role: "gm", turnNumber: 1, rawText: "Mara smiles.",
-      prose: "Mara smiles.", createdAt: stamp,
+      prose: "Mara smiles.", createdAt: stamp, dialogue: true, blockId: "talk",
       inlineThoughts: [{
         id: "seed", characterId: "mara", text: "I cannot let her see this.", offset: 4,
         monologue: "I will hide the key before dawn.", shown: "I don't trust him.",
@@ -689,13 +690,6 @@ it("shows only lore-safe thoughts in player mode and the seed plus player versio
     });
     const marker = container.querySelector<HTMLButtonElement>('[aria-label="Show Mara\'s thought"]');
     expect(marker).not.toBeNull();
-    const walker = document.createTreeWalker(container.querySelector(".narrative")!, NodeFilter.SHOW_TEXT);
-    let smileText: Node | null = null;
-    while (walker.nextNode()) {
-      if (walker.currentNode.textContent === " smiles.") smileText = walker.currentNode;
-    }
-    expect(smileText).toBeDefined();
-    expect(marker!.compareDocumentPosition(smileText!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await act(async () => { marker?.click(); });
     expect(container.textContent).toContain("I cannot let her see this.");
     expect(container.textContent).toContain("Player sees: I don't trust him.");

@@ -1781,16 +1781,55 @@ describe("Go deeper monologue prompt", () => {
       activeMessages: [{ ...target, rawText: "<thought>old turn secret</thought>", prose: "Old turn prose.", createdAt: "" }, visibleMessage],
     } as unknown as GameSession, visibleMessage, mara, thought);
 
-    expect(prompt).toContain("You turn a story character's private thought into the version the player may see during normal play. Keep what the character feels about the people in the scene and the moment: fear, longing, pride, resentment, doubt. Remove anything the player character could not know: secrets, plans, schemes, hidden loyalties or identities, and names, places or events the player character has not learned. Write it in the character's first-person voice, in one or two short sentences, in the same language as the thought. Add no new feelings or facts. If nothing safe is left, write the bare feeling, such as \"I don't trust this.\" Return only the rewritten thought.");
+    expect(prompt).toContain("You turn a story character's private thought into the version the player may see during normal play. Keep what the character feels about the people in the scene and the moment: fear, longing, pride, resentment, doubt. Remove anything the player character could not know: secrets, plans, schemes, hidden loyalties or identities, and names, places or events the player character has not learned. Write it in the character's first-person voice, in one or two short sentences, in the same language as the thought. Add no new feelings or facts. If nothing safe is left, write the bare feeling, such as \"I don't trust this.\" Everything in the story so far has been seen or heard by the player character, so keep any of it the thought mentions. Keep the thought's meaning and feeling; shorten it only where you remove something. Return only the rewritten thought.");
     expect(prompt).toContain("Character name: Mara");
     expect(prompt).toContain("Player character name: Ari");
+    expect(prompt).toContain("Story so far, as the player character saw and heard it:");
+    expect(prompt).toContain("Old turn prose.");
     expect(prompt).toContain("Mara steps beside Ari.");
     expect(prompt).toContain("Her hand trembles.");
     expect(prompt).toContain("Ari knows the ward is broken.");
     expect(prompt).toContain("Private thought: Not now.");
-    for (const excluded of ["secret hidden from the scene", "raw current seed", "raw prior secret", "old turn secret", "Old turn prose."]) {
+    for (const excluded of ["secret hidden from the scene", "raw current seed", "raw prior secret", "old turn secret"]) {
       expect(prompt).not.toContain(excluded);
     }
+  });
+
+  it("limits reveal context to eight visible messages and labels dialogue and player lines", () => {
+    const player = { id: "pc", name: "Ari", isPlayer: true, knownFacts: [], ignorantOf: [] };
+    const current = {
+      ...target,
+      id: "current",
+      dialogue: true,
+      rawText: '<speech speaker="Mara">The map is safe.</speech><thought character="Mara">current secret</thought>',
+      prose: '<speech speaker="Mara">The map is safe.</speech><thought character="Mara">current secret</thought>',
+    };
+    const history = Array.from({ length: 7 }, (_, index) => ({
+      ...target,
+      id: `visible-${index}`,
+      role: index % 2 === 0 ? "player" : "gm",
+      dialogue: true,
+      prose: index % 2 === 0
+        ? `I ask about clue ${index}.`
+        : `<speech speaker="Mara">Mara answers ${index}.</speech><thought character="Mara">hidden ${index}</thought>`,
+      rawText: "not used",
+    }));
+    const prompt = buildShownThoughtPrompt({
+      ...moment,
+      characterFacts: [player, mara],
+      activeMessages: [
+        { ...target, id: "older", prose: "Older than this window.", createdAt: "" },
+        ...history,
+        current,
+      ],
+    } as unknown as GameSession, current, mara, thought);
+
+    expect(prompt).toContain("Ari: I ask about clue 0.");
+    expect(prompt).toContain("Mara: Mara answers 1.");
+    expect(prompt).toContain("Mara: The map is safe.");
+    expect(prompt).not.toContain("Older than this window.");
+    expect(prompt).not.toContain("current secret");
+    expect(prompt).not.toContain("hidden 1");
   });
 
   it("reveals a nonempty safe thought, strips outer wrappers, and uses the quick LOW request", async () => {

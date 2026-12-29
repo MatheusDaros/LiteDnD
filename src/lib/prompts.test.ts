@@ -52,6 +52,10 @@ it("voices the player's dialogue intent in third person with their name", () => 
   expect(DIALOGUE_SYSTEM_PROMPT).toContain(`Begin every response with one 'YOU:' line voicing the player's intent in third person with the player character's name, never 'I' or 'you': their actual spoken words in quotes or a brief visible action, faithfully translated, such as 'YOU: Harry tells her, "It should hold for an hour at least."'`);
 });
 
+it("allows participants to voice one private thought during dialogue", () => {
+  expect(DIALOGUE_SYSTEM_PROMPT).toContain('THOUGHTS: like a film or anime that lets us hear a character think, you may put a participant\'s private thought in hidden tags right after the line where it happens: <thought character="Exact name">Their inner voice, in the first person.</thought> Write one in most exchanges where a participant who matters reacts to what the player character says or does: when it touches them, costs them something, or stirs a memory. At most one per exchange. A thought may hold what they would never say aloud; their spoken lines still follow the knowledge gate.');
+});
+
 it("encourages small social impacts for memories of player-character interactions", async () => {
   const { buildLedgerExtractionPrompt } = await import("./prompts");
   const prompt = buildLedgerExtractionPrompt(fixture(), "Mara offers the player a hand.", "I thank Mara.");

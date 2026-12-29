@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyCampaignLedger, DEFAULT_MODEL_CONFIG, type GameSession } from "../lib/types";
 import { createCharacterMatcher } from "../lib/characterLinks";
+import { stripDialogueMarkup } from "../lib/dialogue";
+import { splitVoicedIntent } from "../lib/parser";
 import { ownedImageIds } from "../lib/sessionImages";
 import { drainQueuedGenerationCosts, flushQueuedGenerationCosts } from "../lib/generationCostQueue";
 import { asksToEndChapter, buildEditedTurnSession, cancelDiceCheck, changeDialogueParticipants, closeConversationShift, commitDiceRoll, ensureIdentityCard, openConversationShift, prepareDiceForTurn, regenerateTurn, replaceTurnMemorySnapshots, rewriteEditedTurnMemory, runDialogueExchange, runTurn, turnRollbackBlockReason, confirmChapter, ensureCharacterPortrait, enterDialogue, exitDialogue, paintScene, generateCharacterTurnarounds, readTurnaroundGeneration, setCharacterPortrait, switchTurnVariant, deepenInlineThought, revealInlineThought, inferStartingRelationshipsInBackground, inferArrivalRelationshipsInBackground, turnaroundGenerationKey, subscribeTurnaroundGeneration, type SessionUpdate } from "./turnPipeline";
@@ -2593,6 +2595,50 @@ describe("replies in a conversation", () => {
     expect(reply?.rawText).not.toContain("VECTORS");
     expect(onProse.mock.lastCall?.[0]).not.toContain("VECTORS");
     expect(onMessage).toHaveBeenCalledWith(reply, read());
+  });
+
+  it("stores participant thoughts but keeps them out of the player line, preview, and transcript", async () => {
+    const { read, update } = fixture();
+    update((session) => ({
+      ...session,
+      turnCount: 1,
+      characterFacts: [
+        { id: "pc", name: "Harry Potter", role: "local", isPlayer: true, knownFacts: [], ignorantOf: [], locationId: "", presentInScene: true },
+        { id: "mara", name: "Mara", role: "local", isPlayer: false, knownFacts: [], ignorantOf: [], locationId: "", presentInScene: true },
+      ],
+      activeDialogue: { participantIds: ["mara"], startedAtTurn: 1, volatility: "calm", exchangesSinceExtraction: 0 },
+    }));
+    io.assessDialogueInterruption.mockResolvedValue(false);
+    const reply = [
+      'YOU: Harry tells Mara, "I will open the door." <thought character="Harry Potter">I plan to leave her behind.</thought>',
+      'MARA: I will keep watch. <thought character="Mara">I need to hide the key.</thought> She watches the door. <thought character="Unknown">I know a secret.</thought>',
+    ].join("\n\n");
+    io.streamNarration.mockImplementationOnce(async ({ onChunk }) => {
+      onChunk(reply);
+      return reply;
+    });
+    const stripped = stripDialogueMarkup(reply);
+    expect(stripped).toContain('<thought character="Mara">I need to hide the key.</thought>');
+    const split = splitVoicedIntent(stripped);
+    expect(split.voicedIntent).toContain('<thought character="Harry Potter">I plan to leave her behind.</thought>');
+    expect(split.rest).toContain('<thought character="Mara">I need to hide the key.</thought>');
+    const onProse = vi.fn();
+
+    await runDialogueExchange({ ...settings, session: read(), read, update, input: "I will open the door.", onProse });
+
+    const [player, gm] = read().activeMessages.slice(-2);
+    expect(player.prose.trim()).toBe('Harry tells Mara, "I will open the door."');
+    expect(gm.prose.trim()).toBe("MARA: I will keep watch. She watches the door.");
+    expect(gm.inlineThoughts).toEqual([{
+      id: expect.any(String), characterId: "mara", text: "I need to hide the key.", offset: gm.prose.indexOf("She watches the door."),
+    }]);
+    for (const privateText of ["I plan to leave her behind.", "I need to hide the key.", "I know a secret."]) {
+      expect(player.prose).not.toContain(privateText);
+      expect(gm.prose).not.toContain(privateText);
+      expect(gm.rawText).not.toContain(privateText);
+      expect(onProse.mock.calls.flat().join("\n")).not.toContain(privateText);
+      expect(buildDialogueContext(read(), "What next?", read().activeDialogue!)).not.toContain(privateText);
+    }
   });
 });
 

@@ -792,7 +792,7 @@ export function applyLedgerPatch(
     const impact = entryPatch.socialImpact;
     // whether a target could perceive or learned of the event is extraction's judgment as
     // the GM reading context — the deterministic layer only checks existence and range
-    const clampAxis = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value !== 0 ? Math.max(-3, Math.min(3, value)) : undefined;
+    const clampAxis = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value !== 0 ? Math.max(-4, Math.min(4, value)) : undefined;
     const impactTargets = (impact?.targets ?? []).flatMap((target) => {
       const targetId = target.id ? repairCharacterReference(target.id) : undefined;
       if (!targetId || !ids.has(targetId)) return [];

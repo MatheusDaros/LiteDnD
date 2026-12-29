@@ -514,6 +514,12 @@ describe("parseCampaignLedgerPatch", () => {
     });
   });
 
+  it("clamps socialImpact axes to ±4", () => {
+    expect(storeSocialMemory({ targets: [{ id: "mara", trust: 5, warmth: -5 }] })).toMatchObject({
+      socialImpact: { targets: [{ id: "mara", trust: 4, warmth: -4 }] },
+    });
+  });
+
   it("finds a place under its new: id, its bare id or its label, and adds one the story only named", () => {
     const place = (reference: string, locations: { id: string; label: string }[] = []) =>
       applyLedgerPatch({ characterFacts: characters(), ledger: ledger() }, parseCampaignLedgerPatch({ locations, playerLocationId: reference }), 3);

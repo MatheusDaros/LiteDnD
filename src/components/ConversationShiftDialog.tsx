@@ -14,10 +14,14 @@ function describe(session: GameSession, shift: ConversationShift): { title: stri
   return { title: [verb(shift.joining, "joins", "join"), verb(shift.leaving, "leaves", "leave")].filter(Boolean).join(", and "), confirm: "Confirm", decline: "Keep the same people" };
 }
 
-export function ConversationShiftDialog({ session, action, shift, onConfirm, onDecline, onCancel }: {
+export function ConversationShiftDialog({ session, action, shift, titleOverride, confirmLabel, declineLabel, cancelLabel, onConfirm, onDecline, onCancel }: {
   session: GameSession;
   action: string;
   shift: ConversationShift;
+  titleOverride?: string;
+  confirmLabel?: string;
+  declineLabel?: string;
+  cancelLabel?: string | null;
   onConfirm: () => void;
   onDecline: () => void;
   onCancel: () => void;
@@ -28,16 +32,20 @@ export function ConversationShiftDialog({ session, action, shift, onConfirm, onD
     element?.showModal();
     return () => element?.close();
   }, []);
-  const { title, note, confirm, decline } = describe(session, shift);
+  const description = describe(session, shift);
+  const title = titleOverride ?? description.title;
+  const confirm = confirmLabel ?? description.confirm;
+  const decline = declineLabel ?? description.decline;
+  const cancel = cancelLabel === undefined ? "Cancel and edit" : cancelLabel;
   return <dialog ref={dialog} className="modal w-[calc(100%-1.5rem)]! max-w-md p-5!" aria-labelledby="conversation-shift-title"
     onCancel={(event) => { event.preventDefault(); onCancel(); }}>
     <h2 id="conversation-shift-title" className="font-serif text-2xl leading-tight">{title}</h2>
-    {note && <p className="mt-2 text-sm leading-relaxed text-stone-300">{note}</p>}
-    <p className="player-line mt-3 line-clamp-4 whitespace-pre-wrap text-sm">{action}</p>
+    {description.note && <p className="mt-2 text-sm leading-relaxed text-stone-300">{description.note}</p>}
+    {action && <p className="player-line mt-3 line-clamp-4 whitespace-pre-wrap text-sm">{action}</p>}
     <div className="mt-5 grid gap-2">
       <button type="button" autoFocus className="button button-primary" onClick={onConfirm}>{confirm}</button>
       {decline && <button type="button" className="button" onClick={onDecline}>{decline}</button>}
-      <button type="button" className="subtle-button py-2" onClick={onCancel}>Cancel and edit</button>
+      {cancel && <button type="button" className="subtle-button py-2" onClick={onCancel}>{cancel}</button>}
     </div>
   </dialog>;
 }

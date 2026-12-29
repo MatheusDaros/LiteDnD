@@ -44,6 +44,27 @@ it("keeps the dialogue action-format instruction exact", () => {
   expect(DIALOGUE_SYSTEM_PROMPT).toContain("ACTIONS: narration, sounds and gestures inside a line go in their own sentences wrapped in single asterisks, like *She glances at the stairs.*; the words after the speaker's name are only what they say aloud.");
 });
 
+it("voices the player's dialogue intent in third person with their name", () => {
+  expect(DIALOGUE_SYSTEM_PROMPT).toContain(`Begin every response with one 'YOU:' line voicing the player's intent in third person with the player character's name, never 'I' or 'you': their actual spoken words in quotes or a brief visible action, faithfully translated, such as 'YOU: Harry tells her, "It should hold for an hour at least."'`);
+});
+
+it("encourages small social impacts for memories of player-character interactions", async () => {
+  const { buildLedgerExtractionPrompt } = await import("./prompts");
+  const prompt = buildLedgerExtractionPrompt(fixture(), "Mara offers the player a hand.", "I thank Mara.");
+  expect(prompt).toContain("Most memories where the player speaks to, helps, protects, shields, refuses, deceives, thanks or apologizes to a character shift that character's feelings at least a little, so give them socialImpact, at ±0.5 for small moments. How they react in the scene, such as a cold dismissal or a reluctant nod, shows how much it landed and in which direction, not that nothing moved.");
+  expect(prompt).toContain("use empty targets when no relational shift.");
+  expect(prompt).toContain("socialImpact:{targets:[{id,trust?,warmth?,respectFear?}]");
+  expect(prompt).not.toContain("socialImpact?:");
+});
+
+it("keeps companions together under shared cover and checks whether they stay unnoticed", () => {
+  const companionRule = "Companions who have been moving with the player character, especially under shared cover such as a cloak, a disguise or a spell, keep moving with them unless the player says they separate.";
+  const checkRule = "When the character moves while hiding from someone who could notice them, the risk is being noticed, so the check is whether they stay unnoticed rather than whether they reach the place; a physical obstacle such as a hard climb stays its own risk. Companions sharing their cover move with them unless the player says they separate.";
+  expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain(companionRule);
+  expect(DICE_GATE_INSTRUCTIONS.requires_check).toContain(checkRule);
+  expect(buildDicePlanningPrompt(fixture(), "I move unseen toward the stairs.", { secret: false, savingThrow: false, passive: false })).toContain(checkRule);
+});
+
 describe("narration ledger context", () => {
   it("always includes player inventory and current location hard constraints", () => {
     const prompt = buildNarrationContext(fixture(), "I look at the sky.", false);
@@ -236,7 +257,8 @@ it("keeps extraction input compact instead of resending the whole chapter transc
   // journal slice — the model cannot judge repetition against history it cannot see
   // → 12250 so a recorded death lasts until its cause of return is named
   // → 12400 so the two sides of a bargain are recorded together (tradeId)
-  expect(prompt.length).toBeLessThan(12700);
+  // → 13150 for default social-impact guidance on ordinary player interactions
+  expect(prompt.length).toBeLessThan(13150);
 });
 
 it("leaves starting relationships to the dedicated inference call", async () => {
@@ -546,4 +568,11 @@ Write one at each real emotional peak: when someone who matters to an NPC does s
     expect(buildNarrationContext(session, "I kneel", true)).not.toContain("## Bodies Right Now");
     expect(buildNarrationContext(fixture(), "I kneel", false)).not.toContain("## Bodies Right Now");
   });
+});
+
+it("includes the dice-planning outcome briefs exactly once", () => {
+  const prompt = buildDicePlanningPrompt(fixture(), "I climb the wall.", {
+    secret: false, savingThrow: false, passive: false,
+  });
+  expect(prompt.split("- outcomes: write all five briefs regardless")).toHaveLength(2);
 });

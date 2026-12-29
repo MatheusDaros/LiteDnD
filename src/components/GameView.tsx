@@ -156,7 +156,7 @@ function readSettings() {
 
 type CharacterLinks = {
   match: ReturnType<typeof createCharacterMatcher>;
-  characters: readonly Pick<CharacterFacts, "id" | "name" | "referenceImageId">[];
+  characters: readonly Pick<CharacterFacts, "id" | "name" | "referenceImageId" | "isPlayer">[];
   onCharacter: (id: string) => void;
 };
 const emptyCharacters: CharacterLinks["characters"] = [];
@@ -164,10 +164,15 @@ const emptyCharacters: CharacterLinks["characters"] = [];
 const worldMusicMoods: MusicMood[] = ["calm", "tension"];
 
 function LinkedText({ text, match, onCharacter }: { text: string } & CharacterLinks) {
-  return <>{match(text).map(({ text: partText, characterId }, part) => characterId
-    ? <button key={part} type="button" className="inline cursor-pointer text-amber-300/95 underline decoration-amber-400/40 underline-offset-4 transition-colors hover:text-amber-200 hover:decoration-amber-300"
-        onClick={() => onCharacter(characterId)}>{partText}</button>
-    : <EmphasizedText key={part} text={partText} />)}</>;
+  return <>{text.split(/(\*[^*\s](?:[^*\n]*[^*\s])?\*)/g).map((part, index) => {
+    const emphasized = index % 2 === 1;
+    const content = emphasized ? part.slice(1, -1) : part;
+    const linked = match(content).map(({ text: partText, characterId }, partIndex) => characterId
+      ? <button key={partIndex} type="button" className="inline cursor-pointer text-amber-300/95 underline decoration-amber-400/40 underline-offset-4 transition-colors hover:text-amber-200 hover:decoration-amber-300"
+          onClick={() => onCharacter(characterId)}>{partText}</button>
+      : partText);
+    return emphasized ? <em key={index}>{linked}</em> : <span key={index}>{linked}</span>;
+  })}</>;
 }
 
 type ThoughtPresentation = {
@@ -215,10 +220,6 @@ function LinkedTextWithThoughts({ text, presentation, ...links }: { text: string
     return <InlineThoughtMarker key={index} thought={thought} characterName={characterName}
       onDeepen={() => presentation.onDeepen(presentation.messageId, thought.id)} />;
   })}</>;
-}
-
-function EmphasizedText({ text }: { text: string }) {
-  return <>{text.split(/(\*[^*\s](?:[^*\n]*[^*\s])?\*)/g).map((part, index) => index % 2 ? <em key={index}>{part.slice(1, -1)}</em> : part)}</>;
 }
 
 function DialoguePortrait({ character }: { character: Pick<CharacterFacts, "id" | "name" | "referenceImageId"> }) {
@@ -291,7 +292,7 @@ const DialogueProse = memo(function DialogueProse({ text, match, characters, onC
       const speaker = speakerOf(segment.speaker ? `${segment.speaker}: ${segment.text}` : segment.text, characters);
       const words = speaker?.words ?? `${segment.speaker ? `${segment.speaker}: ` : ""}${segment.text}`;
       return <p key={index} className="text-[0.95rem] leading-snug text-stone-200">
-        {speaker && <span className={`mr-1.5 text-[0.7rem] font-semibold uppercase tracking-wider ${speaker.name === "You" ? "text-sky-300/80" : "text-emerald-300/80"}`}>{speaker.name}</span>}
+        {speaker && <span className={`mr-1.5 text-[0.7rem] font-semibold uppercase tracking-wider ${speaker.isPlayer ? "text-sky-300/80" : "text-emerald-300/80"}`}>{speaker.name}</span>}
         <LinkedTextWithThoughts text={words} presentation={presentation} match={match} characters={characters} onCharacter={onCharacter} />
       </p>;
     })}
@@ -544,8 +545,9 @@ const CommittedMessage = memo(function CommittedMessage({
   actions: MessageActions;
   links: CharacterLinks;
 }) {
+  const playerName = session.characterFacts.find(({ isPlayer }) => isPlayer)?.name ?? "You";
   if (message.role !== "gm") return <div className={message.dialogue ? "player-line max-w-2xl !py-2.5 border-emerald-900/30!" : "player-line max-w-2xl"}>
-    <p className="eyebrow">{message.role === "player" ? "You" : "Story note"}</p>
+    <p className="eyebrow">{message.role === "player" ? playerName : "Story note"}</p>
     {message.dialogue
       ? <div className="mt-2 break-words"><DialogueProse text={message.prose} {...links} /></div>
       : <p className="mt-2 whitespace-pre-wrap break-words">{message.prose}</p>}
@@ -711,13 +713,14 @@ function LiveTurn({ session, busy, links, ui, notice, onConfirm, onCancel, onScr
   }, [session.id]);
   const stream = useSyncExternalStore(streamStore.subscribe, readStream, readStream);
   const showDraft = stream?.previousTurn === session.turnCount;
+  const playerName = session.characterFacts.find(({ isPlayer }) => isPlayer)?.name ?? "You";
   useEffect(onScroll, [onScroll, stream?.prose, stream?.input, stream?.progress.phase]);
 
   return <>
     {session.activeDialogue && session.pendingDiceCheck && <DiceCheckDialog session={session} streaming={Boolean(stream?.prose)} ui={ui}
       busy={busy} compact failure={notice} onConfirm={onConfirm} onCancel={onCancel} />}
     {(stream || busy) && <>
-      {showDraft && stream?.input && <div className="player-line turn-enter max-w-2xl"><p className="eyebrow">You</p><p className="mt-2 whitespace-pre-wrap break-words">{stream.input}</p></div>}
+      {showDraft && stream?.input && <div className="player-line turn-enter max-w-2xl"><p className="eyebrow">{playerName}</p><p className="mt-2 whitespace-pre-wrap break-words">{stream.input}</p></div>}
       {showDraft && stream?.prose && <div className="prose-stream max-w-2xl">{session.activeDialogue ? <DialogueProse text={stream.prose} {...links} /> : <Prose text={stream.prose} {...links} />}</div>}
       {stream
         ? <TurnProgressLine progress={stream.progress} />
@@ -756,6 +759,7 @@ export default function GameView() {
     saveActionDeckOpen(open);
   }, []);
   const [shiftPrompt, setShiftPrompt] = useState<{ sessionId: string; action: string; baked: string; shift: ConversationShift } | null>(null);
+  const [leaveDialoguePromptId, setLeaveDialoguePromptId] = useState<string | null>(null);
   const [journal, setJournal] = useState<JournalTarget | null>(null);
   const [showGmChat, setShowGmChat] = useState(false);
   const [gmChatView, setGmChatView] = useState<"chat" | "character" | "costs">("chat");
@@ -2246,7 +2250,7 @@ export default function GameView() {
             {segments.map((segment, index) => segment.block
               ? <StoryBlockFrame key={segment.block.id} session={session} block={segment.block} messages={segment.messages}
                   movedOn={index < segments.length - 1 || Boolean(activeStream)} leaveDisabled={mutationLocked || Boolean(session.pendingDiceCheck)}
-                  onOpen={setJournal} onLeave={() => void leaveDialogue()}>
+                  onOpen={setJournal} onLeave={() => setLeaveDialoguePromptId(session.id)}>
                   {segment.messages.map(renderMessage)}
                   {!segment.block.ended && liveTurn}
                 </StoryBlockFrame>
@@ -2350,6 +2354,11 @@ export default function GameView() {
         onConfirm={() => { setShiftPrompt(null); void send(shiftPrompt.action, false, session.id, shiftPrompt); }}
         onDecline={() => { setShiftPrompt(null); void send(shiftPrompt.action, false, session.id, { baked: shiftPrompt.baked, shift: null }); }}
         onCancel={() => { setShiftPrompt(null); updateInput(shiftPrompt.action, session.id); composerInput.current?.focus(); }} />}
+      {session && leaveDialoguePromptId === session.id && session.activeDialogue && <ConversationShiftDialog
+        session={session} action="" shift={{ joining: [], leaving: [], ends: true }}
+        titleOverride="Leave the conversation?" confirmLabel="Leave" declineLabel="Keep talking" cancelLabel={null}
+        onConfirm={() => { setLeaveDialoguePromptId(null); void leaveDialogue(); }}
+        onDecline={() => setLeaveDialoguePromptId(null)} onCancel={() => setLeaveDialoguePromptId(null)} />}
       {deletedCampaigns.length > 0 && <div className="undo-toasts">
         {deletedCampaigns.map(({ id, title }) => <UndoDeleteToast key={id} title={title} onUndo={() => forgetDeletedCampaign(id)}
           onExpire={() => {

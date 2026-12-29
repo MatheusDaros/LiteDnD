@@ -99,6 +99,122 @@ it("does not reparse the committed transcript or rebuild its matcher for 50 stre
   }
 });
 
+it("emphasizes linked character names without showing the asterisks", async () => {
+  vi.resetModules();
+  const { default: GameView } = await import("./GameView");
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  const previousApiKey = localStorage.getItem("litednd:apiKey");
+  const previousActiveSessionId = localStorage.getItem("litednd:activeSessionId");
+  const stamp = "2026-12-01T00:00:00Z";
+  const session: GameSession = {
+    id: "emphasized-character-link", title: "At the pier", createdAt: stamp, updatedAt: stamp,
+    worldPrompt: "A coastal city.", characterPrompt: "A courier.", difficulty: "sandbox",
+    chapters: [], characterFacts: [
+      { id: "pc", name: "Harry Potter", isPlayer: true, knownFacts: [], ignorantOf: [] },
+      { id: "pansy", name: "Pansy Parkinson", knownFacts: [], ignorantOf: [] },
+    ],
+    ledger: createEmptyCampaignLedger(), visualContinuityLedger: "",
+    currentSceneLabel: "", pendingCompression: null, turnCount: 1, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    activeMessages: [{
+      id: "linked-name", role: "gm", rawText: "*Pansy Parkinson*’s dot", prose: "*Pansy Parkinson*’s dot",
+      turnNumber: 1, createdAt: stamp,
+    }],
+  };
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    saveApiKey("test-key");
+    vi.mocked(loadSessions).mockResolvedValue([session]);
+    saveActiveSessionId(session.id);
+    await act(async () => { root.render(createElement(GameView)); });
+
+    const story = container.querySelector(".narrative");
+    const emphasis = story?.querySelector("em");
+    expect(story?.textContent).toBe("Pansy Parkinson’s dot");
+    expect(story?.textContent).not.toContain("*");
+    expect(emphasis?.querySelector("button")?.textContent).toBe("Pansy Parkinson");
+  } finally {
+    await act(async () => { root.unmount(); });
+    container.remove();
+    if (previousApiKey === null) localStorage.removeItem("litednd:apiKey");
+    else localStorage.setItem("litednd:apiKey", previousApiKey);
+    if (previousActiveSessionId === null) localStorage.removeItem("litednd:activeSessionId");
+    else localStorage.setItem("litednd:activeSessionId", previousActiveSessionId);
+    vi.unstubAllGlobals();
+  }
+});
+
+it("labels the player line, speaker, and streaming draft with the player character's name", async () => {
+  vi.resetModules();
+  const { default: GameView } = await import("./GameView");
+  const { runTurn: currentRunTurn } = await import("./turnPipeline");
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  const previousApiKey = localStorage.getItem("litednd:apiKey");
+  const previousActiveSessionId = localStorage.getItem("litednd:activeSessionId");
+  const stamp = "2026-12-01T00:00:00Z";
+  const session: GameSession = {
+    id: "player-name-labels", title: "At the pier", createdAt: stamp, updatedAt: stamp,
+    worldPrompt: "A coastal city.", characterPrompt: "A courier.", difficulty: "sandbox",
+    chapters: [], characterFacts: [
+      { id: "pc", name: "Harry Potter", isPlayer: true, knownFacts: [], ignorantOf: [] },
+      { id: "pansy", name: "Pansy Parkinson", knownFacts: [], ignorantOf: [] },
+    ],
+    ledger: createEmptyCampaignLedger(), visualContinuityLedger: "",
+    currentSceneLabel: "", pendingCompression: null, turnCount: 1, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    activeMessages: [
+      {
+        id: "gm-dialogue", role: "gm", rawText: "YOU: Harry tells her, \"It should hold for an hour at least.\"\n\nPANSY: I heard you.",
+        prose: "YOU: Harry tells her, \"It should hold for an hour at least.\"\n\nPANSY: I heard you.",
+        turnNumber: 1, createdAt: stamp, dialogue: true,
+      },
+      {
+        id: "player-dialogue", role: "player", rawText: "Harry tells her, \"It should hold for an hour at least.\"",
+        prose: "Harry tells her, \"It should hold for an hour at least.\"",
+        turnNumber: 1, createdAt: stamp, dialogue: true,
+      },
+    ],
+  };
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  let push: ((prose: string) => void) | undefined;
+  let finish: () => void = () => {};
+  let turn: Promise<void> | undefined;
+  vi.mocked(currentRunTurn).mockImplementation(({ onProse }) => {
+    push = onProse;
+    return new Promise((resolve) => { finish = () => resolve(null); });
+  });
+  try {
+    saveApiKey("test-key");
+    vi.mocked(loadSessions).mockResolvedValue([session]);
+    saveActiveSessionId(session.id);
+    await act(async () => { root.render(createElement(GameView)); });
+
+    const playerEyebrows = Array.from(container.querySelectorAll(".player-line .eyebrow"), ({ textContent }) => textContent);
+    expect(playerEyebrows).toContain("Harry Potter");
+    expect(Array.from(container.querySelectorAll("span")).some((span) =>
+      span.textContent === "Harry Potter" && span.className.includes("text-sky-300/80"))).toBe(true);
+
+    const automation = (window as unknown as { litednd: { send: (value: string) => Promise<void> } }).litednd;
+    await act(async () => { turn = automation.send("Walk down the pier."); });
+    expect(push).toBeTypeOf("function");
+    await act(async () => { push?.("The tide moves against the stone."); });
+    expect(container.querySelector(".turn-enter .eyebrow")?.textContent).toBe("Harry Potter");
+  } finally {
+    await act(async () => { finish(); if (turn) await turn; root.unmount(); });
+    container.remove();
+    vi.mocked(currentRunTurn).mockReset();
+    if (previousApiKey === null) localStorage.removeItem("litednd:apiKey");
+    else localStorage.setItem("litednd:apiKey", previousApiKey);
+    if (previousActiveSessionId === null) localStorage.removeItem("litednd:activeSessionId");
+    else localStorage.setItem("litednd:activeSessionId", previousActiveSessionId);
+    vi.unstubAllGlobals();
+  }
+});
+
 it("resolves numbered action references against normalized suggestions from older saves", async () => {
   vi.resetModules();
   const { default: GameView } = await import("./GameView");
@@ -619,6 +735,18 @@ it("keeps a conversation and says so when leaving or ending it cannot save its m
     await act(async () => { root.render(createElement(GameView)); });
 
     await act(async () => { button("Leave")?.click(); });
+    const leaveDialog = container.querySelector("dialog");
+    expect(leaveDialog?.textContent).toContain("Leave the conversation?");
+    await act(async () => {
+      Array.from(leaveDialog?.querySelectorAll<HTMLButtonElement>("button") ?? [])
+        .find((candidate) => candidate.textContent?.trim() === "Keep talking")?.click();
+    });
+    await act(async () => { button("Leave")?.click(); });
+    const confirmLeave = container.querySelector("dialog");
+    await act(async () => {
+      Array.from(confirmLeave?.querySelectorAll<HTMLButtonElement>("button") ?? [])
+        .find((candidate) => candidate.textContent?.trim() === "Leave")?.click();
+    });
     await vi.waitFor(() => expect(notices()).toContain("Try leaving again"), { timeout: 5000 });
     expect(button("Leave")).toBeDefined();
 
@@ -634,6 +762,72 @@ it("keeps a conversation and says so when leaving or ending it cannot save its m
     vi.mocked(gemini.extractLedgerUpdate).mockResolvedValue({});
     await act(async () => { root.unmount(); });
     container.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("keeps the conversation after declining leave and ends it after confirmation", async () => {
+  vi.resetModules();
+  const { default: GameView } = await import("./GameView");
+  const stamp = "2026-12-01T00:00:00Z";
+  const session: GameSession = {
+    id: "confirm-leave-talk", title: "At the pier", createdAt: stamp, updatedAt: stamp,
+    worldPrompt: "A coastal city.", characterPrompt: "A courier.", difficulty: "sandbox",
+    chapters: [], characterFacts: [{ id: "serah", name: "Serah", knownFacts: [], ignorantOf: [] }],
+    ledger: createEmptyCampaignLedger(), visualContinuityLedger: "",
+    currentSceneLabel: "", pendingCompression: null, turnCount: 1, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    activeDialogue: { participantIds: ["serah"], startedAtTurn: 1, volatility: "calm", exchangesSinceExtraction: 0 },
+    storyBlocks: [{ id: "talk", kind: "talk", people: ["Serah"] }],
+    activeMessages: [{ id: "line", role: "player", rawText: "Hello.", prose: "Hello.", turnNumber: 1, createdAt: stamp, dialogue: true, blockId: "talk" }],
+  };
+  const previousApiKey = localStorage.getItem("litednd:apiKey");
+  const previousActiveSessionId = localStorage.getItem("litednd:activeSessionId");
+  const previousShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
+  const previousClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close");
+  HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.open = true; };
+  HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.open = false; };
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  try {
+    saveApiKey("test-key");
+    vi.mocked(loadSessions).mockResolvedValue([session]);
+    saveActiveSessionId(session.id);
+    await act(async () => root.render(createElement(GameView)));
+    const automation = (window as unknown as { litednd: { readState: (id?: string) => GameSession | null } }).litednd;
+    const leave = () => Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
+      .find((candidate) => candidate.textContent?.startsWith("Leave"));
+
+    await act(async () => { leave()?.click(); });
+    let dialog = container.querySelector("dialog");
+    expect(dialog?.textContent).toContain("Leave the conversation?");
+    await act(async () => {
+      Array.from(dialog?.querySelectorAll<HTMLButtonElement>("button") ?? [])
+        .find((candidate) => candidate.textContent?.trim() === "Keep talking")?.click();
+    });
+    expect(automation.readState(session.id)?.activeDialogue).toBeDefined();
+
+    await act(async () => { leave()?.click(); });
+    dialog = container.querySelector("dialog");
+    await act(async () => {
+      Array.from(dialog?.querySelectorAll<HTMLButtonElement>("button") ?? [])
+        .find((candidate) => candidate.textContent?.trim() === "Leave")?.click();
+    });
+    await vi.waitFor(() => expect(automation.readState(session.id)?.activeDialogue).toBeUndefined(), { timeout: 5000 });
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    if (previousShowModal) Object.defineProperty(HTMLDialogElement.prototype, "showModal", previousShowModal);
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+    if (previousClose) Object.defineProperty(HTMLDialogElement.prototype, "close", previousClose);
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+    if (previousApiKey === null) localStorage.removeItem("litednd:apiKey");
+    else localStorage.setItem("litednd:apiKey", previousApiKey);
+    if (previousActiveSessionId === null) localStorage.removeItem("litednd:activeSessionId");
+    else localStorage.setItem("litednd:activeSessionId", previousActiveSessionId);
+    vi.mocked(loadSessions).mockReset();
     vi.unstubAllGlobals();
   }
 });

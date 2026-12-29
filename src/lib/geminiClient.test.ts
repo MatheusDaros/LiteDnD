@@ -1452,6 +1452,39 @@ describe("ledger journal tags schema", () => {
       expect(journal.properties.tags).toMatchObject({ minItems: 1, maxItems: 5 });
     }
   });
+
+  it("requires socialImpact and its targets array while allowing no targets", () => {
+    type JournalItemSchema = {
+      required: string[];
+      properties: {
+        socialImpact: {
+          required: string[];
+          properties: {
+            targets: {
+              type: string;
+              minItems?: number;
+              items: {
+                required: string[];
+                properties: { id: { anyOf: { enum?: string[] }[] } };
+              };
+            };
+          };
+        };
+      };
+    };
+    const schema = buildLedgerPatchSchema(session) as unknown as {
+      properties: { journal: { items: { anyOf: JournalItemSchema[] } } };
+    };
+    for (const journal of schema.properties.journal.items.anyOf) {
+      expect(journal.required).toContain("socialImpact");
+      expect(journal.properties.socialImpact.required).toContain("targets");
+      const targets = journal.properties.socialImpact.properties.targets;
+      expect(targets.type).toBe("array");
+      expect(targets.minItems).toBeUndefined();
+      expect(targets.items.required).toContain("id");
+      expect(targets.items.properties.id.anyOf[0].enum).toContain("ari");
+    }
+  });
 });
 
 describe("who assessConversationShift asks about", () => {

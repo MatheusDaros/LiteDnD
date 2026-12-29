@@ -475,6 +475,17 @@ describe("location and presence consistency", () => {
 });
 
 describe("parseCampaignLedgerPatch", () => {
+  const storeSocialMemory = (socialImpact?: unknown) => {
+    const journalEntry = {
+      id: "j_social", kind: "dialogue", text: "Rook thanks Mara.", provenance: "observed",
+      importance: 2, locationResolution: "final-scene", tags: ["mara"],
+      ...(socialImpact === undefined ? {} : { socialImpact }),
+    };
+    const patch = parseCampaignLedgerPatch({ journal: [journalEntry] });
+    const result = applyLedgerPatch({ characterFacts: characters(), ledger: ledger() }, patch, 3);
+    return result.ledger.journal.find(({ id }) => id === "j_social")!;
+  };
+
   it("parses a compact delta while preserving required meaning", () => {
     expect(parseCampaignLedgerPatch({
       characters: [{ id: "mara", addKnownFacts: [{ text: "Mara heard the joke." }], presence: "present" }],
@@ -486,6 +497,20 @@ describe("parseCampaignLedgerPatch", () => {
       characters: [{ id: "mara", presence: "present" }],
       inventory: [{ op: "move", to: { type: "character", characterId: "mara" } }],
       journal: [{ id: "j1", importance: 4 }],
+    });
+  });
+
+  it("still parses and stores replies without socialImpact", () => {
+    expect(storeSocialMemory()).not.toHaveProperty("socialImpact");
+  });
+
+  it("stores no socialImpact when extraction returns an empty target list", () => {
+    expect(storeSocialMemory({ targets: [] })).not.toHaveProperty("socialImpact");
+  });
+
+  it("stores socialImpact when extraction returns a target", () => {
+    expect(storeSocialMemory({ targets: [{ id: "mara", warmth: 0.5 }] })).toMatchObject({
+      socialImpact: { targets: [{ id: "mara", warmth: 0.5 }] },
     });
   });
 

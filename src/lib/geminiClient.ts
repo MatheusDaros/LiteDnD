@@ -1972,15 +1972,21 @@ export function buildShownThoughtPrompt(
     return entry.role === "player" ? `${player?.name ?? "You"}: ${attributedProse}` : attributedProse;
   }).filter((entry) => entry.trim()).join("\n\n");
   const matchCharacters = createCharacterMatcher(session.characterFacts);
-  const encounteredIds = new Set(session.activeMessages.flatMap((entry) => {
+  const seenSoFar = messageIndex < 0 ? [message] : session.activeMessages.slice(0, messageIndex + 1);
+  const namesById = new Map<string, Map<string, string>>();
+  for (const entry of seenSoFar) {
     const visibleProse = extractInlineThoughts(entry.prose, session.characterFacts).prose;
     const attributedProse = entry.dialogue ? attributeDialogueMarkup(visibleProse) : visibleProse;
-    return matchCharacters(attributedProse).flatMap(({ characterId }) => characterId ? [characterId] : []);
-  }));
+    for (const { text, characterId } of matchCharacters(attributedProse)) {
+      if (!characterId || characterId === player?.id) continue;
+      const forms = namesById.get(characterId) ?? new Map<string, string>();
+      if (!forms.has(text.toLowerCase())) forms.set(text.toLowerCase(), text);
+      namesById.set(characterId, forms);
+    }
+  }
+  // only the names as the story said them, so a first name never vouches for an unspoken surname
   const characterNames = session.characterFacts
-    .filter(({ id, isPlayer }) => !isPlayer && (id === character.id || encounteredIds.has(id)))
-    .map(({ name }) => name);
-  if (!characterNames.includes(character.name)) characterNames.push(character.name);
+    .flatMap(({ id }) => [...namesById.get(id)?.values() ?? []]);
   return [
     REVEAL_NPC_THOUGHT_PROMPT,
     `Character name: ${character.name}`,

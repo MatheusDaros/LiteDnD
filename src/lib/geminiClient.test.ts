@@ -1954,6 +1954,22 @@ describe("Go deeper monologue prompt", () => {
     expect(prompt).not.toContain("Serah Vale leaves the room.");
   });
 
+  it("lists only names said up to the opened message, in the form the story used", () => {
+    const player = { id: "pc", name: "Ari", isPlayer: true, knownFacts: [], ignorantOf: [] };
+    const serah = { id: "serah", name: "Serah Vale", knownFacts: [], ignorantOf: [] };
+    const rita = { id: "rita", name: "Rita", knownFacts: [], ignorantOf: [] };
+    const older = { ...target, id: "older", prose: "Serah waves from the stairs." };
+    const opened = { ...target, id: "opened", prose: "Mara looks away." };
+    const later = { ...target, id: "later", prose: "Rita bursts in." };
+    const prompt = buildShownThoughtPrompt({
+      ...moment, characterFacts: [player, mara, serah, rita], activeMessages: [older, opened, later],
+    } as unknown as GameSession, opened, mara, thought);
+
+    expect(prompt).toContain("Characters the player character has met or seen: Mara, Serah");
+    expect(prompt).not.toContain("Serah Vale");
+    expect(prompt).not.toContain("Rita");
+  });
+
   it("reveals a nonempty safe thought, strips outer wrappers, and uses the quick LOW request", async () => {
     sdk.generateContent.mockResolvedValueOnce({ text: JSON.stringify({ shown: "“*I don't trust him.*”" }) });
     await expect(revealNpcThought({

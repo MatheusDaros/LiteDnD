@@ -1939,20 +1939,27 @@ export default function GameView() {
         suggestedActions: suggestions,
         onGenerationCost: generationCostReporter(target.id, target.turnCount + 1),
       }).catch(() => action);
-      beginRecall();
-      const shift = await reading;
-      const hasShift = Boolean(shift.danger || shift.ends || shift.joining.length || shift.leaving.length);
-      const pickedResolution = picked && hasShift
-        ? resolvePickedShift(picked.kind, shift, Boolean(target.activeDialogue))
-        : "ask";
-      if (pickedResolution === "confirm" || pickedResolution === "decline") {
-        if (pickedResolution === "decline") rememberDeclinedConversation(target.id, shift);
-        usingRecall = false;
-        operationStore.write(null);
-        streamStore.write(null);
-        void send(action, false, target.id, { baked: bakedAction, shift: pickedResolution === "confirm" ? shift : null });
-        return;
+      let shift: ConversationShift;
+      if (picked) {
+        shift = await reading;
+        const hasShift = Boolean(shift.danger || shift.ends || shift.joining.length || shift.leaving.length);
+        const pickedResolution = hasShift
+          ? resolvePickedShift(picked.kind, shift, Boolean(target.activeDialogue))
+          : "ask";
+        if (pickedResolution === "confirm" || pickedResolution === "decline") {
+          if (pickedResolution === "decline") rememberDeclinedConversation(target.id, shift);
+          usingRecall = false;
+          operationStore.write(null);
+          streamStore.write(null);
+          void send(action, false, target.id, { baked: bakedAction, shift: pickedResolution === "confirm" ? shift : null });
+          return;
+        }
+        beginRecall();
+      } else {
+        beginRecall();
+        shift = await reading;
       }
+      const hasShift = Boolean(shift.danger || shift.ends || shift.joining.length || shift.leaving.length);
       if (hasShift) {
         usingRecall = false;
         setShiftPrompt({ sessionId: target.id, action, baked: bakedAction, shift });

@@ -1018,3 +1018,62 @@ it("leaves an existing draft untouched when confirming a dice roll becomes stale
     vi.unstubAllGlobals();
   }
 });
+
+it("waits for a picked conversation shift before starting narration recall", async () => {
+  const stamp = "2026-12-01T00:00:00Z";
+  const session: GameSession = {
+    id: "picked-talk", title: "At the pier", createdAt: stamp, updatedAt: stamp,
+    worldPrompt: "A coastal city.", characterPrompt: "A courier.", difficulty: "sandbox",
+    chapters: [], characterFacts: [
+      { id: "pc", name: "Harry Potter", isPlayer: true, knownFacts: [], ignorantOf: [] },
+      { id: "pansy", name: "Pansy Parkinson", knownFacts: [], ignorantOf: [], presentInScene: true },
+    ],
+    ledger: createEmptyCampaignLedger(), visualContinuityLedger: "", currentSceneLabel: "",
+    pendingCompression: null, turnCount: 1, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    activeMessages: [{
+      id: "gm-picked-talk", role: "gm", rawText: "Pansy waits near the pier.", prose: "Pansy waits near the pier.",
+      vectors: ["Harry Potter asks Pansy to talk."], vectorKinds: ["talk"],
+      turnNumber: 1, createdAt: stamp,
+    }],
+  };
+  const shift = Promise.withResolvers<Awaited<ReturnType<typeof gemini.assessConversationShift>>>();
+  const previousApiKey = localStorage.getItem("litednd:apiKey");
+  const previousActiveSessionId = localStorage.getItem("litednd:activeSessionId");
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  const pipeline = await import("./turnPipeline");
+  const recall = vi.spyOn(pipeline, "startNarrationRecall").mockResolvedValue({ memories: [] });
+  const openConversation = vi.spyOn(pipeline, "openConversationShift").mockResolvedValue({ memoriesPreserved: true });
+  try {
+    saveApiKey("test-key");
+    vi.mocked(loadSessions).mockResolvedValue([session]);
+    vi.mocked(gemini.assessConversationShift).mockClear().mockReturnValueOnce(shift.promise);
+    vi.mocked(gemini.bakePlayerAction).mockClear();
+    vi.mocked(runTurn).mockClear();
+    saveActiveSessionId(session.id);
+    await act(async () => { root.render(createElement(GameView)); });
+
+    const picked = container.querySelector<HTMLButtonElement>('[data-suggestion-index="0"] button.vector');
+    expect(picked).not.toBeNull();
+    await act(async () => { picked?.click(); });
+    await vi.waitFor(() => expect(gemini.bakePlayerAction).toHaveBeenCalledTimes(1));
+    expect(recall).not.toHaveBeenCalled();
+
+    await act(async () => { shift.resolve({ joining: ["pansy"], leaving: [], ends: false }); });
+    await vi.waitFor(() => expect(recall).toHaveBeenCalledTimes(1));
+    expect(openConversation).toHaveBeenCalledTimes(1);
+  } finally {
+    await act(async () => { root.unmount(); });
+    container.remove();
+    recall.mockRestore();
+    openConversation.mockRestore();
+    if (previousApiKey === null) localStorage.removeItem("litednd:apiKey");
+    else localStorage.setItem("litednd:apiKey", previousApiKey);
+    if (previousActiveSessionId === null) localStorage.removeItem("litednd:activeSessionId");
+    else localStorage.setItem("litednd:activeSessionId", previousActiveSessionId);
+    vi.unstubAllGlobals();
+  }
+});

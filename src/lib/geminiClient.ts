@@ -1587,7 +1587,7 @@ export const ledgerPatchJsonSchema = {
       type: "array",
       items: {
         type: "object",
-        required: ["id", "kind", "text", "provenance", "importance", "locationResolution", "tags"],
+        required: ["id", "kind", "text", "provenance", "importance", "locationResolution", "tags", "socialImpact"],
         properties: {
           id: stringSchema,
           kind: { ...stringSchema, enum: ["event", "dialogue", "joke", "promise", "secret", "inventory", "location", "relationship", "lore"] },
@@ -1604,6 +1604,7 @@ export const ledgerPatchJsonSchema = {
           supersedes: stringArraySchema,
           socialImpact: {
             type: "object",
+            required: ["targets"],
             properties: {
               targets: {
                 type: "array",

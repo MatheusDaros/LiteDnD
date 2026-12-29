@@ -52,6 +52,9 @@ it("encourages small social impacts for memories of player-character interaction
   const { buildLedgerExtractionPrompt } = await import("./prompts");
   const prompt = buildLedgerExtractionPrompt(fixture(), "Mara offers the player a hand.", "I thank Mara.");
   expect(prompt).toContain("Most memories where the player speaks to, helps, protects, shields, refuses, deceives, thanks or apologizes to a character shift that character's feelings at least a little, so give them socialImpact, at ±0.5 for small moments. How they react in the scene, such as a cold dismissal or a reluctant nod, shows how much it landed and in which direction, not that nothing moved.");
+  expect(prompt).toContain("use empty targets when no relational shift.");
+  expect(prompt).toContain("socialImpact:{targets:[{id,trust?,warmth?,respectFear?}]");
+  expect(prompt).not.toContain("socialImpact?:");
 });
 
 it("keeps companions together under shared cover and checks whether they stay unnoticed", () => {

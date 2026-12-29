@@ -78,6 +78,9 @@ function turnFailureReason(error: unknown): string {
 }
 
 function turnFailureMessage(error: unknown): string {
+  if (error instanceof TurnCommitError && error.reason === "stale") {
+    return "The story changed on another device while this turn was being written, so this action wasn't added. Check the latest story before sending it again.";
+  }
   return error instanceof TurnCommitError ? error.message : describeTurnFailure(error);
 }
 
@@ -1762,12 +1765,14 @@ export default function GameView() {
         const current = read(target.id);
         const stale = error instanceof TurnCommitError && error.reason === "stale";
         const turnSaved = !stale && current !== null && current.turnCount !== target.turnCount;
-        if (!turnSaved && !localRequest) {
+        if (!turnSaved && !localRequest && !stale) {
           updateInput(action, target.id);
           // these describe a turn that never happened
         }
         showError(localRequest
           ? "The chapter request could not be saved."
+          : stale
+            ? turnFailureMessage(error)
           : turnSaved
             ? "Your turn was saved, but its follow-up work could not finish."
             : `${turnFailureMessage(error)} ${opening ? "Nothing was lost, so you can press Begin Story again." : "Your action is still in the box below."}`);
@@ -1858,9 +1863,8 @@ export default function GameView() {
       if (!turnController?.signal.aborted) {
         const current = read(target.id);
         const stale = error instanceof TurnCommitError && error.reason === "stale";
-        if (stale) updateInput(target.pendingDiceCheck.typedInput ?? target.pendingDiceCheck.plan.playerInput, target.id);
         showError(stale
-          ? `${turnFailureMessage(error)} Your action is still in the box below.`
+          ? turnFailureMessage(error)
           : current && current.turnCount !== target.turnCount
             ? "Your turn was saved, but its follow-up work could not finish."
             : `${turnFailureMessage(error)} Your roll is saved, so trying again will not roll again.`);

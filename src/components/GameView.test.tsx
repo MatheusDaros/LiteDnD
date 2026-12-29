@@ -860,13 +860,72 @@ it("keeps the action in the composer when a newer story refuses the retry", asyn
     const automation = (window as unknown as { litednd: { send: (value: string) => Promise<void> } }).litednd;
     await act(async () => { await automation.send("I wait."); });
 
-    expect(container.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe("I wait.");
-    expect(container.textContent).toContain("The story changed on another device while this turn was being written.");
-    expect(container.textContent).toContain("Your action is still in the box below.");
+    expect(container.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe("");
+    expect(container.textContent).toContain("The story changed on another device while this turn was being written, so this action wasn't added. Check the latest story before sending it again.");
+    expect(container.textContent).not.toContain("Your action is still in the box below.");
   } finally {
     await act(async () => { root.unmount(); });
     container.remove();
     vi.mocked(currentRunTurn).mockReset();
+    if (previousApiKey === null) localStorage.removeItem("litednd:apiKey");
+    else localStorage.setItem("litednd:apiKey", previousApiKey);
+    if (previousActiveSessionId === null) localStorage.removeItem("litednd:activeSessionId");
+    else localStorage.setItem("litednd:activeSessionId", previousActiveSessionId);
+    vi.unstubAllGlobals();
+  }
+});
+
+it("leaves an existing draft untouched when confirming a dice roll becomes stale", async () => {
+  vi.resetModules();
+  const { default: GameView } = await import("./GameView");
+  const { runTurn: currentRunTurn, TurnCommitError: CurrentTurnCommitError } = await import("./turnPipeline");
+  const { loadActionDraft, saveActionDraft } = await import("@/lib/storage");
+  const previousApiKey = localStorage.getItem("litednd:apiKey");
+  const previousActiveSessionId = localStorage.getItem("litednd:activeSessionId");
+  const stamp = "2026-12-01T00:00:00Z";
+  const session: GameSession = {
+    id: "stale-dice-draft", title: "At the pier", createdAt: stamp, updatedAt: stamp,
+    worldPrompt: "A coastal city.", characterPrompt: "A courier.", difficulty: "sandbox",
+    chapters: [], characterFacts: [], ledger: createEmptyCampaignLedger(), visualContinuityLedger: "",
+    currentSceneLabel: "", pendingCompression: null, turnCount: 1, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    activeMessages: [{ id: "earlier", role: "gm", rawText: "The pier is quiet.", prose: "The pier is quiet.", turnNumber: 1, createdAt: stamp }],
+    pendingDiceCheck: {
+      plan: {
+        id: "dice", playerInput: "I wait.", actionSummary: "Wait at the pier.", checkType: "skill",
+        components: [{ label: "wait", ability: "dex", skill: undefined, difficultyClass: 13, situationalModifier: 0, advantage: "normal" }],
+        visibility: "public", reason: "risky",
+        outcomes: { criticalSuccess: [], success: [], mixed: [], failure: [], criticalFailure: [] },
+        createdAt: stamp,
+      },
+      status: "awaiting-narration",
+      typedInput: "I wait.",
+      roll: { componentRolls: [], outcome: "success", seed: 1, committedAt: stamp },
+    } as never,
+  };
+  const previousDraft = loadActionDraft(session.id);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  try {
+    saveApiKey("test-key");
+    saveActionDraft(session.id, "Existing draft.");
+    vi.mocked(loadSessions).mockResolvedValue([session]);
+    saveActiveSessionId(session.id);
+    vi.mocked(currentRunTurn).mockRejectedValueOnce(new CurrentTurnCommitError("stale"));
+    await act(async () => { root.render(createElement(GameView)); });
+    const automation = (window as unknown as { litednd: { confirmDice: () => Promise<void> } }).litednd;
+    await act(async () => { await automation.confirmDice(); });
+
+    expect(container.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe("Existing draft.");
+    expect(loadActionDraft(session.id)).toBe("Existing draft.");
+    expect(container.textContent).toContain("The story changed on another device while this turn was being written, so this action wasn't added. Check the latest story before sending it again.");
+  } finally {
+    await act(async () => { root.unmount(); });
+    container.remove();
+    vi.mocked(currentRunTurn).mockReset();
+    saveActionDraft(session.id, previousDraft);
     if (previousApiKey === null) localStorage.removeItem("litednd:apiKey");
     else localStorage.setItem("litednd:apiKey", previousApiKey);
     if (previousActiveSessionId === null) localStorage.removeItem("litednd:activeSessionId");

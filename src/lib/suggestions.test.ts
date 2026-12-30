@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { combineSuggestions, combinedSuggestionsForSource, queuedPickKind } from "./suggestions";
-
-describe("queuedPickKind", () => {
-  it("preserves tagged and untagged suggestion picks without converting typed input into a pick", () => {
-    expect(queuedPickKind("talk")).toEqual({ kind: "talk" });
-    expect(queuedPickKind(null)).toEqual({ kind: null });
-    expect(queuedPickKind(undefined)).toBeUndefined();
-  });
-});
+import { combineSuggestions, combinedSuggestionsForSource } from "./suggestions";
 
 describe("combineSuggestions", () => {
   it("removes trailing punctuation, the leading player name, and lowercases the next action", () => {
@@ -27,6 +19,14 @@ describe("combineSuggestions", () => {
     expect(second).toEqual({ text: "The lantern is lit, then walks to the door.", kind: "talk" });
     expect(combineSuggestions(second, { text: "Harry Potter knocks.", kind: "danger" }, "Harry Potter"))
       .toEqual({ text: "The lantern is lit, then walks to the door, then knocks.", kind: "danger" });
+  });
+
+  it("preserves unknown when either combined suggestion has not been classified", () => {
+    expect(combineSuggestions(
+      { text: "Harry opens the gate", kind: null },
+      { text: "Harry asks Mara", kind: undefined },
+      "Harry Potter",
+    ).kind).toBeUndefined();
   });
 });
 

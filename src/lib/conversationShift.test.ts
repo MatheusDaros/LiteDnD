@@ -13,6 +13,7 @@ describe("resolvePickedShift", () => {
   it("starts a new conversation only for a talk-tagged suggestion", () => {
     expect(resolvePickedShift("talk", joined, false)).toBe("confirm");
     expect(resolvePickedShift(null, joined, false)).toBe("decline");
+    expect(resolvePickedShift(undefined, joined, false)).toBe("ask");
     expect(resolvePickedShift("danger", joined, false)).toBe("decline");
   });
 

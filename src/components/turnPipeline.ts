@@ -22,6 +22,7 @@ import {
   observePlayerPreference,
   summarizeConversation,
   assessDanger,
+  classifyVectors,
   type JournalMemoryRecall,
   type StartingRelationship,
 } from "../lib/geminiClient";
@@ -44,7 +45,7 @@ import { messageSceneImageIds, ownedImageIds } from "../lib/sessionImages";
 import { deleteSceneImages, loadSceneImage, saveSceneImage } from "../lib/storage";
 import { activeDanger, endedElsewhere, inEncounter } from "../lib/danger";
 import { driveSyncBusyStore } from "../lib/driveSyncBusy";
-import type { ActiveDialogue, CharacterFacts, ChatMessage, ConversationShift, DangerReading, GameSession, ModelConfig, PendingCompression, StoryBlock, TurnMemorySnapshot, TurnVariant } from "../lib/types";
+import type { ActiveDialogue, CharacterFacts, ChatMessage, ConversationShift, DangerReading, GameSession, ModelConfig, PendingCompression, StoryBlock, TurnMemorySnapshot, TurnVariant, VectorKind } from "../lib/types";
 
 type Settings = { apiKey: string; models: ModelConfig; /** Called when a background step is tried again, so the turn takes longer. */ onRetry?: () => void };
 type GenerationToggle = boolean | (() => boolean);
@@ -176,6 +177,38 @@ function appendThoughtsByOffset(
 
 function costReporter(sessionId: string, update: SessionUpdate, turnNumber?: number): GenerationCostReporter {
   return sessionGenerationCostReporter(sessionId, update, turnNumber);
+}
+
+function sameVectors(current: string[] | undefined, expected: string[]): boolean {
+  return Boolean(current && current.length === expected.length && current.every((vector, index) => vector === expected[index]));
+}
+
+function saveVectorClassification(
+  message: ChatMessage,
+  vectorKinds: (VectorKind | null)[],
+  update: SessionUpdate,
+): void {
+  const vectors = message.vectors;
+  if (!vectors?.length || vectorKinds.length !== vectors.length) return;
+  update((current) => {
+    const existing = current.activeMessages.find(({ id }) => id === message.id);
+    if (!existing || existing.rawText !== message.rawText || existing.prose !== message.prose
+      || existing.createdAt !== message.createdAt || existing.canonIndex !== message.canonIndex
+      || !sameVectors(existing.vectors, vectors)) return null;
+    if (existing.canonIndex !== undefined) {
+      const variant = existing.variants?.[existing.canonIndex];
+      if (!variant || variant.rawText !== message.rawText || !sameVectors(variant.vectors, vectors)) return null;
+    }
+    const variants = existing.canonIndex !== undefined
+      ? existing.variants?.map((variant, index) => index === existing.canonIndex ? { ...variant, vectorKinds } : variant)
+      : existing.variants;
+    return {
+      ...current,
+      activeMessages: current.activeMessages.map((entry) => entry.id === message.id
+        ? { ...entry, vectorKinds, ...(variants ? { variants } : {}) }
+        : entry),
+    };
+  });
 }
 
 function openingMessageSignature(session: GameSession): string | undefined {
@@ -562,6 +595,7 @@ export function buildEditedTurnSession(
   const edited: ChatMessage = {
     ...latest,
     ...replacement,
+    vectorKinds: replacement.vectors === undefined ? replacement.vectorKinds ?? latest.vectorKinds : undefined,
     thoughts: undefined,
     inlineThoughts: replacement.prose === latest.prose ? inlineThoughtSeeds(latest.inlineThoughts) : undefined,
     memoryBefore,
@@ -734,6 +768,13 @@ export async function rewriteEditedTurnMemory({
     };
   });
   if (!saved) throw new Error("This is no longer the latest GM turn.");
+  const editedMessage = saved.activeMessages.find(({ id }) => id === messageId);
+  const vectorClassification = editedMessage?.vectors?.length
+    ? classifyVectors({ apiKey, model: models.decisionModel, session: saved, narration: editedMessage.prose, vectors: editedMessage.vectors, onGenerationCost })
+    : Promise.resolve(null);
+  void vectorClassification.then((kinds) => {
+    if (kinds && editedMessage) saveVectorClassification(editedMessage, kinds, update);
+  }).catch(() => {});
   if (turnNumber === 1) void inferStartingRelationshipsInBackground({ session: saved, apiKey, models, read, update });
   void inferArrivalRelationshipsInBackground({ session: saved, apiKey, models, read, update });
   await pruneImages(current, saved);
@@ -808,7 +849,7 @@ export async function runTurn({
   const createdAt = new Date().toISOString();
   const message: ChatMessage = {
     id: crypto.randomUUID(), role: "gm", turnNumber, rawText: raw, prose: parsed.prose, inlineThoughts,
-    gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors, vectorKinds: parsed.vectorKinds, createdAt,
+    gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors, createdAt,
   };
   const diceTranscript = dice ? {
     actionSummary: dice.plan.actionSummary,
@@ -848,6 +889,10 @@ export async function runTurn({
       throw new TurnCommitError(driveSyncBusyStore.read() ? "sync-busy" : "commit-refused");
     }
   }
+
+  const vectorClassification = parsed.vectors.length
+    ? classifyVectors({ apiKey, model: models.decisionModel, session: narrated, narration: parsed.prose, vectors: parsed.vectors, onGenerationCost }).catch(() => null)
+    : Promise.resolve(null);
 
   onProgress?.("saving");
   const [reading, decisions, ledgerPatch] = await Promise.all([
@@ -913,6 +958,9 @@ export async function runTurn({
   });
   if (next) {
     const savedMessage = next.activeMessages.find(({ id }) => id === message.id) ?? message;
+    void vectorClassification.then((kinds) => {
+      if (kinds) saveVectorClassification(savedMessage, kinds, update);
+    }).catch(() => {});
     if (opening) void inferStartingRelationshipsInBackground({ session: next, apiKey, models, read, update });
     void inferArrivalRelationshipsInBackground({ session: next, apiKey, models, read, update });
     await pruneImages(narrated, next);
@@ -1157,7 +1205,7 @@ export async function regenerateTurn({
   const message: ChatMessage = {
     ...latest,
     rawText: raw, prose: parsed.prose, thoughts: undefined, inlineThoughts,
-    gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors, vectorKinds: parsed.vectorKinds, createdAt,
+    gmTick: parsed.gmTick ?? undefined, vectors: parsed.vectors, vectorKinds: undefined, createdAt,
     sceneImageId: undefined, scenePrompt: undefined,
     variants: undefined, canonIndex: undefined, ledgerPatch: undefined,
     diceCheck: changedInput ? (dice ? {
@@ -1177,6 +1225,9 @@ export async function regenerateTurn({
     turnCount: turnNumber,
     activeMessages: [...rollbackBase.activeMessages, message],
   };
+  const vectorClassification = parsed.vectors.length
+    ? classifyVectors({ apiKey, model: models.decisionModel, session: probeSession, narration: parsed.prose, vectors: parsed.vectors, onGenerationCost }).catch(() => null)
+    : Promise.resolve(null);
   const [reading, decisions, ledgerPatch] = await Promise.all([
     readDanger({ session: rollbackBase, input: playerInput, prose: parsed.prose, apiKey, models, onGenerationCost }),
     onceMore(() => evaluateTurnDecisions({
@@ -1290,6 +1341,9 @@ export async function regenerateTurn({
 
   await pruneImages(beforeCommit, next);
   const savedMessage = next.activeMessages.find(({ id }) => id === message.id) ?? message;
+  void vectorClassification.then((kinds) => {
+    if (kinds) saveVectorClassification(savedMessage, kinds, update);
+  }).catch(() => {});
   onMessage?.(savedMessage, next);
   const match = createCharacterMatcher(next.characterFacts);
   const mentioned = new Set(match(message.prose).flatMap(({ characterId }) => characterId ? [characterId] : []));
@@ -1465,13 +1519,16 @@ export async function runDialogueExchange({
   const gmMessage: ChatMessage = {
     id: crypto.randomUUID(), role: "gm", turnNumber, rawText: reply.prose, prose: text, dialogue: true, blockId: dialogue.blockId, createdAt: new Date().toISOString(),
     inlineThoughts,
-    ...(reply.vectors.length && !interrupt ? { vectors: reply.vectors, vectorKinds: reply.vectorKinds } : {}),
+    ...(reply.vectors.length && !interrupt ? { vectors: reply.vectors } : {}),
     ...(dice ? { diceCheck: {
       actionSummary: dice.plan.actionSummary, visibility: dice.plan.visibility,
       ...(dice.plan.visibility === "public" ? { outcome: dice.roll.outcome } : {}),
       plan: dice.plan, roll: dice.roll,
     } } : {}),
   };
+  const vectorClassification = gmMessage.vectors?.length
+    ? classifyVectors({ apiKey, model: models.decisionModel, session, narration: text, vectors: gmMessage.vectors, onGenerationCost }).catch(() => null)
+    : Promise.resolve(null);
   const next = update((current) => {
     if (!current.activeDialogue) return null;
     const updated: GameSession = {
@@ -1486,7 +1543,11 @@ export async function runDialogueExchange({
     return updated;
   });
   if (!next) throw new Error("Dialogue was interrupted.");
-  onMessage?.(gmMessage, next);
+  const savedMessage = next.activeMessages.find(({ id }) => id === gmMessage.id) ?? gmMessage;
+  void vectorClassification.then((kinds) => {
+    if (kinds) saveVectorClassification(savedMessage, kinds, update);
+  }).catch(() => {});
+  onMessage?.(savedMessage, next);
   const itemsChanged = interrupt || next.activeDialogue?.itemsUnsaved ? false
     : assessItemsChanged({ apiKey, model: models.decisionModel, session: next, onGenerationCost });
   // a lost roll or a lie gone wrong can turn the talk dangerous in ways nobody could foresee before the reply

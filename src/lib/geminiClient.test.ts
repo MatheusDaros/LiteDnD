@@ -4,6 +4,7 @@ import {
   buildArrivalRelationshipPrompt,
   assessCharacterWorldFit,
   assessConversationShift,
+  classifyVectors,
   compressChapter,
   directSceneImagePrompt,
   evaluateTurnDecisions,
@@ -90,6 +91,94 @@ const session: GameSession = {
   gmChat: [],
   narrationTweaks: [],
 };
+
+describe("classifyVectors", () => {
+  const playerSession = {
+    ...session,
+    characterFacts: [{ id: "pc", name: "Ari", isPlayer: true, knownFacts: [], ignorantOf: [] }],
+  };
+  const choice = (label: string) => ({
+    type: "choice",
+    choice: label,
+    confidence: 0.9,
+    probabilities: { none: label === "none" ? 0.9 : 0.05, talk: label === "talk" ? 0.9 : 0.05, danger: label === "danger" ? 0.9 : 0.05 },
+  });
+
+  it("maps constrained choice labels and uses the bounded decision-model prompt", async () => {
+    const onGenerationCost = vi.fn();
+    const vectors = ["Ari asks Mara what she heard", "Ari climbs the broken ladder", "Ari checks the map"];
+    sdk.decide.mockResolvedValueOnce({
+      answers: { label_1: choice("talk"), label_2: choice("danger"), label_3: choice("none") },
+      usage: { total_input_tokens: 40, total_output_tokens: 10, total_thought_tokens: 0, total_tokens: 50 },
+    });
+
+    await expect(classifyVectors({
+      apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: playerSession,
+      narration: "The ladder sways over the dark canal.", vectors, onGenerationCost,
+    })).resolves.toEqual(["talk", "danger", null]);
+
+    expect(sdk.decide.mock.lastCall?.[0].input).toContain(`You label the player's suggested next actions in a tabletop RPG. Give each numbered suggestion one label, in order:
+- "talk": taking it starts a back-and-forth conversation with someone the player character is not already talking with: asking them something, telling them something that invites a reply, greeting or confronting them. A single whispered instruction or warning that needs no answer is "none".
+- "danger": it is risky right now. It would likely need a dice roll, and failing could get the character hurt, caught, exposed or into a fight: attacking or provoking someone, sneaking past or casting a spell near someone who must not notice, climbing or leaping somewhere perilous.
+- "none": anything else, such as moving on, looking, waiting, checking an item or map, or talking with someone the character is already in conversation with.
+If a suggestion is both, answer "danger". Judge each suggestion by the scene as the latest narration leaves it.`);
+    expect(sdk.decide.mock.lastCall?.[0].input).toContain(
+      "Player character: Ari\nAlready in conversation with: nobody\nLatest narration:\nThe ladder sways over the dark canal.\nSuggestions:\n1. Ari asks Mara what she heard\n2. Ari climbs the broken ladder\n3. Ari checks the map",
+    );
+    expect(sdk.decide.mock.lastCall?.[0]).toMatchObject({
+      api_version: "v1beta",
+      model: DEFAULT_MODEL_CONFIG.decisionModel,
+      questions: {
+        label_1: { type: "choice", criteria: { none: "", talk: "", danger: "" } },
+        label_2: { type: "choice", criteria: { none: "", talk: "", danger: "" } },
+        label_3: { type: "choice", criteria: { none: "", talk: "", danger: "" } },
+      },
+    });
+    expect(sdk.options.at(-1)).toMatchObject({ httpOptions: { timeout: 8_000 } });
+    expect(onGenerationCost).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: "turn-decisions" }));
+  });
+
+  it("returns null for a wrong-length or invalid classification", async () => {
+    sdk.decide.mockResolvedValueOnce({ answers: { label_1: choice("talk") } })
+      .mockResolvedValueOnce({ answers: { label_1: choice("none"), label_2: choice("unknown") } });
+    await expect(classifyVectors({
+      apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: playerSession,
+      narration: "The canal is quiet.", vectors: ["Ari asks", "Ari waits"],
+    })).resolves.toBeNull();
+    await expect(classifyVectors({
+      apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: playerSession,
+      narration: "The canal is quiet.", vectors: ["Ari asks", "Ari waits"],
+    })).resolves.toBeNull();
+  });
+
+  it("limits narration context and names the current dialogue participants", async () => {
+    const dialogueSession: GameSession = {
+      ...playerSession,
+      characterFacts: [...playerSession.characterFacts, { id: "mara", name: "Mara Vale", knownFacts: [], ignorantOf: [] }],
+      activeDialogue: { participantIds: ["mara"], startedAtTurn: 3, volatility: "calm", exchangesSinceExtraction: 0 },
+    };
+    sdk.decide.mockResolvedValueOnce({ answers: { label_1: choice("none") } });
+    const narration = "x".repeat(2_501);
+
+    await classifyVectors({
+      apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: dialogueSession,
+      narration, vectors: ["Ari checks the map"],
+    });
+
+    const contents = sdk.decide.mock.lastCall?.[0].input as string;
+    expect(contents).toContain("Already in conversation with: Mara Vale");
+    expect(contents).toContain(`Latest narration:\n${"x".repeat(2_500)}`);
+    expect(contents).not.toContain("x".repeat(2_501));
+  });
+
+  it("returns null when classification fails", async () => {
+    sdk.decide.mockRejectedValueOnce(new Error("offline"));
+    await expect(classifyVectors({
+      apiKey, model: DEFAULT_MODEL_CONFIG.decisionModel, session: playerSession,
+      narration: "The canal is quiet.", vectors: ["Ari waits"],
+    })).resolves.toBeNull();
+  });
+});
 
 beforeEach(() => {
   vi.resetAllMocks();

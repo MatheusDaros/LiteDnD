@@ -31,6 +31,7 @@ import {
   reviseSetupWithAssistant,
   recallNarrationJournalMemories,
   resetRecallEvidence,
+  observePlayerPreference,
   streamNarration,
   validateApiKey,
   assessDanger,
@@ -183,6 +184,28 @@ If a suggestion is both, answer "danger". Judge each suggestion by the scene as 
 beforeEach(() => {
   vi.resetAllMocks();
   sdk.options.length = 0;
+});
+
+it("includes declined notes and earlier chapters in player preference observations", async () => {
+  sdk.generateContent.mockResolvedValueOnce({ text: '{"proposal":"","note":""}' });
+
+  await expect(observePlayerPreference({
+    apiKey,
+    model: DEFAULT_MODEL_CONFIG.mechanicsModel,
+    playerInputs: ["I ask about the debt.", "I skip the fight."],
+    existingNotes: ["Likes measured pacing."],
+    declinedNotes: ["Keep combat scenes brief."],
+    endedChapter: { title: "The Debt", summary: "Ari owes three coins." },
+    earlierChapters: [{ title: "The Approach", summary: "Ari waited at the harbor." }],
+  })).resolves.toBeNull();
+
+  const prompt = sdk.generateContent.mock.calls[0]?.[0].contents as string;
+  expect(prompt).toContain("## Observations the player declined (never propose these again, even reworded)\n[\"Keep combat scenes brief.\"]");
+  expect(prompt).toContain("## Earlier chapters (oldest first)\nThe Approach: Ari waited at the harbor.");
+  const endedChapterSection = "## The chapter that just ended\nThe Debt: Ari owes three coins.";
+  const playerInputsSection = "## Player inputs from the chapter that just ended (oldest first)";
+  expect(prompt).toContain(endedChapterSection);
+  expect(prompt.indexOf(endedChapterSection)).toBeLessThan(prompt.indexOf(playerInputsSection));
 });
 
 it("validates an API key with a minimal generation request", async () => {

@@ -1254,3 +1254,37 @@ it("exits touch combine mode from its Cancel button", async () => {
     await view.cleanup();
   }
 });
+
+it("exits combine mode when removing a combined suggestion", async () => {
+  const view = await mountSuggestionView("remove-combined-suggestion");
+  const restorePointerCapture = stubPointerCapture();
+  vi.useFakeTimers();
+  try {
+    const source = view.container.querySelector<HTMLElement>('[data-suggestion-index="0"] button.vector');
+    const target = view.container.querySelector<HTMLButtonElement>('[data-suggestion-index="1"] button.vector');
+    expect(source).not.toBeNull();
+    expect(target).not.toBeNull();
+
+    await act(async () => { dispatchTouchPointer(source!, "pointerdown"); });
+    await act(async () => { vi.advanceTimersByTime(350); });
+    await act(async () => { dispatchTouchPointer(source!, "pointerup"); source?.click(); });
+    await act(async () => { target?.click(); });
+    const combined = view.container.querySelector<HTMLElement>('[data-suggestion-index="2"] button.vector');
+    expect(combined).not.toBeNull();
+
+    await act(async () => { dispatchTouchPointer(combined!, "pointerdown"); });
+    await act(async () => { vi.advanceTimersByTime(350); });
+    await act(async () => { dispatchTouchPointer(combined!, "pointerup"); combined?.click(); });
+    expect(view.container.textContent).toContain("Tap another suggestion to combine it with 3");
+
+    const remove = view.container.querySelector<HTMLButtonElement>('button[aria-label="Remove combined suggestion 3"]');
+    expect(remove).not.toBeNull();
+    await act(async () => { remove?.click(); });
+    expect(view.container.textContent).not.toContain("Tap another suggestion to combine it with 3");
+    expect(view.container.querySelector('[data-suggestion-index="2"]')).toBeNull();
+  } finally {
+    vi.useRealTimers();
+    restorePointerCapture();
+    await view.cleanup();
+  }
+});

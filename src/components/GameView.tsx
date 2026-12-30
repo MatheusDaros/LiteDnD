@@ -1131,6 +1131,7 @@ export default function GameView() {
   }
 
   function removeCombinedSuggestion(id: string) {
+    clearSuggestionInteraction();
     const messageId = latestGmMessage?.id;
     if (!messageId) return;
     const vectorSignature = (latestGmMessage?.vectors ?? []).join("\n");
@@ -2817,7 +2818,9 @@ export default function GameView() {
                         }
                         const sourceIndex = combineModeSourceRef.current;
                         if (sourceIndex !== null) {
-                          if (sourceIndex !== index) combineSuggestionIndices(sourceIndex, index);
+                          if (sourceIndex >= 0 && sourceIndex < suggestions.length && sourceIndex !== index) {
+                            combineSuggestionIndices(sourceIndex, index);
+                          }
                           setCombineModeSource(null);
                           return;
                         }

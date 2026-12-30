@@ -1113,8 +1113,8 @@ export default function GameView() {
     if (!messageId || sourceIndex === targetIndex) return;
     const vectorSignature = (latestGmMessage?.vectors ?? []).join("\n");
     const combined = combineSuggestions(
-      { text: stripStoryMarkup(suggestions[sourceIndex] ?? ""), kind: suggestionKinds[sourceIndex] ?? null },
-      { text: stripStoryMarkup(suggestions[targetIndex] ?? ""), kind: suggestionKinds[targetIndex] ?? null },
+      { text: stripStoryMarkup(suggestions[sourceIndex] ?? ""), kind: suggestionKinds[sourceIndex] },
+      { text: stripStoryMarkup(suggestions[targetIndex] ?? ""), kind: suggestionKinds[targetIndex] },
       session?.playerProperties?.name ?? session?.characterFacts.find(({ isPlayer }) => isPlayer)?.name ?? "",
     );
     combinedSuggestionCounter.current += 1;
@@ -2794,7 +2794,7 @@ export default function GameView() {
                 {suggestions.map((vector, index) => {
                   const text = stripStoryMarkup(vector);
                   const combined = index >= baseSuggestionPairs.length ? combinedSuggestions[index - baseSuggestionPairs.length] : null;
-                  const kind = suggestionKinds[index] ?? null;
+                  const kind = suggestionKinds[index];
                   const startsConversation = kind === "talk";
                   const isCombineSource = combineModeSource === index;
                   return <div key={combined?.id ?? `${latestGmMessage?.id}-${index}`} data-suggestion-index={index}

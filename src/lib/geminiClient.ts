@@ -761,18 +761,21 @@ export async function askGmChat(request: SessionRequest & { question: string; na
   return { reply: result.reply.trim(), permanentTweaks: [...new Set(result.permanentTweaks.map((tweak) => tweak.trim()))], playerPreferences: [...new Set(playerPreferences)] };
 }
 
-// rare, high-bar: the narrator notices something durable about the player as a player.
+// once per chapter, the narrator can propose one durable preference about the player.
 // observations are candidates only — nothing is stored until the player accepts, and a
 // dismissal is final for that observation. taste, never fiction.
 export async function observePlayerPreference(request: ModelRequest & {
   playerInputs: string[];
   existingNotes: string[];
-  dismissedFingerprints: string[];
+  declinedNotes: string[];
+  earlierChapters: { title: string; summary: string }[];
 }): Promise<{ proposal: string; note: string } | null> {
   const result = await generateJson({ ...request, costKind: "other" }, [
-    "You are a tabletop RPG narrator who has shared many campaigns with this player. Review their recent in-game inputs and judge whether they reveal one durable preference about how they like the story told — pacing, combat density, prose length, tone, what they engage with versus skim. The bar is high: propose only when the evidence is strong and repeated across inputs, never from a single moment. Taste only — never facts about the fiction, the character, or the world. If nothing clears the bar, or the observation duplicates what you already know, return an empty proposal.",
+    "You are a tabletop RPG narrator who has shared many campaigns with this player. A chapter just ended. Review the player's inputs from it and judge whether they reveal one durable preference about how they like the story told — pacing, combat density, prose length, tone, what they engage with versus skim. The bar is high: propose only when the evidence is strong and repeated across different scenes, never from a single moment. A chapter spent in one situation, such as one stealth sequence or one long conversation, shows what that situation asked for, not the player's taste. Taste only — never facts about the fiction, the character, or the world. If nothing clears the bar, or the observation restates something you already know or something the player declined, even in other words, return an empty proposal.",
     "## What you already know about this player\n" + JSON.stringify(request.existingNotes),
-    "## Recent player inputs (oldest first)\n" + JSON.stringify(request.playerInputs),
+    "## Observations the player declined (never propose these again, even reworded)\n" + JSON.stringify(request.declinedNotes),
+    "## Earlier chapters (oldest first)\n" + (request.earlierChapters.length ? request.earlierChapters.map(({ title, summary }) => `${title}: ${summary}`).join("\n") : "None yet."),
+    "## Player inputs from the chapter that just ended (oldest first)\n" + JSON.stringify(request.playerInputs),
   ].join("\n\n"), {
     type: "object",
     required: ["proposal", "note"],

@@ -41,12 +41,9 @@ const io = vi.hoisted(() => ({
   saveSceneImage: vi.fn(),
   loadSceneImage: vi.fn(),
   deleteSceneImages: vi.fn(),
-  observePlayerPreference: vi.fn(async () => null),
+  observePlayerPreference: vi.fn(async (_request: unknown) => null),
   loadUiConfig: vi.fn(() => ({})),
-  loadPlayerProfile: () => ({
-    version: 1, customNarrators: [], activeNarratorId: "narrator-chronicler",
-    notesByNarrator: {}, recommendations: [], updatedAt: "",
-  }),
+  loadPlayerProfile: vi.fn(),
   savePlayerProfile: vi.fn(),
 }));
 
@@ -91,6 +88,11 @@ beforeEach(() => {
   });
   io.assessItemsChanged.mockResolvedValue(false);
   io.deleteSceneImages.mockResolvedValue(undefined);
+  io.observePlayerPreference.mockResolvedValue(null);
+  io.loadPlayerProfile.mockReturnValue({
+    version: 1, customNarrators: [], activeNarratorId: "narrator-chronicler",
+    notesByNarrator: {}, recommendations: [], updatedAt: "",
+  });
 });
 
 it("keeps completed narration when Drive sync refuses its first commit", async () => {
@@ -112,6 +114,16 @@ it("keeps completed narration when Drive sync refuses its first commit", async (
     clearTimeout(clearsBusy);
     driveSyncBusyStore.write(false);
   }
+});
+
+it("does not observe player preferences on turn eight", async () => {
+  const { read, update } = fixture();
+  update((session) => ({ ...session, turnCount: 7 }));
+
+  await runTurn({ ...settings, session: read(), read, update, input: "I wait", opening: false, onProse: vi.fn(), onFactsError: vi.fn() });
+
+  expect(read().turnCount).toBe(8);
+  expect(io.observePlayerPreference).not.toHaveBeenCalled();
 });
 
 it("keeps parsed tags unknown until the classifier returns", async () => {
@@ -1149,6 +1161,110 @@ describe("turn edit memory rewriting", () => {
 });
 
 describe("chapter confirmation", () => {
+  it("observes player preferences once with chapter inputs, earlier chapters, and declined notes", async () => {
+    const { read, update } = fixture();
+    const earlierChapters = Array.from({ length: 4 }, (_, index) => ({
+      id: `chapter-${index + 1}`,
+      chapterNumber: index + 1,
+      title: `Chapter ${index + 1}`,
+      summary: `Summary ${index + 1}`,
+      compressedAt: "",
+      turnRange: [index + 1, index + 1] as [number, number],
+    }));
+    const playerInputs = Array.from({ length: 42 }, (_, index) => `Player input ${index + 1}`);
+    const activeMessages = playerInputs.flatMap((rawText, index) => [
+      { id: `player-${index + 1}`, role: "player" as const, turnNumber: index + 1, rawText, prose: rawText, createdAt: "" },
+      { id: `gm-${index + 1}`, role: "gm" as const, turnNumber: index + 1, rawText: `GM text ${index + 1}`, prose: `GM text ${index + 1}`, createdAt: "" },
+    ]);
+    update((session) => ({
+      ...session,
+      chapters: earlierChapters,
+      activeMessages,
+      turnCount: playerInputs.length,
+      pendingCompression: { reason: "Manual", suggestedTitle: "The new chapter" },
+    }));
+    io.compressChapter.mockResolvedValue({ title: "The new chapter", summary: "The latest story." });
+    io.loadPlayerProfile.mockReturnValue({
+      version: 1,
+      customNarrators: [],
+      activeNarratorId: "narrator-chronicler",
+      notesByNarrator: {
+        "narrator-chronicler": [{ id: "known", text: "Likes measured pacing.", source: "recommendation", createdAt: "" }],
+      },
+      recommendations: [
+        { id: "dismissed", narratorId: "narrator-chronicler", proposal: "Keep it short?", note: "Keep combat scenes brief.", fingerprint: "keep combat scenes brief", status: "dismissed", createdAt: "" },
+        { id: "accepted", narratorId: "narrator-chronicler", proposal: "More detail?", note: "Likes detailed locations.", fingerprint: "likes detailed locations", status: "accepted", createdAt: "" },
+        { id: "other", narratorId: "another-narrator", proposal: "More jokes?", note: "Likes jokes.", fingerprint: "likes jokes", status: "dismissed", createdAt: "" },
+      ],
+      updatedAt: "",
+    });
+
+    await confirmChapter({ ...settings, read, update });
+
+    expect(io.observePlayerPreference).toHaveBeenCalledOnce();
+    const request = io.observePlayerPreference.mock.calls[0]?.[0] as {
+      model: string;
+      playerInputs: string[];
+      existingNotes: string[];
+      declinedNotes: string[];
+      earlierChapters: { title: string; summary: string }[];
+      onGenerationCost?: unknown;
+    };
+    expect(request.model).toBe(DEFAULT_MODEL_CONFIG.mechanicsModel);
+    expect(request.playerInputs).toEqual(playerInputs.slice(-40));
+    expect(request.existingNotes).toEqual(["Likes measured pacing."]);
+    expect(request.declinedNotes).toEqual(["Keep combat scenes brief."]);
+    expect(request.earlierChapters).toEqual([
+      { title: "Chapter 2", summary: "Summary 2" },
+      { title: "Chapter 3", summary: "Summary 3" },
+      { title: "Chapter 4", summary: "Summary 4" },
+    ]);
+    expect(request.onGenerationCost).toEqual(expect.any(Function));
+    expect(read().chapters.at(-1)).toMatchObject({ title: "The new chapter", summary: "The latest story." });
+  });
+
+  it("does not observe when the pending chapter changes before its archive commits", async () => {
+    const { read, update } = fixture();
+    update((session) => ({
+      ...session,
+      turnCount: 5,
+      activeMessages: Array.from({ length: 5 }, (_, index) => ({
+        id: `player-${index + 1}`, role: "player" as const, turnNumber: index + 1,
+        rawText: `Player input ${index + 1}`, prose: `Player input ${index + 1}`, createdAt: "",
+      })),
+      pendingCompression: { reason: "Manual", suggestedTitle: "Original" },
+    }));
+    io.compressChapter.mockImplementationOnce(async () => {
+      update((session) => ({ ...session, pendingCompression: { reason: "Manual", suggestedTitle: "Changed" } }));
+      return { title: "Original", summary: "Not archived." };
+    });
+
+    await confirmChapter({ ...settings, read, update });
+
+    expect(read().chapters).toEqual([]);
+    expect(read().pendingCompression?.suggestedTitle).toBe("Changed");
+    expect(io.observePlayerPreference).not.toHaveBeenCalled();
+  });
+
+  it("does not observe when an archived chapter has fewer than five player inputs", async () => {
+    const { read, update } = fixture();
+    update((session) => ({
+      ...session,
+      turnCount: 4,
+      activeMessages: Array.from({ length: 4 }, (_, index) => ({
+        id: `player-${index + 1}`, role: "player" as const, turnNumber: index + 1,
+        rawText: `Player input ${index + 1}`, prose: `Player input ${index + 1}`, createdAt: "",
+      })),
+      pendingCompression: { reason: "Manual", suggestedTitle: "Short chapter" },
+    }));
+    io.compressChapter.mockResolvedValue({ title: "Short chapter", summary: "Only a few inputs." });
+
+    await confirmChapter({ ...settings, read, update });
+
+    expect(read().chapters).toHaveLength(1);
+    expect(io.observePlayerPreference).not.toHaveBeenCalled();
+  });
+
   it("requires a proposal, preserves it on failure, and swaps transcript for permanent text on success", async () => {
     const { read, update } = fixture();
     await confirmChapter({ ...settings, read, update });
@@ -3090,6 +3206,7 @@ describe("the block a conversation plays out in", () => {
     access.update((session) => ({ ...session, pendingCompression: { reason: "asked", suggestedTitle: "Bells" } }));
     await confirmChapter({ ...settings, ...access });
     expect(io.compressChapter).not.toHaveBeenCalled();
+    expect(io.observePlayerPreference).not.toHaveBeenCalled();
     expect(access.read()).toMatchObject({ chapters: [], pendingCompression: null, activeDialogue: { participantIds: ["serah"] } });
     expect(access.read().activeMessages.length).toBeGreaterThan(0);
   });
@@ -3238,6 +3355,7 @@ describe("danger through a turn", () => {
     access.update((session) => ({ ...session, pendingCompression: { reason: "asked", suggestedTitle: "Wolves" } }));
     await confirmChapter({ ...settings, ...access });
     expect(io.compressChapter).not.toHaveBeenCalled();
+    expect(io.observePlayerPreference).not.toHaveBeenCalled();
     expect(access.read()).toMatchObject({ chapters: [], pendingCompression: null });
     await turn(access);
     expect(access.read().pendingCompression).not.toBeNull();

@@ -981,33 +981,39 @@ export async function runTurn({
         }).catch(() => false);
       }
     }
-    if (!opening) maybeObservePlayer({ session: next, input, apiKey, models, onGenerationCost });
   }
   return sceneChanged && next ? { session: next, message: next.activeMessages.find(({ id }) => id === message.id) ?? message } : null;
 }
 
 
 
-// the narrator notices the player slowly and rarely: at most one observation candidate
-// every eighth turn, stored as a pending recommendation — nothing is learned until the
-// player accepts in the GM chat, and a dismissal permanently bars re-proposing it
-function maybeObservePlayer({ session, input, apiKey, models, onGenerationCost }: {
+// once per successfully archived chapter, the narrator can propose a durable preference;
+// nothing is learned until the player accepts, and a dismissal bars re-proposing it
+function observePlayerAfterChapter({ session, chapters, apiKey, models, onGenerationCost }: {
   session: GameSession;
-  input: string;
+  chapters: GameSession["chapters"];
   apiKey: string;
   models: ModelConfig;
   onGenerationCost?: GenerationCostReporter;
 }) {
-  const turnNumber = session.turnCount;
-  if (turnNumber < 8 || turnNumber % 8 !== 0) return;
+  const playerInputs = session.activeMessages
+    .filter((message) => message.role === "player")
+    .map((message) => message.rawText)
+    .slice(-40);
+  if (playerInputs.length < 5) return;
   const { persona, profile } = resolveActiveNarrator();
-  const inputs = session.activeMessages.filter((message) => message.role === "player").slice(-10).map((message) => message.rawText);
-  inputs.push(input);
   const existing = profile.notesByNarrator[persona.id] ?? [];
-  const dismissed = profile.recommendations.filter((recommendation) => recommendation.narratorId === persona.id && recommendation.status !== "pending").map(({ fingerprint }) => fingerprint);
+  const declined = profile.recommendations
+    .filter((recommendation) => recommendation.narratorId === persona.id && recommendation.status === "dismissed")
+    .map(({ note }) => note);
   void observePlayerPreference({
-    apiKey, model: models.mechanicsModel, playerInputs: inputs,
-    existingNotes: existing.map(({ text }) => text), dismissedFingerprints: dismissed, onGenerationCost,
+    apiKey,
+    model: models.mechanicsModel,
+    playerInputs,
+    existingNotes: existing.map(({ text }) => text),
+    declinedNotes: declined,
+    earlierChapters: chapters.slice(-4, -1).map(({ title, summary }) => ({ title, summary })),
+    onGenerationCost,
   }).then((observation) => {
     if (!observation) return;
     const fingerprint = normalizeRecommendationFingerprint(observation.note);
@@ -1969,6 +1975,15 @@ export async function confirmChapter({ read, update, apiKey, models }: Settings 
       ...(playerMechanicsNext ? { playerMechanics: playerMechanicsNext } : {}),
     };
   });
+  if (next) {
+    observePlayerAfterChapter({
+      session: compressible,
+      chapters: next.chapters,
+      apiKey,
+      models,
+      onGenerationCost: costReporter(compressible.id, update, compressible.turnCount),
+    });
+  }
   if (before && next) await pruneImages(before, next);
 }
 

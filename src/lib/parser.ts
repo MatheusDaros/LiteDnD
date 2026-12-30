@@ -56,7 +56,7 @@ export function singleActionVectors(vectors: readonly string[]): string[] {
   });
 }
 
-type VectorPair = { vector: string; kind: VectorKind | null };
+type VectorPair = { vector: string; kind: VectorKind | null | undefined };
 
 export function singleActionVectorPairs(vectors: readonly VectorPair[]): VectorPair[] {
   const seen = new Map<string, number>();
@@ -153,7 +153,7 @@ export function parseGmResponse(raw: string): {
     gmTick,
     prose: withoutFooterDivider(lines.slice(0, footer)),
     vectors: deduplicated.map(({ vector }) => vector),
-    vectorKinds: deduplicated.map(({ kind }) => kind),
+    vectorKinds: deduplicated.map(({ kind }) => kind ?? null),
   };
 }
 

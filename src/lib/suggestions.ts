@@ -1,10 +1,6 @@
 import type { VectorKind } from "./types";
 
-export type SuggestionItem = { text: string; kind: VectorKind | null };
-
-export function queuedPickKind(kind?: VectorKind | null): { kind: VectorKind | null } | undefined {
-  return kind === undefined ? undefined : { kind };
-}
+export type SuggestionItem = { text: string; kind: VectorKind | null | undefined };
 
 export function combinedSuggestionsForSource<T>(
   state: { messageId: string | null; vectorSignature: string; items: T[] },
@@ -23,11 +19,13 @@ export function combineSuggestions(a: SuggestionItem, b: SuggestionItem, playerN
   const leadingName = names.find((name) => new RegExp(`^${escapeRegExp(name)}(?=\\s|$)`, "i").test(second));
   if (leadingName) second = second.slice(leadingName.length).trimStart();
   second = second.replace(/^(\p{L})/u, (letter) => letter.toLowerCase());
-  const kind = a.kind === "danger" || b.kind === "danger"
-    ? "danger"
-    : a.kind === "talk" || b.kind === "talk"
-      ? "talk"
-      : null;
+  const kind = a.kind === undefined || b.kind === undefined
+    ? undefined
+    : a.kind === "danger" || b.kind === "danger"
+      ? "danger"
+      : a.kind === "talk" || b.kind === "talk"
+        ? "talk"
+        : null;
   return { text: `${first}, then ${second}`, kind };
 }
 

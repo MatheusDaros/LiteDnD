@@ -22,7 +22,7 @@ import { relationshipStanceLine } from "./relationships";
 import { createCharacterMatcher } from "./characterLinks";
 import { extractInlineThoughts } from "./inlineThoughts";
 import { activeDanger } from "./danger";
-import { CHARACTER_GENDERS, DEFAULT_MODEL_CONFIG, type CharacterFacts, type CharacterGender, type CharacterSetupProperties, type ChatMessage, type ConversationShift, type DangerReading, type GameSession, type GenerationCostKind, type JournalEntry, type MusicMood, type NpcAgenda, type NpcCharacterCard, type ThinkingPreference, type WorldBrief, type WorldBriefEntity } from "./types";
+import { CHARACTER_GENDERS, DEFAULT_MODEL_CONFIG, type CharacterFacts, type CharacterGender, type CharacterSetupProperties, type ChatMessage, type ConversationShift, type DangerReading, type GameSession, type GenerationCostKind, type JournalEntry, type MusicMood, type NpcAgenda, type NpcCharacterCard, type ThinkingPreference, type VectorKind, type WorldBrief, type WorldBriefEntity } from "./types";
 import { enqueueImage } from "./imageQueue";
 import { parseCampaignLedgerPatch, type CampaignLedgerPatch } from "./ledger";
 import { loadUiConfig } from "./storage";
@@ -2125,6 +2125,55 @@ export async function assessConversationShift(request: ModelRequest & {
     return { joining, leaving, ends: false };
   } catch {
     return none;
+  }
+}
+
+export async function classifyVectors(request: ModelRequest & {
+  session: GameSession;
+  narration: string;
+  vectors: string[];
+}): Promise<(VectorKind | null)[] | null> {
+  if (!request.vectors.length) return [];
+  const playerName = request.session.characterFacts.find(({ isPlayer }) => isPlayer)?.name
+    ?? request.session.playerProperties?.name
+    ?? "the player character";
+  const inConversationWith = (request.session.activeDialogue?.participantIds ?? [])
+    .map((id) => request.session.characterFacts.find(({ id: characterId }) => characterId === id)?.name ?? id);
+  const contents = [
+    `You label the player's suggested next actions in a tabletop RPG. Give each numbered suggestion one label, in order:
+- "talk": taking it starts a back-and-forth conversation with someone the player character is not already talking with: asking them something, telling them something that invites a reply, greeting or confronting them. A single whispered instruction or warning that needs no answer is "none".
+- "danger": it is risky right now. It would likely need a dice roll, and failing could get the character hurt, caught, exposed or into a fight: attacking or provoking someone, sneaking past or casting a spell near someone who must not notice, climbing or leaping somewhere perilous.
+- "none": anything else, such as moving on, looking, waiting, checking an item or map, or talking with someone the character is already in conversation with.
+If a suggestion is both, answer "danger". Judge each suggestion by the scene as the latest narration leaves it.`,
+    "",
+    `Player character: ${playerName}`,
+    `Already in conversation with: ${inConversationWith.length ? inConversationWith.join(", ") : "nobody"}`,
+    `Latest narration:\n${request.narration.slice(-2500)}`,
+    `Suggestions:\n${request.vectors.map((vector, index) => `${index + 1}. ${vector}`).join("\n")}`,
+  ].join("\n");
+  const questions = Object.fromEntries(request.vectors.map((_, index) => [`label_${index + 1}`, {
+    type: "choice" as const,
+    instructions: `Choose the label that applies to numbered suggestion ${index + 1}, using the shared labeling rules.`,
+    criteria: { none: "", talk: "", danger: "" },
+  }]));
+  try {
+    const response = await createClient(request.apiKey, 8_000).decisions.create({
+      api_version: "v1beta",
+      model: request.model,
+      input: contents,
+      questions,
+    });
+    reportMeasuredCost(request, "turn-decisions", generationUsageFromInteraction(response.usage));
+    const labels = request.vectors.map((_, index) => {
+      const answer = response.answers?.[`label_${index + 1}`];
+      return answer?.type === "choice" && (answer.choice === "none" || answer.choice === "talk" || answer.choice === "danger")
+        ? answer.choice
+        : undefined;
+    });
+    if (labels.some((label) => label === undefined)) return null;
+    return labels.map((label) => label === "none" ? null : label as VectorKind);
+  } catch {
+    return null;
   }
 }
 

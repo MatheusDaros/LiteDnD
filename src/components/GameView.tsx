@@ -67,7 +67,7 @@ import { fileChatPreferences } from "../lib/narrator";
 import { useActiveNarrator } from "./usePlayerProfile";
 import { resolvePickedShift } from "@/lib/conversationShift";
 import { shouldReleaseSuggestionHold } from "@/lib/suggestionDrawer";
-import { combineSuggestions, combinedSuggestionsForSource, queuedPickKind, type SuggestionItem } from "@/lib/suggestions";
+import { combineSuggestions, combinedSuggestionsForSource, type SuggestionItem } from "@/lib/suggestions";
 
 function nextTimestampAfter(previous: string): string {
   const previousMs = Date.parse(previous);
@@ -671,7 +671,7 @@ function diceRecallContext(session: GameSession) {
 const CONVERSATION_KEPT = "The conversation could not be saved to memory, so it is still open and nothing said was discarded.";
 const MEMORY_LOST = "Your story is saved, but the GM may forget this turn. To fix that, regenerate the turn from GM Tools.";
 /** An action written while the last turn finishes saving. The text itself stays in the action box until it plays. */
-type QueuedAction = { sessionId: string; text: string; kind?: VectorKind | null; afterMessageId?: string } | null;
+type QueuedAction = { sessionId: string; text: string; picked?: { kind: VectorKind | null | undefined }; afterMessageId?: string } | null;
 type CombinedSuggestion = SuggestionItem & { id: string };
 type SuggestionDrag = {
   pointerId: number;
@@ -797,7 +797,7 @@ export default function GameView() {
   const [settings, setSettings] = useState(readSettings);
   const settingsRef = useRef(settings);
   // a waiting action plays with the settings of that moment, not those of the turn it waited for
-  const sendRef = useRef<((value: string, opening: boolean, id: string, decided?: { baked: string; shift: ConversationShift | null }, picked?: { kind: VectorKind | null }) => Promise<void>) | null>(null);
+  const sendRef = useRef<((value: string, opening: boolean, id: string, decided?: { baked: string; shift: ConversationShift | null }, picked?: { kind: VectorKind | null | undefined }) => Promise<void>) | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
   const [actionsOpen, setActionsOpenState] = useState(() => loadActionDeckOpen());
@@ -960,7 +960,7 @@ export default function GameView() {
   const latestGm = session?.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
   const baseSuggestionPairs = singleActionVectorPairs((latestGmMessage?.vectors ?? []).map((vector, index) => ({
     vector,
-    kind: latestGmMessage?.vectorKinds?.[index] ?? null,
+    kind: latestGmMessage?.vectorKinds?.[index],
   })));
   const sourceVectorSignature = (latestGmMessage?.vectors ?? []).join("\n");
   const combinedSuggestions = combinedSuggestionsForSource(
@@ -1113,8 +1113,8 @@ export default function GameView() {
     if (!messageId || sourceIndex === targetIndex) return;
     const vectorSignature = (latestGmMessage?.vectors ?? []).join("\n");
     const combined = combineSuggestions(
-      { text: stripStoryMarkup(suggestions[sourceIndex] ?? ""), kind: suggestionKinds[sourceIndex] ?? null },
-      { text: stripStoryMarkup(suggestions[targetIndex] ?? ""), kind: suggestionKinds[targetIndex] ?? null },
+      { text: stripStoryMarkup(suggestions[sourceIndex] ?? ""), kind: suggestionKinds[sourceIndex] },
+      { text: stripStoryMarkup(suggestions[targetIndex] ?? ""), kind: suggestionKinds[targetIndex] },
       session?.playerProperties?.name ?? session?.characterFacts.find(({ isPlayer }) => isPlayer)?.name ?? "",
     );
     combinedSuggestionCounter.current += 1;
@@ -1252,11 +1252,11 @@ export default function GameView() {
     clearSuggestionDrag();
   }
 
-  function queueAction(value: string, kind?: VectorKind | null) {
+  function queueAction(value: string, picked?: { kind: VectorKind | null | undefined }) {
     const text = value.trim();
     if (!session || !text) return;
     updateInput(text);
-    queuedActionStore.write({ sessionId: session.id, text, kind, afterMessageId: session.activeMessages.at(-1)?.id });
+    queuedActionStore.write({ sessionId: session.id, text, ...(picked ? { picked } : {}), afterMessageId: session.activeMessages.at(-1)?.id });
   }
 
   /** Plays the waiting action, unless the story moved on in a way the player has not answered yet. */
@@ -1270,7 +1270,7 @@ export default function GameView() {
       setNotice("The story moved on first. Your action is still in the box below.");
       return;
     }
-    void sendRef.current?.(waiting.text, false, id, undefined, queuedPickKind(waiting.kind));
+    void sendRef.current?.(waiting.text, false, id, undefined, waiting.picked);
   }
 
   function jumpToLatest() {
@@ -1599,8 +1599,6 @@ export default function GameView() {
     const current = session ? read(session.id) : null;
     const currentTurn = current?.activeMessages.findLast(({ role, closingBeat, dialogue }) => role === "gm" && !closingBeat && !dialogue);
     const currentVectors = currentTurn?.vectors?.map((line) => line.trim()).filter(Boolean) ?? [];
-    const kindsByVector = new Map((currentTurn?.vectors ?? []).map((vector, index) => [vector, currentTurn?.vectorKinds?.[index] ?? null]));
-    const vectorKinds = vectors.map((vector) => kindsByVector.get(vector) ?? null);
     if (currentTurn?.id === message.id
       && prose === currentTurn.prose.trim()
       && gmTick === (currentTurn.gmTick ?? "").trim()
@@ -1617,14 +1615,14 @@ export default function GameView() {
       gmTick && `<gm_tick>\n${gmTick}\n</gm_tick>`,
       prose,
       vectors.length && "---\nPOSSIBLE VECTORS:\n" + vectors.map((vector, index) =>
-        `${index + 1}. ${vector}${vectorKinds[index] ? ` [${vectorKinds[index]}]` : ""}`).join("\n"),
+        `${index + 1}. ${vector}`).join("\n"),
     ].filter(Boolean).join("\n\n");
     operationStore.write("turn");
     try {
       const { rejected } = await rewriteEditedTurnMemory({
         apiKey: settings.apiKey, models: settings.models,
         read: () => read(target.id), update: update(target.id), messageId: message.id,
-        replacement: { prose, rawText, gmTick: gmTick || undefined, vectors, vectorKinds },
+        replacement: { prose, rawText, gmTick: gmTick || undefined, vectors },
       });
       if (rejected.length) {
         console.warn("Rejected invalid ledger operations while rebuilding memory", rejected);
@@ -1982,7 +1980,7 @@ export default function GameView() {
     opening = false,
     id = campaignStore.read().activeId,
     decided?: { baked: string; shift: ConversationShift | null },
-    picked?: { kind: VectorKind | null },
+    picked?: { kind: VectorKind | null | undefined },
   ) {
     const target = id ? read(id) : null;
     const action = value.trim();
@@ -2796,7 +2794,7 @@ export default function GameView() {
                 {suggestions.map((vector, index) => {
                   const text = stripStoryMarkup(vector);
                   const combined = index >= baseSuggestionPairs.length ? combinedSuggestions[index - baseSuggestionPairs.length] : null;
-                  const kind = suggestionKinds[index] ?? null;
+                  const kind = suggestionKinds[index];
                   const startsConversation = kind === "talk";
                   const isCombineSource = combineModeSource === index;
                   return <div key={combined?.id ?? `${latestGmMessage?.id}-${index}`} data-suggestion-index={index}
@@ -2824,7 +2822,7 @@ export default function GameView() {
                           setCombineModeSource(null);
                           return;
                         }
-                        if (catchingUp) queueAction(text, kind);
+                        if (catchingUp) queueAction(text, { kind });
                         else void send(vector, false, session?.id, undefined, { kind });
                       }}>
                       <span className="mt-px grid size-5 shrink-0 place-items-center rounded-full border border-amber-200/30 bg-amber-200/10 text-[11px] font-semibold tabular-nums text-amber-200/90" aria-hidden="true">{index + 1}</span>

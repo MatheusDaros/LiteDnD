@@ -15,6 +15,7 @@ import { TURN_PROGRESS_LABELS } from "../lib/turnProgress";
 
 const io = vi.hoisted(() => ({
   streamNarration: vi.fn(),
+  classifyVectors: vi.fn(),
   bakePlayerAction: vi.fn(),
   summarizeConversation: vi.fn(),
   assessSceneVolatility: vi.fn(async () => false),
@@ -77,6 +78,7 @@ beforeEach(() => {
     onChunk("</gm_tick>Fog rolls in.");
     return "<gm_tick>private</gm_tick>Fog rolls in.";
   });
+  io.classifyVectors.mockResolvedValue(null);
   io.recallNarrationJournalMemories.mockResolvedValue({ memories: [] });
   io.bakePlayerAction.mockImplementation(async ({ input }) => input);
   io.evaluateTurnDecisions.mockResolvedValue({ sceneChanged: false, chapterBoundary: false, isOocCompress: false });
@@ -112,7 +114,7 @@ it("keeps completed narration when Drive sync refuses its first commit", async (
   }
 });
 
-it("stores parsed suggestion kinds separately from their visible vector text", async () => {
+it("keeps parsed tags unknown until the classifier returns", async () => {
   const { read, update } = fixture();
   const raw = [
     "Fog rolls in.",
@@ -128,10 +130,70 @@ it("stores parsed suggestion kinds separately from their visible vector text", a
 
   await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
 
-  expect(read().activeMessages.findLast(({ role }) => role === "gm")).toMatchObject({
+  const gm = read().activeMessages.findLast(({ role }) => role === "gm");
+  expect(gm).toMatchObject({
     vectors: ["Courier asks Orsin who signed the pass", "Courier strikes the guard"],
-    vectorKinds: ["talk", "danger"],
   });
+  expect(gm?.vectorKinds).toBeUndefined();
+});
+
+it("writes asynchronous classifier results onto the saved GM message", async () => {
+  const { read, update } = fixture();
+  const raw = [
+    "Fog rolls in.",
+    "---",
+    "POSSIBLE VECTORS:",
+    "1. Courier asks Orsin who signed the pass",
+    "2. Courier strikes the guard",
+  ].join("\n");
+  io.streamNarration.mockImplementationOnce(async ({ onChunk }) => {
+    onChunk(raw);
+    return raw;
+  });
+  io.classifyVectors.mockResolvedValueOnce(["talk", null]);
+
+  await runTurn({ ...settings, session: read(), read, update, input: "", opening: true, onProse: vi.fn(), onFactsError: vi.fn() });
+  await Promise.resolve();
+
+  expect(read().activeMessages.findLast(({ role }) => role === "gm")?.vectorKinds).toEqual(["talk", null]);
+});
+
+it("ignores a late classification after regeneration and stores only the current variant result", async () => {
+  const access = fixture();
+  let finishOriginal!: (kinds: ("talk" | "danger" | null)[]) => void;
+  io.classifyVectors.mockReturnValueOnce(new Promise((resolve) => { finishOriginal = resolve; }))
+    .mockResolvedValueOnce(["danger"]);
+  io.streamNarration.mockImplementationOnce(async ({ onChunk }) => {
+    const raw = "The fog closes in.\n---\nPOSSIBLE VECTORS:\n1. Courier waits by the gate";
+    onChunk(raw);
+    return raw;
+  });
+
+  await runTurn({
+    ...settings, session: access.read(), ...access, input: "I wait", opening: false,
+    onProse: vi.fn(), onFactsError: vi.fn(),
+  });
+  const original = access.read().activeMessages.findLast(({ role }) => role === "gm")!;
+  io.streamNarration.mockImplementationOnce(async ({ onChunk }) => {
+    const raw = "The gate groans open.\n---\nPOSSIBLE VECTORS:\n1. Courier enters the gate";
+    onChunk(raw);
+    return raw;
+  });
+
+  await regenerateTurn({
+    ...settings, session: access.read(), messageId: original.id, ...access,
+    onProse: vi.fn(), onFactsError: vi.fn(),
+  });
+  await Promise.resolve();
+  let current = access.read().activeMessages.findLast(({ role }) => role === "gm")!;
+  expect(current.vectorKinds).toEqual(["danger"]);
+  expect(current.variants?.[current.canonIndex ?? -1]?.vectorKinds).toEqual(["danger"]);
+
+  finishOriginal(["talk"]);
+  await Promise.resolve();
+  await Promise.resolve();
+  current = access.read().activeMessages.findLast(({ role }) => role === "gm")!;
+  expect(current.vectorKinds).toEqual(["danger"]);
 });
 
 it("shows the Google-busy progress while narration is retrying", async () => {
@@ -322,6 +384,22 @@ describe("character thoughts", () => {
     const changed = buildEditedTurnSession(read(), "g", { rawText: "Mara laughs.", prose: "Mara laughs." });
     expect(unchanged?.session.activeMessages[0].inlineThoughts).toEqual([seed]);
     expect(changed?.session.activeMessages[0].inlineThoughts).toBeUndefined();
+  });
+
+  it("clears prior kinds when an edit supplies new vectors", () => {
+    const { read, update } = fixture();
+    update((current) => ({
+      ...current,
+      activeMessages: [{
+        id: "g", role: "gm", turnNumber: 1, rawText: "Mara waits.", prose: "Mara waits.", createdAt: "",
+        vectors: ["Mara waits by the door"], vectorKinds: ["talk"],
+      }],
+    }));
+    const edited = buildEditedTurnSession(read(), "g", {
+      rawText: "Mara climbs.", prose: "Mara climbs.", vectors: ["Mara climbs the wall"], vectorKinds: ["danger"],
+    });
+
+    expect(edited?.session.activeMessages[0].vectorKinds).toBeUndefined();
   });
 
   it.each([
@@ -2789,6 +2867,7 @@ describe("replies in a conversation", () => {
     });
     const onProse = vi.fn();
     const onMessage = vi.fn();
+    io.classifyVectors.mockResolvedValueOnce(["talk", "danger"]);
     await runDialogueExchange({ ...settings, session: read(), read, update, input: "I ask who rang it", onProse, onMessage });
     const reply = read().activeMessages.at(-1);
     expect(reply).toMatchObject({
@@ -2798,7 +2877,8 @@ describe("replies in a conversation", () => {
     });
     expect(reply?.rawText).not.toContain("VECTORS");
     expect(onProse.mock.lastCall?.[0]).not.toContain("VECTORS");
-    expect(onMessage).toHaveBeenCalledWith(reply, read());
+    expect(onMessage.mock.lastCall?.[0].id).toBe(reply?.id);
+    expect(onMessage.mock.lastCall?.[1].activeMessages.at(-1)?.id).toBe(reply?.id);
   });
 
   it("stores participant thoughts but keeps them out of the player line, preview, and transcript", async () => {

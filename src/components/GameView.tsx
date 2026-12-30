@@ -683,6 +683,8 @@ type SuggestionDrag = {
   y: number;
   targetIndex: number | null;
   active: boolean;
+  dragged: boolean;
+  cancelled: boolean;
   element: HTMLElement;
 };
 
@@ -803,6 +805,7 @@ export default function GameView() {
   const [combinedSuggestionState, setCombinedSuggestionState] = useState<{ messageId: string | null; vectorSignature: string; items: CombinedSuggestion[] }>({ messageId: null, vectorSignature: "", items: [] });
   const [combineHintVisible, setCombineHintVisible] = useState(() => !loadSuggestionCombineHintDismissed());
   const [suggestionDrag, setSuggestionDrag] = useState<SuggestionDrag | null>(null);
+  const [combineModeSource, setCombineModeSourceState] = useState<number | null>(null);
   const setActionsOpen = useCallback((open: boolean) => {
     setActionsOpenState(open);
     saveActionDeckOpen(open);
@@ -848,6 +851,7 @@ export default function GameView() {
   const thread = useRef<HTMLDivElement>(null);
   const suggestionStrip = useRef<HTMLDivElement>(null);
   const suggestionDragRef = useRef<SuggestionDrag | null>(null);
+  const combineModeSourceRef = useRef<number | null>(null);
   const suggestionLongPress = useRef<number | undefined>(undefined);
   const suppressSuggestionClick = useRef(false);
   const combinedSuggestionCounter = useRef(0);
@@ -862,6 +866,38 @@ export default function GameView() {
   const userScrollTimeout = useRef<number | undefined>(undefined);
   const streamWasActive = useRef(false);
 
+  const setCombineModeSource = useCallback((sourceIndex: number | null) => {
+    combineModeSourceRef.current = sourceIndex;
+    setCombineModeSourceState(sourceIndex);
+  }, []);
+
+  const clearSuggestionDrag = useCallback(() => {
+    const current = suggestionDragRef.current;
+    suggestionDragRef.current = null;
+    window.clearTimeout(suggestionLongPress.current);
+    suggestionLongPress.current = undefined;
+    if (current) {
+      try {
+        current.element.releasePointerCapture(current.pointerId);
+      } catch {
+        // Pointer capture may already have been released by the browser.
+      }
+    }
+    setSuggestionDrag(null);
+  }, []);
+
+  const clearSuggestionInteraction = useCallback(() => {
+    clearSuggestionDrag();
+    setCombineModeSource(null);
+  }, [clearSuggestionDrag, setCombineModeSource]);
+
+  const cancelSuggestionDrag = useCallback((event: ReactPointerEvent<HTMLButtonElement>) => {
+    const current = suggestionDragRef.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    current.cancelled = true;
+    clearSuggestionInteraction();
+  }, [clearSuggestionInteraction]);
+
   useEffect(() => {
     const preventNativeScrollDuringSuggestionDrag = (event: TouchEvent) => {
       if (suggestionDragRef.current?.pointerType === "touch" && suggestionDragRef.current.active) event.preventDefault();
@@ -869,6 +905,27 @@ export default function GameView() {
     window.addEventListener("touchmove", preventNativeScrollDuringSuggestionDrag, { passive: false });
     return () => window.removeEventListener("touchmove", preventNativeScrollDuringSuggestionDrag);
   }, []);
+
+  useEffect(() => {
+    const clear = () => clearSuggestionInteraction();
+    window.addEventListener("blur", clear);
+    document.addEventListener("visibilitychange", clear);
+    return () => {
+      window.removeEventListener("blur", clear);
+      document.removeEventListener("visibilitychange", clear);
+    };
+  }, [clearSuggestionInteraction]);
+
+  useEffect(() => {
+    if (combineModeSource === null) return;
+    const cancelOnEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      clearSuggestionInteraction();
+    };
+    window.addEventListener("keydown", cancelOnEscape);
+    return () => window.removeEventListener("keydown", cancelOnEscape);
+  }, [combineModeSource, clearSuggestionInteraction]);
 
   const session = campaigns.sessions.find(({ id }) => id === campaigns.activeId) ?? null;
   const sessionId = session?.id;
@@ -911,10 +968,11 @@ export default function GameView() {
   );
   useEffect(() => {
     const messageId = latestGmMessage?.id ?? null;
+    clearSuggestionInteraction();
     setCombinedSuggestionState((current) => current.messageId === messageId && current.vectorSignature === sourceVectorSignature
       ? current
       : { messageId, vectorSignature: sourceVectorSignature, items: [] });
-  }, [latestGmMessage?.id, sourceVectorSignature]);
+  }, [latestGmMessage?.id, sourceVectorSignature, clearSuggestionInteraction]);
   const suggestionPairs = [...baseSuggestionPairs, ...combinedSuggestions.map(({ text, kind }) => ({ vector: text, kind }))];
   const suggestions = suggestionPairs.map(({ vector }) => vector);
   const suggestionKinds = suggestionPairs.map(({ kind }) => kind);
@@ -935,9 +993,10 @@ export default function GameView() {
   useEffect(() => {
     setSuggestionsHeld(false);
     setCombinedSuggestionState({ messageId: null, vectorSignature: "", items: [] });
+    clearSuggestionInteraction();
     turnFinishedRef.current = false;
     userReturnedToBottomRef.current = false;
-  }, [sessionId]);
+  }, [sessionId, clearSuggestionInteraction]);
 
   const scrollIfFollowing = useCallback(() => {
     const element = thread.current;
@@ -1043,13 +1102,6 @@ export default function GameView() {
     });
   }
 
-  function clearSuggestionDrag() {
-    window.clearTimeout(suggestionLongPress.current);
-    suggestionLongPress.current = undefined;
-    suggestionDragRef.current = null;
-    setSuggestionDrag(null);
-  }
-
   function suggestionAtPoint(x: number, y: number): number | null {
     const target = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-suggestion-index]");
     const index = target?.dataset.suggestionIndex;
@@ -1088,7 +1140,7 @@ export default function GameView() {
   }
 
   function onSuggestionPointerDown(event: ReactPointerEvent<HTMLButtonElement>, sourceIndex: number) {
-    if (event.button !== 0 || composerLocked) return;
+    if (event.button !== 0 || composerLocked || combineModeSourceRef.current !== null) return;
     const drag: SuggestionDrag = {
       pointerId: event.pointerId,
       pointerType: event.pointerType,
@@ -1099,17 +1151,44 @@ export default function GameView() {
       y: event.clientY,
       targetIndex: null,
       active: false,
+      dragged: false,
+      cancelled: false,
       element: event.currentTarget,
     };
     suggestionDragRef.current = drag;
     setSuggestionDrag(drag);
-    if (event.pointerType === "mouse") event.currentTarget.setPointerCapture(event.pointerId);
+    if (event.pointerType === "mouse") {
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        drag.cancelled = true;
+        clearSuggestionInteraction();
+        return;
+      }
+    }
     if (event.pointerType === "touch") {
       suggestionLongPress.current = window.setTimeout(() => {
         const current = suggestionDragRef.current;
-        if (!current || current.pointerId !== event.pointerId) return;
+        if (!current || current.cancelled || current.pointerId !== event.pointerId) return;
+        if (Math.hypot(current.x - current.startX, current.y - current.startY) > 8) {
+          current.cancelled = true;
+          clearSuggestionInteraction();
+          return;
+        }
+        try {
+          current.element.setPointerCapture(current.pointerId);
+        } catch {
+          current.cancelled = true;
+          clearSuggestionInteraction();
+          return;
+        }
         current.active = true;
-        current.element.setPointerCapture(current.pointerId);
+        setCombineModeSource(current.sourceIndex);
+        try {
+          navigator.vibrate?.(10);
+        } catch {
+          // Vibration is optional and may be denied by the browser.
+        }
         setSuggestionDrag({ ...current });
       }, 350);
     }
@@ -1117,16 +1196,30 @@ export default function GameView() {
 
   function onSuggestionPointerMove(event: ReactPointerEvent<HTMLButtonElement>) {
     const current = suggestionDragRef.current;
-    if (!current || current.pointerId !== event.pointerId) return;
+    if (!current || current.cancelled || current.pointerId !== event.pointerId) return;
     const distance = Math.hypot(event.clientX - current.startX, event.clientY - current.startY);
     if (!current.active && current.pointerType === "touch" && distance > 8) {
       suppressSuggestionClick.current = true;
       window.setTimeout(() => { suppressSuggestionClick.current = false; }, 0);
-      clearSuggestionDrag();
+      current.cancelled = true;
+      clearSuggestionInteraction();
       return;
     }
-    if (!current.active && current.pointerType !== "touch" && distance >= 6) current.active = true;
+    if (!current.active && current.pointerType === "touch") {
+      const next = { ...current, x: event.clientX, y: event.clientY };
+      suggestionDragRef.current = next;
+      setSuggestionDrag(next);
+      return;
+    }
+    if (!current.active && current.pointerType !== "touch" && distance >= 6) {
+      current.active = true;
+      current.dragged = true;
+    }
     if (!current.active) return;
+    if (current.pointerType === "touch" && distance > 8) {
+      current.dragged = true;
+      setCombineModeSource(null);
+    }
     window.clearTimeout(suggestionLongPress.current);
     const targetIndex = suggestionAtPoint(event.clientX, event.clientY);
     const next = { ...current, x: event.clientX, y: event.clientY, targetIndex };
@@ -1142,10 +1235,15 @@ export default function GameView() {
 
   function onSuggestionPointerUp(event: ReactPointerEvent<HTMLButtonElement>) {
     const current = suggestionDragRef.current;
-    if (!current || current.pointerId !== event.pointerId) return;
-    if (current.active) {
+    if (!current || current.cancelled || current.pointerId !== event.pointerId) return;
+    if (current.active && current.dragged) {
       const targetIndex = suggestionAtPoint(event.clientX, event.clientY);
       if (targetIndex !== null && targetIndex !== current.sourceIndex) combineSuggestionIndices(current.sourceIndex, targetIndex);
+      setCombineModeSource(null);
+      suppressSuggestionClick.current = true;
+      window.setTimeout(() => { suppressSuggestionClick.current = false; }, 0);
+      event.preventDefault();
+    } else if (current.active && current.pointerType === "touch") {
       suppressSuggestionClick.current = true;
       window.setTimeout(() => { suppressSuggestionClick.current = false; }, 0);
       event.preventDefault();
@@ -2396,6 +2494,9 @@ export default function GameView() {
   const composerLocked = blocked && !catchingUp;
   const isQueued = Boolean(queuedAction && queuedAction.sessionId === session?.id);
   const hasActionDeck = Boolean(session && (!activeStream || catchingUp) && !session.pendingCompression && suggestions.length);
+  useEffect(() => {
+    if (!actionsOpen || suggestionsHeld || !hasActionDeck) clearSuggestionInteraction();
+  }, [actionsOpen, suggestionsHeld, hasActionDeck, clearSuggestionInteraction]);
   function paintMessage(message: ChatMessage) {
     if (session && settings.apiKey) void paint(session, message);
     else setShowSettings(true);
@@ -2686,25 +2787,38 @@ export default function GameView() {
             <div id="action-drawer" className="pb-4" hidden={!actionsOpen || suggestionsHeld || !hasActionDeck}>
             {hasActionDeck && <section className="mb-3" aria-label="Possible vectors">
               <p className="sr-only">{session.activeDialogue ? "Ways to answer" : "Suggested actions"}</p>
+              {combineModeSource !== null && <div className="mb-2 flex items-center justify-between gap-3 rounded-lg border border-amber-200/25 bg-amber-200/5 px-3 py-2 text-xs text-amber-100" role="status" aria-live="polite">
+                <span>Tap another suggestion to combine it with {combineModeSource + 1}</span>
+                <button type="button" className="subtle-button shrink-0 rounded-full px-2.5 py-1 text-xs!" onClick={clearSuggestionInteraction}>Cancel</button>
+              </div>}
               <div ref={suggestionStrip} className="suggestion-strip">
                 {suggestions.map((vector, index) => {
                   const text = stripStoryMarkup(vector);
                   const combined = index >= baseSuggestionPairs.length ? combinedSuggestions[index - baseSuggestionPairs.length] : null;
                   const kind = suggestionKinds[index] ?? null;
                   const startsConversation = kind === "talk";
+                  const isCombineSource = combineModeSource === index;
                   return <div key={combined?.id ?? `${latestGmMessage?.id}-${index}`} data-suggestion-index={index}
+                    data-combine-source={isCombineSource ? "" : undefined}
                     data-drop-target={suggestionDrag?.active && suggestionDrag.targetIndex === index ? "" : undefined}
                     style={{ "--order": index } as CSSProperties}
-                    className={`suggestion relative flex ${suggestionDrag?.active && suggestionDrag.targetIndex === index ? "rounded-xl ring-2 ring-amber-300" : ""}`}>
+                    className={`suggestion relative flex ${isCombineSource ? "z-10 -translate-y-1 rounded-xl ring-2 ring-amber-300 shadow-lg" : ""} ${suggestionDrag?.active && suggestionDrag.targetIndex === index ? "rounded-xl ring-2 ring-amber-300" : ""}`}>
                     <button type="button" className={`vector flex w-full max-w-full items-start gap-2.5 rounded-xl! py-2.5! pl-3! text-left text-xs! leading-snug [overflow-wrap:anywhere] focus-visible:outline-offset-[-2px]! ${combined ? "pr-20!" : "pr-12!"}`}
                       disabled={composerLocked}
                       onPointerDown={(event) => onSuggestionPointerDown(event, index)}
                       onPointerMove={onSuggestionPointerMove}
                       onPointerUp={onSuggestionPointerUp}
-                      onPointerCancel={clearSuggestionDrag}
+                      onPointerCancel={cancelSuggestionDrag}
+                      onLostPointerCapture={cancelSuggestionDrag}
                       onClick={() => {
                         if (suppressSuggestionClick.current) {
                           suppressSuggestionClick.current = false;
+                          return;
+                        }
+                        const sourceIndex = combineModeSourceRef.current;
+                        if (sourceIndex !== null) {
+                          if (sourceIndex !== index) combineSuggestionIndices(sourceIndex, index);
+                          setCombineModeSource(null);
                           return;
                         }
                         if (catchingUp) queueAction(text, kind);
@@ -2728,9 +2842,10 @@ export default function GameView() {
                 })}
               </div>
               {combineHintVisible && <p className="mt-1.5 px-1 text-xs text-stone-400">{coarsePointer
-                ? "Hold and drag one suggestion onto another to combine them"
+                ? "Hold a suggestion, then tap another to combine them"
                 : "Drag one suggestion onto another to combine them"}</p>}
               {suggestionDrag?.active && <div aria-hidden="true" className="pointer-events-none fixed z-[100] max-w-72 rounded-xl border border-amber-300/60 bg-[#30271c] px-3 py-2 text-xs text-amber-50 shadow-xl"
+                data-suggestion-drag-preview=""
                 style={{ left: suggestionDrag.x + 12, top: suggestionDrag.y + 12 }}>
                 {stripStoryMarkup(suggestions[suggestionDrag.sourceIndex] ?? "")}
               </div>}

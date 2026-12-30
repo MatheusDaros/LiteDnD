@@ -22,6 +22,11 @@ html {
   scrollbar-color: #4b4035 transparent;
 }
 
+html:has(.game-shell .story-thread),
+body:has(.game-shell .story-thread) {
+  overflow-y: hidden;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);

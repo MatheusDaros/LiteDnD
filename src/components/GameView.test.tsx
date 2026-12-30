@@ -5,7 +5,15 @@ import { expect, it, vi } from "vitest";
 import * as dialogue from "@/lib/dialogue";
 import * as characterLinks from "@/lib/characterLinks";
 import * as gemini from "@/lib/geminiClient";
-import { loadSessions, saveActiveSessionId, saveApiKey } from "@/lib/storage";
+import {
+  loadActionDeckOpen,
+  loadSessions,
+  loadSuggestionCombineHintDismissed,
+  saveActionDeckOpen,
+  saveActiveSessionId,
+  saveApiKey,
+  saveSuggestionCombineHintDismissed,
+} from "@/lib/storage";
 import { createEmptyCampaignLedger, type GameSession } from "@/lib/types";
 import type { DiceCheckPlan } from "@/lib/dice";
 import GameView from "./GameView";
@@ -1078,5 +1086,205 @@ it("waits for a picked conversation shift before starting narration recall", asy
     if (previousActiveSessionId === null) localStorage.removeItem("litednd:activeSessionId");
     else localStorage.setItem("litednd:activeSessionId", previousActiveSessionId);
     vi.unstubAllGlobals();
+  }
+});
+
+function dispatchTouchPointer(target: Element, type: string) {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperties(event, {
+    pointerId: { value: 17 },
+    pointerType: { value: "touch" },
+    button: { value: 0 },
+    clientX: { value: 40 },
+    clientY: { value: 40 },
+  });
+  target.dispatchEvent(event);
+}
+
+function stubPointerCapture() {
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "setPointerCapture");
+  Object.defineProperty(HTMLElement.prototype, "setPointerCapture", { configurable: true, value: vi.fn() });
+  return () => {
+    if (descriptor) Object.defineProperty(HTMLElement.prototype, "setPointerCapture", descriptor);
+    else Reflect.deleteProperty(HTMLElement.prototype, "setPointerCapture");
+  };
+}
+
+async function mountSuggestionView(id: string) {
+  vi.resetModules();
+  const [{ default: CurrentGameView }, storage] = await Promise.all([
+    import("./GameView"),
+    import("@/lib/storage"),
+  ]);
+  const stamp = "2026-12-01T00:00:00Z";
+  const session: GameSession = {
+    id, title: "At the pier", createdAt: stamp, updatedAt: stamp,
+    worldPrompt: "A coastal city.", characterPrompt: "A courier.", difficulty: "sandbox",
+    chapters: [], characterFacts: [
+      { id: "pc", name: "Harry Potter", isPlayer: true, knownFacts: [], ignorantOf: [] },
+      { id: "pansy", name: "Pansy Parkinson", knownFacts: [], ignorantOf: [] },
+    ],
+    ledger: createEmptyCampaignLedger(), visualContinuityLedger: "", currentSceneLabel: "",
+    pendingCompression: null, turnCount: 1, recentSceneImageIds: [], gmChat: [], narrationTweaks: [],
+    activeMessages: [{
+      id: `${id}-gm`, role: "gm", rawText: "Pansy waits near the pier.", prose: "Pansy waits near the pier.",
+      vectors: ["Harry Potter opens the gate.", "Harry Potter asks Pansy to listen."], vectorKinds: [null, "talk"],
+      turnNumber: 1, createdAt: stamp,
+    }],
+  };
+  const previousApiKey = localStorage.getItem("litednd:apiKey");
+  const previousActiveSessionId = localStorage.getItem("litednd:activeSessionId");
+  const previousActionsOpen = loadActionDeckOpen();
+  const previousHintDismissed = loadSuggestionCombineHintDismissed();
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  storage.saveApiKey("test-key");
+  storage.saveActionDeckOpen(true);
+  storage.saveSuggestionCombineHintDismissed(false);
+  vi.mocked(storage.loadSessions).mockResolvedValue([session]);
+  storage.saveActiveSessionId(session.id);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  await act(async () => { root.render(createElement(CurrentGameView)); });
+  return {
+    container,
+    cleanup: async () => {
+      await act(async () => { root.unmount(); });
+      container.remove();
+      if (previousApiKey === null) localStorage.removeItem("litednd:apiKey");
+      else localStorage.setItem("litednd:apiKey", previousApiKey);
+      if (previousActiveSessionId === null) localStorage.removeItem("litednd:activeSessionId");
+      else localStorage.setItem("litednd:activeSessionId", previousActiveSessionId);
+      saveActionDeckOpen(previousActionsOpen);
+      saveSuggestionCombineHintDismissed(previousHintDismissed);
+      vi.unstubAllGlobals();
+    },
+  };
+}
+
+it("clears touch combine state when the pointer is cancelled", async () => {
+  const view = await mountSuggestionView("cancelled-suggestion-drag");
+  const restorePointerCapture = stubPointerCapture();
+  vi.useFakeTimers();
+  try {
+    const source = view.container.querySelector<HTMLElement>('[data-suggestion-index="0"] button.vector');
+    expect(source).not.toBeNull();
+    await act(async () => { dispatchTouchPointer(source!, "pointerdown"); });
+    await act(async () => { dispatchTouchPointer(source!, "pointercancel"); });
+    await act(async () => { vi.advanceTimersByTime(350); });
+    expect(view.container.textContent).not.toContain("Tap another suggestion to combine it with 1");
+
+    await act(async () => { dispatchTouchPointer(source!, "pointerdown"); });
+    await act(async () => { vi.advanceTimersByTime(350); });
+    expect(view.container.textContent).toContain("Tap another suggestion to combine it with 1");
+    expect(view.container.querySelector("[data-suggestion-drag-preview]")).not.toBeNull();
+
+    await act(async () => { dispatchTouchPointer(source!, "pointercancel"); });
+    expect(view.container.textContent).not.toContain("Tap another suggestion to combine it with 1");
+    expect(view.container.querySelector("[data-suggestion-drag-preview]")).toBeNull();
+    expect(view.container.querySelector("[data-combine-source]")).toBeNull();
+
+    await act(async () => { dispatchTouchPointer(source!, "pointerdown"); });
+    await act(async () => { vi.advanceTimersByTime(350); });
+    await act(async () => { dispatchTouchPointer(source!, "lostpointercapture"); });
+    expect(view.container.textContent).not.toContain("Tap another suggestion to combine it with 1");
+  } finally {
+    vi.useRealTimers();
+    restorePointerCapture();
+    await view.cleanup();
+  }
+});
+
+it("keeps combine mode after long-press and combines the tapped target", async () => {
+  const view = await mountSuggestionView("tap-combine-suggestions");
+  const restorePointerCapture = stubPointerCapture();
+  vi.useFakeTimers();
+  try {
+    const source = view.container.querySelector<HTMLElement>('[data-suggestion-index="0"] button.vector');
+    const target = view.container.querySelector<HTMLButtonElement>('[data-suggestion-index="1"] button.vector');
+    expect(source).not.toBeNull();
+    expect(target).not.toBeNull();
+    await act(async () => { dispatchTouchPointer(source!, "pointerdown"); });
+    await act(async () => { vi.advanceTimersByTime(350); });
+    await act(async () => { dispatchTouchPointer(source!, "pointerup"); source?.click(); });
+    expect(view.container.textContent).toContain("Tap another suggestion to combine it with 1");
+
+    await act(async () => { target?.click(); });
+    expect(view.container.textContent).not.toContain("Tap another suggestion to combine it with 1");
+    expect(view.container.querySelector('[data-suggestion-index="2"]')?.textContent)
+      .toContain("opens the gate, then asks Pansy to listen");
+  } finally {
+    vi.useRealTimers();
+    restorePointerCapture();
+    await view.cleanup();
+  }
+});
+
+it("exits touch combine mode from its Cancel button", async () => {
+  const view = await mountSuggestionView("cancel-combine-mode");
+  const restorePointerCapture = stubPointerCapture();
+  vi.useFakeTimers();
+  try {
+    const source = view.container.querySelector<HTMLElement>('[data-suggestion-index="0"] button.vector');
+    expect(source).not.toBeNull();
+    await act(async () => { dispatchTouchPointer(source!, "pointerdown"); });
+    await act(async () => { vi.advanceTimersByTime(350); });
+    await act(async () => { dispatchTouchPointer(source!, "pointerup"); source?.click(); });
+    expect(view.container.textContent).toContain("Tap another suggestion to combine it with 1");
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(view.container.textContent).not.toContain("Tap another suggestion to combine it with 1");
+
+    await act(async () => { dispatchTouchPointer(source!, "pointerdown"); });
+    await act(async () => { vi.advanceTimersByTime(350); });
+    await act(async () => { dispatchTouchPointer(source!, "pointerup"); source?.click(); });
+    expect(view.container.textContent).toContain("Tap another suggestion to combine it with 1");
+
+    const cancel = Array.from(view.container.querySelectorAll("button")).find((button) => button.textContent === "Cancel");
+    expect(cancel).toBeDefined();
+    await act(async () => { cancel?.click(); });
+    expect(view.container.textContent).not.toContain("Tap another suggestion to combine it with 1");
+    expect(view.container.querySelector("[data-combine-source]")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+    restorePointerCapture();
+    await view.cleanup();
+  }
+});
+
+it("exits combine mode when removing a combined suggestion", async () => {
+  const view = await mountSuggestionView("remove-combined-suggestion");
+  const restorePointerCapture = stubPointerCapture();
+  vi.useFakeTimers();
+  try {
+    const source = view.container.querySelector<HTMLElement>('[data-suggestion-index="0"] button.vector');
+    const target = view.container.querySelector<HTMLButtonElement>('[data-suggestion-index="1"] button.vector');
+    expect(source).not.toBeNull();
+    expect(target).not.toBeNull();
+
+    await act(async () => { dispatchTouchPointer(source!, "pointerdown"); });
+    await act(async () => { vi.advanceTimersByTime(350); });
+    await act(async () => { dispatchTouchPointer(source!, "pointerup"); source?.click(); });
+    await act(async () => { target?.click(); });
+    const combined = view.container.querySelector<HTMLElement>('[data-suggestion-index="2"] button.vector');
+    expect(combined).not.toBeNull();
+
+    await act(async () => { dispatchTouchPointer(combined!, "pointerdown"); });
+    await act(async () => { vi.advanceTimersByTime(350); });
+    await act(async () => { dispatchTouchPointer(combined!, "pointerup"); combined?.click(); });
+    expect(view.container.textContent).toContain("Tap another suggestion to combine it with 3");
+
+    const remove = view.container.querySelector<HTMLButtonElement>('button[aria-label="Remove combined suggestion 3"]');
+    expect(remove).not.toBeNull();
+    await act(async () => { remove?.click(); });
+    expect(view.container.textContent).not.toContain("Tap another suggestion to combine it with 3");
+    expect(view.container.querySelector('[data-suggestion-index="2"]')).toBeNull();
+  } finally {
+    vi.useRealTimers();
+    restorePointerCapture();
+    await view.cleanup();
   }
 });

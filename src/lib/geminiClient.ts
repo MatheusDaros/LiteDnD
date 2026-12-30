@@ -768,6 +768,7 @@ export async function observePlayerPreference(request: ModelRequest & {
   playerInputs: string[];
   existingNotes: string[];
   declinedNotes: string[];
+  endedChapter: { title: string; summary: string };
   earlierChapters: { title: string; summary: string }[];
 }): Promise<{ proposal: string; note: string } | null> {
   const result = await generateJson({ ...request, costKind: "other" }, [
@@ -775,6 +776,7 @@ export async function observePlayerPreference(request: ModelRequest & {
     "## What you already know about this player\n" + JSON.stringify(request.existingNotes),
     "## Observations the player declined (never propose these again, even reworded)\n" + JSON.stringify(request.declinedNotes),
     "## Earlier chapters (oldest first)\n" + (request.earlierChapters.length ? request.earlierChapters.map(({ title, summary }) => `${title}: ${summary}`).join("\n") : "None yet."),
+    "## The chapter that just ended\n" + `${request.endedChapter.title}: ${request.endedChapter.summary}`,
     "## Player inputs from the chapter that just ended (oldest first)\n" + JSON.stringify(request.playerInputs),
   ].join("\n\n"), {
     type: "object",

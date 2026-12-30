@@ -996,6 +996,8 @@ function observePlayerAfterChapter({ session, chapters, apiKey, models, onGenera
   models: ModelConfig;
   onGenerationCost?: GenerationCostReporter;
 }) {
+  const endedChapter = chapters.at(-1);
+  if (!endedChapter) return;
   const playerInputs = session.activeMessages
     .filter((message) => message.role === "player")
     .map((message) => message.rawText)
@@ -1012,6 +1014,7 @@ function observePlayerAfterChapter({ session, chapters, apiKey, models, onGenera
     playerInputs,
     existingNotes: existing.map(({ text }) => text),
     declinedNotes: declined,
+    endedChapter: { title: endedChapter.title, summary: endedChapter.summary },
     earlierChapters: chapters.slice(-4, -1).map(({ title, summary }) => ({ title, summary })),
     onGenerationCost,
   }).then((observation) => {

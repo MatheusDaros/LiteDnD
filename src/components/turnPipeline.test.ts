@@ -1207,6 +1207,7 @@ describe("chapter confirmation", () => {
       playerInputs: string[];
       existingNotes: string[];
       declinedNotes: string[];
+      endedChapter: { title: string; summary: string };
       earlierChapters: { title: string; summary: string }[];
       onGenerationCost?: unknown;
     };
@@ -1214,6 +1215,7 @@ describe("chapter confirmation", () => {
     expect(request.playerInputs).toEqual(playerInputs.slice(-40));
     expect(request.existingNotes).toEqual(["Likes measured pacing."]);
     expect(request.declinedNotes).toEqual(["Keep combat scenes brief."]);
+    expect(request.endedChapter).toEqual({ title: "The new chapter", summary: "The latest story." });
     expect(request.earlierChapters).toEqual([
       { title: "Chapter 2", summary: "Summary 2" },
       { title: "Chapter 3", summary: "Summary 3" },

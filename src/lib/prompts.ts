@@ -133,7 +133,7 @@ For every scene request, output strictly:
    \\- One cohesive, natural-language paragraph (120–200 words) structured in priority order. Begin with the exact active STYLE ANCHOR, then:
      [Setting, Time of Day & Lighting] -> [Camera Angle & Composition] -> [Subject(s) with Exact Scale, Pose, Expression & Wardrobe] -> [Key Props & Atmospheric Details].
 
-3\\. \\*\\*NEGATIVE / EXCLUSION TAGS (Optional for SDXL/Midjourney):\\*\\*
+3\\. \\*\\*NEGATIVE / EXCLUSION TAGS (Optional):\\*\\*
    \\- 8–12 targeted exclusions preventing specific continuity breaks (e.g., wrong anatomy, equalized heights, wrong jewelry colors, generic smiling, glossy plastic skin).
 </OUTPUT_FORMAT>`;
 

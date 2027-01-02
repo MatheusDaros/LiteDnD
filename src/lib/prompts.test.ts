@@ -49,7 +49,7 @@ it("writes NPC thoughts in most turns where a present NPC has something at stake
 });
 
 it("voices the player's dialogue intent in third person with their name", () => {
-  expect(DIALOGUE_SYSTEM_PROMPT).toContain(`Begin every response with one 'YOU:' line voicing the player's intent in third person with the player character's name, never 'I' or 'you': their actual spoken words in quotes or a brief visible action, faithfully translated, such as 'YOU: Harry tells her, "It should hold for an hour at least."'`);
+  expect(DIALOGUE_SYSTEM_PROMPT).toContain(`Begin every response with one 'YOU:' line voicing the player's intent in third person with the player character's name, never 'I' or 'you': their actual spoken words in quotes or a brief visible action, faithfully translated, such as 'YOU: <Name> tells her, "It should hold for an hour at least."', where <Name> is the player character's actual name.`);
 });
 
 it("allows participants to voice one private thought during dialogue", () => {
@@ -59,10 +59,10 @@ it("allows participants to voice one private thought during dialogue", () => {
 it("encourages small social impacts for memories of player-character interactions", async () => {
   const { buildLedgerExtractionPrompt } = await import("./prompts");
   const prompt = buildLedgerExtractionPrompt(fixture(), "Mara offers the player a hand.", "I thank Mara.");
-  expect(prompt).toContain("Scale: 0.01–0.05 for routine moments such as walking beside them, small talk, a greeting or goodnight, or another step of something already credited; up to 0.1 for ordinary help, thanks or apology; 0.1–0.5 only for a very meaningful act, sized by what it costs or risks; physical contact and closeness (a steadying hand, sharing a cloak, an embrace) move warmth rather than trust, 0.1–0.5 in proportion to its intimacy when first offered; one character's total across a scene passes 1 only for a heroic or deeply intimate act, and ±2 is the ceiling for a single defining act;");
+  expect(prompt).toContain("Scale: 0.01–0.05 for routine moments such as walking beside them, small talk, greetings and farewells, or another step of something already credited; up to 0.1 for ordinary help, thanks or apology; 0.1–0.5 only for a very meaningful act, sized by what it costs or risks; physical contact and closeness (a steadying hand, sharing cover, an embrace) move warmth rather than trust, 0.1–0.5 in proportion to its intimacy when first offered; one character's total across a scene passes 1 only for a heroic or deeply intimate act, and ±2 is the ceiling for a single defining act;");
   expect(prompt).toContain("hostility is never positive merely for being honest; losses follow the same ladder: a curt word or a small broken promise −0.01 to −0.1, rudeness or a wounding remark −0.1 to −0.3, public humiliation or breaking a real trust −0.3 to −0.8, and past −1 only for a defining betrayal such as selling their secret or abandoning them to harm;");
   expect(prompt).toContain("Most memories where the player speaks to, helps, protects, shields, refuses, deceives, thanks or apologizes to a character shift that character's feelings at least a little, so give them socialImpact, even if only 0.01–0.05.");
-  expect(prompt).toContain("Credit an ongoing act in full once: each further step of the same escort, shelter or shared cover gets at most 0.05 unless it costs, risks or reveals something new to the target; shielding them from a new danger is a new act, sized in full.");
+  expect(prompt).toContain("A repeated or continuing act is credited in full once: each further step of it gets at most 0.05, and only something new to the target, such as a new cost, a new risk or a new revelation, earns fresh credit at full size.");
   expect(prompt).toContain("use empty targets when no relational shift.");
   expect(prompt).toContain("Size it against where the target already stands (their playerRelationship tier): the closer they already are, the less routine courtesy moves them — a greeting, small talk or another step together adds 0 or 0.01 at tier 2 and above — while a thoughtful, personal gesture (a flower, a remembered detail, a gift chosen for them) still lands at its full value at any tier.");
   expect(prompt).toContain("socialImpact:{targets:[{id,trust?,warmth?,respectFear?}]");
@@ -87,7 +87,7 @@ it("gives detailed NPCs their current relationship tier in extraction state, but
 });
 
 it("keeps companions together under shared cover and checks whether they stay unnoticed", () => {
-  const companionRule = "Companions who have been moving with the player character, especially under shared cover such as a cloak, a disguise or a spell, keep moving with them unless the player says they separate.";
+  const companionRule = "Companions who have been moving with the player character keep moving with them unless the player says they separate.";
   const checkRule = "When the character moves while hiding from someone who could notice them, the risk is being noticed, so the check is whether they stay unnoticed rather than whether they reach the place; a physical obstacle such as a hard climb stays its own risk. Companions sharing their cover move with them unless the player says they separate.";
   expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain(companionRule);
   expect(DICE_GATE_INSTRUCTIONS.requires_check).toContain(checkRule);
@@ -526,16 +526,16 @@ Write one in most turns where an NPC who matters reacts to the player character 
     expect(context).not.toContain("Execute only the action declared");
   });
 
-  it("requires named single-verb world vectors and preserves the specified example", () => {
+  it("requires single-verb world vectors with a name placeholder", () => {
     expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain("1. [The player character's name, one verb in the present tense, and what that one action is aimed at, without scripted PC dialogue]");
     expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain("2. [Name, verb, aim]\n3. [Name, verb, aim]\n4. [Optional fourth: name, verb, aim]");
-    expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain('Each vector is a single action written as the player character\'s name followed by one verb in the present tense and what it acts on, such as "Mara asks the clerk who signed the pass". Never offer alternatives joined by "or", whether actions or things, such as "stuns or disarms" or "a locking or silencing charm"; pick one. One action only: write "Mara takes the pass", never "Mara takes the pass and leaves". Each vector answers what this turn changed; a routine option such as checking a map or listening at a door appears only when this turn gave a new reason for it.');
-    expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain('For the player character Mara and the player input "I show the clerk my pass":');
-    expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain("1. Mara names the person who signed it\n2. Mara turns the question back on the clerk\n3. Mara takes back the pass and leaves");
+    expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain('Each vector is a single action written as the player character\'s name followed by one verb in the present tense and what it acts on, such as "<Name> asks the clerk who signed the pass", where <Name> stands for the player character\'s actual name. Never offer alternatives joined by "or", whether actions or things, such as "stuns or disarms"; pick one. One action only: write "<Name> takes the pass", never "<Name> takes the pass and leaves".');
+    expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain('Here <Name> stands for the player character\'s actual name; never write "<Name>" itself.');
+    expect(WORLD_SIMULATION_SYSTEM_PROMPT).toContain("1. <Name> names the person who signed it\n2. <Name> turns the question back on the clerk\n3. <Name> takes back the pass and leaves");
   });
 
-  it("requires named single-verb dialogue vectors", () => {
-    expect(DIALOGUE_SYSTEM_PROMPT).toContain('Each is one short sentence: the player character\'s name, one verb in the present tense, and what they say, ask or offer, such as "Mara asks who paid her". Never offer alternatives joined by "or". One action only: never "Mara thanks her and asks who paid her". Make the three pull in different directions, built only from what the player character knows.');
+  it("requires single-verb dialogue vectors with a name placeholder", () => {
+    expect(DIALOGUE_SYSTEM_PROMPT).toContain('Each is one short sentence: the player character\'s name, one verb in the present tense, and what they say, ask or offer, such as "<Name> asks who paid her", where <Name> is the player character\'s actual name. Never offer alternatives joined by "or". One action only: never "<Name> thanks her and asks who paid her". Make the three pull in different directions, built only from what the player character knows.');
     expect(DIALOGUE_SYSTEM_PROMPT).not.toContain("one short first-person sentence");
   });
 

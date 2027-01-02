@@ -1797,7 +1797,7 @@ it("keeps a reason the player gives as what the character visibly does", async (
   await bakePlayerAction({ apiKey, model: "gemini-helium", input: "I surrender to keep the guard's eyes off Mira", characterName: "Rook" });
   const prompt = JSON.stringify(sdk.generateContent.mock.calls[0][0].contents);
   expect(prompt).toContain("A goal or reason the player attaches to an action");
-  expect(prompt).toContain("trying to draw the guard's attention onto himself");
+  expect(prompt).toContain("away from their friend, trying to draw the guard's attention onto themselves");
 });
 
 it("bounds danger assessment to twelve seconds", async () => {
@@ -1863,12 +1863,12 @@ describe("Go deeper monologue prompt", () => {
     expect(prompt).toContain("Mara forgave Ari.");
     expect(prompt).toContain("The key was found.");
     expect(prompt).toContain("No longer current.");
-    expect(prompt).toContain("It changes nothing. The scene stays exactly as written, and the monologue ends in the instant before what they say or do next. Its last sentence is about a person in this scene and what they feel toward them, never an order to themselves, an object, a sound, a light or a part of the body.");
-    expect(prompt).toContain('Don\'t coach yourself in the closing lines, as in "Don\'t flinch." or "Breathe."; end on the feeling itself.');
-    expect(prompt).toContain("not a stock frame such as \"I hate how much I…\"");
+    expect(prompt).toContain("It changes nothing. The scene stays exactly as written, and the monologue ends in the instant before what they say or do next. Its last sentence names what they feel toward a person in this scene, in words only this moment could give.");
     expect(prompt).toContain('Never name the theme or the lesson, such as "this is about loyalty"; let it show in what they feel.');
     expect(prompt).toContain('Mara is always "I", never their own name or "she" or "he". Use the language of the scene, 80 to 160 words.');
-    expect(prompt).toContain(`It never plans their next move or retells what they say or do in the scene; a guarded mind may snap at itself in a few words, like "Don't look."`);
+    expect(prompt).toContain("It never plans their next move or retells what they say or do in the scene.");
+    expect(prompt).not.toContain("Don't flinch.");
+    expect(prompt).not.toContain("Don't look.");
     expect(prompt).toContain("Before it ends, let one feeling toward someone in this scene surface that they would deny aloud, such as longing, admiration, tenderness, resentment or guilt, and let it be about that person rather than about the danger they bring.");
     expect(prompt).toContain("Name no person, place or event the material below does not name.");
     for (const excluded of ["The bell rang.", "The key was lost.", "The gate burned.", "This moment.", "Not Mara.", "Earlier 0.", "Earlier 1."]) expect(prompt).not.toContain(excluded);
